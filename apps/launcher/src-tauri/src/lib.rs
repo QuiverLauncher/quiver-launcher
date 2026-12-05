@@ -551,7 +551,7 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     };
     let copies = &options.copies;
     let setup_file = options.setup_file.as_deref();
-    let plain = options.plain;
+    let plain = options.plain || options.own_launcher == Some(true);
     let mut options = launch::parse(options.command.as_deref().unwrap_or_default())?;
     // The player's own copies of the game, as the catalog says to give them (own_copy.rs), before their own options.
     // Through Wine or Proton (Quiver's or Steam's), the game reads a Windows path.
@@ -664,7 +664,8 @@ fn start(
     let log = game_log::GameLog::new(&data.0, id.as_deref().unwrap_or(folder), !already);
     // The values the port's own setup file asks for in its settings files (port_config.rs), before it reads them. Not
     // under a copy already running, which may be writing them itself.
-    if let Some(d) = app_folder.as_deref().filter(|_| !already) {
+    // Nor when the player opens its own launcher window, which has these settings for them to change there.
+    if let Some(d) = app_folder.as_deref().filter(|_| !already && launch.own_launcher != Some(true)) {
         if let Some(m) = port_setup::read(d, launch.setup_file.as_deref()).filter(|m| port_setup::starts(m, d, &target.exe) && port_prepare::set_up(&data.0, m, d)) {
             let game = launch::port_inputs(&launch.copies).remove("game");
             port_config::at_start(&m, d, OS == "linux" && (target.program != target.exe || target.steam_proton), game.as_deref());
@@ -1517,6 +1518,48 @@ fn played_from(record: &str, now: u64) -> Option<Played> {
     let id = note.get("id")?.as_str().filter(|id| !id.is_empty())?.to_string();
     let seconds = note.get("started").and_then(|s| s.as_u64()).and_then(|started| now.checked_sub(started)).filter(|s| *s <= LONGEST_SESSION_SECS).unwrap_or(0);
     Some(Played { id, seconds })
+}
+
+#[cfg(test)]
+mod own_launcher_tests {
+    use super::*;
+
+    /// A port that skips its own launcher window when a launcher starts it, as Metroid Dread's does on RECOMPLAUNCHER=1.
+    fn port() -> (tempfile::TempDir, Data) {
+        let data = tempfile::tempdir().unwrap();
+        let app = data.path().join("apps").join("Dread");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join(if cfg!(windows) { "Dread.exe" } else { "Dread" }), b"").unwrap();
+        let program = if cfg!(windows) { "Dread.exe" } else { "Dread" };
+        std::fs::write(app.join(port_setup::FILE), format!(r#"{{"format":1,"start":{{"program":"{program}","args":["--play","--data","{{data}}"],"env":{{"SDL_HINT":"1"}}}}}}"#)).unwrap();
+        let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+        (data, state)
+    }
+
+    fn started(data: &Data, own_launcher: Option<bool>) -> (Vec<String>, Vec<(String, String)>) {
+        let program = if cfg!(windows) { "Dread.exe" } else { "Dread" };
+        let options = launch::LaunchOptions { own_launcher, ..Default::default() };
+        let target = target(data, "Dread", None, &[program.to_string()], false, None, &options).unwrap();
+        let (_, args, env) = target.command();
+        (args, env)
+    }
+
+    #[test]
+    fn play_starts_a_port_past_its_own_launcher_window() {
+        let (_dir, data) = port();
+        let (args, env) = started(&data, None);
+        assert!(args.contains(&"--play".to_string()), "{args:?}");
+        assert!(env.iter().any(|(k, v)| k == "RECOMPLAUNCHER" && v == "1"), "{env:?}");
+        assert_eq!(started(&data, Some(false)), (args, env), "chosen as Settings has it");
+    }
+
+    #[test]
+    fn its_own_launcher_starts_it_as_its_folder_would() {
+        let (_dir, data) = port();
+        let (args, env) = started(&data, Some(true));
+        assert!(args.is_empty(), "{args:?}");
+        assert!(!env.iter().any(|(k, _)| k.starts_with("RECOMPLAUNCHER") || k == "SDL_HINT"), "{env:?}");
+    }
 }
 
 #[cfg(test)]
@@ -2881,6 +2924,14 @@ async fn port_prepare_needed(data: State<'_, Data>, folder: String, dir: Option<
     Ok(port_prepare::needed(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies))).map(|step| PrepareAsk { label: step.label }))
 }
 
+/// Whether the app's port has its own setup file (port_setup.rs), in its folder or as the catalog has it: Play starts
+/// it past its own launcher window then, and the player can choose that window instead (`own_launcher`).
+#[tauri::command]
+async fn port_setup_present(data: State<'_, Data>, folder: String, dir: Option<String>, setup_file: Option<String>) -> Result<bool, String> {
+    let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(false) };
+    Ok(port_setup::read(&app_dir, setup_file.as_deref()).is_some())
+}
+
 /// The files the port's own setup step needs that the player hasn't given (port_prepare.rs), for Play to ask for first.
 #[tauri::command]
 async fn port_prepare_missing(data: State<'_, Data>, folder: String, dir: Option<String>, launch: launch::LaunchOptions) -> Result<Vec<port_inputs::Ask>, String> {
@@ -4011,6 +4062,7 @@ pub fn run() {
             old_prefix,
             find_copies,
             port_prepare_needed,
+            port_setup_present,
             port_prepare_missing,
             port_prepare,
             port_prepare_stop,

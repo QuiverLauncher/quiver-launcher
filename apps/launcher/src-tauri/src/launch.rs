@@ -35,6 +35,12 @@ pub struct LaunchOptions {
     /// game with.
     #[serde(skip)]
     pub plain: bool,
+    /// The player chose to open the app's own launcher window first: it starts as opening it from its folder would,
+    /// without what its setup file starts it with (`RECOMPLAUNCHER=1`, `--play` and the like, which tell it to skip
+    /// that window), and Quiver writes none of its settings first. Play says which each time; saved, it's the app's
+    /// own choice, unset following Settings.
+    #[serde(default)]
+    pub own_launcher: Option<bool>,
 }
 
 /// One copy of the game, and how the game is told where it is.
