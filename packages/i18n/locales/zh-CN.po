@@ -13,8 +13,8 @@ msgid "\"Ethos\" by Epic Spectrum, from freetouse.com. Change it, or choose musi
 msgstr ""
 
 #: ../../apps/launcher/src/ways-to-play.tsx
-msgid "\"Runs well\" is the share of players who said it runs well for them."
-msgstr "“运行良好”是表示运行良好的玩家所占的比例。"
+msgid "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
+msgstr "“运行良好”是表示运行完美，或运行良好但有小问题的玩家所占的比例。"
 
 #. Beside Launch options: the player changed them
 #: ../../apps/launcher/src/launch-options.tsx
@@ -235,8 +235,8 @@ msgstr "{0} 可用空间"
 msgid "{0} has more than one file in it that could be your copy. Choose the one {name} needs."
 msgstr "{0} 中有不止一个文件可能是你的副本。请选择 {name} 需要的那个。"
 
-#. placeholder {0}: placedCount + 1
-#. placeholder {1}: placedCount + queue.length
+#. placeholder {0}: handled.length + 1
+#. placeholder {1}: handled.length + queue.length
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "{0} of {1}"
 msgstr "第 {0} 项，共 {1} 项"
@@ -565,14 +565,6 @@ msgstr "{hours, plural, one {它正处于 48 小时等待期，大约还需 # �
 msgid "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 msgstr "{hours, plural, one {暂未提供 · 约 # 小时后可用} other {暂未提供 · 约 # 小时后可用}}"
 
-#: ../../apps/launcher/src/detail.tsx
-msgid "{issues, plural, one {# has issues} other {# have issues}}"
-msgstr "{issues, plural, one {# 个存在问题} other {# 个存在问题}}"
-
-#: ../ui/src/index.tsx
-msgid "{issues, plural, one {# with issues} other {# with issues}}"
-msgstr "{issues, plural, one {# 个有问题} other {# 个有问题}}"
-
 #: ../../apps/launcher/src/mods.tsx
 msgid "{kb} KB"
 msgstr "{kb} KB"
@@ -613,9 +605,19 @@ msgstr "本分钟还剩 {left}/{most} 次请求。"
 msgid "{listed} and {more} more"
 msgstr "{listed} 等 {more} 个"
 
+#: ../../apps/launcher/src/detail.tsx
+#: ../ui/src/index.tsx
+msgid "{major, plural, one {# major issues} other {# major issues}}"
+msgstr "{major, plural, one {# 个有严重问题} other {# 个有严重问题}}"
+
 #: ../../apps/launcher/src/mods.tsx
 msgid "{mb} MB"
 msgstr "{mb} MB"
+
+#: ../../apps/launcher/src/detail.tsx
+#: ../ui/src/index.tsx
+msgid "{minor, plural, one {# minor issues} other {# minor issues}}"
+msgstr "{minor, plural, one {# 个有小问题} other {# 个有小问题}}"
 
 #: ../../apps/launcher/src/sidebar.ts
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
@@ -886,12 +888,12 @@ msgid "{release} is less than 48 hours old. You've chosen to wait 48 hours for u
 msgstr "{release} 发布还不到 48 小时。你已选择等待 48 小时再更新，这样如果某个版本被证实有恶意，Quiver 就有时间在它到达你这里之前将其撤回。立即安装会跳过这段等待时间。"
 
 #: ../ui/src/index.tsx
-msgid "{runs, plural, one {# runs well} other {# run well}}"
-msgstr "{runs, plural, one {# 个运行良好} other {# 个运行良好}}"
+msgid "{runs, plural, one {# runs great} other {# run great}}"
+msgstr "{runs, plural, one {# 个运行完美} other {# 个运行完美}}"
 
 #: ../../apps/launcher/src/detail.tsx
-msgid "{runs, plural, one {# runs well} other {# runs well}}"
-msgstr "{runs, plural, one {# 个运行良好} other {# 个运行良好}}"
+msgid "{runs, plural, one {# runs great} other {# runs great}}"
+msgstr "{runs, plural, one {# 个运行完美} other {# 个运行完美}}"
 
 #. A file's size in gigabytes
 #: ../../apps/launcher/src/downloads.ts
@@ -931,17 +933,14 @@ msgstr "{tb} TB"
 msgid "{there, plural, one {This folder already has saves of # app. Quiver offers them when you start it here.} other {This folder already has saves of # apps. Quiver offers them when you start those apps here.}}"
 msgstr ""
 
-#: ../ui/src/index.tsx
-msgid "{total, plural, one {# player} other {# players}}"
-msgstr "{total, plural, one {# 位玩家} other {# 位玩家}}"
-
 #: ../../apps/launcher/src/ways-to-play.tsx
+#: ../ui/src/index.tsx
 msgid "{total, plural, one {# report} other {# reports}}"
 msgstr "{total, plural, one {# 条反馈} other {# 条反馈}}"
 
 #: ../../apps/launcher/src/detail.tsx
-msgid "{total, plural, one {From the newest player feedback: # player tested this version} other {From the newest player feedback: # players tested this version}}"
-msgstr "{total, plural, one {根据最新的玩家反馈，有 # 位玩家测试了此版本} other {根据最新的玩家反馈，有 # 位玩家测试了此版本}}"
+msgid "{total, plural, one {From the newest player feedback: # report on this version} other {From the newest player feedback: # reports on this version}}"
+msgstr "{total, plural, one {来自最新的玩家反馈：此版本有 # 条反馈} other {来自最新的玩家反馈：此版本有 # 条反馈}}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{unavailable, plural, one {# of its apps left the catalog.} other {# of its apps left the catalog.}}"
@@ -1137,6 +1136,10 @@ msgstr "维护者查看了你报告的 {app} 问题，并决定保留其页面�
 msgid "A moderator hid your feedback, so others can't see it."
 msgstr "版主隐藏了你的反馈，因此其他人无法看到。"
 
+#: ../../apps/launcher/src/feedback.tsx
+msgid "A nearly flawless experience after following the setup on this page."
+msgstr "按照此页面上的设置说明操作后，体验近乎完美。"
+
 #. Library Group by menu: sorted by name, each first letter starts a row of its own
 #: ../../apps/launcher/src/library-view.tsx
 msgid "A new row for each letter"
@@ -1279,6 +1282,14 @@ msgstr "添加主机…"
 msgid "Add a divider"
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add a file"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add a folder"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-settings.tsx
 msgid "Add a folder for {console}"
 msgstr "为 {console} 添加文件夹"
@@ -1332,9 +1343,18 @@ msgstr "添加电子邮件"
 msgid "Add and get"
 msgstr "添加并获取"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add another file"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Add another folder…"
 msgstr "添加另一个文件夹…"
+
+#. Button: share feedback on how an app ran on another platform than the ones already done
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Add another platform"
+msgstr "添加其他平台"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Add another system for {name}"
@@ -1373,6 +1393,10 @@ msgstr "添加文件夹…"
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Add selected to Steam"
 msgstr "将所选添加到 Steam"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add the file the app needed first."
+msgstr ""
 
 #. Button over the apps selected in Discover: adds them to the library without installing them
 #: ../../apps/launcher/src/browse-ticking.tsx
@@ -1590,6 +1614,10 @@ msgstr ""
 msgid "Android keeps each app's files to itself. Some apps offer their folder in Android's file picker: open its menu and look for the app's name. If it isn't there, Quiver can't back up this app's saves yet."
 msgstr "Android 让每个应用的文件只归它自己使用。有些应用会在 Android 的文件选择器中提供自己的文件夹：打开选择器的菜单，找到该应用的名称。如果没有，Quiver 暂时无法备份此应用的存档。"
 
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Android only lets Quiver back up this app's saves after you pick its folder once. Just pick the app's folder. Quiver finds the saves inside it."
+msgstr "只有在你选择一次此应用的文件夹后，Android 才允许 Quiver 备份它的存档。只需选择应用的文件夹，Quiver 会在里面找到存档。"
+
 #: ../../apps/launcher/src/announcements-ui.tsx
 msgid "Announcement"
 msgstr "公告"
@@ -1639,6 +1667,10 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 msgid "Anyone with the link can see it on quiverlauncher.com and add it to their library. Changes you make here reach them when you update it."
 msgstr "任何拥有链接的人都可以在 quiverlauncher.com 上查看它，并将其添加到游戏库。你在此处所做的更改会在更新后同步给他们。"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Anything the next player should know? (optional)"
+msgstr ""
 
 #. Which name is the large one on a library card: the app's (the port's)
 #: ../../apps/launcher/src/own.tsx
@@ -2207,6 +2239,7 @@ msgstr "无法添加：Quiver Launcher 不知道它的来源"
 #: ../../apps/launcher/src/release-files.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Cancel"
@@ -3104,6 +3137,10 @@ msgid "Couldn't send them just now. Try again soon."
 msgstr "暂时无法发送。请稍后重试。"
 
 #: ../../apps/launcher/src/account.tsx
+msgid "Couldn't share it. Try again."
+msgstr ""
+
+#: ../../apps/launcher/src/account.tsx
 msgid "Couldn't share this playlist. Try again."
 msgstr "无法共享此播放列表。请重试。"
 
@@ -3132,10 +3169,6 @@ msgstr "封面"
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Cover address"
 msgstr "封面地址"
-
-#: ../../apps/launcher/src/feedback.tsx
-msgid "Crashes, poor performance, broken controls or features, or I had to do extra setup this page didn't mention."
-msgstr "崩溃、性能不佳、控制或功能失效，或者我不得不进行此页面未提及的额外设置。"
 
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Create a token"
@@ -3415,11 +3448,13 @@ msgstr "暂不游玩"
 #. Button: stops selecting apps in the library
 #. Closes a dialog
 #. Closes the thanks after a problem was reported
+#. Closes the thanks after a setup was shared
 #: ../../apps/launcher/src/announcements-ui.tsx
 #: ../../apps/launcher/src/browse-ticking.tsx
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Done"
 msgstr "完成"
 
@@ -3826,9 +3861,17 @@ msgstr "对于支持此功能的应用，你只需提供 ROM 或光盘镜像，Q
 msgid "For archiving only. Every version of every app can need terabytes of storage and a very long time to download."
 msgstr "仅供存档。每个应用的每个版本可能需要数 TB 的存储空间和很长的下载时间。"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "For example: it needs the US version, and the first start takes a minute."
+msgstr ""
+
 #: ../../apps/launcher/src/correction.tsx
 msgid "For example: it starts the level editor instead of the game, or it needs the US version of the game."
 msgstr "例如：它启动的是关卡编辑器而不是游戏，或者需要游戏的美国版本。"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "For example: Majora's Mask (US) ROM"
+msgstr ""
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Player feedback."
@@ -4043,6 +4086,10 @@ msgstr "已不在发布位置"
 msgid "Good copy"
 msgstr "正常副本"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it's approved, Quiver sets the next player up the same way."
+msgstr ""
+
 #. Top bar colour setting: its usual colour, fading out towards its bottom
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Gradient"
@@ -4114,11 +4161,6 @@ msgstr ""
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Group shadows"
 msgstr ""
-
-#: ../../apps/launcher/src/feedback.tsx
-#: ../ui/src/index.tsx
-msgid "Has issues"
-msgstr "存在问题"
 
 #. Library section, Group by status: installed apps with an update waiting
 #: ../../apps/launcher/src/group.ts
@@ -4328,6 +4370,11 @@ msgstr ""
 msgid "How should apps update?"
 msgstr "应用应如何更新？"
 
+#. placeholder {0}: copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "How the game got {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/github-token.tsx
 #: ../../apps/launcher/src/gitlab-token.tsx
 msgid "How to make one"
@@ -4337,13 +4384,13 @@ msgstr "如何创建"
 msgid "I already have an account"
 msgstr "我已经有帐户"
 
-#: ../../apps/launcher/src/feedback.tsx
-msgid "I followed the setup on this page and had no problems."
-msgstr "我按照此页面上的设置说明操作，没有遇到问题。"
-
 #: ../../apps/launcher/src/App.tsx
 msgid "I have {updateVersion}"
 msgstr "我已有 {updateVersion}"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "I put it in the app's folder"
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "I understand Quiver blocked this release"
@@ -4740,10 +4787,6 @@ msgstr ""
 msgid "It closed, and its developer explains why like this:"
 msgstr ""
 
-#: ../../apps/launcher/src/feedback.tsx
-msgid "It didn't run"
-msgstr "无法运行"
-
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It didn't say why."
 msgstr ""
@@ -4769,8 +4812,8 @@ msgid "It may have been deleted or hidden."
 msgstr "它可能已被删除或隐藏。"
 
 #: ../../apps/launcher/src/feedback.tsx
-msgid "It ran, but I had issues"
-msgstr "它可以运行，但我遇到了一些问题"
+msgid "It runs, but has frequent or severe problems, such as crashes, broken controls or features, or very poor performance, which make it unpleasant to play."
+msgstr "能运行，但存在频繁或严重的问题，例如崩溃、控制或功能失效、性能极差，玩起来很不愉快。"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "It starts <0>{executable}</0>. That file is outside the app's folder, so it won't be deleted. You can delete it yourself if you don't need it."
@@ -4796,10 +4839,6 @@ msgstr ""
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "It takes: {0}"
 msgstr "它需要：{0}"
-
-#: ../../apps/launcher/src/feedback.tsx
-msgid "It worked well"
-msgstr "运行良好"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "It wouldn't install, open, or start."
@@ -5355,6 +5394,13 @@ msgstr "由你创建"
 msgid "Main releases only"
 msgstr "仅正式版本"
 
+#. Answer to “How did it run?”: it runs poorly, with major issues
+#. Verdict on an app: most players said it runs poorly, with major issues
+#: ../../apps/launcher/src/feedback.tsx
+#: ../ui/src/index.tsx
+msgid "Major issues"
+msgstr "严重问题"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Make a copy"
 msgstr "创建副本"
@@ -5473,6 +5519,13 @@ msgstr ""
 msgid "Minimize"
 msgstr "最小化"
 
+#. Answer to “How did it run?”: it runs well, with minor issues
+#. Verdict on an app: most players said it runs well, with minor issues
+#: ../../apps/launcher/src/feedback.tsx
+#: ../ui/src/index.tsx
+msgid "Minor issues"
+msgstr "小问题"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Miss the tag filters from Quiver Launcher 3? Try the side panel view that holds your playlists."
 msgstr "怀念 Quiver Launcher 3 的标签筛选吗？试试收纳你播放列表的侧边面板视图。"
@@ -5560,6 +5613,10 @@ msgstr "主要使用 AI"
 #: ../ui/src/index.tsx
 msgid "Mostly AI-generated"
 msgstr "主要由 AI 生成"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Mostly enjoyable, with infrequent or minor issues, or I had to do some setup this page didn't mention."
+msgstr "大体上玩得愉快，问题不常出现或很轻微，或者我不得不进行此页面未提及的设置。"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Mouse wheel speed"
@@ -5948,6 +6005,10 @@ msgstr "你的库中的应用还没有讨论。"
 msgid "No discussions yet. Ask a question or share a tip."
 msgstr "还没有讨论。提个问题或分享一个技巧吧。"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "No easy setup yet. Got it running? Share how, and Quiver sets the next player up."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "No features listed yet."
 msgstr ""
@@ -6173,12 +6234,14 @@ msgstr "尚未安装"
 msgid "Not kept yet"
 msgstr "尚未保留"
 
+#. Button: stop asking the player to share their setup of this app
 #: ../../apps/launcher/src/app-updates.tsx
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/old-library.tsx
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Not now"
 msgstr "暂不"
@@ -6348,12 +6411,20 @@ msgstr "确定"
 msgid "On / off"
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Once it's approved, Quiver sets the next player up the same way."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online co-op"
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online multiplayer"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Only each file's name, size and hash are sent. The file never leaves your computer."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -6708,8 +6779,13 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/port-prepare.tsx
 msgid "Play anyway"
 msgstr "仍要游玩"
+
+#: ../../apps/launcher/src/port-prepare.tsx
+msgid "Play anyway starts {name} as opening it from its folder would, so its own window can take you through setting it up."
+msgstr ""
 
 #. The setup's music step: Quiver plays its own music in the background
 #: ../../apps/launcher/src/setup.tsx
@@ -6953,6 +7029,10 @@ msgstr "快捷操作"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quit"
 msgstr "退出"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Quiver already sets this app up this way. Thanks for checking."
+msgstr ""
 
 #. Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again
 #: ../../apps/launcher/src/settings-page.tsx
@@ -7285,10 +7365,6 @@ msgstr "Quiver 的目录现在已列出此应用，并会检查其版本。"
 msgid "Quiver's catalog lists this app now, and checks its releases. Switching keeps its files, play time and your settings."
 msgstr "Quiver 的目录现在已列出此应用，并会检查其版本。切换来源会保留文件、游玩时间和你的设置。"
 
-#: ../../apps/launcher/src/own-copy-setup.tsx
-msgid "Quiver's copy of {name} isn't set up yet, so it needs this from you, even if you set the game up somewhere else before."
-msgstr ""
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver's maintainers trust this creator"
 msgstr "Quiver 维护者信任此创作者"
@@ -7309,6 +7385,16 @@ msgstr "了解详情"
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Read the README"
 msgstr "阅读 README"
+
+#. placeholder {0}: fileName(reading)
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Reading {0}…"
+msgstr ""
+
+#. placeholder {0}: fileName(reading)
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Reading {0}… {percent}%"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Ready"
@@ -7430,6 +7516,7 @@ msgstr ""
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Remove"
 msgstr "移除"
@@ -7437,6 +7524,11 @@ msgstr "移除"
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Remove “{tag}” from {count}?"
 msgstr "要从 {count} 中移除“{tag}”吗？"
+
+#. placeholder {0}: copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Remove {0}"
+msgstr ""
 
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
@@ -7770,16 +7862,23 @@ msgstr ""
 msgid "Run with"
 msgstr "使用以下方式运行"
 
-#. Under the share of players who said an app runs well, on a list of a game's apps
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/index.tsx
+msgid "Runs great"
+msgstr "运行完美"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Runs poorly, major issues"
+msgstr "运行较差，有严重问题"
+
+#. Under the share of players who said an app runs well, on a list of a game's apps
+#: ../../apps/launcher/src/ways-to-play.tsx
 msgid "Runs well"
 msgstr "运行良好"
 
 #: ../../apps/launcher/src/feedback.tsx
-msgid "Runs with issues"
-msgstr "运行时有问题"
+msgid "Runs well, minor issues"
+msgstr "运行良好，有小问题"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Same as the system"
@@ -7860,6 +7959,16 @@ msgstr "说明出了什么问题，方便开发者和其他玩家理解。"
 #: ../../apps/launcher/src/correction.tsx
 msgid "Say what's wrong or missing."
 msgstr "说明问题或缺少的内容。"
+
+#. placeholder {0}: bad.copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Say where {0} goes in the app's folder, like roms/game.z64."
+msgstr ""
+
+#. placeholder {0}: vague.copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Say where the folder {0} goes in the app's folder."
+msgstr ""
 
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Mouse wheel speed
 #: ../../apps/launcher/src/settings-page.tsx
@@ -8221,11 +8330,13 @@ msgstr "多个引擎将其中一个文件标记为风险。"
 msgid "Shape"
 msgstr ""
 
+#. Button: send the player's setup of an app to Quiver
 #. Button: share the player's feedback
 #. Shares a playlist
 #. Shares a playlist
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Share"
 msgstr "共享"
 
@@ -8237,6 +8348,10 @@ msgstr "共享 {name}"
 msgid "Share a playlist"
 msgstr "共享播放列表"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Share another"
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Share feedback…"
 msgstr "分享反馈…"
@@ -8245,6 +8360,15 @@ msgstr "分享反馈…"
 msgid "Share how it ran"
 msgstr "分享运行体验"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Share your setup"
+msgstr ""
+
+#. App page menu item: send Quiver the game files this app needed and where they went, so it can set other players up
+#: ../../apps/launcher/src/App.tsx
+msgid "Share your setup…"
+msgstr ""
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Shared playlist"
 msgstr "共享播放列表"
@@ -8252,6 +8376,10 @@ msgstr "共享播放列表"
 #: ../../apps/launcher/src/library.tsx
 msgid "Shared playlist link"
 msgstr "共享播放列表链接"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Sharing…"
+msgstr ""
 
 #. Banners: the banners at their usual height
 #: ../../apps/launcher/src/library-view.tsx
@@ -8405,6 +8533,10 @@ msgstr "长名称分多行显示"
 #: ../../apps/launcher/src/mods.tsx
 msgid "Show more"
 msgstr "显示更多"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Show my account name on it once it's approved"
+msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Show my PC specs to other players"
@@ -8595,6 +8727,11 @@ msgstr ""
 #. Top bar's right-click menu: turns the library's Single row layout on or off
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Single row on or off"
+msgstr ""
+
+#. Button: don't set up this copy of the game now, go on to the next one
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Skip"
 msgstr ""
 
 #: ../../apps/launcher/src/setup.tsx
@@ -9016,10 +9153,27 @@ msgstr "标签"
 msgid "Tall"
 msgstr ""
 
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap “Use this folder” straight away, without opening any folder."
+msgstr "直接点按“使用此文件夹”，不要打开任何文件夹。"
+
+#. Android file picker step. {pickName} is the app's name as the picker's side menu lists it, like Dusklight
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap {pickName}."
+msgstr "点按 {pickName}。"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap ☰ at the top left."
+msgstr "点按左上角的 ☰。"
+
 #. Settings → Top Bar's instructions on a touch screen
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Tap a button to show or hide it in the top bar. To move one, touch and hold it, then drag it. + adds a divider; drag a divider onto + to remove it."
 msgstr ""
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap Choose save folder."
+msgstr "点按“选择存档文件夹”。"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Tell others how it ran after following the setup."
@@ -9071,6 +9225,10 @@ msgstr "感谢你分享运行体验。"
 msgid "Thanks! A maintainer will take a look."
 msgstr "谢谢！维护者会查看此问题。"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Thanks! Quiver staff or the app's developer will take a look."
+msgstr ""
+
 #: ../../apps/launcher/src/store.tsx
 msgid "That address isn't a repository on {host}."
 msgstr "该地址不是 {host} 上的代码仓库。"
@@ -9094,6 +9252,10 @@ msgstr "该文件夹中没有 Quiver Launcher 3，也没有这些应用。"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "That isn't a copy this game takes."
 msgstr "此游戏不接受该副本。"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "That one's already in the list."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "That page hit a problem as it closed: {why}"
@@ -9264,6 +9426,10 @@ msgstr "包含 Quiver Launcher 3 程序的文件夹。如果是便携版，就�
 msgid "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The game asked me for it"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "The game asks for it when it starts. Quiver can check yours first."
 msgstr "游戏启动时会提示你提供此文件。Quiver 可以先检查你的副本。"
@@ -9382,6 +9548,14 @@ msgstr ""
 #. Tooltip on a game in a library card's list of its installed ports
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "The selected game will take over the card's buttons"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The setup you shared on {sent} was approved. Quiver now sets other players up the same way. Thanks!"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The setup you shared on {sent} wasn't used."
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
@@ -9523,6 +9697,11 @@ msgstr "它们都已安装，或无法在此安装。"
 msgid "This account is suspended."
 msgstr "此帐户已被暂停。"
 
+#. placeholder {0}: OS_NAMES[platform]
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This adds feedback for {0}. What you said for other platforms stays as it is."
+msgstr "这会添加你在 {0} 上的反馈。你对其他平台的反馈保持不变。"
+
 #: ../../apps/launcher/src/own.tsx
 msgid "This app gets that app's page, artwork and reviews. Its files stay yours: Quiver won't update, move or delete them, so you'd get new versions yourself."
 msgstr "此应用会使用另一个应用的页面、插画和评价。文件仍归你所有：Quiver 不会更新、移动或删除这些文件，因此新版本需要由你自行获取。"
@@ -9547,10 +9726,6 @@ msgstr "此应用未安装在这台电脑上。安装后即可恢复副本。"
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app isn't installed on this device. Install it to restore a copy."
 msgstr "此应用未安装在这台设备上。安装后即可恢复副本。"
-
-#: ../../apps/launcher/src/saves-tab.tsx
-msgid "This app keeps its saves where only it can reach them, so Android asks you to pick the folder once. In the file picker, open the menu, tap this app's name, then “Use this folder”."
-msgstr "此应用把存档保存在只有它自己能访问的位置，所以 Android 需要你选择一次文件夹。在文件选择器中打开菜单，点按此应用的名称，然后点按“使用此文件夹”。"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "This app may keep your saves in its folder. They'll go to the trash too."
@@ -9673,6 +9848,11 @@ msgstr "此版本已撤回，因此不会关联其文件。安装前，你需要
 #: ../../apps/launcher/src/store.tsx
 msgid "This repository has no releases yet."
 msgstr "此代码仓库尚无版本。"
+
+#. placeholder {0}: OS_NAMES[platform]
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This updates your feedback for {0}. What you said for other platforms stays as it is."
+msgstr "这会更新你在 {0} 上的反馈。你对其他平台的反馈保持不变。"
 
 #. Heading of a README's tip callout, as on GitHub
 #: ../ui/src/index.tsx
@@ -10407,6 +10587,10 @@ msgstr ""
 msgid "What comes over"
 msgstr "迁移的内容"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "What is it? (optional)"
+msgstr ""
+
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "What it said last"
 msgstr ""
@@ -10496,6 +10680,10 @@ msgstr "有什么问题或缺少什么？"
 msgid "When {name} asks for it, pick this file: {0}"
 msgstr "当 {name} 提示你提供文件时，请选择此文件：{0}"
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "When {name} asks for them, pick these files:"
+msgstr ""
+
 #: ../../apps/launcher/src/app-files.tsx
 msgid "When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed."
 msgstr "下载的是安装程序时，Quiver 会在安装过程中运行它一次，“游玩”则启动它安装的程序。"
@@ -10542,6 +10730,10 @@ msgstr "你的游戏在哪里？"
 #. Tooltip in the library's View options: Show names
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Where each card shows its name: not at all, in a band on its picture, or under it. While it's off, cards show the picture alone, so the options under it and Details can't be changed."
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Where in the app's folder, with the name the game wants"
 msgstr ""
 
 #: ../../apps/launcher/src/own.tsx
@@ -10721,6 +10913,10 @@ msgstr "你在 {sent} 报告了问题。维护者会查看。"
 msgid "You set it up yourself, so Quiver doesn't ask for it when you play."
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "You shared your setup on {sent}. Quiver staff or the app's developer will take a look."
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "You skipped {updateVersion}. Quiver Launcher offers the next new release."
 msgstr "你跳过了 {updateVersion}。Quiver Launcher 会提供下一个新版本。"
@@ -10752,6 +10948,11 @@ msgstr "已达到 {limit} 个字符的上限。"
 #: ../../apps/launcher/src/discussions.tsx
 msgid "You've reached the {max}-character limit."
 msgstr "已达到 {max} 个字符的上限。"
+
+#. On an app's feedback tab; the platforms are like 'Windows and Linux'
+#: ../../apps/launcher/src/feedback.tsx
+msgid "You've shared how it ran on {list}. Has anything changed since?"
+msgstr "你已分享在 {list} 上的运行体验。之后有什么变化吗？"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "You've shared how it ran. Has anything changed since?"
@@ -10811,6 +11012,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Your cloud saves would go in a folder Quiver hasn't kept this app's saves in on this device. Only use them if this is where the app saves:"
+msgstr ""
+
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Your copies are good ones."
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -10922,6 +11127,10 @@ msgstr ""
 #: ../../apps/launcher/src/store.tsx
 msgid "Your saves from {device} were put in place. The saves that were here are backed up."
 msgstr "已换上来自 {device} 的存档。原先在这里的存档已备份。"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Your setup"
+msgstr ""
 
 #. Tab: the player's own tags
 #: ../../apps/launcher/src/detail.tsx

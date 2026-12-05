@@ -558,8 +558,10 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     let windows_paths = OS == "linux" && (program != exe || steam_proton);
     let (mut copy_args, mut copy_env) = launch::copy_words(copies, windows_paths);
     // Then what the port's own setup file starts its program with (port_setup.rs).
+    // Not while its own setup step hasn't done its work here (skipped, failed, or done in the port's own window): then
+    // it starts as opening it from its folder would, and its own window takes the player through it.
     let words = app_folder.as_deref().filter(|_| !plain).and_then(|d| {
-        let m = port_setup::read(d, setup_file)?;
+        let m = port_setup::read(d, setup_file).filter(|m| port_prepare::set_up(&data.0, m, d))?;
         Some(port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d)))
     });
     if let Some(words) = words {
@@ -604,7 +606,12 @@ async fn launch(
         let _ = (preferred, wine, program, launch, presence);
         let package = android::package(&app_dir(&data, &folder, dir)?).ok_or("This app has no Android version installed. Get its Android download to play it here.")?;
         android::launch(&package)?;
-        // Its play time: until the player comes back to Quiver.
+        // Its play time: until the player comes back to Quiver. Kept on disk too: Android often closes Quiver behind
+        // the app it started, and the Quiver that opens next has to hear of it (`played_while_closed`).
+        match &id {
+            Some(id) => { let _ = std::fs::write(playing_file(&data), playing_record(id, now_secs())); }
+            None => { let _ = std::fs::remove_file(playing_file(&data)); }
+        }
         *app.state::<Playing>().0.lock().unwrap() = id.map(|id| (id, std::time::Instant::now()));
         Ok(())
     }
@@ -658,7 +665,7 @@ fn start(
     // The values the port's own setup file asks for in its settings files (port_config.rs), before it reads them. Not
     // under a copy already running, which may be writing them itself.
     if let Some(d) = app_folder.as_deref().filter(|_| !already) {
-        if let Some(m) = port_setup::read(d, launch.setup_file.as_deref()).filter(|m| port_setup::starts(m, d, &target.exe)) {
+        if let Some(m) = port_setup::read(d, launch.setup_file.as_deref()).filter(|m| port_setup::starts(m, d, &target.exe) && port_prepare::set_up(&data.0, m, d)) {
             let game = launch::port_inputs(&launch.copies).remove("game");
             port_config::at_start(&m, d, OS == "linux" && (target.program != target.exe || target.steam_proton), game.as_deref());
         }
@@ -1480,6 +1487,85 @@ async fn saves_reported(data: State<'_, Data>, of: SavesOf, places: Vec<String>)
 #[cfg(target_os = "android")]
 #[derive(Default)]
 struct Playing(std::sync::Mutex<Option<(String, std::time::Instant)>>);
+
+/// Where Android's Quiver notes the app it started, for the Quiver that opens after Android closed this one.
+#[cfg(target_os = "android")]
+fn playing_file(data: &Data) -> PathBuf {
+    data.0.join("playing.json")
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The note of an app started at `started` (seconds since 1970).
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn playing_record(id: &str, started: u64) -> String {
+    serde_json::json!({ "id": id, "started": started }).to_string()
+}
+
+/// A session longer than this isn't counted as play time: the note was left behind, by a restart of the device, say.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+const LONGEST_SESSION_SECS: u64 = 12 * 60 * 60;
+
+/// The session a note tells of, read at `now`; none when it isn't a note. Its saves are still looked at when the time
+/// can't be trusted, with no play time counted.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn played_from(record: &str, now: u64) -> Option<Played> {
+    let note: serde_json::Value = serde_json::from_str(record).ok()?;
+    let id = note.get("id")?.as_str().filter(|id| !id.is_empty())?.to_string();
+    let seconds = note.get("started").and_then(|s| s.as_u64()).and_then(|started| now.checked_sub(started)).filter(|s| *s <= LONGEST_SESSION_SECS).unwrap_or(0);
+    Some(Played { id, seconds })
+}
+
+#[cfg(test)]
+mod played_tests {
+    use super::*;
+
+    #[test]
+    fn a_note_of_a_started_app_tells_how_long_it_ran() {
+        let played = played_from(&playing_record("dusklight", 1_000), 1_600).unwrap();
+        assert_eq!((played.id.as_str(), played.seconds), ("dusklight", 600));
+    }
+
+    #[test]
+    fn a_note_left_behind_counts_no_play_time_but_still_names_the_app() {
+        // Read a day later, or with the clock set back: the saves are looked at, no hours are made up.
+        assert_eq!(played_from(&playing_record("a", 1_000), 1_000 + LONGEST_SESSION_SECS + 1).unwrap().seconds, 0);
+        assert_eq!(played_from(&playing_record("a", 1_000), 900).unwrap().seconds, 0);
+        assert_eq!(played_from(r#"{"id":"a"}"#, 900).unwrap().seconds, 0);
+    }
+
+    #[test]
+    fn what_isnt_a_note_tells_nothing() {
+        assert!(played_from("", 10).is_none());
+        assert!(played_from("{}", 10).is_none());
+        assert!(played_from(r#"{"id":""}"#, 10).is_none());
+    }
+}
+
+/// Android: tells the page of the app this Quiver's last run started, when Android closed that run before the player
+/// came back, so its play time is counted and its saves are backed up all the same. The page asks once it listens.
+/// Elsewhere Quiver stays open behind the app, so there's nothing to tell.
+#[tauri::command]
+fn played_while_closed(app: tauri::AppHandle, data: State<'_, Data>) {
+    #[cfg(target_os = "android")]
+    {
+        // Still open since it started the app: coming back tells of it (RunEvent::Resumed).
+        if app.state::<Playing>().0.lock().unwrap().is_some() {
+            return;
+        }
+        let file = playing_file(&data);
+        let Ok(record) = std::fs::read_to_string(&file) else { return };
+        let _ = std::fs::remove_file(&file);
+        if let Some(played) = played_from(&record, now_secs()) {
+            let _ = app.emit("app-closed", played);
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = (app, data);
+}
 
 /// The app's icon, saved for shortcuts; none if it can't be fetched.
 async fn shortcut_icon(data: &Data, request: &shortcut::ShortcutRequest) -> Option<PathBuf> {
@@ -2512,6 +2598,24 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
             installed?;
             sandbox::relaunch(&[]).ok_or("Quiver Launcher isn't running as a Flatpak.")?
         }
+        update::Kind::MacApp(bundle) => {
+            update::mac_replaceable(bundle)?;
+            let current = bundle.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                update::swap_app(&current, &bytes, |new| {
+                    #[cfg(target_os = "macos")]
+                    return update::mac_check(&current, new);
+                    #[cfg(not(target_os = "macos"))]
+                    return { let _ = new; Ok(()) };
+                })
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            // Opened once this copy has closed, the way Finder opens an app, so macOS sees the new one start.
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$1\""]).arg(std::process::id().to_string()).arg(bundle);
+            command
+        }
         update::Kind::Elsewhere => return Err("Update Quiver Launcher the way you installed it.".into()),
     };
     start.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
@@ -2728,6 +2832,21 @@ async fn check_copy(app: tauri::AppHandle, file: own_copy::SetupFile, path: Stri
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// Reads a file or folder the player names in a setup they share (share-setup.ts): its name, size and hash, and
+/// where it is in the app's folder when it's in there. Nothing of what's in it leaves the computer.
+#[tauri::command]
+async fn shared_copy(app: tauri::AppHandle, folder: String, dir: Option<String>, path: String) -> Result<own_copy::Shared, String> {
+    let app_dir = present_app_dir(&app.state::<Data>(), &folder, dir).ok();
+    tauri::async_runtime::spawn_blocking(move || {
+        let progress = |done, total| {
+            let _ = app.emit("copy-progress", CopyProgress { id: "shared".into(), step: "check", done, total });
+        };
+        own_copy::shared(app_dir.as_deref(), Path::new(&path), &progress)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Puts a checked copy where the app reads it, when the catalog says where: the path it went to, or null when the
@@ -3655,6 +3774,7 @@ pub fn run() {
             // What an earlier update moved aside.
             match update::kind() {
                 update::Kind::AppImage(image) => update::clean_up(&image),
+                update::Kind::MacApp(bundle) => update::clean_up_app(&bundle),
                 _ => {
                     if let Ok(exe) = std::env::current_exe() {
                         update::clean_up(&exe);
@@ -3899,6 +4019,7 @@ pub fn run() {
             unpack_copy,
             drop_unpacked_copy,
             check_copy,
+            shared_copy,
             place_copy,
             copy_present,
             port_settings,
@@ -3913,7 +4034,8 @@ pub fn run() {
             gamepad::controllers,
             gamepad::page_focus,
             gamepad::controller_labels,
-            links::take_links
+            links::take_links,
+            played_while_closed
         ])
         .build(tauri::generate_context!())
         .expect("error while running Quiver Launcher")
@@ -3937,6 +4059,7 @@ pub fn run() {
             #[cfg(target_os = "android")]
             if let tauri::RunEvent::Resumed | tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } = _event {
                 if let Some((id, started)) = _app.state::<Playing>().0.lock().unwrap().take() {
+                    let _ = std::fs::remove_file(playing_file(&_app.state::<Data>()));
                     let _ = _app.emit("app-closed", Played { id, seconds: started.elapsed().as_secs() });
                 }
             }

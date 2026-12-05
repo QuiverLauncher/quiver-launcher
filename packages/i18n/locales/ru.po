@@ -13,8 +13,8 @@ msgid "\"Ethos\" by Epic Spectrum, from freetouse.com. Change it, or choose musi
 msgstr ""
 
 #: ../../apps/launcher/src/ways-to-play.tsx
-msgid "\"Runs well\" is the share of players who said it runs well for them."
-msgstr "«Работает хорошо» — доля игроков, у которых, по их словам, всё работает хорошо."
+msgid "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
+msgstr "«Работает хорошо» — доля игроков, у которых, по их словам, всё работает отлично или хорошо, с мелкими проблемами."
 
 #. Beside Launch options: the player changed them
 #: ../../apps/launcher/src/launch-options.tsx
@@ -235,8 +235,8 @@ msgstr "Свободно: {0}"
 msgid "{0} has more than one file in it that could be your copy. Choose the one {name} needs."
 msgstr "В {0} несколько файлов, которые могут быть вашей копией. Выберите тот, который нужен {name}."
 
-#. placeholder {0}: placedCount + 1
-#. placeholder {1}: placedCount + queue.length
+#. placeholder {0}: handled.length + 1
+#. placeholder {1}: handled.length + queue.length
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "{0} of {1}"
 msgstr "{0} из {1}"
@@ -565,14 +565,6 @@ msgstr "{hours, plural, one {Она в 48-часовом периоде ожид
 msgid "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 msgstr "{hours, plural, one {пока не предлагается · будет доступна примерно через # час} few {пока не предлагается · будет доступна примерно через # часа} many {пока не предлагается · будет доступна примерно через # часов} other {пока не предлагается · будет доступна примерно через # часа}}"
 
-#: ../../apps/launcher/src/detail.tsx
-msgid "{issues, plural, one {# has issues} other {# have issues}}"
-msgstr "{issues, plural, one {# с проблемами} few {# с проблемами} many {# с проблемами} other {# с проблемами}}"
-
-#: ../ui/src/index.tsx
-msgid "{issues, plural, one {# with issues} other {# with issues}}"
-msgstr "{issues, plural, one {# с проблемами} few {# с проблемами} many {# с проблемами} other {# с проблемами}}"
-
 #: ../../apps/launcher/src/mods.tsx
 msgid "{kb} KB"
 msgstr "{kb} КБ"
@@ -613,9 +605,19 @@ msgstr "Осталось {left} из {most} запросов на эту мин�
 msgid "{listed} and {more} more"
 msgstr "{listed} и ещё {more}"
 
+#: ../../apps/launcher/src/detail.tsx
+#: ../ui/src/index.tsx
+msgid "{major, plural, one {# major issues} other {# major issues}}"
+msgstr "{major, plural, one {# с серьёзными проблемами} few {# с серьёзными проблемами} many {# с серьёзными проблемами} other {# с серьёзными проблемами}}"
+
 #: ../../apps/launcher/src/mods.tsx
 msgid "{mb} MB"
 msgstr "{mb} МБ"
+
+#: ../../apps/launcher/src/detail.tsx
+#: ../ui/src/index.tsx
+msgid "{minor, plural, one {# minor issues} other {# minor issues}}"
+msgstr "{minor, plural, one {# с мелкими проблемами} few {# с мелкими проблемами} many {# с мелкими проблемами} other {# с мелкими проблемами}}"
 
 #: ../../apps/launcher/src/sidebar.ts
 msgid "{minutes, plural, one {# minute} other {# minutes}}"
@@ -886,12 +888,12 @@ msgid "{release} is less than 48 hours old. You've chosen to wait 48 hours for u
 msgstr "{release} вышла меньше 48 часов назад. Вы выбрали ждать обновлений 48 часов, чтобы Quiver успел отозвать версию, если она окажется вредоносной, прежде чем она дойдёт до вас. Если установить её сейчас, это ожидание будет пропущено."
 
 #: ../ui/src/index.tsx
-msgid "{runs, plural, one {# runs well} other {# run well}}"
-msgstr "{runs, plural, one {# работает хорошо} few {# работают хорошо} many {# работают хорошо} other {# работают хорошо}}"
+msgid "{runs, plural, one {# runs great} other {# run great}}"
+msgstr "{runs, plural, one {# работает отлично} few {# работают отлично} many {# работают отлично} other {# работают отлично}}"
 
 #: ../../apps/launcher/src/detail.tsx
-msgid "{runs, plural, one {# runs well} other {# runs well}}"
-msgstr "{runs, plural, one {# работает хорошо} few {# работают хорошо} many {# работают хорошо} other {# работают хорошо}}"
+msgid "{runs, plural, one {# runs great} other {# runs great}}"
+msgstr "{runs, plural, one {# работает отлично} few {# работают отлично} many {# работают отлично} other {# работают отлично}}"
 
 #. A file's size in gigabytes
 #: ../../apps/launcher/src/downloads.ts
@@ -931,17 +933,14 @@ msgstr "{tb} ТБ"
 msgid "{there, plural, one {This folder already has saves of # app. Quiver offers them when you start it here.} other {This folder already has saves of # apps. Quiver offers them when you start those apps here.}}"
 msgstr ""
 
-#: ../ui/src/index.tsx
-msgid "{total, plural, one {# player} other {# players}}"
-msgstr "{total, plural, one {# игрок} few {# игрока} many {# игроков} other {# игрока}}"
-
 #: ../../apps/launcher/src/ways-to-play.tsx
+#: ../ui/src/index.tsx
 msgid "{total, plural, one {# report} other {# reports}}"
 msgstr "{total, plural, one {# отзыв} few {# отзыва} many {# отзывов} other {# отзыва}}"
 
 #: ../../apps/launcher/src/detail.tsx
-msgid "{total, plural, one {From the newest player feedback: # player tested this version} other {From the newest player feedback: # players tested this version}}"
-msgstr "{total, plural, one {По последним отзывам: эту версию проверил # игрок} few {По последним отзывам: эту версию проверили # игрока} many {По последним отзывам: эту версию проверили # игроков} other {По последним отзывам: эту версию проверили # игрока}}"
+msgid "{total, plural, one {From the newest player feedback: # report on this version} other {From the newest player feedback: # reports on this version}}"
+msgstr "{total, plural, one {По последним отзывам: # отзыв об этой версии} few {По последним отзывам: # отзыва об этой версии} many {По последним отзывам: # отзывов об этой версии} other {По последним отзывам: # отзыва об этой версии}}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{unavailable, plural, one {# of its apps left the catalog.} other {# of its apps left the catalog.}}"
@@ -1137,6 +1136,10 @@ msgstr "Сопровождающий посмотрел проблему, о к�
 msgid "A moderator hid your feedback, so others can't see it."
 msgstr "Модератор скрыл ваш отзыв, и другие его не видят."
 
+#: ../../apps/launcher/src/feedback.tsx
+msgid "A nearly flawless experience after following the setup on this page."
+msgstr "После настройки по этой странице всё работает почти безупречно."
+
 #. Library Group by menu: sorted by name, each first letter starts a row of its own
 #: ../../apps/launcher/src/library-view.tsx
 msgid "A new row for each letter"
@@ -1279,6 +1282,14 @@ msgstr "Добавить консоль…"
 msgid "Add a divider"
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add a file"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add a folder"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-settings.tsx
 msgid "Add a folder for {console}"
 msgstr "Добавить папку для {console}"
@@ -1332,9 +1343,18 @@ msgstr "Добавить эл. почту"
 msgid "Add and get"
 msgstr "Добавить и получить"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add another file"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Add another folder…"
 msgstr "Добавить ещё папку…"
+
+#. Button: share feedback on how an app ran on another platform than the ones already done
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Add another platform"
+msgstr "Добавить другую платформу"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Add another system for {name}"
@@ -1373,6 +1393,10 @@ msgstr "Добавить папки…"
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Add selected to Steam"
 msgstr "Добавить выбранные в Steam"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Add the file the app needed first."
+msgstr ""
 
 #. Button over the apps selected in Discover: adds them to the library without installing them
 #: ../../apps/launcher/src/browse-ticking.tsx
@@ -1590,6 +1614,10 @@ msgstr ""
 msgid "Android keeps each app's files to itself. Some apps offer their folder in Android's file picker: open its menu and look for the app's name. If it isn't there, Quiver can't back up this app's saves yet."
 msgstr "Android не даёт другим приложениям доступ к файлам приложения. Некоторые приложения предлагают свою папку в окне выбора файлов Android: откройте его меню и найдите название приложения. Если его там нет, Quiver пока не может создавать копии сохранений этого приложения."
 
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Android only lets Quiver back up this app's saves after you pick its folder once. Just pick the app's folder. Quiver finds the saves inside it."
+msgstr "Android разрешает Quiver делать копии сохранений этого приложения только после того, как вы один раз выберете его папку. Просто выберите папку приложения. Quiver сам найдёт в ней сохранения."
+
 #: ../../apps/launcher/src/announcements-ui.tsx
 msgid "Announcement"
 msgstr "Объявление"
@@ -1639,6 +1667,10 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 msgid "Anyone with the link can see it on quiverlauncher.com and add it to their library. Changes you make here reach them when you update it."
 msgstr "Любой, у кого есть ссылка, увидит его на quiverlauncher.com и сможет добавить в свою библиотеку. Ваши изменения дойдут до них, когда вы его обновите."
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Anything the next player should know? (optional)"
+msgstr ""
 
 #. Which name is the large one on a library card: the app's (the port's)
 #: ../../apps/launcher/src/own.tsx
@@ -2207,6 +2239,7 @@ msgstr "Нельзя добавить: Quiver Launcher 3 не знает, отк
 #: ../../apps/launcher/src/release-files.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Cancel"
@@ -3104,6 +3137,10 @@ msgid "Couldn't send them just now. Try again soon."
 msgstr "Сейчас отправить не удалось. Повторите попытку чуть позже."
 
 #: ../../apps/launcher/src/account.tsx
+msgid "Couldn't share it. Try again."
+msgstr ""
+
+#: ../../apps/launcher/src/account.tsx
 msgid "Couldn't share this playlist. Try again."
 msgstr "Не удалось открыть доступ к плейлисту. Попробуйте ещё раз."
 
@@ -3132,10 +3169,6 @@ msgstr "Обложка"
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Cover address"
 msgstr "Адрес обложки"
-
-#: ../../apps/launcher/src/feedback.tsx
-msgid "Crashes, poor performance, broken controls or features, or I had to do extra setup this page didn't mention."
-msgstr "Вылеты, низкая производительность, сломанное управление или функции, либо понадобилась дополнительная настройка, о которой на этой странице не сказано."
 
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Create a token"
@@ -3415,11 +3448,13 @@ msgstr "Пока не играть"
 #. Button: stops selecting apps in the library
 #. Closes a dialog
 #. Closes the thanks after a problem was reported
+#. Closes the thanks after a setup was shared
 #: ../../apps/launcher/src/announcements-ui.tsx
 #: ../../apps/launcher/src/browse-ticking.tsx
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Done"
 msgstr "Готово"
 
@@ -3826,9 +3861,17 @@ msgstr "Для приложений, которые это поддержива�
 msgid "For archiving only. Every version of every app can need terabytes of storage and a very long time to download."
 msgstr "Только для архивирования. Каждая версия каждого приложения может занять терабайты и очень долго скачиваться."
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "For example: it needs the US version, and the first start takes a minute."
+msgstr ""
+
 #: ../../apps/launcher/src/correction.tsx
 msgid "For example: it starts the level editor instead of the game, or it needs the US version of the game."
 msgstr "Например: запускается редактор уровней вместо игры, или нужна американская версия игры."
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "For example: Majora's Mask (US) ROM"
+msgstr ""
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Player feedback."
@@ -4043,6 +4086,10 @@ msgstr "Больше нет там, где был опубликован"
 msgid "Good copy"
 msgstr "Хорошая копия"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it's approved, Quiver sets the next player up the same way."
+msgstr ""
+
 #. Top bar colour setting: its usual colour, fading out towards its bottom
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Gradient"
@@ -4114,11 +4161,6 @@ msgstr ""
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Group shadows"
 msgstr ""
-
-#: ../../apps/launcher/src/feedback.tsx
-#: ../ui/src/index.tsx
-msgid "Has issues"
-msgstr "Есть проблемы"
 
 #. Library section, Group by status: installed apps with an update waiting
 #: ../../apps/launcher/src/group.ts
@@ -4328,6 +4370,11 @@ msgstr ""
 msgid "How should apps update?"
 msgstr "Как обновлять приложения?"
 
+#. placeholder {0}: copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "How the game got {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/github-token.tsx
 #: ../../apps/launcher/src/gitlab-token.tsx
 msgid "How to make one"
@@ -4337,13 +4384,13 @@ msgstr "Как его создать"
 msgid "I already have an account"
 msgstr "У меня уже есть аккаунт"
 
-#: ../../apps/launcher/src/feedback.tsx
-msgid "I followed the setup on this page and had no problems."
-msgstr "Настройка по этой странице прошла без проблем."
-
 #: ../../apps/launcher/src/App.tsx
 msgid "I have {updateVersion}"
 msgstr "У меня уже {updateVersion}"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "I put it in the app's folder"
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "I understand Quiver blocked this release"
@@ -4740,10 +4787,6 @@ msgstr ""
 msgid "It closed, and its developer explains why like this:"
 msgstr ""
 
-#: ../../apps/launcher/src/feedback.tsx
-msgid "It didn't run"
-msgstr "Не запустилось"
-
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It didn't say why."
 msgstr ""
@@ -4769,8 +4812,8 @@ msgid "It may have been deleted or hidden."
 msgstr "Возможно, его удалили или скрыли."
 
 #: ../../apps/launcher/src/feedback.tsx
-msgid "It ran, but I had issues"
-msgstr "Запустилось, но были проблемы"
+msgid "It runs, but has frequent or severe problems, such as crashes, broken controls or features, or very poor performance, which make it unpleasant to play."
+msgstr "Запускается, но есть частые или серьёзные проблемы — вылеты, сломанное управление или функции, очень низкая производительность, — из-за которых играть неприятно."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "It starts <0>{executable}</0>. That file is outside the app's folder, so it won't be deleted. You can delete it yourself if you don't need it."
@@ -4796,10 +4839,6 @@ msgstr ""
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "It takes: {0}"
 msgstr "Подходит: {0}"
-
-#: ../../apps/launcher/src/feedback.tsx
-msgid "It worked well"
-msgstr "Работало хорошо"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "It wouldn't install, open, or start."
@@ -5355,6 +5394,13 @@ msgstr "Создана вами"
 msgid "Main releases only"
 msgstr "Только основные версии"
 
+#. Answer to “How did it run?”: it runs poorly, with major issues
+#. Verdict on an app: most players said it runs poorly, with major issues
+#: ../../apps/launcher/src/feedback.tsx
+#: ../ui/src/index.tsx
+msgid "Major issues"
+msgstr "Серьёзные проблемы"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Make a copy"
 msgstr "Создать копию"
@@ -5473,6 +5519,13 @@ msgstr ""
 msgid "Minimize"
 msgstr "Свернуть"
 
+#. Answer to “How did it run?”: it runs well, with minor issues
+#. Verdict on an app: most players said it runs well, with minor issues
+#: ../../apps/launcher/src/feedback.tsx
+#: ../ui/src/index.tsx
+msgid "Minor issues"
+msgstr "Мелкие проблемы"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Miss the tag filters from Quiver Launcher 3? Try the side panel view that holds your playlists."
 msgstr "Скучаете по фильтрам тегов из Quiver Launcher 3? Попробуйте вид с боковой панелью, где собраны ваши плейлисты."
@@ -5560,6 +5613,10 @@ msgstr "В основном ИИ"
 #: ../ui/src/index.tsx
 msgid "Mostly AI-generated"
 msgstr "В основном создано ИИ"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Mostly enjoyable, with infrequent or minor issues, or I had to do some setup this page didn't mention."
+msgstr "В целом играть приятно: проблемы редкие или мелкие, либо понадобилась настройка, о которой на этой странице не сказано."
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Mouse wheel speed"
@@ -5948,6 +6005,10 @@ msgstr "Пока нет обсуждений приложений из ваше�
 msgid "No discussions yet. Ask a question or share a tip."
 msgstr "Обсуждений пока нет. Задайте вопрос или поделитесь советом."
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "No easy setup yet. Got it running? Share how, and Quiver sets the next player up."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "No features listed yet."
 msgstr ""
@@ -6173,12 +6234,14 @@ msgstr "Ещё не установлено"
 msgid "Not kept yet"
 msgstr "Пока не сохранено"
 
+#. Button: stop asking the player to share their setup of this app
 #: ../../apps/launcher/src/app-updates.tsx
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/old-library.tsx
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Not now"
 msgstr "Не сейчас"
@@ -6348,12 +6411,20 @@ msgstr "OK"
 msgid "On / off"
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Once it's approved, Quiver sets the next player up the same way."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online co-op"
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online multiplayer"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Only each file's name, size and hash are sent. The file never leaves your computer."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -6708,8 +6779,13 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/port-prepare.tsx
 msgid "Play anyway"
 msgstr "Всё равно играть"
+
+#: ../../apps/launcher/src/port-prepare.tsx
+msgid "Play anyway starts {name} as opening it from its folder would, so its own window can take you through setting it up."
+msgstr ""
 
 #. The setup's music step: Quiver plays its own music in the background
 #: ../../apps/launcher/src/setup.tsx
@@ -6953,6 +7029,10 @@ msgstr "Быстрое действие"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quit"
 msgstr "Выйти"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Quiver already sets this app up this way. Thanks for checking."
+msgstr ""
 
 #. Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again
 #: ../../apps/launcher/src/settings-page.tsx
@@ -7285,10 +7365,6 @@ msgstr "Теперь это приложение есть в каталоге Qu
 msgid "Quiver's catalog lists this app now, and checks its releases. Switching keeps its files, play time and your settings."
 msgstr "Теперь это приложение есть в каталоге Quiver, и его версии проверяются. При переключении сохранятся его файлы, время в игре и ваши настройки."
 
-#: ../../apps/launcher/src/own-copy-setup.tsx
-msgid "Quiver's copy of {name} isn't set up yet, so it needs this from you, even if you set the game up somewhere else before."
-msgstr ""
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver's maintainers trust this creator"
 msgstr "Сопровождающие Quiver доверяют этому автору"
@@ -7309,6 +7385,16 @@ msgstr "Читать далее"
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Read the README"
 msgstr "Читать README"
+
+#. placeholder {0}: fileName(reading)
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Reading {0}…"
+msgstr ""
+
+#. placeholder {0}: fileName(reading)
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Reading {0}… {percent}%"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Ready"
@@ -7430,6 +7516,7 @@ msgstr ""
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Remove"
 msgstr "Убрать"
@@ -7437,6 +7524,11 @@ msgstr "Убрать"
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Remove “{tag}” from {count}?"
 msgstr "Убрать «{tag}» у {count}?"
+
+#. placeholder {0}: copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Remove {0}"
+msgstr ""
 
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
@@ -7770,16 +7862,23 @@ msgstr ""
 msgid "Run with"
 msgstr "Запускать через"
 
-#. Under the share of players who said an app runs well, on a list of a game's apps
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/index.tsx
+msgid "Runs great"
+msgstr "Работает отлично"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Runs poorly, major issues"
+msgstr "Работает плохо, серьёзные проблемы"
+
+#. Under the share of players who said an app runs well, on a list of a game's apps
+#: ../../apps/launcher/src/ways-to-play.tsx
 msgid "Runs well"
 msgstr "Работает хорошо"
 
 #: ../../apps/launcher/src/feedback.tsx
-msgid "Runs with issues"
-msgstr "Работает с проблемами"
+msgid "Runs well, minor issues"
+msgstr "Работает хорошо, мелкие проблемы"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Same as the system"
@@ -7860,6 +7959,16 @@ msgstr "Опишите, что пошло не так, чтобы разрабо
 #: ../../apps/launcher/src/correction.tsx
 msgid "Say what's wrong or missing."
 msgstr "Опишите, что неверно или чего не хватает."
+
+#. placeholder {0}: bad.copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Say where {0} goes in the app's folder, like roms/game.z64."
+msgstr ""
+
+#. placeholder {0}: vague.copy.name
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Say where the folder {0} goes in the app's folder."
+msgstr ""
 
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Mouse wheel speed
 #: ../../apps/launcher/src/settings-page.tsx
@@ -8221,11 +8330,13 @@ msgstr "несколько антивирусов отмечают один из
 msgid "Shape"
 msgstr ""
 
+#. Button: send the player's setup of an app to Quiver
 #. Button: share the player's feedback
 #. Shares a playlist
 #. Shares a playlist
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Share"
 msgstr "Поделиться"
 
@@ -8237,6 +8348,10 @@ msgstr "Поделиться «{name}»"
 msgid "Share a playlist"
 msgstr "Поделиться плейлистом"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Share another"
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Share feedback…"
 msgstr "Оставить отзыв…"
@@ -8245,6 +8360,15 @@ msgstr "Оставить отзыв…"
 msgid "Share how it ran"
 msgstr "Рассказать, как работало"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Share your setup"
+msgstr ""
+
+#. App page menu item: send Quiver the game files this app needed and where they went, so it can set other players up
+#: ../../apps/launcher/src/App.tsx
+msgid "Share your setup…"
+msgstr ""
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Shared playlist"
 msgstr "Общий плейлист"
@@ -8252,6 +8376,10 @@ msgstr "Общий плейлист"
 #: ../../apps/launcher/src/library.tsx
 msgid "Shared playlist link"
 msgstr "Ссылка на общий плейлист"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Sharing…"
+msgstr ""
 
 #. Banners: the banners at their usual height
 #: ../../apps/launcher/src/library-view.tsx
@@ -8405,6 +8533,10 @@ msgstr "Показывать длинные названия в нескольк
 #: ../../apps/launcher/src/mods.tsx
 msgid "Show more"
 msgstr "Показать ещё"
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Show my account name on it once it's approved"
+msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Show my PC specs to other players"
@@ -8595,6 +8727,11 @@ msgstr ""
 #. Top bar's right-click menu: turns the library's Single row layout on or off
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Single row on or off"
+msgstr ""
+
+#. Button: don't set up this copy of the game now, go on to the next one
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Skip"
 msgstr ""
 
 #: ../../apps/launcher/src/setup.tsx
@@ -9016,10 +9153,27 @@ msgstr "Теги"
 msgid "Tall"
 msgstr ""
 
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap “Use this folder” straight away, without opening any folder."
+msgstr "Сразу нажмите «Использовать эту папку», не открывая никаких папок."
+
+#. Android file picker step. {pickName} is the app's name as the picker's side menu lists it, like Dusklight
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap {pickName}."
+msgstr "Нажмите {pickName}."
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap ☰ at the top left."
+msgstr "Нажмите ☰ вверху слева."
+
 #. Settings → Top Bar's instructions on a touch screen
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Tap a button to show or hide it in the top bar. To move one, touch and hold it, then drag it. + adds a divider; drag a divider onto + to remove it."
 msgstr ""
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Tap Choose save folder."
+msgstr "Нажмите «Выбрать папку сохранений»."
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Tell others how it ran after following the setup."
@@ -9071,6 +9225,10 @@ msgstr "Спасибо, что рассказали, как работало."
 msgid "Thanks! A maintainer will take a look."
 msgstr "Спасибо! Сопровождающий посмотрит."
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Thanks! Quiver staff or the app's developer will take a look."
+msgstr ""
+
 #: ../../apps/launcher/src/store.tsx
 msgid "That address isn't a repository on {host}."
 msgstr ""
@@ -9094,6 +9252,10 @@ msgstr "В этой папке нет ни Quiver Launcher 3, ни этих пр
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "That isn't a copy this game takes."
 msgstr "Эта копия не подходит игре."
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "That one's already in the list."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "That page hit a problem as it closed: {why}"
@@ -9264,6 +9426,10 @@ msgstr "Папка, в которой лежит программа Quiver Launc
 msgid "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The game asked me for it"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "The game asks for it when it starts. Quiver can check yours first."
 msgstr "Игра попросит её при запуске. Quiver может заранее проверить вашу."
@@ -9382,6 +9548,14 @@ msgstr ""
 #. Tooltip on a game in a library card's list of its installed ports
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "The selected game will take over the card's buttons"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The setup you shared on {sent} was approved. Quiver now sets other players up the same way. Thanks!"
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "The setup you shared on {sent} wasn't used."
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
@@ -9523,6 +9697,11 @@ msgstr "Все они уже установлены или не могут бы�
 msgid "This account is suspended."
 msgstr "Этот аккаунт приостановлен."
 
+#. placeholder {0}: OS_NAMES[platform]
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This adds feedback for {0}. What you said for other platforms stays as it is."
+msgstr "Так вы добавите отзыв для {0}. Отзывы для других платформ останутся как есть."
+
 #: ../../apps/launcher/src/own.tsx
 msgid "This app gets that app's page, artwork and reviews. Its files stay yours: Quiver won't update, move or delete them, so you'd get new versions yourself."
 msgstr "Это приложение получит страницу, оформление и отзывы того приложения. Его файлы остаются вашими: Quiver не будет их обновлять, перемещать или удалять, поэтому новые версии вы загружаете сами."
@@ -9547,10 +9726,6 @@ msgstr "Это приложение не установлено на этом к
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app isn't installed on this device. Install it to restore a copy."
 msgstr "Это приложение не установлено на этом устройстве. Установите его, чтобы восстановить копию."
-
-#: ../../apps/launcher/src/saves-tab.tsx
-msgid "This app keeps its saves where only it can reach them, so Android asks you to pick the folder once. In the file picker, open the menu, tap this app's name, then “Use this folder”."
-msgstr "Это приложение хранит сохранения там, куда есть доступ только у него, поэтому Android просит один раз выбрать папку. В окне выбора файлов откройте меню, нажмите название этого приложения, затем «Использовать эту папку»."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "This app may keep your saves in its folder. They'll go to the trash too."
@@ -9673,6 +9848,11 @@ msgstr "Эта версия отозвана, поэтому ссылок на �
 #: ../../apps/launcher/src/store.tsx
 msgid "This repository has no releases yet."
 msgstr "В этом репозитории пока нет версий."
+
+#. placeholder {0}: OS_NAMES[platform]
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This updates your feedback for {0}. What you said for other platforms stays as it is."
+msgstr "Так вы обновите отзыв для {0}. Отзывы для других платформ останутся как есть."
 
 #. Heading of a README's tip callout, as on GitHub
 #: ../ui/src/index.tsx
@@ -10407,6 +10587,10 @@ msgstr ""
 msgid "What comes over"
 msgstr "Что будет перенесено"
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "What is it? (optional)"
+msgstr ""
+
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "What it said last"
 msgstr ""
@@ -10496,6 +10680,10 @@ msgstr "Что не так или чего не хватает?"
 msgid "When {name} asks for it, pick this file: {0}"
 msgstr "Когда {name} попросит, выберите этот файл: {0}"
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "When {name} asks for them, pick these files:"
+msgstr ""
+
 #: ../../apps/launcher/src/app-files.tsx
 msgid "When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed."
 msgstr "Если загрузка — установщик, Quiver запускает его один раз при установке, а «Играть» запускает то, что он установил."
@@ -10542,6 +10730,10 @@ msgstr "Где ваши игры?"
 #. Tooltip in the library's View options: Show names
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Where each card shows its name: not at all, in a band on its picture, or under it. While it's off, cards show the picture alone, so the options under it and Details can't be changed."
+msgstr ""
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Where in the app's folder, with the name the game wants"
 msgstr ""
 
 #: ../../apps/launcher/src/own.tsx
@@ -10721,6 +10913,10 @@ msgstr "Вы сообщили о проблеме {sent}. Сопровождаю
 msgid "You set it up yourself, so Quiver doesn't ask for it when you play."
 msgstr ""
 
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "You shared your setup on {sent}. Quiver staff or the app's developer will take a look."
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "You skipped {updateVersion}. Quiver Launcher offers the next new release."
 msgstr "Вы пропустили {updateVersion}. Quiver Launcher предложит следующую новую версию."
@@ -10752,6 +10948,11 @@ msgstr "Достигнут лимит символов: {limit}."
 #: ../../apps/launcher/src/discussions.tsx
 msgid "You've reached the {max}-character limit."
 msgstr "Вы достигли лимита в {max} символов."
+
+#. On an app's feedback tab; the platforms are like 'Windows and Linux'
+#: ../../apps/launcher/src/feedback.tsx
+msgid "You've shared how it ran on {list}. Has anything changed since?"
+msgstr "Вы уже рассказали, как работало на {list}. Что-нибудь изменилось с тех пор?"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "You've shared how it ran. Has anything changed since?"
@@ -10811,6 +11012,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Your cloud saves would go in a folder Quiver hasn't kept this app's saves in on this device. Only use them if this is where the app saves:"
+msgstr ""
+
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Your copies are good ones."
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -10922,6 +11127,10 @@ msgstr ""
 #: ../../apps/launcher/src/store.tsx
 msgid "Your saves from {device} were put in place. The saves that were here are backed up."
 msgstr "Сохранения с {device} установлены. Для тех, что были здесь, создана копия."
+
+#: ../../apps/launcher/src/share-setup-ui.tsx
+msgid "Your setup"
+msgstr ""
 
 #. Tab: the player's own tags
 #: ../../apps/launcher/src/detail.tsx

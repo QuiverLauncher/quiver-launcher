@@ -203,8 +203,6 @@ export type MissingInput = {
   orFolder: boolean;
   asGiven: boolean;
   extensions: string[];
-  /** The step names the files it leaves and they aren't there: a setup done in the port's own window doesn't stand in. */
-  notSetUp?: boolean;
 };
 /** A file the setup step says is wrong, why (in the port's words, or empty), and what to ask for again. */
 export type WrongInput = { id: string; reason: string; input: MissingInput };
@@ -234,6 +232,17 @@ export type CheckedCopy = {
   problem?: string | null;
   size: number;
   sha1?: string | null;
+};
+/** A file or folder of the player's as a setup they share names it (own_copy.rs): never what's in it. */
+export type SharedCopy = {
+  name: string;
+  folder: boolean;
+  size: number;
+  sha1?: string | null;
+  /** Where it is in the app's folder, with / between, when it's in there. */
+  inside?: string | null;
+  /** For a folder: a few of the names in it. */
+  contains: string[];
 };
 /** How far checking or putting a copy in place has got. */
 export type CopyProgress = { id: string; step: "check" | "place"; done: number; total: number };
@@ -443,6 +452,11 @@ export const native = {
   setDiscordPresence: (enabled: boolean, texts: { idle: string; button: string }) => invoke<void>("set_discord_presence", { enabled, texts }),
   /** An app started with an id has closed, after running this long; one a shortcut started says how it ended. */
   onAppClosed: (handler: (p: Closed) => void) => listen<Closed>("app-closed", (e) => handler(e.payload)),
+  /**
+   * Android: asks for the app the last run of Quiver started, when Android closed that run before the player came
+   * back. It comes as `onAppClosed`, once. Nothing comes elsewhere.
+   */
+  playedWhileClosed: () => invoke<void>("played_while_closed"),
   /** An app the launcher started closed with an error right after starting, or crashed (game_log.rs). */
   onAppFailed: (handler: (p: GameFailure) => void) => listen<GameFailure>("app-failed", (e) => handler(e.payload)),
   /** The end of what an app (by its id) last wrote as it ran, for a report of it; empty when it wrote nothing. */
@@ -725,6 +739,8 @@ export const native = {
   dropUnpackedCopy: (folder: string, dir: string | undefined, file: SetupFile, keep?: string) =>
     invoke<void>("drop_unpacked_copy", { folder, dir, file, keep: keep || null }),
   checkCopy: (file: SetupFile, path: string) => invoke<CheckedCopy>("check_copy", { file, path }),
+  /** Reads a file or folder for a setup the player shares: its progress comes as a copy's does, under the id "shared". */
+  sharedCopy: (folder: string, dir: string | undefined, path: string) => invoke<SharedCopy>("shared_copy", { folder, dir, path }),
   /**
    * Puts a checked copy where the app reads it; where it went, or null when the app is told by flag or variable. One
    * unpacked from an archive that goes nowhere else is placed where it was unpacked.

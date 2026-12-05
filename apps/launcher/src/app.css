@@ -246,6 +246,8 @@ button.danger { color: var(--danger); }
 .port-prepare-step { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .port-prepare-lines { max-height: 220px; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--field); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .port-prepare-body .row { flex-wrap: wrap; }
+/* Five buttons once the step failed: each keeps its words on one line, and they wrap to a second row instead. */
+.port-prepare-body .row > button { flex: 1 0 auto; white-space: nowrap; }
 /* On a narrow screen the buttons go under the text rather than squeezing it to a word a line. */
 .banner { flex-wrap: wrap; }
 .banner p { flex: 1 1 220px; }
@@ -648,6 +650,7 @@ main.app-main { padding: 0 0 40px; }
 .runs-bar { display: flex; gap: 2px; height: 6px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
 .runs-bar > span { min-width: 6px; }
 .runs-bar > .runs-positive { background: var(--green); }
+.runs-bar > .runs-minor { background: var(--minor); }
 .runs-bar > .runs-caution { background: var(--caution); }
 .runs-bar > .runs-negative { background: var(--danger); }
 /* More like this (discover.tsx), across the page's foot under both columns. */
@@ -702,6 +705,7 @@ main.app-main { padding: 0 0 40px; }
 .save-source, .save-said { margin: 0; }
 .save-said { font-size: 13px; }
 .save-said.error { color: var(--red-text); }
+.save-steps { padding-left: 20px; margin-top: 6px; display: grid; gap: 2px; }
 /* A backup that looks like more than saves: what it is and what to do, above Choose folder. */
 .save-look { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 8px; background: var(--field); }
 /* Settings, Cache (cache-page.tsx): a mode's storage warning, the room used, the folder and what's under way. */
@@ -1075,6 +1079,7 @@ main.app-main { padding: 0 0 40px; }
 .app-page .button.small { padding: 7px 12px; gap: 7px; }
 .app-page .text-button { padding: 8px 0; color: var(--link); font-size: 12px; }
 .app-page .positive { color: var(--green); }
+.app-page .minor { color: var(--minor); }
 .app-page .caution { color: var(--caution); }
 .app-page .negative { color: var(--danger); }
 .app-page textarea { font: inherit; }
@@ -1196,7 +1201,8 @@ main.app-main { padding: 0 0 40px; }
 .release-said { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 24px; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 500; background: color-mix(in srgb, var(--field) 70%, var(--raised)); box-shadow: inset 0 0 0 1px var(--button); }
 .release-said > span { display: inline-flex; align-items: center; gap: 5px; }
 .release-said .said-runs { color: var(--green); }
-.release-said .said-issues { color: var(--caution); }
+.release-said .said-minor { color: var(--minor); }
+.release-said .said-major { color: var(--caution); }
 .release-said .said-broken { color: var(--danger); }
 .release-tag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .release-tag.withdrawn { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
@@ -1269,6 +1275,8 @@ button.download { width: 100%; text-align: left; }
 .share-prompt.compact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px 16px; padding: 14px 18px; }
 .share-prompt.compact p { display: flex; align-items: center; gap: 8px; margin: 0; }
 .share-prompt.compact p svg { color: var(--green); flex-shrink: 0; }
+/* Update your notes, and Add another platform. */
+.share-prompt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .share-prompt > svg { color: var(--accent); margin-bottom: 4px; }
 .share-prompt h3 { font-size: 16px; }
 .share-prompt p { color: var(--text-3); font-size: 13px; margin: 0 0 8px; }
@@ -1369,6 +1377,29 @@ button.download { width: 100%; text-align: left; }
 .correction-reply { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .correction-notice > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .correction-notice > div p { margin: 0; }
+/* Share your setup (share-setup-ui.tsx): the correction dialog's form, with a list of the player's files. */
+.share-setup-dialog { width: min(620px, 100%); }
+.share-setup-intro { margin: 0; }
+.share-setup-files { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.share-setup-file { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.share-setup-file-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.share-setup-file-head strong { min-width: 0; overflow-wrap: anywhere; }
+.share-setup-file-head .muted { flex: none; font-size: 13px; }
+.share-setup-dialog .share-setup-file-head .panel-close { display: grid; flex: none; width: 28px; height: 28px; min-height: 0; margin-left: auto; padding: 0; background: none; }
+.share-setup-dialog .share-setup-file-head .panel-close:hover { background: var(--field-hover); }
+.share-setup-ways { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.share-setup-ways label, .share-setup-credit { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+/* Its own sizes: opened from the Play row or the side panel, whose buttons are sized for them. */
+.share-setup-adds { display: flex; flex-wrap: wrap; gap: 10px; }
+.share-setup-dialog .share-setup-adds .button { display: inline-flex; flex: 1 1 180px; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 7px 12px; font-size: 13px; }
+.share-setup-reading { margin: 0; }
+/* Laid out as the correction panel it sits under, under its own name: that one is only there once the player has reported something. */
+.share-setup-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-block: 14px; }
+.share-setup-panel p { margin: 0; }
+.share-setup-panel .link-button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.share-setup-prompt .row { align-items: center; gap: 14px; }
+.share-setup-prompt .button { display: inline-flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; }
+.share-setup-prompt .link-button { flex: none; width: auto; padding: 0; background: none; }
 .correction-form .field { display: grid; gap: 6px; }
 .correction-form textarea { resize: vertical; }
 .correction-form .character-count { margin: -6px 0 0; }
@@ -1555,6 +1586,7 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 .own-copy-problem { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--danger); border-radius: 8px; }
 .own-copy-problem p { margin: 0 0 4px; }
 .own-copy-path { overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+.own-copy-prompt .own-copy-picks { margin: -4px 0 14px; padding-left: 20px; overflow-wrap: anywhere; }
 .game-menu-new { margin: 2px 0 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; outline: 0; }
 .game-menu-new:focus { border-color: var(--accent); }
 .playlists { flex-wrap: nowrap; }
@@ -4992,12 +5024,15 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .banner-slides.fit-banner .continue-inner, .continue.fit-banner .continue-inner { min-height: 0; height: 100%; }
 .banner-slides.fit-banner .banner-slide > .continue { height: 100%; }
 /* Using the keys or a controller, the Single row layout's cards show no buttons: what they do is in the controller's hints at the window's foot. */
-:root[data-navigating] .group-row.bottom-row .library-grid > .library-tile.entry-card .tile-overlay { opacity: 0; }
-:root[data-navigating] .group-row.bottom-row .library-tile .tile-overlay > :is(.tile-main, .tile-icons, .tile-ports, .tile-facts) { pointer-events: none; }
+/* Set on the row, not on every card's buttons from the root's flag: that had the mouse and the keys taking over restyle
+   each card's buttons in every layout, the grid's too (docs/ui-performance.md). */
+.group-row.bottom-row { --nav-shown: 1; --nav-events: auto; }
+:root[data-navigating] .group-row.bottom-row { --nav-shown: 0; --nav-events: none; }
+.group-row.bottom-row .library-tile .tile-overlay > :is(.tile-main, .tile-icons, .tile-ports) { pointer-events: var(--nav-events, auto); }
 /* The Single row layout's cards: their buttons only on the grown card, fading in once it's done growing, and gone at once as it shrinks. */
 .group-row.bottom-row .library-grid > .library-tile .tile-overlay { opacity: 0; transition: opacity 0.12s ease !important; }
 .group-row.bottom-row .library-grid > .library-tile .tile-overlay { transition: opacity 0.12s ease, width 0s 0.12s, height 0s 0.12s, transform 0s 0.12s !important; }
-.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { opacity: 1; visibility: visible; transition: opacity 0.2s ease 0.26s !important; }
+.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { opacity: var(--nav-shown, 1); visibility: visible; transition: opacity 0.2s ease 0.26s !important; }
 /* The grown card's buttons at their own size, not grown with it: its overlay made as big as the grown picture and drawn
    back down to the card's, from the picture's foot (the card grows from there, group-row.tsx). So Play is the wide one,
    Open folder and the menu the two small squares beside it, as on any card. */
