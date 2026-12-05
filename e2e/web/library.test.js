@@ -13,10 +13,12 @@ test("the library: a card's own buttons are its menu's, A plays it and Y opens t
   await everything("the library", ".library-tile .tile-overlay button");
 });
 
-test("the Quiver logo isn't a stop for the d-pad: past the Library tab, it stays", async () => {
-  await reach.pressOn(app, ".topbar nav button.active", "DPadLeft");
-  await pause(100);
-  assert.equal(await app.execute(() => document.activeElement?.matches(".topbar nav button")), true);
+test("the Quiver logo isn't a stop for the d-pad, nor the top bar's pages, which the shoulder buttons go between", async () => {
+  await reach.press(app, "DPadDown");
+  for (let i = 0; i < 12; i++) {
+    await reach.press(app, i < 6 ? "DPadUp" : "DPadLeft");
+    assert.equal(await app.execute(() => Boolean(document.activeElement?.matches(".brand, .topbar nav button, .topbar > .page-button"))), false);
+  }
   assert.equal(await app.execute(() => document.querySelector(".brand").tabIndex), -1, "nor for Tab");
 });
 
@@ -74,9 +76,9 @@ test("up and down go by way of Search and Play, wherever they start across the s
   assert.equal(await focusedSelector(app), "card");
   await reach.press(app, "DPadUp");
   assert.equal(await focusedSelector(app), "search");
-  // Up from Search, on its row under the tabs and tools: the sort, not the tab over it.
+  // Up from Search: the banner's Play, not the sort or the tabs (banner, then Search, then the games).
   await reach.press(app, "DPadUp");
-  assert.equal(await app.execute(() => document.activeElement?.getAttribute("aria-label")), "Sort");
+  assert.equal(await focusedSelector(app), "play");
   // From the far end of the top bar, down: Play too, not past it, or whatever's under that button.
   await reach.pressOn(app, ".topbar button[aria-label='Settings']", "DPadDown");
   const notices = await app.execute(() => document.querySelectorAll(".banner-stack button").length);
@@ -129,10 +131,11 @@ test("Installed and Not installed are only filters: not tabs that can disagree w
 
 test("the library's sidebar layout", async () => {
   await home();
-  await open("button", { text: "Library" });
-  await open('button[aria-label="View options"]');
+  await open(".topbar nav button", { text: "Library" });
+  await open('button[aria-label="Library look"]');
   // Its sections open folded, one open at a time: Layout has Grid and List.
   await app.execute(() => [...document.querySelectorAll('.view-section-head[aria-expanded="false"]')].find((b) => b.textContent.trim() === "Layout")?.click());
+  await pause(300);
   await app.execute(() => [...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "List").focus());
   await reach.press(app, "South");
   await back();
@@ -268,7 +271,7 @@ test("the library's sidebar rows line up: one icon size and one name column", as
 
 test("A on a dropdown opens its options: the d-pad goes through them, A picks one, and B closes them and goes no further", async () => {
   await home();
-  await open("button", { text: "Library" });
+  await open(".topbar nav button", { text: "Library" });
   const SORT = ".library-bar select[aria-label=Sort]";
   const picked = () => app.execute((q) => document.querySelector(q).selectedOptions[0].label, SORT);
   const inList = () => app.execute(() => Boolean(document.querySelector(".select-picker")?.contains(document.activeElement)));
@@ -304,7 +307,7 @@ test("A on a dropdown opens its options: the d-pad goes through them, A picks on
 
 test("a click on a dropdown opens Quiver's list, not the system's: a click picks, a second click or Escape closes it, and the keys open it too", async () => {
   await home();
-  await open("button", { text: "Library" });
+  await open(".topbar nav button", { text: "Library" });
   const SORT = ".library-bar select[aria-label=Sort]";
   const picked = () => app.execute((q) => document.querySelector(q).selectedOptions[0].label, SORT);
   const list = page.locator(".select-picker");
@@ -312,7 +315,8 @@ test("a click on a dropdown opens Quiver's list, not the system's: a click picks
   await page.locator(SORT).click();
   assert.equal(await list.count(), 1, "the click opened Quiver's list");
   const other = (await list.locator("[role=option]").allInnerTexts()).find((label) => label !== was);
-  await list.locator("[role=option]", { hasText: other }).click();
+  // The whole name: "Recent" is the start of other sorts' names too.
+  await list.locator("[role=option]", { hasText: new RegExp(`^${other}$`) }).click();
   assert.equal(await list.count(), 0, "picking closes it");
   assert.equal(await picked(), other);
   assert.equal(await reach.focused(app), 'select "Sort"');

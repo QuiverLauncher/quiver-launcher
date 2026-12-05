@@ -17,10 +17,11 @@ test("the catalog, its filters, and Sign in, which B closes", async () => {
   assert.equal(await open(".account-sign-in"), "dialog: Sign in");
   await everything("Sign in");
   assert.equal(await back(), "main");
-  // Along the top bar: Right through each of its controls in turn, Left back, never into the page under it.
-  const inBar = () => app.execute(() => [...document.querySelectorAll(".topbar button:not(.brand)")].filter((b) => b.getClientRects().length).map((b) => b.getAttribute("aria-label") || b.innerText.replace(/\s+/g, " ").trim()));
+  // Along the top bar: Right through each of its controls in turn, Left back, never into the page under it. Not its
+  // pages, which a controller goes between by the shoulder buttons (spatial.ts).
+  const inBar = () => app.execute(() => [...document.querySelectorAll(".topbar button:not(.brand, [data-pad-look] > nav button, [data-pad-look] > .page-button)")].filter((b) => b.getClientRects().length).map((b) => b.getAttribute("aria-label") || b.innerText.replace(/\s+/g, " ").trim()));
   const bar = await inBar();
-  await app.execute(() => document.querySelector(".topbar button:not(.brand)").focus());
+  await app.execute(() => document.querySelector(".topbar button:not(.brand, [data-pad-look] > nav button, [data-pad-look] > .page-button)").focus());
   const along = [(await reach.focused(app)).match(/"(.*)"/)[1]];
   for (let i = 1; i < bar.length; i++) await reach.press(app, "DPadRight"), along.push((await reach.focused(app)).match(/"(.*)"/)[1]);
   assert.deepEqual(along, bar, "Right goes along the top bar");

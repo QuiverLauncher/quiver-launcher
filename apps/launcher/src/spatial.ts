@@ -9,6 +9,7 @@
  * held; a page at a time from the keys). A mouse's side buttons bind with the keys.
  */
 import { listen } from "@tauri-apps/api/event";
+import { aimSlider, headFor, setPadLook } from "./top-bar-look";
 import { t } from "@lingui/core/macro";
 import { native, type PadLabels } from "./native";
 import { closePicker, openPicker, pickerPanel } from "./select-picker";
@@ -256,6 +257,9 @@ function pressedByCard(el: HTMLElement) {
  * a card's only button, which the card's Confirm presses. Only those `near`
  * passes, if given, which is asked first: the rest is the costly part.
  */
+/** The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons', not the d-pad's. */
+const PAD_PAGES = ".topbar[data-pad-look] > nav button, .topbar[data-pad-look] > .page-button";
+
 function candidates(near?: (el: HTMLElement) => boolean) {
   const scope = pickerPanel() ?? everywhere(DIALOGS).at(-1);
   // Not a mouse's helper either, kept out of the keys' order (tabindex -1): a shelf's arrows, the letters beside a
@@ -266,6 +270,8 @@ function candidates(near?: (el: HTMLElement) => boolean) {
       !hiddenOnCard(el) &&
       shown(el) &&
       !foldedAway(el) &&
+      // The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons change them, not the d-pad.
+      !el.matches(PAD_PAGES) &&
       (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge") && !pressedByCard(el))),
   );
 }
@@ -379,12 +385,24 @@ function landing(direction: Direction, current: HTMLElement, best: HTMLElement, 
   }
   if (list && !list.contains(current) && !(vertical && best.closest(".sidebar-top"))) return among(list.querySelector<HTMLElement>("[aria-current]")) ?? best;
   if (!vertical) return best;
-  // Up from the library's search, on its row under the tabs and tools: the sort, the tools' first, rather than
-  // whichever tab is over the search. Not while a search orders by relevance, when the sort waits.
-  // From the sort itself, now on the search's row too: on up, past it.
-  if (direction === "up" && current.closest(".library-bar .search-row") && !current.closest(".library-sort")) {
-    const sort = among(document.querySelector<HTMLElement>(".library-sort select"));
-    if (sort) return sort;
+  // The library, up and down, in three steps whatever the layout: the banner, the search bar's row, the games. Up from
+  // a game leaving the games: the search. Up from the search bar's row: the banner's button (its Play), past the tabs
+  // and tools. Down from the search bar's row: the games. (Down from the banner: the search, LANDINGS.)
+  const bar = current.closest(".library-bar");
+  const search = () => among(document.querySelector<HTMLElement>(".library-bar .search-row .library-search input"));
+  const games = ".library-grid, .console-section";
+  if (direction === "up" && current.closest(".library-grid") && !best.closest(games)) {
+    const to = search();
+    if (to) return to;
+  }
+  if (direction === "up" && bar && current.closest(".search-row")) {
+    const banner = document.querySelector<HTMLElement>(".banner-slide[data-current], .continue");
+    const to = among(banner?.querySelector<HTMLElement>(".continue-play") ?? null) ?? (banner ? all.find((el) => banner.contains(el)) : undefined);
+    if (to) return to;
+  }
+  if (direction === "down" && bar && current.closest(".search-row") && !best.closest(games)) {
+    const to = ahead(direction, current, all.filter((el) => el.closest(".library-grid") || el.closest(".console-section")));
+    if (to) return to;
   }
   const play = among(document.querySelector<HTMLElement>(".continue-play"));
   if (play && !current.closest(".continue-action")) {
@@ -406,6 +424,9 @@ export function move(direction: Direction) {
     const start = libraryStart(all) ?? all.find((el) => !outside?.contains(el)) ?? all[0];
     return start && show(start);
   }
+  // Down from the Single row layout's cards: nothing, which sit at the window's foot with nothing under them (a step's
+  // scroll there moved the page down and back).
+  if (direction === "down" && current.closest(".group-row.bottom-row")) return;
   // From the button of a panel it has open (library.tsx's Popover, put at the
   // page's end, outside the sidebar the button is in): into the panel, when
   // it's that way. Anywhere else, the panel closes as the focus leaves it.
@@ -1400,14 +1421,128 @@ function ownArrow(el: EventTarget | null, key: string) {
  * The shoulder buttons (Ctrl+Page Up and Down on the keys): the tab before or after the open one, in the tabs showing
  * (an app's page's, or a dialog's over it), as a console's store pages go. The focus goes along when it's on the tabs.
  */
+/** The Single row the right stick slid, till the next press picks the card in its middle. */
+let slidRow: HTMLElement | null = null;
+
+/**
+ * The right stick on the library in the Single row layout, which has nothing to scroll: left and right slide the row as
+ * its arrows do (group-row.tsx), up and down go to the banner before or after (library.tsx). Whether it did.
+ */
+function rowStick(key: string) {
+  // Anything else pressed after the row's been slid by it: the card in the middle of the row picked, rather than the
+  // one the focus was on before, now out of sight.
+  if (!key.startsWith("RightStick") && slidRow) {
+    const row = slidRow;
+    slidRow = null;
+    const grid = row.querySelector<HTMLElement>(":scope > .library-grid");
+    if (!row.isConnected || !grid || !shown(row) || pageShowing() || document.querySelector('[role="dialog"]')) return false;
+    const box = grid.getBoundingClientRect();
+    const middle = box.left + box.width / 2;
+    let best: HTMLElement | null = null;
+    let near = Infinity;
+    for (const card of grid.querySelectorAll<HTMLElement>(":scope > :is(.entry-card, .library-split)")) {
+      const r = card.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - middle);
+      if (d < near) [best, near] = [card, d];
+    }
+    const open = best?.querySelector<HTMLElement>(".card-open");
+    if (!open) return false;
+    show(open, true);
+    return true;
+  }
+  const way = key === "RightStickLeft" ? "back" : key === "RightStickRight" ? "on" : key === "RightStickUp" ? -1 : key === "RightStickDown" ? 1 : null;
+  if (way === null || pageShowing() || document.querySelector('[role="dialog"]') || inMenu()) return false;
+  const row = [...document.querySelectorAll<HTMLElement>(".group-row.bottom-row")].find(shown);
+  if (!row) return false;
+  if (typeof way === "string") (row.querySelector<HTMLElement>(`:scope > .group-arrow.${way}`)?.click(), (slidRow = row));
+  else [...document.querySelectorAll<HTMLElement>(".banner-slides")].find(shown)?.dispatchEvent(new CustomEvent("banner-step", { detail: way }));
+  return true;
+}
+
+/** The top bar page the shoulder buttons are fading to, so a quick second press goes on from it. */
+let heading: HTMLElement | null = null;
+/** The page fading out for them: one fade for presses one after another, only the last page opened. */
+let fading: Animation | null = null;
+/** How long the top bar's line takes to slide to the next page (top-bar-look.ts), before that page is opened (ms). */
+const BAR_SLIDE = 230;
+let opening = 0;
+/** The focus box fading out with the page, for the shoulder buttons. */
+let haloFade: Animation | null = null;
+/** The library's game last picked, for the shoulder buttons to come back to. */
+let lastGame: HTMLElement | null = null;
+
+/**
+ * Where the focus starts on a top bar page the shoulder buttons opened: on Library, the game last picked there (else
+ * its first); on Discover, its search bar. The others where they put it themselves.
+ */
+function landOn(to: HTMLElement) {
+  const tabs = [...(to.closest("[data-tabs]")?.querySelectorAll<HTMLElement>(":scope > button") ?? [])];
+  const which = tabs.indexOf(to);
+  if (which === 0) {
+    const game = lastGame?.isConnected && shown(lastGame) ? lastGame : [...document.querySelectorAll<HTMLElement>(".library-grid .card-open")].find(shown);
+    if (game) show(game);
+  } else if (which === 1) {
+    const search = [...document.querySelectorAll<HTMLElement>(".browse-bar input")].find(shown);
+    if (search) show(search);
+  }
+}
+
+function pageFade(to: HTMLElement) {
+  const main = document.querySelector<HTMLElement>(".shell > main");
+  if (!main || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (to.click(), requestAnimationFrame(() => requestAnimationFrame(() => landOn(to))));
+  heading = to;
+  // The line under the pages, and which is lit, there at once, not once the page has changed.
+  aimSlider(to);
+  headFor(to);
+  // From where it is: a press as the page fades back in fades it out again from there, not from full.
+  if (!fading) {
+    fading = main.animate([{ opacity: getComputedStyle(main).opacity }, { opacity: 0 }], { duration: 80, easing: "ease-in", fill: "forwards" });
+    // The focus box with it: it doesn't glide to the new page's focus, it goes with the page and comes back with it there.
+    haloFade?.cancel();
+    haloFade = halo?.animate([{ opacity: getComputedStyle(halo).opacity }, { opacity: 0 }], { duration: 80, easing: "ease-in", fill: "forwards" }) ?? null;
+  }
+  const out = fading;
+  // The top bar's slide first, on its own: the page changes only once it's done, so building the page never holds
+  // the bar's movement up. A press meanwhile goes on to the next, and only its page is opened.
+  clearTimeout(opening);
+  opening = window.setTimeout(() => {
+    // A later press is on its way: it opens its page, not this one.
+    if (heading !== to) return;
+    heading = null;
+    fading = null;
+    to.click();
+    // Back in once the new page is drawn (two frames), not while it's being drawn, which stuttered.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      // Pressed again meanwhile: that press's fade holds it out.
+      if (fading) return out.cancel();
+      headFor(null);
+      // Drawn where the focus is now, not gliding there from the page before.
+      haloDrawn = null;
+      landOn(to);
+      out.cancel();
+      main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease-out" });
+      const boxOut = haloFade;
+      haloFade = null;
+      if (boxOut && halo) {
+        boxOut.cancel();
+        halo.animate([{ opacity: 0 }, { opacity: getComputedStyle(halo).opacity }], { duration: 140, easing: "ease-out" });
+      }
+    }));
+  }, BAR_SLIDE);
+}
+
 function nextTab(step: -1 | 1) {
   if (inMenu()) return;
   const list = shoulderTabs();
-  const tabs = list ? [...list.querySelectorAll<HTMLElement>(list.matches('[role="tablist"]') ? '[role="tab"]' : "button")].filter(shown) : [];
-  const at = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true" || tab.getAttribute("aria-current") === "page");
+  // The top bar's: Library and Discover, then its page buttons (Community, Downloads, Settings) in the player's order.
+  const pick = !list ? "" : list.matches('[role="tablist"]') ? '[role="tab"]' : list.matches(".topbar") ? "[data-tabs] button, .page-button" : "button";
+  const tabs = list ? [...list.querySelectorAll<HTMLElement>(pick)].filter(shown) : [];
+  const at = heading && tabs.includes(heading) ? tabs.indexOf(heading) : tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true" || tab.getAttribute("aria-current") === "page");
   const to = tabs[at + step];
   if (!to) return;
   const along = list!.contains(document.activeElement);
+  // The top bar's pages: the whole page fades out, changes, and fades back in (the focus left where the page puts it).
+  if (list!.matches(".topbar")) return pageFade(to);
   to.click();
   if (along) show(to);
   // Kept in sight: the row scrolls sideways where the tabs don't all fit.
@@ -1415,15 +1550,17 @@ function nextTab(step: -1 | 1) {
 }
 
 /**
- * The tabs the shoulder buttons change: those showing in the dialog on top, else on the page (an app's page's, TV
- * mode's), else, with no page or dialog over them, the top bar's Library and Browse (data-tabs), as TV mode's are.
+ * The tabs the shoulder buttons change: those showing in the dialog on top; else the top bar's pages (Library,
+ * Discover, then Community, Downloads and Settings), on Library or Discover or one of those pages, whatever tabs it
+ * has; else those on the page (an app's page's).
  */
 function shoulderTabs() {
   const dialogs = document.querySelectorAll('[role="dialog"]');
-  const scope = dialogs[dialogs.length - 1] ?? document;
-  const list = [...scope.querySelectorAll<HTMLElement>('[role="tablist"]')].find(shown);
-  if (list || dialogs.length || pageShowing()) return list;
-  return [...document.querySelectorAll<HTMLElement>(".topbar [data-tabs]")].find(shown);
+  if (dialogs.length) return [...dialogs[dialogs.length - 1].querySelectorAll<HTMLElement>('[role="tablist"]')].find(shown);
+  const bar = [...document.querySelectorAll<HTMLElement>(".topbar")].find(shown);
+  const barPage = bar?.querySelector('.page-button[aria-current="page"]');
+  if (bar && (!pageShowing() || barPage)) return bar;
+  return [...document.querySelectorAll<HTMLElement>('[role="tablist"]')].find(shown);
 }
 
 /** The focus is in an open menu (a card's, card-menu.tsx), which the shoulder buttons and triggers leave be. */
@@ -1504,6 +1641,7 @@ export function startSpatialNavigation() {
   // The card the focus is in marked, first, so measuring where the focus is (noteFocus) restyles once; let go of
   // (not just the window left, which keeps it where it was), no card has it.
   document.addEventListener("focusin", (e) => (markCard(e.target), markSide(e.target)), true);
+  document.addEventListener("focusin", (e) => e.target instanceof HTMLElement && e.target.matches(".library-grid .card-open") && (lastGame = e.target), true);
   document.addEventListener("focusout", (e) => e.relatedTarget === null && document.activeElement !== e.target && markCard(null), true);
   // A key pressed with the focus where a click left it: its ring shows from then on, without the focus moving.
   document.addEventListener("keyup", () => focusCard && markCard(document.activeElement), true);
@@ -1589,7 +1727,20 @@ export function startSpatialNavigation() {
   });
   window.addEventListener("pointerdown", () => ((pointing = true), markSide(null), queueHalo()), true);
   // Only a real move, not one the browser makes up as the page scrolls under a resting mouse.
-  window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && navigating(false), { passive: true });
+  window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && (navigating(false), setPadLook(false)), { passive: true });
+  // The top bar's pages while a controller's in use (top-bar-look.ts) are the shoulder buttons' alone, never focused:
+  // the focus put there (a page changed from them) goes on into the page, the first thing on it, without a box on them.
+  document.addEventListener("focusin", (e) => {
+    const on = e.target instanceof Element && e.target.matches(PAD_PAGES);
+    if (!on) return;
+    requestAnimationFrame(() => {
+      if (!document.activeElement?.matches(PAD_PAGES)) return;
+      const bar = topBar();
+      const to = candidates().find((el) => !bar?.contains(el));
+      if (to) show(to);
+      else (document.activeElement as HTMLElement).blur();
+    });
+  }, true);
   window.addEventListener("wheel", () => navigating(false), { passive: true, capture: true });
   // Back in front (from minimised, or another window) as a controller or the keys left it: the focus's ring
   // shows again, which the browser doesn't always put back. Focus put on what has it does nothing, so it's
@@ -1617,7 +1768,19 @@ export function startSpatialNavigation() {
     if (!down) return void (scroll && glide(0));
     if (capture?.kind === "pad") return finish(key);
     if (!padOn || !document.hasFocus()) return; // A game is running in front.
+    if (rowStick(key)) {
+      setPadLook(true);
+      if (!key.startsWith("RightStick")) return;
+      const again = (delay: number) => repeats.set(key, setTimeout(() => (rowStick(key), again(400)), delay));
+      return again(450);
+    }
     if (!action) return;
+    // The top bar as a controller has it: its pages in the middle, for the shoulder buttons (top-bar-look.ts).
+    setPadLook(true);
+    // The focus left on one of its pages (by a click): never the controller's, whose box would show there. Let go, so
+    // the press starts from the page as if nothing had it.
+    const left = document.activeElement;
+    if (left instanceof HTMLElement && left.matches(".topbar nav button, .topbar > .page-button")) left.blur();
     if (scroll) return glide(scroll);
     act(action);
     if (action === "confirm" || action === "back" || action === "forward" || action === "options" || action === "quick" || action === "top" || action === "prevTab" || action === "nextTab") return;

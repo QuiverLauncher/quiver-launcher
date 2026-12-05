@@ -29,6 +29,8 @@ export function install(app) {
     // Not the logo, the mouse's way to the library, which the Library tab beside it is for the d-pad.
     const FOCUSABLE = "button:not(:disabled, .brand), input, select, textarea, a[href], [tabindex]:not([tabindex='-1']), details > summary";
     const DIRECTIONS = ["DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
+    // The top bar's pages while a controller's in use: the shoulder buttons go between them, not the d-pad (spatial.ts).
+    const PAD_PAGES = ".topbar[data-pad-look] > nav button, .topbar[data-pad-look] > .page-button";
     const scope = () => {
       const dialogs = document.querySelectorAll('[role="dialog"]');
       return dialogs[dialogs.length - 1] ?? document;
@@ -177,7 +179,7 @@ export function install(app) {
           // only a frame or more later, so the press would start from a control still out of sight.
           from.scrollIntoView({ block: "nearest" });
           await frame();
-          for (const el of candidates()) if (!ignore || !el.matches(ignore)) shown.add(el);
+          for (const el of candidates()) if ((!ignore || !el.matches(ignore)) && !el.matches(PAD_PAGES)) shown.add(el);
           let at = from.getBoundingClientRect().top;
           await press(direction);
           // A press that only scrolled (on toward a control further on): again, as a player would.
@@ -204,6 +206,18 @@ export function install(app) {
       // The last explore's, unless it was of another screen.
       let el = find();
       if (!el) await explore(), (el = find());
+      // A page of the top bar, as a controller opens it: the shoulder buttons along to it, nearer way round.
+      const page = !el && key === "South" ? candidates().find((c) => c.matches(PAD_PAGES) && c.matches(selector) && (!text || c.innerText.includes(text) || (c.getAttribute("aria-label") ?? "").includes(text))) : null;
+      if (page) {
+        const pages = [...document.querySelectorAll(PAD_PAGES)];
+        const at = pages.findIndex((p) => p.getAttribute("aria-current") === "page");
+        const to = pages.indexOf(page);
+        const way = at < 0 || to >= at ? "RightTrigger" : "LeftTrigger";
+        for (let i = 0; i < pages.length && page.getAttribute("aria-current") !== "page"; i++) await press(way);
+        await sleep(100);
+        await settle();
+        return describe(page);
+      }
       if (!el) return `not reached: ${selector}${text ? ` "${text}"` : ""}`;
       el.focus();
       el.scrollIntoView({ block: "nearest" });
