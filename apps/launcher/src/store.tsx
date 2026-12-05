@@ -1649,8 +1649,8 @@ export type Settings = {
    */
   runSetupPrograms?: boolean;
   /**
-   * Play opens the app's own launcher window first, for a port with its own setup file (which otherwise starts it past
-   * that window): started as its folder would start it. Each app's Launch options can choose otherwise.
+   * False: Play starts a port with its own setup file past its own launcher window, as the file says. Unset: Play
+   * opens that window first, starting it as its folder would. Each app's Launch options can choose otherwise.
    */
   openOwnLauncher?: boolean;
   /** How many downloads run at once (download-slots.ts); unset: DOWNLOADS_AT_ONCE. */
@@ -3407,7 +3407,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // started as its folder would start it, so that window does what Quiver's setup would (copies, setup step).
       const own =
         desktop &&
-        (ownLauncher ?? saved.launch?.ownLauncher ?? Boolean(settings.openOwnLauncher)) &&
+        (ownLauncher ?? saved.launch?.ownLauncher ?? settings.openOwnLauncher !== false) &&
         (await native.portSetupPresent(saved.folder, saved.dir, setupFile).catch(() => false));
       if (own) withoutCopy = true;
       // The files its own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with

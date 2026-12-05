@@ -126,7 +126,7 @@ export function useOwnLauncher(slug: string | undefined, install: Pick<Install, 
 
 /** Whether Play opens the app's own launcher window first: as the app's Launch options say, else as Settings does. */
 export const opensOwnLauncher = (settings: Pick<Settings, "openOwnLauncher">, install: Pick<Install, "launch"> | undefined) =>
-  install?.launch?.ownLauncher ?? Boolean(settings.openOwnLauncher);
+  install?.launch?.ownLauncher ?? settings.openOwnLauncher !== false;
 
 /** The other way to start it, beside Play: its own launcher window, or straight in when Play opens that window. */
 export function ownLauncherAction(opens: boolean) {
@@ -151,7 +151,7 @@ export function OwnLauncherSetting() {
         <span className="field-label">
           <Trans>When you press Play</Trans>
         </span>
-        <select value={settings.openOwnLauncher ? "own" : "straight"} onChange={(e) => setSettings({ ...settings, openOwnLauncher: e.target.value === "own" || undefined })}>
+        <select value={settings.openOwnLauncher !== false ? "own" : "straight"} onChange={(e) => setSettings({ ...settings, openOwnLauncher: e.target.value === "own" ? undefined : false })}>
           <option value="straight">{t`Go straight into the app`}</option>
           <option value="own">{t`Open the app's own launcher first`}</option>
         </select>
@@ -362,7 +362,7 @@ export function LaunchOptionsButton({ id }: { id: string }) {
           </span>
           <select value={ownLauncher === undefined ? "" : ownLauncher ? "own" : "straight"} onChange={(e) => setOwnLauncher(e.target.value === "" ? undefined : e.target.value === "own")}>
             <option value="">
-              {settings.openOwnLauncher
+              {settings.openOwnLauncher !== false
                 ? t({ message: "Use my default (open the app's own launcher first)", comment: "Launch options: Play does as Settings says" })
                 : t({ message: "Use my default (go straight into the app)", comment: "Launch options: Play does as Settings says" })}
             </option>

@@ -1,7 +1,7 @@
 /**
- * A port with its own setup file starts past its own launcher window. "Open app's launcher", on its page and its
- * card's menu, starts it with that window (as its folder would); Settings and its Launch options can make that what
- * Play does, and the button then goes straight in. What it's started with is lib.rs's, with its own tests; here the
+ * A port with its own setup file can start past its own launcher window. "Open app's launcher", on its page and its
+ * card's menu, starts it with that window (as its folder would). That's what Play does by default; Settings and its
+ * Launch options can make Play go straight in, and the button then opens the window. What it's started with is lib.rs's, with its own tests; here the
  * launch call's `ownLauncher` is what the page decides.
  */
 import { test } from "node:test";
@@ -17,8 +17,8 @@ async function openPage(page) {
   await page.locator(".app-actions").first().waitFor();
 }
 
-test("Play goes straight in, and Open app's launcher opens the app's own window", async () => {
-  const own = await openApp({ state: { ...installed, portSetup: ["test-port"] } });
+test("set to go straight in, Play does, and Open app's launcher opens the app's own window", async () => {
+  const own = await openApp({ state: { ...installed, portSetup: ["test-port"], settings: { openOwnLauncher: false } } });
   try {
     const { page } = own;
     await openPage(page);
@@ -44,8 +44,8 @@ test("Play goes straight in, and Open app's launcher opens the app's own window"
   }
 });
 
-test("with Settings opening the app's own launcher, Play does and the button goes straight in", async () => {
-  const own = await openApp({ state: { ...installed, portSetup: ["test-port"], settings: { openOwnLauncher: true } } });
+test("by default Play opens the app's own launcher, and the button goes straight in", async () => {
+  const own = await openApp({ state: { ...installed, portSetup: ["test-port"] } });
   try {
     const { page } = own;
     await openPage(page);
@@ -61,7 +61,7 @@ test("with Settings opening the app's own launcher, Play does and the button goe
 });
 
 test("an app's Launch options choice wins over Settings, and is saved with it", async () => {
-  const own = await openApp({ state: { ...installed, portSetup: ["test-port"], settings: { openOwnLauncher: true } } });
+  const own = await openApp({ state: { ...installed, portSetup: ["test-port"] } });
   try {
     const { page } = own;
     await openPage(page);
@@ -82,7 +82,7 @@ test("an app's Launch options choice wins over Settings, and is saved with it", 
 });
 
 test("an app without its own setup file has no launcher window to choose", async () => {
-  const own = await openApp({ state: { ...installed, settings: { openOwnLauncher: true } } });
+  const own = await openApp({ state: { ...installed } });
   try {
     const { page } = own;
     await openPage(page);
