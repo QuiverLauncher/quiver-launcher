@@ -19,6 +19,7 @@ import { App } from "./App";
 import { LauncherProvider, startupFailed } from "./store";
 import { captureUncaught } from "./telemetry";
 import { PadHints } from "./pad-hints";
+import { fadeOnWindowMove } from "./window-fade";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { goBack, startSpatialNavigation } from "./spatial";
 import { startTooltips } from "./tooltips";
@@ -30,6 +31,9 @@ import { showTheme, systemTheme } from "./theme";
 import { startFpsProbe } from "./fps-probe";
 import { invoke } from "@tauri-apps/api/core";
 import { boxZoom, zoom } from "./zoom";
+
+// The page fading while the window is resized or moved.
+fadeOnWindowMove();
 
 // Until settings load, the window's own theme (set from them at start, or the system's).
 showTheme(systemTheme());

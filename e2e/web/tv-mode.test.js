@@ -57,8 +57,8 @@ test("Game Mode has Close with TV mode off too, and a controller can reach it", 
     await s2.page.locator(".shell:not(.tv-mode) .topbar").waitFor();
     assert.equal(await s2.page.locator(".window-controls button").count(), 1);
     await reach.install(s2.app);
-    await reach.pressOn(s2.app, ".topbar button[aria-label='Settings']", "DPadRight");
-    await s2.until(() => s2.app.execute(() => document.activeElement?.matches(".close-window")));
+    // Up from the page, then along the top bar's buttons beside its pages (which the shoulder buttons go between).
+    assert.doesNotMatch(await reach.pressOn(s2.app, ".close-window", "DPadUp"), /^not reached/);
   } finally {
     await s2.close();
   }

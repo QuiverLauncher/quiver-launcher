@@ -168,7 +168,10 @@ export function startTooltips() {
     // Not a page over it, nor a field, whose title is a hint (a path…) rather than its name.
     if (!el || el.closest(".page-layer") || el.matches("input, select, textarea")) return;
     if (!(el.closest("main") || el.closest(".menu, [role='menu'], [role='dialog']"))) return;
-    const text = el.getAttribute("title");
+    // A card's ⋯: what it is ("More options"), not its name for a screen reader (the app's, then "menu").
+    const text = el.matches(".library-tile .tile-overlay .menu-button")
+      ? t({ message: "More options", comment: "Tooltip on a library card's ⋯ button, which opens the app's menu" })
+      : el.getAttribute("title");
     el.removeAttribute("title");
     if (!text) return;
     el.dataset.tip = text;
@@ -180,7 +183,10 @@ export function startTooltips() {
     const button = target.closest<HTMLElement>(".library-tile .tile-overlay button");
     // Named here before (data-tip-named): again, as its words change (Play, Installing…).
     if (!button || button.hasAttribute("title") || (button.dataset.tip && !button.dataset.tipNamed)) return;
-    const text = button.getAttribute("aria-label") || button.innerText.replace(/\s+/g, " ").trim();
+    // Its ⋯: what it is, not its name for a screen reader (the app's, then "menu"). Else its words.
+    const text = button.matches(".menu-button")
+      ? t({ message: "More options", comment: "Tooltip on a library card's ⋯ button, which opens the app's menu" })
+      : button.getAttribute("aria-label") || button.innerText.replace(/\s+/g, " ").trim();
     if (text) Object.assign(button.dataset, { tip: text, tipNamed: "" });
   };
   const tipped = (target: EventTarget | null) => (adopt(target), named(target), target instanceof Element ? target.closest<HTMLElement>("[data-tip]") : null);

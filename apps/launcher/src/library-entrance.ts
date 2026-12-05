@@ -13,6 +13,11 @@ const DROP: Keyframe[] = [
   // No opacity at the end: each part fades to its own, so a see-through card (Uninstalled transparency) lands see-through.
   { transform: "none" },
 ];
+/** The same for the Single row layout's cards, by `translate`: their transform is the grown card's, and moves them aside. */
+const DROP_ROW: Keyframe[] = [
+  { opacity: 0, translate: "0 -10px" },
+  { translate: "0 0" },
+];
 /** When each part starts, in ms: the banners, a moment later the search bar's row, a moment later the cards. */
 const BANNERS = 0;
 const BAR = 120;
@@ -27,12 +32,14 @@ export function enterLibrary(layer: HTMLElement): () => void {
   const play = () => {
     const cards = [...layer.querySelectorAll<HTMLElement>(".library-grid > .entry-card, .library-split")];
     if (!cards.length) return false;
-    const height = window.innerHeight;
+    const [height, width] = [window.innerHeight, window.innerWidth];
+    // On the screen across too: the Single row layout's cards run on past its side.
     const onScreen = (el: Element) => {
       const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.top < height && r.width > 0;
+      return r.bottom > 0 && r.top < height && r.right > 0 && r.left < width && r.width > 0;
     };
-    const drop = (el: Element, delay: number) => played.push(el.animate(DROP, { duration: 400, delay, easing: EASE, fill: "backwards" }));
+    const drop = (el: Element, delay: number) =>
+      played.push(el.animate(el.parentElement?.closest(".bottom-row") ? DROP_ROW : DROP, { duration: 400, delay, easing: EASE, fill: "backwards" }));
     layer.querySelectorAll(".banner-slides").forEach((el) => onScreen(el) && drop(el, BANNERS));
     layer.querySelectorAll(".playlists, .search-row").forEach((el) => onScreen(el) && drop(el, BAR));
     layer.querySelectorAll(".console-section > h2").forEach((el) => onScreen(el) && drop(el, CARDS));

@@ -13,10 +13,12 @@ test("the library: a card's own buttons are its menu's, A plays it and Y opens t
   await everything("the library", ".library-tile .tile-overlay button");
 });
 
-test("the Quiver logo isn't a stop for the d-pad: past the Library tab, it stays", async () => {
-  await reach.pressOn(app, ".topbar nav button.active", "DPadLeft");
-  await pause(100);
-  assert.equal(await app.execute(() => document.activeElement?.matches(".topbar nav button")), true);
+test("the Quiver logo isn't a stop for the d-pad, nor the top bar's pages, which the shoulder buttons go between", async () => {
+  await reach.press(app, "DPadDown");
+  for (let i = 0; i < 12; i++) {
+    await reach.press(app, i < 6 ? "DPadUp" : "DPadLeft");
+    assert.equal(await app.execute(() => Boolean(document.activeElement?.matches(".brand, .topbar nav button, .topbar > .page-button"))), false);
+  }
   assert.equal(await app.execute(() => document.querySelector(".brand").tabIndex), -1, "nor for Tab");
 });
 
@@ -74,9 +76,9 @@ test("up and down go by way of Search and Play, wherever they start across the s
   assert.equal(await focusedSelector(app), "card");
   await reach.press(app, "DPadUp");
   assert.equal(await focusedSelector(app), "search");
-  // Up from Search, on its row under the tabs and tools: the sort, not the tab over it.
+  // Up from Search: the banner's Play, not the sort or the tabs (banner, then Search, then the games).
   await reach.press(app, "DPadUp");
-  assert.equal(await app.execute(() => document.activeElement?.getAttribute("aria-label")), "Sort");
+  assert.equal(await focusedSelector(app), "play");
   // From the far end of the top bar, down: Play too, not past it, or whatever's under that button.
   await reach.pressOn(app, ".topbar button[aria-label='Settings']", "DPadDown");
   const notices = await app.execute(() => document.querySelectorAll(".banner-stack button").length);

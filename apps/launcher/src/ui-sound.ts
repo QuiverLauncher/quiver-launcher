@@ -29,3 +29,35 @@ export function tick() {
     // No sound where there's no audio: nothing else changes.
   }
 }
+
+/** A soft whoosh as the Single row slides along: a puff of noise, its pitch sweeping up then down. */
+export function whoosh() {
+  if (off) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+    if (audio.state !== "running") return;
+    const now = audio.currentTime;
+    const length = 0.32;
+    const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * length), audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = audio.createBufferSource();
+    noise.buffer = buffer;
+    const band = audio.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = 1.2;
+    band.frequency.setValueAtTime(500, now);
+    band.frequency.exponentialRampToValueAtTime(2400, now + 0.13);
+    band.frequency.exponentialRampToValueAtTime(700, now + length);
+    const level = audio.createGain();
+    level.gain.setValueAtTime(0.0001, now);
+    level.gain.exponentialRampToValueAtTime(0.09, now + 0.1);
+    level.gain.exponentialRampToValueAtTime(0.0001, now + length);
+    noise.connect(band).connect(level).connect(audio.destination);
+    noise.start(now);
+    noise.stop(now + length);
+  } catch {
+    // No sound where there's no audio: nothing else changes.
+  }
+}

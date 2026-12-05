@@ -22,6 +22,7 @@ import { SIDEBAR_SIZES } from "./sidebar";
 import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type GroupBy } from "./group";
 import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SIDEBAR_MIN_WIDTH, TV_VIEW, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
+import { enterLibrary } from "./library-entrance";
 
 /** The library page's own boxes, not its background (nor what holds it): what fades as its layout changes. */
 function libraryBoxes(el: Element): HTMLElement[] {
@@ -72,7 +73,15 @@ export function useLibraryView() {
     const timer = setTimeout(() => {
       done = true;
       setLayoutNow(target);
-      if (lead) requestAnimationFrame(() => requestAnimationFrame(() => fadeLibrary("in")));
+      if (lead)
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            // Into Single row: its cards come in as the library's do opening (library-entrance.ts).
+            const main = document.querySelector<HTMLElement>(".shell > main");
+            if (target === "row" && main) enterLibrary(main);
+            fadeLibrary("in");
+          }),
+        );
     }, 250);
     return () => {
       clearTimeout(timer);

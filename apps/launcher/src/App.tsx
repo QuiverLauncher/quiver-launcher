@@ -460,6 +460,8 @@ export function App() {
           {tv && <TabPrompt step="nextTab" />}
         </nav>
         {tv && <Clock />}
+        {/* The line under the open page while a controller's in use (top-bar-look.ts): here from the start, as putting it on the page restyled every card. */}
+        <span className="topbar-slider" aria-hidden="true" />
         {/* In the player's order, those they hid left out (Settings → General → Top Bar); Leave TV mode always shows. */}
         {topBarOrder(settings.topBarOrder).map((b) => {
           if (!topBarShows(topBarHidden(settings.topBarHidden, config.os), b) && !(b === "tv" && tv)) return null;

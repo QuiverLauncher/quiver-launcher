@@ -5574,6 +5574,12 @@ msgstr "Plus"
 msgid "More like this"
 msgstr "Dans le même genre"
 
+#. Tooltip on a library card's ⋯ button, which opens the app's menu
+#. Tooltip on a library card's ⋯ button, which opens the app's menu
+#: ../../apps/launcher/src/tooltips.ts
+msgid "More options"
+msgstr ""
+
 #: ../../apps/launcher/src/library.tsx
 msgid "More playlists"
 msgstr ""

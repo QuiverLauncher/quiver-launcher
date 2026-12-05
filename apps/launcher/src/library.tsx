@@ -34,6 +34,8 @@ import { native } from "./native";
 import { CUSTOMISE_CARDS, CardArt, GroupBySelect, PlatformChoice, ViewOptions, openViewSection, viewReopen, showCardScale, useLibraryView, usePlatforms, useSidebarFits } from "./library-view";
 import { PLATFORMS, forPlatforms, type Platform } from "./platforms";
 import { GroupRow } from "./group-row";
+/** The Single row layout's cards drawn at first, and added each time it nears the last of them (about two screens). */
+const ROW_MORE = 24;
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
@@ -352,6 +354,12 @@ export function LibraryPage({
   const [selected, setSelected] = useState<string>();
   const { user, unshareList } = useAccount();
   // The tab and filters as the player left them, across Browse and restarts (kept below).
+  // The Single row layout's cards, only those near the screen: more as it slides on (group-row.tsx). All of a large
+  // library at once took the best part of a second to draw, going into it.
+  const [rowShown, setRowShown] = useState(ROW_MORE);
+  useEffect(() => {
+    if (view.layout !== "row") setRowShown(ROW_MORE);
+  }, [view.layout]);
   const [tab, setTab] = useState<Tab>(() => (keepsTab(settings.libraryTab, collections) ? settings.libraryTab! : "all"));
   // A controller there as the library comes, or TV mode: ready to play.
   const pads = usePads();
@@ -1037,8 +1045,9 @@ export function LibraryPage({
       fold(name);
     }, 180);
   };
-  const grid = (entries: Entry[]) => {
-    const cards = view.byGame ? stacks(entries, sortFacts) : entries;
+  const grid = (entries: Entry[], limit?: number) => {
+    const all = view.byGame ? stacks(entries, sortFacts) : entries;
+    const cards = limit === undefined ? all : all.slice(0, limit);
     return (
       <div className={gridClass} style={gridStyle} data-jump={byLetter ? "letters" : "pages"} ref={byLetter ? letterGrid : undefined}>
         {letterRows
@@ -1299,7 +1308,7 @@ export function LibraryPage({
               );
             })
           : view.layout === "row"
-            ? <GroupRow bottom>{grid(items)}</GroupRow>
+            ? <GroupRow bottom more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap">
@@ -1665,6 +1674,14 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, [count, wheelSlides]);
+  // A controller's right stick, up and down, in the Single row layout (spatial.ts): the banner before or after.
+  useEffect(() => {
+    const el = box.current;
+    if (!el || count < 2) return;
+    const stepped = (e: Event) => step.current((e as CustomEvent<number>).detail);
+    el.addEventListener("banner-step", stepped);
+    return () => el.removeEventListener("banner-step", stepped);
+  }, [count]);
   return (
     <div
       ref={box}
@@ -1698,7 +1715,7 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
                 aria-label={entry.projectName}
                 aria-current={i === current || undefined}
                 data-far={far}
-                tabIndex={far === 3 ? -1 : undefined}
+                tabIndex={-1}
                 style={{ "--y": `${off * 16 + Math.sign(off) * 7}px` } as CSSProperties}
                 onClick={() => setIndex(i)}
               />

@@ -4980,12 +4980,19 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
    one shrinks as the new one grows, and only the cards between them move; none beyond. */
 .group-row.bottom-row > .library-grid { --extra: calc(var(--row-card) * (var(--grow, 1.6) - 1)); }
 .group-row.bottom-row > .library-grid::after { content: ""; flex: 0 0 var(--extra); }
-.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split) { transform-origin: 0 calc(100% - var(--tile-names, 0px)); transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1) !important; }
+.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split) { transform-origin: 0 calc(100% - var(--tile-names, 0px)); transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.26s ease !important; }
+/* Single row: the picked card's picture with a slight drop shadow. */
+.group-row.bottom-row > .library-grid > .library-tile[data-grown] .card-cover { box-shadow: 0 6px 16px rgb(0 0 0 / 0.28); }
+/* Single row: the cards not picked, half see-through. */
+.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split):not([data-grown]) { opacity: 0.5; }
 /* Its name, under the picture, drawn back to its own size, just under the picture's foot where it was. */
 .group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile .card-body { transform-origin: 0 0; transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1) !important; }
 .group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile[data-grown] .card-body { transform: scale(calc(1 / var(--grow, 1.6))); }
 .group-row.bottom-row > .library-grid > :is(.entry-card, .library-split)[data-grown] { z-index: 1; transform: scale(var(--grow, 1.6)); }
-.group-row.bottom-row > .library-grid > [data-grown] ~ :is(.entry-card, .library-split) { transform: translateX(var(--extra)); }
+/* The cards after the grown one (marked by group-row.tsx, not a ~ rule: that restyled the whole row at each step). */
+.group-row.bottom-row > .library-grid > [data-after-grown] { transform: translateX(var(--extra)); }
+/* No fade at the window's foot on its cards (never cut there): its mask and scroll timeline were each card's to draw. */
+:is(.library-panelled, .library-unpanelled) .group-row.bottom-row > .library-grid > :is(.entry-card, .library-split) { mask-image: none; animation: none; }
 /* A card the arrow's circle touches: the pointer goes through it (group-row.tsx). */
 .group-row > .library-grid > [data-under-arrow] { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .group-row.bottom-row > .library-grid > :is(.entry-card, .library-split), .group-row.bottom-row .library-grid > .library-tile .tile-overlay { transition: none !important; } }
@@ -5008,14 +5015,49 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-row.bottom-row .size-small .library-tile:not([data-busy], [data-withdrawn]):has(.tile-icons > .tile-icon:not(.tile-info)) .tile-main { right: 98px; }
 /* No shadow from Play falling over the buttons beside it. */
 .group-row.bottom-row .layout-grid .library-tile :is(.tile-play, .tile-main .primary) { box-shadow: none; }
-@container library-tile (max-width: 210px) {
-  .group-row.bottom-row .library-tile .tile-main :is(.tile-play, .primary) .tile-label { display: none; }
-}
+/* Its word always beside its icon (Play, Install…), cut short with an ellipsis where the card's narrow. */
+/* Single row: the big card's wide button with room for its word (Play, Install), not cut short. */
+.group-row.bottom-row .library-grid > .library-tile .tile-main :is(.tile-play, .primary) { padding-inline: 6px; gap: 5px; }
+.group-row.bottom-row .library-tile .tile-main :is(.tile-play, .primary) .tile-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The big card's buttons, all of them: frosted glass (the picture blurred behind), more solid than a grid card's. Only the
+   big card's, the only ones showing. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); }
+.group-row.bottom-row .library-grid:not(.blue-buttons, .light-buttons) > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { background: rgb(0 0 0 / 0.55); }
+.group-row.bottom-row .library-grid:not(.blue-buttons, .light-buttons) > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(0 0 0 / 0.72); }
+.group-row.bottom-row .library-grid.blue-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary) { background: color-mix(in srgb, var(--accent) 78%, transparent); }
+.group-row.bottom-row .library-grid.blue-buttons > .library-tile[data-grown] :is(.tile-icon, .tile-icons .menu-button) { background: rgb(0 0 0 / 0.55); }
+.group-row.bottom-row .library-grid.light-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { background: rgb(255 255 255 / min(0.85, calc(var(--light-alpha, 0.64) + 0.16))); }
+.group-row.bottom-row .library-grid.light-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / min(0.95, calc(var(--light-alpha, 0.64) + 0.3))); }
+
+/* Single row, with the mouse: the big card in a thick white border that glows. */
+/* Its border (group-row.tsx puts it on the big card): a thick white ring, soft white shapes drifting round in it, blurred,
+   so parts of it are brighter than others. And round it a glow that grows and fades, slowly, back and forth. Both kept to
+   opacity and transform as they move, so the screen isn't redrawn each frame. Not as the keys or a controller are used. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown] .card-cover { position: relative; }
+.card-ring, .card-glow { position: absolute; z-index: 3; pointer-events: none; transition: opacity 0.2s ease; }
+:root[data-navigating] :is(.card-ring, .card-glow) { opacity: 0; }
+.card-ring { overflow: hidden; padding: 4px; background: rgb(255 255 255 / 0.55); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.card-ring > i { position: absolute; width: 70%; height: 55%; border-radius: 50%; background: #fff; filter: blur(14px); animation: ring-drift 5s ease-in-out infinite alternate; will-change: transform; }
+.card-ring > i:nth-child(1) { top: -25%; left: -20%; }
+.card-ring > i:nth-child(2) { bottom: -25%; right: -20%; animation-duration: 6.5s; animation-delay: -2s; }
+.card-ring > i:nth-child(3) { top: 30%; left: 40%; width: 50%; animation-duration: 4.2s; animation-delay: -3.5s; }
+@keyframes ring-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(45%, 60%) scale(1.25); } 100% { transform: translate(-20%, 90%) scale(0.9); } }
+.card-glow { box-shadow: 0 0 22px 6px rgb(255 255 255 / 0.85); animation: glow-breathe 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; will-change: transform, opacity; }
+@keyframes glow-breathe { from { opacity: 0.3; transform: scale(0.98); } to { opacity: 1; transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .card-ring > i, .card-glow { animation: none; } }
+/* Single row: the big card's buttons faint till the pointer's on the card, then as they are. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown]:not(:hover) :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { opacity: 0.35; }
+/* Single row: Install one big button, no arrow for its versions beside it. */
+.group-row.bottom-row .library-tile .tile-get-split > .tile-get-more { display: none; }
+.group-row.bottom-row .layout-grid .library-tile .tile-get-split > .tile-get { border-radius: 8px; }
+/* Single row: a soft white wash over the big card's picture while the pointer's down among its buttons (data-on-buttons,
+   group-row.tsx), fading in and out after a moment's wait. */
+.card-wash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.35s ease 0.12s; }
+.library-tile[data-on-buttons] .card-wash { opacity: 0.16; }
 
 /* The Single row layout's cards: their three buttons fade in together, at once, in place of from above and below. */
 @keyframes tile-fade { from { opacity: 0; } }
-:where(:root:not([data-navigating])) .group-row.bottom-row .library-grid .library-tile:hover:not([data-focus]) .tile-overlay > .tile-icons { animation: tile-fade 0.2s ease both; }
-:where(:root:not([data-navigating])) .group-row.bottom-row .library-grid .library-tile:hover:not([data-focus], [data-busy]) .tile-overlay { --tile-rise: tile-fade; }
+.group-row.bottom-row .library-grid > .library-tile .tile-overlay :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.3s ease, transform 0.16s; }
 /* Into or out of Single row: what the new layout brings stays hidden till the library fades back in (library-view.tsx). */
 
 :root[data-library-swap] .group-row, :root[data-library-swap] .library-grid, :root[data-library-swap] .console-section { opacity: 0; }
@@ -5051,3 +5093,44 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-row { overflow-x: clip; }
 /* The library's cards and rows: a mouse dragged over them doesn't select (and colour blue) their names and icons. */
 .library-grid, .group-row { user-select: none; -webkit-user-select: none; }
+/*
+ * The top bar while a controller is in use (top-bar-look.ts): its pages together in the middle, its other buttons and
+ * lines together on the right, the window's buttons still in the corner; one line under the open page in place of each
+ * page's own. Flex order and two spacers, so nothing in it is put elsewhere on the page.
+ */
+.topbar[data-pad-look] > * { order: 4; margin-left: -20px; }
+.topbar[data-pad-look] > .brand { order: 0; margin-left: 0; }
+.topbar[data-pad-look] > nav { order: 2; margin: 0; }
+.topbar[data-pad-look] > .page-button { order: 2; margin-left: -24px; }
+.topbar[data-pad-look] > .window-controls { order: 6; margin-left: -16px; }
+.topbar[data-pad-look]::before { content: ""; order: 1; flex: 1 1 var(--pad-l, 0px); margin-left: -28px; }
+.topbar[data-pad-look]::after { content: ""; order: 3; flex: 1 1 var(--pad-r, 0px); }
+.topbar[data-pad-look] nav button::after, .topbar[data-pad-look] button.icon.page-button::after { display: none; }
+/* Not one of the bar's buttons: none of their spacing. */
+.topbar[data-pad-look] > .topbar-slider { margin: 0; }
+/* Its pages as far left as they've had to be at this width (top-bar-look.ts): `translate`, its slide being a transform. */
+.topbar[data-pad-look] > nav, .topbar[data-pad-look] > .page-button { translate: var(--pages-shift, 0px) 0; }
+/* A compact bar's smaller gaps (14px, not 24px): drawn in by as much less, or its buttons overlapped. */
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > * { margin-left: -10px; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > .brand { margin-left: 0; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > nav { margin: 0; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > .page-button { margin-left: -14px; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > .window-controls { margin-left: -6px; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"]) > .topbar-slider { margin: 0; }
+.topbar[data-pad-look]:is([data-compact="2"], [data-compact="3"])::before { margin-left: -18px; }
+/* Its pages lit by a layer of their own fading in and out (the graphics card's, so a page being built doesn't hold it
+   up), and at once for the one the shoulder buttons go to ([data-heading], top-bar-look.ts), the open one no longer. */
+.topbar[data-pad-look] nav button, .topbar[data-pad-look] > button.icon.page-button { isolation: isolate; transition: none; }
+.topbar[data-pad-look] nav button svg, .topbar[data-pad-look] > button.icon.page-button svg { transition: none; }
+.topbar[data-pad-look] nav button:is(.active, :hover), .topbar[data-pad-look] > button.icon.page-button:is(.active, :hover) { background: transparent; }
+.topbar[data-pad-look] nav button::before, .topbar[data-pad-look] > button.icon.page-button::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--field); opacity: 0; transition: opacity 0.18s ease; will-change: opacity; }
+.topbar[data-pad-look]:not([data-heading]) nav button.active::before, .topbar[data-pad-look]:not([data-heading]) > button.icon.page-button.active::before,
+.topbar[data-pad-look][data-heading] nav button[data-heading]::before, .topbar[data-pad-look][data-heading] > button.icon.page-button[data-heading]::before { opacity: 1; }
+.topbar[data-pad-look][data-heading] nav button.active:not([data-heading]), .topbar[data-pad-look][data-heading] > button.icon.page-button.active:not([data-heading]) { color: var(--text-3); }
+.topbar[data-pad-look][data-heading] nav button.active:not([data-heading]) svg, .topbar[data-pad-look][data-heading] > button.icon.page-button.active:not([data-heading]) svg:not(.downloads-ring) { color: inherit; }
+.topbar[data-pad-look][data-heading] nav button[data-heading], .topbar[data-pad-look][data-heading] > button.icon.page-button[data-heading] { color: var(--strong); }
+.topbar[data-pad-look][data-heading] nav button[data-heading] svg, .topbar[data-pad-look][data-heading] > button.icon.page-button[data-heading] svg:not(.downloads-ring) { color: var(--accent); }
+.topbar-slider { position: absolute; z-index: 2; left: 0; top: 0; height: 2px; border-radius: 4px; background: var(--accent); opacity: 0; pointer-events: none; will-change: transform; }
+/* Text a mouse can drag across and copy: only an app page's, under its tabs (its README and details), and what's typed. */
+body { user-select: none; -webkit-user-select: none; }
+.app-columns, input, textarea, [contenteditable] { user-select: text; -webkit-user-select: text; }
