@@ -3934,6 +3934,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 @media (max-width: 520px) {
   .settings-pane .settings-section > .view-options.home-choice { width: auto; }
   .settings-pane .home-choice .view-choice { flex-wrap: wrap; row-gap: 6px; }
+  /* A row of choices wider than the screen: its buttons narrower, their words on two lines where they must. */
+  .settings-pane .home-choice .view-choice > .segmented { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .settings-pane .home-choice .view-choice > .segmented button { min-width: 0; padding: 5px 6px; white-space: normal; }
 }
 .settings-pane .home-choice .view-label { font-size: 14px; font-weight: 550; letter-spacing: 0; text-transform: none; color: inherit; }
 .settings-pane .home-choice .segmented { display: inline-flex; grid-template-columns: none; flex: none; }
@@ -5287,8 +5290,10 @@ body { user-select: none; -webkit-user-select: none; }
 .library-bar.no-search-shadow > .search-row > .search, :root[data-theme="light"] .library-bar.no-search-shadow > .search-row > .search { box-shadow: none !important; }
 /* Card details' switches: on, the name and its icon white; off, both muted alike; a slight lighten under the pointer. */
 .menu.view-panel .view-options.sectioned .detail-list .toggle { border-radius: 6px; transition: background-color 0.18s ease; }
-.menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text, .menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text > svg { color: var(--muted); transition: color 0.18s ease; }
-.menu.view-panel .view-options.sectioned .detail-list .toggle:has(> input:checked) .toggle-text, .menu.view-panel .view-options.sectioned .detail-list .toggle:has(> input:checked) .toggle-text > svg { color: var(--strong); }
+.menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text { color: var(--muted); transition: color 0.18s ease; }
+/* Its icon the words' colour, so the rule below needn't name it: a :has() rule ending on a bare svg restyled every icon on the page as anything came or went (docs/ui-performance.md). */
+.menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text > svg { color: inherit; }
+.menu.view-panel .view-options.sectioned .detail-list .toggle:has(> input:checked) .toggle-text { color: var(--strong); }
 .menu.view-panel .view-options.sectioned .detail-list .toggle:hover { background: color-mix(in srgb, var(--strong) 6%, transparent); }
 /* Sort's icon the same colour as its text. */
 .library-sort > svg.quiet-select-icon { color: var(--text-2); }
@@ -5438,9 +5443,10 @@ body { user-select: none; -webkit-user-select: none; }
    Advanced, set in. They open and close by their height, fading in and out, what's under them pushed along. */
 .settings-pane .settings-section > .sound-list { padding: 0 12px; }
 .settings-pane .home-choice.sound-list .sound-group-head .view-label { font-size: 14px; font-weight: 550; }
-.settings-pane .sound-slots { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.35s ease, opacity 0.2s ease; }
+/* Hidden once folded (after its fade), so nothing in it is there to reach. */
+.settings-pane .sound-slots { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.35s ease, opacity 0.2s ease, visibility 0s linear 0.35s; }
 .settings-pane .sound-slots > div { min-height: 0; overflow: hidden; padding-left: 24px; }
-.settings-pane .sound-group[data-open] > .sound-slots { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.35s ease, opacity 0.3s ease 0.12s; }
+.settings-pane .sound-group[data-open] > .sound-slots { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 0.35s ease, opacity 0.3s ease 0.12s, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .settings-pane .sound-slots, .settings-pane .sound-group[data-open] > .sound-slots { transition: none; } }
 .settings-pane .home-choice.sound-list .view-select-wrap { flex: 0 0 190px; }
 .settings-pane .home-choice.sound-list .sound-dot { display: flex; color: var(--muted); }

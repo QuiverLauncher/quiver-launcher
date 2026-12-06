@@ -14,7 +14,7 @@ test("an installed port that needs the player's game says Set up and play before
   try {
     const { page } = own;
     await page.locator('article[data-slug="test-port"]').first().hover();
-    await page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click(); // A click on the card opens its page (its info button only shows when a click plays it).
     await page.locator(".app-actions").first().waitFor();
     await page.getByRole("button", { name: "Set up and play" }).first().waitFor();
     assert.equal(await page.evaluate(() => window.__calls.filter((c) => c.cmd === "launch" || c.cmd === "port_prepare").length), 0, "nothing was started");

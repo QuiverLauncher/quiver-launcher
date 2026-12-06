@@ -88,4 +88,6 @@ export function leaveLibrary(layer: HTMLElement, scroller: HTMLElement, { left, 
     () => box.remove(),
     () => box.remove(),
   );
+  // Gone in any case, should its fade not finish (a window in the background, whose animations wait).
+  setTimeout(() => box.remove(), 400);
 }

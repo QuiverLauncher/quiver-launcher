@@ -477,6 +477,10 @@ export function App() {
   // Leaving it (for an app's page, Discover…): the library as it was fades out over what comes (leaveLibrary), from
   // where it was scrolled to.
   const libraryAt = useRef<LibrarySpot>({ left: 0, top: 0, wide: 0, at: 0 });
+  // Whether it still shows, as of this render: React runs the effect twice as it starts (in development), whose undoing
+  // isn't the library leaving.
+  const stillShown = useRef(libraryShown);
+  stillShown.current = libraryShown;
   useLayoutEffect(() => {
     const layer = tabLayer.current;
     const scroller = main.current;
@@ -491,7 +495,7 @@ export function App() {
       stop();
       scroller.removeEventListener("scroll", keep);
       sized.disconnect();
-      leaveLibrary(layer, scroller, libraryAt.current);
+      if (!stillShown.current) leaveLibrary(layer, scroller, libraryAt.current);
     };
   }, [libraryShown]);
   return (

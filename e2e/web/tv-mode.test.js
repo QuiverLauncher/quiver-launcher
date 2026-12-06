@@ -88,8 +88,8 @@ test("a player who kept TV mode's old screen gets the one TV mode, and Settings 
     await tv.page.locator(".shell.tv-mode .topbar").waitFor();
     await tv.page.locator(".library-grid").waitFor();
     await tv.page.locator(".topbar button[aria-label='Settings']").click();
-    await tv.page.locator(".settings-nav button", { hasText: "General" }).first().click();
-    await tv.page.locator(".settings-pane label", { hasText: "TV mode" }).first().waitFor();
+    await tv.page.locator(".settings-nav button", { hasText: "UI" }).first().click();
+    await tv.page.locator(".settings-pane :is(label, .view-label)", { hasText: "TV mode" }).first().waitFor();
     assert.equal(await tv.page.getByText("TV mode's look").count(), 0);
   } finally {
     await tv.close();

@@ -174,8 +174,8 @@ test("in Steam's desktop layout, where X isn't Quiver's, a catalog card offers i
   await open("button", { text: "Discover" });
   const CARD = page.locator('article[data-slug="tampered-port"]').first();
   await CARD.locator(".card-open").focus();
-  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span")].map((h) => h.innerText.replace(/\s+/g, " ").trim()).join(", "));
-  await s.until(async () => (await hints()).startsWith("A Open, Y Menu"));
+  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span:not([data-minor])")].map((h) => h.innerText.replace(/\s+/g, " ").trim()).join(", "));
+  await s.until(async () => (await hints()).startsWith("A Open, Y More options"));
   assert.doesNotMatch(await hints(), /\bX\b/);
   assert.equal(await CARD.locator("[data-pad-glyph]").count(), 0);
 });

@@ -27,7 +27,8 @@ export function install(app) {
     const matchMedia = window.matchMedia.bind(window);
     window.matchMedia = (query) => (/prefers-reduced-motion:\s*reduce/.test(query) ? { ...matchMedia(query), matches: true, media: query } : matchMedia(query));
     // Not the logo, the mouse's way to the library, which the Library tab beside it is for the d-pad.
-    const FOCUSABLE = "button:not(:disabled, .brand), input, select, textarea, a[href], [tabindex]:not([tabindex='-1']), details > summary";
+    // Not one that's disabled, which the app's d-pad passes by (spatial.ts).
+    const FOCUSABLE = ":is(button:not(.brand), input, select, textarea):not(:disabled), a[href], [tabindex]:not([tabindex='-1']), details > summary";
     const DIRECTIONS = ["DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
     // The top bar's pages while a controller's in use: the shoulder buttons go between them, not the d-pad (spatial.ts).
     const PAD_PAGES = ".topbar[data-pad-look] > nav button, .topbar[data-pad-look] > .page-button";

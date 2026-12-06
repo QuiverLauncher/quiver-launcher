@@ -39,7 +39,7 @@ const saved = () => s.app.execute(() => window.__calls.findLast((c) => c.cmd ===
 const until = (check) => s.until(check);
 const openSettings = async () => {
   await page.locator(".topbar button[aria-label='Settings']").click();
-  await page.locator(".settings-nav button", { hasText: "Library" }).first().click();
+  await page.locator(".settings-nav button", { hasText: "General" }).first().click();
   await page.getByRole("region", { name: "Tags", exact: true }).waitFor();
 };
 const section = () => page.getByRole("region", { name: "Tags", exact: true });

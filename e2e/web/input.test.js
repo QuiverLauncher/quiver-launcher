@@ -12,19 +12,19 @@ test("with a controller connected, the bottom says what its buttons do, as it la
   // As gamepad.rs says a controller has come (and which), so it runs the same with none plugged in.
   const send = (event, payload) => app.execute((event, payload) => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload }), event, payload);
   const xbox = { kind: "xbox", south: "A", east: "B", west: "X", north: "Y" };
-  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span")].map((s) => s.innerText.replace(/\s+/g, " ").trim()));
+  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span:not([data-minor])")].map((s) => s.innerText.replace(/\s+/g, " ").trim()));
   await send("pads", ["Test pad"]);
   await send("pad-labels", xbox);
   await home();
   await open(".topbar nav button", { text: "Library" });
   await s.until(async () => (await hints()).length > 0);
-  // On a library card: A plays it, Y opens its menu.
+  // On a library card: A plays it, Y opens its menu, X its page.
   await app.execute(() => document.querySelector(".library-tile .card-open").focus());
-  await s.until(async () => (await hints()).join(", ").startsWith("A Play, Y Menu"));
+  await s.until(async () => (await hints()).join(", ").startsWith("A Play, Y More options, X Info page"));
   // On a catalog card: A opens it, Y opens its menu, X adds it, with that button showing X.
   await open("button", { text: "Discover" });
   await app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-open').focus());
-  await s.until(async () => (await hints()).join(", ").startsWith("A Open, Y Menu, X Add"));
+  await s.until(async () => (await hints()).join(", ").startsWith("A Open, Y More options, X Add"));
   await s.until(() => app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-action .primary')?.getAttribute("data-pad-glyph") === "X"));
   await open(".topbar nav button", { text: "Library" });
   // It doesn't cover the page: the d-pad still gets everywhere, every move in sight above it.
@@ -74,7 +74,7 @@ test("with a controller connected, the bottom says what its buttons do, as it la
   await open('button[aria-label="Settings"]');
   await open('nav[aria-label="Settings sections"] button', { text: "Navigation" });
   const showing = () => app.execute(() => Boolean(document.querySelector(".pad-hints")));
-  await app.execute(() => [...document.querySelectorAll(".controls label.toggle")].find((l) => l.innerText.includes("Show what the buttons do")).querySelector("input").focus());
+  await app.execute(() => [...document.querySelectorAll(".settings-pane label.toggle")].find((l) => l.textContent.includes("Show what the buttons do")).querySelector("input").focus());
   await reach.press(app, "South");
   await s.until(async () => !(await showing()));
   await reach.press(app, "South");

@@ -652,7 +652,7 @@ function MenuItems({ entry, onOpen, close, escape, card }: { entry: Entry; onOpe
       )}
       <hr />
       {/* The rest, folded under More till it's opened, in the menu itself. */}
-      <button type="button" role="menuitem" data-item className="game-menu-more" aria-expanded={more} onClick={() => (setSub(null), setMore(!more))} onPointerMove={hover()}>
+      <button type="button" role="menuitem" data-item className="game-menu-more" aria-expanded={more} onClick={(e) => (setSub(null), setMore(!more), e.currentTarget.focus())} onPointerMove={hover()}>
         <MoreHorizontal size={15} aria-hidden="true" />
         {t({ message: "More", comment: "Menu item on an app's menu: unfolds the rest of its items under it" })}
         <ChevronDown size={14} className="game-menu-arrow" aria-hidden="true" />
