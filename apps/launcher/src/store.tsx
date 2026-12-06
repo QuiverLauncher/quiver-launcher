@@ -120,8 +120,8 @@ export type Install = {
   group?: string;
   version: string; releasedAt?: number; releaseId?: string; folder: string; executables: string[]; wine?: boolean;
   /**
-   * With `wine`: whether the release installed had a Linux build as well, so the player chose Windows' (linux-build.ts).
-   * Unset on installs from before it was kept.
+   * With `wine`: whether the release had a Linux build as well when the player chose Windows' (linux-build.ts), which
+   * updates keep. Unset on installs from before it was kept.
    */
   linuxBuild?: boolean;
   lastPlayed?: number;
@@ -2960,7 +2960,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         // were the old build's. Its command line stays.
         const wine = asset.os === "windows" && config.os === "linux";
         // Windows' build on Linux: whether this release had a Linux build too, so its page tells of one only when it's new.
-        const linuxBuild = wine ? hasLinuxBuild(wanted(release.assets), config.arch, settings.releaseAssetFilter) : undefined;
+        // An update keeps what was so when they chose it (from before that was kept: what the release they had says).
+        const had = listed?.find((r) => was && bare(r.version) === bare(was.version));
+        const linuxBuild = !wine
+          ? undefined
+          : was?.wine && !options.platform
+            ? (was.linuxBuild ?? (had && hasLinuxBuild(wanted(had.assets), config.arch, (had.installationOverride ?? entry.launcher).releaseAssetFilter)))
+            : hasLinuxBuild(wanted(release.assets), config.arch, settings.releaseAssetFilter);
         const old = i[entry.id]?.launch;
         // A program the player chose that the update took away (an earlier release's copy of it) is now this one's.
         const launch = withReplaced(old && Boolean(i[entry.id]?.wine) !== wine ? launchAcross(old, wine) : old, done.replaced, done.dir);
@@ -2968,7 +2974,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, linuxBuild } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);

@@ -21,6 +21,10 @@ describe("linuxBuildOffer", () => {
     expect(offer(install(), came)).toEqual({ state: "offer", version: "2.0" });
   });
 
+  test("still tells of it once an update has taken Windows' build of that release", () => {
+    expect(offer(install({ version: "2.0", releasedAt: 20, linuxBuild: false }), came)).toEqual({ state: "offer", version: "2.0" });
+  });
+
   test("says nothing to a player who chose Windows' build over a Linux one", () => {
     const both = [release("2.0", 20, [win, linux]), release("1.0", 10, [win, linux])];
     expect(offer(install({ linuxBuild: true }), undefined)).toEqual({ state: "none" });
