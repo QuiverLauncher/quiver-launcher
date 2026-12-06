@@ -1,0 +1,45 @@
+import { describe, expect, test } from "vitest";
+import type { Asset } from "@quiverlauncher/api";
+import { linuxBuildOffer } from "./linux-build";
+import type { Install } from "./store";
+
+const asset = (filename: string, os: Asset["os"]): Asset => ({ id: filename, url: `https://example.com/${filename}`, filename, os, architecture: "x64", format: "" });
+const win = asset("Game-win64.zip", "windows");
+const linux = asset("Game-linux.tar.gz", "linux");
+const release = (version: string, releasedAt: number, assets: Asset[], prerelease = false) => ({ version, releasedAt, prerelease, assets });
+const entry = { id: "game", supportedOS: ["windows", "linux"] as Asset["os"][], launcher: {} as never, verified: undefined };
+const install = (more: Partial<Install> = {}): Install => ({ version: "1.0", releasedAt: 10, folder: "Game", executables: [], wine: true, ...more });
+const offer = (i: Install | undefined, releases: ReturnType<typeof release>[] | undefined, more: { os?: string; hidden?: string[] } = {}) =>
+  linuxBuildOffer({ entry, install: i, os: more.os ?? "linux", arch: "x64", hidden: more.hidden, releases });
+
+describe("linuxBuildOffer", () => {
+  const came = [release("2.0", 20, [win, linux]), release("1.0", 10, [win])];
+
+  test("tells of a Linux build that came out after the Windows one they installed", () => {
+    expect(offer(install({ linuxBuild: false }), came)).toEqual({ state: "offer", version: "2.0" });
+    // From before Quiver kept it: the installed release says.
+    expect(offer(install(), came)).toEqual({ state: "offer", version: "2.0" });
+  });
+
+  test("says nothing to a player who chose Windows' build over a Linux one", () => {
+    const both = [release("2.0", 20, [win, linux]), release("1.0", 10, [win, linux])];
+    expect(offer(install({ linuxBuild: true }), undefined)).toEqual({ state: "none" });
+    expect(offer(install(), both)).toEqual({ state: "none" });
+  });
+
+  test("asks for the releases only when they'd tell", () => {
+    expect(offer(install({ linuxBuild: false }), undefined)).toEqual({ state: "ask" });
+    expect(offer(install({ wine: undefined }), undefined)).toEqual({ state: "none" });
+    expect(offer(install(), undefined, { os: "windows" })).toEqual({ state: "none" });
+    expect(offer(install(), undefined, { hidden: ["game"] })).toEqual({ state: "none" });
+    expect(offer(undefined, undefined)).toEqual({ state: "none" });
+  });
+
+  test("needs a newer, main release with a file marked for Linux", () => {
+    expect(offer(install({ linuxBuild: false }), [release("2.0", 20, [win, linux], true), release("1.0", 10, [win])])).toEqual({ state: "none" });
+    expect(offer(install({ linuxBuild: false }), [release("2.0", 20, [win, asset("Game.zip", "unknown")]), release("1.0", 10, [win])])).toEqual({ state: "none" });
+    expect(offer(install({ linuxBuild: false }), [release("1.0", 10, [win])])).toEqual({ state: "none" });
+    // An old install whose release isn't among these: nothing, as it can't say.
+    expect(offer(install({ version: "0.5", releasedAt: 5 }), came)).toEqual({ state: "none" });
+  });
+});

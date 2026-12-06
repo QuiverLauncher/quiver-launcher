@@ -68,6 +68,7 @@ import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./bro
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { closesOutside } from "./overlay";
 import { OwnCopyChips, OwnCopyPrompt } from "./own-copy-setup";
+import { LinuxBuildNotice } from "./linux-build-ui";
 import { ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
 import { copiesNeeded } from "./own-copy";
 import { GameCopiesNotice } from "./own-copy-settings";
@@ -1813,6 +1814,8 @@ function AppPage({
     <>
       {tab === "overview" && (
         <>
+          {/* A Linux build came out since the player installed Windows' through Wine: first, as it changes how it plays. */}
+          {site && <LinuxBuildNotice entry={entry} install={install} />}
           {/* Short, general facts first, over the README, which can run long: beside it, with the column. */}
           {site && !rail && <ProjectDetails entry={entry} detail={detail} source={source} />}
           {/* Under its facts, as on the website: something there wrong or missing, for maintainers to fix. */}

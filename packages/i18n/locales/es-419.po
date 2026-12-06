@@ -712,6 +712,10 @@ msgstr "{name} cambió después de que {release} terminó su espera de 48 horas,
 msgid "{name} couldn't be set up"
 msgstr ""
 
+#: ../../apps/launcher/src/linux-build-ui.tsx
+msgid "{name} has a Linux version now. Yours is the Windows version."
+msgstr ""
+
 #: ../../apps/launcher/src/library-view.tsx
 msgid "{name} icon"
 msgstr "Ícono de {name}"
@@ -5117,6 +5121,10 @@ msgstr "Linux y Windows (esta computadora)"
 msgid "Linux only"
 msgstr "Solo Linux"
 
+#: ../../apps/launcher/src/linux-build-ui.tsx
+msgid "Linux version"
+msgstr ""
+
 #. Library layout, inspired by Steam's: a list of names down the left, the app picked in it open beside it
 #: ../../apps/launcher/src/view.ts
 msgid "List"
@@ -6090,9 +6098,11 @@ msgid "Not kept yet"
 msgstr "Todavía no se guardó"
 
 #. Button: stop asking the player to share their setup of this app
+#. Button: stop telling the player this app has a Linux version now
 #: ../../apps/launcher/src/app-updates.tsx
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/linux-build-ui.tsx
 #: ../../apps/launcher/src/old-library.tsx
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
@@ -8785,6 +8795,7 @@ msgid "Switch to the catalog's"
 msgstr "Cambiar al del catálogo"
 
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/linux-build-ui.tsx
 msgid "Switch to the Linux version"
 msgstr "Cambiar a la versión de Linux"
 
