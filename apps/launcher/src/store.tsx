@@ -21,8 +21,8 @@ import { AccountProvider, useAccount } from "./account";
 import { applyServer, applyServerCollections, changesFrom, hasFilters, joinAccount, matches, newKey, reordered, syncableCustom, withoutApp, type Collection } from "./sync";
 import type { Platform } from "./platforms";
 import { setBindings, setScrolling, type Bindings } from "./spatial";
-import { musicForGame, setMusic } from "./music";
-import { setUiSounds } from "./ui-sound";
+import { musicForGame } from "./music";
+import { type SlotSetting, type SoundGroup, type SoundSlot } from "./ui-sound";
 import { appsOfRepository, catalogSlug, movedTo, bestGameArt, customEntry, customKey, folderNameFor, fromKey, freeFolder, isCustom, isLocal, localEntry, localKey, withGame, type CustomApp, type GameArt, type LocalApp } from "./custom";
 import { artFile, artFiles, isArtAddress, type ArtSlot, type Pictures } from "./custom-art";
 import { followTheme, type Theme } from "./theme";
@@ -1613,10 +1613,12 @@ export type Settings = {
   topBarHidden?: string[];
   /** The top bar's home button (Quiver Launcher's logo, to the library): the logo and name, or none; unset, just its icon. */
   topBarHome?: "full" | "icon" | "none";
-  /** The top bar's colour: its usual solid colour, see-through ("match", Transparent), or its usual colour fading out downwards; unset, Transparent. */
-  topBarColor?: "flat" | "match" | "gradient";
+  /** The top bar's colour: its usual solid colour, see-through ("match", Transparent), its usual colour fading out downwards, or frosted glass; unset, Transparent. */
+  topBarColor?: "flat" | "match" | "gradient" | "acrylic";
   /** The top bar's buttons that act (Change layout, TV mode, Announcements) show their names beside their icons. */
   topBarNames?: boolean;
+  /** The top bar's Change layout and Simple buttons as one switch of three: List, Grid and Simple, one of them on. */
+  topBarLayoutTabs?: boolean;
   /** The top bar's buttons that open a page (Community, Downloads, Settings) show their names beside their icons; unset, they do. */
   topBarPageNames?: boolean;
   scale?: number;
@@ -1624,6 +1626,10 @@ export type Settings = {
   scrollSpeed?: number;
   /** The wheel and the d-pad's steps scroll at once, not easing there. */
   smoothScrollOff?: boolean;
+  /** The Single row layout's wheel: each notch picks the next card along (grows it), rather than sliding the row 3 or 4 cards. */
+  rowWheelCards?: boolean;
+  /** With Card by card: the mouse over the library's rows (Simple's, or Grid's rows) only says which row the wheel moves along; it picks no game. */
+  rowHoverOff?: boolean;
   /** Settings' parts start folded away when a section opens (settings-page.tsx's useFolding); unset, open. */
   settingsStartFolded?: boolean;
   /** Settings' parts open or folded as the player left them, kept between starts: each part's, by section and heading. */
@@ -1637,6 +1643,18 @@ export type Settings = {
   musicVolume?: number;
   /** Settings → Sounds: no tick as a card's picked (ui-sound.ts). */
   selectionSoundOff?: boolean;
+  /** Settings → Sounds' UI sounds: none, or each set on its own (Advanced); unset, all on (ui-sound.ts). */
+  uiSounds?: "off" | "advanced";
+  /** Advanced's: each sound's level and which sound it is. */
+  uiSoundSlots?: Partial<Record<SoundSlot, SlotSetting>>;
+  /** Each group's (Cards, Rows, Navigation) Off or Advanced; unset, On. */
+  uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>;
+  /** Each library layout's own Background music, Interface sounds or Mouse and rows; unset, the global ones (layout-settings.ts). */
+  layoutOwn?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", Partial<Settings>>>>>;
+  /** Library look's General and Cards: the layouts (List, Grid, Simple) whose are their own (custom), not the ones they share (library-view.tsx). */
+  lookCustom?: Partial<Record<"grid" | "sidebar" | "row", { general?: true; cards?: true }>>;
+  /** The shared General and Cards settings, and each custom layout's own: whichever the library isn't showing now, put back as it goes into a layout. */
+  lookByLayout?: Partial<Record<"shared" | "grid" | "sidebar" | "row", { general?: Record<string, unknown>; cards?: Record<string, unknown> }>>;
   /** A picture behind the library's grid (library-background.tsx), as in Quiver Launcher 3. */
   libraryBackground?: string;
   /** Its opacity, 0 to 1; unset, library-background.tsx's default. */
@@ -1694,6 +1712,8 @@ export type Settings = {
   padOff?: boolean;
   /** No hints along the bottom for what a controller's buttons do. */
   padHintsOff?: boolean;
+  /** Controller prompts drawn by the buttons' places, the same for every controller, not as the one used last names them (pad-glyph.tsx). */
+  padPrompts?: "generic";
   /** Holding buttons together doesn't close the game being played (src-tauri/src/session.rs). */
   closeComboOff?: boolean;
   /** The buttons that close it, as gamepad.rs names them; unset is Start + Select (CLOSE_COMBOS in controls.tsx). */
@@ -2280,8 +2300,6 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   useEffect(() => {
     setBindings(settings);
     setScrolling(settings);
-    setMusic(settings);
-    setUiSounds(settings);
   }, [settings]);
 
   // Catalog data for library apps: refreshed at start and every so often, fetched for apps another device added.

@@ -22,36 +22,35 @@ test("the Quiver logo isn't a stop for the d-pad, nor the top bar's pages, which
   assert.equal(await app.execute(() => document.querySelector(".brand").tabIndex), -1, "nor for Tab");
 });
 
-test("the first press lands on Continue playing's Play, else on the library's first card", async () => {
+test("the first press shows the focus on the library's game, and does nothing more; again after the mouse, on the game last picked", async () => {
   assert.equal(await focusedSelector(app), "nothing");
   await reach.press(app, "DPadDown");
-  assert.equal(await focusedSelector(app), "play");
-  const s2 = await openApp({ state: { ...installed, settings: { library: { continuePlaying: false } } } });
-  try {
-    await s2.page.locator("article[data-slug]").first().waitFor();
-    await reach.install(s2.app);
-    await reach.press(s2.app, "DPadDown");
-    assert.equal(await focusedSelector(s2.app), "card");
-  } finally {
-    await s2.close();
-  }
+  assert.equal(await focusedSelector(app), "card");
+  // Up to the search: then the mouse, and the next press is back on the game, not a step from the search.
+  await reach.press(app, "DPadUp");
+  assert.equal(await focusedSelector(app), "search");
+  await app.execute(() => window.dispatchEvent(new PointerEvent("pointermove", { movementX: 5, movementY: 5 })));
+  await reach.press(app, "DPadRight");
+  assert.equal(await focusedSelector(app), "card");
 });
 
 test("what has a controller's or the keys' focus is marked for its blue border, and what a click left it on isn't", async () => {
   // app.css goes by this mark, not :has(:focus-visible), which had the webview restyle the whole page with each step
   // (docs/ui-performance.md).
   const mark = (selector) => app.execute((selector) => document.querySelector(selector)?.getAttribute("data-focus") ?? null, selector);
+  // The first press: on a card.
   await reach.press(app, "DPadDown");
+  assert.equal(await mark("article[data-slug][data-focus]"), "keys", "the card the d-pad is on");
+  // Up, past the search, to the banner's Play.
+  await reach.press(app, "DPadUp");
+  await reach.press(app, "DPadUp");
   assert.equal(await focusedSelector(app), "play");
   assert.equal(await mark(".continue"), "keys", "the banner, its Play focused by the d-pad");
-  // On down, past the search, to a card.
-  const onCard = () => app.execute(() => !!document.activeElement?.closest("article[data-slug]"));
-  for (let i = 0; i < 4 && !(await onCard()); i++) {
-    await reach.press(app, "DPadDown");
-    await pause(200);
-  }
-  assert.equal(await mark("article[data-slug][data-focus]"), "keys", "the card the d-pad is on");
-  assert.equal(await mark(".continue"), null, "and the banner no longer");
+  assert.equal(await mark("article[data-slug][data-focus]"), null, "and the card no longer");
+  // Back down to a card, as the mouse takes over from there.
+  await reach.press(app, "DPadDown");
+  await reach.press(app, "DPadDown");
+  assert.equal(await mark("article[data-slug][data-focus]"), "keys");
   // The mouse: a click on a card's ⋯ menu leaves the focus there, with no ring.
   const card = page.locator("article[data-slug]").first();
   await card.hover();
@@ -60,9 +59,9 @@ test("what has a controller's or the keys' focus is marked for its blue border, 
   assert.equal(await app.execute(() => document.querySelectorAll('[data-focus="keys"]').length), 0, "nothing marked as the keys' after a click");
 });
 
-test("with a controller there as the library comes, Play has the focus at once", async () => {
+test("with a controller there as the library comes, its first game has the focus at once", async () => {
   await s.emit("pads", ["Test pad"]);
-  await s.until(async () => (await focusedSelector(app)) === "play");
+  await s.until(async () => (await focusedSelector(app)) === "card");
   await s.emit("pads", []);
 });
 

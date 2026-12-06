@@ -228,7 +228,7 @@ test("tags open in a window of their own, which a controller gets all around, bo
 test("a controller rebinds a control with its own buttons", async () => {
   const binding = 'button[aria-label="Confirm / Select: controller"]';
   assert.equal(await open('button[aria-label="Settings"]'), "page: Settings");
-  await open('nav[aria-label="Settings sections"] button', { text: "Controllers" });
+  await open('nav[aria-label="Settings sections"] button', { text: "Navigation" });
   await open(binding);
   assert.equal(await app.execute((b) => document.querySelector(b).innerText, binding), "Press a button…");
   await reach.press(app, "West");
@@ -255,7 +255,7 @@ test("Settings turns off closing a game with Start + Select, and chooses other b
     // On from the start.
     await s2.until(async () => (await last())?.on === true);
     await p.locator(".topbar button[aria-label='Settings']").click();
-    await p.locator(".settings-nav button", { hasText: "Controllers" }).first().click();
+    await p.locator(".settings-nav button", { hasText: "Navigation" }).first().click();
     const toggle = p.locator(".controls label.toggle", { hasText: "Close a game" }).locator("input");
     const buttons = p.locator(".controls .close-combo select");
     const saved = () => p.evaluate(() => window.__calls.filter((c) => c.cmd === "write_state" && c.args.name === "settings").at(-1)?.args.value);

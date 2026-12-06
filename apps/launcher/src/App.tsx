@@ -1,5 +1,14 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { enterLibrary } from "./library-entrance";
+import { enterLibrary, leaveLibrary, librarySpot, type LibrarySpot } from "./library-entrance";
+import { overlayScrollbar } from "./overlay-scrollbar";
+import { SCROLL_SETTINGS } from "./card-menu";
+import type { Layout } from "./view";
+
+/** The top bar's layout buttons' layouts (top-bar-buttons.tsx). */
+const LAYOUT_OF = { layout: "sidebar", grid: "grid", row: "row" } as const satisfies Record<string, Layout>;
+import { setUiSounds, sound } from "./ui-sound";
+import { setMusic } from "./music";
+import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
 import { GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun } from "lucide-react";
@@ -84,7 +93,7 @@ type View =
   | { kind: "app"; entry: Entry; at?: PageAt }
   | { kind: "game"; game: GameLink }
   | { kind: "downloads" }
-  | { kind: "settings"; section?: "general" | "library" | "copies" | "cloud" | "app-updates" | "updates"; anchor?: "v3" | "top-bar" }
+  | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "rows" }
   // ("copies" and "cloud": Apps, at its Game copies or App cloud saves.)
   // A discussion opens in Community, at it, from wherever there's a link to one (a followed one's, the site's).
   | { kind: "community"; thread?: string };
@@ -188,9 +197,15 @@ export function App() {
   );
   // An app's Tags menu asks for the player's tags, in Settings' Library section (tag-settings.tsx).
   useEffect(() => {
-    const manage = () => open({ kind: "settings", section: "library" });
+    const manage = () => open({ kind: "settings", section: "general" });
     window.addEventListener(MANAGE_TAGS, manage);
     return () => window.removeEventListener(MANAGE_TAGS, manage);
+  }, [open]);
+  // A card's menu's Scroll behavior: Settings → Navigation at Mouse and rows (card-menu.tsx).
+  useEffect(() => {
+    const rows = () => open({ kind: "settings", section: "controllers", anchor: "rows" });
+    window.addEventListener(SCROLL_SETTINGS, rows);
+    return () => window.removeEventListener(SCROLL_SETTINGS, rows);
   }, [open]);
   // Settings' Cloud saves lists apps, and each can ask for its page (cloud-saves-page.tsx).
   useEffect(() => {
@@ -263,6 +278,17 @@ export function App() {
     return () => window.removeEventListener(FORWARD, onForward);
   }, [goForward]);
   const top = stack.at(-1);
+  // A whoosh as the page changes, however it was changed: a top bar page, an app's page opened, back (ui-sound.ts).
+  // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
+  // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
+  // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
+  // doesn't look picked too; with Ignore hover the mouse doesn't pick it either ([data-hover-pick-off]).
+  const pageAt = useRef("");
+  useEffect(() => {
+    const now = `${tab} ${stack.length}`;
+    if (pageAt.current && pageAt.current !== now) sound("pageChange");
+    pageAt.current = now;
+  }, [tab, stack.length]);
   // Browse's front page brought ahead while the player is in the library, once the consoles (its shelves) are known
   // and the library has settled: Browse then shows whole at once (discover.tsx, browse-memory.ts).
   const prefetched = useRef(false);
@@ -324,6 +350,8 @@ export function App() {
   }, [client]);
   // The cards of the screen that shows come in (motion.ts): the top page's, or Library's or Browse's under it.
   const main = useRef<HTMLElement>(null);
+  // The page's scrollbar over the page, not beside it (overlay-scrollbar.ts).
+  useEffect(() => (main.current ? overlayScrollbar(main.current) : undefined), []);
   const tabLayer = useRef<HTMLDivElement>(null);
   useEnterOnChange(() => (top ? main.current?.querySelector(":scope > .page-layer:not([hidden])") : tabLayer.current), top ? viewKey(top) : `tab:${tab}`);
   // Its focus there as it's first drawn, the controller's hints with it, when what had the focus went with the screen
@@ -356,9 +384,37 @@ export function App() {
               : t`Settings`;
   };
   // The Sidebar layout's foot says how downloads are going, in place of the strip.
-  const { view: libraryView, set: setLibraryView } = useLibraryView();
+  const { view: libraryView, set: setLibraryView, picked: pickedLayout } = useLibraryView();
   const sidebar = libraryView.layout === "sidebar";
   const sidebarFits = useSidebarFits();
+  // The settings the layout showing has: its own Background music, Interface sounds and Mouse and rows, or the global
+  // ones (layout-settings.ts).
+  const here = forLayout(settings, pickedLayout);
+  useEffect(() => {
+    setMusic(here);
+    setUiSounds(here);
+  }, [here]);
+  // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
+  // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
+  // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
+  // doesn't look picked too; with Ignore hover the mouse doesn't pick it either ([data-hover-pick-off]).
+  const hoverOff = Boolean(here.rowWheelCards);
+  const pickOff = Boolean(here.rowWheelCards && here.rowHoverOff);
+  useEffect(() => void document.documentElement.toggleAttribute("data-hover-off", hoverOff), [hoverOff]);
+  useEffect(() => void document.documentElement.toggleAttribute("data-hover-pick-off", pickOff), [pickOff]);
+  // The top bar's List, Grid and Simple buttons: one on at a time, its layout taking over; turned off, the layout before
+  // it comes back (or, none known, Grid, or for Grid itself List, or Simple where List doesn't fit).
+  const lastLayout = useRef<Layout | null>(null);
+  const toggleLayout = (l: Layout) => {
+    if (pickedLayout !== l) {
+      lastLayout.current = pickedLayout;
+      return setLibraryView({ layout: l });
+    }
+    let back = lastLayout.current && lastLayout.current !== l ? lastLayout.current : l === "grid" ? "sidebar" : "grid";
+    if (back === "sidebar" && !sidebarFits) back = l === "grid" ? "row" : "grid";
+    lastLayout.current = l;
+    setLibraryView({ layout: back });
+  };
   const strip = !(tab === "library" && libraryView.layout === "sidebar" && sidebarFits);
   const action = useCallback((entry: Entry) => <Action entry={entry} />, []);
   // Library and Browse, made again only when what's passed to them changes: not each time the window draws (a page
@@ -406,8 +462,7 @@ export function App() {
         : t({ message: "Theme: same as the system", comment: "Top bar's Theme button, now following the system; pressed, it goes light" });
   const topBarAct = (b: TopBarButton) => {
     if (b === "account") return signedIn ? void native.openUrl(`${SITE}/account`) : setSigningIn(true);
-    if (b === "layout") return (switchTab("library"), setLibraryView({ layout: sidebar ? "grid" : "sidebar" }));
-    if (b === "row") return (switchTab("library"), setLibraryView({ layout: libraryView.layout === "row" ? "grid" : "row" }));
+    if (b === "layout" || b === "grid" || b === "row") return (switchTab("library"), toggleLayout(LAYOUT_OF[b]));
     if (b === "tv") return setTv(true);
     if (b === "theme") return nextTheme();
     if (b === "community") return openCommunity();
@@ -417,10 +472,25 @@ export function App() {
   // The library coming into view (at the start, back from a page or from Discover): its parts come in one after another
   // (library-entrance.ts), started before it's drawn, so nothing shows first.
   const libraryShown = tab === "library" && !top;
+  // Leaving it (for an app's page, Discover…): the library as it was fades out over what comes (leaveLibrary), from
+  // where it was scrolled to.
+  const libraryAt = useRef<LibrarySpot>({ left: 0, top: 0, wide: 0, at: 0 });
   useLayoutEffect(() => {
     const layer = tabLayer.current;
-    if (!libraryShown || !layer) return;
-    return enterLibrary(layer);
+    const scroller = main.current;
+    if (!libraryShown || !layer || !scroller) return;
+    const keep = () => (libraryAt.current = librarySpot(layer, scroller));
+    keep();
+    scroller.addEventListener("scroll", keep, { passive: true });
+    const sized = new ResizeObserver(keep);
+    sized.observe(layer);
+    const stop = enterLibrary(layer);
+    return () => {
+      stop();
+      scroller.removeEventListener("scroll", keep);
+      sized.disconnect();
+      leaveLibrary(layer, scroller, libraryAt.current);
+    };
   }, [libraryShown]);
   return (
     <DiscussionNavProvider value={discussionNav}>
@@ -465,6 +535,25 @@ export function App() {
         {/* In the player's order, those they hid left out (Settings → General → Top Bar); Leave TV mode always shows. */}
         {topBarOrder(settings.topBarOrder).map((b) => {
           if (!topBarShows(topBarHidden(settings.topBarHidden, config.os), b) && !(b === "tv" && tv)) return null;
+          // Settings → Top Bar's Layout switch: List, Grid and Simple as one switch, in Change layout's place (its chip there
+          // stands for it); Simple's own button none.
+          if (settings.topBarLayoutTabs && (b === "layout" || b === "grid" || b === "row")) {
+            if (b !== "layout" || tab !== "library" || tv) return null;
+            const tabs: [Layout, string, ReactNode][] = [
+              ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={18} />] as [Layout, string, ReactNode]] : []),
+              ["grid", t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }), <LayoutGrid size={18} />],
+              ["row", t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" }), <GalleryHorizontal size={18} />],
+            ];
+            return (
+              <div key="layout-tabs" className="layout-tabs" role="group" aria-label={t({ message: "Library layout", comment: "Top bar's layout switch: List, Grid and Simple" })}>
+                {tabs.map(([layout, says, icon]) => (
+                  <button key={layout} type="button" aria-pressed={pickedLayout === layout} aria-label={says} title={says} onClick={() => setLibraryView({ layout })}>
+                    {icon}
+                  </button>
+                ))}
+              </div>
+            );
+          }
           // A line the player put between buttons.
           if (isDivider(b)) return <span key={b} className="topbar-divider" aria-hidden="true" />;
           // Its name beside its icon, where the player asked for names (not in TV mode, whose look is its own).
@@ -474,38 +563,26 @@ export function App() {
           switch (b) {
             case "account":
               return <AccountButton key={b} onSignIn={() => setSigningIn(true)} named={Boolean(name)} />;
+            case "layout":
+            case "grid":
             case "row": {
-              // The library's Single row layout on or off, from wherever the library is; not in TV mode, whose look is its own.
-              const row = libraryView.layout === "row";
-              const says = row ? t({ message: "Leave the single row", comment: "Top bar's Single row button, while the library is on one row" }) : t({ message: "Show the library on a single row", comment: "Top bar's Single row button" });
+              // List, Grid and Simple, each its own button (Settings → Top Bar), one on at a time: pressed, its layout
+              // takes over the library; pressed again, the one before comes back (toggleLayout). Not in TV mode, whose
+              // look is its own; List none where the sidebar doesn't fit (a phone).
+              const layout = LAYOUT_OF[b];
+              const on = pickedLayout === layout;
+              const says = b === "layout" ? t({ message: "List", comment: "Top bar's layout switch: the library as a list" }) : b === "grid" ? t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }) : t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" });
               return (
                 tab === "library" &&
-                !tv && (
-                  <button key={b} className={`icon row-button${named}`} aria-label={says} aria-pressed={row} title={says} onClick={() => setLibraryView({ layout: row ? "grid" : "row" })}>
-                    <GalleryHorizontal size={19} />
+                !tv &&
+                (b !== "layout" || sidebarFits) && (
+                  <button key={b} type="button" className={`icon ${b === "layout" ? "layout-button" : b === "grid" ? "grid-button" : "row-button"}${named}`} aria-label={says} aria-pressed={on} title={says} onClick={() => toggleLayout(layout)}>
+                    {b === "layout" ? <PanelLeft size={19} /> : b === "grid" ? <LayoutGrid size={19} /> : <GalleryHorizontal size={19} />}
                     {nameText}
                   </button>
                 )
               );
             }
-            case "layout":
-              // The library as a grid or a list, from wherever the library is, as TV mode is beside it; none where the sidebar doesn't fit (a phone).
-              return (
-                tab === "library" &&
-                sidebarFits &&
-                !tv && (
-                  <button
-                    key={b}
-                    className={`icon layout-button${named}`}
-                    aria-label={sidebar ? t`Show the library as a grid` : t`Show the library as a list`}
-                    title={sidebar ? t`Show the library as a grid` : t`Show the library as a list`}
-                    onClick={() => setLibraryView({ layout: sidebar ? "grid" : "sidebar" })}
-                  >
-                    {sidebar ? <LayoutGrid size={19} /> : <PanelLeft size={19} />}
-                    {nameText}
-                  </button>
-                )
-              );
             case "theme":
               // Day, night or the system's, in turn: its icon the one in use (Settings → Interface's Theme is the same).
               return (
@@ -546,7 +623,7 @@ export function App() {
         <WindowControls buttons={buttons} maximized={maximized} />
       </header>
       {topBarMenu && (
-        <TopBarMenu x={topBarMenu.x} y={topBarMenu.y} active={top?.kind === "community" || top?.kind === "downloads" ? top.kind : undefined} onAct={topBarAct} onSettings={() => open({ kind: "settings", section: "general", anchor: "top-bar" })} onClose={closeTopBarMenu} />
+        <TopBarMenu x={topBarMenu.x} y={topBarMenu.y} active={top?.kind === "community" || top?.kind === "downloads" ? top.kind : undefined} onAct={topBarAct} onSettings={() => open({ kind: "settings", section: "look", anchor: "top-bar" })} onClose={closeTopBarMenu} />
       )}
       <main ref={main} className={top ? "app-main" : ""}>
         {/*

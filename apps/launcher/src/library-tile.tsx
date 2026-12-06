@@ -696,7 +696,7 @@ export function GameTile(props: GameTileProps) {
   // was a choice); with neither, its button is Choose….
   const chosen = ports.length > 1 ? (ports.find((p) => p.id === settings.gamePorts?.[props.stack.game.id]) ?? ready) : undefined;
   const chosenReady = Boolean(chosen && installs[chosen.id] && copies[ports.indexOf(chosen)] !== "withdrawn");
-  return <Game {...props} chosen={chosen} chosenReady={chosenReady} tick={mine.join(" ")} ticking={ticking && mine.length > 0} ticked={ticked} hidden={hidden} copy={copy} gettable={gettable} ready={ready} busy={busy} installed={installed} version={version} update={update} state={state} consoleNames={consoleNames} />;
+  return <Game {...props} folders={foldersOn(config.os)} chosen={chosen} chosenReady={chosenReady} tick={mine.join(" ")} ticking={ticking && mine.length > 0} ticked={ticked} hidden={hidden} copy={copy} gettable={gettable} ready={ready} busy={busy} installed={installed} version={version} update={update} state={state} consoleNames={consoleNames} />;
 }
 
 const Game = memo(
@@ -728,7 +728,8 @@ const Game = memo(
     hidden,
     chosen,
     chosenReady,
-  }: GameTileProps & { chosen?: Entry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: Entry; busy?: Entry; installed: boolean; version?: string; update?: string; state: string; consoleNames: Record<string, string> }) {
+    folders,
+  }: GameTileProps & { folders: boolean; chosen?: Entry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: Entry; busy?: Entry; installed: boolean; version?: string; update?: string; state: string; consoleNames: Record<string, string> }) {
     const now = useLauncherNow();
     // Read as the launcher is when it is pressed (the card is kept while its own ports don't change).
     const choose = (port: Entry) => {
@@ -823,6 +824,20 @@ const Game = memo(
                   <Trans>{mine.projectName}'s page</Trans>
                 </span>
               </button>
+              {/* Open folder, as any card's: the folder of the port its Play starts. */}
+              {folders && (chosen ? chosenReady : ready) && (
+                <button
+                  type="button"
+                  className="tile-icon"
+                  title={t`Open folder`}
+                  onClick={() => void native.openFolder((chosen ?? ready)!.id).catch((e) => now.current.setNotice(String(e), { stays: true }))}
+                >
+                  <FolderOpen size={19} />
+                  <span className="sr-only">
+                    <Trans>Open folder</Trans>
+                  </span>
+                </button>
+              )}
               <CardMenu entry={mine} onOpen={openMine} heading={heading} pad={false} />
             </div>
           )}
@@ -908,6 +923,7 @@ const Game = memo(
     a.hidden === b.hidden &&
     a.chosen === b.chosen &&
     a.chosenReady === b.chosenReady &&
+    a.folders === b.folders &&
     a.nameOrder === b.nameOrder &&
     a.stack.game.id === b.stack.game.id &&
     a.stack.game.title === b.stack.game.title &&

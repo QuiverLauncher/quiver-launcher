@@ -10,6 +10,8 @@
  */
 import { listen } from "@tauri-apps/api/event";
 import { aimSlider, headFor, setPadLook } from "./top-bar-look";
+import { hush, sound } from "./ui-sound";
+import { setPadUsed } from "./pad-used";
 import { t } from "@lingui/core/macro";
 import { native, type PadLabels } from "./native";
 import { closePicker, openPicker, pickerPanel } from "./select-picker";
@@ -71,10 +73,12 @@ export const DEFAULT_PAD: Bindings = {
   right: ["DPadRight", "LeftStickRight"],
   scrollUp: ["RightStickUp"],
   scrollDown: ["RightStickDown"],
-  prevTab: ["LeftTrigger"],
-  nextTab: ["RightTrigger"],
-  prevLetter: ["LeftTrigger2"],
-  nextLetter: ["RightTrigger2"],
+  // The triggers change tab too, as the shoulder buttons do.
+  prevTab: ["LeftTrigger", "LeftTrigger2"],
+  nextTab: ["RightTrigger", "RightTrigger2"],
+  // None by default: the player can give them a button in Settings.
+  prevLetter: [],
+  nextLetter: [],
 };
 
 const PAD_NAMES: Record<string, string> = {
@@ -344,8 +348,24 @@ function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[],
  */
 const AREAS = ".topbar, .library-sidebar, .settings-side, .app-rail, .thread-pane[data-beside], .menu.floating";
 
-/** Where a library starts for the d-pad: Continue playing's Play, else the app open beside its sidebar, else its first card. */
-const libraryStart = (all: HTMLElement[]) => all.find((el) => el.matches(".continue-play, .library-sidebar [aria-current], .library-grid .card-open"));
+/** Where a library starts for the d-pad: its game (the one last picked, else the first), else the app open beside its sidebar, else Continue playing's Play. */
+const libraryStart = (all: HTMLElement[]) => {
+  const game = lastGame?.isConnected && all.includes(lastGame) ? lastGame : all.find((el) => el.matches(".library-grid .card-open"));
+  return game ?? all.find((el) => el.matches(".library-sidebar [aria-current], .continue-play"));
+};
+
+/**
+ * The first press after the mouse (or the first of all): where it shows the focus, without moving it. The library's
+ * game (the one last picked, else the first), Discover's search bar, Settings' General. Elsewhere, from the focus.
+ */
+function homeSpot(): HTMLElement | undefined {
+  if (document.querySelector('[role="dialog"], .menu.floating')) return;
+  const all = candidates();
+  const first = (selector: string) => all.find((el) => el.matches(selector));
+  const library = document.querySelector("main .library-bar");
+  if (library && !library.closest("[hidden]") && shown(library as HTMLElement)) return libraryStart(all);
+  return first(".browse-bar input") ?? first(".settings-nav button, .settings-nav a, .settings-nav [role='tab']");
+}
 
 let readied = false;
 /**
@@ -840,21 +860,18 @@ export function buttonsNow(): [Action, string][] {
     if (held) now.push(["options", t({ message: "Place", comment: "Controller hint: what Confirm does on a button picked up to move it, putting it down" })]);
     else if (focused.closest("[data-reorder]")) now.push(["options", t({ message: "Move", comment: "Controller hint: what Options does on a button the player can move, picking it up" })]);
     else if (tick) now.push(["options", t({ message: "Edit selected", comment: "Controller hint, and a button over the apps selected in the library: what can change on all of them at once" })]);
-    else if (focused.closest("[data-menu]")) now.push(["options", t({ message: "Menu", comment: "Controller hint: what Options does, opening a menu" })]);
+    else if (focused.closest("[data-menu]"))
+      now.push(["options", focused.closest("article") ? t({ message: "More options", comment: "Controller hint: what Options does on a card, opening its menu" }) : t({ message: "Menu", comment: "Controller hint: what Options does, opening a menu" })]);
     // A game's card (library-tile.tsx): the list of its ports, which Confirm opens too where none is installed to play.
     else if (focused.closest(".game-tile")) now.push(["options", t`Ways to play`]);
     else if (focused.closest("article")?.querySelector(".card-open")) now.push(["options", t({ message: "Details", comment: "Controller hint: what Options does on an app card, opening its page" })]);
-    // Not what Confirm says already, on a library card.
+    // On a library card, whose Play Confirm presses: its page.
     const get = quickButton(focused);
-    if (get && get !== play) now.push(["quick", get.innerText.trim() || t({ message: "Install", comment: "Controller hint: what Quick action does on a catalog card or an app's page, installing the app" })]);
+    if (play) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
+    else if (get) now.push(["quick", get.innerText.trim() || t({ message: "Install", comment: "Controller hint: what Quick action does on a catalog card or an app's page, installing the app" })]);
   }
   if (backGoes()) now.push(["back",t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" })]);
-  // Tabs showing (an app's page's, TV mode's, the top bar's): LB and RB change them, said here as by the tabs themselves.
-  const tabs = !inMenu() && Boolean(shoulderTabs());
-  if (tabs) now.push(["nextTab", t({ message: "Tabs", comment: "Controller hint: what the shoulder buttons do where there are tabs, change tab" })]);
-  // A grid of cards: the triggers jump a letter at a time when it's by name, else a screen.
-  const grid = jumpGrid();
-  if (grid) now.push(["nextLetter", grid.dataset.jump === "letters" ? t({ message: "Letters", comment: "Controller hint: what the triggers do in a library listed by name, jump letter to letter" }) : t({ message: "Pages", comment: "Controller hint: what the triggers do in a library in another order, jump a screen at a time" })]);
+  // Not the tabs (the prompts beside them say so) nor letters or pages.
   const area = scrollArea(focused);
   if (area !== undefined && scrolling(area).scrollTop > 0) now.push(["top", t({ message: "Top", comment: "Controller hint: what Back to top does" })]);
   if (area !== undefined && (canScroll(area, 1) || canScroll(area, -1))) now.push(["scrollDown", t({ message: "Scroll", comment: "Controller hint: what the scroll stick does" })]);
@@ -942,8 +959,8 @@ function markCard(el: EventTarget | null) {
  */
 let focusSplit: Element | null = null;
 function markSide(el: EventTarget | null) {
-  const split = el instanceof Element && !pointing ? el.closest(".library-split") : null;
-  const side = split && el instanceof Element ? (el.closest(".library-sidebar") ? "list" : el.closest(".library-pane") ? "page" : null) : null;
+  const split = el instanceof Element && !pointing ? el.closest(".library-split, .settings-page[data-side-by-side] .settings-columns") : null;
+  const side = split && el instanceof Element ? (el.closest(".library-sidebar, .settings-side") ? "list" : el.closest(".library-pane, .settings-pane") ? "page" : null) : null;
   if (focusSplit && (focusSplit !== split || !side)) focusSplit.removeAttribute("data-focus-side");
   focusSplit = side ? split : null;
   if (side && split!.getAttribute("data-focus-side") !== side) split!.setAttribute("data-focus-side", side);
@@ -1049,7 +1066,10 @@ function placeHalo() {
   }
   const glow = 48;
   const inset = [box.y - top, box.x + box.w - far, box.y + box.h - low, box.x - left].map((d, i) => Math.max(i === 0 || i === 3 ? -d : d, -glow));
-  if (inset[0] + inset[2] >= box.h || inset[1] + inset[3] >= box.w) {
+  // A card in a row slid along away from it (Single row): no box at all once it starts going out at the row's end,
+  // rather than one squeezed thin against the window's edge.
+  const slidAway = Boolean(slidRow?.contains(el)) && (rect.left / zoom < Math.max(left, 0) || rect.right / zoom > Math.min(far, right));
+  if (slidAway || inset[0] + inset[2] >= box.h || inset[1] + inset[3] >= box.w) {
     // Scrolled out of sight: no box, and none to glide from once it's back.
     showHalo(false);
     ringUnder(false);
@@ -1365,6 +1385,16 @@ const pressEscape =() => (document.activeElement ?? document.body).dispatchEvent
 const navigating = (on: boolean) => document.documentElement.toggleAttribute("data-navigating", on);
 
 function act(action: Action) {
+  // Back from the mouse (or the first press of all): a direction or Confirm only shows where the focus starts.
+  const back = !document.documentElement.hasAttribute("data-navigating");
+  const spot = back && (action === "confirm" || action in ARROWS) ? homeSpot() : undefined;
+  if (spot) {
+    pointing = false;
+    navigating(true);
+    show(spot);
+    ((haloFor = haloTarget(spot)), queueHalo());
+    return;
+  }
   const focused = document.activeElement as HTMLElement | null;
   pointing = false;
   navigating(true);
@@ -1394,7 +1424,8 @@ function act(action: Action) {
     else focused?.closest("article")?.querySelector<HTMLElement>(".card-open")?.click();
   }
   // A card's or an app page's Get (or Play).
-  else if (action === "quick") quickButton(focused)?.click();
+  // On a library card, whose Play Confirm presses: its page.
+  else if (action === "quick") (playOf(focused) ? focused : quickButton(focused))?.click();
   else if (action === "top") toTop(focused);
   else if (action === "prevTab" || action === "nextTab") nextTab(action === "prevTab" ? -1 : 1);
   else if (action === "prevLetter" || action === "nextLetter") jump(action === "prevLetter" ? -1 : 1);
@@ -1428,7 +1459,9 @@ let slidRow: HTMLElement | null = null;
  * The right stick on the library in the Single row layout, which has nothing to scroll: left and right slide the row as
  * its arrows do (group-row.tsx), up and down go to the banner before or after (library.tsx). Whether it did.
  */
-function rowStick(key: string) {
+function rowStick(key: string, action?: Action) {
+  // LB and RB after a slide: the page changes at once, not a card picked first.
+  if (action === "prevTab" || action === "nextTab") slidRow = null;
   // Anything else pressed after the row's been slid by it: the card in the middle of the row picked, rather than the
   // one the focus was on before, now out of sight.
   if (!key.startsWith("RightStick") && slidRow) {
@@ -1488,6 +1521,8 @@ function landOn(to: HTMLElement) {
 }
 
 function pageFade(to: HTMLElement) {
+  // Its whoosh is the page changing's (App.tsx).
+  hush(900);
   const main = document.querySelector<HTMLElement>(".shell > main");
   if (!main || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (to.click(), requestAnimationFrame(() => requestAnimationFrame(() => landOn(to))));
   heading = to;
@@ -1642,6 +1677,11 @@ export function startSpatialNavigation() {
   // (not just the window left, which keeps it where it was), no card has it.
   document.addEventListener("focusin", (e) => (markCard(e.target), markSide(e.target)), true);
   document.addEventListener("focusin", (e) => e.target instanceof HTMLElement && e.target.matches(".library-grid .card-open") && (lastGame = e.target), true);
+  // A lower tick as a controller's or the keys' focus moves, but onto a Single row card, which ticks itself (group-row.tsx).
+  document.addEventListener("focusin", (e) => {
+    if (!(e.target instanceof HTMLElement) || !document.documentElement.hasAttribute("data-navigating")) return;
+    if (!e.target.closest(".group-row.bottom-row .library-grid > :is(.entry-card, .library-split)")) sound("focusMove");
+  }, true);
   document.addEventListener("focusout", (e) => e.relatedTarget === null && document.activeElement !== e.target && markCard(null), true);
   // A key pressed with the focus where a click left it: its ring shows from then on, without the focus moving.
   document.addEventListener("keyup", () => focusCard && markCard(document.activeElement), true);
@@ -1727,7 +1767,8 @@ export function startSpatialNavigation() {
   });
   window.addEventListener("pointerdown", () => ((pointing = true), markSide(null), queueHalo()), true);
   // Only a real move, not one the browser makes up as the page scrolls under a resting mouse.
-  window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && (navigating(false), setPadLook(false)), { passive: true });
+  // The box goes with it: never the controller's box and the mouse's pick both at once.
+  window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && (navigating(false), setPadLook(false), pointing || ((pointing = true), queueHalo())), { passive: true });
   // The top bar's pages while a controller's in use (top-bar-look.ts) are the shoulder buttons' alone, never focused:
   // the focus put there (a page changed from them) goes on into the page, the first thing on it, without a box on them.
   document.addEventListener("focusin", (e) => {
@@ -1768,7 +1809,8 @@ export function startSpatialNavigation() {
     if (!down) return void (scroll && glide(0));
     if (capture?.kind === "pad") return finish(key);
     if (!padOn || !document.hasFocus()) return; // A game is running in front.
-    if (rowStick(key)) {
+    setPadUsed(true);
+    if (rowStick(key, action)) {
       setPadLook(true);
       if (!key.startsWith("RightStick")) return;
       const again = (delay: number) => repeats.set(key, setTimeout(() => (rowStick(key), again(400)), delay));

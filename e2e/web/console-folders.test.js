@@ -242,6 +242,8 @@ test("a controller gets down from Move to the apps that stay, an app's systems a
     const trail = await s.app.execute(async () => {
       const move = document.querySelector(".system-sort button");
       move.focus({ focusVisible: true });
+      // Already moving by controller: the first press of all only shows where the focus starts (spatial.ts).
+      document.documentElement.setAttribute("data-navigating", "");
       const out = [];
       await window.__reach.press("DPadDown");
       out.push(window.__reach.focused());

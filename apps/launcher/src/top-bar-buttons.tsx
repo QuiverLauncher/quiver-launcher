@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GalleryHorizontal, EyeOff, Square, RectangleHorizontal, SunMoon, Home, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, Check, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv } from "lucide-react";
+import { PanelLeft, Droplets, GalleryHorizontal, EyeOff, Square, RectangleHorizontal, SunMoon, Home, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, Check, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { Field } from "@quiverlauncher/ui/controls";
 import { zoom } from "./zoom";
@@ -17,9 +17,9 @@ import { native } from "./native";
 import { DEFAULT_KEYS, DEFAULT_PAD, label as bindingLabel, withDefaults } from "./spatial";
 import { usePadLabels, usePads } from "./pad-hints";
 
-export type TopBarButton = "account" | "layout" | "row" | "tv" | "theme" | "community" | "announcements" | "downloads" | "settings";
+export type TopBarButton = "account" | "layout" | "grid" | "row" | "tv" | "theme" | "community" | "announcements" | "downloads" | "settings";
 // The buttons that act, then those that open a page.
-export const TOP_BAR_BUTTONS: TopBarButton[] = ["account", "layout", "row", "tv", "theme", "announcements", "community", "downloads", "settings"];
+export const TOP_BAR_BUTTONS: TopBarButton[] = ["account", "layout", "grid", "row", "tv", "theme", "announcements", "community", "downloads", "settings"];
 /** How many dividers the top bar takes, so Settings' row of its buttons stays one line. */
 const MAX_DIVIDERS = 4;
 /** A thin line the player puts between buttons, each with its own id. */
@@ -29,7 +29,7 @@ export const isDivider = (item: string): item is TopBarDivider => item.startsWit
 /** The buttons that open a page, as the Library and Discover tabs do. */
 export const isPageButton = (b: TopBarButton) => b === "community" || b === "downloads" || b === "settings";
 /** Until the player arranges them: a divider between the buttons that act and those that open a page. */
-const DEFAULT_ORDER: TopBarItem[] = ["layout", "row", "tv", "announcements", "account", "theme", "divider:pages", "downloads", "community", "settings"];
+const DEFAULT_ORDER: TopBarItem[] = ["layout", "grid", "row", "tv", "announcements", "account", "theme", "divider:pages", "downloads", "community", "settings"];
 
 /** The buttons and dividers in the player's order: any button they haven't placed (one added since) where it comes by default. */
 export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
@@ -44,7 +44,7 @@ export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
  * The buttons and dividers the player hid. Until they choose: Change layout, TV mode, Announcements, the account and
  * Community, all in the top bar's right-click menu instead (they can be shown again in Settings → Top Bar).
  */
-const DEFAULT_HIDDEN = ["layout", "tv", "announcements", "account", "community"];
+const DEFAULT_HIDDEN = ["layout", "grid", "tv", "announcements", "account", "community"];
 export const topBarHidden = (saved: string[] | undefined, _os: string): string[] => saved ?? DEFAULT_HIDDEN;
 /** What to save as the hidden buttons: none hidden is kept as an empty list, so the default ones stay shown. */
 const savedHidden = (list: string[], _os: string) => list;
@@ -54,7 +54,8 @@ export const topBarShows = (hidden: string[] | undefined, b: TopBarItem) => b ==
 
 const ICONS: Record<TopBarButton, ReactNode> = {
   account: <CircleUser size={16} aria-hidden="true" />,
-  layout: <LayoutGrid size={16} aria-hidden="true" />,
+  layout: <PanelLeft size={16} aria-hidden="true" />,
+  grid: <LayoutGrid size={16} aria-hidden="true" />,
   row: <GalleryHorizontal size={16} aria-hidden="true" />,
   tv: <Tv size={16} aria-hidden="true" />,
   theme: <SunMoon size={16} aria-hidden="true" />,
@@ -64,6 +65,9 @@ const ICONS: Record<TopBarButton, ReactNode> = {
   settings: null,
 };
 
+/** The Layout switch's name, on its chip in Settings → Top Bar. */
+const switchLabel = () => t({ message: "Layout switch", comment: "Settings → Top Bar: the chip of the List, Grid and Simple switch, in the top bar's buttons" });
+
 /** A button's name, as Settings → Top Bar and the menu list it, and the top bar shows it with Show button names. */
 export const topBarLabel = (b: TopBarButton) => label(b);
 function label(b: TopBarButton) {
@@ -71,9 +75,11 @@ function label(b: TopBarButton) {
     case "account":
       return t({ message: "Account", comment: "Top bar button, in Settings → Top Bar" });
     case "layout":
-      return t({ message: "Change layout", comment: "Top bar button that switches the library between grid and list, in Settings → Top Bar" });
+      return t({ message: "List", comment: "Top bar button that turns the library's List layout on or off, in Settings → Top Bar" });
+    case "grid":
+      return t({ message: "Grid", comment: "Top bar button that turns the library's Grid layout on or off, in Settings → Top Bar" });
     case "row":
-      return t({ message: "Single row", comment: "Top bar button that turns the library's Single row layout on or off, in Settings → Top Bar" });
+      return t({ message: "Simple", comment: "Top bar button that turns the library's Single row layout on or off, in Settings → Top Bar" });
     case "tv":
       return t({ message: "TV mode", comment: "Top bar button, in Settings → Top Bar" });
     case "theme":
@@ -95,9 +101,11 @@ function actionLabel(b: TopBarButton, tv: boolean) {
     case "account":
       return t({ message: "Show account", comment: "Top bar's right-click menu: opens the account menu" });
     case "layout":
-      return t({ message: "Change layout", comment: "Top bar's right-click menu: switches the library between grid and list" });
+      return t({ message: "List on or off", comment: "Top bar's right-click menu: turns the library's List layout on or off" });
+    case "grid":
+      return t({ message: "Grid on or off", comment: "Top bar's right-click menu: turns the library's Grid layout on or off" });
     case "row":
-      return t({ message: "Single row on or off", comment: "Top bar's right-click menu: turns the library's Single row layout on or off" });
+      return t({ message: "Simple on or off", comment: "Top bar's right-click menu: turns the library's Single row layout on or off" });
     case "tv":
       return tv ? t({ message: "Leave TV mode", comment: "Top bar's right-click menu, while TV mode is on" }) : t({ message: "Activate TV mode", comment: "Top bar's right-click menu" });
     case "theme":
@@ -128,17 +136,19 @@ const HOME_ICONS: Record<"full" | "icon" | "none", ReactNode> = {
 };
 
 /** The top bar's colours: flat (the usual), see-through (kept as "match"), or the usual fading out downwards. Named when shown. */
-const COLOR_CHOICES: ["flat" | "match" | "gradient", () => string][] = [
+const COLOR_CHOICES: ["flat" | "match" | "gradient" | "acrylic", () => string][] = [
   ["flat", () => t({ message: "Flat", comment: "Top bar colour setting: its usual solid colour" })],
   ["match", () => t({ message: "Transparent", comment: "Top bar colour setting: see-through, the background behind it showing, with no line under it" })],
   ["gradient", () => t({ message: "Gradient", comment: "Top bar colour setting: its usual colour, fading out towards its bottom" })],
+  ["acrylic", () => t({ message: "Acrylic", comment: "Top bar colour setting: frosted glass, what's behind it blurred" })],
 ];
 
 /** Each colour choice's picture: a solid bar, a dashed (see-through) one, a blend. */
-const COLOR_ICONS: Record<"flat" | "match" | "gradient", ReactNode> = {
+const COLOR_ICONS: Record<"flat" | "match" | "gradient" | "acrylic", ReactNode> = {
   flat: <PanelTop size={15} aria-hidden="true" />,
   match: <SquareDashed size={15} aria-hidden="true" />,
   gradient: <Blend size={15} aria-hidden="true" />,
+  acrylic: <Droplets size={15} aria-hidden="true" />,
 };
 
 /** How far a press moves before it's a drag (a mouse), or a scroll that isn't one (a finger, before its hold is up). */
@@ -177,6 +187,18 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
   // The order while a button is held, saved when it's put down.
   const [draft, setDraft] = useState<TopBarItem[] | null>(null);
   const order = draft ?? saved;
+  // The Layout switch on (below): Change layout's chip stands for the switch, and Simple's has none, kept where it was in
+  // the order so that, turned off again, it's back in its place.
+  const tabsOn = Boolean(settings.topBarLayoutTabs);
+  const tucked = (o: TopBarItem) => o === "grid" || o === "row";
+  const chipsOf = (list: TopBarItem[]) => list.filter((o) => o !== "settings" && !(tabsOn && tucked(o)));
+  const keepRow = (list: TopBarItem[], next: TopBarItem[]) => {
+    if (!tabsOn) return next;
+    const all = list.filter((o) => o !== "settings");
+    const out = [...next];
+    for (const [i, o] of all.entries()) if (tucked(o)) out.splice(Math.min(i, out.length), 0, o);
+    return out;
+  };
   const [held, setHeld] = useState<{ b: TopBarItem; by: "pointer" | "keys" } | null>(null);
   // A divider held over the + button, which takes it away when it's put down there.
   const [removing, setRemoving] = useState(false);
@@ -230,7 +252,8 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
    * straight back and flicker. In rows above the pointer's, every button is passed; in rows below, none.
    */
   const place = (b: TopBarItem, x: number, y: number) => {
-    const list: TopBarItem[] = (live.current ?? now.current.order).filter((o) => o !== "settings");
+    const whole = live.current ?? now.current.order;
+    const list: TopBarItem[] = chipsOf(whole);
     const at = list.indexOf(b);
     const others = list.filter((o) => o !== b);
     let passed = 0;
@@ -245,13 +268,13 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
     if (passed === at) return;
     const next = [...others];
     next.splice(passed, 0, b);
-    live.current = [...next, "settings"];
+    live.current = [...keepRow(whole, next), "settings"];
     setDraft(live.current);
   };
   const step = (b: TopBarItem, by: -1 | 1) => {
     // A divider moved on past the last button is over the + button; back again, it isn't.
     if (removingNow.current) return void (by < 0 && remove(false));
-    const list: TopBarItem[] = (live.current ?? now.current.order).filter((o) => o !== "settings");
+    const list: TopBarItem[] = chipsOf(live.current ?? now.current.order);
     const target = list[list.indexOf(b) + by];
     if (target) moveTo(b, target);
     else if (by > 0 && isDivider(b)) remove(true);
@@ -382,8 +405,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
         }
       >
         {/* Settings always shows, so it has no button here. */}
-        {order
-          .filter((b) => b !== "settings")
+        {chipsOf(order)
           .map((b) => {
             const on = topBarShows(hidden, b);
             const isHeld = held?.b === b;
@@ -395,8 +417,8 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
                 className={`top-bar-chip${isDivider(b) ? " divider-chip" : ""}${!isDivider(b) && isPageButton(b as TopBarButton) ? " page-chip" : ""}${on ? " on" : ""}${isHeld ? " held" : ""}${toggled === b ? " toggled" : ""}`}
                 aria-pressed={on}
                 // Its icon alone: its name on hover, in a tooltip (app.css), and for a screen reader.
-                aria-label={isDivider(b) ? t({ message: "Divider", comment: "Settings → Top Bar: a thin line between the top bar's buttons" }) : label(b)}
-                data-tooltip={isDivider(b) ? t({ message: "Divider", comment: "Settings → Top Bar: a thin line between the top bar's buttons" }) : label(b)}
+                aria-label={isDivider(b) ? t({ message: "Divider", comment: "Settings → Top Bar: a thin line between the top bar's buttons" }) : tabsOn && b === "layout" ? switchLabel() : label(b)}
+                data-tooltip={isDivider(b) ? t({ message: "Divider", comment: "Settings → Top Bar: a thin line between the top bar's buttons" }) : tabsOn && b === "layout" ? switchLabel() : label(b)}
                 data-button={b}
                 data-reorder
                 data-held={isHeld || undefined}
@@ -428,6 +450,13 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
               >
                 {isDivider(b) ? (
                   <span className="divider-line" aria-hidden="true" />
+                ) : tabsOn && b === "layout" ? (
+                  // The Layout switch: its three icons as one.
+                  <span className="chip-switch" aria-hidden="true">
+                    <PanelLeft size={13} />
+                    <LayoutGrid size={13} />
+                    <GalleryHorizontal size={13} />
+                  </span>
                 ) : (
                   <>
                     {ICONS[b]}
@@ -450,6 +479,13 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
           <Plus size={16} aria-hidden="true" />
         </button>
       </div>
+      <label className="toggle">
+        <input type="checkbox" checked={Boolean(settings.topBarLayoutTabs)} onChange={(e) => setSettings({ ...settings, topBarLayoutTabs: e.target.checked || undefined })} />
+        <OptionText
+          name={<Trans comment="Setting in Settings → Top Bar: the Change layout and Simple buttons shown as one switch of three icons">Layout switch</Trans>}
+          description={<Trans comment="Under the Layout switch setting in Settings → Top Bar">Show List, Grid and Simple as one switch, in place of the Change layout and Simple buttons.</Trans>}
+        />
+      </label>
       <SettingsGroup icon={<CaseSensitive size={16} aria-hidden="true" />} title={<Trans comment="Settings → Top Bar: the group of the buttons' names beside their icons">Names</Trans>} />
       <label className="toggle">
         <input type="checkbox" checked={Boolean(settings.topBarNames)} onChange={(e) => setSettings({ ...settings, topBarNames: e.target.checked || undefined })} />
@@ -490,7 +526,7 @@ export function TopBarMenu({ x, y, active, onAct, onSettings, onClose }: { x: nu
   // Only what isn't on the top bar already: the buttons the player hid there.
   const hidden = topBarHidden(settings.topBarHidden, config.os);
   const off = (list: readonly TopBarButton[]) => list.filter((b) => !topBarShows(hidden, b));
-  const acts = off(["account", "layout", "row", "tv", "theme", "announcements"]);
+  const acts = off(["account", "layout", "grid", "row", "tv", "theme", "announcements"]);
   const pages = off(["community", "downloads"]);
   const row = (pick: (go: () => void) => () => void) => (b: TopBarButton) => (
     <button key={b} type="button" role="menuitem" data-item className={b === active ? "active" : undefined} aria-current={b === active ? "page" : undefined} onClick={pick(() => onAct(b))}>

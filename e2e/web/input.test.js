@@ -72,7 +72,7 @@ test("with a controller connected, the bottom says what its buttons do, as it la
   // Settings › Controllers: its switch, with the controller, hides it and shows it again.
   await home();
   await open('button[aria-label="Settings"]');
-  await open('nav[aria-label="Settings sections"] button', { text: "Controllers" });
+  await open('nav[aria-label="Settings sections"] button', { text: "Navigation" });
   const showing = () => app.execute(() => Boolean(document.querySelector(".pad-hints")));
   await app.execute(() => [...document.querySelectorAll(".controls label.toggle")].find((l) => l.innerText.includes("Show what the buttons do")).querySelector("input").focus());
   await reach.press(app, "South");

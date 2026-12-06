@@ -51,7 +51,8 @@ export function setMusic({ music, musicVolume }: { music?: string; musicVolume?:
   if (audio) audio.volume = volume * level;
   if (music === path) return;
   path = music;
-  stop();
+  // Another file (a layout with its own, say): the one playing fades out as the new one fades in.
+  fadeAway();
   report(null);
   if (path) void load(path);
 }
@@ -86,13 +87,29 @@ function start(src: string) {
   follow();
 }
 
-function stop() {
+/** The music playing faded out and let go, while the next comes in. */
+function fadeAway() {
+  const old = audio;
+  const oldUrl = url;
+  const from = old?.volume ?? 0;
   clearInterval(fading);
-  audio?.pause();
   audio = null;
-  if (url) URL.revokeObjectURL(url);
   url = null;
   level = 0;
+  if (!old || old.paused || !from) {
+    old?.pause();
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    return;
+  }
+  const since = performance.now();
+  const out = setInterval(() => {
+    const t = Math.min(1, (performance.now() - since) / FADE_MS);
+    old.volume = from * (1 - t);
+    if (t < 1) return;
+    clearInterval(out);
+    old.pause();
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+  }, 30);
 }
 
 const cantPlay = () => t`Quiver can't play that file. Try an MP3 or OGG.`;

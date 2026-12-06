@@ -20,10 +20,10 @@ const DROP_ROW: Keyframe[] = [
 ];
 /** When each part starts, in ms: the banners, a moment later the search bar's row, a moment later the cards. */
 const BANNERS = 0;
-const BAR = 120;
-const CARDS = 240;
+const BAR = 180;
+const CARDS = 360;
 /** Between one card and the next. */
-const STEP = 28;
+const STEP = 45;
 
 /** Plays it in `layer` as soon as the library's cards are there. Gives back a way to stop waiting. */
 export function enterLibrary(layer: HTMLElement): () => void {
@@ -39,8 +39,8 @@ export function enterLibrary(layer: HTMLElement): () => void {
       return r.bottom > 0 && r.top < height && r.right > 0 && r.left < width && r.width > 0;
     };
     const drop = (el: Element, delay: number) =>
-      played.push(el.animate(el.parentElement?.closest(".bottom-row") ? DROP_ROW : DROP, { duration: 400, delay, easing: EASE, fill: "backwards" }));
-    layer.querySelectorAll(".banner-slides").forEach((el) => onScreen(el) && drop(el, BANNERS));
+      played.push(el.animate(el.parentElement?.closest(".bottom-row") ? DROP_ROW : DROP, { duration: 500, delay, easing: EASE, fill: "backwards" }));
+    layer.querySelectorAll(".banner-slides, :not(.banner-slide) > .continue").forEach((el) => onScreen(el) && drop(el, BANNERS));
     layer.querySelectorAll(".playlists, .search-row").forEach((el) => onScreen(el) && drop(el, BAR));
     layer.querySelectorAll(".console-section > h2").forEach((el) => onScreen(el) && drop(el, CARDS));
     let n = 0;
@@ -57,4 +57,35 @@ export function enterLibrary(layer: HTMLElement): () => void {
   };
   watch.observe(layer, { childList: true, subtree: true });
   return stop;
+}
+
+/**
+ * The library going (an app's page opened, another tab): a copy of it as it was, where it was scrolled to, fades out over
+ * what comes, which comes in as it does (App.tsx's useEnterOnChange). A copy: the library itself is hidden at once. Put
+ * in the page's scroll area, so the page's styles are its, but placed by the window, so it doesn't scroll with it.
+ */
+/** Where the library sits in the page, kept while it shows: it's hidden by the time it's left. */
+export type LibrarySpot = { left: number; top: number; wide: number; at: number };
+
+export function librarySpot(layer: HTMLElement, scroller: HTMLElement): LibrarySpot {
+  return { left: layer.offsetLeft - scroller.offsetLeft, top: layer.offsetTop - scroller.offsetTop, wide: layer.offsetWidth, at: scroller.scrollTop };
+}
+
+export function leaveLibrary(layer: HTMLElement, scroller: HTMLElement, { left, top, wide, at }: LibrarySpot) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !layer.childElementCount) return;
+  // Its copy goes just where the library sat, not shifted aside.
+  const copy = layer.cloneNode(true) as HTMLElement;
+  copy.hidden = false;
+  Object.assign(copy.style, { position: "absolute", left: `${left}px`, top: `${top}px`, width: `${wide}px`, margin: "0", transform: `translateY(${-at}px)` });
+  const box = document.createElement("div");
+  box.className = "library-leaving";
+  box.setAttribute("aria-hidden", "true");
+  box.inert = true;
+  Object.assign(box.style, { position: "absolute", left: `${scroller.offsetLeft}px`, top: `${scroller.offsetTop}px`, width: `${scroller.clientWidth}px`, height: `${scroller.clientHeight}px`, overflow: "hidden", pointerEvents: "none", zIndex: "4" });
+  box.append(copy);
+  scroller.append(box);
+  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease", fill: "forwards" }).finished.then(
+    () => box.remove(),
+    () => box.remove(),
+  );
 }

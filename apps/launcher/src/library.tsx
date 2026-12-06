@@ -27,6 +27,7 @@ import { useAccount } from "./account";
 import { hasFilters, inCollection, matches, movedKey, newKey, type AppFacts, type Collection } from "./sync";
 import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
+import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, compareApps, isLibrarySort, type LibrarySort } from "./sort";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
@@ -172,7 +173,7 @@ export function LibraryPage({
   const fits = useSidebarFits();
   const sidebar = view.layout === "sidebar" && fits && Boolean(page);
   // The grid's tabs and playlists down a panel on its left, where it fits; along the top where it doesn't, or in TV mode.
-  const panel = !sidebar && view.playlists === "side" && fits && !tv;
+  const panel = !sidebar && view.layout !== "row" && view.playlists === "side" && fits && !tv;
   // Playlists shown nowhere (View options' Playlists: None): no tabs, panel or way to add one, and a playlist open goes back to All.
   const noPlaylists = view.playlists === "none";
   // A right-click on the tabs, or the panel: a way to move them to the other place.
@@ -1103,7 +1104,7 @@ export function LibraryPage({
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
-        <div ref={bar} className={`library-bar search-size-${view.searchSize}${view.searchAlign === "left" ? " search-left" : ""}${stacked ? " stacked" : ""}${panel ? " with-panel" : ""}`}>
+        <div ref={bar} className={`library-bar search-size-${view.searchSize} search-look-${view.searchLook}${view.searchAlign === "left" ? " search-left" : ""}${view.layout === "row" ? " simple-bar" : ""}${view.searchShadow ? "" : " no-search-shadow"}${stacked ? " stacked" : ""}${panel ? " with-panel" : ""}`}>
           {!stacked && !panel && !noPlaylists && (
             <nav ref={tabRow} className="playlists" aria-label={t`Playlists`} onContextMenu={openPlaceMenu} onKeyDown={placeMenuKey}>
               {inRow.map(([key, name]) => {
@@ -1168,7 +1169,7 @@ export function LibraryPage({
             </Popover>
             {!tv && (
               // Named for a screen reader too: its name is put away until the pointer or the focus is on it (app.css).
-              <button className="primary add-app" aria-label={t`Add an app`} onClick={onAdd}>
+              <button className="primary add-app" aria-label={t`Add an app`} title={t`Add an app`} onClick={onAdd}>
                 <Plus size={15} />{" "}
                 <span className="tool-label">
                   <Trans>Add an app</Trans>
@@ -1329,12 +1330,12 @@ export function LibraryPage({
                     <Pin size={16} fill={isPinned(name) ? "currentColor" : "none"} aria-hidden="true" />
                   </button>
                 </h2>
-                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow>{grid(entries)}</GroupRow> : grid(entries))}
+                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards}>{grid(entries)}</GroupRow> : grid(entries))}
               </section>
               );
             })
           : view.layout === "row"
-            ? <GroupRow bottom more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
+            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap">
@@ -2189,7 +2190,7 @@ export function Popover({
   /** With `sheet`: an icon before its title. */
   sheetIcon?: ReactNode;
   /** Opens as it comes, when `at` was set just before (performance.now()): it takes over from one that went with the page it was on. `keys`: as if by a key. */
-  reopen?: { at: number; keys: boolean };
+  reopen?: { at: number; keys: boolean; pin?: { left: number; top: number } | null };
   /** A second line in its tooltip (tooltips.ts): a mouse, what to press (Right-click) and what it does. */
   tipKey?: string;
   tipHint?: string;
@@ -2214,7 +2215,16 @@ export function Popover({
   const panel = useRef<HTMLDivElement>(null);
   // What had focus when it opened at a point.
   const back = useRef<HTMLElement | null>(null);
-  const close = () => setAt(null);
+  // Library look's window slides out to the right as it fades, then goes (app.css slides it in).
+  const leaving = useRef(false);
+  const close = () => {
+    const el = panel.current;
+    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (reopen && (reopen.pin = null), setAt(null));
+    if (leaving.current) return;
+    leaving.current = true;
+    const done = () => ((leaving.current = false), reopen && (reopen.pin = null), setAt(null));
+    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "24px 0" }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
+  };
   const refocus = () => (at?.point ? (back.current ?? button.current) : (button.current ?? back.current))?.focus({ preventScroll: true });
   const done = () => {
     if (panel.current?.contains(document.activeElement)) refocus();
@@ -2224,7 +2234,8 @@ export function Popover({
     if (!at) return;
     // A dialog opened from it (Dialog's `over`) counts as in it: it stays open under that.
     const over = (n: EventTarget | null) => n instanceof Element && Boolean(n.closest("[data-over-menu]"));
-    const inside = (n: EventTarget | null) => n instanceof Node && Boolean(button.current?.contains(n) || panel.current?.contains(n) || over(n) || (n instanceof Element && Boolean(panel.current?.matches(".port-choice-panel") && n.closest(".card-menu-panel"))));
+    // A dropdown's list opened from it (select-picker.ts, put at the page's end) counts as in it too: picking there keeps it open.
+    const inside = (n: EventTarget | null) => n instanceof Node && Boolean(button.current?.contains(n) || panel.current?.contains(n) || over(n) || (n instanceof Element && n.closest(".select-picker")) || (n instanceof Element && Boolean(panel.current?.matches(".port-choice-panel") && n.closest(".card-menu-panel"))));
     const away = (e: MouseEvent) => !inside(e.target) && close();
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || over(e.target)) return;
@@ -2337,6 +2348,8 @@ export function Popover({
     if (Math.max(below, above) < Math.min(tall, 240)) open(Boolean(at.keys), { over: Math.max(8, Math.min(b.top, box.height - tall - 8)) / z });
     else if (above > below) open(Boolean(at.keys), { above: true });
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Library look's window, its Grid, List or Single row picked: kept where it was (library-view.tsx's keepViewOpen).
+  const pin = sheet && reopen?.pin ? reopen.pin : null;
   return (
     <>
       {!bare && (
@@ -2355,7 +2368,7 @@ export function Popover({
           aria-haspopup={role === "menu" ? "menu" : "true"}
           aria-expanded={Boolean(at)}
           // No mouse's click has a count of 0: Enter, Space, or a controller's Confirm (spatial.ts) pressed it.
-          onClick={(e) => (at ? close() : open(e.detail === 0))}
+          onClick={(e) => (at ? close() : (reopen && (reopen.pin = null), open(e.detail === 0)))}
         >
           {icon}
         </button>
@@ -2365,11 +2378,13 @@ export function Popover({
           <div
             ref={panel}
             tabIndex={-1}
-            className={`menu floating${sheet ? " sheet" : ""}${up ? " up" : ""}${panelClass ? ` ${panelClass}` : ""}`}
+            className={`menu floating${sheet ? " sheet" : ""}${up ? " up" : ""}${panelClass ? ` ${panelClass}` : ""}${pin ? " pinned" : ""}`}
             role={role}
             aria-label={panelLabel ?? label}
             style={
-              sheet && at.beside
+              pin
+                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+                : sheet && at.beside
                 ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
                 : sheet
                 ? { left: "auto", right: 12, top: "50%", transform: "translateY(-50%)", maxHeight: `calc(${window.innerHeight / zoom()}px - 24px)`, overflowY: "auto" }
@@ -2394,9 +2409,11 @@ export function Popover({
             {sheet && (
               <div className="sheet-bar">
                 <span className="sheet-title">
-                  {sheetIcon}
+                  {sheetIcon && <span className="sheet-icon">{sheetIcon}</span>}
                   {sheet}
                 </span>
+                {/* Room for what the window's own contents put on its title bar (Library look's Grid, List, Single row). */}
+                <span className="sheet-tools" />
                 <button type="button" className="sheet-close" aria-label={t`Close`} title={t`Close`} onClick={done}>
                   <X size={16} aria-hidden="true" />
                 </button>

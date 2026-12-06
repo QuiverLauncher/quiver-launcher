@@ -16,7 +16,7 @@ const shown = (page) =>
     Object.fromEntries(
       [...root.querySelectorAll(".settings-search-group")]
         .filter((g) => g.checkVisibility())
-        .map((g) => [g.dataset.section, [...g.querySelectorAll("label.toggle, .ql-field-label, h3:not(:has(.heading-title))")].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim())]),
+        .map((g) => [g.dataset.section, [...g.querySelectorAll("label.toggle, .ql-field-label, .home-choice .view-label, h3:not(:has(.heading-title))")].filter((e) => e.checkVisibility()).map((e) => e.textContent.trim())]),
     ),
   );
 // Trimmed: WebKit's innerText ends a button's with a line break.
@@ -47,9 +47,9 @@ test("typing shows the settings that match from every section, and the list only
     await field.fill("fullscreen");
     await pause(100);
     assert.deepEqual(await shown(page), { general: ["Full screen"] });
-    await field.fill("controller swap");
+    await field.fill("swap confirm");
     await pause(100);
-    assert.deepEqual(await shown(page), { controllers: ["Swap A and B: Confirm on B, Back on A"] });
+    assert.deepEqual(await shown(page), { controllers: ["Swap A and BConfirm on B, Back on A."] });
     await field.fill("token");
     await pause(100);
     assert.deepEqual(await shown(page), { advanced: [] });

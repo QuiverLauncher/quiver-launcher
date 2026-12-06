@@ -81,7 +81,7 @@ test("View options stays open as Sticky search bar, Playlists and Layout change"
         .count()
         .then((n) => n === 0),
     );
-    await (await section("layout"))
+    await page.locator(".view-panel .sheet-tools")
       .getByRole("button", { name: "List", exact: true })
       .click();
     await page.locator(".library-sidebar").waitFor();
@@ -93,7 +93,7 @@ test("View options stays open as Sticky search bar, Playlists and Layout change"
         0,
         `no ${id} in List`,
       );
-    await (await section("layout"))
+    await page.locator(".view-panel .sheet-tools")
       .getByRole("button", { name: "Grid", exact: true })
       .click();
     await page.locator(".library-grid").waitFor();

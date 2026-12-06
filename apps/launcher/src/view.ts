@@ -58,6 +58,8 @@ export type LibraryView = {
   padding: number;
   /** The search bar in the middle, or at the left with the playlists in the middle in its place. */
   searchAlign: "center" | "left";
+  /** The search bar and its buttons: as they were, see-through (flat once clicked), or frosted glass (app.css's search-look-*). */
+  searchLook: SearchLook;
   /** The font of the cards' names. */
   cardFont: CardFont;
   /** On hover, how much a card's picture darkens under its buttons: none, a little, some, a lot (0 to 3). */
@@ -100,10 +102,17 @@ export type LibraryView = {
   groupShadow: boolean;
   /** A group box's whole name row lights and folds it under the pointer; off, only its icon, name, count and chevron do (Group by's menu). */
   groupRowHover: boolean;
-  /** The Single row layout while a controller's connected, the chosen one again once there's none (library-view.tsx). */
-  rowOnPad: boolean;
+  /**
+   * The Simple layout with a controller, the chosen one again once there's none (library-view.tsx): as soon as one
+   * connects (connection), or once one is pressed (input), or never (off).
+   */
+  rowOnPad: RowOnPad;
   /** The search bar and its filters stay at the top of the window as the library scrolls. */
   stickySearch: boolean;
+  /** A shadow under the search bar. */
+  searchShadow: boolean;
+  /** Simple: the pointer resting on its row's side arrow slides the row on, every second. */
+  arrowScroll: boolean;
 };
 
 /** A detail a library card can show: Browse's, and the version installed here and the update to it, which only the library knows. */
@@ -164,15 +173,17 @@ export const libraryGridStyle = (view: LibraryView) => ({
   ...hoverStyle(view),
 });
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 1, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: false, stickySearch: true };
+export type RowOnPad = "off" | "connection" | "input";
+
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 1, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 /** TV mode's look (tvModeOn), over the player's own view, which stays saved for when it's left. */
 export const TV_VIEW: Pick<LibraryView, "layout" | "playlists" | "image" | "cardScale" | "size"> = { layout: "grid", playlists: "top", image: "box", cardScale: 1.3, size: "large" };
 
 // The choices' names put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const LAYOUTS: [Layout, MessageDescriptor][] = [
-  ["grid", msg({ message: "Grid", comment: "Library layout" })],
   ["sidebar", msg({ message: "List", comment: "Library layout, inspired by Steam's: a list of names down the left, the app picked in it open beside it" })],
-  ["row", msg({ message: "Single row", comment: "Library layout: all the cards on one row that slides sideways" })],
+  ["grid", msg({ message: "Grid", comment: "Library layout" })],
+  ["row", msg({ message: "Simple", comment: "Library layout: all the cards on one row that slides sideways, at the window's foot" })],
 ];
 export type BannerShows = "playing" | "updates" | "all";
 export const BANNER_SHOWS: [BannerShows, MessageDescriptor][] = [
@@ -195,6 +206,12 @@ export type BannerScroll = "page" | "slides";
 export const BANNER_SCROLLS: [BannerScroll, MessageDescriptor][] = [
   ["page", msg({ message: "Scroll down", comment: "Library view option, Banners: the mouse wheel over them scrolls the page, as anywhere else" })],
   ["slides", msg({ message: "Scroll tabs", comment: "Library view option, Banners: the mouse wheel over them goes to the next or previous slide" })],
+];
+export type SearchLook = "classic" | "clear" | "acrylic";
+export const SEARCH_LOOKS: [SearchLook, MessageDescriptor][] = [
+  ["classic", msg({ message: "Classic", comment: "Library view option, Search bar colour: as it has always looked" })],
+  ["clear", msg({ message: "Transparent", comment: "Library view option, Search bar colour: see-through, flat once clicked" })],
+  ["acrylic", msg({ message: "Acrylic", comment: "Library view option, Search bar colour: frosted glass" })],
 ];
 export type BannerSlides = "3" | "5" | "10";
 export const BANNER_SLIDES: [BannerSlides, MessageDescriptor][] = [
@@ -265,6 +282,7 @@ export function viewOf(saved?: Partial<LibraryView>): LibraryView {
     searchSize: typeof saved?.searchSize === "number" && [0, 1, 2].includes(saved.searchSize) ? saved.searchSize : DEFAULT_VIEW.searchSize,
     padding: typeof saved?.padding === "number" && [0, 1, 2].includes(saved.padding) ? saved.padding : DEFAULT_VIEW.padding,
     searchAlign: saved?.searchAlign === "left" ? "left" : DEFAULT_VIEW.searchAlign,
+    searchLook: pick(SEARCH_LOOKS, saved?.searchLook, DEFAULT_VIEW.searchLook),
     cardButton: saved?.cardButton === "blue" ? "blue" : DEFAULT_VIEW.cardButton,
     cardClick: saved?.cardClick === "play" || saved?.cardClick === "none" ? saved.cardClick : DEFAULT_VIEW.cardClick,
     cardFont: CARD_FONTS.some(([f]) => f === saved?.cardFont) ? (saved!.cardFont as CardFont) : DEFAULT_VIEW.cardFont,
@@ -289,8 +307,11 @@ export function viewOf(saved?: Partial<LibraryView>): LibraryView {
     groupRow: typeof saved?.groupRow === "boolean" ? saved.groupRow : DEFAULT_VIEW.groupRow,
     groupShadow: typeof saved?.groupShadow === "boolean" ? saved.groupShadow : DEFAULT_VIEW.groupShadow,
     groupRowHover: typeof saved?.groupRowHover === "boolean" ? saved.groupRowHover : DEFAULT_VIEW.groupRowHover,
-    rowOnPad: typeof saved?.rowOnPad === "boolean" ? saved.rowOnPad : DEFAULT_VIEW.rowOnPad,
+    // Was on or off: on was as a controller connected.
+    rowOnPad: (saved?.rowOnPad as unknown) === true ? "connection" : saved?.rowOnPad === "connection" || saved?.rowOnPad === "input" ? saved.rowOnPad : DEFAULT_VIEW.rowOnPad,
     stickySearch: typeof saved?.stickySearch === "boolean" ? saved.stickySearch : DEFAULT_VIEW.stickySearch,
+    searchShadow: typeof saved?.searchShadow === "boolean" ? saved.searchShadow : DEFAULT_VIEW.searchShadow,
+    arrowScroll: typeof saved?.arrowScroll === "boolean" ? saved.arrowScroll : DEFAULT_VIEW.arrowScroll,
   };
 }
 

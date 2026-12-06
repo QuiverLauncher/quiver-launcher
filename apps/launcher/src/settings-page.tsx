@@ -5,11 +5,14 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
-import { PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X } from "lucide-react";
+import { MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
-import { Button, Field, Panel } from "@quiverlauncher/ui/controls";
+import { Button, Dialog as AskDialog, Field, Panel } from "@quiverlauncher/ui/controls";
+import { groupMode, play, sound, SLOTS, SOUND_GROUPS, SOUND_NAMES, type GroupMode, type SoundGroup, type SoundLevel, type SoundName, type SoundSlot } from "./ui-sound";
+import { OPTION_HOVER } from "./select-picker";
+import { Maximize2, MousePointer2, MousePointerClick, ArrowUpFromLine, MoveHorizontal, Layers, ChevronsUp, ChevronsDown, Wind, Zap, Waves, AudioWaveform, RectangleVertical, VolumeX, Volume1 } from "lucide-react";
 import { FaSteam } from "react-icons/fa6";
 import type { MessageDescriptor } from "@lingui/core";
 import { consoleHome, folderClash, parentOf, samePath, useLauncher, type AppsFolder as AppsFolderRow, type Settings, type StaysReason } from "./store";
@@ -43,15 +46,18 @@ import { GameCopySettings } from "./own-copy-settings";
 import { foldersOn, shortcutsOn, useConsolePicks } from "./detail";
 import { filterSettings, highlightMatches } from "./settings-search";
 import { OptionText, SettingsDivider, SettingsGroup, SettingsHeading } from "./settings-heading";
+import { dropOwn, forLayout, hasOwn, ownAllowed, savePart, type OwnPart } from "./layout-settings";
+import type { Layout } from "./view";
+import { ArrowLeftRight, Globe, LayoutGrid, List } from "lucide-react";
 import { TopBarSettings } from "./top-bar-buttons";
 
-type Section = "general" | "library" | "apps" | "controllers" | "updates" | "advanced";
+type Section = "general" | "look" | "apps" | "controllers" | "updates" | "advanced";
 // Names put in the language when shown, not here, where the module loads before any is picked.
 const SECTIONS: [Section, MessageDescriptor, ReactNode][] = [
   ["general", msg`General`, <Monitor size={17} />],
-  ["library", msg({ message: "Library + Discover", comment: "Settings section: the library's and Discover's settings" }), <Library size={17} />],
+  ["look", msg({ message: "UI", comment: "Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks" }), <Palette size={17} />],
   ["apps", msg({ message: "Apps", comment: "Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache" }), <FolderOpen size={17} />],
-  ["controllers", msg`Controllers`, <Gamepad2 size={17} />],
+  ["controllers", msg({ message: "Navigation", comment: "Settings section in the side list: controllers, mouse and scrolling, keys" }), <Gamepad2 size={17} />],
   ["updates", msg({ message: "Quiver App", comment: "Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again" }), <RefreshCw size={17} />],
   ["advanced", msg({ message: "Integration", comment: "Settings section: connecting Quiver to other services, such as GitHub, GitLab and other hosts' tokens" }), <Plug size={17} />],
 ];
@@ -89,7 +95,7 @@ export function SettingsPage({
   /** "copies", "cloud": Apps, at its Game copies or App cloud saves. */
   start?: Section | "copies" | "cloud" | "app-updates";
   /** A part of the section to show: "v3", bringing over a Quiver Launcher 3 library (the library's banner); "top-bar", General's Top Bar (the top bar's menu). */
-  anchor?: "v3" | "top-bar";
+  anchor?: "v3" | "top-bar" | "rows";
 }) {
   const sideBySide = useSideBySide();
   const { config } = useLauncher();
@@ -253,7 +259,7 @@ export function SettingsPage({
                       // A double-click on the picked section folds all its parts away, or opens them all (as its button at the end does).
                       onDoubleClick={sideBySide && !searching && key === section ? () => folding.foldAll(!folding.allShut) : undefined}
                       onClick={() =>
-                        searching
+                        (sound("settingsNav"), searching)
                           ? results.current?.querySelector(`.settings-search-group[data-section="${key}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" })
                           : pick(key)
                       }
@@ -299,7 +305,7 @@ export function SettingsPage({
           section && (
             <div key={section} className="settings-pane" role="region" aria-label={name}>
               {/* No heading repeating the section's name, picked in the list beside it: its first heading is its own (General, or its first part's). */}
-              <SectionBody section={section} v3={anchor === "v3"} topBar={anchor === "top-bar"} part={start === "copies" || start === "cloud" || start === "app-updates" ? start : undefined} onRunSetup={onRunSetup} onOpen={onOpen} />
+              <SectionBody section={section} v3={anchor === "v3"} topBar={anchor === "top-bar"} rows={anchor === "rows"} part={start === "copies" || start === "cloud" || start === "app-updates" ? start : undefined} onRunSetup={onRunSetup} onOpen={onOpen} />
             </div>
           )
         )}
@@ -373,6 +379,264 @@ function AppUpdatesPart({ shown }: { shown?: boolean }) {
 }
 
 /** A part of a section: its heading, with its icon, over its settings (which it folds away, settings-page.tsx's useFolding). */
+/** Mouse wheel speed's choices' icons: slower to faster. */
+const WHEEL_ICONS: Record<(typeof WHEEL_SPEEDS)[number], ReactNode> = {
+  1: <Mouse size={15} aria-hidden="true" />,
+  2: <ChevronRight size={15} aria-hidden="true" />,
+  3: <ChevronsRight size={15} aria-hidden="true" />,
+  5: <FastForward size={15} aria-hidden="true" />,
+};
+
+/** Settings → Controllers → Controls: the mouse wheel's speed and smooth scrolling. */
+/**
+ * A part's settings as edited: the global ones, or a layout's own (layout-settings.ts). `s` is what the part's
+ * controls show, `set` saves a change to it for the one picked; a layout with none of its own yet shows the global ones.
+ */
+type PartEdit = {
+  part: OwnPart;
+  editing: Layout | "global";
+  pick: (to: Layout | "global") => void;
+  s: Settings;
+  set: (next: Settings) => void;
+  /** Whether a setting (what `of` reads) is the layout's own, not as the global one: its name gets a dot (CustomDot). */
+  differs: (of: (s: Settings) => unknown) => boolean;
+};
+function usePartEdit(part: OwnPart): PartEdit {
+  const { settings, setSettings } = useLauncher();
+  const [editing, pick] = useState<Layout | "global">("global");
+  const s = editing === "global" ? settings : forLayout(settings, editing);
+  const own = editing !== "global" && hasOwn(settings, editing, part);
+  return { part, editing, pick, s, set: (next) => setSettings(savePart(settings, next, part, editing)), differs: (of) => own && JSON.stringify(of(s) ?? null) !== JSON.stringify(of(settings) ?? null) };
+}
+
+/** After a setting's name: a dot while it's the layout's own, not the global one. */
+function CustomDot({ on }: { on: boolean }) {
+  if (!on) return null;
+  const says = t({ message: "Custom for this layout", comment: "Settings: a dot after a setting's name, while the library layout picked beside the part's title has its own value for it" });
+  return <span className="custom-dot" role="img" aria-label={says} data-tip={says} />;
+}
+
+/** A part's settings, each by its name and what it reads, to say which differ (LayoutPick's restoring). */
+function partSettings(part: OwnPart): [string, (s: Settings) => unknown][] {
+  if (part === "music")
+    return [
+      [t({ message: "Music file", comment: "Setting: the music file played behind Quiver" }), (s) => s.music ?? null],
+      [t({ message: "Volume", comment: "Background music's volume" }), (s) => s.musicVolume ?? DEFAULT_MUSIC_VOLUME],
+    ];
+  if (part === "rows")
+    return [
+      [t({ message: "When mouse hovers on row, scrolling", comment: "Setting in Settings → Controllers → Mouse and scrolling: what the mouse wheel does over a row of cards in the library (Simple's, or Grid's rows)" }), (s) => Boolean(s.rowWheelCards)],
+      [t({ message: "Enlarge on hover", comment: "Setting in Settings → Navigation → Mouse horizontal scrolling: with Card by card, the card under the mouse gets picked and bigger" }), (s) => !s.rowHoverOff],
+    ];
+  const groups: Record<SoundGroup, string> = {
+    cards: t({ message: "Cards", comment: "Settings → Sounds: the group of the cards' sounds" }),
+    rows: t({ message: "Rows", comment: "Settings → Sounds: the group of the rows' sounds" }),
+    navigation: t({ message: "Navigation", comment: "Settings → Sounds: the group of the sounds as you move around the launcher" }),
+  };
+  const slots: Record<SoundSlot, string> = {
+    cardPick: t({ message: "Card gets bigger", comment: "Settings → Sounds, Advanced: the sound as a card in Simple is picked and grows" }),
+    cardHover: t({ message: "Mouse on the picked card", comment: "Settings → Sounds, Advanced: the sound as the mouse goes onto the picked card" }),
+    buttonHover: t({ message: "Mouse on a card's button", comment: "Settings → Sounds, Advanced: the sound as the mouse goes onto one of a card's buttons" }),
+    cardLift: t({ message: "Card lifts under the mouse", comment: "Settings → Sounds, Advanced: the sound as a card under the mouse lifts a little" }),
+    rowStep: t({ message: "Card by card in a row", comment: "Settings → Sounds, Advanced: the sound as the mouse wheel moves card by card in a Grid row" }),
+    rowSlide: t({ message: "Row slides", comment: "Settings → Sounds, Advanced: the sound as a row of cards slides along" }),
+    pageChange: t({ message: "Page changes", comment: "Settings → Sounds, Advanced: the sound as the launcher changes page" }),
+    tabSlider: t({ message: "Tab slider changes", comment: "Settings → Sounds, Advanced: the sound as a tab slider (a choice of buttons side by side) changes" }),
+    focusMove: t({ message: "Controller or keys move", comment: "Settings → Sounds, Advanced: the sound as a controller or the keys move the selection" }),
+    settingsNav: t({ message: "Settings pages and parts", comment: "Settings → Sounds, Advanced: the sound as a Settings page is picked or a part opens or folds" }),
+  };
+  const own = Object.fromEntries(SLOTS) as Record<SoundSlot, SoundName>;
+  return [
+    ...SOUND_GROUPS.map(([g]) => [groups[g], (s: Settings) => groupMode(s, g)] as [string, (s: Settings) => unknown]),
+    ...SLOTS.map(([slot]) => [slots[slot], (s: Settings) => [s.uiSoundSlots?.[slot]?.level ?? "on", s.uiSoundSlots?.[slot]?.sound ?? own[slot]]] as [string, (s: Settings) => unknown]),
+  ];
+}
+
+/** The names of a part's settings that differ between two sets of settings. */
+const changedIn = (part: OwnPart, a: Settings, b: Settings) => partSettings(part).filter(([, get]) => JSON.stringify(get(a)) !== JSON.stringify(get(b))).map(([name]) => name);
+
+/**
+ * Beside a part's title, past its line: Global, then List, Grid and Simple, the one being edited lit. A layout with none
+ * of its own is softer. A right-click on a layout with its own puts it back to the global ones; on Global, the global
+ * ones back to their defaults. More than 2 settings changed by it: asked first, with those listed.
+ */
+function LayoutPick({ edit, only }: { edit: PartEdit; only?: Layout[] }) {
+  const { settings, setSettings } = useLauncher();
+  const [asking, setAsking] = useState<{ title: string; changed: string[]; apply: () => void } | null>(null);
+  const names: Record<Layout, string> = {
+    sidebar: t({ message: "List", comment: "Settings: a part's settings for the library's List layout" }),
+    grid: t({ message: "Grid", comment: "Settings: a part's settings for the library's Grid layout" }),
+    row: t({ message: "Simple", comment: "Settings: a part's settings for the library's Simple layout" }),
+  };
+  const icons: Record<Layout, ReactNode> = { sidebar: <List size={14} aria-hidden="true" />, grid: <LayoutGrid size={14} aria-hidden="true" />, row: <GalleryHorizontal size={14} aria-hidden="true" /> };
+  const global = t({ message: "Show global settings: applies to all layouts", comment: "Settings: the tooltip of the globe beside a part's title: these settings are used by every library layout without its own" });
+  const rightClick = t({ message: "Right-click", comment: "In a tooltip, beside a mouse: right-clicking the button…" });
+  // The global ones as they'd be with their defaults.
+  const defaults = savePart(settings, {} as Settings, edit.part, "global");
+  const fromDefaults = changedIn(edit.part, settings, defaults);
+  const restore = (title: string, changed: string[], apply: () => void) => (changed.length > 2 ? setAsking({ title, changed, apply }) : apply());
+  return (
+    <span className="layout-pick" role="group" aria-label={t({ message: "Settings for", comment: "Settings: the picker beside a part's title, Global or a library layout" })}>
+      <button
+        type="button"
+        aria-pressed={edit.editing === "global"}
+        aria-label={global}
+        data-tip={global}
+        data-tip-key={fromDefaults.length ? rightClick : undefined}
+        data-tip-hint={fromDefaults.length ? t({ message: "Restore to defaults", comment: "In the tooltip of the globe beside a Settings part's title, after Right-click: the global settings back to how Quiver comes" }) : undefined}
+        onClick={() => edit.pick("global")}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (fromDefaults.length) restore(t({ message: "Restore the global settings to their defaults?", comment: "Settings: asked before a right-click on the globe beside a part's title puts its global settings back to how Quiver comes" }), fromDefaults, () => setSettings(defaults));
+        }}
+      >
+        <Globe size={14} aria-hidden="true" />
+      </button>
+      {(only ?? (["sidebar", "grid", "row"] as Layout[])).map((l) => {
+        const own = hasOwn(settings, l, edit.part);
+        // Not for this part yet (Interface sounds: only Simple): shown, softer, not clickable, its tooltip saying so.
+        if (!ownAllowed(l, edit.part)) {
+          const soon = t({ message: `Show ${names[l]} layout: same as Global. Not available yet`, comment: "Settings: a layout in the picker beside a part's title that can't have its own settings yet" });
+          return (
+            <button key={l} type="button" aria-pressed={false} aria-disabled="true" data-soon aria-label={soon} data-tip={soon} onContextMenu={(e) => e.preventDefault()}>
+              {icons[l]}
+            </button>
+          );
+        }
+        const says = own
+          ? t({ message: `Show ${names[l]} layout: custom settings applied`, comment: "Settings: a layout in the picker beside a part's title, with settings of its own" })
+          : t({ message: `Show ${names[l]} layout: same as Global`, comment: "Settings: a layout in the picker beside a part's title, with none of its own: it uses the global ones" });
+        return (
+          <button
+            key={l}
+            type="button"
+            aria-pressed={edit.editing === l}
+            data-own={own || undefined}
+            aria-label={says}
+            data-tip={says}
+            data-tip-key={own ? rightClick : undefined}
+            data-tip-hint={own ? t({ message: "Restore to Global", comment: "In the tooltip of a library layout beside a Settings part's title, after Right-click: its own settings let go, the global ones used again" }) : undefined}
+            onClick={() => edit.pick(l)}
+            // A right-click: its own let go, the global ones used again.
+            onContextMenu={(e) => {
+              e.preventDefault();
+              if (own)
+                restore(t({ message: `Restore the ${names[l]} layout to the global settings?`, comment: "Settings: asked before a right-click on a library layout beside a part's title lets go of its own settings" }), changedIn(edit.part, forLayout(settings, l), settings), () =>
+                  setSettings(dropOwn(settings, l, edit.part)),
+                );
+            }}
+          >
+            {icons[l]}
+          </button>
+        );
+      })}
+      {/* Only while asking: a dialog on the page, even closed, would be where a controller looks (spatial.ts). */}
+      {asking && (
+      <AskDialog
+        open
+        title={asking.title}
+        confirmLabel={t({ message: "Restore", comment: "Settings: the button that puts a part's settings back, in the dialog asking first" })}
+        cancelLabel={t`Cancel`}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          asking.apply();
+          setAsking(null);
+        }}
+      >
+        <p>{t({ message: "These settings will change:", comment: "Settings: in the dialog asking before a part's settings are put back, over the list of those that will change" })}</p>
+        <ul className="restore-list">
+          {asking.changed.map((name) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      </AskDialog>
+      )}
+    </span>
+  );
+}
+
+function ScrollSettings({ rows }: { rows?: boolean }) {
+  const { settings, setSettings } = useLauncher();
+  const rowsEdit = usePartEdit("rows");
+  const rs = rowsEdit.s;
+  // Opened from a card's menu (Scroll behavior): its part open, Mouse and rows in sight.
+  const rowsAt = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!rows) return;
+    const frame = requestAnimationFrame(() => {
+      const at = rowsAt.current;
+      const part = at?.closest<HTMLElement>(".settings-section");
+      if (!at || !part) return;
+      const h = part.querySelector<HTMLElement>(":scope > h3");
+      const name = (h?.querySelector(".heading-title") ?? h)?.textContent ?? "";
+      const side = [...document.querySelectorAll<HTMLElement>(".settings-side-item")].find((b) => b.dataset.key?.endsWith(`/${name}`));
+      if (side) {
+        if (!part.hasAttribute("data-side-open")) side.click();
+      } else if (part.dataset.folded === "true") h?.click();
+      requestAnimationFrame(() => (at.nextElementSibling ?? at).scrollIntoView({ block: "start", behavior: "smooth" }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [rows]);
+  return (
+    <>
+      <SettingsGroup icon={<Mouse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Controllers → Controls: the group of the mouse wheel's speed and smooth scrolling">Mouse and scrolling</Trans>} />
+      <div className="view-options home-choice">
+        <div className="view-choice">
+          <span className="view-label">
+            <Trans comment="Setting in Settings → Controllers → Mouse and scrolling: how far a turn of the mouse wheel scrolls">Mouse wheel speed</Trans>
+          </span>
+          <div className="segmented" role="group" aria-label={t({ message: "Mouse wheel speed", comment: "Setting in Settings → Controllers → Mouse and scrolling: how far a turn of the mouse wheel scrolls" })}>
+            {WHEEL_SPEEDS.map((speed) => (
+              <button key={speed} type="button" data-search={t({ message: "scroll", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Mouse wheel speed" })} aria-pressed={(settings.scrollSpeed ?? 1) === speed} onClick={() => setSettings({ ...settings, scrollSpeed: speed === 1 ? undefined : speed })}>
+                {WHEEL_ICONS[speed]}
+                {speed === 1 ? t({ message: "Normal", comment: "Mouse wheel speed: the system's" }) : t({ message: `${speed}×`, comment: "Mouse wheel speed: times as far as the system's, such as 2×" })}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <label className="toggle">
+        <input type="checkbox" checked={!settings.smoothScrollOff} onChange={(e) => setSettings({ ...settings, smoothScrollOff: e.target.checked ? undefined : true })} />
+        <Trans comment="Setting: the mouse wheel and a controller's steps ease the page there, rather than jumping">Smooth scrolling</Trans>
+      </label>
+      <span ref={rowsAt} hidden />
+      <SettingsGroup icon={<MoveHorizontal size={16} aria-hidden="true" />} title={<Trans comment="Settings → Controllers → Controls: the group of how the mouse and its wheel move along the library's rows">Mouse horizontal scrolling</Trans>} extra={<LayoutPick edit={rowsEdit} only={["grid", "row"]} />} />
+      <div className="view-options home-choice">
+        <div className="view-choice">
+          <span className="view-label">
+            <Trans comment="Setting in Settings → Controllers → Mouse and scrolling: what the mouse wheel does over a row of cards in the library (Simple's, or Grid's rows)">When mouse hovers on row, scrolling</Trans>
+            <CustomDot on={rowsEdit.differs((x) => Boolean(x.rowWheelCards))} />
+          </span>
+          <div className="segmented" role="group" aria-label={t({ message: "When mouse hovers on row, scrolling", comment: "Setting in Settings → Controllers → Mouse and scrolling: what the mouse wheel does over a row of cards in the library (Simple's, or Grid's rows)" })}>
+            <button type="button" aria-pressed={!rs.rowWheelCards} onClick={() => rowsEdit.set({ ...rs, rowWheelCards: undefined })}>
+              <ArrowLeftRight size={15} aria-hidden="true" />
+              {t({ message: "Entire row", comment: "Scrolling on a row setting: each turn of the wheel slides the entire row along 3 or 4 cards" })}
+            </button>
+            <button type="button" aria-pressed={Boolean(rs.rowWheelCards)} onClick={() => rowsEdit.set({ ...rs, rowWheelCards: true })}>
+              <StepForward size={15} aria-hidden="true" />
+              {t({ message: "Card by card", comment: "Scrolling on a row setting: each notch of the wheel picks the next card along" })}
+            </button>
+          </div>
+        </div>
+      </div>
+      {/* Only with Card by card, the wheel then the one way to pick a game. */}
+      <label className="toggle settings-dependent">
+        {/* Saved the other way round (rowHoverOff): on, the mouse no longer picks the card. */}
+        <input type="checkbox" checked={!rs.rowHoverOff} disabled={!rs.rowWheelCards} onChange={(e) => rowsEdit.set({ ...rs, rowHoverOff: e.target.checked ? undefined : true })} />
+        <OptionText
+          name={
+            <>
+              <Trans comment="Setting in Settings → Navigation → Mouse horizontal scrolling: with Card by card, the card under the mouse gets picked and bigger">Enlarge on hover</Trans>
+              <CustomDot on={rowsEdit.differs((x) => !x.rowHoverOff)} />
+            </>
+          }
+          description={<Trans comment="Under the Enlarge on hover setting">Hovering over a card selects it and makes it bigger.</Trans>}
+        />
+      </label>
+    </>
+  );
+}
+
 function SubSection({ icon, title, summary, details, children, ref, startFolded }: { icon: ReactNode; title: string; summary: string; details: string; children: ReactNode; ref?: Ref<HTMLElement>; startFolded?: boolean }) {
   return (
     <section ref={ref} className="settings-section" aria-label={title} data-start-folded={startFolded ? "" : undefined}>
@@ -588,6 +852,8 @@ function useFolding(page: { current: HTMLElement | null }) {
       changed[key] = shut;
     };
     const flip = (h: HTMLElement) => {
+      // The soft tick as a part opens or folds (ui-sound.ts).
+      sound("settingsNav");
       fold(h, !folded.current.has(keyOf(h)));
       place();
       report();
@@ -619,6 +885,8 @@ function useFolding(page: { current: HTMLElement | null }) {
     const over = (e: PointerEvent) => {
       const k = item(e)?.dataset.key;
       if (!side || !k || k === quiet || (k === shown && !closing)) return;
+      // The soft tick as the pointer comes to another part beside the list.
+      sound("settingsNav");
       settle();
       [shown, quiet] = [k, null];
       place();
@@ -691,13 +959,14 @@ function useFolding(page: { current: HTMLElement | null }) {
 }
 
 /** What a section has. */
-function SectionBody({ section, v3, topBar, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
+function SectionBody({ section, v3, topBar, rows, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; rows?: boolean; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
   switch (section) {
     case "general":
       // Its own headings: Interface, Behavior, then Top Bar.
-      return <GeneralSettings onRunSetup={onRunSetup} topBar={topBar} />;
-    case "library":
-      return <LibrarySettings />;
+      return <GeneralSettings onRunSetup={onRunSetup} />;
+    case "look":
+      // Interface, Top Bar, then the library's look and the cards' looks.
+      return <LookSettings topBar={topBar} />;
     case "apps":
       return (
         <>
@@ -722,9 +991,15 @@ function SectionBody({ section, v3, topBar, part, onRunSetup, onOpen }: { sectio
     case "controllers":
       return (
         <>
-          <SubSection icon={<Gamepad2 size={17} aria-hidden="true" />} title={t({ message: "Controls", comment: "Heading in Settings → Controllers: using controllers, the hints, swapping buttons and closing a game" })}
-            summary={t({ message: "Set up your controllers", comment: "Settings: short description under the Controls heading" })}
-            details={t({ message: "The controllers Quiver sees, whether they move around Quiver, the hints along the bottom, swapping Confirm and Back, and the buttons that close a game.", comment: "Settings: description under the Controls heading, while it's open" })}
+          <SubSection icon={<Mouse size={17} aria-hidden="true" />} title={t({ message: "Mouse", comment: "Heading in Settings → Navigation: the mouse wheel's speed and how it scrolls along the library's rows" })}
+            summary={t({ message: "Set up your mouse", comment: "Settings: short description under the Mouse heading" })}
+            details={t({ message: "How fast the mouse wheel scrolls, and how it moves along the library's rows.", comment: "Settings: description under the Mouse heading, while it's open" })}
+          >
+            <ScrollSettings rows={rows} />
+          </SubSection>
+          <SubSection icon={<Gamepad2 size={17} aria-hidden="true" />} title={t({ message: "Controller", comment: "Heading in Settings → Navigation: using controllers, the hints, swapping buttons and closing a game" })}
+            summary={t({ message: "Set up your controllers", comment: "Settings: short description under the Controller heading" })}
+            details={t({ message: "The controllers Quiver sees, whether they move around Quiver, the hints along the bottom, swapping Confirm and Back, and the buttons that close a game.", comment: "Settings: description under the Controller heading, while it's open" })}
           >
             <ControlSettings />
           </SubSection>
@@ -847,75 +1122,61 @@ const onComputer = (os: string) => os === "windows" || os === "linux" || os === 
 
 /** The window, the interface size and theme, the language, usage data, and the first start's setup again. */
 /** Interface's first settings: the interface size, the theme and the language. */
+/** A setting as a tab slider, its name at the left and its choices (each its name, and an icon where it has one) at the right, as Top Bar's Home button. */
+function TabChoice<V extends string | number | boolean>({ name, label, search, value, choices, disabled, onChange }: { name: ReactNode; label: string; search?: string; value: V; choices: [V, string, ReactNode?][]; disabled?: boolean; onChange: (value: V) => void }) {
+  return (
+    <div className="view-options home-choice">
+      <div className="view-choice">
+        <span className="view-label">{name}</span>
+        <div className="segmented" role="group" aria-label={label} data-search={search}>
+          {choices.map(([v, says, icon]) => (
+            <button key={String(v)} type="button" aria-pressed={value === v} disabled={disabled} onClick={() => onChange(v)}>
+              {icon}
+              {says}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InterfaceLook() {
   const { settings, setSettings } = useLauncher();
   return (
     <>
-      <Field label={<Trans>Interface size</Trans>}>
-        <select data-search={t({ message: "zoom scale text", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Interface size" })} value={settings.scale ?? 1} onChange={(e) => setSettings({ ...settings, scale: Number(e.target.value) })}>
-          {INTERFACE_SIZES.map((size) => (
-            <option key={size} value={size}>
-              {new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(size)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={<Trans>Theme</Trans>}>
-        <select
-          data-search={t({ message: "appearance dark mode light mode colors", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Theme" })}
-          value={settings.theme ?? "system"}
-          onChange={(e) => setSettings({ ...settings, theme: e.target.value === "system" ? undefined : (e.target.value as Theme) })}
-        >
-          <option value="system">{t`Same as the system`}</option>
-          <option value="light">{t({ message: "Light", comment: "Theme" })}</option>
-          <option value="dark">{t({ message: "Dark", comment: "Theme" })}</option>
-        </select>
-      </Field>
+      <TabChoice
+        name={<Trans>Interface size</Trans>}
+        label={t`Interface size`}
+        search={t({ message: "zoom scale text", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Interface size" })}
+        value={settings.scale ?? 1}
+        choices={INTERFACE_SIZES.map((size) => [size, new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(size)])}
+        onChange={(scale) => setSettings({ ...settings, scale })}
+      />
+      <TabChoice
+        name={<Trans>Theme</Trans>}
+        label={t`Theme`}
+        search={t({ message: "appearance dark mode light mode colors", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Theme" })}
+        value={settings.theme ?? "system"}
+        choices={[
+          ["system", t({ message: "System", comment: "Theme setting: the same as the system's" }), <MonitorCog size={15} aria-hidden="true" />],
+          ["light", t({ message: "Light", comment: "Theme" }), <Sun size={15} aria-hidden="true" />],
+          ["dark", t({ message: "Dark", comment: "Theme" }), <Moon size={15} aria-hidden="true" />],
+        ]}
+        onChange={(theme) => setSettings({ ...settings, theme: theme === "system" ? undefined : (theme as Theme) })}
+      />
       <LanguageSetting />
     </>
   );
 }
 
-function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBar?: boolean }) {
+function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
   const { settings, setSettings, config } = useLauncher();
   return (
     <>
-      <SubSection icon={<AppWindow size={17} aria-hidden="true" />} title={t({ message: "Interface", comment: "Heading in Settings → General: how the launcher looks (full screen, TV mode, size, theme, language)" })}
-        summary={t({ message: "Change how Quiver looks", comment: "Settings: short description under the Interface heading" })}
-        details={t({ message: "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller.", comment: "Settings: description under the Interface heading, while it's open" })}
-      >
-      <SettingsGroup icon={<Palette size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of its first settings, the size, theme and language">General UI</Trans>} />
-      <InterfaceLook />
-      <SettingsGroup icon={<Maximize size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans>} />
-      <label className="toggle">
-        <input
-          type="checkbox"
-          // Steam's Game Mode is always full screen (lib.rs in_game_mode).
-          checked={Boolean(settings.fullscreen || config.gameMode)}
-          disabled={config.gameMode}
-          onChange={(e) => {
-            setSettings({ ...settings, fullscreen: e.target.checked });
-            void native.setFullscreen(e.target.checked, Boolean(settings.systemTitleBar));
-          }}
-        />
-        <Trans>Full screen</Trans>
-      </label>
-      <Field label={<Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}>
-        <select
-          data-search={t({ message: "big picture couch controller", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode" })}
-          value={settings.tvMode ?? "auto"}
-          onChange={(e) => setSettings({ ...settings, tvMode: e.target.value === "auto" ? undefined : (e.target.value as "on" | "off") })}
-        >
-          <option value="auto">{t({ message: "In Steam's Game Mode", comment: "TV mode setting: on by itself when the launcher runs in a Steam Deck's Game Mode" })}</option>
-          <option value="on">{t({ message: "Always", comment: "TV mode setting" })}</option>
-          <option value="off">{t({ message: "Off", comment: "TV mode setting" })}</option>
-        </select>
-      </Field>
-      {/* The window's title bar is in Top Bar (top-bar-buttons.tsx). */}
-      </SubSection>
-      <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Behavior", comment: "Heading in Settings → General: how the launcher behaves (the tray, scrolling, Discord)" })}
+      <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Behavior", comment: "Heading in Settings → General: how the launcher behaves (the tray, Discord)" })}
         summary={t({ message: "Change launch behavior and more", comment: "Settings: short description under the Behavior heading" })}
-        details={t({ message: "How Quiver starts and runs, how scrolling feels, and how it works with other apps.", comment: "Settings: description under the Behavior heading, while it's open" })}
+        details={t({ message: "How Quiver starts and runs, and how it works with other apps.", comment: "Settings: description under the Behavior heading, while it's open" })}
       >
       {config.os === "windows" && (
         <>
@@ -923,20 +1184,6 @@ function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBa
           <TraySettings />
         </>
       )}
-      <SettingsGroup icon={<Mouse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of the mouse wheel's speed and smooth scrolling">Scrolling</Trans>} />
-      <Field label={<Trans>Mouse wheel speed</Trans>}>
-        <select data-search={t({ message: "scroll", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Mouse wheel speed" })} value={settings.scrollSpeed ?? 1} onChange={(e) => setSettings({ ...settings, scrollSpeed: Number(e.target.value) === 1 ? undefined : Number(e.target.value) })}>
-          {WHEEL_SPEEDS.map((speed) => (
-            <option key={speed} value={speed}>
-              {speed === 1 ? t({ message: "Normal", comment: "Mouse wheel speed: the system's" }) : t({ message: `${speed}×`, comment: "Mouse wheel speed: times as far as the system's, such as 2×" })}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <label className="toggle">
-        <input type="checkbox" checked={!settings.smoothScrollOff} onChange={(e) => setSettings({ ...settings, smoothScrollOff: e.target.checked ? undefined : true })} />
-        <Trans comment="Setting: the mouse wheel and a controller's steps ease the page there, rather than jumping">Smooth scrolling</Trans>
-      </label>
       {(onComputer(config.os) || shortcutsOn(config.os)) && <SettingsGroup icon={<Plug size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of showing what's played on Discord, and adding Quiver to Steam">Discord and Steam</Trans>} />}
       {onComputer(config.os) && (
         <label className="toggle">
@@ -947,7 +1194,9 @@ function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBa
       {shortcutsOn(config.os) && <AddQuiverToSteam />}
       <TelemetrySetting />
       </SubSection>
-      <SubSection icon={<Columns3 size={17} aria-hidden="true" />} title={t({ message: "Settings layout", comment: "Heading in Settings → General: how Settings itself looks and opens" })}
+      {config.os !== "android" && config.os !== "ios" && <MusicSetting />}
+      <LibrarySettings />
+      <SubSection icon={<SettingsIcon size={17} aria-hidden="true" />} title={t({ message: "Settings layout", comment: "Heading in Settings → General: how Settings itself looks and opens" })}
         summary={t({ message: "Change how Settings looks", comment: "Settings: short description under the Settings layout heading" })}
         details={t({ message: "Whether Settings' parts start open or collapsed, and whether wide windows show them beside their list.", comment: "Settings: description under the Settings layout heading, while it's open" })}
       >
@@ -976,8 +1225,6 @@ function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBa
         <OptionText name={<Trans comment="Setting: Settings' sections open or collapsed as the player left them, kept for next time">Remember sections</Trans>} description={<Trans comment="Under the Remember sections setting">Keep Settings sections open or collapsed as you left them.</Trans>} />
       </label>
       </SubSection>
-      <TopBarSettings shown={topBar} />
-      {config.os !== "android" && config.os !== "ios" && <MusicSetting />}
     </>
   );
 }
@@ -989,8 +1236,8 @@ function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBa
  */
 const PREFERENCES: (keyof Settings)[] = [
   "windowsRunner", "projectDetailsClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
-  "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff",
-  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "selectionSoundOff", "libraryBackground",
+  "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowHoverOff",
+  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "selectionSoundOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "libraryBackground",
   "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "downloadsAtOnce",
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
@@ -1126,20 +1373,48 @@ export function LanguageSetting() {
 }
 
 /** How the library looks, as in its View menu, and Browse's cards; which platforms' apps it shows, the player's tags, importing a Quiver Launcher 3 one, and restoring a backup. */
-function LibrarySettings() {
-  const { config } = useLauncher();
+/** Settings → UI: how Quiver looks. Its interface, its top bar, the library's look and the cards' looks. */
+function LookSettings({ topBar }: { topBar?: boolean }) {
+  const { settings, setSettings, config } = useLauncher();
   return (
     <>
-      <section className="settings-section" aria-label={t`Platforms`}>
-        <SettingsHeading
-          icon={<MonitorSmartphone size={17} aria-hidden="true" />}
-          title={<Trans>Platforms</Trans>}
-          summary={t({ message: "Choose which apps you see", comment: "Settings: short description under the Platforms heading" })}
-          details={t({ message: "Choose which systems' apps your library lists: Windows, macOS, Linux or Android. At least one stays ticked.", comment: "Settings: description under the Platforms heading, while it's open" })}
-        />
-        <PlatformChoice />
-      </section>
-      <TagSettings />
+      <SubSection icon={<AppWindow size={17} aria-hidden="true" />} title={t({ message: "Interface", comment: "Heading in Settings → General: how the launcher looks (full screen, TV mode, size, theme, language)" })}
+        summary={t({ message: "Change how Quiver looks", comment: "Settings: short description under the Interface heading" })}
+        details={t({ message: "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller.", comment: "Settings: description under the Interface heading, while it's open" })}
+      >
+      <SettingsGroup icon={<Palette size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of its first settings, the size, theme and language">General UI</Trans>} />
+      <InterfaceLook />
+      <SettingsGroup icon={<Maximize size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans>} />
+      {/* Steam's Game Mode is always full screen (lib.rs in_game_mode). */}
+      <TabChoice
+        name={<Trans>Full screen</Trans>}
+        label={t`Full screen`}
+        value={Boolean(settings.fullscreen || config.gameMode)}
+        disabled={config.gameMode}
+        choices={[
+          [false, t({ message: "Window", comment: "Full screen setting: Quiver in a window" }), <AppWindow size={15} aria-hidden="true" />],
+          [true, t({ message: "Full screen", comment: "Full screen setting: Quiver filling the screen" }), <Maximize size={15} aria-hidden="true" />],
+        ]}
+        onChange={(fullscreen) => {
+          setSettings({ ...settings, fullscreen });
+          void native.setFullscreen(fullscreen, Boolean(settings.systemTitleBar));
+        }}
+      />
+      <TabChoice
+        name={<Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}
+        label={t({ message: "TV mode", comment: "Setting: the launcher's larger, full-screen look for a controller" })}
+        search={t({ message: "big picture couch controller", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode" })}
+        value={settings.tvMode ?? "auto"}
+        choices={[
+          ["auto", t({ message: "In Steam's Game Mode", comment: "TV mode setting: on by itself when the launcher runs in a Steam Deck's Game Mode" }), <Gamepad2 size={15} aria-hidden="true" />],
+          ["on", t({ message: "Always", comment: "TV mode setting" }), <Tv size={15} aria-hidden="true" />],
+          ["off", t({ message: "Off", comment: "TV mode setting" }), <MonitorOff size={15} aria-hidden="true" />],
+        ]}
+        onChange={(tv) => setSettings({ ...settings, tvMode: tv === "auto" ? undefined : (tv as "on" | "off") })}
+      />
+      {/* The window's title bar is in Top Bar (top-bar-buttons.tsx). */}
+      </SubSection>
+      <TopBarSettings shown={topBar} />
       {/* The library's and Discover's own View options, here too (for the search, and a controller): last, and folded at first. */}
       <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Library look", comment: "Settings section: the library's banners, search bar and playlists, as the library's View options have them" })}
         summary={t({ message: "Customise your library's banners, search bar and playlists", comment: "Settings: short description under the Library look heading" })}
@@ -1148,17 +1423,17 @@ function LibrarySettings() {
       >
         <ViewOptions inSettings part="library" />
       </SubSection>
-      <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Library cards look", comment: "Settings section: how the library's cards look, as the library's View options have it" })}
+      <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Cards – Library", comment: "Settings section: how the library's cards look, as the library's View options have it" })}
         summary={t({ message: "Customise your library's cards", comment: "Settings: short description under the Library cards look heading" })}
         details={t({ message: "The same options as the library's View menu: the card layout, names, details and options, and the library's sections, with a preview.", comment: "Settings: description under the Library cards look heading, while it's open" })}
         startFolded
       >
         <ViewOptions groups inSettings part="cards" />
       </SubSection>
-      <section className="settings-section" aria-label={t({ message: "Discover cards look", comment: "Settings section: how the catalog's cards look in Discover" })} data-start-folded="">
+      <section className="settings-section" aria-label={t({ message: "Cards – Discover", comment: "Settings section: how the catalog's cards look in Discover" })} data-start-folded="">
         <SettingsHeading
           icon={<Compass size={17} aria-hidden="true" />}
-          title={<Trans comment="Settings section: how the catalog's cards look in Discover">Discover cards look</Trans>}
+          title={<Trans comment="Settings section: how the catalog's cards look in Discover">Cards – Discover</Trans>}
           summary={t({ message: "Customise Discover's cards", comment: "Settings: short description under the Discover cards look heading" })}
           details={t({ message: "The same options as Discover's View menu: the card style, long names, and what each card shows, with a preview.", comment: "Settings: description under the Discover cards look heading, while it's open" })}
         />
@@ -1168,13 +1443,190 @@ function LibrarySettings() {
   );
 }
 
+/** Settings → General → Library + Discover: which systems' apps are listed, and the tags. */
+function LibrarySettings() {
+  return (
+    <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Library + Discover", comment: "Heading in Settings → General: the library's and Discover's settings" })}
+      summary={t({ message: "Choose which apps you see and manage tags", comment: "Settings: short description under the Library + Discover heading" })}
+      details={t({ message: "Which systems' apps your library lists, and your own and the catalog's tags.", comment: "Settings: description under the Library + Discover heading, while it's open" })}
+    >
+      <SettingsGroup icon={<MonitorSmartphone size={16} aria-hidden="true" />} title={<Trans>Platforms</Trans>} />
+      <PlatformChoice />
+      <TagSettings />
+    </SubSection>
+  );
+}
+
+
+/**
+ * The small sounds Quiver makes as you use it (ui-sound.ts): Off, On, or Advanced, where each is Off, Low or On, and
+ * which sound it makes is picked.
+ */
+function InterfaceSounds({ edit }: { edit: PartEdit }) {
+  const settings = edit.s;
+  const setSettings = edit.set;
+  const slots = settings.uiSoundSlots ?? {};
+  const list = useRef<HTMLDivElement>(null);
+  const slotNames: Record<SoundSlot, [string, ReactNode]> = {
+    cardPick: [t({ message: "Card gets bigger", comment: "Settings → Sounds, Advanced: the sound as a card in Simple is picked and grows" }), <Maximize2 size={15} aria-hidden="true" />],
+    cardHover: [t({ message: "Mouse on the picked card", comment: "Settings → Sounds, Advanced: the sound as the mouse goes onto the picked card" }), <MousePointer2 size={15} aria-hidden="true" />],
+    buttonHover: [t({ message: "Mouse on a card's button", comment: "Settings → Sounds, Advanced: the sound as the mouse goes onto one of a card's buttons" }), <MousePointerClick size={15} aria-hidden="true" />],
+    cardLift: [t({ message: "Card lifts under the mouse", comment: "Settings → Sounds, Advanced: the sound as a card under the mouse lifts a little" }), <ArrowUpFromLine size={15} aria-hidden="true" />],
+    rowStep: [t({ message: "Card by card in a row", comment: "Settings → Sounds, Advanced: the sound as the mouse wheel moves card by card in a Grid row" }), <StepForward size={15} aria-hidden="true" />],
+    rowSlide: [t({ message: "Row slides", comment: "Settings → Sounds, Advanced: the sound as a row of cards slides along" }), <MoveHorizontal size={15} aria-hidden="true" />],
+    pageChange: [t({ message: "Page changes", comment: "Settings → Sounds, Advanced: the sound as the launcher changes page" }), <Layers size={15} aria-hidden="true" />],
+    tabSlider: [t({ message: "Tab slider changes", comment: "Settings → Sounds, Advanced: the sound as a tab slider (a choice of buttons side by side) changes" }), <SlidersHorizontal size={15} aria-hidden="true" />],
+    focusMove: [t({ message: "Controller or keys move", comment: "Settings → Sounds, Advanced: the sound as a controller or the keys move the selection" }), <Gamepad2 size={15} aria-hidden="true" />],
+    settingsNav: [t({ message: "Settings pages and parts", comment: "Settings → Sounds, Advanced: the sound as a Settings page is picked or a part opens or folds" }), <SettingsIcon size={15} aria-hidden="true" />],
+  };
+  const groupNames: Record<SoundGroup, [string, ReactNode]> = {
+    cards: [t({ message: "Cards", comment: "Settings → Sounds: the group of the cards' sounds" }), <RectangleVertical size={15} aria-hidden="true" />],
+    rows: [t({ message: "Rows", comment: "Settings → Sounds: the group of the rows' sounds" }), <GalleryHorizontal size={15} aria-hidden="true" />],
+    navigation: [t({ message: "Navigation", comment: "Settings → Sounds: the group of the sounds as you move around the launcher" }), <Compass size={15} aria-hidden="true" />],
+  };
+  // A group's choice: each group's as it is now kept as its own (the one choice for all there was before let go of).
+  // Which groups show their sounds (Advanced): only shown here, not a setting, so never a layout's own.
+  const [open, setOpen] = useState<Partial<Record<SoundGroup, boolean>>>(() => Object.fromEntries(SOUND_GROUPS.map(([g]) => [g, settings.uiSoundGroups?.[g] === "advanced"])));
+  // Its sounds coming or going push what's under it: that fades out and back in as it moves (app.css has the rest).
+  const push = (el: HTMLElement) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let next = el.closest(".sound-group")?.nextElementSibling;
+    for (; next; next = next.nextElementSibling) next.animate([{ opacity: 1 }, { opacity: 0.15, offset: 0.35 }, { opacity: 1 }], { duration: 450, easing: "ease" });
+  };
+  const setMode = (g: SoundGroup, v: GroupMode, el: HTMLElement) => {
+    const before = groupMode(settings, g);
+    if (v === before) return;
+    const groups = Object.fromEntries(SOUND_GROUPS.map(([k]) => [k, groupMode(settings, k)])) as Record<SoundGroup, GroupMode>;
+    groups[g] = v;
+    const kept = Object.fromEntries(Object.entries(groups).filter(([, m]) => m === "off")) as Partial<Record<SoundGroup, "off" | "advanced">>;
+    setSettings({ ...settings, uiSoundGroups: kept, uiSounds: undefined, selectionSoundOff: undefined });
+    if (open[g]) push(el);
+  };
+  // Advanced: its sounds shown or hidden; on a group that's off, it's turned on too.
+  const advanced = (g: SoundGroup, el: HTMLElement) => {
+    const shown = Boolean(open[g]) && groupMode(settings, g) !== "off";
+    if (!shown && groupMode(settings, g) === "off") setMode(g, "on", el);
+    setOpen({ ...open, [g]: !shown });
+    push(el);
+  };
+  const soundNames: Record<SoundName, [string, ReactNode]> = {
+    highClick: [t({ message: "High-pitch click", comment: "Settings → Sounds, Advanced: a sound to pick" }), <ChevronsUp size={14} aria-hidden="true" />],
+    lowClick: [t({ message: "Low-pitch click", comment: "Settings → Sounds, Advanced: a sound to pick" }), <ChevronsDown size={14} aria-hidden="true" />],
+    whoosh: [t({ message: "Whoosh", comment: "Settings → Sounds, Advanced: a sound to pick" }), <Wind size={14} aria-hidden="true" />],
+    highWhoosh: [t({ message: "High quick whoosh", comment: "Settings → Sounds, Advanced: a sound to pick" }), <Zap size={14} aria-hidden="true" />],
+    lowWhoosh: [t({ message: "Low whoosh", comment: "Settings → Sounds, Advanced: a sound to pick" }), <Waves size={14} aria-hidden="true" />],
+    whoom: [t({ message: "Soft low whoom", comment: "Settings → Sounds, Advanced: a sound to pick" }), <AudioWaveform size={14} aria-hidden="true" />],
+  };
+  const levels: [SoundLevel, string, ReactNode][] = [
+    ["off", t({ message: "Off", comment: "Settings → Sounds, Advanced: a sound's level" }), <VolumeX size={14} aria-hidden="true" />],
+    ["low", t({ message: "Low", comment: "Settings → Sounds, Advanced: a sound's level" }), <Volume1 size={14} aria-hidden="true" />],
+    ["on", t({ message: "On", comment: "Settings → Sounds, Advanced: a sound's level" }), <Volume2 size={14} aria-hidden="true" />],
+  ];
+  const own = Object.fromEntries(SLOTS) as Record<SoundSlot, SoundName>;
+  const setSlot = (slot: SoundSlot, change: Partial<{ level: SoundLevel; sound: SoundName }>) =>
+    setSettings({ ...settings, uiSoundSlots: { ...slots, [slot]: { ...slots[slot], ...change } } });
+  // A preview as the mouse goes onto a sound in a dropdown's list (select-picker.ts), as loud as that sound is set.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const hovered = (e: Event) => play((e as CustomEvent<SoundName>).detail, Number((e.target as HTMLElement).dataset.volume ?? 1));
+    el.addEventListener(OPTION_HOVER, hovered);
+    return () => el.removeEventListener(OPTION_HOVER, hovered);
+  }, []);
+  return (
+    <div className="view-options home-choice sound-list" ref={list}>
+      {SOUND_GROUPS.map(([group, members]) => {
+        const mode = groupMode(settings, group);
+        const shown = Boolean(open[group]) && mode !== "off";
+        const [title, icon] = groupNames[group];
+        return (
+          <div className="sound-group" key={group} data-open={shown || undefined}>
+            <div className="view-choice sound-group-head">
+              <span className="view-label with-icon">
+                {icon}
+                {title}
+                <CustomDot on={edit.differs((x) => groupMode(x, group))} />
+              </span>
+              {/* Advanced: its sounds shown, each set on its own; pressed again, On, those kept but hidden. */}
+              <button type="button" className="sound-advanced" aria-pressed={shown} onClick={(e) => advanced(group, e.currentTarget)}>
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                {t({ message: "Advanced", comment: "Settings → Sounds, a group of sounds: a button that shows its sounds, each set on its own" })}
+              </button>
+              <input type="checkbox" aria-label={title} checked={mode !== "off"} onChange={(e) => setMode(group, e.target.checked ? "on" : "off", e.currentTarget)} />
+            </div>
+            {/* Its sounds, shown with Advanced: kept as they are with On or Off, only hidden (and faded out). */}
+            <div className="sound-slots" inert={!shown}>
+              <div>
+              {members.map((slot) => {
+                const level = slots[slot]?.level ?? "on";
+                const picked = slots[slot]?.sound ?? own[slot];
+                const volume = level === "low" ? 0.4 : 1;
+                const [name, slotIcon] = slotNames[slot];
+                return (
+                  <div className="view-choice sound-row" key={slot}>
+                    <span className="view-label with-icon">
+                      {slotIcon}
+                      {name}
+                      <CustomDot on={edit.differs((x) => [x.uiSoundSlots?.[slot]?.level ?? "on", x.uiSoundSlots?.[slot]?.sound ?? own[slot]])} />
+                    </span>
+                    <span className="view-select-wrap with-dot">
+                      <span className="view-select-dot sound-dot" aria-hidden="true">
+                        {soundNames[picked][1]}
+                      </span>
+                      <select
+                        className="view-select"
+                        aria-label={t`Sound for ${name}`}
+                        value={picked}
+                        disabled={level === "off"}
+                        data-volume={volume}
+                        // A preview of the sound picked as the mouse goes onto the dropdown, still closed.
+                        onPointerEnter={(e) => e.pointerType === "mouse" && play(picked, volume)}
+                        onChange={(e) => setSlot(slot, { sound: e.target.value as SoundName })}
+                      >
+                        {SOUND_NAMES.map((n) => (
+                          <option key={n} value={n}>
+                            {soundNames[n][0]}
+                          </option>
+                        ))}
+                      </select>
+                      {/* Each sound's icon, for its row in the list (select-picker.ts). */}
+                      <span hidden data-option-icons="">
+                        {SOUND_NAMES.map((n) => (
+                          <span key={n} data-for={n}>
+                            {soundNames[n][1]}
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                    <div className="segmented" role="group" aria-label={t`Level of ${name}`}>
+                      {levels.map(([v, says, levelIcon]) => (
+                        <button key={v} type="button" aria-pressed={level === v} onClick={() => setSlot(slot, { level: v })}>
+                          {levelIcon}
+                          {says}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /**
  * Music behind the launcher (music.ts), as Quiver Launcher 3 had: a file to choose, its volume, and none. Not on a
  * phone, whose picker gives a file without a path to read it by.
  */
 function MusicSetting() {
-  const { settings, setSettings } = useLauncher();
+  const musicEdit = usePartEdit("music");
+  const soundsEdit = usePartEdit("sounds");
+  const settings = musicEdit.s;
+  const setSettings = musicEdit.set;
   const problem = useSyncExternalStore(watchMusicProblem, musicProblem);
   const music = settings.music;
   // Quiver's own music (the setup offers it) by its name; a file by its own.
@@ -1195,16 +1647,16 @@ function MusicSetting() {
         summary={t({ message: "Customise Quiver's sounds", comment: "Settings: short description under the Sounds heading" })}
         details={t({ message: "The sounds Quiver plays, such as music of your own in the background while it's open.", comment: "Settings: description under the Sounds heading, while it's open" })}
       />
-      <SettingsGroup icon={<Volume2 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of the small sounds Quiver makes as you use it">Interface sounds</Trans>} />
-      <label className="toggle">
-        <input type="checkbox" checked={!settings.selectionSoundOff} onChange={(e) => setSettings({ ...settings, selectionSoundOff: e.target.checked ? undefined : true })} />
-        <OptionText name={<Trans comment="Setting: a soft tick sound as a card is picked">Selection tick</Trans>} description={<Trans comment="Under the Selection tick setting">A soft tick as you pick a card in the Single row layout, with the mouse or a controller.</Trans>} />
-      </label>
-      <SettingsGroup icon={<Music size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of background music's settings">Background music</Trans>} />
+      <SettingsGroup icon={<Music size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of background music's settings">Background music</Trans>} extra={<LayoutPick edit={musicEdit} />} />
       {/* One row as a setting's: its short name and the file (or none) under it, the buttons on the right. */}
       <div className="steam-row-line">
         <OptionText
-          name={<Trans comment="Setting: the music file played behind Quiver">Music file</Trans>}
+          name={
+            <>
+              <Trans comment="Setting: the music file played behind Quiver">Music file</Trans>
+              <CustomDot on={musicEdit.differs((x) => x.music)} />
+            </>
+          }
           description={name ?? <Trans comment="Under the Music file setting, while no music is chosen">None chosen. It fades out while you play.</Trans>}
         />
         <div className="music-buttons">
@@ -1217,7 +1669,15 @@ function MusicSetting() {
         </div>
       </div>
       {music && (
-        <Field label={<Trans comment="Background music's volume">Volume</Trans>}>
+        <Field
+          className="settings-dependent"
+          label={
+            <>
+              <Trans comment="Background music's volume">Volume</Trans>
+              <CustomDot on={musicEdit.differs((x) => x.musicVolume ?? DEFAULT_MUSIC_VOLUME)} />
+            </>
+          }
+        >
           <input type="range" min={0} max={100} step={5} value={volume} style={{ "--fill": `${volume}%` } as CSSProperties} onChange={(e) => setSettings({ ...settings, musicVolume: Number(e.target.value) / 100 })} />
         </Field>
       )}
@@ -1226,6 +1686,8 @@ function MusicSetting() {
           {problem}
         </p>
       )}
+      <SettingsGroup icon={<Volume2 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of the small sounds Quiver makes as you use it">Interface sounds</Trans>} extra={<LayoutPick edit={soundsEdit} />} />
+      <InterfaceSounds edit={soundsEdit} />
     </section>
   );
 }

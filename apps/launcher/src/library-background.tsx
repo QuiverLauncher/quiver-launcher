@@ -69,6 +69,28 @@ export const backgroundTint = (s: Pick<Settings, "libraryBackgroundColor">) => {
   return hex && hex !== "transparent" ? hex : undefined;
 };
 
+/** The bubbles' and waves' colour taken from a picture instead: the card's under the pointer or the focus, or the banner's showing. */
+export const backgroundFollows = (s: Pick<Settings, "libraryBackgroundColor">) =>
+  s.libraryBackgroundColor === "card" || s.libraryBackgroundColor === "banner" ? s.libraryBackgroundColor : undefined;
+
+/**
+ * A picture's colours over the whole window: drawn tiny and stretched (smoothly) to the window's size, so only its colour
+ * fields are left, softly blending. Never read back, so any site's picture will do.
+ */
+function picturePaint(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+  const small = document.createElement("canvas");
+  [small.width, small.height] = [16, 9];
+  const g = small.getContext("2d");
+  if (!g || !img.naturalWidth) return null;
+  // As the picture would cover the window: its middle, cut to the window's shape.
+  const scale = Math.max(16 / img.naturalWidth, 9 / img.naturalHeight);
+  const [dw, dh] = [img.naturalWidth * scale, img.naturalHeight * scale];
+  g.drawImage(img, (16 - dw) / 2, (9 - dh) / 2, dw, dh);
+  const paint = ctx.createPattern(small, "no-repeat");
+  paint?.setTransform(new DOMMatrix().scale(w / 16, h / 9));
+  return paint;
+}
+
 /** Which of the Background section's choices is picked: before there were choices, a picture chosen was shown. */
 export const backgroundMode = (s: Pick<Settings, "libraryBackground" | "libraryBackgroundEffect">) => s.libraryBackgroundEffect ?? (s.libraryBackground ? "picture" : "game");
 
@@ -95,7 +117,7 @@ export function LibraryBackground() {
           <img src={url} alt="" style={{ opacity: PICTURE_OPACITY }} />
         </div>
       )}
-      {(effect === "bubbles" || effect === "waves") && <Drawn effect={effect} strength={strength} speed={backgroundSpeed(settings).factor} tint={backgroundTint(settings)} />}
+      {(effect === "bubbles" || effect === "waves") && <Drawn effect={effect} strength={strength} speed={backgroundSpeed(settings).factor} tint={backgroundTint(settings)} follow={backgroundFollows(settings)} />}
       {effect === "game" && <GameColours strength={strength} speed={backgroundSpeed(settings)} mode={settings.libraryBackgroundGames ?? "hover"} />}
     </>
   );
@@ -119,7 +141,7 @@ function accentHue(ctx: CanvasRenderingContext2D, colour: string) {
  * Bubbles rising and swaying, or a few big slow uneven waves across the middle: drawn on a canvas in the accent colour, about
  * 30 times a second, so nothing in the page restyles. Still with Reduce motion; nothing drawn while the window's hidden.
  */
-function Drawn({ effect, strength, speed, tint }: { effect: "bubbles" | "waves"; strength: number; speed: number; tint?: string }) {
+function Drawn({ effect, strength, speed, tint, follow }: { effect: "bubbles" | "waves"; strength: number; speed: number; tint?: string; follow?: "card" | "banner" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Read each frame, so a new speed carries on from where things are, with no jump.
   const pace = useRef(speed);
@@ -152,6 +174,9 @@ function Drawn({ effect, strength, speed, tint }: { effect: "bubbles" | "waves";
     }));
     // The accent's hue, for the waves' own: each a little off it, and shifting from its top to its bottom.
     const hue = accentHue(ctx, colour);
+    // Following a card's or the banner's colours: its picture's paint, the one before fading out as it fades in.
+    let paints: { img: HTMLImageElement; src: string; fill: CanvasPattern | null }[] = [];
+    let mix = 1;
     // Three waves: the first coloured all the way to the window's bottom, under the swell of its top edge, so the bottom
     // half is coloured and the top half dark; then two bands across the middle whose edges swell together, gently. Each
     // has its thickness, two low swells of its own (as parts of the window's height), how slowly each moves, and its
@@ -181,25 +206,33 @@ function Drawn({ effect, strength, speed, tint }: { effect: "bubbles" | "waves";
     const draw = (time: number) => {
       const s = time / 1000;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = colour;
-      if (effect === "bubbles") {
-        for (const b of bubbles) {
-          const y = (((b.y - s * b.rise) % 1) + 1) % 1;
-          const x = b.x * w + Math.sin(s * b.speed + b.phase) * b.sway;
-          ctx.beginPath();
-          ctx.arc(x, y * (h + 2 * b.r) - b.r, b.r, 0, Math.PI * 2);
-          ctx.globalAlpha = b.alpha;
-          ctx.fill();
-        }
-      } else {
-        for (const [i, v] of waves.entries()) {
-          ctx.fillStyle = gradients[i];
-          ctx.beginPath();
-          for (let x = 0; x <= w + 16; x += 16) ctx.lineTo(x, edge(v, x / w, s, -1));
-          for (let x = Math.ceil((w + 16) / 16) * 16; x >= 0; x -= 16) ctx.lineTo(x, edge(v, x / w, s, 1));
-          ctx.closePath();
-          ctx.globalAlpha = v.alpha;
-          ctx.fill();
+      if (mix < 1) mix = Math.min(1, mix + 0.04);
+      if (mix === 1 && paints.length > 1) paints = paints.slice(-1);
+      // Each shape once in its own colour, or following a picture, in the last picture's paint and the new one's over it.
+      const layers: [CanvasPattern | string | null, number][] = follow ? paints.map((p, i) => [p.fill, i === paints.length - 1 ? mix : 1 - mix]) : [[null, 1]];
+      if (follow && !paints.length) layers.push([colour, 1]);
+      for (const [fill, share] of layers) {
+        if (!share) continue;
+        if (effect === "bubbles") {
+          ctx.fillStyle = fill ?? colour;
+          for (const b of bubbles) {
+            const y = (((b.y - s * b.rise) % 1) + 1) % 1;
+            const x = b.x * w + Math.sin(s * b.speed + b.phase) * b.sway;
+            ctx.beginPath();
+            ctx.arc(x, y * (h + 2 * b.r) - b.r, b.r, 0, Math.PI * 2);
+            ctx.globalAlpha = b.alpha * (follow ? 2.5 : 1) * share;
+            ctx.fill();
+          }
+        } else {
+          for (const [i, v] of waves.entries()) {
+            ctx.fillStyle = fill ?? gradients[i];
+            ctx.beginPath();
+            for (let x = 0; x <= w + 16; x += 16) ctx.lineTo(x, edge(v, x / w, s, -1));
+            for (let x = Math.ceil((w + 16) / 16) * 16; x >= 0; x -= 16) ctx.lineTo(x, edge(v, x / w, s, 1));
+            ctx.closePath();
+            ctx.globalAlpha = v.alpha * share;
+            ctx.fill();
+          }
         }
       }
       ctx.globalAlpha = 1;
@@ -221,16 +254,46 @@ function Drawn({ effect, strength, speed, tint }: { effect: "bubbles" | "waves";
     const resized = () => {
       size();
       gradients = fills();
+      paints = paints.map((p) => ({ ...p, fill: picturePaint(ctx, p.img, w, h) }));
       draw(clock);
     };
     addEventListener("resize", resized);
+    // The card's: the one under the pointer or the focus (the big one in Single row, else the first, to start). The
+    // banner's: the slide showing, looked at as it turns.
+    const take = (img: HTMLImageElement | null | undefined) => {
+      if (!img?.complete || !img.naturalWidth || paints.at(-1)?.src === (img.currentSrc || img.src)) return;
+      paints = [...paints.slice(-1), { img, src: img.currentSrc || img.src, fill: picturePaint(ctx, img, w, h) }];
+      mix = paints.length > 1 && !still() ? 0 : 1;
+      if (still()) draw(clock);
+    };
+    const cardImg = (el: EventTarget | null) => (el instanceof Element ? el.closest(".library-tile")?.querySelector<HTMLImageElement>(".card-cover img") : null);
+    const onCard = (e: Event) => take(cardImg(e.target));
+    let banner = 0;
+    if (follow === "card") {
+      // To start: the big card's (Single row), else the first; again till its picture has loaded.
+      const first = () => !paints.length && take(document.querySelector<HTMLImageElement>(".library-tile[data-grown] .card-cover img, .library-tile .card-cover img"));
+      first();
+      banner = window.setInterval(first, 500);
+      document.addEventListener("pointerover", onCard, { passive: true });
+      document.addEventListener("focusin", onCard);
+    } else if (follow === "banner") {
+      const look = () => {
+        const img = document.querySelector<HTMLImageElement>(".banner-slide[data-current] img, .continue img");
+        if (img?.complete && img.naturalWidth) take(img);
+      };
+      look();
+      banner = window.setInterval(look, 500);
+    }
     if (still()) draw(0);
     else frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       removeEventListener("resize", resized);
+      document.removeEventListener("pointerover", onCard);
+      document.removeEventListener("focusin", onCard);
+      clearInterval(banner);
     };
-  }, [effect, tint]);
+  }, [effect, tint, follow]);
   return (
     // Made to be as strong at 67% as it was before there was a slider: at 100%, half as strong again.
     <div className="library-background" aria-hidden="true" style={{ opacity: Math.min(1, strength * 1.5) }}>

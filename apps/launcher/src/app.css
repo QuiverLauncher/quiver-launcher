@@ -417,6 +417,22 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .bindings th { color: var(--muted); font-weight: 500; }
 .bindings button { width: 100%; padding: 5px 10px; border-radius: 8px; background: var(--field); font-size: 12px; }
 .bindings button.chosen { background: var(--accent); color: var(--on-accent); }
+.bindings-head, .bindings-action { display: inline-flex; align-items: center; gap: 6px; }
+.bindings-icon { display: inline-flex; color: var(--muted); }
+.bindings td:last-child button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; }
+.pad-binds { display: inline-flex; align-items: center; gap: 4px; }
+.pad-or { opacity: .5; }
+.pad-bind { display: inline-flex; align-items: center; gap: 3px; }
+.pad-shape { width: 20px; height: 20px; flex: none; }
+.pad-shape .pad-line { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .7; }
+.pad-shape .pad-lit { fill: var(--accent); }
+.pad-shape .pad-text { font-size: 9px; font-weight: 700; fill: currentColor; text-anchor: middle; dominant-baseline: central; }
+.pad-shape .pad-text-on { fill: var(--on-accent); }
+.pad-name { font-weight: 600; }
+.pad-frame { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 16px; padding: 0 5px; border: 1.4px solid currentColor; border-radius: 5px; font-size: 10px; font-weight: 700; line-height: 1; }
+.pad-shoulder { border-radius: 8px 8px 4px 4px; }
+.pad-trigger { height: 20px; border-radius: 10px 10px 4px 4px; }
+.bindings button.chosen .pad-lit { fill: var(--on-accent); }
 
 /* An app's page, like its page on quiverlauncher.com. */
 main.app-main { padding: 0 0 40px; }
@@ -1861,6 +1877,13 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 /* The View menu, and the same options in Settings. */
 /* As wide as its widest row of choices (the sidebar's widths), so it never scrolls sideways; a tickbox's words wrap instead. */
 .menu.view-panel { width: max-content; min-width: 300px; padding: 14px; }
+/* Library look's window: in from the right as it fades in (out the same way, library.tsx). */
+.menu.floating.view-panel { animation: view-panel-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* By `translate`, not `transform`: the window's own transform centres it, which the slide replaced, so it came up from below. */
+@keyframes view-panel-in { from { opacity: 0; translate: 24px 0; } }
+@media (prefers-reduced-motion: reduce) { .menu.floating.view-panel { animation: none; } }
+/* Kept open and where it was as Grid, List or Single row is picked on it: not slid in again. */
+.menu.floating.view-panel.pinned { animation: none; }
 .menu.view-panel .toggle, .menu.view-panel .platform-hint { contain: inline-size; }
 .view-options { display: grid; gap: 12px; }
 /*
@@ -1894,13 +1917,13 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 .card-size input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .view-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
 .segmented { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--field); }
-.view-options .segmented button {
+:is(.view-options, .sheet-tools) .segmented button {
   flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 500; white-space: nowrap;
 }
-.view-options .segmented button:hover { color: var(--strong); }
-.view-options .segmented button > svg { flex: none; color: var(--muted); }
-.view-options .segmented button[aria-pressed="true"] > svg { color: var(--accent); }
-.view-options .segmented button[aria-pressed="true"] { background: var(--segment-on); color: var(--strong); box-shadow: 0 1px 3px var(--card-shadow), inset 0 0 0 1px var(--line-strong); }
+:is(.view-options, .sheet-tools) .segmented button:hover { color: var(--strong); }
+:is(.view-options, .sheet-tools) .segmented button > svg { flex: none; color: var(--muted); }
+:is(.view-options, .sheet-tools) .segmented button[aria-pressed="true"] > svg { color: var(--accent); }
+:is(.view-options, .sheet-tools) .segmented button[aria-pressed="true"] { background: var(--segment-on); color: var(--strong); box-shadow: 0 1px 3px var(--card-shadow), inset 0 0 0 1px var(--line-strong); }
 .view-options .toggle { color: var(--text-2); }
 .view-options .toggle:has(input:disabled) { opacity: 0.55; }
 .settings-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -2100,7 +2123,7 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
  * (docs/ui-performance.md).
  */
 .library-grid .entry-card:not(.library-tile):has([data-state="missing"]) .card-cover > :is(.artwork, .box-fallback, .card-art):first-child { filter: grayscale(0.7); opacity: 0.6; transition: filter 0.2s, opacity 0.2s; }
-:where(:root:not([data-navigating])) .library-grid .entry-card:not(.library-tile):has([data-state="missing"]):hover .card-cover > :is(.artwork, .box-fallback):first-child, .library-grid .entry-card:not(.library-tile):has([data-state="missing"])[data-focus] .card-cover > :is(.artwork, .box-fallback, .card-art):first-child { filter: none; opacity: 1; }
+:where(:root:not([data-navigating], [data-hover-off])) .library-grid .entry-card:not(.library-tile):has([data-state="missing"]):hover .card-cover > :is(.artwork, .box-fallback):first-child, .library-grid .entry-card:not(.library-tile):has([data-state="missing"])[data-focus] .card-cover > :is(.artwork, .box-fallback, .card-art):first-child { filter: none; opacity: 1; }
 
 /* Continue playing: the app played last, on its art, at the top of the library. */
 .continue { margin-bottom: 20px; overflow: hidden; border: 0; border-radius: 12px; }
@@ -2169,7 +2192,7 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
  * filter faded in on the picture, which redrew two cards with each step of a d-pad held down a long library.
  */
 .library-tile .card-cover::after { content: ""; position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
-:where(:root:not([data-navigating])) .library-tile:hover .card-cover::after, .library-tile[data-focus] .card-cover::after { opacity: var(--hover-shade, 0.58); }
+:where(:root:not([data-navigating], [data-hover-off])) .library-tile:hover .card-cover::after, .library-tile[data-focus] .card-cover::after { opacity: var(--hover-shade, 0.58); }
 .library-tile .card-body {
   position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 1px; padding: 9px 12px 10px;
   /* A band behind the names: enough to read them over busy box art and covers, with the art still showing through. A
@@ -2185,7 +2208,7 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 .layout-grid.image-icon .library-tile .card-art.icon img { width: 100%; height: 100%; min-height: 0; filter: none; }
 .layout-grid.image-icon:not(.no-names, .names-inside) .library-tile .card-body { position: static; flex: 1; align-content: start; }
 /* Dims with the icon on hover, as brightness(0.42) does to it. */
-:where(:root:not([data-navigating])) .layout-grid.image-icon:not(.no-names, .names-inside) .library-tile:hover .card-open, .layout-grid.image-icon:not(.no-names, .names-inside) .library-tile[data-focus] .card-open { background: color-mix(in srgb, var(--field) 42%, #000); }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid.image-icon:not(.no-names, .names-inside) .library-tile:hover .card-open, .layout-grid.image-icon:not(.no-names, .names-inside) .library-tile[data-focus] .card-open { background: color-mix(in srgb, var(--field) 42%, #000); }
 .layout-grid .library-tile .card-body > .tile-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 /* The details picked (view.ts): tags, AI label and platforms in small capitals over the name; a line each under it. */
 .layout-grid .library-tile .card-body > .tile-tags { display: flex; align-items: center; gap: 6px; min-width: 0; height: 16px; color: rgb(255 255 255 / 0.7); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -2227,7 +2250,7 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
   position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-content: start; gap: 8px; padding: 10px;
   pointer-events: none; visibility: hidden;
 }
-:where(:root:not([data-navigating])) .library-tile:hover .tile-overlay, .library-tile[data-focus] .tile-overlay, .library-tile[data-busy] .tile-overlay { visibility: visible; }
+:where(:root:not([data-navigating], [data-hover-off])) .library-tile:hover .tile-overlay, .library-tile[data-focus] .tile-overlay, .library-tile[data-busy] .tile-overlay { visibility: visible; }
 /* A download or what went wrong shows without hover; the rest still waits for it. */
 .library-tile[data-busy]:not(:hover, [data-focus]) .tile-overlay > :not(.tile-main), :where(:root[data-navigating]) .library-tile[data-busy]:not([data-focus]) .tile-overlay > :is(.tile-icon, .tile-icons, .tile-facts) { visibility: hidden; }
 .tile-overlay > * { pointer-events: auto; }
@@ -2269,8 +2292,8 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
 .size-small .tile-icon, .size-small .tile-icons .menu-button { width: 26px; height: 26px; }
 .size-small .tile-play { width: 44px; height: 44px; }
 /* The names make room for Play beside them. */
-:where(:root:not([data-navigating])) .library-tile[data-round]:hover .card-body, .library-tile[data-round][data-focus] .card-body { padding-right: 76px; }
-:where(:root:not([data-navigating])) .size-small .library-tile[data-round]:hover .card-body, .size-small .library-tile[data-round][data-focus] .card-body { padding-right: 62px; }
+:where(:root:not([data-navigating], [data-hover-off])) .library-tile[data-round]:hover .card-body, .library-tile[data-round][data-focus] .card-body { padding-right: 76px; }
+:where(:root:not([data-navigating], [data-hover-off])) .size-small .library-tile[data-round]:hover .card-body, .size-small .library-tile[data-round][data-focus] .card-body { padding-right: 62px; }
 /*
  * Icon cards with their names under the icon: what hover shows (Play as a bar at its foot, as on box art and cover
  * cards) on the icon alone, which is square, as tall as the card is wide; so the names keep their width, and a cut
@@ -2303,7 +2326,7 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
 }
 /* What's installed and verified stops above both. */
 .layout-grid .library-tile[data-copy="update"] .tile-overlay { padding-bottom: 106px; }
-:where(:root:not([data-navigating])) .layout-grid .library-tile[data-round]:hover .card-body, .layout-grid .library-tile[data-round][data-focus] .card-body { padding-right: 12px; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid .library-tile[data-round]:hover .card-body, .layout-grid .library-tile[data-round][data-focus] .card-body { padding-right: 12px; }
 /* A withdrawn release: hover or focus says why, with the way off it and Play anyway in place of Play. */
 .tile-mark[data-copy="withdrawn"] { color: #ff8a80; }
 /* Withdrawn: the badge has the top left, so why goes under the buttons, and the way off it fills the foot in place of the names. */
@@ -2314,7 +2337,7 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
 .tile-withdrawn strong { color: #ff9f97; font-weight: 700; }
 .layout-grid.image-icon .tile-facts .tile-withdrawn { -webkit-line-clamp: 2; }
 /* The names make way for the buttons. */
-:where(:root:not([data-navigating])) .library-tile[data-withdrawn]:hover .card-body, .library-tile[data-withdrawn][data-focus] .card-body { visibility: hidden; }
+:where(:root:not([data-navigating], [data-hover-off])) .library-tile[data-withdrawn]:hover .card-body, .library-tile[data-withdrawn][data-focus] .card-body { visibility: hidden; }
 .tile-withdrawn-actions { display: grid; justify-items: center; gap: 2px; }
 .tile-fix {
   display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; padding: 8px 10px; border-radius: 8px;
@@ -2373,9 +2396,9 @@ body:has(.overlay) .shell > main { overflow: hidden; scrollbar-gutter: stable; }
  * the names. The names keep a set height, two lines, so the art ends at the same place on every card.
  */
 .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile { --tile-names: calc(36px + 18px * var(--tile-lines, 1)); overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:is(:focus-within, [data-focus]) { border-color: transparent; box-shadow: none; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:is(:focus-within, [data-focus]) { border-color: transparent; box-shadow: none; }
 .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile .card-cover { border: 1px solid var(--ql-card-line); border-radius: var(--radius-8); box-shadow: 0 10px 24px var(--ql-card-shadow); }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover .card-cover, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-focus] .card-cover { border-color: var(--ql-accent); box-shadow: 0 18px 36px var(--ql-card-shadow), 0 0 0 1px var(--ql-accent); }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover .card-cover, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-focus] .card-cover { border-color: var(--ql-accent); box-shadow: 0 18px 36px var(--ql-card-shadow), 0 0 0 1px var(--ql-accent); }
 .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile .card-body { position: static; height: var(--tile-names); padding: 10px 2px 0; align-content: start; background: none; border: 0; }
 .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile .card-title { color: var(--strong); font-size: var(--size-14); font-weight: 600; text-shadow: none; }
 .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile .card-body > .card-subtitle { color: var(--muted); font-size: var(--size-12); text-shadow: none; }
@@ -2405,8 +2428,8 @@ body:has(.overlay) .shell > main { overflow: hidden; scrollbar-gutter: stable; }
 .layout-grid.wrap-names .library-tile .tile-name { align-items: flex-start; }
 .layout-grid.size-small:not(.no-names, .image-icon, .names-inside) .library-tile .card-title { font-size: var(--size-13); }
 .layout-grid.size-large:not(.no-names, .image-icon, .names-inside) .library-tile .card-title { font-size: 16px; }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-round]:hover .card-body, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-round][data-focus] .card-body { padding-right: 2px; }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-withdrawn]:hover .card-body, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-withdrawn][data-focus] .card-body { visibility: visible; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-round]:hover .card-body, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-round][data-focus] .card-body { padding-right: 2px; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-withdrawn]:hover .card-body, .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile[data-withdrawn][data-focus] .card-body { visibility: visible; }
 /* A game's card: how many ports it has, in the art's corner, over the shade hover puts on the art. */
 .tile-count {
   position: absolute; top: 8px; right: 8px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 7px; border-radius: 999px;
@@ -2800,10 +2823,27 @@ main > div:not([hidden]) > .kept-screen > .kept-box > .library-split > .library-
   color: var(--muted); font-size: 13px; pointer-events: none;
 }
 .pad-hints > span { display: inline-flex; align-items: center; gap: 8px; }
+/* Top and Scroll at the left, fainter; the face buttons' at the far right (pad-hints.tsx). */
+.pad-hints > span[data-minor] { opacity: .55; }
+.pad-hints-gap { flex: 1; }
+.pad-glyph.pad-glyph-drawn { gap: 2px; display: inline-flex; min-width: 0; height: auto; padding: 0; border: 0; color: var(--strong); }
+.pad-glyph-drawn .pad-shape { width: 24px; height: 24px; }
+.tab-prompt[data-generic] { display: inline-flex; padding: 2px 6px; }
 .pad-glyph {
   display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border: 1.5px solid var(--line-strong); border-radius: 999px;
   color: var(--strong); font-size: 12px; font-weight: 700; line-height: 1;
 }
+/* Generic prompts: the face button by its place, the one meant lit among four circles. */
+[data-pad-glyph][data-pad-face]::after {
+  content: ""; width: 20px; min-width: 20px; padding: 0; border: 0; border-radius: 0;
+  --ring: transparent 2.1px, currentColor 2.4px, currentColor 3.2px, transparent 3.5px; --lit: var(--accent) 3.9px, transparent 4.3px;
+}
+/* On a blue button: the meant one white, filled. */
+.primary[data-pad-glyph][data-pad-face]::after, .tile-play[data-pad-glyph][data-pad-face]::after { --lit: currentColor 3.9px, transparent 4.3px; }
+[data-pad-face="south"]::after { background: radial-gradient(circle at 50% 82%, var(--lit)), radial-gradient(circle at 50% 18%, var(--ring)), radial-gradient(circle at 18% 50%, var(--ring)), radial-gradient(circle at 82% 50%, var(--ring)); }
+[data-pad-face="east"]::after { background: radial-gradient(circle at 82% 50%, var(--lit)), radial-gradient(circle at 50% 18%, var(--ring)), radial-gradient(circle at 18% 50%, var(--ring)), radial-gradient(circle at 50% 82%, var(--ring)); }
+[data-pad-face="west"]::after { background: radial-gradient(circle at 18% 50%, var(--lit)), radial-gradient(circle at 50% 18%, var(--ring)), radial-gradient(circle at 82% 50%, var(--ring)), radial-gradient(circle at 50% 82%, var(--ring)); }
+[data-pad-face="north"]::after { background: radial-gradient(circle at 50% 18%, var(--lit)), radial-gradient(circle at 18% 50%, var(--ring)), radial-gradient(circle at 82% 50%, var(--ring)), radial-gradient(circle at 50% 82%, var(--ring)); }
 /* The focused card's or the page's Get (or Play), with the controller button that presses it from there (pad-hints.tsx), as the hints draw it. */
 [data-pad-glyph]::after {
   content: attr(data-pad-glyph); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
@@ -2998,8 +3038,8 @@ main:has(> div:not([hidden]) > .kept-screen > .kept-box > .library-split) > div 
 .tv-mode .entry-card.box :is(.card-action, .cover-strip, .cover-platforms) { transition: none; }
 :where(:root:not([data-navigating])) .tv-mode .entry-card.box:hover .card-action, .tv-mode .entry-card.box:focus-within .card-action { transform: none; }
 .tv-mode .layout-grid .library-tile, .tv-mode .layout-grid .library-tile .card-cover { transition: none; }
-:where(:root:not([data-navigating])) .tv-mode .layout-grid .library-tile:hover, .tv-mode .layout-grid .library-tile:is(:focus-within, [data-focus]) { transform: none; }
-:where(:root:not([data-navigating])) .tv-mode .layout-grid .library-tile:hover .card-cover, .tv-mode .layout-grid .library-tile[data-focus] .card-cover { border-color: var(--ql-card-line); box-shadow: 0 10px 24px var(--ql-card-shadow); }
+:where(:root:not([data-navigating], [data-hover-off])) .tv-mode .layout-grid .library-tile:hover, .tv-mode .layout-grid .library-tile:is(:focus-within, [data-focus]) { transform: none; }
+:where(:root:not([data-navigating], [data-hover-off])) .tv-mode .layout-grid .library-tile:hover .card-cover, .tv-mode .layout-grid .library-tile[data-focus] .card-cover { border-color: var(--ql-card-line); box-shadow: 0 10px 24px var(--ql-card-shadow); }
 .tv-mode .library-tile:not([data-withdrawn]) .card-cover::after { display: none; }
 /*
  * The bar is part of the page, not a banner over it, lined up with what's under
@@ -3375,13 +3415,13 @@ main:has(.tick-bar) { scroll-padding-bottom: 96px; }
  * Settings' tickboxes as simple switches: a pill, its knob on the left and grey when off, on the right on the accent
  * when on, sliding between.
  */
-.settings-pane .toggle > input[type="checkbox"] {
+.settings-pane .toggle > input[type="checkbox"], .settings-pane .sound-group-head > input[type="checkbox"] {
   appearance: none; -webkit-appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 999px; cursor: pointer;
   background: radial-gradient(circle, #fff 6px, transparent 6.5px) no-repeat left center / 20px 20px, var(--line-strong);
   transition: background-position 0.15s ease, background-color 0.15s ease;
 }
-.settings-pane .toggle > input[type="checkbox"]:checked { background-position: right center; background-color: color-mix(in srgb, var(--accent) 85%, #000); }
-.settings-pane .toggle > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-pane .toggle > input[type="checkbox"]:checked, .settings-pane .sound-group-head > input[type="checkbox"]:checked { background-position: right center; background-color: color-mix(in srgb, var(--accent) 85%, #000); }
+.settings-pane .toggle > input[type="checkbox"]:focus-visible, .settings-pane .sound-group-head > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings-pane .toggle > input[type="checkbox"]:disabled { opacity: 0.45; cursor: not-allowed; }
 /* A switch that can't be changed now: its setting's name, and the description under it, dimmed with it. */
 .settings-pane .toggle:has(> input[type="checkbox"]:disabled) { color: color-mix(in srgb, var(--text-3) 50%, transparent); }
@@ -3714,7 +3754,7 @@ button.group-by-button.on, button.group-by-button.on > svg { color: var(--link);
 /* Its icon right under the part's heading icon (20px wide; this one 16px, so 2px in to sit centred under it). */
 .settings-pane .settings-section > .settings-group-title { margin-left: -10px; }
 /* Its icon, name and line all softer, so the settings under it lead. */
-.settings-pane .settings-section > .settings-group-title { opacity: 0.55; }
+.settings-pane .settings-section > .settings-group-title > :not(.layout-pick), .settings-pane .settings-section > .settings-group-title::after { opacity: 0.55; }
 
 /*
  * Light theme: Settings' option names darker (nearer the page's text), so they read clearly on the light page; off and
@@ -3981,8 +4021,12 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-section { display: contents; }
 .view-options.sectioned > :not(.view-section) { grid-column: 1 / -1; order: 2; }
 /* Its title, with its icon, at the top; a sheet has a title bar of its own. */
-.view-options.sectioned > .view-options-title { display: flex; align-items: center; gap: 8px; order: -1; margin: 0 2px 4px; color: var(--strong); font-size: 15px; font-weight: 700; }
-.view-options.sectioned > .view-options-title > svg { flex: none; color: var(--accent); }
+/* The window's title bar: its icon in a soft accent square and its name, light and modern, on the left; Grid, List and
+   Single row on the right. */
+.view-options.sectioned > .view-options-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; order: -1; min-height: 34px; margin: 0 2px 6px; }
+.view-options.sectioned > .view-options-title > .view-options-name { display: flex; align-items: center; gap: 10px; color: var(--strong); font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1; }
+.view-options.sectioned > .view-options-title .view-options-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.view-options.sectioned > .view-options-title > .layout-group { flex: none; margin: 0; }
 .sheet .view-options.sectioned > .view-options-title { visibility: hidden; height: 0; margin: 0; overflow: hidden; }
 /* Its sections' buttons: small, the icon beside the name, on a light grey. */
 .view-options.sectioned > .view-section > .view-section-head { flex-direction: row; justify-content: center; align-items: center; gap: 6px; min-height: 0; padding: 6px 8px; border-radius: 7px; background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--text-3); font-size: 12px; font-weight: 400; letter-spacing: 0; text-align: center; transition: background-color 0.15s ease, color 0.15s ease; }
@@ -3995,7 +4039,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* The open tab's options in one grey box filling the rest of the window (its last row, library-view.tsx), fading in as it opens. */
 .view-options.sectioned > .view-section > .view-section-body { position: relative; isolation: isolate; grid-column: 1 / -1; order: 1; align-content: start; margin-top: 8px; padding: 22px 10px 10px; border-top: 3px solid color-mix(in srgb, var(--strong) 18%, transparent); }
 .view-options.sectioned > .view-section > .view-section-body::before { content: ""; position: absolute; inset: 12px 0 0; z-index: -1; border-radius: 10px; background: color-mix(in srgb, var(--strong) 5%, transparent); }
-@media (prefers-reduced-motion: no-preference) { .view-options.sectioned > .view-section > .view-section-body > * { animation: view-body-in 0.18s ease-out both; } }
+@media (prefers-reduced-motion: no-preference) { .view-options.sectioned > .view-section > .view-section-body:not([data-hidden]) { animation: view-body-in 0.18s ease both; } }
+/* That fade alone as a section's options show: nothing inside them moves or fades in by itself. */
+.view-options.sectioned > .view-section > .view-section-body *, .view-options.sectioned > .view-section > .view-section-body *::before, .view-options.sectioned > .view-section > .view-section-body *::after { animation: none !important; }
 @keyframes view-body-in { from { opacity: 0; } }
 .view-options.sectioned > .view-section > .view-section-body[data-hidden] { display: none; }
 /* Its rows inside its width, not out past it as they are elsewhere (which brought a sideways scroll bar), and a little more padded. */
@@ -4071,22 +4117,13 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 :is(.menu.view-panel, .settings-pane) .view-options .view-section-body :is(.toggle, .view-choice):hover { background: none; }
 
 /* Hover: no blue border round a library card (the picture's, with names under it); the focus keeps its. */
-:where(:root:not([data-navigating])) .library-grid .library-tile:hover:not(:focus-within, [data-focus]) { border-color: var(--ql-card-line); }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover:not(:focus-within, [data-focus]) { border-color: transparent; }
-:where(:root:not([data-navigating])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover:not([data-focus]) .card-cover { border-color: var(--ql-card-line); box-shadow: 0 18px 36px var(--ql-card-shadow); }
+:where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover:not(:focus-within, [data-focus]) { border-color: var(--ql-card-line); }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover:not(:focus-within, [data-focus]) { border-color: transparent; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid:not(.no-names, .image-icon, .names-inside) .library-tile:hover:not([data-focus]) .card-cover { border-color: var(--ql-card-line); box-shadow: 0 18px 36px var(--ql-card-shadow); }
 
 /* Library cards: no hover animation (no lift, nothing easing); what hover shows comes at once. */
 .library-grid .library-tile, .library-grid .library-tile *, .library-grid .library-tile *::after { transition: none !important; }
-:where(:root:not([data-navigating])) .library-grid .library-tile:hover, .library-grid .library-tile:is(:focus-within, [data-focus]) { transform: none; }
-
-/* Hover: the icons at a card's top fall into place, and its Play or Install slides up into place. Not with a d-pad's focus, nor less motion. */
-@keyframes tile-fall { from { opacity: 0; transform: translateY(-10px); } }
-@keyframes tile-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-:where(:root:not([data-navigating])) .library-grid .library-tile:hover:not([data-focus]) .tile-overlay > :is(.tile-icon, .tile-icons, .tile-facts) { animation: tile-fall 0.22s ease-out both; }
-/* Named on the overlay and run by the button: a rule here that ended on the button would have every card's restyled
-   as the player goes between the mouse and the keys (docs/ui-performance.md). */
-:where(:root:not([data-navigating])) .library-grid .library-tile:hover:not([data-focus], [data-busy]) .tile-overlay { --tile-rise: tile-rise; }
-.library-grid .library-tile .tile-overlay > .tile-main { animation: 0.2s ease both; animation-name: var(--tile-rise, none); }
+:where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover, .library-grid .library-tile:is(:focus-within, [data-focus]) { transform: none; }
 @media (prefers-reduced-motion: reduce) { .library-grid .library-tile .tile-overlay > * { animation: none !important; } }
 /* And the shade that darkens its picture fades in. */
 /*
@@ -4095,7 +4132,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
  * which step at once.
  */
 /* !important: past the rule above that the library's cards ease nothing, for these two alone. */
-:where(:root:not([data-navigating])) .library-grid .library-tile:is(:hover:not([data-focus]), :not(:hover, [data-focus])) .card-cover::after { transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+:where(:root:not([data-navigating])) .library-grid .library-tile .card-cover::after { transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important; }
 @media (prefers-reduced-motion: reduce) { .library-grid .library-tile .card-cover::after { animation: none !important; transition: none !important; } }
 
 /* A combined card's ways to play: Choose… until one is chosen; then its Play with an arrow beside it, to choose again. */
@@ -4115,7 +4152,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Names: Inside, over a dark gradient rising from the card's foot rather than a band. */
 .layout-grid.names-inside .library-tile .card-body { padding-top: 28px; background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0.85)); border-top: 0; }
 /* Hovered (or focused), the name and its gradient go, leaving the picture to what hover shows. */
-:where(:root:not([data-navigating])) .layout-grid.names-inside .library-tile:hover .card-body, .layout-grid.names-inside .library-tile[data-focus] .card-body { visibility: hidden; }
+:where(:root:not([data-navigating], [data-hover-off])) .layout-grid.names-inside .library-tile:hover .card-body, .layout-grid.names-inside .library-tile[data-focus] .card-body { visibility: hidden; }
 
 /*
  * Clicked (its ⋯ menu, a button on it): no blue border, which is for a controller's or the keys' focus alone.
@@ -4144,7 +4181,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .layout-grid.size-small .tile-split > .tile-port-arrow { width: 100%; height: 26px; border-radius: 8px; }
 
 /* Hovered, a game card's port count leaves its corner (the stack button says it). The stack button: its icon and how many. */
-:where(:root:not([data-navigating])) .library-tile:hover .tile-count, .library-tile[data-focus] .tile-count { visibility: hidden; }
+:where(:root:not([data-navigating], [data-hover-off])) .library-tile:hover .tile-count, .library-tile[data-focus] .tile-count { visibility: hidden; }
 .tile-split > .tile-port-arrow { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
 
 /* The buttons on every card (the library's and Discover's) ease to their hover colours, rather than changing at once. */
@@ -4251,8 +4288,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .select-picker > button.with-icon[aria-selected="true"] > svg { color: var(--link); }
 /* Under the pointer, a card's name (and what shows with it) fades out quickly. */
 @keyframes tile-name-out { to { opacity: 0; } }
-:where(:root:not([data-navigating])) .library-grid.names-inside .library-tile:hover:not([data-focus]) .card-body { animation: tile-name-out 0.05s ease-out forwards; }
-@media (prefers-reduced-motion: reduce) { :where(:root:not([data-navigating])) .library-grid .library-tile:hover:not([data-focus]) .card-body { animation-duration: 0s; } }
+:where(:root:not([data-navigating])) .library-grid.names-inside .library-tile:is(:where(:root:not([data-hover-off])) :hover, [data-focus]) .card-body { animation: tile-name-out 0.05s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { :where(:root:not([data-navigating])) .library-grid .library-tile .card-body { animation-duration: 0s; } }
 /*
  * Sticky search bar (View options): the search bar and its filters stay at the top of the library as it scrolls, on a
  * backing of the top bar's colour, a line and a soft shadow under it, so its see-through playlist tabs and Sort read
@@ -4464,6 +4501,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Transparent: see-through, whatever is behind it (the page's colour, the library's background) showing. */
 .shell > .topbar[data-color="match"] { background: transparent; border-top-color: transparent; border-bottom-color: transparent; }
 .shell > .topbar[data-color="gradient"] { background: linear-gradient(var(--topbar), transparent); border-bottom-color: transparent; }
+/* Acrylic: frosted glass, its usual colour thinned and what's behind it blurred. */
+.shell > .topbar[data-color="acrylic"] { background: color-mix(in srgb, var(--topbar) 55%, transparent); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); border-top-color: transparent; }
 .shell > .topbar[data-color="match"][data-overflows] .window-controls { background: var(--bg); }
 /* The open part's button as the picked section is in the first column: a blue line at its left edge, growing from its middle, and its icon blue. */
 .settings-pane .settings-side-list > button.settings-side-item { position: relative; }
@@ -4474,10 +4513,10 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .settings-pane[data-side-mode][data-side-closing] .settings-side-list > button.settings-side-item[data-open]::after { transform: translateY(-50%) scaleY(0); opacity: 0; }
 .settings-pane[data-side-mode][data-side-closing] .settings-side-list > button.settings-side-item[data-open] > svg { color: inherit; }
 /* A switch that's off: its setting's name a little fainter still (its own colour back under the pointer). */
-:root:not([data-theme="light"]) .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) { color: color-mix(in srgb, var(--text-2) 44%, transparent); }
-:root[data-theme="light"] .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) { color: color-mix(in srgb, var(--text-2) 47%, transparent); }
-:root:not([data-theme="light"]) :is(.settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) .option-description, .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) + p.muted) { color: color-mix(in srgb, var(--muted) 52%, transparent); }
-:root[data-theme="light"] :is(.settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) .option-description, .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) + p.muted) { color: color-mix(in srgb, var(--muted) 65%, transparent); }
+:root:not([data-theme="light"]) .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) { color: color-mix(in srgb, var(--text-2) 66%, transparent); }
+:root[data-theme="light"] .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) { color: color-mix(in srgb, var(--text-2) 70%, transparent); }
+:root:not([data-theme="light"]) :is(.settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) .option-description, .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) + p.muted) { color: color-mix(in srgb, var(--muted) 76%, transparent); }
+:root[data-theme="light"] :is(.settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) .option-description, .settings-page .settings-pane .toggle:has(> input[type="checkbox"]:not(:checked, :disabled)):not(:hover, :has(+ p.muted:hover)) + p.muted) { color: color-mix(in srgb, var(--muted) 85%, transparent); }
 /* The parts' list stays put as the page scrolls, as the sections' list does (top 20px): only the open part's settings scroll. */
 .settings-pane .settings-side-list { position: sticky; top: 20px; align-self: start; }
 /* The chevron only on the open part's button, at its right, in its middle, sliding in as it opens. */
@@ -4500,8 +4539,22 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* View options, pinned at the window's right edge, centred: a title bar with an X, staying put as it scrolls. */
 .menu.floating.sheet { padding-top: 0; }
 .menu.floating.sheet > .sheet-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -14px 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.sheet-title { display: inline-flex; align-items: center; gap: 8px; color: var(--strong); font-size: 14px; font-weight: 650; }
-.sheet-title > svg { flex: none; color: var(--accent); }
+/* Its title: the icon in a soft accent square, the name light and modern beside it. */
+.sheet-title { display: inline-flex; align-items: center; gap: 10px; color: var(--strong); font-family: "Segoe UI Variable Display", "Segoe UI Variable Text", "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; line-height: 1; }
+.sheet-title > .sheet-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.menu.floating.sheet > .sheet-bar > .sheet-tools { display: flex; align-items: center; margin-left: auto; }
+.menu.floating.sheet > .sheet-bar > .sheet-tools:empty { display: none; }
+/* Library look's title: light grey and smaller, its icon plain, in a neutral colour. */
+.menu.view-panel > .sheet-bar > .sheet-title { gap: 8px; color: var(--text-2); font-size: 14px; }
+.menu.view-panel > .sheet-bar > .sheet-title > .sheet-icon { width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); }
+.menu.floating.sheet > .sheet-bar > .sheet-tools > .layout-group { margin: 0; padding: 0; }
+/* Library look's Grid, List and Single row on its title bar: the same toggle as those in the window. */
+.menu.floating.sheet > .sheet-bar > .sheet-tools .segmented { background: color-mix(in srgb, var(--strong) 10%, transparent); }
+/* The toggles' buttons not picked: a soft light coming in under the pointer. */
+:is(.view-options, .sheet-tools) .segmented button { transition: background-color 0.18s ease, color 0.18s ease; }
+:is(.view-options, .sheet-tools) .segmented button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+:is(.view-options, .sheet-tools) .segmented button:not([aria-pressed="true"]) > svg { transition: color 0.18s ease; }
+:is(.view-options, .sheet-tools) .segmented button:not([aria-pressed="true"]):hover > svg { color: var(--text-2); }
 .menu.floating.sheet > .sheet-bar > button.sheet-close { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); }
 .menu.floating.sheet > .sheet-bar > button.sheet-close:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--strong); }
 /* A group's number of titles, in a circle after its name. */
@@ -4530,9 +4583,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .console-section[data-closing] > .library-grid { opacity: 0; transition: opacity 0.18s ease-out; }
 /* Card options: on hover, no shade over the picture (Darken on hover off), or the picture blurred under it (Blur on hover). */
 /* The picture itself blurred (and a little larger, so its edges stay filled), easing in. */
-:where(:root:not([data-navigating])) .library-grid.hover-blur .library-tile:hover .card-cover > :is(.artwork, .card-art), .library-grid.hover-blur .library-tile[data-focus] .card-cover > :is(.artwork, .card-art) { filter: blur(var(--hover-blur, 10px)); transform: scale(1.08); }
+:where(:root:not([data-navigating], [data-hover-off])) .library-grid.hover-blur .library-tile:hover .card-cover > :is(.artwork, .card-art), .library-grid.hover-blur .library-tile[data-focus] .card-cover > :is(.artwork, .card-art) { filter: blur(var(--hover-blur, 10px)); transform: scale(1.08); }
 /* Eased in under the pointer and back out, sharp and its size again, as it leaves: a transition both ways, as the shade. */
-:where(:root:not([data-navigating])) .library-grid.hover-blur .library-tile:is(:hover:not([data-focus]), :not(:hover, [data-focus])) .card-cover > :is(.artwork, .card-art) { transition: filter 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+:where(:root:not([data-navigating])) .library-grid.hover-blur .library-tile .card-cover > :is(.artwork, .card-art) { transition: filter 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1) !important; }
 /* A library card's main button (Play, Install) and its version chevron: dark and frosted like the small buttons above them, white words. */
 .library-grid:not(.blue-buttons) .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary) { color: #fff; background: rgb(0 0 0 / 0.38); backdrop-filter: blur(5px); }
 .library-grid:not(.blue-buttons) .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary):is(:hover, :focus-visible) { color: #fff; background: rgb(0 0 0 / 0.65); }
@@ -4825,6 +4878,37 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-row-title > .settings-group-title { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0; color: var(--text-2); font-size: 13px; font-weight: 600; opacity: 0.55; }
 .view-options.sectioned > .view-row-title > .settings-group-title > svg { flex: none; color: var(--muted); }
 .view-options.sectioned > .view-row-title > .settings-group-title::after { content: ""; flex: 1; border-top: 2px solid var(--line-strong); border-radius: 1px; }
+/* A side menu down the left as Settings' has (.settings-nav), under the General and Cards titles; the section picked's
+   options beside it. --nav-rows (library-view.tsx): the menu's titles and buttons, one row each. */
+.view-options.sectioned { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto repeat(var(--nav-rows, 12), auto) 1fr; column-gap: 16px; row-gap: 2px; width: min(760px, calc(100vw - 60px)); }
+.view-options.sectioned > .view-row-title { grid-column: 1; }
+.view-options.sectioned > .view-row-title[data-row="cards"] { margin-top: 10px; }
+.view-options.sectioned > .view-section > .view-section-head { grid-column: 1; justify-content: flex-start; gap: 12px; padding: 10px 14px; border-radius: 8px; background: none; color: var(--text-2); font-size: 14px; font-weight: 500; text-align: left; }
+.view-options.sectioned > .view-section > .view-section-head > svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--muted); }
+.view-options.sectioned > .view-section > .view-section-head:is(:hover, :focus-visible) { background: var(--panel); color: var(--strong); }
+.view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] { background: var(--accent-soft); color: var(--strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] > svg { color: var(--accent); }
+.view-options.sectioned > .view-section > .view-section-body { grid-column: 2; grid-row: 2 / -1; margin-top: 0; padding: 10px; border-top: 0; }
+.view-options.sectioned > .view-section > .view-section-body::before { inset: 0; }
+.view-options.sectioned > .view-section > .view-section-head { text-transform: none; letter-spacing: 0; }
+/* As Settings' side list (side by side): the picked one on the field's grey, its icon blue, a small blue line at its left
+   edge growing from its middle; the others a little darker, lit under the pointer, which picks them (library-view.tsx). */
+.view-options.sectioned { row-gap: 4px; }
+.view-options.sectioned > .view-section > .view-section-head { position: relative; gap: 14px; padding: 13px 16px; border-radius: 10px; color: var(--text-3); font-size: 15px; box-shadow: none; transition: background-color 0.18s ease, color 0.18s ease; }
+.view-options.sectioned > .view-section > .view-section-head > svg { width: 20px; height: 20px; color: color-mix(in srgb, var(--muted) 80%, transparent); transition: color 0.18s ease; }
+.view-options.sectioned > .view-section > .view-section-head:is(:hover, :focus-visible) { background: var(--field); color: var(--strong); }
+.view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] { background: var(--field); color: var(--strong); box-shadow: none; }
+.view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] > svg { color: var(--accent); }
+.view-options.sectioned > .view-section > .view-section-head::after { content: ""; position: absolute; left: 5px; top: 50%; width: 3px; height: 22px; border-radius: 3px; background: var(--accent); transform: translateY(-50%) scaleY(0); opacity: 0; transition: transform 0.18s ease, opacity 0.18s ease; }
+.view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"]::after { transform: translateY(-50%) scaleY(1); opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .view-options.sectioned > .view-section > .view-section-head, .view-options.sectioned > .view-section > .view-section-head::after { transition: none; } }
+.sheet .view-options.sectioned > .view-options-title { min-height: 0; }
+/* The General and Cards rows: the title, its line, and the link button at the line's end, on one row. */
+.view-options.sectioned > .view-row-title { display: flex; align-items: center; gap: 6px; }
+.view-options.sectioned > .view-row-title > .settings-group-title { flex: 1; min-width: 0; }
+.view-options.sectioned > .view-row-title > .look-link { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-top: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0.7; transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease; }
+.view-options.sectioned > .view-row-title > .look-link:is(:hover, :focus-visible) { background: var(--field); color: var(--strong); opacity: 1; }
+.view-options.sectioned > .view-row-title > .look-link.on { color: var(--accent); opacity: 1; }
 /* Sticky search bar with the top bar Transparent: no shade behind the bar; the cards and group titles scrolling under it fade out as they go, the background showing (library.tsx sets --under-bar, the bar's bottom). */
 /* And always: the cards and group titles fade out at the window's bottom edge, to nothing at the edge itself over its last
    48px: a mask on each whose fading edge stays on the window's as it scrolls (--fade-cut, moved by its place in the window). */
@@ -4896,9 +4980,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-color-dot.no-color { background: rgb(255 255 255 / 0.25); box-shadow: none; }
 :root[data-theme="light"] .group-color-dot.no-color { background: rgb(0 0 0 / 0.22); }
 /* Library look's dropdowns (Font). */
-.view-choice > .view-select { flex: 0 1 180px; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--fg); font-size: 13px; outline: 0; cursor: pointer; }
-.view-choice > .view-select:hover { border-color: var(--muted); }
-.view-choice > .view-select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.view-choice > .view-select, .view-choice > .view-select-wrap > .view-select { flex: 0 1 180px; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--fg); font-size: 13px; outline: 0; cursor: pointer; }
+.view-choice > .view-select:hover, .view-choice > .view-select-wrap > .view-select:hover { border-color: var(--muted); }
+.view-choice > .view-select:focus-visible, .view-choice > .view-select-wrap > .view-select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* A Library look option with its name and its choices on one row, the choices only as wide as they need (On click, Button colour). */
 .view-choice.inline-choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .view-choice.inline-choice > .view-label { flex: none; }
@@ -4918,6 +5002,13 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 }
 .library-panelled .group-row > .library-grid.layout-grid { padding-left: 0; scroll-padding-left: 0; }
 .console-section.boxed .group-row > .library-grid.layout-grid { padding-inline: 0; scroll-padding-inline: 0; }
+/* The left end's fade comes and goes smoothly (back at the first cards, it fades away rather than snapping off). */
+@property --cut-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* The right end's too, quicker: its last card coming into sight loses its fade fast. */
+@property --cut-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.group-row > .library-grid.layout-grid { transition: --cut-l 0.15s ease-out, --fade-l 0.15s ease-out, --cut-r 0.15s ease-out, --fade-r 0.15s ease-out; }
 .group-row[data-more-left] > .library-grid { --cut-l: 56px; --fade-l: 240px; }
 .group-row[data-more-right] > .library-grid { --cut-r: 56px; --fade-r: 240px; }
 .group-row > .library-grid > .entry-card { scroll-snap-align: start; }
@@ -4976,6 +5067,10 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* A Library look dropdown with its icons for the list beside it (Background's Colour). */
 .view-choice > .view-select-wrap { flex: 0 1 180px; min-width: 0; display: flex; }
 .view-choice > .view-select-wrap > .view-select { flex: 1; }
+/* A dropdown with its option's circle inside it, before its words. */
+.view-choice > .view-select-wrap.with-dot { position: relative; }
+.view-choice > .view-select-wrap.with-dot > .view-select-dot { position: absolute; left: 11px; top: 50%; translate: 0 -50%; pointer-events: none; }
+.view-choice > .view-select-wrap.with-dot > .view-select { padding-left: 32px; }
 /* A tooltip with an icon before its words (tooltips.ts's data-tip-icon). */
 .fluent-tooltip .tip-main { display: flex; align-items: center; gap: 6px; }
 .fluent-tooltip .tip-main > svg { flex: none; }
@@ -4993,17 +5088,17 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
    nor a bigger picture loaded) to the right from its picture's foot (above its name, where that's under the picture:
    --tile-names). The row keeps room for it at its end (::after), so it's always as wide: going to the next card, the old
    one shrinks as the new one grows, and only the cards between them move; none beyond. */
-.group-row.bottom-row > .library-grid { --extra: calc(var(--row-card) * (var(--grow, 1.6) - 1)); }
+.group-row.bottom-row > .library-grid { --extra: calc(var(--row-card) * (var(--grow, 1.8) - 1)); }
 .group-row.bottom-row > .library-grid::after { content: ""; flex: 0 0 var(--extra); }
-.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split) { transform-origin: 0 calc(100% - var(--tile-names, 0px)); transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.26s ease !important; }
+.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split) { transform-origin: 0 calc(100% - var(--tile-names, 0px)); transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.18s ease !important; }
 /* Single row: the picked card's picture with a slight drop shadow. */
 .group-row.bottom-row > .library-grid > .library-tile[data-grown] .card-cover { box-shadow: 0 6px 16px rgb(0 0 0 / 0.28); }
 /* Single row: the cards not picked, half see-through. */
 .group-row.bottom-row > .library-grid > :is(.entry-card, .library-split):not([data-grown]) { opacity: 0.5; }
 /* Its name, under the picture, drawn back to its own size, just under the picture's foot where it was. */
-.group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile .card-body { transform-origin: 0 0; transition: transform 0.26s cubic-bezier(0.25, 1, 0.5, 1) !important; }
-.group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile[data-grown] .card-body { transform: scale(calc(1 / var(--grow, 1.6))); }
-.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split)[data-grown] { z-index: 1; transform: scale(var(--grow, 1.6)); }
+.group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile .card-body { transform-origin: 0 0; transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1) !important; }
+.group-row.bottom-row > .library-grid:not(.no-names, .image-icon, .names-inside) > .library-tile[data-grown] .card-body { transform: scale(calc(1 / var(--grow, 1.8))); }
+.group-row.bottom-row > .library-grid > :is(.entry-card, .library-split)[data-grown] { z-index: 1; transform: scale(var(--grow, 1.8)); }
 /* The cards after the grown one (marked by group-row.tsx, not a ~ rule: that restyled the whole row at each step). */
 .group-row.bottom-row > .library-grid > [data-after-grown] { transform: translateX(var(--extra)); }
 /* No fade at the window's foot on its cards (never cut there): its mask and scroll timeline were each card's to draw. */
@@ -5028,21 +5123,10 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-row.bottom-row .library-tile:not([data-busy], [data-withdrawn]):has(.tile-icons > .tile-icon:not(.tile-info)) .tile-main { right: 106px; }
 .group-row.bottom-row .size-small .library-tile:not([data-busy], [data-withdrawn]) .tile-main { right: 54px; }
 .group-row.bottom-row .size-small .library-tile:not([data-busy], [data-withdrawn]):has(.tile-icons > .tile-icon:not(.tile-info)) .tile-main { right: 98px; }
-/* No shadow from Play falling over the buttons beside it. */
-.group-row.bottom-row .layout-grid .library-tile :is(.tile-play, .tile-main .primary) { box-shadow: none; }
 /* Its word always beside its icon (Play, Install…), cut short with an ellipsis where the card's narrow. */
 /* Single row: the big card's wide button with room for its word (Play, Install), not cut short. */
 .group-row.bottom-row .library-grid > .library-tile .tile-main :is(.tile-play, .primary) { padding-inline: 6px; gap: 5px; }
 .group-row.bottom-row .library-tile .tile-main :is(.tile-play, .primary) .tile-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The big card's buttons, all of them: frosted glass (the picture blurred behind), more solid than a grid card's. Only the
-   big card's, the only ones showing. */
-.group-row.bottom-row .library-grid > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); }
-.group-row.bottom-row .library-grid:not(.blue-buttons, .light-buttons) > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { background: rgb(0 0 0 / 0.55); }
-.group-row.bottom-row .library-grid:not(.blue-buttons, .light-buttons) > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(0 0 0 / 0.72); }
-.group-row.bottom-row .library-grid.blue-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary) { background: color-mix(in srgb, var(--accent) 78%, transparent); }
-.group-row.bottom-row .library-grid.blue-buttons > .library-tile[data-grown] :is(.tile-icon, .tile-icons .menu-button) { background: rgb(0 0 0 / 0.55); }
-.group-row.bottom-row .library-grid.light-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { background: rgb(255 255 255 / min(0.85, calc(var(--light-alpha, 0.64) + 0.16))); }
-.group-row.bottom-row .library-grid.light-buttons > .library-tile[data-grown] :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / min(0.95, calc(var(--light-alpha, 0.64) + 0.3))); }
 
 /* Single row, with the mouse: the big card in a thick white border that glows. */
 /* Its border (group-row.tsx puts it on the big card): a thick white ring, soft white shapes drifting round in it, blurred,
@@ -5057,11 +5141,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .card-ring > i:nth-child(2) { bottom: -25%; right: -20%; animation-duration: 6.5s; animation-delay: -2s; }
 .card-ring > i:nth-child(3) { top: 30%; left: 40%; width: 50%; animation-duration: 4.2s; animation-delay: -3.5s; }
 @keyframes ring-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(45%, 60%) scale(1.25); } 100% { transform: translate(-20%, 90%) scale(0.9); } }
-.card-glow { box-shadow: 0 0 22px 6px rgb(255 255 255 / 0.85); animation: glow-breathe 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; will-change: transform, opacity; }
-@keyframes glow-breathe { from { opacity: 0.3; transform: scale(0.98); } to { opacity: 1; transform: scale(1.03); } }
+.card-glow { box-shadow: 0 0 7px 1px rgb(255 255 255 / 0.85), inset 0 0 0 2px rgb(255 255 255 / 0.85); animation: glow-breathe 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; will-change: opacity; }
+@keyframes glow-breathe { from { opacity: 0.2; } to { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .card-ring > i, .card-glow { animation: none; } }
-/* Single row: the big card's buttons faint till the pointer's on the card, then as they are. */
-.group-row.bottom-row .library-grid > .library-tile[data-grown]:not(:hover) :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { opacity: 0.35; }
 /* Single row: Install one big button, no arrow for its versions beside it. */
 .group-row.bottom-row .library-tile .tile-get-split > .tile-get-more { display: none; }
 .group-row.bottom-row .layout-grid .library-tile .tile-get-split > .tile-get { border-radius: 8px; }
@@ -5070,12 +5152,10 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .card-wash { position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; pointer-events: none; transition: opacity 0.35s ease 0.12s; }
 .library-tile[data-on-buttons] .card-wash { opacity: 0.16; }
 
-/* The Single row layout's cards: their three buttons fade in together, at once, in place of from above and below. */
-@keyframes tile-fade { from { opacity: 0; } }
 .group-row.bottom-row .library-grid > .library-tile .tile-overlay :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.3s ease, transform 0.16s; }
 /* Into or out of Single row: what the new layout brings stays hidden till the library fades back in (library-view.tsx). */
 
-:root[data-library-swap] .group-row, :root[data-library-swap] .library-grid, :root[data-library-swap] .console-section { opacity: 0; }
+:root[data-library-swap] :is(.group-row, .library-grid, .console-section, .library-sticky, .library-unstuck, .library-panelled, .library-unpanelled, .banner-slides, .continue, .library-sidebar) { opacity: 0; }
 /* The Single row layout's page in a short window: the banner shorter, however tall it's set (group-row.tsx). */
 .banner-slides.fit-banner, .continue.fit-banner { height: var(--fit-h); }
 .banner-slides.fit-banner .continue-inner, .continue.fit-banner .continue-inner { min-height: 0; height: 100%; }
@@ -5086,18 +5166,18 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-row.bottom-row { --nav-shown: 1; --nav-events: auto; }
 :root[data-navigating] .group-row.bottom-row { --nav-shown: 0; --nav-events: none; }
 .group-row.bottom-row .library-tile .tile-overlay > :is(.tile-main, .tile-icons, .tile-ports) { pointer-events: var(--nav-events, auto); }
-/* The Single row layout's cards: their buttons only on the grown card, fading in once it's done growing, and gone at once as it shrinks. */
-.group-row.bottom-row .library-grid > .library-tile .tile-overlay { opacity: 0; transition: opacity 0.12s ease !important; }
-.group-row.bottom-row .library-grid > .library-tile .tile-overlay { transition: opacity 0.12s ease, width 0s 0.12s, height 0s 0.12s, transform 0s 0.12s !important; }
-.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { opacity: var(--nav-shown, 1); visibility: visible; transition: opacity 0.2s ease 0.26s !important; }
+/* The Single row layout's cards: their buttons only on the grown card, fading in as it grows, gone at once as it shrinks. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { opacity: var(--nav-shown, 1); visibility: visible; }
 /* The grown card's buttons at their own size, not grown with it: its overlay made as big as the grown picture and drawn
    back down to the card's, from the picture's foot (the card grows from there, group-row.tsx). So Play is the wide one,
    Open folder and the menu the two small squares beside it, as on any card. */
-.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { top: auto; bottom: var(--tile-names, 0px); height: calc((100% - var(--tile-names, 0px)) * var(--grow, 1.6)); width: calc(100% * var(--grow, 1.6)); transform: scale(calc(1 / var(--grow, 1.6))); transform-origin: 0 100%; }
-.group-row.bottom-row .library-grid.no-names > .library-tile[data-grown] .tile-overlay, .group-row.bottom-row .library-grid.names-inside > .library-tile[data-grown] .tile-overlay { bottom: 0; height: calc(100% * var(--grow, 1.6)); }
+.group-row.bottom-row .library-grid > .library-tile[data-grown] .tile-overlay { top: auto; bottom: var(--tile-names, 0px); height: calc((100% - var(--tile-names, 0px)) * var(--grow, 1.8)); width: calc(100% * var(--grow, 1.8)); transform: scale(calc(1 / var(--grow, 1.8))); transform-origin: 0 100%; }
+.group-row.bottom-row .library-grid.no-names > .library-tile[data-grown] .tile-overlay, .group-row.bottom-row .library-grid.names-inside > .library-tile[data-grown] .tile-overlay { bottom: 0; height: calc(100% * var(--grow, 1.8)); }
 /* The top bar's Single row button while the library's on one row: blue, its icon filled. */
-.topbar .row-button[aria-pressed="true"] { color: var(--accent); }
-.topbar .row-button[aria-pressed="true"] svg rect { fill: currentColor; }
+.topbar :is(.row-button, .grid-button, .layout-button)[aria-pressed="true"] { color: var(--accent); }
+.topbar :is(.row-button, .grid-button)[aria-pressed="true"] svg rect { fill: currentColor; }
+/* List: its panel filled lighter, so the line down its side still shows. */
+.topbar .layout-button[aria-pressed="true"] svg rect { fill: currentColor; fill-opacity: 0.35; }
 /* Round each row's arrows, a margin that's theirs: the pointer that close is on the arrow, never the card under it. */
 .group-row > .group-arrow::before { content: ""; position: absolute; inset: -56px; border-radius: 50%; }
 /* Moving by a controller (or the keys): no arrows, the row slides along with the focus. */
@@ -5149,3 +5229,237 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Text a mouse can drag across and copy: only an app page's, under its tabs (its README and details), and what's typed. */
 body { user-select: none; -webkit-user-select: none; }
 .app-columns, input, textarea, [contenteditable] { user-select: text; -webkit-user-select: text; }
+/* Library look's toggles (Grid, List and Simple on its title bar too), all as Background's Style: each button as wide as its icon and
+   name, on a darker track, the one picked brighter. */
+.menu.view-panel { --segment-on: rgb(255 255 255 / 0.2); }
+:root[data-theme="light"] .menu.view-panel { --segment-on: #fff; }
+.menu.view-panel .view-options.sectioned .segmented, .menu.floating.view-panel > .sheet-bar > .sheet-tools .segmented { background: rgb(0 0 0 / 0.3); }
+:root[data-theme="light"] .menu.view-panel .view-options.sectioned .segmented, :root[data-theme="light"] .menu.floating.view-panel > .sheet-bar > .sheet-tools .segmented { background: color-mix(in srgb, var(--strong) 14%, transparent); }
+.menu.view-panel .view-options.sectioned .view-section-body .segmented { width: fit-content; max-width: 100%; }
+.menu.view-panel .view-options.sectioned .view-section-body .segmented > button { flex: none; padding-inline: 10px; }
+/* Library look's sliders on one row, as its toggles are: the icon and name on the left, the slider on the right. */
+.menu.view-panel .view-options .view-choice.slider-choice { display: flex; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.menu.view-panel .view-options .view-choice.slider-choice > .view-label { flex: none; }
+.menu.view-panel .view-options .view-choice.slider-choice > .card-size { flex: 0 1 260px; margin: 0; }
+/* The search bar's Colour (Library look): Transparent, the bar and its buttons see-through, turning flat and neutral as
+   they're clicked; Acrylic, frosted glass. */
+.library-bar:is(.search-look-clear, .search-look-acrylic) :is(.library-search, .page-tools .tool) { transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.library-bar.search-look-clear :is(.library-search, .page-tools .tool) { background: transparent; border-color: transparent !important; }
+.library-bar.search-look-clear :is(.library-search, .page-tools .tool):hover { background: color-mix(in srgb, var(--strong) 6%, transparent); }
+.library-bar.search-look-clear :is(.library-search:focus-within, .page-tools .tool:is(:active, [aria-expanded="true"])) { background: var(--field); }
+.library-bar.search-look-acrylic :is(.library-search, .page-tools .tool) { background: color-mix(in srgb, var(--field) 45%, transparent); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); }
+.library-bar.search-look-acrylic .page-tools .tool { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12) !important; }
+/* Acrylic search bar: no border. */
+.library-bar.search-look-acrylic .library-search, .library-bar.search-look-acrylic .library-search:is(:hover, :focus-within) { border-color: transparent !important; }
+/* The library's Library look button: its icon in the middle (no gap kept for its hidden name), and under the pointer dark acrylic. */
+.library-tools .tool.icon-only.view-options-button { justify-content: center; gap: 0; }
+.library-tools .tool.icon-only.view-options-button:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(0 0 0 / 0.35); color: #fff; backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+/* The library's sort order: under the pointer dark acrylic too, as Library look's button. */
+.library-sort select { transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, backdrop-filter 0.2s ease; }
+.library-sort select:is(:hover, :focus-visible) { background: rgb(0 0 0 / 0.2); color: #fff; backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.library-sort > .quiet-select-icon { z-index: 1; pointer-events: none; transition: color 0.2s ease; }
+.library-sort:is(:hover, :focus-within) > .quiet-select-icon { color: #fff; }
+/* No line under the top bar, in any of its styles. */
+.shell > .topbar { border-bottom: 0 !important; }
+/* The card picked (the pointer's, the focus's, Simple's big one): no drop shadow under it. */
+:where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover, :where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover .card-cover, .library-grid .library-tile:is(:focus-within, [data-focus], [data-grown]), .library-grid .library-tile:is(:focus-within, [data-focus], [data-grown]) .card-cover { box-shadow: none !important; }
+
+/* Library look's rows: no box until the pointer is on one, then a slightly dark one fades in; all lined up alike. */
+.menu.view-panel .view-options.sectioned .view-section-body > .view-fieldset { background: transparent; }
+.menu.view-panel .view-options.sectioned .view-section-body > :is(.toggle, .view-choice), .menu.view-panel .view-options.sectioned .view-section-body > .view-fieldset > :is(.toggle, .view-choice) { margin: 0; border-radius: 8px; background: transparent; transition: background-color 0.18s ease; }
+.menu.view-panel .view-options.sectioned .view-section-body > :is(.toggle, .view-choice):hover, .menu.view-panel .view-options.sectioned .view-section-body > .view-fieldset > :is(.toggle, .view-choice):hover { background: rgb(0 0 0 / 0.18); }
+:root[data-theme="light"] .menu.view-panel .view-options.sectioned .view-section-body > :is(.toggle, .view-choice):hover, :root[data-theme="light"] .menu.view-panel .view-options.sectioned .view-section-body > .view-fieldset > :is(.toggle, .view-choice):hover { background: color-mix(in srgb, var(--strong) 6%, transparent); }
+.menu.view-panel .view-options.sectioned .view-section-body > .view-fieldset:disabled > :is(.toggle, .view-choice):hover { background: transparent; }
+
+/* Simple: the playlists on a row of their own over the search bar. */
+.library-bar.simple-bar:not(.stacked, .with-panel):has(> .playlists) > .playlists { grid-column: 1 / -1; grid-row: 1; }
+.library-bar.simple-bar:not(.stacked, .with-panel):has(> .playlists) > :is(.search-row, .library-tools) { grid-row: 2; }
+/* Search bar shadow off (Library look). */
+.library-bar.no-search-shadow > .search-row > .search, :root[data-theme="light"] .library-bar.no-search-shadow > .search-row > .search { box-shadow: none !important; }
+/* Card details' switches: on, the name and its icon white; off, both muted alike; a slight lighten under the pointer. */
+.menu.view-panel .view-options.sectioned .detail-list .toggle { border-radius: 6px; transition: background-color 0.18s ease; }
+.menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text, .menu.view-panel .view-options.sectioned .detail-list .toggle .toggle-text > svg { color: var(--muted); transition: color 0.18s ease; }
+.menu.view-panel .view-options.sectioned .detail-list .toggle:has(> input:checked) .toggle-text, .menu.view-panel .view-options.sectioned .detail-list .toggle:has(> input:checked) .toggle-text > svg { color: var(--strong); }
+.menu.view-panel .view-options.sectioned .detail-list .toggle:hover { background: color-mix(in srgb, var(--strong) 6%, transparent); }
+/* Sort's icon the same colour as its text. */
+.library-sort > svg.quiet-select-icon { color: var(--text-2); }
+.library-sort:is(:hover, :focus-within) > svg.quiet-select-icon { color: #fff; }
+/* Library look and Add an app: as Sort (Recent) looks, their icons alone, no names. */
+.library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary) { width: 36px; min-width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, backdrop-filter 0.2s ease, opacity 0.4s ease var(--wake-delay, 2s), visibility 0.2s; }
+/* As Sort: faint till the pointer's on them, coming up at once then, going faint again 2 seconds after it leaves. */
+.library-bar .library-tools:is(:hover, :focus-within), .library-bar .library-tools:has(> [aria-expanded="true"]) { --wake-delay: 0s; }
+.library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary) .tool-label { display: none; }
+.library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(0 0 0 / 0.2); color: #fff; backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12) !important; }
+.tv-mode .library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary) { width: 46px; min-width: 46px; height: 46px; }
+/* Uninstalled transparency: under the pointer or selected, the card fades into full colour, not at once. */
+@media (hover: hover) { .fade-uninstalled .library-tile[data-installed="false"]:is(:hover, [data-focus]) { transition: transform 0.16s ease-out, opacity 0.25s ease; } }
+/* Light card buttons (Card hover darkening on): white frosted glass. */
+.library-grid.light-buttons .library-tile .tile-overlay button { background: rgb(255 255 255 / 0.55) !important; }
+.library-grid.light-buttons .library-tile .tile-overlay button:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / 0.66) !important; }
+/* Simple: the row's box reaches 40px up into the room above it (group-row.tsx), so the big card's top, ring and glow aren't
+   cut off where there's little room under the search bar; that room lets clicks through to what's under it. */
+.group-row.bottom-row > .library-grid.layout-grid { padding-top: 52px; margin-top: -52px; pointer-events: none; }
+.group-row.bottom-row > .library-grid.layout-grid > * { pointer-events: auto; }
+/* Uninstalled transparency: the card fades into full colour as it's pointed at or picked, and back (past the cards' "no
+   hover animation" above). In Simple, with its cards' own growing kept. */
+.library-grid.fade-uninstalled .library-tile[data-installed="false"] { transition: opacity 0.3s ease !important; }
+.group-row.bottom-row > .library-grid.fade-uninstalled > .library-tile[data-installed="false"] { transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease !important; }
+/* Simple: the big card's white border and glow fade in as it grows, not at once. */
+@keyframes card-ring-in { from { filter: opacity(0); } }
+.group-row.bottom-row .library-tile :is(.card-ring, .card-glow) { animation-name: card-ring-in; animation-duration: 0.25s; animation-timing-function: ease; animation-iteration-count: 1; }
+.group-row.bottom-row .library-tile .card-glow { animation: glow-breathe 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate, card-ring-in 0.25s ease; }
+@media (prefers-reduced-motion: reduce) { .group-row.bottom-row .library-tile :is(.card-ring, .card-glow) { animation: none; } }
+/* Their icons change colour smoothly under the pointer, as Sort's do. */
+.library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary) svg { color: inherit; transition: color 0.2s ease; }
+/* The card buttons' acrylic: neutral grey frosted glass, alike on every card and every button, the stack button too. The
+   picture behind blurred but not made more colourful (no saturate boost), so no button takes on its colours. */
+.library-grid:not(.blue-buttons) .library-tile .tile-overlay button, .library-grid.blue-buttons .library-tile .tile-overlay :is(.tile-icon, .tile-icons .menu-button, .tile-ports) { backdrop-filter: blur(24px) saturate(0.6) !important; -webkit-backdrop-filter: blur(24px) saturate(0.6) !important; box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 14px rgb(0 0 0 / 0.18) !important; }
+.library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)) { background: rgb(120 126 136 / 0.42) !important; color: #fff !important; }
+.library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(140 146 156 / 0.55) !important; }
+/* Simple: the big card's white wash fades in and out (past the cards' "no hover animation"), and stays under its buttons,
+   so they keep their acrylic look over it. */
+.group-row.bottom-row .library-tile .card-wash { transition: opacity 0.3s ease !important; }
+.group-row.bottom-row .library-tile .tile-overlay { z-index: 4; }
+/* No controller button shown on a library card's main button (Play, Install…). */
+.library-tile [data-pad-glyph]::after { content: none; }
+/* A card's buttons fade in as the pointer comes onto the card and out as it leaves, each by itself (not the box round
+   them, whose fading would stop their acrylic). The stack button stays, there before the pointer is. Hidden by a value on
+   the box, which the buttons read: not a rule ending on each button that the pointer's coming and going restyles. */
+.library-grid .library-tile:not(:hover, [data-focus], [data-busy]) .tile-overlay { --btn-shown: 0; }
+.library-grid .library-tile .tile-overlay { transition: visibility 0.18s !important; }
+.library-grid .library-tile .tile-overlay button:not(.tile-ports), .group-row.bottom-row .library-grid > .library-tile .tile-overlay button:not(.tile-ports) { opacity: var(--btn-shown, 1); transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.18s ease var(--btn-delay, 0s) !important; }
+/* Simple: the same as a card grows and shrinks; a card not grown shows none of its buttons, its stack button neither. */
+.group-row.bottom-row .library-grid > .library-tile:not([data-grown]) .tile-overlay { --btn-shown: 0; }
+/* The big card's, with the pointer on it (or picked by the keys); a second after the pointer leaves it, they fade out. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown]:not(:hover, [data-focus]) .tile-overlay { --btn-delay: 1s; }
+.group-row.bottom-row .library-grid > .library-tile:not([data-grown]) .tile-overlay > .tile-ports { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .library-grid .library-tile .tile-overlay, .library-grid .library-tile .tile-overlay button { transition: none !important; } }
+/* The stack button brightens under the pointer as the card's other buttons do, wherever it is. */
+.library-tile .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(140 146 156 / 0.55) !important; }
+.library-grid.light-buttons .library-tile .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(255 255 255 / 0.66) !important; }
+.library-grid .library-tile .tile-overlay > .tile-ports { transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease !important; }
+/* Under the pointer, a card button brightens whatever's behind it: a soft white layer over its glass (in its shadow, so it
+   fades), not a lighter grey, which over a bright picture looked the same or darker. The stack button alike. */
+.library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)):is(:hover, :focus-visible, [aria-expanded="true"]), .library-grid:not(.light-buttons) .library-tile .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(120 126 136 / 0.42) !important; box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 4px 14px rgb(0 0 0 / 0.18) !important; }
+/* The page's own scrollbar hidden, and no room kept for it: one is drawn over the page instead (overlay-scrollbar.ts), so
+   the page is as wide with it as without and nothing shifts sideways from a long page to one that doesn't scroll. */
+.shell > main, body:has(.overlay) .shell > main { scrollbar-width: none; scrollbar-gutter: auto !important; }
+.shell > main::-webkit-scrollbar { display: none; width: 0; }
+.page-scrollbar { position: absolute; top: 0; right: 3px; z-index: 5; width: 6px; border-radius: 999px; background: var(--line-strong); transition: background-color 0.15s ease; }
+.page-scrollbar:hover { background: var(--muted); }
+.page-scrollbar[data-held] { background: var(--accent); }
+.page-scrollbar[hidden] { display: none; }
+/* A row's arrows reach the cards' whole height: a strip down each side, its round button drawn in the middle (the arrow's
+   icon), so a press above or below the button is the arrow's, never the card behind it. */
+.group-row > .group-arrow, .group-row > .group-arrow:hover {
+  top: 0; bottom: 0; width: 150px; height: auto; translate: none; scale: none; display: block;
+  border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+}
+.group-row > .group-arrow.back { left: -16px; }
+.group-row > .group-arrow.on { right: -16px; }
+.group-row > .group-arrow::before { content: none; }
+.group-row > .group-arrow > svg {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; box-sizing: content-box; padding: 8px; border-radius: 50%;
+  background: rgb(0 0 0 / 0.16); box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); backdrop-filter: blur(6px);
+  transition: background-color 0.15s ease, scale 0.15s ease;
+}
+.group-row > .group-arrow:hover > svg { background: rgb(0 0 0 / 0.32); scale: 1.06; }
+/* Single row: from the top of a card grown into the room above the row (52px) to the row's foot; the button halfway up the cards. */
+.group-row.bottom-row > .group-arrow { top: -52px; bottom: -16px; }
+.group-row.bottom-row > .group-arrow > svg { top: calc(100% - 28px - var(--row-tall, 0px) / 2); }
+/* Settings → Top Bar's Layout switch: List, Grid and Simple as one pill, the one on lit. */
+.topbar .layout-tabs { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--field); }
+.topbar .layout-tabs > button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease; }
+.topbar .layout-tabs > button:hover { color: var(--strong); }
+.topbar .layout-tabs > button[aria-pressed="true"] { background: var(--segment-on); color: var(--accent); box-shadow: 0 1px 3px var(--card-shadow), inset 0 0 0 1px var(--line-strong); }
+/* Downloads: no way back (the top bar's there), its name with its icon, DM Sans throughout (a card font the launcher has),
+   and its parts fading in one after another as an app's page's do. */
+.downloads-page, .downloads-page :is(button, input, h1, h2, h3) { font-family: "DM Sans Variable", sans-serif; }
+.downloads-page h1 { display: flex; align-items: center; gap: 12px; margin-top: 0; }
+.downloads-page h1 > svg { flex: none; color: var(--accent); }
+.downloads-page > * { animation: app-part-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.downloads-page > :nth-child(2) { animation-delay: 0.05s; }
+.downloads-page > :nth-child(3) { animation-delay: 0.1s; }
+.downloads-page > :nth-child(n + 4) { animation-delay: 0.15s; }
+@media (prefers-reduced-motion: reduce) { .downloads-page > * { animation: none; } }
+/* Settings with a controller or the keys (spatial.ts's markSide): the column the focus isn't in, its section list or the
+   section's settings, at 70%, so where the next press goes is plain. */
+.settings-columns > :is(.settings-side, .settings-pane) { transition: opacity 0.2s ease; }
+.settings-columns[data-focus-side="list"] > .settings-pane, .settings-columns[data-focus-side="page"] > .settings-side { opacity: 0.7; }
+/* Ignore mouse hover selection (Settings → Mouse and rows, App.tsx's [data-hover-off]): a library card under the mouse
+   stays as at rest, but the one the wheel picked (its focus, [data-focus]). */
+:root[data-hover-off] .library-grid .library-tile:hover:not([data-focus], [data-busy], [data-grown]) .tile-overlay { --btn-shown: 0; visibility: hidden; }
+:root[data-hover-off] .fade-uninstalled .library-tile[data-installed="false"]:hover:not([data-focus]) { opacity: 0.4; }
+:root[data-hover-off] .colour-hover-1 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-1); }
+:root[data-hover-off] .colour-hover-2 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-2); }
+:root[data-hover-off] .colour-hover-3 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-3); }
+/* A setting that's unavailable (it needs another one on, as Ignore mouse hover selection needs Card by card): all of it
+   greyed out, its name, description and switch or choices alike, and no colour left in it. */
+:is(.settings-pane, .view-options) .toggle:has(> input:disabled), .settings-pane .home-choice:has(.segmented > button:disabled) { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
+/* An unavailable setting doesn't light up under the pointer. */
+:is(.settings-pane, .settings-search-group, .settings-section) > .toggle:has(> input:disabled):hover, :is(.menu.view-panel, .settings-pane) .view-options .toggle:has(> input:disabled):hover, .settings-pane .home-choice:has(.segmented > button:disabled) .view-choice:hover { background: transparent; }
+/* Settings → Top Bar, the Layout switch on: its chip, a little wider, its three icons in a row. */
+.settings-pane .top-bar-chips .top-bar-chip:has(> .chip-switch) { width: 64px; }
+.top-bar-chip > .chip-switch { display: inline-flex; align-items: center; gap: 3px; }
+/* Card by card: ignore hover: a card under the mouse doesn't lift either (catalog.css's lift on hover), only the one picked. Not
+   Simple's, whose cards beside the grown one are moved aside, and stay so. */
+:root[data-hover-off] :not(.bottom-row) > .library-grid > .library-tile:hover:not([data-focus]), :root[data-hover-off] :not(.bottom-row) > .library-grid > .library-tile:hover:not([data-focus]) :is(.card-cover, .card-action) { transform: none !important; }
+/* Grid's row the wheel is tied to (group-row.tsx, the mouse moved onto it): the other rows fade back, its cards grow a little. */
+.group-row:not(.bottom-row) { transition: opacity 0.35s ease; }
+:root[data-row-active] .group-row:not(.bottom-row, [data-wheel-row]) { opacity: 0.45; }
+.group-row:not(.bottom-row) > .library-grid > .library-tile { transition: scale 0.2s ease, opacity 0.3s ease !important; }
+.group-row[data-wheel-row] > .library-grid > .library-tile { scale: 1.04; }
+/* Simple, Card by card: ignore hover, a card past the grown one under the mouse: the little lift the cards before it get
+   (catalog.css), from where it's moved aside to. */
+:where(:root[data-hover-pick-off]:not([data-navigating])) .group-row.bottom-row > .library-grid > .entry-card[data-after-grown]:hover { transform: translateX(var(--extra)) translateY(-4px); }
+/* And none at all but there: with the mouse picking the card (or sliding the row), a card under it grows, no lift first. */
+:where(:root:not([data-hover-pick-off])) .group-row.bottom-row > .library-grid > .entry-card:not([data-grown], [data-after-grown]):hover { transform: none; }
+/* Simple, the card picked: its buttons fade in as it's picked (group-row.tsx's [data-fresh], a moment) and show while the
+   mouse is on it (or a controller's or the keys' focus, or it's busy); else, still the one picked, they fade out after a
+   second and a half. A click's focus left on it doesn't keep them. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown]:is(:hover, [data-fresh], [data-focus="keys"], [data-busy]) .tile-overlay { --btn-shown: 1; --btn-delay: 0s; }
+.group-row.bottom-row .library-grid > .library-tile[data-grown]:not(:hover, [data-fresh], [data-focus="keys"], [data-busy]) .tile-overlay { --btn-shown: 0; --btn-delay: 1.5s; }
+
+/* Settings → Sounds' UI sounds, Advanced: each sound set in under it, its name, which sound and its level in one line. */
+.settings-pane .home-choice.sound-list .view-choice { min-height: 40px; gap: 12px; }
+.settings-pane .home-choice.sound-list .view-label { flex: 1; font-size: 13.5px; font-weight: 500; }
+.settings-pane .home-choice.sound-list .view-select { flex: 1; height: 32px; }
+.settings-pane .home-choice.sound-list .view-select:disabled { opacity: 0.4; cursor: not-allowed; }
+/* Its groups (Cards, Rows, Navigation): each a line of its own with Off, On and Advanced, its sounds under it with
+   Advanced, set in. They open and close by their height, fading in and out, what's under them pushed along. */
+.settings-pane .settings-section > .sound-list { padding: 0 12px; }
+.settings-pane .home-choice.sound-list .sound-group-head .view-label { font-size: 14px; font-weight: 550; }
+.settings-pane .sound-slots { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.35s ease, opacity 0.2s ease; }
+.settings-pane .sound-slots > div { min-height: 0; overflow: hidden; padding-left: 24px; }
+.settings-pane .sound-group[data-open] > .sound-slots { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.35s ease, opacity 0.3s ease 0.12s; }
+@media (prefers-reduced-motion: reduce) { .settings-pane .sound-slots, .settings-pane .sound-group[data-open] > .sound-slots { transition: none; } }
+.settings-pane .home-choice.sound-list .view-select-wrap { flex: 0 0 190px; }
+.settings-pane .home-choice.sound-list .sound-dot { display: flex; color: var(--muted); }
+.settings-pane .home-choice.sound-list .view-select:disabled ~ .sound-dot, .settings-pane .home-choice.sound-list .view-select-wrap:has(> .view-select:disabled) > .sound-dot { opacity: 0.4; }
+/* A group's Advanced: a small button beside its switch, filled while its sounds show. */
+.settings-pane .sound-advanced { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.settings-pane .sound-advanced:hover { border-color: var(--muted); color: var(--fg); }
+.settings-pane .sound-advanced[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+/* Settings: a part's Global, List, Grid and Simple (settings-page.tsx's LayoutPick), past its title's line, the one being
+   edited lit blue; a dot on a layout with its own. The title's softness is on its name and line, not on these. */
+.settings-pane .settings-section > .settings-group-title::after { order: 1; }
+.settings-pane .settings-group-title > .layout-pick { order: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+.settings-pane .layout-pick > button { position: relative; display: grid; place-items: center; width: 28px; height: 24px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.settings-pane .layout-pick > button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
+/* The one picked: its icon blue. A layout with none of its own: softer. */
+.settings-pane .layout-pick > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.settings-pane .layout-pick > button:not(:first-child, [data-own]) { opacity: 0.4; }
+.settings-pane .layout-pick > button[data-own]::after { content: ""; position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+/* After a setting's name, while the layout picked has its own value for it. */
+.settings-pane .custom-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; flex: none; }
+.ql-dialog .restore-list { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; }
+
+/* A setting that depends on the one above it (works only with that on): its name and description set in a little. */
+.settings-pane .toggle.settings-dependent > .option-text, .settings-pane .ql-field.settings-dependent > .ql-field-label, .settings-pane .settings-dependent .view-label { margin-left: 20px; }
+/* A layout that can't have its own of that part yet: fainter still, not clickable. */
+.settings-pane .layout-pick > button[data-soon] { opacity: 0.25; cursor: not-allowed; }
+.settings-pane .layout-pick > button[data-soon]:hover { background: transparent; color: var(--muted); }
+/* Settings with a controller or the keys: the mouse resting over it lights nothing (no hover backgrounds), only the
+   focus shows; it moving again ends that (spatial.ts drops [data-navigating]). */
+:root[data-navigating] .settings-page { pointer-events: none; }

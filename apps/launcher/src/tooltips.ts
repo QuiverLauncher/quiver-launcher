@@ -24,8 +24,10 @@ function cardTip(target: EventTarget | null) {
   if (!open) return;
   const grid = open.closest(".library-grid");
   const card = open.closest<HTMLElement>(".library-tile");
+  // Card by card: ignore hover: a card not picked says nothing, a click only picking it (group-row.tsx).
+  const unpicked = !!card && document.documentElement.hasAttribute("data-hover-pick-off") && !!card.closest(".group-row") && !card.hasAttribute(card.closest(".bottom-row") ? "data-grown" : "data-focus");
   const [tip, icon] =
-    !grid || !card || grid.classList.contains("click-none") || card.closest("[data-ticking]")
+    !grid || !card || unpicked || grid.classList.contains("click-none") || card.closest("[data-ticking]")
       ? [undefined, undefined]
       : grid.classList.contains("click-play")
         ? card.dataset.installed === "true"
@@ -195,7 +197,8 @@ export function startTooltips() {
     const to = tipped(e.relatedTarget);
     if (to !== tipped(e.target)) soon(to);
   }, true);
-  document.addEventListener("focusin", (e) => soon(tipped(e.target)), true);
+  // Not a library card's own (App page, Play…) as a controller or the keys pick it: that's what a click on it does.
+  document.addEventListener("focusin", (e) => soon(e.target instanceof Element && e.target.matches(".library-tile .card-open") ? null : tipped(e.target)), true);
   document.addEventListener("focusout", () => hide(), true);
   document.addEventListener("pointerdown", hide, true);
   document.addEventListener("scroll", hide, true);

@@ -112,15 +112,15 @@ test("TV mode's library has Group by and View options, for what TV mode leaves t
     await panel.waitFor();
     // Its sections open folded, and one at a time: opening one folds the one before.
     const section = (name) => panel.locator(".view-section-head", { hasText: name }).click();
-    for (const name of ["Banners", "Names", "Details", "Shape"]) await panel.locator(".view-section-head", { hasText: name }).waitFor();
+    for (const name of ["Banners", "Card names", "Card details", "Card shape"]) await panel.locator(".view-section-head", { hasText: name }).waitFor();
     for (const name of ["Layout", "Card image", "Card size"]) assert.equal(await panel.getByText(name, { exact: true }).count(), 0, `${name} is TV mode's`);
-    await section("Shape");
+    await section("Card shape");
     await panel.getByText("Combine same game").waitFor();
 
     // How a card looks: Card names and Card details, sections of the menu.
-    await section("Details");
+    await section("Card details");
     await panel.getByText("Show installed", { exact: true }).waitFor();
-    await section("Names");
+    await section("Card names");
     await panel.getByRole("group", { name: "Names", exact: true }).waitFor();
     await panel.getByRole("group", { name: "Names", exact: true }).getByRole("button", { name: "Off" }).click();
     await p.locator(".layout-grid.no-names.size-large").waitFor();

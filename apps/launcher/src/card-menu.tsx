@@ -8,8 +8,9 @@
  * or a controller's Options button. A Browse card opens its own, smaller one
  * the same ways.
  */
+import { holdOpens } from "./card-touch";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as PointerEv, type PointerEventHandler, type ReactNode } from "react";
-import { AppWindow, Check, ChevronDown, ChevronRight, SlidersHorizontal, Clock, CloudDownload, Download, ExternalLink, Folder, FolderOpen, History, Info, ListPlus, Loader, MoreHorizontal, Play, Plus, RotateCw, SkipForward, SquareCheck, Tag, X } from "lucide-react";
+import { AppWindow, Check, ChevronDown, ChevronRight, SlidersHorizontal, Clock, CloudDownload, Download, ExternalLink, Folder, FolderOpen, History, Info, ListPlus, Loader, MoreHorizontal, Play, Plus, RotateCw, SkipForward, SquareCheck, Tag, X, MoveHorizontal } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
@@ -189,7 +190,7 @@ function useMenuOpener(target: () => Element | null, where: "card" | "sidebar" |
     const swallow = (e: MouseEvent) => pressed && e.stopPropagation();
     const down = (e: Event) => {
       const p = e as PointerEvent;
-      if (p.pointerType !== "touch") return;
+      if (p.pointerType !== "touch" || !holdOpens(card)) return;
       start = [p.clientX, p.clientY];
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -313,6 +314,9 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 }
 
 /** The menu's items, made anew each time it opens. */
+/** A card's menu asks for Settings → Navigation at Mouse and rows (its Scroll behavior; App.tsx opens it). */
+export const SCROLL_SETTINGS = "quiver-scroll-settings";
+
 /** `card`: a library card's, ending with Customise cards. */
 function MenuItems({ entry, onOpen, close, escape, card }: { entry: Entry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean }) {
   const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, play, reinstall, cancel, dismiss, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
@@ -752,7 +756,8 @@ function MenuItems({ entry, onOpen, close, escape, card }: { entry: Entry; onOpe
       {card && (
         <>
           <hr />
-          {item({ glyph: <SlidersHorizontal size={15} aria-hidden="true" />, text: t({ message: "Customise cards", comment: "Menu item on a library card's menu: opens Library look at its Cards" }), act: () => window.dispatchEvent(new Event(CUSTOMISE_CARDS)) })}
+          {item({ glyph: <SlidersHorizontal size={15} aria-hidden="true" />, text: t({ message: "Custom. card look", comment: "Menu item on a library card's menu, Customise short: opens Library look at its Cards" }), act: () => window.dispatchEvent(new Event(CUSTOMISE_CARDS)) })}
+          {item({ glyph: <MoveHorizontal size={15} aria-hidden="true" />, text: t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" }), act: () => window.dispatchEvent(new Event(SCROLL_SETTINGS)) })}
         </>
       )}
     </div>

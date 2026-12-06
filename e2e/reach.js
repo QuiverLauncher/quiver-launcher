@@ -194,7 +194,8 @@ export function install(app) {
           add(document.activeElement);
         }
       }
-      const missed = [...shown].filter((el) => visible(el) && !seen.has(el));
+      // Not the top bar's pages, the shoulder buttons' (noted before the first press turned the controller's look on).
+      const missed = [...shown].filter((el) => visible(el) && !seen.has(el) && !el.matches(PAD_PAGES));
       return { start: describe(start), reached: seen.size, shown: shown.size, missed: missed.map(describe), cut, outOfSight: [...outOfSight], unmarked: [...unmarked], capped: seen.size >= max };
     }
     /** Moves to a control the last explore reached (so the d-pad gets there) and presses `key` on it. `text`: in what it shows, or its name where it shows an icon alone. */
