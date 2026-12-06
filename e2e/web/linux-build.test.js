@@ -1,6 +1,7 @@
 /**
  * On Linux, an app installed as Windows' build through Wine: its page says when a release that came since has a Linux
- * build, with Switch to the Linux version and Not now. Never to a player who chose Windows' build over a Linux one.
+ * build, with Switch to the Linux version and Not now, and so does a strip over the library, which an update taken by
+ * itself doesn't pass by. Never to a player who chose Windows' build over a Linux one.
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -84,5 +85,50 @@ test("a player who chose Windows' build over a Linux one is told nothing", async
     assert.equal(await old.page.locator(NOTICE).count(), 0);
   } finally {
     await old.close();
+  }
+});
+
+// Updated already, by itself or with Update all: on the release with the Linux build, as Windows' build.
+const updated = { version: "1.0.0", releasedAt: BOTH.releasedAt, linuxBuild: false };
+const STRIP = ".linux-build-strip";
+
+test("the library's strip tells of it after an update took Windows' build, and switches from there", async () => {
+  const s = await open([BOTH, WINDOWS], updated);
+  try {
+    const strip = s.page.locator(STRIP);
+    await strip.getByText("Test Port has a Linux version now. Yours is the Windows version.").waitFor();
+    await strip.getByRole("button", { name: "Switch to the Linux version" }).click();
+    await s.page.waitForFunction(() => window.__calls.some((c) => c.cmd === "install"));
+    assert.equal(await s.page.evaluate(() => window.__calls.find((c) => c.cmd === "install").args.request.filename), "Port-1.0.0-Linux.zip");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("several apps are listed to choose from, and Not now puts them all away", async () => {
+  const s = await openApp({
+    state: {
+      library: [{ id: ID, slug: "test-port", addedAt: 1 }, { id: "entry_app-1", slug: "app-1", addedAt: 2 }],
+      installs: {
+        [ID]: { folder: "test-port", executables: [], wine: true, ...updated },
+        "entry_app-1": { folder: "app-1", executables: [], wine: true, ...updated },
+      },
+    },
+    config: { os: "linux", arch: "x64" },
+    prepare: (api) => (api.addApps(1), api.setReleases("test-port", [BOTH, WINDOWS]), api.setReleases("app-1", [BOTH, WINDOWS])),
+  });
+  try {
+    const strip = s.page.locator(STRIP);
+    await strip.getByText("2 apps in your library have a Linux version now.").waitFor();
+    await strip.getByRole("button", { name: "Review" }).click();
+    const dialog = s.page.getByRole("dialog", { name: "Linux versions" });
+    await dialog.getByRole("button", { name: /App 1/ }).waitFor();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await strip.getByRole("button", { name: "Not now" }).click();
+    await strip.waitFor({ state: "detached" });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
   }
 });

@@ -15,6 +15,7 @@ import type { GameFailure } from "./game-report";
 import { native, type Config, type Installed, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
 import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormat, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
 import { appsDueToday, appsOnComputer, librarySummary } from "./usage-summary";
@@ -124,6 +125,11 @@ export type Install = {
    * updates keep. Unset on installs from before it was kept.
    */
   linuxBuild?: boolean;
+  /**
+   * What the app's releases said of a Linux build for this install, looked up once for each newest release (`of`,
+   * `linuxBuildKey`): `version`, the one with a Linux build to tell the player of.
+   */
+  linuxNow?: { of: string; version?: string };
   lastPlayed?: number;
   /** When it was installed here, not updated: a game's card plays the port got last until another is played (group.ts). */
   installedAt?: number;
@@ -2444,6 +2450,27 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         .finally(() => lookingUp.current.delete(asked));
     }
   }, [catalog, installs, library, client]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On Linux, an app on Windows' build through Wine: whether a Linux build has come out since, for its page and the
+  // library's strip to tell of (linux-build.ts). Asked once for each newest release, and kept with the install.
+  const linuxAsked = useRef(new Set<string>());
+  useEffect(() => {
+    if (config.os !== "linux") return;
+    for (const item of library) {
+      const entry = catalog[item.id];
+      const install = installs[item.id];
+      if (!entry?.slug || !install || isCustom(item.id) || isLocal(item.id)) continue;
+      const asked = { entry, install, os: config.os, arch: config.arch, hidden: settings.linuxBuildHidden };
+      const key = `${item.id}@${linuxBuildKey(entry)}`;
+      if (!linuxBuildUnknown(asked) || linuxAsked.current.has(key)) continue;
+      linuxAsked.current.add(key);
+      client
+        .releases(entry.slug, 20, null)
+        .then((page) => setInstalls((i) => (i[item.id]?.wine && i[item.id].version === install.version ? { ...i, [item.id]: { ...i[item.id], ...linuxBuildFound({ ...asked, install: i[item.id] }, page.items) } } : i)))
+        // Offline, or the site's down: asked again the next time the launcher starts.
+        .catch(() => {});
+    }
+  }, [catalog, installs, library, client, settings.linuxBuildHidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * The release an install (or a new one) here takes ahead of the verified one, with Newest right away or when the

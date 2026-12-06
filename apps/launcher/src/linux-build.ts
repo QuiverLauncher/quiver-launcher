@@ -21,7 +21,7 @@ export function linuxBuildOffer({
   hidden,
   releases,
 }: {
-  entry: Pick<Entry, "id" | "supportedOS" | "launcher" | "verified">;
+  entry: Pick<Entry, "id" | "supportedOS" | "launcher" | "verified" | "lastReleaseVersion">;
   install: Install | undefined;
   os: string;
   arch: string;
@@ -42,3 +42,31 @@ export function linuxBuildOffer({
   const newer = since.find((r) => (!r.prerelease || Boolean(entry.verified?.prerelease)) && linux(r));
   return newer ? { state: "offer", version: newer.version } : NONE;
 }
+
+/** What `Install.linuxNow` was looked up for: the app's newest release, as only a new one can bring a Linux build. */
+export const linuxBuildKey = (entry: Pick<Entry, "verified" | "lastReleaseVersion">) => bare(entry.verified?.version ?? entry.lastReleaseVersion ?? "");
+
+type Asked = Parameters<typeof linuxBuildOffer>[0];
+
+/** Whether an install's releases are still to look up: it could be told of a Linux build, and the newest release hasn't said. */
+export const linuxBuildUnknown = (asked: Omit<Asked, "releases">) =>
+  linuxBuildOffer({ ...asked, releases: undefined }).state === "ask" && asked.install?.linuxNow?.of !== linuxBuildKey(asked.entry as Entry);
+
+/**
+ * What the app's releases say, to keep with the install: the Linux build to tell of, if any, and for an install from
+ * before it was kept, whether its own release had one.
+ */
+export function linuxBuildFound(asked: Omit<Asked, "releases"> & { install: Install }, releases: NonNullable<Asked["releases"]>): Pick<Install, "linuxNow" | "linuxBuild"> {
+  const { entry, install, arch } = asked;
+  const offer = linuxBuildOffer({ ...asked, releases });
+  const had = releases.find((r) => bare(r.version) === bare(install.version));
+  const linuxBuild = install.linuxBuild ?? (had && hasLinuxBuild(had.assets, arch, (had.installationOverride ?? entry.launcher).releaseAssetFilter));
+  return {
+    linuxNow: { of: linuxBuildKey(entry as Entry), ...(offer.state === "offer" ? { version: offer.version } : {}) },
+    ...(linuxBuild !== undefined ? { linuxBuild } : {}),
+  };
+}
+
+/** The version with the Linux build to tell an install's player of, once looked up; none for one they said Not now to. */
+export const linuxBuildNow = (asked: Omit<Asked, "releases">) =>
+  linuxBuildOffer({ ...asked, releases: undefined }).state === "ask" ? asked.install?.linuxNow?.version : undefined;
