@@ -4874,6 +4874,11 @@ msgstr "Conservez les fichiers que Quiver télécharge, pour les réinstaller sa
 msgid "Keep the token private. When it expires, make a new one and save it here."
 msgstr "Gardez ce jeton privé. Quand il expire, créez-en un nouveau et enregistrez-le ici."
 
+#. Button: stop telling the player this app has a Linux version now; they stay on its Windows version
+#: ../../apps/launcher/src/linux-build-ui.tsx
+msgid "Keep the Windows version"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Keep them there for now"
 msgstr "Les laisser là pour l'instant"

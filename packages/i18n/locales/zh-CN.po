@@ -4874,6 +4874,11 @@ msgstr "保留 Quiver 下载的文件，以便无需再次下载即可重新安�
 msgid "Keep the token private. When it expires, make a new one and save it here."
 msgstr "请妥善保管令牌。令牌过期后，请创建新令牌并在此处保存。"
 
+#. Button: stop telling the player this app has a Linux version now; they stay on its Windows version
+#: ../../apps/launcher/src/linux-build-ui.tsx
+msgid "Keep the Windows version"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Keep them there for now"
 msgstr "暂时留在原处"

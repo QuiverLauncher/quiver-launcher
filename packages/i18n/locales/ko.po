@@ -4874,6 +4874,11 @@ msgstr "Quiver가 다운로드한 파일을 보관해 오프라인에서도 다�
 msgid "Keep the token private. When it expires, make a new one and save it here."
 msgstr "토큰은 비공개로 보관하세요. 만료되면 새로 만들어 여기에 저장하세요."
 
+#. Button: stop telling the player this app has a Linux version now; they stay on its Windows version
+#: ../../apps/launcher/src/linux-build-ui.tsx
+msgid "Keep the Windows version"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Keep them there for now"
 msgstr "당분간 그대로 두기"

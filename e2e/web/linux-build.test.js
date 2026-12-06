@@ -123,8 +123,13 @@ test("several apps are listed to choose from, and Not now puts them all away", a
     await strip.getByText("2 apps in your library have a Linux version now.").waitFor();
     await strip.getByRole("button", { name: "Review" }).click();
     const dialog = s.page.getByRole("dialog", { name: "Linux versions" });
-    await dialog.getByRole("button", { name: /App 1/ }).waitFor();
+    // One kept on Windows' build from the list: it goes, and the other is still told of.
+    const row = (name) => dialog.locator("li", { hasText: name });
+    await row("App 1").getByRole("button", { name: "Keep the Windows version" }).click();
+    await row("App 1").waitFor({ state: "detached" });
+    await row("Test Port").getByRole("button", { name: "Switch to the Linux version" }).waitFor();
     await dialog.getByRole("button", { name: "Close" }).click();
+    await strip.getByText("Test Port has a Linux version now. Yours is the Windows version.").waitFor();
     await strip.getByRole("button", { name: "Not now" }).click();
     await strip.waitFor({ state: "detached" });
     assert.deepEqual(s.errors, []);

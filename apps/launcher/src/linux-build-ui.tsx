@@ -96,18 +96,19 @@ export function LinuxBuildStrip() {
               <p className="muted">
                 <Trans>These apps have a Linux version now. You have their Windows versions.</Trans>
               </p>
-              <div className="choices">
+              <ul className="linux-build-list">
                 {offered.map((entry, i) => (
-                  <button key={entry.id} autoFocus={i === 0} onClick={() => (offered.length === 1 && setListed(false), switchTo(entry))}>
-                    <span>
-                      <strong>{entry.projectName}</strong>
-                      <small>
-                        <Trans>Switch to the Linux version</Trans>
-                      </small>
-                    </span>
-                  </button>
+                  <li key={entry.id}>
+                    <strong>{entry.projectName}</strong>
+                    <button className="primary" autoFocus={i === 0} onClick={() => switchTo(entry)}>
+                      <Trans>Switch to the Linux version</Trans>
+                    </button>
+                    <button onClick={() => hide([entry.id])}>
+                      <Trans comment="Button: stop telling the player this app has a Linux version now; they stay on its Windows version">Keep the Windows version</Trans>
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
               <div className="row">
                 <button onClick={() => setListed(false)}>
                   <Trans>Close</Trans>
