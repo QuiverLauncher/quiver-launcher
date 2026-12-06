@@ -11,7 +11,7 @@ import { setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
-import { GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun } from "lucide-react";
+import { GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -28,7 +28,7 @@ import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, Rep
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
-import { LaunchOptionsButton, outsideFolder } from "./launch-options";
+import { LaunchOptionsButton, opensOwnLauncher, outsideFolder, ownLauncherAction, useOwnLauncher } from "./launch-options";
 import { AddFilesButton, AddFilesDialogBody } from "./app-files";
 import { versionLabel, wayOffLabel } from "./versions";
 import { FeedbackBox, FeedbackTab, HowItRuns, useOwnFeedback, type Intent } from "./feedback";
@@ -37,6 +37,7 @@ import { useWiderThan } from "./wide";
 import { CorrectionStatusPanel, useReportProblem } from "./correction";
 import { GamePage, GamesSection, type GameLink } from "./game";
 import { WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
+import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Discover, MoreLikeThis, launcherHero, prefetchBrowse, prefetchMoreLikeThis, type SeeAll } from "./discover";
 import { prefetchApp, prefetchGame, prefetchReviews } from "./app-memory";
 import { KeptScreen } from "./kept-screen";
@@ -78,6 +79,7 @@ import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./bro
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { closesOutside } from "./overlay";
 import { OwnCopyChips, OwnCopyPrompt } from "./own-copy-setup";
+import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
 import { ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
 import { copiesNeeded } from "./own-copy";
 import { GameCopiesNotice } from "./own-copy-settings";
@@ -296,7 +298,7 @@ export function App() {
     if (prefetched.current || tab !== "library" || !consoles.length || tvModeOn(settings, config)) return;
     const later = window.setTimeout(() => {
       prefetched.current = true;
-      void prefetchBrowse({ client, os: config.os, consoles, remember, cardSource: (entry) => browseCardSource(settings.browseCards, entry) });
+      void prefetchBrowse({ client, os: config.os, consoles, remember, cardSource: (entry) => browseCardSource(settings.browseCards, entry), rows: settings.discoverRows });
     }, 1500);
     return () => window.clearTimeout(later);
   }, [tab, consoles.length, client]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -685,6 +687,8 @@ export function App() {
             <UpdateBanner />
             {/* The updates waiting: the library's to offer, not Browse's; in TV mode, the Downloads button's count says so. */}
             {strip && tab === "library" && !tv && <DownloadsStrip onOpen={openDownloads} active={false} />}
+            {/* On Linux: apps on Windows' build that have a Linux one now, whichever way they were updated. */}
+            {tab === "library" && !tv && <LinuxBuildStrip />}
             {/* Bringing over Quiver Launcher 3: Settings has what comes and the choices it takes. */}
             <OldLibrary onOpen={() => open({ kind: "settings", section: "updates", anchor: "v3" })} />
             {/* Once, for a player set up before Game copies: where their ROMs and disc images are. */}
@@ -1090,7 +1094,18 @@ function BrowsePage({
             <RefreshCw size={16} className={(only ? waiting : refreshing) ? "spinning" : undefined} aria-hidden="true" />
           </button>
           <Popover label={t`View options`} icon={<Palette size={17} />} role="group" className="tool icon-only" panel="view-panel" align="end">
-            {() => <BrowseCardOptions />}
+            {() => (
+              <>
+                <BrowseCardOptions />
+                {/* Which of the front page's rows show, and in what order (discover-rows.ts). */}
+                <div className="view-choice discover-rows-choice">
+                  <span className="view-label">
+                    <Trans comment="Heading in Discover's View menu, over the list where the player hides and reorders Discover's rows">Customise rows</Trans>
+                  </span>
+                  <DiscoverRowOptions />
+                </div>
+              </>
+            )}
           </Popover>
           {/* New apps come to the catalog through the website's form; adding one to the library is the library's. */}
           <button
@@ -1646,7 +1661,7 @@ function AppPage({
   onOpenApp: (entry: Entry, at?: PageAt) => void;
   onSignIn: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, withShownTags } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, withShownTags, play } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
@@ -1655,6 +1670,15 @@ function AppPage({
   const switchable = useListed(entry).filter((app) => !library.some((i) => i.id === app.id));
   const install = installs[entry.id];
   const job = jobs[entry.id];
+  // The other way to start a port that has its own launcher window, beside Play.
+  const ownLauncher = useOwnLauncher(entry.slug, install);
+  const ownAction = ownLauncherAction(opensOwnLauncher(settings, install));
+  // The files its own setup step needs, found as soon as it's installed and its page is open: Play says "Set up and
+  // play" and the chip asks for them then, not only once Play has been pressed.
+  const installedAs = install && !(job && !("error" in job)) ? `${install.folder}|${install.version}` : undefined;
+  useEffect(() => {
+    if (installedAs) void checkPortFiles(entry.id);
+  }, [entry.id, installedAs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Apps the player added have no page on the site: no releases or feedback there.
   const site = !isOwn(entry.id);
   const { source, detail } = useAppDetail(entry);
@@ -1905,6 +1929,8 @@ function AppPage({
     <>
       {tab === "overview" && (
         <>
+          {/* A Linux build came out since the player installed Windows' through Wine: first, as it changes how it plays. */}
+          {site && <LinuxBuildNotice entry={entry} />}
           {/* Short, general facts first, over the README, which can run long: beside it, with the column. */}
           {site && !rail && <ProjectDetails entry={entry} detail={detail} source={source} />}
           {/* Under its facts, as on the website: something there wrong or missing, for maintainers to fix. */}
@@ -2079,6 +2105,15 @@ function AppPage({
                   <FolderOpen size={17} />
                   <span className="grow-text" aria-hidden="true">
                     <Trans>Open folder</Trans>
+                  </span>
+                </button>
+              )}
+              {/* Its own launcher window, which Play skips, or straight in when Play opens that window (launch-options.tsx). */}
+              {install && ownLauncher && !(job && !("error" in job)) && (
+                <button className="grow-label" aria-label={ownAction.text} onClick={() => void play(entry.id, undefined, undefined, undefined, ownAction.own)}>
+                  {ownAction.own ? <SquareMenu size={17} /> : <Play size={17} />}
+                  <span className="grow-text" aria-hidden="true">
+                    {ownAction.text}
                   </span>
                 </button>
               )}

@@ -84,6 +84,28 @@ pub struct Words {
     pub env: Vec<(String, String)>,
 }
 
+/// The programs the file starts that are for `os` (a Windows build's `.exe`, `.bat` or `.cmd`; a Mac's `.app`; the rest
+/// on Linux), as patterns for the catalog's preferred programs: after the catalog's own, they pick the port's program
+/// from a folder that also holds its tools (ActRaiser Recompiled's `actraiser-builder.exe` beside
+/// `ActRaiserRecompBuilder.exe`). Ones with a placeholder (`{install}/...`) are left out.
+pub fn programs_for(m: &Manifest, os: &str) -> Vec<String> {
+    let windows = |p: &str| [".exe", ".bat", ".cmd"].iter().any(|e| p.ends_with(e));
+    m.start
+        .program
+        .iter()
+        .map(|p| p.trim_start_matches("./").replace('\\', "/"))
+        .filter(|p| !p.contains('{') && !p.contains('*') && !p.contains('?') && !p.contains('['))
+        .filter(|p| {
+            let p = p.to_lowercase();
+            match os {
+                "windows" => windows(&p),
+                "macos" => p.ends_with(".app") || p.contains(".app/"),
+                _ => !windows(&p) && !p.ends_with(".app"),
+            }
+        })
+        .collect()
+}
+
 /// Whether `exe` is one of the programs the file starts: by its path in the app's folder, or its name. An AppImage
 /// is renamed by downloads and updates, so any AppImage stands for one the file names.
 pub fn starts(m: &Manifest, app_dir: &Path, exe: &Path) -> bool {
@@ -189,6 +211,41 @@ pub fn start_words(m: &Manifest, app_dir: &Path, exe: &Path, windows: bool, pick
     Words { args, env }
 }
 
+/// What tells a port Play was already pressed in a launcher, so it skips its own launcher window: an argument the
+/// catalog's ports pass for that (`--play`, `--no-launcher`, `--skip-launcher`...), and, from the setup file's own
+/// rules, `RECOMPLAUNCHER=1` (Metroid Dread Recomp's only sign). A value after one stays: `--play {install}/Game`
+/// keeps its path.
+fn skips_launcher(arg: &str) -> bool {
+    let arg = arg.to_ascii_lowercase();
+    matches!(arg.as_str(), "--play" | "play" | "--launch" | "--run" | "--boot" | "--direct" | "--no-launcher" | "--skip-launcher" | "--recomplauncher" | "--recomplauncher-play" | "--no-menu" | "--skip-menu" | "--show_start_screen=false" | "launcher.show=off")
+        || arg.ends_with("-skip-launcher")
+}
+
+/// The words for opening the port's own launcher window first: the same, without what tells it to skip that window.
+/// Where it keeps its files (`--data`, RECOMPLAUNCHER_DATA), the player's copies and the rest stay, so what its setup
+/// step made and its saves are where Play has them.
+pub fn with_own_launcher(words: Words) -> Words {
+    let mut args = Vec::new();
+    let mut skip_value = false;
+    for (i, arg) in words.args.iter().enumerate() {
+        if skip_value {
+            skip_value = false;
+            continue;
+        }
+        // `--set launcher.show=off`: both go.
+        if arg == "--set" && words.args.get(i + 1).is_some_and(|n| skips_launcher(n)) {
+            skip_value = true;
+            continue;
+        }
+        if skips_launcher(arg) {
+            continue;
+        }
+        args.push(arg.clone());
+    }
+    let env = words.env.into_iter().filter(|(k, _)| k != "RECOMPLAUNCHER").collect();
+    Words { args, env }
+}
+
 /// What the port says about closing with an exit code.
 #[derive(Debug, PartialEq)]
 pub enum Exit {
@@ -227,6 +284,25 @@ mod tests {
 
     fn manifest(json: &str) -> Manifest {
         parse(json).expect("a format 1 file")
+    }
+
+    #[test]
+    fn its_programs_are_given_for_the_system_asked() {
+        let m = manifest(r#"{"format":1,"start":{"program":["./ActRaiserRecompBuilder.exe","bin/ActRaiserRecompBuilder.AppImage","{install}/Game.exe","Game.app"]}}"#);
+        assert_eq!(programs_for(&m, "windows"), ["ActRaiserRecompBuilder.exe"]);
+        assert_eq!(programs_for(&m, "linux"), ["bin/ActRaiserRecompBuilder.AppImage"]);
+        assert_eq!(programs_for(&m, "macos"), ["Game.app"]);
+    }
+
+    #[test]
+    fn its_own_launcher_window_loses_only_what_skips_it() {
+        let words = Words {
+            args: ["--play", "--data", "/a/recompdata", "--no-update-check", "--aln-skip-launcher", "--set", "launcher.show=off", "--set", "audio=1", "--game", "/c/game.iso"].map(String::from).to_vec(),
+            env: vec![("RECOMPLAUNCHER".into(), "1".into()), ("RECOMPLAUNCHER_DATA".into(), "/a/recompdata".into()), ("SDL_HINT".into(), "1".into())],
+        };
+        let own = with_own_launcher(words);
+        assert_eq!(own.args, ["--data", "/a/recompdata", "--no-update-check", "--set", "audio=1", "--game", "/c/game.iso"]);
+        assert_eq!(own.env, vec![("RECOMPLAUNCHER_DATA".to_string(), "/a/recompdata".to_string()), ("SDL_HINT".to_string(), "1".to_string())]);
     }
 
     #[test]

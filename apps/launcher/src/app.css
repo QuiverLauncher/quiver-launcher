@@ -10,6 +10,8 @@ html, body { overflow: hidden; }
 .shell {
   --gutter: clamp(24px, 3.5vw, 56px); position: fixed; inset: 0; display: flex; flex-direction: column;
   padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px));
+  /* A phone on its side has its navigation bar (or its camera's cutout) at a side of the window: the top bar and the page stay clear of it. */
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
   /* A top bar too wide for the window, even compacted (top-bar-fit.ts), scrolls sideways to its last buttons. */
   /* Never up and down: the page does that, in its own area, with its own scrollbar. */
   overflow-x: auto; overflow-y: hidden;
@@ -202,6 +204,14 @@ button.danger { color: var(--danger); }
 .shelf-all:hover { text-decoration: underline; text-underline-offset: 3px; }
 .shelf-arrows button { color: var(--text-2); }
 .shelf-arrows button:not(:disabled):hover { color: var(--strong); border-color: var(--line-strong); }
+/* The list Discover's rows are hidden and reordered in (discover-rows-ui.tsx), in its View menu and Settings. */
+.discover-row-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.discover-row-list li { display: flex; align-items: center; gap: 4px; }
+.discover-row-list .toggle { flex: 1; min-width: 0; padding: 4px 0; }
+.discover-row-list .tool { flex: none; width: 26px; height: 26px; padding: 0; }
+.discover-row-list .tool:disabled { opacity: 0.3; }
+.discover-rows-reset { justify-self: start; }
+.settings-section > .discover-rows { max-width: 460px; }
 .discover-all { margin: 8px 0 16px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; scroll-margin-top: 12px; }
 /* A phone: two cards a rowful, not one across the screen (176px and its gap left room for just one). */
 @media (max-width: 520px) { .shelf-row { --shelf-card: 130px; gap: 14px; } }
@@ -1430,6 +1440,11 @@ button.download { width: 100%; text-align: left; }
 .share-setup-prompt .row { align-items: center; gap: 14px; }
 .share-setup-prompt .button { display: inline-flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; }
 .share-setup-prompt .link-button { flex: none; width: auto; padding: 0; background: none; }
+/* The apps with a Linux version now (linux-build-ui.tsx): each with its two answers beside its name, under it when narrow. */
+.linux-build-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.linux-build-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.linux-build-list strong { flex: 1 1 100%; overflow-wrap: anywhere; }
+.linux-build-list button { flex: 1 1 auto; }
 .correction-form .field { display: grid; gap: 6px; }
 .correction-form textarea { resize: vertical; }
 .correction-form .character-count { margin: -6px 0 0; }
@@ -1902,6 +1917,10 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
   .card-preview { grid-template-columns: max-content minmax(150px, 1fr); gap: 10px; }
   .card-sample > .entry-card { zoom: 0.62; }
   .card-sample > .entry-card.wide { width: 250px; }
+}
+/* A phone 360px wide, Wide art: the card at 250px left its boxes less than their 150px, and the panel scrolled sideways with its switches cut off. */
+@media (max-width: 400px) {
+  .card-sample > .entry-card.wide { width: 200px; }
 }
 /* The narrowest phones (320px): no room for the card beside its boxes, so the boxes go under it. */
 @media (max-width: 359px) {
@@ -4375,13 +4394,11 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* On a phone it gives way to Sort beside it, rather than push the row off the side of a narrow screen. */
 @container library-bar (max-width: 520px) { .library-bar:not(.with-panel) > .search-row, .library-bar:not(.with-panel) > .search-row > .search { min-width: 0; } }
 /*
- * An open part's heading, as tall as when it's folded: its name on the left, its longer description at the right by
- * the chevron as the short one is, on two or three lines rather than pushing the box taller; it reaches further left
- * only when it needs the room.
+ * An open part's heading: its name, and under it its longer description, from the left and as wide as the box, so a
+ * long one takes a line or two with the box's room around it rather than a narrow column squeezed by the chevron.
  */
-.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-text { display: flex; flex: 1; align-items: flex-start; gap: 16px; }
-.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-title { flex: none; }
-.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-details { flex: 0 1 auto; min-width: 0; max-width: max(55%, 340px); align-self: center; margin: -10px 0 -10px auto; text-align: right; line-height: 1.3; text-wrap: pretty; }
+.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-text { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-details { margin: 0 0 4px; text-align: left; line-height: 1.45; text-wrap: pretty; }
 /*
  * Opening a part moves nothing: its box's top is where its folded box's top was (25px over its heading, not 18px),
  * the heading, its icon, name and chevron staying where they were.
@@ -4394,14 +4411,6 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .settings-pane .settings-section[data-folded="true"] > h3[role="button"]::after { translate: 0 2px; }
 .settings-pane .settings-section > h3[role="button"] > svg { margin-top: 3px; }
 .settings-pane .settings-section > h3 .heading-title { line-height: 26px; }
-/* An open heading's long description: its lines as even in width as they can be, so it reads as a neat block. */
-.settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-details { text-wrap: balance; }
-/* On a phone there's no room beside the name: the description goes under it, as it was, rather than squeezed to a
-   few letters a line or pushed off the side of the screen. */
-@media (max-width: 520px) {
-  .settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-text { display: grid; gap: 2px; min-width: 0; }
-  .settings-pane .settings-section:not([data-folded="true"], [data-no-fold]) > h3 .heading-details { max-width: none; align-self: auto; margin: 0; text-align: left; }
-}
 /* More room between an open part's heading box and its first group's title. */
 .settings-pane .settings-section:not([data-folded="true"]) > h3 + :is(.settings-group-title, *) { margin-top: 12px; }
 /*

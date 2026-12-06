@@ -5,7 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
-import { MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X } from "lucide-react";
+import { MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -21,11 +21,12 @@ import { native, type AppsMoving } from "./native";
 import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
 import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions } from "./library-view";
+import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
 import { FindOldLibrary } from "./old-library";
 import { TagSettings } from "./tag-settings";
 import { BindingSettings, ControlSettings } from "./controls";
-import { WindowsRunnerSetting } from "./launch-options";
+import { OwnLauncherSetting, WindowsRunnerSetting } from "./launch-options";
 import { PortableDefaultSetting } from "./app-files";
 import { UpdateSettings } from "./update";
 import { AppUpdatesSetting } from "./app-updates";
@@ -981,6 +982,7 @@ function SectionBody({ section, v3, topBar, rows, part, onRunSetup, onOpen }: { 
           </SubSection>
           {/* How the catalog's apps update (Quiver Launcher's own updates are in Quiver App). */}
           <AppUpdatesPart shown={part === "app-updates"} />
+          <OwnLauncherSetting />
           <WindowsRunnerSetting />
           <GameCopiesPart shown={part === "copies"} />
           <CloudSavesPart shown={part === "cloud"} />
@@ -1238,7 +1240,7 @@ const PREFERENCES: (keyof Settings)[] = [
   "windowsRunner", "projectDetailsClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
   "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowHoverOff",
   "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "selectionSoundOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "libraryBackground",
-  "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "downloadsAtOnce",
+  "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "openOwnLauncher", "downloadsAtOnce",
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
@@ -1443,16 +1445,21 @@ function LookSettings({ topBar }: { topBar?: boolean }) {
   );
 }
 
-/** Settings → General → Library + Discover: which systems' apps are listed, and the tags. */
+/** Settings → General → Library + Discover: which systems' apps are listed, the tags, and Discover's rows. */
 function LibrarySettings() {
   return (
     <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Library + Discover", comment: "Heading in Settings → General: the library's and Discover's settings" })}
       summary={t({ message: "Choose which apps you see and manage tags", comment: "Settings: short description under the Library + Discover heading" })}
-      details={t({ message: "Which systems' apps your library lists, and your own and the catalog's tags.", comment: "Settings: description under the Library + Discover heading, while it's open" })}
+      details={t({ message: "Which systems' apps your library lists, your own and the catalog's tags, and which rows Discover shows.", comment: "Settings: description under the Library + Discover heading, while it's open" })}
     >
       <SettingsGroup icon={<MonitorSmartphone size={16} aria-hidden="true" />} title={<Trans>Platforms</Trans>} />
       <PlatformChoice />
       <TagSettings />
+      {/* The same list as Discover's View menu: untick a row to hide it, and move rows up or down. */}
+      <section aria-label={t({ message: "Discover rows", comment: "Settings section: which rows Discover shows, and in what order" })}>
+        <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
+        <DiscoverRowOptions />
+      </section>
     </SubSection>
   );
 }

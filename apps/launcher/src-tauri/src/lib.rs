@@ -44,6 +44,8 @@ mod sync_folder;
 mod tray;
 mod update;
 mod v3;
+#[cfg(windows)]
+mod webview2_check;
 mod window_state;
 #[cfg(all(feature = "cef", target_os = "linux"))]
 mod x11_wheel;
@@ -450,6 +452,16 @@ fn present_app_dir(data: &Data, folder: &str, dir: Option<String>) -> Result<Pat
     }
 }
 
+/// The catalog's preferred programs for `os`, then the ones the port's own setup file starts (port_setup.rs): where the
+/// catalog names none, the file's pick beats a guess among the folder's programs, which can be its tools.
+fn with_setup_programs(preferred: &[String], dir: &Path, setup_file: Option<&str>, os: &str) -> Vec<String> {
+    let mut all = preferred.to_vec();
+    if let Some(m) = port_setup::read(dir, setup_file) {
+        all.extend(port_setup::programs_for(&m, os));
+    }
+    all
+}
+
 /// What starts an installed app: its program, or Wine (on Linux) or `open` (a macOS .app) with it.
 /// `program` is one the player picked: exactly that file, never a guess.
 fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], wine: bool, program: Option<String>, options: &launch::LaunchOptions) -> Result<shortcut::Target, String> {
@@ -496,12 +508,14 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
                 let options = launch::parse(options.command.as_deref().unwrap_or_default())?;
                 return Ok(shortcut::Target { exe: flatpak.clone(), program: flatpak, args: vec!["run".into(), id], env: vec![], dir, extract_appimage: false, steam_proton: false, options });
             }
-            match install::find_executable(&dir, preferred, if wine { "windows" } else { OS }) {
+            let preferred_for = |os: &str| with_setup_programs(preferred, &dir, options.setup_file.as_deref(), os);
+            let os = if wine { "windows" } else { OS };
+            match install::find_executable(&dir, &preferred_for(os), os) {
                 // A script that installs the app somewhere else: what it installed, once that's there (script.rs).
                 Some(exe) if cfg!(windows) && script::installs(&dir, &exe) => (script::installed(&dir).unwrap_or(exe), wine),
                 Some(exe) => (exe, wine),
                 // A folder with only a Windows build runs through Wine on Linux.
-                None if OS == "linux" && !wine => (install::find_executable(&dir, preferred, "windows").ok_or(NO_PROGRAM)?, true),
+                None if OS == "linux" && !wine => (install::find_executable(&dir, &preferred_for("windows"), "windows").ok_or(NO_PROGRAM)?, true),
                 None => return Err(NO_PROGRAM.into()),
             }
         }
@@ -552,6 +566,7 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     let copies = &options.copies;
     let setup_file = options.setup_file.as_deref();
     let plain = options.plain;
+    let own_launcher = options.own_launcher == Some(true);
     let mut options = launch::parse(options.command.as_deref().unwrap_or_default())?;
     // The player's own copies of the game, as the catalog says to give them (own_copy.rs), before their own options.
     // Through Wine or Proton (Quiver's or Steam's), the game reads a Windows path.
@@ -562,7 +577,9 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     // it starts as opening it from its folder would, and its own window takes the player through it.
     let words = app_folder.as_deref().filter(|_| !plain).and_then(|d| {
         let m = port_setup::read(d, setup_file).filter(|m| port_prepare::set_up(&data.0, m, d))?;
-        Some(port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d)))
+        let words = port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d));
+        // Its own launcher window first: all the same but what tells it to skip that window.
+        Some(if own_launcher { port_setup::with_own_launcher(words) } else { words })
     });
     if let Some(words) = words {
         copy_args.extend(words.args);
@@ -1520,6 +1537,71 @@ fn played_from(record: &str, now: u64) -> Option<Played> {
 }
 
 #[cfg(test)]
+mod own_launcher_tests {
+    use super::*;
+
+    /// A port that skips its own launcher window when a launcher starts it, as Metroid Dread's does on RECOMPLAUNCHER=1.
+    fn port() -> (tempfile::TempDir, Data) {
+        let data = tempfile::tempdir().unwrap();
+        let app = data.path().join("apps").join("Dread");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join(if cfg!(windows) { "Dread.exe" } else { "Dread" }), b"").unwrap();
+        let program = if cfg!(windows) { "Dread.exe" } else { "Dread" };
+        std::fs::write(app.join(port_setup::FILE), format!(r#"{{"format":1,"start":{{"program":"{program}","args":["--play","--data","{{data}}","--no-launcher"],"env":{{"SDL_HINT":"1"}}}}}}"#)).unwrap();
+        let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+        (data, state)
+    }
+
+    fn started(data: &Data, own_launcher: Option<bool>) -> (Vec<String>, Vec<(String, String)>) {
+        let program = if cfg!(windows) { "Dread.exe" } else { "Dread" };
+        let options = launch::LaunchOptions { own_launcher, ..Default::default() };
+        let target = target(data, "Dread", None, &[program.to_string()], false, None, &options).unwrap();
+        let (_, args, env) = target.command();
+        (args, env)
+    }
+
+    #[test]
+    fn play_starts_a_port_past_its_own_launcher_window() {
+        let (_dir, data) = port();
+        let (args, env) = started(&data, None);
+        assert!(args.contains(&"--play".to_string()), "{args:?}");
+        assert!(env.iter().any(|(k, v)| k == "RECOMPLAUNCHER" && v == "1"), "{env:?}");
+        assert_eq!(started(&data, Some(false)), (args, env), "chosen as Settings has it");
+    }
+
+    #[test]
+    fn its_own_launcher_keeps_all_but_what_skips_that_window() {
+        let (_dir, data) = port();
+        let (args, env) = started(&data, Some(true));
+        assert_eq!(args.len(), 2, "{args:?}");
+        assert_eq!(args[0], "--data", "where it keeps its saves and what setup made: {args:?}");
+        assert!(!env.iter().any(|(k, _)| k == "RECOMPLAUNCHER"), "{env:?}");
+        assert!(env.iter().any(|(k, _)| k == "RECOMPLAUNCHER_DATA") && env.iter().any(|(k, _)| k == "SDL_HINT"), "{env:?}");
+    }
+
+    /// ActRaiser Recompiled's folder holds a command-line tool beside its program, and the catalog names neither for
+    /// Windows: its setup file's program is the one Play starts.
+    #[test]
+    fn the_setup_files_program_beats_a_guess() {
+        let data = tempfile::tempdir().unwrap();
+        let app = data.path().join("apps").join("ActRaiser");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("actraiser-builder.exe"), b"").unwrap();
+        std::fs::write(app.join("ActRaiserRecompBuilder.exe"), b"").unwrap();
+        let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+        // A Windows build: through Wine off Windows.
+        let wine = !cfg!(windows);
+        let picked = |state: &Data| target(state, "ActRaiser", None, &[], wine, None, &Default::default()).unwrap().exe;
+        let guessed = picked(&state);
+        std::fs::write(app.join(port_setup::FILE), r#"{"format":1,"start":{"program":"./ActRaiserRecompBuilder.exe"}}"#).unwrap();
+        assert_eq!(picked(&state), app.join("ActRaiserRecompBuilder.exe"), "guessed {guessed:?} without the file");
+        // The catalog's own pick still comes first.
+        let catalog = target(&state, "ActRaiser", None, &["actraiser-builder.exe".into()], wine, None, &Default::default()).unwrap().exe;
+        assert_eq!(catalog, app.join("actraiser-builder.exe"));
+    }
+}
+
+#[cfg(test)]
 mod played_tests {
     use super::*;
 
@@ -2121,13 +2203,15 @@ mod shortcut_message_tests {
 /// closes. Linux only.
 #[cfg(target_os = "linux")]
 fn add_proton(data: &Data, name: &str, folder: &str, target: &shortcut::Target, icon: Option<&Path>, art: Vec<(String, PathBuf)>, batch: Option<&mut SteamBatch>) -> Result<SteamDone, String> {
-    let existing = steam::existing_desktop(&steam::Launcher::desktop_at(&data.0, folder));
-    // It's already in Steam the way it would be made: leave Steam's files as they are.
-    if matches!(existing, Some((_, false))) {
+    let desktop = steam::Launcher::desktop_at(&data.0, folder);
+    let existing = steam::existing_desktop(&desktop);
+    let mut shortcut = steam::Shortcut::new(name, target, icon);
+    // It's already in Steam the way it would be made: leave Steam's files as they are. One with other launch options
+    // (made before it was given Quiver's prefix, or with other options since) is changed.
+    if matches!(existing, Some((_, false))) && steam::existing_options(&desktop).as_deref() == Some(shortcut.launch_options.as_str()) {
         return Ok(SteamDone::already_there());
     }
     let launcher = steam::Launcher::write_proton(&data.0, folder, name, target, icon)?;
-    let mut shortcut = steam::Shortcut::new(name, target, icon);
     shortcut.shortcut_path = launcher.desktop().to_string_lossy().into_owned();
     shortcut.art = art;
     // Steam reads the grid folder as it loads, so artwork added now shows after a restart; the shortcut itself is already there.
@@ -2142,14 +2226,13 @@ fn add_proton(data: &Data, name: &str, folder: &str, target: &shortcut::Target, 
     }
     // Steam is running: it adds the shortcut itself, at once, and its own write is what lasts.
     let ids = match existing {
-        // One of this app that starts through Quiver: Steam's add can't change it, so a waiting copy writes this one
-        // with its id once Steam closes.
-        Some((id, true)) => {
+        // One of this app that starts through Quiver, or with other launch options: Steam's add can't change it, so
+        // a waiting copy writes this one with its id once Steam closes.
+        Some((id, _)) => {
             shortcut.appid = Some(id);
             queue_or_hold(data, folder, &shortcut, batch)?;
             return Ok(SteamDone::changed_after_restart());
         }
-        Some((id, false)) => vec![id],
         None => match steam::add_now(launcher.desktop()) {
             Ok(()) => steam_ids(&launcher, name),
             // Steam wouldn't take it now: a waiting copy adds it once Steam closes.
@@ -2649,7 +2732,9 @@ fn found_program(data: State<'_, Data>, folder: String, dir: Option<String>, pre
     if msi::installed(&dir) || setup::elsewhere(&dir) || flatpak::installed(&dir).is_some() {
         return Ok(None);
     }
-    let found = install::find_executable(&dir, &preferred, if wine { "windows" } else { OS }).or_else(|| (OS == "linux" && !wine).then(|| install::find_executable(&dir, &preferred, "windows")).flatten());
+    let os = if wine { "windows" } else { OS };
+    let found = install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, os), os)
+        .or_else(|| (OS == "linux" && !wine).then(|| install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, "windows"), "windows")).flatten());
     let Some(exe) = found else { return Ok(None) };
     let exe = if cfg!(windows) && script::installs(&dir, &exe) { script::installed(&dir).unwrap_or(exe) } else { exe };
     Ok(Some(exe.strip_prefix(&dir).unwrap_or(&exe).to_string_lossy().into_owned()))
@@ -2879,6 +2964,14 @@ async fn port_prepare_needed(data: State<'_, Data>, folder: String, dir: Option<
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(None) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(None) };
     Ok(port_prepare::needed(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies))).map(|step| PrepareAsk { label: step.label }))
+}
+
+/// Whether the app's port has its own setup file (port_setup.rs), in its folder or as the catalog has it: Play starts
+/// it past its own launcher window then, and the player can choose that window instead (`own_launcher`).
+#[tauri::command]
+async fn port_setup_present(data: State<'_, Data>, folder: String, dir: Option<String>, setup_file: Option<String>) -> Result<bool, String> {
+    let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(false) };
+    Ok(port_setup::read(&app_dir, setup_file.as_deref()).is_some())
 }
 
 /// The files the port's own setup step needs that the player hasn't given (port_prepare.rs), for Play to ask for first.
@@ -3711,6 +3804,12 @@ pub fn run() {
     if link.as_deref().is_some_and(links::forward) {
         return;
     }
+    // No window can open without WebView2: say so rather than close without a word (webview2_check.rs).
+    #[cfg(windows)]
+    if !webview2_check::present() {
+        webview2_check::explain();
+        std::process::exit(1);
+    }
     let builder = tauri::Builder::default().manage(links::Links::new(link.as_deref().and_then(links::parse)));
     // Chromium without its sandbox, as WebKitGTK ran here: with it, CEF aborts at start where unprivileged user
     // namespaces are restricted (Ubuntu 24.04 on) unless a setuid chrome-sandbox is installed, which only a deb
@@ -4011,6 +4110,7 @@ pub fn run() {
             old_prefix,
             find_copies,
             port_prepare_needed,
+            port_setup_present,
             port_prepare_missing,
             port_prepare,
             port_prepare_stop,

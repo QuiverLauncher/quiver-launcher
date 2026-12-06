@@ -9,11 +9,13 @@ import { createContext, startTransition, useCallback, useContext, useEffect, use
 import { msg, plural, t } from "@lingui/core/macro";
 import { ApiError, createClient, createGithub, createGitlab, createProviders, githubAsset, githubProvider, githubRepository, parseRepository, toRef, type Asset, type Client, type Console, type Entry, type Github, type Gitlab, type Os, type HistoryRelease, type Release, type SetupFile, type ReleaseScan, type ReleaseStatus, type UnverifiedRelease, type Verified, type Withdrawn, type Providers, type RepositoryRef } from "@quiverlauncher/api";
 import type { HiddenApp } from "./browse-hidden";
+import type { DiscoverRows } from "./discover-rows";
 import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type Installed, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, installable, installedFormat, installFormat, installPreference, isMsi, keepFormat, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormat, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
 import { appsDueToday, appsOnComputer, librarySummary } from "./usage-summary";
@@ -119,6 +121,16 @@ export type Install = {
    */
   group?: string;
   version: string; releasedAt?: number; releaseId?: string; folder: string; executables: string[]; wine?: boolean;
+  /**
+   * With `wine`: whether the release had a Linux build as well when the player chose Windows' (linux-build.ts), which
+   * updates keep. Unset on installs from before it was kept.
+   */
+  linuxBuild?: boolean;
+  /**
+   * What the app's releases said of a Linux build for this install, looked up once for each newest release (`of`,
+   * `linuxBuildKey`): `version`, the one with a Linux build to tell the player of.
+   */
+  linuxNow?: { of: string; version?: string };
   lastPlayed?: number;
   /** When it was installed here, not updated: a game's card plays the port got last until another is played (group.ts). */
   installedAt?: number;
@@ -382,7 +394,11 @@ type Launcher = {
    * `shortcut`: for a desktop or Steam shortcut, which starts the game itself once its saves are in line
    * (shortcut_play.rs); what Play would ask the player about first, the shortcut says to do in Quiver instead.
    */
-  play: (id: string, executable?: string, withoutCopy?: boolean, shortcut?: ShortcutPlay) => Promise<void>;
+  /** `ownLauncher`: open the app's own launcher window first (true) or go straight in (false); unset, as the app's
+   * Launch options and Settings say. */
+  play: (id: string, executable?: string, withoutCopy?: boolean, shortcut?: ShortcutPlay, ownLauncher?: boolean) => Promise<void>;
+  /** Finds the files an installed app's own setup step needs, as Play does, so its page says so before Play is pressed. */
+  checkPortFiles: (id: string) => Promise<void>;
   /** Runs a Windows installer's setup again, for the version installed. */
   reinstall: (id: string) => Promise<void>;
   /** Stops a download; whatever was installed before stays as it was. */
@@ -1681,6 +1697,11 @@ export type Settings = {
    * updates through its setup either way.
    */
   runSetupPrograms?: boolean;
+  /**
+   * False: Play starts a port with its own setup file past its own launcher window, as the file says. Unset: Play
+   * opens that window first, dropping only what tells it to skip the window. Each app's Launch options can choose otherwise.
+   */
+  openOwnLauncher?: boolean;
   /** How many downloads run at once (download-slots.ts); unset: DOWNLOADS_AT_ONCE. */
   downloadsAtOnce?: number;
   /** Every new install asks where it goes first (Install to…), whichever button started it. */
@@ -1699,6 +1720,8 @@ export type Settings = {
   hidden?: string[];
   /** Apps (ids) whose page no longer asks the player to share their setup (share-setup-ui.tsx): they said Not now. */
   shareSetupHidden?: string[];
+  /** Apps (ids) whose page no longer says a Linux build came out (linux-build-ui.tsx): they said Not now. */
+  linuxBuildHidden?: string[];
   /** The strip above the library doesn't offer the updates waiting; the Downloads button's count and page still do. */
   updatesBannerOff?: boolean;
   /** The updates the player said Not now to on that strip, as "app@version" (`updateKeysOf`): it's back for a new one. */
@@ -1736,6 +1759,8 @@ export type Settings = {
   browseCards?: { look?: string; details?: string[]; wrap?: boolean };
   /** Apps hidden from Browse here (browse-hidden.ts); apart from `hidden`, the library's. */
   browseHidden?: HiddenApp[];
+  /** Discover's rows in the player's order, some hidden (discover-rows.ts); unset is the usual ones. */
+  discoverRows?: DiscoverRows;
   /** How the library is sorted (sort.ts); unset is recently played. */
   librarySort?: string;
   /** The library's tab, when it's one kept (library.tsx keepsTab); unset is All. */
@@ -1884,6 +1909,17 @@ export const telemetryContext = (config: Config): TelemetryContext => ({
 
 /** The launcher can't go on to the point where usage data starts by itself. */
 export const startupFailed = () => native.config().then((config) => reportStartupFailure(telemetryContext(config)), () => {});
+
+/**
+ * The files an install's own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
+ * the catalog's, rather than the step run to fail without them. Nothing when there's nothing to ask or to let go.
+ */
+async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFile: string | undefined): Promise<SetupFile[] | undefined> {
+  const starting = { ...saved.launch, copies: launchCopies(entry, saved), ...(setupFile ? { setupFile } : {}) };
+  const missing = (await native.portPrepareMissing(saved.folder, saved.dir, starting).catch(() => null)) ?? [];
+  const asked = portFilesFor(entry, saved, missing);
+  return asked.length || saved.portFiles?.length ? asked : undefined;
+}
 
 export function LauncherProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -2453,6 +2489,27 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
   }, [catalog, installs, library, client]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // On Linux, an app on Windows' build through Wine: whether a Linux build has come out since, for its page and the
+  // library's strip to tell of (linux-build.ts). Asked once for each newest release, and kept with the install.
+  const linuxAsked = useRef(new Set<string>());
+  useEffect(() => {
+    if (config.os !== "linux") return;
+    for (const item of library) {
+      const entry = catalog[item.id];
+      const install = installs[item.id];
+      if (!entry?.slug || !install || isCustom(item.id) || isLocal(item.id)) continue;
+      const asked = { entry, install, os: config.os, arch: config.arch, hidden: settings.linuxBuildHidden };
+      const key = `${item.id}@${linuxBuildKey(entry)}`;
+      if (!linuxBuildUnknown(asked) || linuxAsked.current.has(key)) continue;
+      linuxAsked.current.add(key);
+      client
+        .releases(entry.slug, 20, null)
+        .then((page) => setInstalls((i) => (i[item.id]?.wine && i[item.id].version === install.version ? { ...i, [item.id]: { ...i[item.id], ...linuxBuildFound({ ...asked, install: i[item.id] }, page.items) } } : i)))
+        // Offline, or the site's down: asked again the next time the launcher starts.
+        .catch(() => {});
+    }
+  }, [catalog, installs, library, client, settings.linuxBuildHidden]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /**
    * The release an install (or a new one) here takes ahead of the verified one, with Newest right away or when the
    * player asks to update early: the newest in
@@ -2969,6 +3026,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         // The other system's build in place of the one there was: the programs the player picked, and what ran them,
         // were the old build's. Its command line stays.
         const wine = asset.os === "windows" && config.os === "linux";
+        // Windows' build on Linux: whether this release had a Linux build too, so its page tells of one only when it's new.
+        // An update keeps what was so when they chose it (from before that was kept: what the release they had says).
+        const had = listed?.find((r) => was && bare(r.version) === bare(was.version));
+        const linuxBuild = !wine
+          ? undefined
+          : was?.wine && !options.platform
+            ? (was.linuxBuild ?? (had && hasLinuxBuild(wanted(had.assets), config.arch, (had.installationOverride ?? entry.launcher).releaseAssetFilter)))
+            : hasLinuxBuild(wanted(release.assets), config.arch, settings.releaseAssetFilter);
         const old = i[entry.id]?.launch;
         // A program the player chose that the update took away (an earlier release's copy of it) is now this one's.
         const launch = withReplaced(old && Boolean(i[entry.id]?.wine) !== wine ? launchAcross(old, wine) : old, done.replaced, done.dir);
@@ -2976,7 +3041,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
@@ -3414,7 +3479,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       add(entry);
       await installEntry(entry, release, { pin: options?.pin, unverified: options?.unverified || Boolean(options?.blocked), blocked: options?.blocked, asset: options?.asset, platform: options?.platform, to: options?.to, early: options?.early, setups: options?.setups });
     },
-    async play(id, executable, withoutCopy, shortcut) {
+    async checkPortFiles(id) {
+      const saved = installs[id];
+      const slug = catalog[id]?.slug;
+      if (!saved || config.os === "android" || config.os === "ios" || preparingNow.current?.id === id) return;
+      const asked = await portFilesAsked(catalog[id], saved, slug ? await setupFileText(client, slug) : undefined);
+      // Only when what's asked changed: the page asks each time it opens.
+      const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id);
+      if (asked && !same(asked, saved.portFiles)) setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
+    },
+    async play(id, executable, withoutCopy, shortcut, ownLauncher) {
       /**
        * A shortcut's app doesn't start: with what to say, which a Quiver the shortcut started shows its window for
        * first, so it stays open with it rather than quitting with nothing left to do.
@@ -3436,14 +3510,18 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const desktop = config.os !== "android" && config.os !== "ios";
       const slug = catalog[id]?.slug;
       const setupFile = slug && desktop ? await setupFileText(client, slug) : undefined;
+      // Its own launcher window first, when the player chose that and the port has a setup file that would skip it:
+      // started as Play would start it, copies, setup step and all, but for what tells it to skip that window.
+      const own =
+        desktop &&
+        (ownLauncher ?? saved.launch?.ownLauncher ?? settings.openOwnLauncher !== false) &&
+        (await native.portSetupPresent(saved.folder, saved.dir, setupFile).catch(() => false));
       // The files its own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
       // the catalog's, rather than the step run to fail without them.
       let portFiles = saved.portFiles;
       if (desktop && !withoutCopy) {
-        const starting = { ...saved.launch, copies: launchCopies(catalog[id], saved), ...(setupFile ? { setupFile } : {}) };
-        const missing = (await native.portPrepareMissing(saved.folder, saved.dir, starting).catch(() => null)) ?? [];
-        const asked = portFilesFor(catalog[id], saved, missing);
-        if (asked.length || portFiles?.length) {
+        const asked = await portFilesAsked(catalog[id], saved, setupFile);
+        if (asked) {
           portFiles = asked;
           setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
         }
@@ -3460,7 +3538,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const programs = install.launch?.programs ?? [];
       if (!executable && programs.length > 1 && !shortcut) return chooseProgram(id);
       const chosen = executable ?? programs[0];
-      const launch = { ...install.launch, ...(chosen ? { executable: chosen } : {}), windowsRunner: settings.windowsRunner, copies: launchCopies(catalog[id], install) };
+      const launch = { ...install.launch, ...(chosen ? { executable: chosen } : {}), windowsRunner: settings.windowsRunner, copies: launchCopies(catalog[id], install), ownLauncher: own };
       let program = install.program;
       // A Windows installer's program the player didn't choose after its setup: they choose it now.
       if (install.installer && !program) {
@@ -3470,7 +3548,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       setInstalls((i) => ({ ...i, [id]: { ...i[id], lastPlayed: Date.now(), ...(program ? { program } : {}) } }));
       const ref = appRef(id, catalog[id]?.slug ?? allItems.find((i) => i.id === id)?.slug ?? "");
-      const played = { ...playedRef(ref, install.version), wine: Boolean(install.wine), via: shortcut ? (shortcut.hidden ? "shortcut_hidden" : "shortcut") : "play" };
+      const played = { ...playedRef(ref, install.version), wine: Boolean(install.wine), via: shortcut ? (shortcut.hidden ? "shortcut_hidden" : "shortcut") : "play", ...(own ? { own_launcher: true } : {}) };
       const asking = (conflict: Conflict) => new Promise<"cloud" | "here" | null>((resolve) => setSavesConflict({ ...conflict, answer: (keep) => (setSavesConflict(null), resolve(keep)) }));
       // A Quiver a shortcut started has no window: it shows one for the question, and hides it again once answered.
       const ask = !shortcut?.hidden
@@ -3521,7 +3599,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const starting = setupFile ? { ...launch, setupFile } : launch;
       // The port's own setup step first, when it hasn't run for this release or these copies (port_prepare.rs), in a
       // window a shortcut's Quiver shows for it. It failing, or the player stopping it, starts nothing.
-      const prepare = config.os !== "android" && config.os !== "ios" ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
+      const prepare = desktop ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
       if (prepare) {
         // One setup step at a time: another's runs on in the corner, and this one waits to be asked for again.
         const other = preparingNow.current;
