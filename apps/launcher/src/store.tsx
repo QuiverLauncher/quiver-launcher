@@ -1650,7 +1650,7 @@ export type Settings = {
   runSetupPrograms?: boolean;
   /**
    * False: Play starts a port with its own setup file past its own launcher window, as the file says. Unset: Play
-   * opens that window first, starting it as its folder would. Each app's Launch options can choose otherwise.
+   * opens that window first, dropping only what tells it to skip the window. Each app's Launch options can choose otherwise.
    */
   openOwnLauncher?: boolean;
   /** How many downloads run at once (download-slots.ts); unset: DOWNLOADS_AT_ONCE. */
@@ -3404,12 +3404,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const slug = catalog[id]?.slug;
       const setupFile = slug && desktop ? await setupFileText(client, slug) : undefined;
       // Its own launcher window first, when the player chose that and the port has a setup file that would skip it:
-      // started as its folder would start it, so that window does what Quiver's setup would (copies, setup step).
+      // started as Play would start it, copies, setup step and all, but for what tells it to skip that window.
       const own =
         desktop &&
         (ownLauncher ?? saved.launch?.ownLauncher ?? settings.openOwnLauncher !== false) &&
         (await native.portSetupPresent(saved.folder, saved.dir, setupFile).catch(() => false));
-      if (own) withoutCopy = true;
       // The files its own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
       // the catalog's, rather than the step run to fail without them.
       let portFiles = saved.portFiles;
@@ -3434,7 +3433,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const programs = install.launch?.programs ?? [];
       if (!executable && programs.length > 1 && !shortcut) return chooseProgram(id);
       const chosen = executable ?? programs[0];
-      const launch = { ...install.launch, ...(chosen ? { executable: chosen } : {}), windowsRunner: settings.windowsRunner, copies: own ? [] : launchCopies(catalog[id], install), ownLauncher: own };
+      const launch = { ...install.launch, ...(chosen ? { executable: chosen } : {}), windowsRunner: settings.windowsRunner, copies: launchCopies(catalog[id], install), ownLauncher: own };
       let program = install.program;
       // A Windows installer's program the player didn't choose after its setup: they choose it now.
       if (install.installer && !program) {
@@ -3495,7 +3494,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const starting = setupFile ? { ...launch, setupFile } : launch;
       // The port's own setup step first, when it hasn't run for this release or these copies (port_prepare.rs), in a
       // window a shortcut's Quiver shows for it. It failing, or the player stopping it, starts nothing.
-      const prepare = desktop && !own ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
+      const prepare = desktop ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
       if (prepare) {
         // One setup step at a time: another's runs on in the corner, and this one waits to be asked for again.
         const other = preparingNow.current;

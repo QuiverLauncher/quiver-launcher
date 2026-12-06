@@ -186,8 +186,8 @@ export type LaunchOptions = {
   /** The port's own setup file as the catalog has it (port-setup.ts), for what it starts its program with; never saved. */
   setupFile?: string;
   /**
-   * A port with its own setup file opens its own launcher window first: started as its folder would start it, without
-   * what tells it to skip that window. Saved, the app's own choice (unset: Settings' `openOwnLauncher`); Play passes
+   * A port with its own setup file opens its own launcher window first: started as Play starts it, without what tells
+   * it to skip that window (port_setup.rs's `with_own_launcher`). Saved, the app's own choice (unset: Settings' `openOwnLauncher`); Play passes
    * the one it goes by.
    */
   ownLauncher?: boolean;

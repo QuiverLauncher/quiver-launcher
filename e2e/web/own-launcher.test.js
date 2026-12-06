@@ -1,6 +1,6 @@
 /**
  * A port with its own setup file can start past its own launcher window. "Open app's launcher", on its page and its
- * card's menu, starts it with that window (as its folder would). That's what Play does by default; Settings and its
+ * card's menu, starts it with that window (Play's way, without what skips it). That's what Play does by default; Settings and its
  * Launch options can make Play go straight in, and the button then opens the window. What it's started with is lib.rs's, with its own tests; here the
  * launch call's `ownLauncher` is what the page decides.
  */
@@ -28,11 +28,10 @@ test("set to go straight in, Play does, and Open app's launcher opens the app's 
     const [play, window] = await launched(page);
     assert.equal(play.ownLauncher, false);
     assert.equal(window.ownLauncher, true);
-    assert.deepEqual(window.copies, [], "its own window asks for the game itself");
     assert.equal(
       await page.evaluate(() => window.__calls.filter((c) => c.cmd === "port_prepare_needed").length),
-      1,
-      "Quiver's own setup step is only looked at for Play",
+      2,
+      "Quiver's own setup step is looked at either way",
     );
     // The card's menu has it too.
     await page.keyboard.press("Escape");

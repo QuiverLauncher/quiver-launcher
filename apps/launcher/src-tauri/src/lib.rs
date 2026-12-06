@@ -551,7 +551,8 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     };
     let copies = &options.copies;
     let setup_file = options.setup_file.as_deref();
-    let plain = options.plain || options.own_launcher == Some(true);
+    let plain = options.plain;
+    let own_launcher = options.own_launcher == Some(true);
     let mut options = launch::parse(options.command.as_deref().unwrap_or_default())?;
     // The player's own copies of the game, as the catalog says to give them (own_copy.rs), before their own options.
     // Through Wine or Proton (Quiver's or Steam's), the game reads a Windows path.
@@ -562,7 +563,9 @@ fn target(data: &Data, folder: &str, dir: Option<String>, preferred: &[String], 
     // it starts as opening it from its folder would, and its own window takes the player through it.
     let words = app_folder.as_deref().filter(|_| !plain).and_then(|d| {
         let m = port_setup::read(d, setup_file).filter(|m| port_prepare::set_up(&data.0, m, d))?;
-        Some(port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d)))
+        let words = port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d));
+        // Its own launcher window first: all the same but what tells it to skip that window.
+        Some(if own_launcher { port_setup::with_own_launcher(words) } else { words })
     });
     if let Some(words) = words {
         copy_args.extend(words.args);
@@ -664,8 +667,7 @@ fn start(
     let log = game_log::GameLog::new(&data.0, id.as_deref().unwrap_or(folder), !already);
     // The values the port's own setup file asks for in its settings files (port_config.rs), before it reads them. Not
     // under a copy already running, which may be writing them itself.
-    // Nor when the player opens its own launcher window, which has these settings for them to change there.
-    if let Some(d) = app_folder.as_deref().filter(|_| !already && launch.own_launcher != Some(true)) {
+    if let Some(d) = app_folder.as_deref().filter(|_| !already) {
         if let Some(m) = port_setup::read(d, launch.setup_file.as_deref()).filter(|m| port_setup::starts(m, d, &target.exe) && port_prepare::set_up(&data.0, m, d)) {
             let game = launch::port_inputs(&launch.copies).remove("game");
             port_config::at_start(&m, d, OS == "linux" && (target.program != target.exe || target.steam_proton), game.as_deref());
@@ -1531,7 +1533,7 @@ mod own_launcher_tests {
         std::fs::create_dir_all(&app).unwrap();
         std::fs::write(app.join(if cfg!(windows) { "Dread.exe" } else { "Dread" }), b"").unwrap();
         let program = if cfg!(windows) { "Dread.exe" } else { "Dread" };
-        std::fs::write(app.join(port_setup::FILE), format!(r#"{{"format":1,"start":{{"program":"{program}","args":["--play","--data","{{data}}"],"env":{{"SDL_HINT":"1"}}}}}}"#)).unwrap();
+        std::fs::write(app.join(port_setup::FILE), format!(r#"{{"format":1,"start":{{"program":"{program}","args":["--play","--data","{{data}}","--no-launcher"],"env":{{"SDL_HINT":"1"}}}}}}"#)).unwrap();
         let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
         (data, state)
     }
@@ -1554,11 +1556,13 @@ mod own_launcher_tests {
     }
 
     #[test]
-    fn its_own_launcher_starts_it_as_its_folder_would() {
+    fn its_own_launcher_keeps_all_but_what_skips_that_window() {
         let (_dir, data) = port();
         let (args, env) = started(&data, Some(true));
-        assert!(args.is_empty(), "{args:?}");
-        assert!(!env.iter().any(|(k, _)| k.starts_with("RECOMPLAUNCHER") || k == "SDL_HINT"), "{env:?}");
+        assert_eq!(args.len(), 2, "{args:?}");
+        assert_eq!(args[0], "--data", "where it keeps its saves and what setup made: {args:?}");
+        assert!(!env.iter().any(|(k, _)| k == "RECOMPLAUNCHER"), "{env:?}");
+        assert!(env.iter().any(|(k, _)| k == "RECOMPLAUNCHER_DATA") && env.iter().any(|(k, _)| k == "SDL_HINT"), "{env:?}");
     }
 }
 
