@@ -180,7 +180,7 @@ test("an error from the site is thrown with its message", async () => {
   await expect(createClient("https://api.test", { fetch }).facets()).rejects.toThrow("Unable to load catalog");
 });
 
-test("when api.quiverlauncher.com can't be reached, the deployment's own host answers from then on", async () => {
+test("when api.quiverlauncher.com can't be reached, it falls back for the cooldown and returns once recovered", async () => {
   const asked: string[] = [];
   const fell: unknown[] = [];
   let down = true;
@@ -189,11 +189,14 @@ test("when api.quiverlauncher.com can't be reached, the deployment's own host an
     if (url.startsWith(DEFAULT_API) && down) throw new TypeError("Failed to fetch");
     return new Response(JSON.stringify({ total: 1, consoles: [] }), { status: 200 });
   }) as typeof globalThis.fetch;
-  const client = createClient(DEFAULT_API, { fetch, onFallback: (e) => fell.push(e) });
+  const client = createClient(DEFAULT_API, { fetch, fallbackCooldownMs: 25, onFallback: (e) => fell.push(e) });
   expect(await client.facets()).toEqual({ total: 1, consoles: [] });
   down = false;
   await client.facets();
   expect(asked).toEqual([`${DEFAULT_API}/facets`, `${FALLBACK_API}/facets`, `${FALLBACK_API}/facets`]);
+  await new Promise((r) => setTimeout(r, 35));
+  await client.facets();
+  expect(asked).toEqual([`${DEFAULT_API}/facets`, `${FALLBACK_API}/facets`, `${FALLBACK_API}/facets`, `${DEFAULT_API}/facets`]);
   expect(fell).toHaveLength(1);
 });
 
@@ -208,10 +211,21 @@ test("calls already on their way when it falls back tell about it once", async (
   expect(fell).toHaveLength(1);
 });
 
-test("the proxy's 499 falls back too, but a real answer, another address or a failing fallback doesn't", async () => {
-  const proxy = (async (url: string) =>
-    new Response("{}", { status: url.startsWith(DEFAULT_API) ? 499 : 200 })) as typeof globalThis.fetch;
-  expect(await createClient(DEFAULT_API, { fetch: proxy }).facets()).toEqual({});
+test("the proxy's 499 falls back for that request only, without stranding subsequent calls on the fallback host", async () => {
+  const proxyAsked: string[] = [];
+  let failOnce = true;
+  const proxy = (async (url: string) => {
+    proxyAsked.push(url);
+    if (url.startsWith(DEFAULT_API) && failOnce) {
+      failOnce = false;
+      return new Response("{}", { status: 499 });
+    }
+    return new Response("{}", { status: 200 });
+  }) as typeof globalThis.fetch;
+  const proxyClient = createClient(DEFAULT_API, { fetch: proxy });
+  expect(await proxyClient.facets()).toEqual({});
+  expect(await proxyClient.facets()).toEqual({});
+  expect(proxyAsked).toEqual([`${DEFAULT_API}/facets`, `${FALLBACK_API}/facets`, `${DEFAULT_API}/facets`]);
 
   const asked: string[] = [];
   const missing = (async (url: string) => (asked.push(url), new Response("{}", { status: 404 }))) as typeof globalThis.fetch;

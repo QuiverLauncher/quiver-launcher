@@ -24,7 +24,7 @@ import { TabScroller } from "./tab-scroller";
 import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, layoutTip, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, prefetchHistory, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -335,7 +335,6 @@ export function App() {
         const item = library.find((i) => i.slug === at);
         if (item && isOwn(item.id)) return;
         prefetchApp(client, at);
-        prefetchHistory(client, at);
         const listed = (item && catalog[item.id]) || keptEntry(at);
         if (!listed) return;
         // As the page shows it: with the player's own name and artwork.
@@ -927,7 +926,7 @@ function BrowsePage({
   const [games, setGames] = useState<GameMatch[]>([]);
   // The search whose games are in.
   const [gamesFor, setGamesFor] = useState<string | null>(null);
-  const query = useDebounced(search, 250);
+  const query = useDebounced(search, 450);
   const searching = Boolean(query.trim());
   // Only the newest request's answer is shown: an older one can arrive after it.
   const latest = useRef(0);
@@ -2699,7 +2698,10 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
 
 /** Signing in is optional: it syncs the library and lets players review apps. */
 function SignIn({ onClose }: { onClose: () => void }) {
-  const { signIn, signInWith, emailLogin } = useAccount();
+  const { signIn, signInWith, emailLogin, loadAuthProviders } = useAccount();
+  useEffect(() => {
+    loadAuthProviders?.();
+  }, [loadAuthProviders]);
   const [create, setCreate] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [username, setUsername] = useState("");
