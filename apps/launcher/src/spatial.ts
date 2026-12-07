@@ -552,12 +552,22 @@ const easing = new Map<Element, { to: number; frame: number }>();
  */
 const easingSideways = new Map<Element, { to: number; frame: number }>();
 
-function easeTo(el: Element, to: number, axis: "scrollTop" | "scrollLeft" = "scrollTop") {
+/** A wheel's turn over `el`, eased there as Settings' smooth scrolling does, whatever the setting (Library look's list). */
+export function easeWheel(_el: Element, e: WheelEvent) {
+  if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+  // What really scrolls there (it, or what holds it): nothing with room that way, the browser's own.
+  const area = wheelArea(e.target as Element | null, Math.sign(e.deltaY));
+  if (!area) return;
+  e.preventDefault();
+  easeTo(area, headed(area) + wheelPixels(e, area.clientHeight) * wheelSpeed, "scrollTop", true);
+}
+
+function easeTo(el: Element, to: number, axis: "scrollTop" | "scrollLeft" = "scrollTop", always = false) {
   const [eases, max] = axis === "scrollTop" ? [easing, el.scrollHeight - el.clientHeight] : [easingSideways, el.scrollWidth - el.clientWidth];
   const top = Math.max(0, Math.min(max, Math.round(to)));
   const running = eases.get(el);
   if (running) return void (running.to = top);
-  if (!smooth || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return void (el[axis] = top);
+  if ((!smooth && !always) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return void (el[axis] = top);
   const state = { to: top, frame: 0 };
   eases.set(el, state);
   let last = performance.now();
@@ -610,7 +620,8 @@ export function setScrolling({ scrollSpeed, smoothScrollOff }: { scrollSpeed?: n
   if (ours) window.addEventListener("wheel", wheeled, { passive: false });
   else window.addEventListener("wheel", stoppedByWheel, { passive: true });
 }
-const stoppedByWheel = () => stopEasing();
+// Not a turn something eased itself (Library look's list, easeWheel): that would stop it as it starts.
+const stoppedByWheel = (e: WheelEvent) => void (e.defaultPrevented || stopEasing());
 
 /** A wheel's turn in pixels, from lines (Firefox's, a few mice's) or pages. */
 export function wheelPixels(e: Pick<WheelEvent, "deltaY" | "deltaMode">, page: number) {
@@ -638,7 +649,8 @@ function wheelArea(from: Element | null, way: number): Element | null {
  * and so is sideways scrolling.
  */
 function wheeled(e: WheelEvent) {
-  if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return void stopEasing();
+  if (e.defaultPrevented) return;
+  if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return void stopEasing();
   const area = wheelArea(e.target as Element | null, Math.sign(e.deltaY));
   if (!area) return void stopEasing();
   e.preventDefault();

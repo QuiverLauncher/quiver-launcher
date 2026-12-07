@@ -11,7 +11,7 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { ApiError, providerFor, type AiUse, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type ReleaseScan, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
-import { EasySetupChip, OS_NAMES, ReleaseBadge, alertTitles, badgeState, hasEasySetup, fullDate, platformList, relativeTime, tagLabel } from "@quiverlauncher/ui";
+import { EasySetupChip, OS_ICONS, OS_NAMES, ReleaseBadge, alertTitles, badgeState, hasEasySetup, fullDate, platformList, relativeTime, tagLabel } from "@quiverlauncher/ui";
 import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { Markdown, readmeImages } from "@quiverlauncher/ui/markdown";
 import { cacheOf, keepsReadme } from "./cache";
@@ -1585,6 +1585,10 @@ export function Versions({
         <div className="segmented" role="group" aria-label={t({ message: "Build", comment: "Which platform's build of an app to install, as Linux or Windows through Wine" })}>
           {builds.map((os) => (
             <button key={os} type="button" aria-pressed={os === platform} onClick={() => setPlatform(os)}>
+              {(() => {
+                const Icon = OS_ICONS[os];
+                return Icon && <Icon size={14} aria-hidden="true" />;
+              })()}
               {buildName(os)}
             </button>
           ))}

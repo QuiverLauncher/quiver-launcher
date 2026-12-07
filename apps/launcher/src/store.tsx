@@ -1644,6 +1644,8 @@ export type Settings = {
   smoothScrollOff?: boolean;
   /** The Single row layout's wheel: each notch picks the next card along (grows it), rather than sliding the row 3 or 4 cards. */
   rowWheelCards?: boolean;
+  /** The wheel over the library's rows (Simple's, or Grid's rows) scrolls up and down as anywhere else: On Row Hover's Vertical Default. */
+  rowWheelVertical?: boolean;
   /** With Card by card: the mouse over the library's rows (Simple's, or Grid's rows) only says which row the wheel moves along; it picks no game. */
   rowHoverOff?: boolean;
   /** Settings' parts start folded away when a section opens (settings-page.tsx's useFolding); unset, open. */
@@ -1667,10 +1669,18 @@ export type Settings = {
   uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>;
   /** Each library layout's own Background music, Interface sounds or Mouse and rows; unset, the global ones (layout-settings.ts). */
   layoutOwn?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", Partial<Settings>>>>>;
+  /** A layout's own of a part turned off: kept in layoutOwn for turning on again, the global ones used meanwhile. */
+  layoutOwnOff?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", true>>>>;
+  /** The settings each layout changed in its own parts, by hand, as paths (layout-settings.ts's changedOf). */
+  layoutOwnSet?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", string[]>>>>;
   /** Library look's General and Cards: the layouts (List, Grid, Simple) whose are their own (custom), not the ones they share (library-view.tsx). */
   lookCustom?: Partial<Record<"grid" | "sidebar" | "row", { general?: true; cards?: true }>>;
   /** The shared General and Cards settings, and each custom layout's own: whichever the library isn't showing now, put back as it goes into a layout. */
   lookByLayout?: Partial<Record<"shared" | "grid" | "sidebar" | "row", { general?: Record<string, unknown>; cards?: Record<string, unknown> }>>;
+  /** Library look options each layout changed by hand while custom, by key (details by each: details.icon): their dots. */
+  lookChanged?: Partial<Record<"grid" | "sidebar" | "row", string[]>>;
+  /** New library look's sections each layout has its own of (look-own.ts): their values, what it changed by hand, off. */
+  lookOwn?: Partial<Record<"grid" | "sidebar" | "row", Partial<Record<string, { values: Record<string, unknown>; changed: string[]; off?: true }>>>>;
   /** A picture behind the library's grid (library-background.tsx), as in Quiver Launcher 3. */
   libraryBackground?: string;
   /** Its opacity, 0 to 1; unset, library-background.tsx's default. */

@@ -3937,6 +3937,12 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
  */
 .settings-pane .settings-section > .home-choice { padding: 0 12px; }
 .settings-pane .home-choice .view-choice { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
+/* Mouse hover: its choices lined up on their left, after the widest name. */
+@media (min-width: 521px) {
+  .settings-pane .home-choice.mouse-hover { display: grid; grid-template-columns: auto 1fr; }
+  .settings-pane .home-choice.mouse-hover > .view-choice { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+  .settings-pane .home-choice.mouse-hover > .view-choice > .segmented { justify-self: start; }
+}
 /* On a phone the box is as wide as the room it has: full width and set in, it ran off the side of the screen. And where
    the name and the choices don't fit side by side, the choices go under the name. */
 @media (max-width: 520px) {
@@ -4388,6 +4394,12 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .segmented[data-glide-ready]::before { transition: transform 0.24s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.24s cubic-bezier(0.3, 0.7, 0.2, 1), height 0.24s ease; }
 .segmented[data-glide] > button[aria-pressed="true"] { background: transparent !important; box-shadow: none !important; }
 @media (prefers-reduced-motion: reduce) { .segmented[data-glide-ready]::before { transition: none; } }
+/* Settings' Global / List / Grid / Simple picker: its lit tile glides to the one picked, as the toggles' box does. */
+.settings-pane .layout-pick { position: relative; isolation: isolate; }
+.settings-pane .layout-pick[data-glide]::before { content: ""; position: absolute; top: 0; left: 0; z-index: -1; width: var(--seg-w); height: var(--seg-h); transform: translate(var(--seg-x), var(--seg-y)); border-radius: 6px; background: color-mix(in srgb, var(--fg) 18%, transparent); pointer-events: none; }
+.settings-pane .layout-pick[data-glide-ready]::before { transition: transform 0.24s cubic-bezier(0.3, 0.7, 0.2, 1), width 0.24s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.settings-pane .layout-pick[data-glide] > button[aria-pressed="true"] { background: transparent; }
+@media (prefers-reduced-motion: reduce) { .settings-pane .layout-pick[data-glide-ready]::before { transition: none; } }
 /* Collapse all groups: a little further right, nearer the Groups folder, its lines bolder. */
 .search-row .search button.search-filters.fold-all { margin-left: 6px; margin-right: -18px; }
 .search-row .search button.search-filters.fold-all > svg { stroke-width: 2.75; }
@@ -4565,11 +4577,18 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .menu.floating.sheet > .sheet-bar > .sheet-tools { display: flex; align-items: center; margin-left: auto; }
 .menu.floating.sheet > .sheet-bar > .sheet-tools:empty { display: none; }
 /* Library look's title: light grey and smaller, its icon plain, in a neutral colour. */
-.menu.view-panel > .sheet-bar > .sheet-title { gap: 8px; color: var(--text-2); font-size: 14px; }
+.menu.view-panel > .sheet-bar > .sheet-title { gap: 8px; color: var(--muted); font-size: 14px; font-weight: 400; }
 .menu.view-panel > .sheet-bar > .sheet-title > .sheet-icon { width: auto; height: auto; border-radius: 0; background: none; color: var(--muted); }
 .menu.floating.sheet > .sheet-bar > .sheet-tools > .layout-group { margin: 0; padding: 0; }
 /* Library look's Grid, List and Single row on its title bar: the same toggle as those in the window. */
 .menu.floating.sheet > .sheet-bar > .sheet-tools .segmented { background: color-mix(in srgb, var(--strong) 10%, transparent); }
+/* Library look's title bar: its title at the left, List, Grid and Simple in the middle, bigger and roomier, Close at the right. */
+.menu.view-panel > .sheet-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.menu.view-panel > .sheet-bar > .sheet-tools { margin: 0; justify-self: center; }
+.menu.view-panel > .sheet-bar > button.sheet-close { justify-self: end; }
+.menu.view-panel > .sheet-bar > .sheet-tools .segmented { gap: 4px; padding: 4px; border-radius: 10px; }
+.menu.view-panel > .sheet-bar > .sheet-tools .segmented button { gap: 8px; padding: 8px 18px; font-size: 14px; }
+.menu.view-panel > .sheet-bar > .sheet-tools .segmented button > svg { width: 17px; height: 17px; }
 /* The toggles' buttons not picked: a soft light coming in under the pointer. */
 :is(.view-options, .sheet-tools) .segmented button { transition: background-color 0.18s ease, color 0.18s ease; }
 :is(.view-options, .sheet-tools) .segmented button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--strong) 8%, transparent); }
@@ -4647,6 +4666,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Card layout's choices: full width, as Banners' are. */
 :is(.menu.view-panel, .settings-pane) .view-options .view-section-body > .view-choice.layout-group { margin: 0; padding: 0; }
 :is(.menu.view-panel, .settings-pane) .view-options .view-section-body > .view-choice.layout-group > .segmented { justify-self: stretch; }
+/* The Library look's main List / Grid / Simple tabs: on a light grey box. */
+:is(.menu.floating.view-panel > .sheet-bar > .sheet-tools, .menu.view-panel .view-options.sectioned, .settings-pane) .view-choice.layout-group > .segmented { background: color-mix(in srgb, var(--fg) 14%, transparent); }
 /* Customise library and Add an app: after 2 seconds without the pointer on the tools, both fade to 30% together; the pointer there, or one open, brings both back at once. */
 @keyframes tools-wake { from { opacity: 1; } }
 .library-tools > :is(.view-options-button, .add-app) { opacity: 0.3; transition: opacity 0.4s ease 2s, visibility 0.2s; animation: tools-wake 0.4s ease 2s backwards; }
@@ -4666,7 +4687,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Search at the left: one row, the search (and Sort) at the left, the playlists in the middle, the tools at the right. */
 .library-bar.search-left:not(.stacked, .with-panel) { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; }
 .library-bar.search-left:not(.stacked, .with-panel) > .search-row { grid-column: 1; grid-row: 1; justify-content: flex-start; padding-inline: 0; translate: none; }
-.library-bar.search-left:not(.stacked, .with-panel) > .search-row > .search { flex: 0 1 360px; min-width: 200px; }
+.library-bar.search-left:not(.stacked, .with-panel) > .search-row > .search { flex: 0 1 560px; min-width: 200px; }
 .library-bar.search-left:not(.stacked, .with-panel) > .playlists { grid-column: 2; grid-row: 1; justify-self: center; max-width: 100%; }
 .library-bar.search-left:not(.stacked, .with-panel) > .library-tools { grid-column: 3; grid-row: 1; }
 /* A line between a right-click menu's parts. */
@@ -4898,7 +4919,12 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-row-title > .settings-group-title { display: flex; align-items: center; gap: 8px; margin: 2px 2px 0; color: var(--text-2); font-size: 13px; font-weight: 600; opacity: 0.55; }
 .view-options.sectioned > .view-row-title > .settings-group-title > svg { flex: none; color: var(--muted); }
 .view-options.sectioned > .view-row-title > .settings-group-title::after { content: ""; flex: 1; border-top: 2px solid var(--line-strong); border-radius: 1px; }
-/* A side menu down the left as Settings' has (.settings-nav), under the General and Cards titles; the section picked's
+/* Its name as Settings' path (UI › Library look), and a quick link to it there, past the line. */
+.view-options.sectioned > .view-row-title .settings-path-page { color: var(--muted); }
+.view-options.sectioned > .view-row-title .settings-path-sep { flex: none; margin: 0 2px; vertical-align: -2px; color: var(--muted); }
+.view-options.sectioned > .view-row-title .settings-path-link { order: 1; flex: none; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.view-options.sectioned > .view-row-title .settings-path-link:hover { color: var(--text); background: var(--hover, rgba(127,127,127,0.15)); }
+/* A side menu down the side as Settings' has (.settings-nav), under the General and Cards titles; the section picked's
    options beside it. --nav-rows (library-view.tsx): the menu's titles and buttons, one row each. */
 .view-options.sectioned { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto repeat(var(--nav-rows, 12), auto) 1fr; column-gap: 16px; row-gap: 2px; width: min(760px, calc(100vw - 60px)); }
 .view-options.sectioned > .view-row-title { grid-column: 1; }
@@ -4909,12 +4935,16 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] { background: var(--accent-soft); color: var(--strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
 .view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] > svg { color: var(--accent); }
 .view-options.sectioned > .view-section > .view-section-body { grid-column: 2; grid-row: 2 / -1; margin-top: 0; padding: 10px; border-top: 0; }
+/* The side menu on the window's right, the section picked's options on its left. */
+.view-options.sectioned { grid-template-columns: minmax(0, 1fr) 200px; }
+.view-options.sectioned > .view-row-title, .view-options.sectioned > .view-section > .view-section-head { grid-column: 2; }
+.view-options.sectioned > .view-section > .view-section-body { grid-column: 1; }
 .view-options.sectioned > .view-section > .view-section-body::before { inset: 0; }
 .view-options.sectioned > .view-section > .view-section-head { text-transform: none; letter-spacing: 0; }
 /* As Settings' side list (side by side): the picked one on the field's grey, its icon blue, a small blue line at its left
    edge growing from its middle; the others a little darker, lit under the pointer, which picks them (library-view.tsx). */
 .view-options.sectioned { row-gap: 4px; }
-.view-options.sectioned > .view-section > .view-section-head { position: relative; gap: 14px; padding: 13px 16px; border-radius: 10px; color: var(--text-3); font-size: 15px; box-shadow: none; transition: background-color 0.18s ease, color 0.18s ease; }
+.view-options.sectioned > .view-section > .view-section-head { position: relative; gap: 14px; padding: 9px 16px; border-radius: 10px; color: var(--text-3); font-size: 15px; box-shadow: none; transition: background-color 0.18s ease, color 0.18s ease; }
 .view-options.sectioned > .view-section > .view-section-head > svg { width: 20px; height: 20px; color: color-mix(in srgb, var(--muted) 80%, transparent); transition: color 0.18s ease; }
 .view-options.sectioned > .view-section > .view-section-head:is(:hover, :focus-visible) { background: var(--field); color: var(--strong); }
 .view-options.sectioned > .view-section > .view-section-head[aria-expanded="true"] { background: var(--field); color: var(--strong); box-shadow: none; }
@@ -4929,6 +4959,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-row-title > .look-link { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-top: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0.7; transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease; }
 .view-options.sectioned > .view-row-title > .look-link:is(:hover, :focus-visible) { background: var(--field); color: var(--strong); opacity: 1; }
 .view-options.sectioned > .view-row-title > .look-link.on { color: var(--accent); opacity: 1; }
+/* A dot on a layout (and on General's or Cards' link) with Library look settings of its own, as Settings' layout picker has. */
+.view-choice.layout-group .segmented > button[data-own], .view-options.sectioned > .view-row-title > .look-link[data-own] { position: relative; }
+.view-choice.layout-group .segmented > button[data-own]::after, .view-options.sectioned > .view-row-title > .look-link[data-own]::after { content: ""; position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 /* Sticky search bar with the top bar Transparent: no shade behind the bar; the cards and group titles scrolling under it fade out as they go, the background showing (library.tsx sets --under-bar, the bar's bottom). */
 /* And always: the cards and group titles fade out at the window's bottom edge, to nothing at the edge itself over its last
    48px: a mask on each whose fading edge stays on the window's as it scrolls (--fade-cut, moved by its place in the window). */
@@ -5050,6 +5083,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 :root[data-theme="light"] .console-section.boxed.shadowed { box-shadow: 0 8px 22px rgb(0 0 0 / 0.12), 0 1px 4px rgb(0 0 0 / 0.08); }
 /* A tooltip's second mouse line, under the first with no line between. */
 .fluent-tooltip .tip-hint + .tip-hint { margin-top: 4px; padding-top: 0; border-top: 0; }
+/* A line that deletes (data-tip-danger2): red-tinted, a bin before its words (tooltips.ts). */
+.fluent-tooltip .tip-hint.danger { margin-inline: -6px; padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--danger) 14%, transparent); color: color-mix(in srgb, var(--danger) 80%, white); }
+.fluent-tooltip .tip-hint.danger > svg, .fluent-tooltip .tip-hint.danger .tip-key { color: inherit; border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 /* Groups on: Collapse all, then the grouping's word and Group by's icon (one button), on one faint blue box. */
 .search-row .search .group-cluster { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 0; height: 32px; margin-right: -4px; padding: 0 2px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 7%, transparent); transition: background-color 0.15s; }
 .search-row .search .group-cluster > .group-by-toggle { display: inline-flex; align-items: center; height: 100%; }
@@ -5094,6 +5130,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* A tooltip with an icon before its words (tooltips.ts's data-tip-icon). */
 .fluent-tooltip .tip-main { display: flex; align-items: center; gap: 6px; }
 .fluent-tooltip .tip-main > svg { flex: none; }
+.fluent-tooltip .tip-main > svg { overflow: visible; }
 /* Name row hover off: a group box's fold button only as wide as its icon, name, count and chevron, so only they react. */
 .console-section.boxed.tight-head > h2 > .section-fold, .console-section.boxed.tight-head > h2 > .section-fold[aria-expanded="false"] { display: inline-flex; width: auto; margin: -4px -8px; padding: 4px 8px; border-radius: 8px; }
 /* Game colours, Banner: each banner's colours fade in exactly as the banner itself does (.banner-slide), so the two turn together. */
@@ -5415,11 +5452,11 @@ body { user-select: none; -webkit-user-select: none; }
 :root[data-hover-off] .colour-hover-1 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-1); }
 :root[data-hover-off] .colour-hover-2 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-2); }
 :root[data-hover-off] .colour-hover-3 .library-tile:hover:not([data-focus]) .card-cover { filter: url(#desaturate-3); }
-/* A setting that's unavailable (it needs another one on, as Ignore mouse hover selection needs Card by card): all of it
+/* A setting that's unavailable (it needs another one on, as On Card needs On Row Scroll off Ignore): all of it
    greyed out, its name, description and switch or choices alike, and no colour left in it. */
-:is(.settings-pane, .view-options) .toggle:has(> input:disabled), .settings-pane .home-choice:has(.segmented > button:disabled) { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
+:is(.settings-pane, .view-options) .toggle:has(> input:disabled), :is(.settings-pane, .view-options) .view-choice:has(> .segmented > button:disabled) { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
 /* An unavailable setting doesn't light up under the pointer. */
-:is(.settings-pane, .settings-search-group, .settings-section) > .toggle:has(> input:disabled):hover, :is(.menu.view-panel, .settings-pane) .view-options .toggle:has(> input:disabled):hover, .settings-pane .home-choice:has(.segmented > button:disabled) .view-choice:hover { background: transparent; }
+:is(.settings-pane, .settings-search-group, .settings-section) > .toggle:has(> input:disabled):hover, :is(.menu.view-panel, .settings-pane) .view-options .toggle:has(> input:disabled):hover, :is(.settings-pane, .view-options) .view-choice:has(> .segmented > button:disabled):hover { background: transparent; }
 /* Settings → Top Bar, the Layout switch on: its chip, a little wider, its three icons in a row. */
 .settings-pane .top-bar-chips .top-bar-chip:has(> .chip-switch) { width: 64px; }
 .top-bar-chip > .chip-switch { display: inline-flex; align-items: center; gap: 3px; }
@@ -5467,22 +5504,226 @@ body { user-select: none; -webkit-user-select: none; }
 /* Settings: a part's Global, List, Grid and Simple (settings-page.tsx's LayoutPick), past its title's line, the one being
    edited lit blue; a dot on a layout with its own. The title's softness is on its name and line, not on these. */
 .settings-pane .settings-section > .settings-group-title::after { order: 1; }
-.settings-pane .settings-group-title > .layout-pick { order: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+.settings-pane .settings-group-title > .layout-pick { order: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--strong) 10%, transparent); }
+/* Global picked and no layout with its own here: the box round them fully transparent. */
+.settings-pane .settings-group-title > .layout-pick:not(:has(> button[data-own])):has(> button:first-child[aria-pressed="true"]) { border-color: transparent; background: transparent; }
 .settings-pane .layout-pick > button { position: relative; display: grid; place-items: center; width: 28px; height: 24px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .settings-pane .layout-pick > button:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); }
 /* The one picked: its icon blue. A layout with none of its own: softer. */
-.settings-pane .layout-pick > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.settings-pane .layout-pick > button:not(:first-child, [data-own]) { opacity: 0.4; }
+.settings-pane .layout-pick > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--fg) 18%, transparent); }
+.settings-pane .layout-pick > button:not(:first-child, [data-own], [aria-pressed="true"]) { opacity: 0.4; }
 .settings-pane .layout-pick > button[data-own]::after { content: ""; position: absolute; top: 3px; right: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 /* After a setting's name, while the layout picked has its own value for it. */
-.settings-pane .custom-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; flex: none; }
+.custom-dot { cursor: context-menu; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; flex: none; }
+/* The custom dots, as each comes: popping in, bigger for a moment, a ring bursting off it (as the version number's surprise). */
+.custom-dot,
+.settings-pane .layout-pick > button[data-own]::after,
+.view-choice.layout-group .segmented > button[data-own]::after,
+.view-options.sectioned > .view-row-title > .look-link[data-own]::after,
+.fluent-tooltip .tip-custom::after { animation: custom-dot-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes custom-dot-pop {
+  0% { transform: scale(0); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+  55% { transform: scale(1.7); }
+  100% { transform: scale(1); box-shadow: 0 0 0 7px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .custom-dot, .settings-pane .layout-pick > button[data-own]::after, .view-choice.layout-group .segmented > button[data-own]::after, .view-options.sectioned > .view-row-title > .look-link[data-own]::after, .fluent-tooltip .tip-custom::after { animation: none; } }
+/* "Custom" in a tooltip about a layout's own settings: bright blue, its dot after it. */
+.fluent-tooltip .tip-custom { color: color-mix(in srgb, var(--accent) 70%, white); font-weight: 600; }
+.fluent-tooltip .tip-custom::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .ql-dialog .restore-list { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 2px; }
 
 /* A setting that depends on the one above it (works only with that on): its name and description set in a little. */
+/* Library look's On Card: under On Row, set in as its sub-option. */
+.view-options .toggle.sub-option, .view-options .view-choice.sub-option { margin-left: 20px; }
 .settings-pane .toggle.settings-dependent > .option-text, .settings-pane .ql-field.settings-dependent > .ql-field-label, .settings-pane .settings-dependent .view-label { margin-left: 20px; }
 /* A layout that can't have its own of that part yet: fainter still, not clickable. */
 .settings-pane .layout-pick > button[data-soon] { opacity: 0.25; cursor: not-allowed; }
-.settings-pane .layout-pick > button[data-soon]:hover { background: transparent; color: var(--muted); }
+.settings-pane .layout-pick > button[data-soon][aria-disabled]:hover { opacity: 1; background: color-mix(in srgb, var(--danger, #e5484d) 30%, transparent); color: var(--danger, #e5484d); }
+/* A layout a section doesn't apply to: unseen, its place kept; shown, red, only with the pointer right on it. */
+.settings-pane .layout-pick > button[data-soon] { opacity: 0; transition: opacity 0.15s ease; }
 /* Settings with a controller or the keys: the mouse resting over it lights nothing (no hover backgrounds), only the
    focus shows; it moving again ends that (spatial.ts drops [data-navigating]). */
 :root[data-navigating] .settings-page { pointer-events: none; }
+
+.view-choice.layout-group { align-items: center; }
+/* Library look's title bar: the layout tabs centred; the window's title on a row under them. */
+.menu.floating.view-panel > .sheet-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: ". tools close" "title title title"; row-gap: 6px; }
+.menu.view-panel > .sheet-bar > .sheet-title { grid-area: title; }
+.menu.view-panel > .sheet-bar > .sheet-tools { grid-area: tools; }
+.menu.view-panel > .sheet-bar > button.sheet-close { grid-area: close; }
+.menu.view-panel > .sheet-bar > .sheet-tools > .view-choice.layout-group { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+/* Library look's notice, as a layout gets its first custom setting: at the window's foot, over its options. */
+.menu.view-panel > .look-notice { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--strong); font-size: 13px; animation: look-notice-in 0.2s ease-out; }
+.menu.view-panel > .look-notice > .custom-dot { margin: 0; }
+.menu.view-panel > .look-notice > p { flex: 1; margin: 0; line-height: 1.4; }
+.menu.view-panel > .look-notice > button { flex: none; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent, #fff); font-weight: 600; }
+@keyframes look-notice-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .menu.view-panel > .look-notice { animation: none; } }
+/* Settings' Library look: each section's small custom menu (LookPick, library-view.tsx) on its title's row, left of its arrow. */
+.settings-pane .view-section[data-pick] { position: relative; }
+.settings-pane .view-section > .layout-pick { position: absolute; top: 7px; right: 44px; z-index: 1; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--strong) 10%, transparent); }
+.settings-pane .view-section > .layout-pick:not(:has(> button[data-own])):has(> button:first-child[aria-pressed="true"]) { border-color: transparent; background: transparent; }
+
+/*
+ * Settings' Library look (library-view.tsx): its preview and each section a tile, always open: its icon, title, a line,
+ * and its small custom menu; settings only some layouts use in a part of their own (LookSub), the pointer on it
+ * lighting up the layouts it's for.
+ */
+.settings-pane .look-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 12px; border-radius: 12px; background: color-mix(in srgb, var(--field), white 4%); }
+.settings-pane .look-tile + .look-tile, .settings-pane .view-options > .look-tile ~ :is(.view-section, .look-tile) { margin-top: 8px; }
+.settings-pane .look-tile-head { display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.settings-pane .look-tile-head > svg { flex: none; color: var(--muted); }
+.settings-pane .look-tile-head::after { content: ""; order: 1; flex: 1; border-top: 2px solid var(--line-strong); border-radius: 1px; }
+.settings-pane :is(.look-tile-head, .look-sub-head) > .layout-pick { order: 2; position: relative; display: inline-flex; flex-direction: row; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--strong) 10%, transparent); }
+.settings-pane :is(.look-tile-head, .look-sub-head) > .layout-pick:not(:has(> button[data-own])):has(> button:first-child[aria-pressed="true"]) { border-color: transparent; background: transparent; }
+.settings-pane .look-tile > .view-section-body { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
+.settings-pane .look-sub { margin: 4px 0 0; }
+.settings-pane .look-sub-head { display: flex; align-items: center; gap: 8px; min-height: 30px; color: var(--muted); }
+.settings-pane .look-sub-icon { display: grid; transition: color 0.18s ease, filter 0.18s ease; }
+.settings-pane .look-sub-head::before { content: ""; flex: 1; border-top: 2px solid var(--line-strong); border-radius: 1px; }
+/* As wide as the small custom menu over it (its border, padding, 28px buttons), and the arrow after it. */
+.settings-pane .look-sub-pick { display: inline-flex; gap: 2px; padding: 3px; }
+.settings-pane .look-sub-missing { display: grid; border-radius: 6px; opacity: 0; cursor: not-allowed; transition: opacity 0.15s ease; }
+/* The pointer on the menu's place: all of it red, the layouts these are for on blue, the others shown in red. */
+.settings-pane .look-sub-pick { border-radius: 8px; cursor: default; transition: background-color 0.15s ease; }
+
+.settings-pane .look-sub-pick:hover > .look-sub-icon { border-radius: 6px; background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); }
+.settings-pane .look-sub-pick:hover > .look-sub-missing { opacity: 1; color: var(--danger, #e5484d); }
+.settings-pane .look-sub-slot { flex: none; width: 28px; height: 24px; place-items: center; }
+/* An icon over the line: on the tile's grey, with room either side. */
+.settings-pane .look-sub-icon { background: color-mix(in srgb, var(--field), white 4%); }
+.settings-pane .look-sub-end { order: 3; flex: none; width: 16px; }
+.settings-pane .look-sub-pick { order: 2; }
+.settings-pane .look-sub-body { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
+/* The pointer on settings only some layouts use: their layouts' icons light up. */
+.settings-pane .look-sub:hover > .look-sub-head > .look-sub-icon { color: var(--accent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)); }
+/* The preview's box: its layout choice over the picture. */
+.settings-pane .look-preview-tile > .look-preview-layout { margin: 2px 0 6px; }
+/* Settings' Library look tiles: their title row lit grey under the pointer, folding the tile away and back. */
+.settings-pane .look-tile-head.foldable { margin: -6px -8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: background-color 0.15s ease; }
+.settings-pane .look-tile-head.foldable:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.settings-pane .look-tile-chevron { order: 3; margin-left: auto; flex: none; color: var(--muted); transition: transform 0.2s ease; }
+.settings-pane .look-tile[data-folded] .look-tile-chevron { transform: rotate(-90deg); }
+.settings-pane .look-tile > .view-section-body[hidden] { display: none; }
+/* Settings' Library look tiles: every option's name at the same left edge, the ones that need another (Banners' Place,
+   Names' Name lines, Background's Opacity) set in under it. */
+.settings-pane .look-tile :is(.toggle, .view-choice:not(.layout-group)) { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+.settings-pane .look-tile .view-choice .toggle { margin: 0; padding: 0; }
+.settings-pane .look-tile .view-sub { padding-left: 20px; }
+/* The small custom menus: a layout not picked a little lighter; one a section doesn't apply to grey, barely there. */
+.settings-pane .layout-pick > button:not(:first-child, [data-own], [aria-pressed="true"], [data-soon]) { opacity: 0.7; color: var(--text-2); }
+.settings-pane .layout-pick > button[data-soon]:not(:hover), .settings-pane .look-sub-pick:not(:hover) > .look-sub-missing { opacity: 0.15; color: var(--muted); }
+/* Settings' Library look tiles: every option's name the same, its icon then its name in normal text. */
+.settings-pane .look-tile .view-label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 500; color: inherit; }
+.settings-pane .look-tile :is(.view-label, .toggle-text) { display: inline-flex; align-items: center; gap: 8px; }
+.settings-pane .look-tile :is(.view-label, .toggle-text) > svg { flex: none; color: var(--muted); }
+.settings-pane .look-tile .setting-name-icon { margin-right: 8px; vertical-align: -2px; color: var(--muted); }
+/* The small custom menus fainter until the pointer is on them. */
+.settings-pane .layout-pick { transition: opacity 0.15s ease; }
+.settings-pane .layout-pick:not(:hover, :focus-within) { opacity: 0.55; }
+/* Settings' Library look tiles: their small custom menus at the very end, the arrow only with the pointer on the title
+   row, in the tile's edge past the menu; the options' switches and choices set in from the right. */
+.settings-pane .look-tile-head.foldable { position: relative; }
+.settings-pane .look-tile-chevron { position: absolute; top: 50%; right: -6px; width: 14px; height: 14px; margin: -7px 0 0; opacity: 0; transition: opacity 0.15s ease, transform 0.2s ease; }
+.settings-pane .look-tile-head.foldable:is(:hover, :focus-visible) > .look-tile-chevron, .settings-pane .look-tile[data-folded] .look-tile-chevron { opacity: 1; }
+.settings-pane .look-sub-end { display: none; }
+.settings-pane .look-tile :is(.toggle, .view-choice:not(.layout-group)) { padding-right: 14px; }
+.settings-pane .look-tile .view-choice:not(.layout-group) .toggle { padding-right: 0; }
+/* The arrow beside the section's name, not at the row's end. */
+.settings-pane .look-tile-chevron { order: 0; position: static; margin: 0 0 0 -4px; width: 16px; height: 16px; }
+/* The title row's line still showing on its grey under the pointer. */
+.settings-pane .look-tile-head.foldable:is(:hover, :focus-visible)::after { border-top-color: color-mix(in srgb, var(--strong) 24%, transparent); }
+/* Settings' Library look tiles: the options' tabs on a very light grey, the ones not picked much fainter. */
+.settings-pane .look-tile .segmented { background: color-mix(in srgb, var(--strong) 6%, transparent); transition: background-color 0.15s ease; }
+.settings-pane .look-tile .segmented:hover { background: color-mix(in srgb, var(--strong) 10%, transparent); }
+.settings-pane .look-tile .segmented > button:not([aria-pressed="true"]) { opacity: 0.45; transition: opacity 0.15s ease; }
+.settings-pane .look-tile .segmented > button:not([aria-pressed="true"]):hover { opacity: 0.85; }
+/* The picked option's box brighter than the tabs' grey, a little more under the pointer. */
+.settings-pane .look-tile .segmented[data-glide]::before, .settings-pane .look-tile .segmented:not([data-glide]) > button[aria-pressed="true"] { background: color-mix(in srgb, var(--strong) 16%, transparent); }
+.settings-pane .look-tile .segmented:hover[data-glide]::before, .settings-pane .look-tile .segmented:not([data-glide]) > button[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--strong) 22%, transparent); }
+/* Settings' Library look: a section's groups, each its own; a section with none in this part not shown. More room
+   above and below each group's divider. */
+.settings-pane .look-tile:not(.look-preview-tile, :has(.look-sub)) { display: none; }
+.settings-pane .look-tile-part[hidden] { display: none; }
+.settings-pane .look-sub { margin: 10px 0 0; }
+.settings-pane .look-sub-head { margin-bottom: 8px; }
+/* Global's tooltip: a row for each layout it's for, its icon and name; the ones it isn't for in red. */
+.fluent-tooltip .tip-layout { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-2); }
+.fluent-tooltip .tip-layout > svg { flex: none; }
+.fluent-tooltip .tip-layout.off { color: var(--danger); }
+/* Settings' Library look: each section's title bigger and bolder, in the brightest text, its icon blue, no line after
+   it, so it reads apart from its groups' dividers. */
+.settings-pane .look-tile-head { min-height: 38px; color: var(--strong); font-size: 15.5px; font-weight: 700; }
+.settings-pane .look-tile-head > svg:first-child { width: 18px; height: 18px; color: var(--accent); }
+.settings-pane .look-tile-head.foldable::after { border-top-color: transparent; }
+.settings-pane .look-tile-head.foldable:is(:hover, :focus-visible)::after { border-top-color: transparent; }
+/* Settings' previews: no box of their own. */
+.settings-pane .look-preview-tile { border-radius: 0; background: none; }
+/* Library look's preview: Grid as rows of cards (cut off at the bottom); Simple as one row, its picked card big. */
+.look-cards.look-grid { grid-auto-rows: 34px; overflow: hidden; align-content: start; }
+.look-cards.look-row { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.look-cards.look-row > span { flex: none; width: 13%; aspect-ratio: 3 / 4; }
+.look-cards.look-row > span[data-picked] { width: 22%; box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--strong) 18%, transparent); }
+/*
+ * Settings' Library look and Cards – Library, open beside the list: the grey box stays put, filling the window's
+ * height, and only what's inside it scrolls (its preview staying at its top); everything in it centred in it.
+ */
+.settings-pane:not(.settings-results)[data-side-mode] > .settings-section[data-side-open]:has(.look-tile) { position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100dvh - 110px); overflow: hidden; }
+.settings-pane:not(.settings-results)[data-side-mode] > .settings-section[data-side-open]:has(.look-tile) > .view-options { left: 0; }
+/* Its options fill the box under its title; only the sections under the preview scroll, with a thin, rounded
+   scrollbar that starts under it, and fade out going under it. */
+.settings-pane:not(.settings-results)[data-side-mode] > .settings-section[data-side-open]:has(.look-tile) > .view-options { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.settings-pane .look-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; mask-image: linear-gradient(transparent, #000 24px); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.settings-pane .look-scroll::-webkit-scrollbar { width: 10px; background: transparent; }
+.settings-pane .look-scroll::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+.settings-pane .look-scroll::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+.settings-pane .look-scroll > .look-tile:first-child { margin-top: 16px; }
+/* Library look's preview, turned to another layout: fading in. */
+.settings-pane .look-preview-tile .look-sample { animation: look-preview-in 0.28s ease both; }
+@keyframes look-preview-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .settings-pane .look-preview-tile .look-sample { animation: none; } }
+/* The pointer on settings only some layouts use (the preview turned to one of them): those layouts' icons blue in its
+   divider's menu. */
+.settings-pane .look-sub[data-some][data-option-hover] > .look-sub-head .look-sub-icon,
+.settings-pane .look-sub[data-some][data-option-hover] > .look-sub-head .layout-pick > button:not(:first-child, [data-soon]) { color: var(--accent); opacity: 1; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 55%, transparent)); }
+/*
+ * Library look's preview: the part an option changes, blue while the pointer is on that option (data-keys): Simple's
+ * arrows, the room padding gives, the banner's dots, the search bar, the playlists, the List layout's names.
+ */
+.look-cards.look-row > .look-arrow { position: absolute; top: 50%; width: 6px; height: 6px; border-left: 2px solid color-mix(in srgb, var(--strong) 35%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--strong) 35%, transparent); background: none; aspect-ratio: auto; transform: translateY(-50%) rotate(45deg); left: 3px; transition: border-color 0.2s ease, filter 0.2s ease; }
+.look-cards.look-row > .look-arrow.end { left: auto; right: 3px; transform: translateY(-50%) rotate(-135deg); }
+.look-cards.look-row { position: relative; padding-inline: 14px; }
+.look-preview[data-keys~="arrowScroll"] .look-arrow { border-color: var(--accent); filter: drop-shadow(0 0 3px var(--accent)); }
+.look-preview[data-keys~="padding"] :is(.look-bar, .look-cards, .look-banner) { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.look-preview:is([data-keys~="bannerSlides"], [data-keys~="bannerScroll"]) .look-dots > span { background: var(--accent); }
+.look-preview:is([data-keys~="continuePlaying"], [data-keys~="bannerPlace"], [data-keys~="bannerShows"]) .look-banner { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.look-preview:is([data-keys~="searchAlign"], [data-keys~="searchSize"], [data-keys~="searchShadow"], [data-keys~="searchLook"], [data-keys~="stickySearch"]) .look-search { background: var(--accent); }
+.look-preview[data-keys~="playlists"] :is(.look-tabs > span, .look-panel) { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.look-preview:is([data-keys~="nameOrder"], [data-keys~="bothNames"]) .look-list-names > span { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.look-preview[data-keys~="sidebarWidth"] .look-list-names { outline: 1px dashed var(--accent); outline-offset: 2px; }
+/* Settings' previews: no blue under the pointer on the preview or its layout choice, and no grey behind that choice. */
+.settings-pane .settings-section .view-options .look-preview-tile :is(.view-choice, .toggle), .settings-pane .settings-section .view-options .look-preview-tile :is(.view-choice, .toggle):hover { background: none; }
+.settings-pane .settings-section .look-preview-tile .view-choice .segmented, .settings-pane .settings-section .look-preview-tile .view-choice .segmented:hover { background: none; border-color: transparent; box-shadow: none; }
+/* The small custom menus: the tab picked bright, its box lighter; with the pointer on one of its options, brighter still. */
+.settings-pane .layout-pick[data-glide]::before { background: color-mix(in srgb, var(--strong) 20%, transparent); }
+.settings-pane .layout-pick > button[aria-pressed="true"] { opacity: 1; color: var(--accent); filter: brightness(1.25); }
+.settings-pane .look-sub[data-option-hover] > .look-sub-head .layout-pick { opacity: 1; }
+.settings-pane .look-sub[data-option-hover] > .look-sub-head .layout-pick[data-glide]::before { background: color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+.settings-pane .look-sub[data-option-hover] > .look-sub-head .layout-pick > button[aria-pressed="true"] { color: var(--strong); }
+/* The preview's layouts, its two buttons after them: lit blue while on. */
+.settings-pane .look-preview-layout { display: flex; align-items: center; gap: 8px; }
+.settings-pane .look-preview-layout > .segmented { flex: 1; }
+.settings-pane .look-preview-tools { display: inline-flex; gap: 4px; flex: none; }
+.settings-pane .look-preview-tools > button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.settings-pane .look-preview-tools > button:hover { background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--fg); }
+.settings-pane .look-preview-tools > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+/* Settings' Library look: an option's grey under the pointer, and what it lights up in the preview, coming in twice as slowly. */
+.settings-pane .look-tile :is(.toggle, .view-choice) { transition: background-color 0.12s, color 0.3s; }
+.look-preview :is(.look-banner, .look-search, .look-tabs > span, .look-panel, .look-cards > span, .look-list-names > span, .look-dots > span) { transition: background 0.5s ease, background-color 0.5s ease, outline-color 0.5s ease; }
+.look-cards.look-row > .look-arrow { transition: border-color 0.4s ease, filter 0.4s ease; }
+/* Settings' Library look tiles: much more room inside their grey box, above and at the left. */
+.settings-pane .look-tile:not(.look-preview-tile) { padding: 22px 18px 18px 28px; }
+/* Settings' Library look: an option's blue under the pointer, and what it lights up in the preview, waiting a moment
+   before coming in (not going out), so passing over them doesn't flash. */
+.settings-pane .look-tile :is(.toggle, .view-choice):hover { transition-delay: 0.25s; }
+.look-preview:is([data-keys], [data-lit]) :is(.look-banner, .look-search, .look-tabs > span, .look-panel, .look-cards > span, .look-list-names > span, .look-dots > span, .look-cards, .look-bar, .look-list-names), .look-preview:is([data-keys], [data-lit]) .look-arrow { transition-delay: 0.25s; }

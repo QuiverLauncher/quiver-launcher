@@ -873,7 +873,7 @@ export function LibraryPage({
                 {playlistMenu}
                 {addPlaylist}
                 {/* The way back to a grid or a list. */}
-                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetBeside=".library-sidebar" sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
+                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
                   {() => <ViewOptions />}
                 </Popover>
               </div>
@@ -915,7 +915,7 @@ export function LibraryPage({
                   aria-controls="library-filters"
                   onClick={() => setFiltersOpen(!filtersOpen)}
                 >
-                  <SlidersHorizontal size={16} />
+                  <Filter size={16} />
                 </button>
               </div>
               {/* The filters on, each removable, while the panel is away. */}
@@ -1330,12 +1330,12 @@ export function LibraryPage({
                     <Pin size={16} fill={isPinned(name) ? "currentColor" : "none"} aria-hidden="true" />
                   </button>
                 </h2>
-                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards}>{grid(entries)}</GroupRow> : grid(entries))}
+                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical}>{grid(entries)}</GroupRow> : grid(entries))}
               </section>
               );
             })
           : view.layout === "row"
-            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
+            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap">
@@ -2350,6 +2350,9 @@ export function Popover({
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // Library look's window, its Grid, List or Single row picked: kept where it was (library-view.tsx's keepViewOpen).
   const pin = sheet && reopen?.pin ? reopen.pin : null;
+  // Library look's window reaches up to the top bar: its top just under the bar, the rest of the window's height below.
+  const underBar = sheet ? ((document.querySelector(".shell > .topbar")?.getBoundingClientRect().bottom ?? 0) / zoom()) + 12 : 0;
+  const tallToBottom = `calc(${window.innerHeight / zoom()}px - ${underBar + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`;
   return (
     <>
       {!bare && (
@@ -2382,13 +2385,14 @@ export function Popover({
             role={role}
             aria-label={panelLabel ?? label}
             style={
-              pin
-                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
-                : sheet && at.beside
-                ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+              // Beside List's list where it has room, even kept open from Grid or Simple (pin); else where it was kept.
+              sheet && at.beside
+                ? { left: at.beside.left, top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: tallToBottom, overflowY: "auto" }
+                : pin
+                ? { left: pin.left, top: underBar, right: "auto", transform: "none", maxHeight: tallToBottom, overflowY: "auto" }
                 : sheet
                 ? // No wider than the window (a phone's is narrower than the panel would be) and clear of its system bars: Android's navigation bar is at a side in landscape.
-                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: "50%", transform: "translateY(-50%)", maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: `calc(${window.innerHeight / zoom()}px - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`, overflowY: "auto" }
+                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: tallToBottom, overflowY: "auto" }
                 : at.point
                 ? { left: Math.max(8, Math.min(at.left, at.left + at.right - 230)), top: Math.max(8, Math.min(at.top, at.top + at.bottom - 380)) }
                 : up

@@ -11,8 +11,27 @@ const ICONS: Record<string, string> = {
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   install: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  // The library layouts', before "Grid layout" and the like: List's as its list icon, or as the top bar's panel.
+  "layout-sidebar": '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  "layout-panel": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  "layout-grid": '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  "layout-row": '<line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/>',
 };
-const icon = (name: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+/** Icons a tooltip can have in its words (data-tip-inline), with words after them (data-tip-after): the Library look layouts'. */
+const INLINE_ICONS: Record<string, string> = {
+  global: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  sidebar: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+  grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  row: '<line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/>',
+};
+/** A layout's icon in a tooltip is for its custom settings: the blue dot its button has, at its top right. */
+const CUSTOM_DOT = '<circle cx="22" cy="2" r="3.5" fill="var(--accent)" stroke="none"/>';
+for (const name of ["sidebar", "grid", "row"]) INLINE_ICONS[name] += CUSTOM_DOT;
+// Without the dot: a layout a section doesn't apply to ("Section doesn't apply to (grid) Grid layout").
+INLINE_ICONS["plain-sidebar"] = INLINE_ICONS.sidebar.replace(CUSTOM_DOT, "");
+INLINE_ICONS["plain-grid"] = INLINE_ICONS.grid.replace(CUSTOM_DOT, "");
+INLINE_ICONS["plain-row"] = INLINE_ICONS.row.replace(CUSTOM_DOT, "");
+const icon = (name: string) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] ?? INLINE_ICONS[name]}</svg>`;
 
 /**
  * A library card under the pointer: its tooltip says what a click on it does, with its icon, as the grid's Click card
@@ -43,6 +62,8 @@ const DELAY = 450;
 /** A mouse, its right button filled in: for a tooltip's right-click line. */
 const MOUSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8H5"/><path d="M12 2.5a6.5 6.5 0 0 1 6.5 6.5v1H12z" fill="currentColor" stroke="none"/></svg>';
 /** A mouse, its left button filled in: for a tooltip's click line. */
+/** A bin: before a tooltip's line that deletes (data-tip-danger2), the line red. */
+const TRASH = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>';
 const MOUSE_LEFT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8h7"/><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v1H12z" fill="currentColor" stroke="none"/></svg>';
 
 export function startTooltips() {
@@ -55,12 +76,24 @@ export function startTooltips() {
   let parts: {
     icons: Record<string, SVGElement>;
     text: HTMLSpanElement;
-    lines: { el: HTMLDivElement; mouse: SVGElement; left: SVGElement; key: HTMLSpanElement; does: HTMLSpanElement }[];
+    inline: Record<string, SVGElement>;
+    after: HTMLSpanElement;
+    layouts: { name: "sidebar" | "grid" | "row"; el: HTMLDivElement; words: HTMLSpanElement }[];
+    lines: { el: HTMLDivElement; mouse: SVGElement; left: SVGElement; key: HTMLSpanElement; trash: SVGElement; does: HTMLSpanElement }[];
   } | null = null;
   const svg = (html: string) => {
     const holder = document.createElement("span");
     holder.innerHTML = html;
     return holder.firstElementChild as SVGElement;
+  };
+  /** Words that can have one word in them marked (the blue "Custom" with its dot): before it, the word, after it. */
+  const markable = () => {
+    const el = document.createElement("span");
+    const mark = Object.assign(document.createElement("span"), { className: "tip-custom" });
+    mark.append("");
+    mark.style.display = "none";
+    el.append("", mark, "");
+    return el;
   };
   const made = () => {
     if (box && parts) return { box, parts };
@@ -69,23 +102,34 @@ export function startTooltips() {
     box.style.visibility = "hidden";
     const main = Object.assign(document.createElement("div"), { className: "tip-main" });
     const icons = Object.fromEntries(Object.keys(ICONS).map((name) => [name, svg(icon(name))]));
-    const text = document.createElement("span");
-    text.append("");
-    main.append(...Object.values(icons), text);
+    const text = markable();
+    const inline = Object.fromEntries(Object.keys(INLINE_ICONS).map((name) => [name, svg(icon(name))]));
+    const after = markable();
+    main.append(...Object.values(icons), text, ...Object.values(inline), after);
     box.append(main);
+    // The library layouts, a row each, with their icons (data-tip-layouts, data-tip-layouts-off): Global's, which it's for.
+    const layouts = (["sidebar", "grid", "row"] as const).map((name) => {
+      const el = Object.assign(document.createElement("div"), { className: "tip-layout" });
+      const words = Object.assign(document.createElement("span"), { className: "tip-layout-name" });
+      words.append("");
+      el.append(svg(icon(`plain-${name}`)), words);
+      box?.append(el);
+      return { name, el, words };
+    });
     const lines = [0, 1].map(() => {
       const el = Object.assign(document.createElement("div"), { className: "tip-hint" });
       const mouse = svg(MOUSE);
       const left = svg(MOUSE_LEFT);
       const key = Object.assign(document.createElement("span"), { className: "tip-key" });
-      const does = document.createElement("span");
+      const does = markable();
       key.append("");
-      does.append("");
-      el.append(mouse, left, key, does);
+      const trash = svg(TRASH);
+      trash.setAttribute("class", "tip-trash");
+      el.append(mouse, left, key, trash, does);
       box?.append(el);
-      return { el, mouse, left, key, does };
+      return { el, mouse, left, key, trash, does };
     });
-    parts = { icons, text, lines };
+    parts = { icons, text, inline, after, layouts, lines };
     document.body.append(box);
     return { box, parts };
   };
@@ -94,6 +138,16 @@ export function startTooltips() {
   const say = (el: HTMLElement, words: string) => {
     const text = el.firstChild instanceof Text ? el.firstChild : el.appendChild(document.createTextNode(""));
     if (text.data !== words) text.data = words;
+  };
+  // Words in a markable(): `word` (any case) marked where it's in them.
+  const sayMarked = (el: HTMLElement, words: string, word?: string) => {
+    const [before, mark, rest] = el.childNodes as unknown as [Text, HTMLElement, Text];
+    const at = word ? words.toLowerCase().indexOf(word.toLowerCase()) : -1;
+    const [a, b, c] = at < 0 || !word ? [words, "", ""] : [words.slice(0, at), words.slice(at, at + word.length), words.slice(at + word.length)];
+    if (before.data !== a) before.data = a;
+    say(mark, b);
+    shownIf(mark, at >= 0);
+    if (rest.data !== c) rest.data = c;
   };
   const shownIf = (el: Element, on: boolean) => {
     const display = on ? "" : "none";
@@ -116,14 +170,28 @@ export function startTooltips() {
     const text = el.dataset.tip;
     if (!text || !el.isConnected) return;
     const { box, parts } = made();
-    say(parts.text, text);
+    // A layout's custom settings (data-tip-custom): the word Custom in its words bright blue, with the dot after it.
+    const custom = "tipCustom" in el.dataset ? t({ message: "Custom", comment: "Marked in tooltips about a library layout's own settings: the word as Custom settings and Toggle between Custom and Global have it" }) : undefined;
+    sayMarked(parts.text, text, custom);
     // An icon before its words (data-tip-icon): a card's Play, Install or App page.
     for (const [name, svg] of Object.entries(parts.icons)) shownIf(svg, el.dataset.tipIcon === name);
+    // An icon in its words, with words after it (data-tip-inline, data-tip-after): "Grid layout uses: (globe) Global settings".
+    for (const [name, svg] of Object.entries(parts.inline)) shownIf(svg, el.dataset.tipInline === name);
+    sayMarked(parts.after, el.dataset.tipAfter ?? "", custom);
+    shownIf(parts.after, Boolean(el.dataset.tipAfter));
+    // A row for each layout listed, the ones it isn't for in red.
+    const on = (el.dataset.tipLayouts ?? "").split(",");
+    const off = (el.dataset.tipLayoutsOff ?? "").split(",");
+    for (const row of parts.layouts) {
+      shownIf(row.el, on.includes(row.name) || off.includes(row.name));
+      if (row.el.classList.contains("off") !== off.includes(row.name)) row.el.classList.toggle("off", off.includes(row.name));
+      say(row.words, row.name === "sidebar" ? t({ message: "List layout", comment: "Tooltip on a library layout's button: after its icon" }) : row.name === "grid" ? t({ message: "Grid layout", comment: "Tooltip on a library layout's button: after its icon" }) : t({ message: "Simple layout", comment: "Tooltip on a library layout's button: after its icon" }));
+    }
     // A line with a mouse, what to press and what it does (data-tip-key, data-tip-hint): Right-click, On / off. Its
     // mouse's left button filled in with data-tip-mouse="left"; a second line, right-click's, with data-tip-key2 and data-tip-hint2.
     const said = [
-      el.dataset.tipKey && el.dataset.tipHint ? { left: el.dataset.tipMouse === "left", key: el.dataset.tipKey, does: el.dataset.tipHint } : null,
-      el.dataset.tipKey2 && el.dataset.tipHint2 ? { left: false, key: el.dataset.tipKey2, does: el.dataset.tipHint2 } : null,
+      el.dataset.tipKey && el.dataset.tipHint ? { left: el.dataset.tipMouse === "left", key: el.dataset.tipKey, does: el.dataset.tipHint, danger: false } : null,
+      el.dataset.tipKey2 && el.dataset.tipHint2 ? { left: false, key: el.dataset.tipKey2, does: el.dataset.tipHint2, danger: "tipDanger2" in el.dataset } : null,
     ].filter((x) => x !== null);
     parts.lines.forEach((line, i) => {
       const it = said[i];
@@ -132,7 +200,9 @@ export function startTooltips() {
       shownIf(line.mouse, !it.left);
       shownIf(line.left, it.left);
       say(line.key, it.key);
-      say(line.does, it.does);
+      shownIf(line.trash, it.danger);
+      if (line.el.classList.contains("danger") !== it.danger) line.el.classList.toggle("danger", it.danger);
+      sayMarked(line.does, it.does, custom);
     });
     // Hidden, not taken off the page, between tooltips (visibility, not display): showing it restyles only itself.
     box.style.visibility = "";

@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { native } from "./native";
 import { useLauncher, type Settings } from "./store";
+import { lookSettingsFor } from "./look-own";
+import { viewOf } from "./view";
 import { groupColor } from "./group";
 
 export const DEFAULT_BACKGROUND_OPACITY = 0.3;
@@ -96,7 +98,9 @@ export const backgroundMode = (s: Pick<Settings, "libraryBackground" | "libraryB
 
 /** Behind everything in the page, over the window's own background (app.css). */
 export function LibraryBackground() {
-  const { settings } = useLauncher();
+  const { settings: all } = useLauncher();
+  // The layout showing's own Background (New library look, look-own.ts) over the global one.
+  const settings = lookSettingsFor(all, viewOf(all.library).layout);
   const level = backgroundLevel(settings);
   // At 0%, nothing to draw.
   const effect = level ? backgroundMode(settings) : "off";

@@ -10,8 +10,8 @@ import { setUiSounds, sound } from "./ui-sound";
 import { setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
-import { isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
-import { GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
+import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
+import { Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -22,7 +22,7 @@ import { PORTABLE_FILE, availableOn, canGet, catalogOs, declinedUpdate, earlyGet
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
-import { BrowseCardOptions, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
+import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, layoutTip, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
 import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, prefetchHistory, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
@@ -95,7 +95,7 @@ type View =
   | { kind: "app"; entry: Entry; at?: PageAt }
   | { kind: "game"; game: GameLink }
   | { kind: "downloads" }
-  | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "rows" }
+  | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "rows" | "library-look" | "library-cards" }
   // ("copies" and "cloud": Apps, at its Game copies or App cloud saves.)
   // A discussion opens in Community, at it, from wherever there's a link to one (a followed one's, the site's).
   | { kind: "community"; thread?: string };
@@ -208,6 +208,12 @@ export function App() {
     const rows = () => open({ kind: "settings", section: "controllers", anchor: "rows" });
     window.addEventListener(SCROLL_SETTINGS, rows);
     return () => window.removeEventListener(SCROLL_SETTINGS, rows);
+  }, [open]);
+  // Library look's quick links: Settings → UI at Library look or Cards – Library (library-view.tsx).
+  useEffect(() => {
+    const look = (e: Event) => open({ kind: "settings", section: "look", anchor: (e as CustomEvent<string>).detail === "cards" ? "library-cards" : "library-look" });
+    window.addEventListener(LOOK_SETTINGS, look);
+    return () => window.removeEventListener(LOOK_SETTINGS, look);
   }, [open]);
   // Settings' Cloud saves lists apps, and each can ask for its page (cloud-saves-page.tsx).
   useEffect(() => {
@@ -400,8 +406,8 @@ export function App() {
   // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
   // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
   // doesn't look picked too; with Ignore hover the mouse doesn't pick it either ([data-hover-pick-off]).
-  const hoverOff = Boolean(here.rowWheelCards);
-  const pickOff = Boolean(here.rowWheelCards && here.rowHoverOff);
+  const pickOff = Boolean(!here.rowWheelVertical && here.rowHoverOff);
+  const hoverOff = Boolean(here.rowWheelCards || pickOff);
   useEffect(() => void document.documentElement.toggleAttribute("data-hover-off", hoverOff), [hoverOff]);
   useEffect(() => void document.documentElement.toggleAttribute("data-hover-pick-off", pickOff), [pickOff]);
   // The top bar's List, Grid and Simple buttons: one on at a time, its layout taking over; turned off, the layout before
@@ -416,6 +422,12 @@ export function App() {
     if (back === "sidebar" && !sidebarFits) back = l === "grid" ? "row" : "grid";
     lastLayout.current = l;
     setLibraryView({ layout: back });
+  };
+  // From any page: back to the library, in that layout; on the library already, turned on or off (toggleLayout).
+  const showLayout = (l: Layout) => {
+    if (tab === "library" && !stack.length) return toggleLayout(l);
+    switchTab("library");
+    if (pickedLayout !== l) toggleLayout(l);
   };
   const strip = !(tab === "library" && libraryView.layout === "sidebar" && sidebarFits);
   const action = useCallback((entry: Entry) => <Action entry={entry} />, []);
@@ -450,6 +462,8 @@ export function App() {
   useTopBarFit(topBar);
   // Community, Downloads or Settings open: their button is the one lit, not the tab under them as well.
   const pageOpen = top?.kind === "community" || top?.kind === "downloads" || top?.kind === "settings";
+  // A game's page with its ports (multi-port) shows the catalog's options for it: Discover's tab is the one lit there.
+  const gameOpen = top?.kind === "game";
   // A right-click on the top bar past its tabs: its buttons' pages and actions, shown or not (top-bar-buttons.tsx).
   const [topBarMenu, setTopBarMenu] = useState<{ x: number; y: number } | null>(null);
   const closeTopBarMenu = useCallback(() => setTopBarMenu(null), []);
@@ -462,11 +476,18 @@ export function App() {
       : settings.theme === "dark"
         ? t({ message: "Theme: dark", comment: "Top bar's Theme button, now dark; pressed, it follows the system" })
         : t({ message: "Theme: same as the system", comment: "Top bar's Theme button, now following the system; pressed, it goes light" });
+  // The top bar's Full screen button: as Settings → Interface's Full screen, on or off.
+  const toggleFullscreen = () => {
+    const fullscreen = !settings.fullscreen;
+    setSettings({ ...settings, fullscreen });
+    void native.setFullscreen(fullscreen, Boolean(settings.systemTitleBar)).catch(() => {});
+  };
   const topBarAct = (b: TopBarButton) => {
     if (b === "account") return signedIn ? void native.openUrl(`${SITE}/account`) : setSigningIn(true);
-    if (b === "layout" || b === "grid" || b === "row") return (switchTab("library"), toggleLayout(LAYOUT_OF[b]));
+    if (b === "layout" || b === "grid" || b === "row") return showLayout(LAYOUT_OF[b]);
     if (b === "tv") return setTv(true);
     if (b === "theme") return nextTheme();
+    if (b === "fullscreen") return toggleFullscreen();
     if (b === "community") return openCommunity();
     if (b === "announcements") return setAnnouncementsOpen(true);
     if (b === "downloads") return openDownloads();
@@ -526,10 +547,10 @@ export function App() {
         {/* data-tabs: a controller's shoulder buttons go between them, as between TV mode's tabs (spatial.ts). */}
         <nav data-tabs>
           {tv && <TabPrompt step="prevTab" />}
-          <button className={tab === "library" && !pageOpen ? "active" : ""} aria-current={tab === "library" && !top ? "page" : undefined} onClick={() => switchTab("library")}>
+          <button className={tab === "library" && !pageOpen && !gameOpen ? "active" : ""} aria-current={tab === "library" && !top ? "page" : undefined} onClick={() => switchTab("library")}>
             <Library size={16} aria-hidden="true" /> <Trans>Library</Trans> <span className="count">{library.length}</span>
           </button>
-          <button className={tab === "browse" && !pageOpen ? "active" : ""} aria-current={tab === "browse" && !top ? "page" : undefined} onClick={() => switchTab("browse")}>
+          <button className={(tab === "browse" && !pageOpen) || gameOpen ? "active" : ""} aria-current={tab === "browse" && !top ? "page" : undefined} onClick={() => switchTab("browse")}>
             <Compass size={16} aria-hidden="true" /> <Trans comment="The tab with the catalog of apps">Discover</Trans>
             {catalogTotal !== undefined && <span className="count">{catalogTotal}</span>}
           </button>
@@ -548,12 +569,12 @@ export function App() {
             const tabs: [Layout, string, ReactNode][] = [
               ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={18} />] as [Layout, string, ReactNode]] : []),
               ["grid", t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }), <LayoutGrid size={18} />],
-              ["row", t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" }), <GalleryHorizontal size={18} />],
+              ["row", t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" }), <Gamepad size={18} />],
             ];
             return (
               <div key="layout-tabs" className="layout-tabs" role="group" aria-label={t({ message: "Library layout", comment: "Top bar's layout switch: List, Grid and Simple" })}>
                 {tabs.map(([layout, says, icon]) => (
-                  <button key={layout} type="button" aria-pressed={pickedLayout === layout} aria-label={says} title={says} onClick={() => setLibraryView({ layout })}>
+                  <button key={layout} type="button" aria-pressed={pickedLayout === layout} aria-label={says} data-tip={layoutTip(layout)} data-tip-icon={layout === "sidebar" ? "layout-panel" : `layout-${layout}`} onClick={() => (switchTab("library"), setLibraryView({ layout }))}>
                     {icon}
                   </button>
                 ))}
@@ -582,8 +603,8 @@ export function App() {
                 tab === "library" &&
                 !tv &&
                 (b !== "layout" || sidebarFits) && (
-                  <button key={b} type="button" className={`icon ${b === "layout" ? "layout-button" : b === "grid" ? "grid-button" : "row-button"}${named}`} aria-label={says} aria-pressed={on} title={says} onClick={() => toggleLayout(layout)}>
-                    {b === "layout" ? <PanelLeft size={19} /> : b === "grid" ? <LayoutGrid size={19} /> : <GalleryHorizontal size={19} />}
+                  <button key={b} type="button" className={`icon ${b === "layout" ? "layout-button" : b === "grid" ? "grid-button" : "row-button"}${named}`} aria-label={says} aria-pressed={on} data-tip={layoutTip(layout)} data-tip-icon={layout === "sidebar" ? "layout-panel" : `layout-${layout}`} onClick={() => showLayout(layout)}>
+                    {b === "layout" ? <PanelLeft size={19} /> : b === "grid" ? <LayoutGrid size={19} /> : <Gamepad size={19} />}
                     {nameText}
                   </button>
                 )
@@ -597,6 +618,16 @@ export function App() {
                   {nameText}
                 </button>
               );
+            case "fullscreen": {
+              if (!fullscreenToggles(config)) return null;
+              const says = settings.fullscreen ? t({ message: "Leave full screen", comment: "Top bar's Full screen button, while full screen is on" }) : t({ message: "Full screen", comment: "Top bar's Full screen button: makes the launcher fill the screen" });
+              return (
+                <button key={b} type="button" className={`icon fullscreen-button${named}`} aria-label={says} aria-pressed={Boolean(settings.fullscreen)} title={says} onClick={toggleFullscreen}>
+                  {settings.fullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
+                  {nameText}
+                </button>
+              );
+            }
             case "tv":
               return tv ? (
                 <button key={b} type="button" className="tv-leave" onClick={() => setTv(false)}>
@@ -668,7 +699,7 @@ export function App() {
                   ) : view.kind === "community" ? (
                     <CommunityPage asked={view} back={backFrom(i)} onBack={goBack} />
                   ) : (
-                    <GamePage game={view.game} back={backFrom(i)} onBack={goBack} onOpenApp={openApp} action={action} />
+                    <GamePage game={view.game} back={backFrom(i)} toLibrary={!stack[i - 1] && tab === "library"} toDiscover={!stack[i - 1] && tab === "browse" && !query} onBack={goBack} onOpenApp={openApp} action={action} />
                   )}
                 </ErrorBoundary>
               </KeptLauncher>

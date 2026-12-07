@@ -7,7 +7,7 @@
  * Off, Low or On, and its sound picked.
  */
 export type SoundName = "highClick" | "lowClick" | "whoosh" | "highWhoosh" | "lowWhoosh" | "whoom";
-export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "focusMove" | "settingsNav";
+export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "focusMove" | "settingsNav" | "globalCustom";
 export type SoundLevel = "off" | "low" | "on";
 export type SlotSetting = { level?: SoundLevel; sound?: SoundName };
 
@@ -26,6 +26,7 @@ export const SLOTS: [SoundSlot, SoundName][] = [
   ["tabSlider", "whoosh"],
   ["focusMove", "lowClick"],
   ["settingsNav", "highClick"],
+  ["globalCustom", "lowClick"],
 ];
 const DEFAULTS = Object.fromEntries(SLOTS) as Record<SoundSlot, SoundName>;
 
@@ -35,7 +36,7 @@ export type GroupMode = "off" | "on" | "advanced";
 export const SOUND_GROUPS: [SoundGroup, SoundSlot[]][] = [
   ["cards", ["cardPick", "cardHover", "buttonHover", "cardLift"]],
   ["rows", ["rowStep", "rowSlide"]],
-  ["navigation", ["pageChange", "tabSlider", "focusMove", "settingsNav"]],
+  ["navigation", ["pageChange", "tabSlider", "focusMove", "settingsNav", "globalCustom"]],
 ];
 const GROUP_OF = Object.fromEntries(SOUND_GROUPS.flatMap(([g, list]) => list.map((slot) => [slot, g]))) as Record<SoundSlot, SoundGroup>;
 
