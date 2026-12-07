@@ -97,10 +97,22 @@ fn windows_kind(exe: PathBuf, dir: PathBuf) -> Kind {
 /// bar, no questions), starting the launcher again when it's done, and into `dir`.
 /// Without `/D=` it installs where the registry says, which may be another copy's
 /// folder or none (then %LocalAppData%). NSIS takes `/D=` only last and unquoted,
-/// spaces and all, so this goes to the installer as its whole command line.
-pub fn installer_args(dir: &Path) -> String {
-    let dir = dir.to_string_lossy();
-    format!("/P /R /D={}", dir.strip_prefix(r"\\?\").unwrap_or(&dir))
+/// spaces and all, so this goes to the installer as its whole command line, and
+/// without the `\\?\` prefix a folder can come with.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn installer_args(dir: &Path) -> std::ffi::OsString {
+    let text = dir.as_os_str().to_string_lossy();
+    let plain = if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        Some(format!(r"\\{share}"))
+    } else {
+        text.strip_prefix(r"\\?\").map(str::to_string)
+    };
+    let mut args = std::ffi::OsString::from("/P /R /D=");
+    match plain {
+        Some(plain) => args.push(plain),
+        None => args.push(dir.as_os_str()),
+    }
+    args
 }
 
 /// How this copy was installed, in a word for usage data: never its path.
@@ -475,6 +487,7 @@ mod tests {
         // Into the copy's own folder, last and unquoted as NSIS wants it.
         assert_eq!(installer_args(Path::new(r"D:\Games\Quiver Launcher")), r"/P /R /D=D:\Games\Quiver Launcher");
         assert_eq!(installer_args(Path::new(r"\\?\D:\Quiver")), r"/P /R /D=D:\Quiver");
+        assert_eq!(installer_args(Path::new(r"\\?\UNC\nas\games\Quiver")), r"/P /R /D=\\nas\games\Quiver");
     }
 
     #[test]
