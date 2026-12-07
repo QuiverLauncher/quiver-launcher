@@ -443,6 +443,14 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .pad-shoulder { border-radius: 8px 8px 4px 4px; }
 .pad-trigger { height: 20px; border-radius: 10px 10px 4px 4px; }
 .bindings button.chosen .pad-lit { fill: var(--on-accent); }
+/* A small phone: the table without its icons, and a binding's controller buttons wrap, for the words to keep room. */
+@media (max-width: 420px) {
+  .bindings { width: 100%; }
+  .bindings td, .bindings th { padding: 4px 3px; }
+  .bindings th:first-child { width: 34%; }
+  .bindings-icon, .bindings-head svg { display: none; }
+  .pad-binds { flex-wrap: wrap; justify-content: center; }
+}
 
 /* An app's page, like its page on quiverlauncher.com. */
 main.app-main { padding: 0 0 40px; }

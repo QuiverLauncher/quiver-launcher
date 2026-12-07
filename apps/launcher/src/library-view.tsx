@@ -954,8 +954,10 @@ function SidebarWidth() {
   );
 }
 
+/** Where Card size's slider is while it moves (CardSizeSlider): an earlier step's save landing then doesn't take the cards back to it. */
+let sliding: number | null = null;
 /** The library grids' card size (app.css's --card-scale), on the page itself, so a change shows without drawing them again. */
-export const showCardScale = (scale: number) => document.documentElement.style.setProperty("--card-scale", String(scale));
+export const showCardScale = (scale: number) => document.documentElement.style.setProperty("--card-scale", String(sliding ?? scale));
 
 /** A slider of four steps (none, a little, some, a lot), a tick under each: the cards' hover look. */
 /** `always`: its first step is a setting like the others (Speed's Slow), not off, so it isn't greyed. */
@@ -997,6 +999,7 @@ function CardSizeSlider({ value, onChange }: { value: number; onChange: (scale: 
   const settle = () => {
     if (!pending.current) return;
     clearTimeout(pending.current.timer);
+    sliding = null;
     save.current(pending.current.scale);
     pending.current = null;
     setMoving(null);
@@ -1005,6 +1008,7 @@ function CardSizeSlider({ value, onChange }: { value: number; onChange: (scale: 
   useEffect(() => settle, []); // eslint-disable-line react-hooks/exhaustive-deps
   const move = (scale: number) => {
     setMoving(scale);
+    sliding = scale;
     showCardScale(scale);
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { scale, timer: window.setTimeout(settle, 250) };
