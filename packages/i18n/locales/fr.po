@@ -138,6 +138,13 @@ msgstr ""
 msgid "{0, plural, one {# Port:} other {# Ports:}}"
 msgstr ""
 
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.to
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Found your app in {1}.} other {Found all # apps in {2}.}}"
+msgstr ""
+
 #. placeholder {0}: library.apps.length
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{0, plural, one {If you already installed it somewhere else, show Quiver the folder.} other {If you already installed them somewhere else, show Quiver the folder.}}"
@@ -219,6 +226,21 @@ msgstr "{0, plural, one {Désinstaller # appli…} other {Désinstaller # applis
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, one {Mettre à jour # appli} other {Mettre à jour # applis}}"
+
+#. placeholder {0}: locating.from.apps.length - locating.found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
+msgstr ""
+
+#. placeholder {0}: found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
+msgstr ""
+
+#. placeholder {0}: folder.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
+msgstr ""
 
 #. placeholder {0}: space(free)
 #. placeholder {0}: space(state.free)
@@ -432,6 +454,12 @@ msgstr "{count, plural, one {Désinstallation de # appli…} other {Désinstalla
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{count, plural, one {Use it} other {Use them}}"
 msgstr "{count, plural, one {L'utiliser} other {Les utiliser}}"
+
+#. placeholder {0}: asking.to
+#. placeholder {1}: asking.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{count, plural, one {Your # installed app in {dir} wasn't found in {0}. It will stay listed under {dir} until you locate its folder or reconnect its drive.} other {Your # installed apps in {dir} weren't found in {1}. They will stay listed under {dir} until you locate their folder or reconnect their drive.}}"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{count, plural, one {Your # installed app is still in Quiver Launcher 3's folder, and plays from there.} other {Your # installed apps are still in Quiver Launcher 3's folder, and play from there.}}"
@@ -2316,6 +2344,11 @@ msgstr ""
 msgid "Change name or artwork"
 msgstr "Changer le nom ou l'illustration"
 
+#. Settings: short description under the App install folders heading
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Change or move where apps install"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Change the default apps folder"
 msgstr "Changer le dossier des apps par défaut"
@@ -2616,6 +2649,10 @@ msgstr "Choisissez quand il expire."
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Choose where this app saves"
 msgstr "Choisissez où cette app enregistre ses sauvegardes"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose where this folder moved to"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Choose where to install {app}"
@@ -3797,6 +3834,13 @@ msgstr "Mot de passe oublié ?"
 #: ../../apps/launcher/src/spatial.ts
 msgid "Forward"
 msgstr "Avancer"
+
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.from.apps.length
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Found {0} of {1, plural, one {# app} other {# apps}} in {2}."
+msgstr ""
 
 #. placeholder {0}: library.folder
 #: ../../apps/launcher/src/old-library.tsx
@@ -5201,6 +5245,14 @@ msgstr "Chargement de vos parties dans le cloud…"
 msgid "Locate existing install…"
 msgstr "Localiser une installation existante…"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate folder…"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate moved apps folder"
+msgstr ""
+
 #. Moderation action
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Lock"
@@ -5249,6 +5301,10 @@ msgstr "Recherche de programmes…"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Looking for Quiver Launcher 3…"
 msgstr "Recherche de Quiver Launcher 3…"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Looking for your apps…"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Looking in your game folders…"
@@ -5324,11 +5380,6 @@ msgstr "Gérer les tags"
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Manage tags…"
 msgstr "Gérer les tags…"
-
-#. Settings: short description under the App install folders heading
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Manage where apps install"
-msgstr ""
 
 #. Settings: short description under the Game copies heading
 #: ../../apps/launcher/src/settings-page.tsx
@@ -5581,6 +5632,15 @@ msgid "Moved {0} of {n, plural, one {# app} other {# apps}}."
 msgstr "{0} déplacée(s) sur {n, plural, one {# app} other {# apps}}."
 
 #: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#. placeholder {0}: moved + failed.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved} of {0, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}} into Quiver's apps folder. Once you've checked they run, you can delete your Quiver Launcher 3 folder."
 msgstr "{n, plural, one {# app déplacée} other {# apps déplacées}} dans le dossier des apps de Quiver. Une fois vérifié qu'elles fonctionnent, vous pouvez supprimer votre dossier Quiver Launcher 3."
 
@@ -5589,7 +5649,6 @@ msgid "Moved {n, plural, one {# app} other {# apps}} into system folders."
 msgstr "{n, plural, one {# appli déplacée} other {# applis déplacées}} dans les dossiers de système."
 
 #: ../../apps/launcher/src/console-folders.tsx
-#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "{n, plural, one {# app déplacée} other {# apps déplacées}}."
 
@@ -9031,6 +9090,10 @@ msgstr "C'est dans {name}, le dossier propre d'une appli, que sa désinstallatio
 msgid "That's the apps folder itself. Choose a folder in it, or somewhere else."
 msgstr "C'est le dossier des applis lui-même. Choisis un dossier dedans, ou ailleurs."
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That's the same folder that wasn't found. Choose where you moved it to."
+msgstr ""
+
 #. A mod's version, by its date, inside a sentence: the 3 Jan 2025 version installed
 #: ../../apps/launcher/src/mods.tsx
 msgid "the {date} version"
@@ -9126,7 +9189,7 @@ msgstr "Le dossier qui contient le programme de Quiver Launcher 3. Pour une copi
 
 #. Settings: description under the App install folders heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
+msgid "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
@@ -9890,6 +9953,10 @@ msgstr "Mettre à jour maintenant"
 msgid "Update shared playlist"
 msgstr "Mettre à jour la playlist partagée"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Update their locations to this folder? No files will be moved."
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Update to {newer}"
@@ -9927,6 +9994,12 @@ msgstr "Mettre à jour votre avis"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Update your notes"
 msgstr "Mettre à jour vos commentaires"
+
+#. placeholder {0}: found.length
+#. placeholder {1}: from.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
+msgstr ""
 
 #. When a mod last changed
 #: ../../apps/launcher/src/mods.tsx
@@ -10121,6 +10194,10 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Use this folder"
 msgstr "Utiliser ce dossier"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Use this folder as your default apps folder and update their locations? No files will be moved."
+msgstr ""
 
 #. Under the System title bar setting
 #: ../../apps/launcher/src/top-bar-buttons.tsx

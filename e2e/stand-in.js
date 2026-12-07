@@ -56,12 +56,14 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     config: () => config,
     // The computer's PC specs (specs.rs), unless a test's config says otherwise (`pcSpecs`).
     pc_specs: () => more.pcSpecs ?? { cpu: "AMD Ryzen 5 5600", gpu: "AMD Radeon RX 6600", ramGb: 16 },
-    // Every apps folder is there, with room to spare.
-    apps_folder_states: ({ paths }) => paths.map(() => ({ exists: true, free: 500e9 })),
+    // Every apps folder is there with room to spare, unless a test says otherwise (`appsFolderStates`, by path).
+    apps_folder_states: ({ paths }) => paths.map((p) => files.appsFolderStates?.[p] ?? { exists: true, free: 500e9 }),
+    pick_folder: () => (Array.isArray(files.pickFolder) ? (files.pickFolder.shift() ?? null) : (files.pickFolder ?? null)),
+    find_apps_in_folder: ({ to }) => files.foundAppsInFolder?.[to] ?? { folder: to, apps: [] },
     move_app: ({ to, folder }) => ({ dir: [to, folder].join("\\"), left: null }),
     // A move of apps into an apps folder: there's room, and every one of them gets there.
     apps_folder_refusal: () => null,
-    move_apps_folder: ({ to, apps }) => ({ appsDir: to, inside: apps.map((a) => a.id), left: [], failed: [] }),
+    move_apps_folder: ({ to, apps }) => ({ appsDir: to, moved: apps.length, inside: apps.map((a) => a.id), left: [], failed: [] }),
     read_state: ({ name }) => files[name] ?? null,
     write_state: ({ name, value }) => void (files[name] = value),
     // Damaged files, if `state` says so (stateProblems), or the Rust side not answering (stateFailure).

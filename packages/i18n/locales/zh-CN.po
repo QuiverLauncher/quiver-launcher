@@ -138,6 +138,13 @@ msgstr ""
 msgid "{0, plural, one {# Port:} other {# Ports:}}"
 msgstr ""
 
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.to
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Found your app in {1}.} other {Found all # apps in {2}.}}"
+msgstr ""
+
 #. placeholder {0}: library.apps.length
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{0, plural, one {If you already installed it somewhere else, show Quiver the folder.} other {If you already installed them somewhere else, show Quiver the folder.}}"
@@ -219,6 +226,21 @@ msgstr "{0, plural, other {卸载 # 个应用…}}"
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, other {更新 # 个应用}}"
+
+#. placeholder {0}: locating.from.apps.length - locating.found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
+msgstr ""
+
+#. placeholder {0}: found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
+msgstr ""
+
+#. placeholder {0}: folder.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
+msgstr ""
 
 #. placeholder {0}: space(free)
 #. placeholder {0}: space(state.free)
@@ -432,6 +454,12 @@ msgstr "{count, plural, other {正在卸载 # 个应用…}}"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{count, plural, one {Use it} other {Use them}}"
 msgstr "{count, plural, one {使用它} other {使用它们}}"
+
+#. placeholder {0}: asking.to
+#. placeholder {1}: asking.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{count, plural, one {Your # installed app in {dir} wasn't found in {0}. It will stay listed under {dir} until you locate its folder or reconnect its drive.} other {Your # installed apps in {dir} weren't found in {1}. They will stay listed under {dir} until you locate their folder or reconnect their drive.}}"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{count, plural, one {Your # installed app is still in Quiver Launcher 3's folder, and plays from there.} other {Your # installed apps are still in Quiver Launcher 3's folder, and play from there.}}"
@@ -2316,6 +2344,11 @@ msgstr ""
 msgid "Change name or artwork"
 msgstr "更改名称或插画"
 
+#. Settings: short description under the App install folders heading
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Change or move where apps install"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Change the default apps folder"
 msgstr "更改默认应用文件夹"
@@ -2616,6 +2649,10 @@ msgstr "选择过期时间。"
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Choose where this app saves"
 msgstr "选择此应用的存档位置"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose where this folder moved to"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Choose where to install {app}"
@@ -3797,6 +3834,13 @@ msgstr "忘记密码？"
 #: ../../apps/launcher/src/spatial.ts
 msgid "Forward"
 msgstr "前进"
+
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.from.apps.length
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Found {0} of {1, plural, one {# app} other {# apps}} in {2}."
+msgstr ""
 
 #. placeholder {0}: library.folder
 #: ../../apps/launcher/src/old-library.tsx
@@ -5201,6 +5245,14 @@ msgstr "正在加载你的云存档…"
 msgid "Locate existing install…"
 msgstr "定位现有安装…"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate folder…"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate moved apps folder"
+msgstr ""
+
 #. Moderation action
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Lock"
@@ -5249,6 +5301,10 @@ msgstr "正在查找程序…"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Looking for Quiver Launcher 3…"
 msgstr "正在查找 Quiver Launcher 3…"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Looking for your apps…"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Looking in your game folders…"
@@ -5324,11 +5380,6 @@ msgstr "管理标签"
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Manage tags…"
 msgstr "管理标签…"
-
-#. Settings: short description under the App install folders heading
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Manage where apps install"
-msgstr ""
 
 #. Settings: short description under the Game copies heading
 #: ../../apps/launcher/src/settings-page.tsx
@@ -5581,6 +5632,15 @@ msgid "Moved {0} of {n, plural, one {# app} other {# apps}}."
 msgstr "已移动 {0}/{n, plural, one {# 个应用} other {# 个应用}}。"
 
 #: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#. placeholder {0}: moved + failed.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved} of {0, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}} into Quiver's apps folder. Once you've checked they run, you can delete your Quiver Launcher 3 folder."
 msgstr "已将 {n, plural, other {# 个应用}}移到 Quiver 的应用文件夹。确认它们能运行后，就可以删除你的 Quiver Launcher 3 文件夹。"
 
@@ -5589,7 +5649,6 @@ msgid "Moved {n, plural, one {# app} other {# apps}} into system folders."
 msgstr "已将 {n, plural, other {# 个应用}}移到系统文件夹。"
 
 #: ../../apps/launcher/src/console-folders.tsx
-#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "已移动 {n, plural, one {# 个应用} other {# 个应用}}。"
 
@@ -9031,6 +9090,10 @@ msgstr "它位于 {name} 中，那是某个应用自己的文件夹，卸载该�
 msgid "That's the apps folder itself. Choose a folder in it, or somewhere else."
 msgstr "这就是应用文件夹本身。请选择其中或其他位置的文件夹。"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That's the same folder that wasn't found. Choose where you moved it to."
+msgstr ""
+
 #. A mod's version, by its date, inside a sentence: the 3 Jan 2025 version installed
 #: ../../apps/launcher/src/mods.tsx
 msgid "the {date} version"
@@ -9126,7 +9189,7 @@ msgstr "包含 Quiver Launcher 3 程序的文件夹。如果是便携版，就�
 
 #. Settings: description under the App install folders heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
+msgid "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
@@ -9890,6 +9953,10 @@ msgstr "立即更新"
 msgid "Update shared playlist"
 msgstr "更新共享播放列表"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Update their locations to this folder? No files will be moved."
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Update to {newer}"
@@ -9927,6 +9994,12 @@ msgstr "更新你的反馈"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Update your notes"
 msgstr "更新你的备注"
+
+#. placeholder {0}: found.length
+#. placeholder {1}: from.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
+msgstr ""
 
 #. When a mod last changed
 #: ../../apps/launcher/src/mods.tsx
@@ -10121,6 +10194,10 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Use this folder"
 msgstr "使用此文件夹"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Use this folder as your default apps folder and update their locations? No files will be moved."
+msgstr ""
 
 #. Under the System title bar setting
 #: ../../apps/launcher/src/top-bar-buttons.tsx
