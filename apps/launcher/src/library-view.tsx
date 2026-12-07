@@ -12,19 +12,17 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { CARD_DETAILS, EntryCardContent, OS_ICONS, OS_NAMES, blurSource, boxOf, cardSources, coverOf, imageLoading, type CardDetail, type CardLook } from "@quiverlauncher/ui";
-import { LauncherOverride, catalogOs, tvModeOn, useLauncher, type CatalogEntry, type Install } from "./store";
+import { LauncherOverride, catalogOs, useLauncher, type CatalogEntry, type Install } from "./store";
 import { CARD_LOOKS, DETAIL_NAMES, browseCardsOf, sampleEntry, savedBrowseCards, type BrowseCards } from "./browse-cards";
 import { PLATFORMS, platformsOf, savedPlatforms, type Platform } from "./platforms";
 import { SIDEBAR_SIZES } from "./sidebar";
 import { GRID_GROUP_BYS, GROUP_BYS, gridGroupBy, isGroupBy, type GroupBy } from "./group";
-import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SIDEBAR_MIN_WIDTH, TV_VIEW, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
+import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SIDEBAR_MIN_WIDTH, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 
 /** This computer's library view, and a way to change it. */
 export function useLibraryView() {
-  const { settings, setSettings, config } = useLauncher();
-  const saved = viewOf(settings.library);
-  // TV mode keeps the player's None for the playlists: it shows none there either.
-  const view = tvModeOn(settings, config) ? { ...saved, ...TV_VIEW, ...(saved.playlists === "none" ? { playlists: "none" as const } : {}) } : saved;
+  const { settings, setSettings } = useLauncher();
+  const view = viewOf(settings.library);
   return {
     view,
     // Sections by console were a switch before there were other sections.
@@ -35,7 +33,7 @@ export function useLibraryView() {
       const { byConsole: _, groupBy: __, ...others } = settings;
       setSettings({
         ...(groupBy === undefined ? settings : { ...others, ...(groupBy ? { groupBy } : {}) }),
-        library: savedView({ ...saved, ...rest }),
+        library: savedView({ ...view, ...rest }),
       });
     },
   };
@@ -165,7 +163,6 @@ export function useSidebarFits() {
  */
 export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; inSettings?: boolean; part?: "library" | "cards" }) {
   const { view, set } = useLibraryView();
-  const { settings, config } = useLauncher();
   const fits = useSidebarFits();
   // In the menu, one section open at a time: opening another folds the one that was open.
   // In Settings the same, all folded at first and not remembered.
@@ -187,8 +184,6 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
   }, [openSection, inSettings]);
   const showLibrary = !inSettings || part !== "cards";
   const showCards = !inSettings || part !== "library";
-  // TV mode's look decides these (TV_VIEW); the player's choices are kept for when it's left.
-  const tv = tvModeOn(settings, config);
   // Where the sidebar doesn't fit, the library is a grid; the choice is kept for a wider window.
   const layout = view.layout === "sidebar" && !fits ? "grid" : view.layout;
   const cards = layout !== "sidebar";
@@ -280,7 +275,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       {/* Settings' Library cards look: a card from the library as these options have it. */}
       {inSettings && part === "cards" && cards && <LibraryCardSample />}
       {/* First of all: Layout, Grid or List (where the sidebar doesn't fit, the grid is the only layout, and there's no choice to show). */}
-      {showLibrary && !tv && fits && (
+      {showLibrary && fits && (
         <ViewSection id="layout" icon={<LayoutGrid size={15} aria-hidden="true" />} title={t({ message: "Layout", comment: "Library View options: heading over Grid or List" })}>
           <div className="view-choice layout-group" data-tip={t({ message: "Grid shows your apps as cards, List as names down the side with the app picked open beside them.", comment: "Tooltip in the library's View options: Layout" })}>
             <Choice bare label={t({ message: "Layout", comment: "Library view option" })} options={LAYOUTS} icons={LAYOUT_ICONS} value={layout} onChange={(layout) => (inSettings || keepViewOpen(), set({ layout }))} />
@@ -350,7 +345,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       </ViewSection>
       )}
       {/* Then where the playlists go, along the top, down a panel beside the grid, or nowhere. The List layout has them in its Show menu. */}
-      {showLibrary && !tv && cards && (
+      {showLibrary && cards && (
         <ViewSection id="playlists" icon={<ListVideo size={15} aria-hidden="true" />} title={t({ message: "Playlists", comment: "Library view option: where the library's playlists go (Top, Side or None)" })}>
           <Choice
             bare
@@ -364,7 +359,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
         </ViewSection>
       )}
       {/* Card shape: the cards' picture and their size, for the grid (the sidebar has no cards). */}
-      {showCards && !tv && cards && (
+      {showCards && cards && (
         <ViewSection id="card-shape" icon={<RectangleVertical size={15} aria-hidden="true" />} title={t({ message: "Card shape", comment: "Library View options: heading over the card picture (Cover, Box art, Icon) and the card size" })}>
           <div className="view-choice layout-group" data-tip={t({ message: "The picture the cards show, and how big they are.", comment: "Tooltip in the library's View options: the Card shape box" })}>
             <Choice bare label={t`Card image`} options={CARD_IMAGES} icons={IMAGE_ICONS} value={view.image} onChange={(image) => set({ image })} />

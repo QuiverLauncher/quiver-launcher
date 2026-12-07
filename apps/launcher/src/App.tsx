@@ -1,8 +1,8 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { abbreviatedConsole } from "./group";
 import { isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
-import { ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, SquareMenu, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun } from "lucide-react";
-import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
+import { ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, SquareMenu, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun } from "lucide-react";
+import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -42,7 +42,6 @@ import { native } from "./native";
 import { sizeLabel } from "./downloads";
 import { correctionClient } from "./corrections";
 import { GameFailedPrompt } from "./game-report-prompt";
-import { PortPreparePrompt } from "./port-prepare";
 import { isCustom, isLocal, isOwn } from "./custom";
 import { ArtFields, artValues, artValuesOk, fromArtValues } from "./custom-art";
 import { AddApp, ChangeGame, LinkToCatalog } from "./own";
@@ -62,12 +61,12 @@ import { savesChanged, savesOf, savesOn } from "./saves";
 import type { CloudUsage } from "./cloud-saves";
 import { SavesTab } from "./saves-tab";
 import { PortSettingsTab, usePortSettings } from "./port-settings";
-import { FilePicker } from "./file-picker";
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { closesOutside } from "./overlay";
-import { OwnCopyChips, OwnCopyPrompt } from "./own-copy-setup";
+import { OwnCopyChips } from "./own-copy-setup";
+import { savedNarrowing, savedSort } from "./catalog-defaults";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
 import { ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
 import { copiesNeeded } from "./own-copy";
@@ -103,8 +102,7 @@ export function App() {
   useDiscordPresence();
   useDownloadCache();
   const { library, client, settings, setSettings, config, catalog, catalogTotal, consoles, remember, setNotice } = useLauncher();
-  // TV mode, a larger look over the library and Browse: turned on, or by itself in Steam's Game Mode.
-  const tv = tvModeOn(settings, config);
+  // TV mode (tv/TvHost.tsx) shows over all this once turned on, or by itself in Steam's Game Mode.
   const setTv = (on: boolean) => setSettings({ ...settings, tvMode: on ? "on" : "off" });
   useAnnouncementsCheck(client);
   useTidyDismissals();
@@ -408,7 +406,7 @@ export function App() {
   };
   return (
     <DiscussionNavProvider value={discussionNav}>
-    <div className={tv ? "shell tv-mode" : "shell"}>
+    <div className="shell">
       {resizeEdges(config.os, buttons, maximized) && <ResizeEdges />}
       <header
         ref={topBar}
@@ -416,9 +414,9 @@ export function App() {
         data-color={settings.topBarColor}
         onMouseDown={buttons === "window" ? (e) => moveWindow(e, movesByPage(config.x11, maximized)) : undefined}
         onContextMenu={(e) => {
-          // Past the tabs, not in TV mode (its own look) nor on the window's buttons.
+          // Past the tabs, not on the window's buttons.
           const tabs = e.currentTarget.querySelector("nav");
-          if (tv || !tabs || e.clientX <= tabs.getBoundingClientRect().right || (e.target as Element).closest(".window-controls")) return;
+          if (!tabs || e.clientX <= tabs.getBoundingClientRect().right || (e.target as Element).closest(".window-controls")) return;
           e.preventDefault();
           setTopBarMenu({ x: e.clientX, y: e.clientY });
         }}
@@ -431,9 +429,8 @@ export function App() {
             Quiver<span className="brand-label">LAUNCHER</span>
           </span>
         </button>}
-        {/* data-tabs: a controller's shoulder buttons go between them, as between TV mode's tabs (spatial.ts). */}
+        {/* data-tabs: a controller's shoulder buttons go between them (spatial.ts). */}
         <nav data-tabs>
-          {tv && <TabPrompt step="prevTab" />}
           <button className={tab === "library" && !pageOpen ? "active" : ""} aria-current={tab === "library" && !top ? "page" : undefined} onClick={() => switchTab("library")}>
             <Library size={16} aria-hidden="true" /> <Trans>Library</Trans> <span className="count">{library.length}</span>
           </button>
@@ -441,16 +438,14 @@ export function App() {
             <Compass size={16} aria-hidden="true" /> <Trans comment="The tab with the catalog of apps">Discover</Trans>
             {catalogTotal !== undefined && <span className="count">{catalogTotal}</span>}
           </button>
-          {tv && <TabPrompt step="nextTab" />}
         </nav>
-        {tv && <Clock />}
-        {/* In the player's order, those they hid left out (Settings → General → Top Bar); Leave TV mode always shows. */}
+        {/* In the player's order, those they hid left out (Settings → General → Top Bar). */}
         {topBarOrder(settings.topBarOrder).map((b) => {
-          if (!topBarShows(topBarHidden(settings.topBarHidden, config.os), b) && !(b === "tv" && tv)) return null;
+          if (!topBarShows(topBarHidden(settings.topBarHidden, config.os), b)) return null;
           // A line the player put between buttons.
           if (isDivider(b)) return <span key={b} className="topbar-divider" aria-hidden="true" />;
-          // Its name beside its icon, where the player asked for names (not in TV mode, whose look is its own).
-          const name = (isPageButton(b) ? settings.topBarPageNames : settings.topBarNames) && !tv ? topBarLabel(b) : undefined;
+          // Its name beside its icon, where the player asked for names.
+          const name = (isPageButton(b) ? settings.topBarPageNames : settings.topBarNames) ? topBarLabel(b) : undefined;
           const named = name ? " named" : "";
           const nameText = name && <span className="topbar-name">{name}</span>;
           switch (b) {
@@ -460,8 +455,7 @@ export function App() {
               // The library as a grid or a list, from wherever the library is, as TV mode is beside it; none where the sidebar doesn't fit (a phone).
               return (
                 tab === "library" &&
-                sidebarFits &&
-                !tv && (
+                sidebarFits && (
                   <button
                     key={b}
                     className={`icon layout-button${named}`}
@@ -483,14 +477,7 @@ export function App() {
                 </button>
               );
             case "tv":
-              return tv ? (
-                <button key={b} type="button" className="tv-leave" onClick={() => setTv(false)}>
-                  <LogOut size={17} aria-hidden="true" />{" "}
-                  <span className="tv-leave-label">
-                    <Trans comment="Button: back from TV mode to the usual launcher">Leave TV mode</Trans>
-                  </span>
-                </button>
-              ) : (
+              return (
                 <button key={b} className={`icon tv-button${named}`} aria-label={t`TV mode`} title={t`TV mode: for a controller, the couch and a Steam Deck`} onClick={() => setTv(true)}>
                   <Tv size={19} />
                   {nameText}
@@ -545,7 +532,7 @@ export function App() {
               <KeptLauncher shown={i === stack.length - 1}>
                 <ErrorBoundary fallback={(error) => <PageProblem error={error} back={backFrom(i)} onBack={goBack} />}>
                   {view.kind === "app" ? (
-                    <AppPage entry={view.entry} at={view.at} tv={tv} back={backFrom(i)} toLibrary={!stack[i - 1] && tab === "library"} onClose={goBack} onOpenGame={openGame} onOpenApp={openApp} onSignIn={() => setSigningIn(true)} />
+                    <AppPage entry={view.entry} at={view.at} back={backFrom(i)} toLibrary={!stack[i - 1] && tab === "library"} onClose={goBack} onOpenGame={openGame} onOpenApp={openApp} onSignIn={() => setSigningIn(true)} />
                   ) : view.kind === "downloads" ? (
                     <DownloadsPage back={backFrom(i)} onBack={goBack} onOpen={openApp} action={downloadAction} />
                   ) : view.kind === "settings" ? (
@@ -565,7 +552,7 @@ export function App() {
           {/* The screen's name for screen readers and heading lists; the top bar's tab shows it to everyone else. */}
           <h1 className="sr-only">{tab === "library" ? <Trans>Library</Trans> : <Trans comment="The tab with the catalog of apps">Discover</Trans>}</h1>
           {/* A download under way always shows how it's going, over whichever banner has its turn. */}
-          {strip && <DownloadsStrip onOpen={openDownloads} active offerUpdates={tab === "library" && !tv} />}
+          {strip && <DownloadsStrip onOpen={openDownloads} active offerUpdates={tab === "library"} />}
           {/*
             One banner at a time, the most pressing first (app.css shows only the first that has something to say):
             the usage-data notice, the launcher's update, updates for apps, bringing over Quiver Launcher 3, then the
@@ -575,9 +562,9 @@ export function App() {
             <TelemetryNotice />
             <UpdateBanner />
             {/* The updates waiting: the library's to offer, not Browse's; in TV mode, the Downloads button's count says so. */}
-            {strip && tab === "library" && !tv && <DownloadsStrip onOpen={openDownloads} active={false} />}
+            {strip && tab === "library" && <DownloadsStrip onOpen={openDownloads} active={false} />}
             {/* On Linux: apps on Windows' build that have a Linux one now, whichever way they were updated. */}
-            {tab === "library" && !tv && <LinuxBuildStrip />}
+            {tab === "library" && <LinuxBuildStrip />}
             {/* Bringing over Quiver Launcher 3: Settings has what comes and the choices it takes. */}
             <OldLibrary onOpen={() => open({ kind: "settings", section: "updates", anchor: "v3" })} />
             {/* Once, for a player set up before Game copies: where their ROMs and disc images are. */}
@@ -619,14 +606,8 @@ export function App() {
       <AddFilesPrompt />
       <ChangeVersion />
       <ProgramPrompt />
-      <SavesConflictPrompt />
-      <PortPreparePrompt />
-      <SavesPlacesPrompt />
       <SavesFullPrompt onFreeUp={() => open({ kind: "settings", section: "cloud" })} />
-      <OwnCopyPrompt />
       <Notice />
-      {/* Over every dialog that asks for a file or a folder, in Steam's Game Mode. */}
-      <FilePicker />
     </div>
     </DiscussionNavProvider>
   );
@@ -638,7 +619,11 @@ export function App() {
  */
 function BackToTop() {
   const [shown, setShown] = useState(false);
+  const { settings, config } = useLauncher();
+  // Not under TV mode: its every scroll measured the desktop's page, out of sight under it (tv.css).
+  const tv = tvModeOn(settings, config);
   useEffect(() => {
+    if (tv) return;
     const check = () => {
       const page = pageArea();
       setShown(page.scrollTop > page.clientHeight);
@@ -651,7 +636,7 @@ function BackToTop() {
       window.removeEventListener("scroll", check, { capture: true });
       window.removeEventListener("resize", check);
     };
-  }, []);
+  }, [tv]);
   if (!shown) return null;
   return (
     // A click doesn't take the focus, so it goes up from wherever it was.
@@ -752,11 +737,9 @@ function BrowsePage({
   // runs ("here"), since only those apps can be installed here.
   const fromSaved = (d?: CatalogDefaults): BrowseFilters => ({
     platforms: ["here"],
-    sort: SORTS.find((s) => s === d?.sort) ?? "added",
-    projectTypes: d?.projectTypes?.filter((t): t is ProjectType => t in PROJECT_TYPES).slice(0, 4),
+    sort: savedSort(d) ?? "added",
     consoles: d?.console ? [d.console] : undefined,
-    ai: d?.ai === "no-generated" || d?.ai === "no-ai" ? d.ai : undefined,
-    setup: d?.setup === "easy" ? "easy" : undefined,
+    ...savedNarrowing(d),
   });
   const [filters, setFilters] = useState(() => kept?.filters ?? fromSaved(saved));
   // The grid as Browse last showed it for this search and these filters, a moment ago (browse-memory.ts): shown at
@@ -1523,7 +1506,6 @@ function AppPage({
   back,
   toLibrary,
   at,
-  tv = false,
   onClose,
   onOpenGame,
   onOpenApp,
@@ -1536,11 +1518,6 @@ function AppPage({
   toLibrary?: boolean;
   /** Opened at its Releases, with that version's notes open, at its feedback, or at its README, rather than at the top of its Overview. */
   at?: PageAt;
-  /**
-   * Over TV mode: a larger header with its art, read from across a room, and only the buttons for playing it there
-   * (its folder and uninstalling are on its Manage tab); Back (B) goes home; the README waits to be asked for.
-   */
-  tv?: boolean;
   onClose?: () => void;
   onOpenGame: (game: GameLink) => void;
   /** Opens another app's page, from More like this. */
@@ -1616,13 +1593,12 @@ function AppPage({
     askManage(null);
   }, [managing]); // eslint-disable-line react-hooks/exhaustive-deps
   const readmeAsked = !!at && "readme" in at;
-  const [readme, setReadme] = useState(readmeAsked);
   // The app whose README came (or turned out to have none), so More like this, under it, can show.
   const [readmeIn, setReadmeIn] = useState<string>();
   // Wide enough, a catalog app's tabs have its facts and how it runs in a column beside them.
   const page = useRef<HTMLElement>(null);
   const wide = useWiderThan(page, RAIL_FROM);
-  const rail = site && !tv && wide;
+  const rail = site && wide;
   // A discussion opened from its Discussions tab, in place of its list there.
   const thread = useThread();
   // Every release, asked for once the player opens the Releases tab or points
@@ -1822,14 +1798,7 @@ function AppPage({
           {/* Under its facts, as on the website: something there wrong or missing, for maintainers to fix. */}
           {site && !rail && <CorrectionStatusPanel entry={entry} />}
           {site && !rail && <ShareSetupPrompt entry={entry} install={install} onSignIn={onSignIn} />}
-          {/* In TV mode, long and full of links: there when asked for. */}
-          {tv && !readme ? (
-            <button type="button" className="panel-action opens tv-readme" onClick={() => setReadme(true)}>
-              <BookOpen size={18} aria-hidden="true" /> <Trans>Read the README</Trans>
-            </button>
-          ) : (
-            <Readme entry={entry} source={source} asked={readmeAsked} tall={rail} onArrived={() => setReadmeIn(entry.slug)} />
-          )}
+          <Readme entry={entry} source={source} asked={readmeAsked} tall={rail} onArrived={() => setReadmeIn(entry.slug)} />
         </>
       )}
       {tab === "media" && <MediaTab videos={media} slug={entry.slug} />}
@@ -1853,7 +1822,7 @@ function AppPage({
     </>
   );
   return (
-    <section ref={page} className="app-page" data-tv={tv || undefined} aria-label={entry.projectName}>
+    <section ref={page} className="app-page" aria-label={entry.projectName}>
       <div className={`app-backdrop${hero ? " has-art" : ""}`}>
         {hero && <SourcedImage key={hero} className="backdrop-art" sources={launcherHero(hero)} alt="" priority onFail={() => {}} />}
         <div className="backdrop-inner">
@@ -1861,11 +1830,9 @@ function AppPage({
           <div className="app-path">
             {onClose && (
               <button className="back-link" onClick={onClose}>
-                <ArrowLeft size={tv ? 18 : 15} />
-                {toLibrary && <Library size={tv ? 16 : 13} aria-hidden="true" />}
+                <ArrowLeft size={15} />
+                {toLibrary && <Library size={13} aria-hidden="true" />}
                 {back}
-                {/* Over TV mode, the controller's button that goes back too. */}
-                {tv && <TabPrompt step="back" />}
               </button>
             )}
             <div className="eyebrow">{[eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])].filter(Boolean).join(" / ").toLocaleUpperCase(i18n.locale)}</div>
@@ -1889,14 +1856,14 @@ function AppPage({
             <div className="app-heading">
               {/* In the library: a double click on its name, or the pencil beside it, renames it. */}
               <div className="app-title">
-                <h1 onDoubleClick={item && !tv ? () => askName(item.id) : undefined}>{entry.projectName}</h1>
-                {item && !tv && (
+                <h1 onDoubleClick={item ? () => askName(item.id) : undefined}>{entry.projectName}</h1>
+                {item && (
                   <button type="button" className="title-rename" aria-label={t`Rename ${app}`} title={t({ message: "Rename", comment: "Button beside an app's name on its page: gives it a name of the player's own" })} onClick={() => askName(item.id)}>
                     <Pencil size={15} aria-hidden="true" />
                   </button>
                 )}
                 {/* Signed in as one who looks after the catalog: its entry on the website's admin pages, to change it there. */}
-                {site && !tv && managesCatalog(user) && (
+                {site && managesCatalog(user) && (
                   <button
                     type="button"
                     className="title-rename title-admin"
@@ -1973,7 +1940,7 @@ function AppPage({
                 </p>
               </div>
             )}
-            <div className="app-actions" data-autofocus={tv || undefined}>
+            <div className="app-actions">
               <Action entry={entry} apart />
               {/* Already on this computer: an app needn't be in the library, or downloaded, for this. */}
               {!install && locatable(entry.id, install, job) && foldersOn(config.os) && !(job && "error" in job) && (
@@ -1981,7 +1948,7 @@ function AppPage({
                   <FolderSearch size={17} /> <Trans>Locate existing install…</Trans>
                 </button>
               )}
-              {install && foldersOn(config.os) && !tv && (
+              {install && foldersOn(config.os) && (
                 // A square with its icon; its name opens out under the pointer (app.css).
                 <button className="grow-label" aria-label={t`Open folder`} onClick={() => (setProblem(null), native.openFolder(entry.id).catch((e) => setProblem(String(e))))}>
                   <FolderOpen size={17} />
@@ -2000,7 +1967,7 @@ function AppPage({
                 </button>
               )}
               {/* Its files go; the app stays in the library to get again. Taking it out is under Manage. */}
-              {install && !install.local && !(job && !("error" in job)) && !tv && (
+              {install && !install.local && !(job && !("error" in job)) && (
                 <button className="danger grow-label" aria-label={t`Uninstall`} onClick={() => confirmUninstall({ entry })}>
                   <Trash2 size={17} />
                   <span className="grow-text" aria-hidden="true">
@@ -2207,7 +2174,7 @@ function AppPage({
           entry={entry}
           onOpen={onOpenApp}
           action={(e) => <BrowseAction entry={e} onOpen={onOpenApp} />}
-          held={tab === "overview" && !(tv && !readme) && readmeIn !== entry.slug}
+          held={tab === "overview" && readmeIn !== entry.slug}
         />
       )}
     </section>
@@ -2259,7 +2226,6 @@ const PROJECT_TYPES: Record<string, MessageDescriptor> = {
   emulator: msg`Emulator`,
   game: msg`Standalone game`,
 };
-const SORTS = ["added", "updated", "rating", "name"] as const;
 /** Browse's catalog filters; several kinds of project come from saved filters. */
 /** The catalog's filters, with "here" for the platforms this computer runs (catalogOs). */
 type BrowseFilters = Omit<AppQuery, "search" | "cursor" | "limit" | "projectType" | "os" | "console" | "platforms"> & { platforms?: (Os | "here")[] };
@@ -2811,7 +2777,8 @@ function SavesFullPrompt({ onFreeUp }: { onFreeUp: () => void }) {
   );
 }
 
-function SavesConflictPrompt() {
+/** Shown over both modes (tv/TvHost.tsx), as Play waits for it. */
+export function SavesConflictPrompt() {
   const { savesConflict: conflict, catalog, installs, jobs, get, config } = useLauncher();
   const android = config.os === "android";
   if (!conflict) return null;
@@ -2945,7 +2912,7 @@ function SavePlaces({ places }: { places: { template: string; path: string }[] }
 }
 
 /** Restore, for a backup whose saves were in a folder this computer hasn't kept that app's saves in: the player sees the folder and says whether to go ahead. */
-function SavesPlacesPrompt() {
+export function SavesPlacesPrompt() {
   const { savesPlaces: asked, config } = useLauncher();
   const android = config.os === "android";
   if (!asked) return null;
@@ -2975,11 +2942,16 @@ function SavesPlacesPrompt() {
 
 /** Play, for an app with more than one of its programs picked (its menu's Play with): which one starts. */
 function ProgramPrompt() {
-  const { choosingProgram: id, chooseProgram, installs, catalog, play } = useLauncher();
-  const install = id ? installs[id] : undefined;
-  const programs = install?.launch?.programs ?? [];
-  if (!id || !programs.length) return null;
+  const { choosingProgram: choice, chooseProgram, installs, catalog, play, setLaunch } = useLauncher();
+  if (!choice?.programs.length) return null;
+  const { id, programs, remember } = choice;
   const close = () => chooseProgram(null);
+  const start = (program: string) => {
+    close();
+    // Its program from now on: the app's folder didn't say which, so Play asked once.
+    if (remember && installs[id]) setLaunch(id, { ...installs[id].launch, executable: program });
+    void play(id, program);
+  };
   const name = catalog[id]?.projectName;
   return (
     <Dialog label={name ? t`Play ${name}` : t({ message: "Play", comment: "Button that starts an app" })} onClose={close}>
@@ -2989,14 +2961,18 @@ function ProgramPrompt() {
         </h2>
         <div className="choices">
           {programs.map((p, i) => (
-            <button key={p} autoFocus={i === 0} onClick={() => (close(), void play(id, p))}>
+            <button key={p} autoFocus={i === 0} onClick={() => start(p)}>
               <strong>{fileName(p)}</strong>
               {p !== fileName(p) && <span className="muted">{p}</span>}
             </button>
           ))}
         </div>
         <p className="muted small">
-          <Trans>The programs Play offers are under Play with in the app&apos;s menu.</Trans>
+          {remember ? (
+            <Trans>Its folder has more than one program, and the catalog doesn&apos;t say which starts it here. Play remembers the one you pick: change it in Launch options.</Trans>
+          ) : (
+            <Trans>The programs Play offers are under Play with in the app&apos;s menu.</Trans>
+          )}
         </p>
       </div>
     </Dialog>
@@ -3167,10 +3143,13 @@ function RenamePrompt() {
   const [name, setName] = useState("");
   const original = naming ? catalog[naming]?.projectName : undefined;
   const now = item?.overrides?.name ?? original ?? "";
-  useEffect(() => {
-    // Its name now fills the field as it opens, selected to type over.
+  // Its name now fills the field as it opens, selected to type over: before the field first shows, not a render
+  // after, when typing straight away would land after it.
+  const [opened, setOpened] = useState<string | null>(null);
+  if (opened !== naming) {
+    setOpened(naming);
     setName(now);
-  }, [naming]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
   if (!naming || !item) return null;
   const app = now;
   const close = () => askName(null);
@@ -3682,14 +3661,4 @@ function useDebounced<T>(value: T, ms: number) {
     return () => clearTimeout(t);
   }, [value, ms]);
   return current;
-}
-
-/** The time, as a console's home screen shows it. */
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="tv-clock">{now.toLocaleTimeString(i18n.locale, { hour: "numeric", minute: "2-digit" })}</span>;
 }

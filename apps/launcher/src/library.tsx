@@ -9,14 +9,14 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, HardDriveDownload, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, LayoutGrid, Library, List, ListPlus, MoreHorizontal, Palette, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, HardDriveDownload, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, LayoutGrid, Library, List, ListPlus, MoreHorizontal, Palette, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import { listSlug, listUrl, type Entry, type SharedList } from "@quiverlauncher/api";
 import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel } from "@quiverlauncher/ui";
-import { hasUpdate, tvModeOn, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
+import { hasUpdate, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
 import { haloMoved, pageArea, readyFocus } from "./spatial";
 import { usePads } from "./pad-hints";
@@ -27,7 +27,8 @@ import { useAccount } from "./account";
 import { hasFilters, inCollection, matches, movedKey, newKey, type AppFacts, type Collection } from "./sync";
 import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
-import { LIBRARY_SORTS, compareApps, isLibrarySort, type LibrarySort } from "./sort";
+import { LIBRARY_SORTS, byRelease, compareApps, isLibrarySort, type LibrarySort } from "./sort";
+import { useGameYears } from "./game-years";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
 import { native } from "./native";
@@ -114,7 +115,7 @@ export function LibraryPage({
   /** An app's page, beside the sidebar in the Sidebar layout. */
   page?: (entry: Entry) => ReactNode;
 }) {
-  const { client, config, library: all, catalog, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
+  const { client, library: all, catalog, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
   const { view, groupBy, set: setView } = useLibraryView();
   // The cards' size, on the page (showCardScale), where View options' slider changes it as it moves. Up here, before
   // the sidebar's page returns early, so it's the same hooks either way.
@@ -134,8 +135,6 @@ export function LibraryPage({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  // TV mode's look: the cards as TV mode's own screen has them, and fewer stops on the way to them.
-  const tv = tvModeOn(settings, config);
   // The cards' Get or Play and opening, the same functions every render, so a card is drawn again only as its app changes.
   const latest = useRef({ action, onOpen });
   latest.current = { action, onOpen };
@@ -169,7 +168,7 @@ export function LibraryPage({
   const fits = useSidebarFits();
   const sidebar = view.layout === "sidebar" && fits && Boolean(page);
   // The grid's tabs and playlists down a panel on its left, where it fits; along the top where it doesn't, or in TV mode.
-  const panel = !sidebar && view.playlists === "side" && fits && !tv;
+  const panel = !sidebar && view.playlists === "side" && fits;
   // Playlists shown nowhere (View options' Playlists: None): no tabs, panel or way to add one, and a playlist open goes back to All.
   const noPlaylists = view.playlists === "none";
   // A right-click on the tabs, or the panel: a way to move them to the other place.
@@ -332,7 +331,7 @@ export function LibraryPage({
   // A controller there as the library comes, or TV mode: ready to play.
   const pads = usePads();
   useEffect(() => {
-    if ((pads.length && !settings.padOff) || tv) readyFocus();
+    if (pads.length && !settings.padOff) readyFocus();
   });
   const [editing, setEditing] = useState<Collection | null>(null);
   const [sharing, setSharing] = useState<Collection | null>(null);
@@ -402,35 +401,26 @@ export function LibraryPage({
       const items = ([...el.children] as HTMLElement[]).filter((item) => !item.matches(".library-show"));
       return items.length ? items[items.length - 1].offsetLeft + items[items.length - 1].offsetWidth - items[0].offsetLeft : 0;
     };
-    // TV mode's tabs are larger (app.css), so each is measured for the look it's in, with the gap between them.
-    const big = Boolean(bar.current.closest(".tv-mode"));
-    const [look, gap] = [big ? "tv:" : "", big ? 10 : 6];
-    for (const el of row?.querySelectorAll<HTMLElement>(".playlist-tab") ?? []) tabWidths.current.set(look + el.dataset.tab!, el.offsetWidth);
+    const gap = 6;
+    for (const el of row?.querySelectorAll<HTMLElement>(".playlist-tab") ?? []) tabWidths.current.set(el.dataset.tab!, el.offsetWidth);
     const room = bar.current.clientWidth;
-    // The row less the tools, the gap between them (.library-bar's), and Add a playlist after the tabs. The search
-    // has a row of its own.
-    // The tabs have their row to themselves (the tools are on the search's, app.css), less Add a playlist after them.
     // On the search's row (app.css): in the middle, the room at the search's left; at the left, between the search
     // (and Sort) and the tools. Less Add a playlist after them.
-    const add = big ? 58 : 40;
+    const add = 40;
     const searchLeft = bar.current.classList.contains("search-left");
     const searchWidth = Math.min(720, Math.max(210, room * 0.6 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const left = big
-      ? room - add
-      : searchLeft
-        ? room - Math.min(360, searchWidth) - sortWidth - across(tools) - 3 * 20 - add
-        : (room - searchWidth) / 2 - 20 - add;
+    const left = searchLeft ? room - Math.min(360, searchWidth) - sortWidth - across(tools) - 3 * 20 - add : (room - searchWidth) / 2 - 20 - add;
     // A tab and the gap after it (.playlists'); one not yet seen, about a playlist's.
-    const widths = tabKeys.current.map((key) => (tabWidths.current.get(look + key) ?? (big ? 180 : 140)) + gap);
+    const widths = tabKeys.current.map((key) => (tabWidths.current.get(key) ?? 140) + gap);
     // More is as wide as what it names: the open playlist, with its menu beside it, when that's among its tabs; else
     // "More…". Each is measured while it shows and kept, as the tabs' are. Going by the More on the screen alone had a
     // More that named a long playlist fold the tabs away (not even All fitted beside it), then, with no More left to
     // measure, a guess at its width bring them back, over and over until React stopped the launcher (issue 701).
     const more = row?.querySelector<HTMLElement>(".more-tabs");
     const named = more?.querySelector("select")?.value;
-    if (more && named !== undefined) moreWidths.current.set(look + named, more.offsetWidth);
-    const moreWidth = (name: string) => moreWidths.current.get(look + name) ?? (big ? 140 : 110);
+    if (more && named !== undefined) moreWidths.current.set(named, more.offsetWidth);
+    const moreWidth = (name: string) => moreWidths.current.get(name) ?? 110;
     // As many as fit with a More that wide beside them.
     const fitBeside = (moreWide: number) => {
       let [used, count] = [moreWide + gap, 0];
@@ -446,7 +436,7 @@ export function LibraryPage({
     }
     // For the same room and the same tabs, only ever fewer: whatever a width measured meanwhile says, this settles
     // rather than going back and forth between two answers, each drawn before the screen is.
-    const at = [room, Math.round(left), look, openTab.current, tabKeys.current.join("\n"), widths.join(" ")].join("|");
+    const at = [room, Math.round(left), openTab.current, tabKeys.current.join("\n"), widths.join(" ")].join("|");
     if (fitted.current.at === at) fit = Math.min(fit, fitted.current.fit);
     fitted.current = { at, fit };
     setShownTabs(fit);
@@ -510,7 +500,16 @@ export function LibraryPage({
     platforms: entry.supportedOS,
     names: [entry.projectName, ...entry.games.map((g) => g.title)],
   });
-  const sortFacts = (e: Entry) => ({ lastPlayed: installs[e.id]?.lastPlayed, installedAt: installs[e.id]?.installedAt, addedAt: inLibrary.get(e.id)?.addedAt, installed: Boolean(installs[e.id]) });
+  // The year each game first came out, looked up while a release date sort is on (game-years.ts).
+  const years = useGameYears(client, all.flatMap((item) => catalog[item.id]?.games.map((g) => g.slug) ?? []), byRelease(sort));
+  const sortFacts = (e: Entry) => ({
+    lastPlayed: installs[e.id]?.lastPlayed,
+    installedAt: installs[e.id]?.installedAt,
+    playTime: installs[e.id]?.playTime,
+    year: e.games[0] && years[e.games[0].slug],
+    addedAt: inLibrary.get(e.id)?.addedAt,
+    installed: Boolean(installs[e.id]),
+  });
   // What the tab holds before the search and filters: library apps, or a followed playlist's apps.
   const candidates: { entry: Entry; item?: LibraryItem }[] = collection?.follows
     ? (loaded?.items ?? []).flatMap((i) => {
@@ -975,13 +974,11 @@ export function LibraryPage({
         inLibrary={(id) => inLibrary.has(id)}
         action={cardAction}
         onOpen={cardOpen}
-        tv={tv}
       />
     ) : (
       <LibraryTile
         key={entry.id}
         entry={entry}
-        tv={tv}
         letter={byLetter ? letterFor(entry) : undefined}
         image={view.image}
         size={view.size}
@@ -1038,7 +1035,7 @@ export function LibraryPage({
   // An empty library over apps still installed here: their section says it all.
   const nothing = items.length === 0 && !(loose.length && tab === "all" && !search && !filtering);
   // Always the same box, so switching Sticky search bar keeps the bar (and an open View options) mounted; off, the box lays out as if it weren't there.
-  const sticky = view.stickySearch && !tv;
+  const sticky = view.stickySearch;
   const stickyWrap = (children: ReactNode) => (
     <div className={sticky ? "library-sticky" : "library-unstuck"}>
       {sticky && <div className="library-sticky-shade" aria-hidden="true" />}
@@ -1048,7 +1045,7 @@ export function LibraryPage({
   // The library under the tabs, or beside the panel.
   const body = (
     <>
-      <PlaylistsTip panel={panel} fits={fits && !tv && !sidebar} onPanel={() => setView({ playlists: "side" })} />
+      <PlaylistsTip panel={panel} fits={fits && !sidebar} onPanel={() => setView({ playlists: "side" })} />
         {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
@@ -1116,15 +1113,13 @@ export function LibraryPage({
             <Popover label={t`View options`} icon={<><Palette size={17} /><span className="tool-label">{t({ message: "Customise library", comment: "Shown beside the View options button in the library as the pointer is over it" })}</span></>} role="group" className="tool icon-only view-options-button" panel="view-panel" sheet={t`View options`} opener={viewOpener} reopen={viewReopen} align="end" alignWith=".library-tools">
               {() => <ViewOptions groups={narrow} />}
             </Popover>
-            {!tv && (
-              // Named for a screen reader too: its name is put away until the pointer or the focus is on it (app.css).
-              <button className="primary add-app" aria-label={t`Add an app`} onClick={onAdd}>
-                <Plus size={15} />{" "}
-                <span className="tool-label">
-                  <Trans>Add an app</Trans>
-                </span>
-              </button>
-            )}
+            {/* Named for a screen reader too: its name is put away until the pointer or the focus is on it (app.css). */}
+            <button className="primary add-app" aria-label={t`Add an app`} onClick={onAdd}>
+              <Plus size={15} />{" "}
+              <span className="tool-label">
+                <Trans>Add an app</Trans>
+              </span>
+            </button>
           </div>
           {/* The search under the tabs, centred and larger, so it's seen first; the tools on its row, at its right (app.css). */}
           <div className="search-row">
@@ -1746,8 +1741,12 @@ const SORT_ICONS: Record<LibrarySort, typeof Clock> = {
   played: Clock,
   added: CalendarPlus,
   updated: RefreshCw,
+  "installed-at": PackageCheck,
+  playtime: Timer,
   name: ArrowDownAZ,
   game: Gamepad2,
+  released: CalendarArrowUp,
+  "released-new": CalendarArrowDown,
   rating: Star,
   installed: HardDrive,
   "not-installed": HardDriveDownload,

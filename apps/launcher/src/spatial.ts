@@ -148,6 +148,26 @@ export function setBindings(next: { keys?: Bindings; pad?: Bindings; padOff?: bo
   padOn = !next.padOff;
 }
 
+/** TV mode (tv/TvHost.tsx) takes the keys, the mouse's side buttons and the controllers while it shows. */
+let suspended = false;
+export function suspendSpatialNavigation(on: boolean) {
+  if (suspended === on) return;
+  suspended = on;
+  // Nor its focus box meanwhile: following TV mode's every scroll and change, it measured the desktop under it (out of
+  // sight, tv.css) each frame. Placed again as it comes back.
+  if (on && halo) {
+    cancelAnimationFrame(haloFrame);
+    haloFrame = 0;
+    halo.hidden = true;
+    document.documentElement.toggleAttribute("data-halo", false);
+    [haloWas, haloDrawn, haloGlide] = [null, null, null];
+  } else if (!on) {
+    queueHalo();
+    // The focus put back if it went while suspended (startSpatialNavigation's observer waited meanwhile).
+    window.setTimeout(refocus, 50);
+  }
+}
+
 let capture: { kind: "keys" | "pad"; resolve: (binding: string | null) => void } | null = null;
 /** Resolves to the next key or controller press, or null when it's cancelled (Escape). */
 export function captureNext(kind: "keys" | "pad") {
@@ -1089,7 +1109,7 @@ function ringUnder(on: boolean) {
   ringed = el;
 }
 const glideBox = (a: HaloBox, b: HaloBox, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
-const queueHalo = () => (wakeHalo(), void (haloFrame ||= requestAnimationFrame(placeHalo)));
+const queueHalo = () => void (suspended || (wakeHalo(), (haloFrame ||= requestAnimationFrame(placeHalo))));
 /** What has the focus moved (a panel placed again under its button): the box with it, this frame rather than at the watch's next look. */
 export const haloMoved = queueHalo;
 /**
@@ -1110,7 +1130,8 @@ let haloBusyTill = 0;
 let haloWatch: "frame" | "idle" | null = null;
 let haloIdleTimer: ReturnType<typeof setTimeout> | undefined;
 const seenAt = (r: DOMRect) => `${r.left} ${r.top} ${r.width} ${r.height}`;
-const watched = () => (haloFor?.isConnected && !pointing ? haloFor : null);
+// Nothing while TV mode has the controls (suspendSpatialNavigation): the desktop under it is out of sight.
+const watched = () => (haloFor?.isConnected && !pointing && !suspended ? haloFor : null);
 function watchHalo() {
   haloWatch = null;
   const el = watched();
@@ -1511,6 +1532,9 @@ export function startSpatialNavigation() {
   document.addEventListener("focusin", noteFocus, true);
   let pending = 0;
   new MutationObserver(() => {
+    // Not while TV mode has the controls: its every step changes the page, and looking for a focus to put back
+    // restyled the whole of it, the desktop under it too.
+    if (suspended) return;
     pending ||= window.setTimeout(() => ((pending = 0), refocus()), 50);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
 
@@ -1518,7 +1542,7 @@ export function startSpatialNavigation() {
     "keydown",
     (e) => {
       // Some keydowns name no key, as autofill's can: nothing was pressed.
-      if (!e.key) return;
+      if (!e.key || suspended) return;
       if (capture?.kind === "pad" && e.key === "Escape") {
         e.stopImmediatePropagation();
         return finish(null);
@@ -1571,7 +1595,7 @@ export function startSpatialNavigation() {
         const button = MOUSE_BUTTONS[e.button];
         if (!button) return;
         e.preventDefault();
-        if (type === "mousedown") return;
+        if (type === "mousedown" || suspended) return;
         if (capture?.kind === "keys") return finish(button);
         const action = ACTIONS.find((a) => keys[a].includes(button));
         if (action) act(action);
@@ -1616,7 +1640,7 @@ export function startSpatialNavigation() {
     const scroll = action === "scrollUp" ? -1 : action === "scrollDown" ? 1 : 0;
     if (!down) return void (scroll && glide(0));
     if (capture?.kind === "pad") return finish(key);
-    if (!padOn || !document.hasFocus()) return; // A game is running in front.
+    if (!padOn || suspended || !document.hasFocus()) return; // A game is running in front, or TV mode has it.
     if (!action) return;
     if (scroll) return glide(scroll);
     act(action);
