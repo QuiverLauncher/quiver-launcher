@@ -476,7 +476,18 @@ export type Announcement = {
   editedAt?: number;
 };
 
-export type ReleaseStatus = { id: string; slug: string; provider: string; host?: string; repository?: string };
+export type ReleaseStatus = {
+  id: string;
+  slug: string;
+  provider: string;
+  host?: string;
+  repository?: string;
+  latestUpstream?: { version: string; releasedAt: number };
+  verified?: Verified;
+  verifiedPrerelease?: Verified;
+  checking?: Checking;
+  withdrawn?: Withdrawn[];
+};
 
 export type Page<T> = { items: T[]; nextCursor: string | null; isDone: boolean };
 
@@ -555,6 +566,8 @@ export const DEFAULT_API = "https://api.quiverlauncher.com/api/v1";
  * can't reach that, the deployment's host still answers, uncached.
  */
 export const FALLBACK_API = "https://famous-wildebeest-660.convex.site/api/v1";
+/** How long transport failures on api.quiverlauncher.com route to FALLBACK_API before retrying the cached host. */
+export const FALLBACK_COOLDOWN_MS = 5 * 60_000;
 
 export type ClientOptions = {
   /** For tests. */
@@ -565,6 +578,8 @@ export type ClientOptions = {
   onUnreachable?: (error: unknown) => void;
   /** How long a call waits for an answer before giving up on it; 20 seconds unless a test says otherwise. */
   timeoutMs?: number;
+  /** How long after a transport failure on DEFAULT_API calls stay on FALLBACK_API before retrying DEFAULT_API. */
+  fallbackCooldownMs?: number;
 };
 
 /** The catalog API, the same one Cloudflare caches for every player. */
@@ -638,34 +653,48 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       clearTimeout(timer);
     }
   }
-  let origin = base;
+  const cooldown = options.fallbackCooldownMs ?? FALLBACK_COOLDOWN_MS;
+  let fallbackUntil = 0;
+  let notifiedFallback = false;
   let unreachable = false;
   /**
    * When api.quiverlauncher.com gives no answer at all (no connection, a failed
    * TLS handshake, no answer in time, or the 499 its proxy sometimes sends) or
-   * a server error, asks the deployment's own host instead, and keeps asking it
-   * from then on, as Quiver Launcher 3 does. Only the default address does
-   * this, so a test site never does.
+   * a server error, asks the deployment's own host instead. Transport failures
+   * route to FALLBACK_API for `cooldown` (default 5 minutes) and then probe
+   * api.quiverlauncher.com again so transient outages don't strand launchers on
+   * the uncached host for the rest of the session; a single 499 or 5xx only
+   * falls back for that request. Only the default address does this, so a test
+   * site never does.
    */
   async function request(path: string, init?: RequestInit): Promise<Response> {
-    if (origin !== base) return fetchOnce(origin + path, init);
+    if (base === DEFAULT_API && Date.now() < fallbackUntil)
+      return fetchOnce(FALLBACK_API + path, init);
     let problem: unknown;
     let failed: Response | undefined;
+    let transportFailure = false;
     try {
       const response = await fetchOnce(base + path, init);
-      if (response.status < 499) return response;
+      if (response.status < 499) {
+        fallbackUntil = 0;
+        return response;
+      }
       problem = new ApiError(response.status, `The catalog answered ${response.status}`);
       // A server error keeps its message for the player, unless the other host answers.
       if (response.status !== 499) failed = response;
     } catch (e) {
       problem = e;
+      transportFailure = true;
     }
     if (base === DEFAULT_API) {
       const other = await fetchOnce(FALLBACK_API + path, init).catch(() => null);
       if (other && other.status < 500) {
         // Calls already on their way get here too; only the first one tells.
-        if (origin !== FALLBACK_API) options.onFallback?.(problem);
-        origin = FALLBACK_API;
+        if (!notifiedFallback) {
+          notifiedFallback = true;
+          options.onFallback?.(problem);
+        }
+        if (transportFailure && cooldown > 0) fallbackUntil = Date.now() + cooldown;
         return other;
       }
       if (!unreachable) {

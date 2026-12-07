@@ -2300,16 +2300,25 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     setMusic(settings);
   }, [settings]);
 
-  // Catalog data for library apps: refreshed at start and every so often, fetched for apps another device added.
+  // Catalog data for library apps: refreshed at start and every two hours, fetched for apps another device added.
+  const rawCatalogNow = useRef(rawCatalog);
+  rawCatalogNow.current = rawCatalog;
   const fetched = useRef(new Set<string>());
   const [moved, setMoved] = useState<Record<string, string>>({});
-  // Every half hour, look again for new releases.
+  // Every two hours while visible, look again for new releases.
   const [round, setRound] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => (fetched.current.clear(), setRound((r) => r + 1)), 30 * 60_000);
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetched.current.clear();
+      setRound((r) => r + 1);
+    }, 2 * 60 * 60_000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
+    let live = true;
+    const missing: LibraryItem[] = [];
+    const cached: LibraryItem[] = [];
     for (const item of library) {
       if (fetched.current.has(item.id)) continue;
       fetched.current.add(item.id);
@@ -2322,20 +2331,82 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (custom) {
         releasesOf(custom).then(
           (releases) => {
+            if (!live) return;
             setCatalog((c) => ({ ...c, [item.id]: { ...customEntry(item.id, custom, latestOf(releases), art), forHere: c[item.id]?.forHere, early: c[item.id]?.early } }));
             // Renamed or moved since: the catalog may list it under its name now, which its page then offers to switch to.
             const now = movedTo(custom, releases);
             if (now) setMoved((m) => (m[item.id] === now ? m : { ...m, [item.id]: now }));
           },
-          () => setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) })),
+          () => live && setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) })),
         );
         continue;
       }
-      client.app(item.slug).then(
-        (d) => setCatalog((c) => ({ ...c, [item.id]: { ...d.entry, withdrawn: d.withdrawn, forHere: c[item.id]?.forHere, early: c[item.id]?.early } })),
-        () => {},
-      );
+      if (rawCatalogNow.current[item.id]) cached.push(item);
+      else missing.push(item);
     }
+    const fetchApps = async (items: LibraryItem[]) => {
+      const queue = [...items];
+      const worker = async () => {
+        while (live && queue.length) {
+          const item = queue.shift()!;
+          await client.app(item.slug).then(
+            (d) =>
+              live &&
+              setCatalog((c) => ({
+                ...c,
+                [item.id]: { ...d.entry, withdrawn: d.withdrawn, forHere: c[item.id]?.forHere, early: c[item.id]?.early },
+              })),
+            () => {},
+          );
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+    };
+    if (missing.length) void fetchApps(missing);
+    // For larger libraries whose entries are already cached locally, refresh release & withdrawal state from the
+    // shared release-status feed instead of firing dozens of individual /apps/<slug> requests.
+    if (cached.length > 15) {
+      void catalogStatuses()
+        .then((all) => {
+          if (!live) return;
+          const byId = new Map(all.map((s) => [s.id, s]));
+          const renamed: LibraryItem[] = [];
+          setCatalog((c) => {
+            let changed = false;
+            const next = { ...c };
+            for (const item of cached) {
+              const entry = next[item.id];
+              const status = byId.get(item.id);
+              if (!entry || !status) continue;
+              if (status.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
+              const updated: CatalogEntry = {
+                ...entry,
+                slug: status.slug || entry.slug,
+                ...(status.latestUpstream
+                  ? { lastReleaseVersion: status.latestUpstream.version, lastReleaseAt: status.latestUpstream.releasedAt }
+                  : {}),
+                ...(status.verified !== undefined ? { verified: status.verified } : {}),
+                ...(status.verifiedPrerelease !== undefined ? { verifiedPrerelease: status.verifiedPrerelease } : {}),
+                ...(status.withdrawn !== undefined ? { withdrawn: status.withdrawn } : {}),
+              };
+              if (JSON.stringify(updated) !== JSON.stringify(entry)) {
+                next[item.id] = updated;
+                changed = true;
+              }
+            }
+            return changed ? next : c;
+          });
+          if (renamed.length) void fetchApps(renamed);
+        })
+        .catch(() => {
+          if (live) void fetchApps(cached);
+        });
+    } else if (cached.length) {
+      void fetchApps(cached);
+    }
+    return () => {
+      live = false;
+    };
   }, [library, client, github, gitlab, providers, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Signed in: fold the account's library in, live.
