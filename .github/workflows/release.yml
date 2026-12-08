@@ -134,11 +134,10 @@ jobs:
         timeout-minutes: 10
         run: |
           New-Item -ItemType Directory out, portable -Force | Out-Null
-          $signArgs = if ($env:CODE_SIGNING -eq "true") { @("-Sign") } else { @() }
           & apps\installer\build-windows-installer.ps1 `
             -OutPath "out\QuiverLauncher_${env:VERSION}_x64-setup.exe" `
             -SignedAppOut "portable\QuiverLauncher.exe" `
-            @signArgs
+            -Sign:($env:CODE_SIGNING -eq "true")
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType File portable\portable.txt | Out-Null
           Compress-Archive portable\* out\QuiverLauncher-win-Portable.zip
