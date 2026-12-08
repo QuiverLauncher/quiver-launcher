@@ -1650,6 +1650,10 @@ export const tvModeOn = (settings: Pick<Settings, "tvMode">, config: Pick<Config
 export type Settings = {
   /** The download cache (cache.ts): what it keeps, where, and how much. Unset, off. */
   cache?: CacheSettings;
+  /** Windows: custom folder for WebView2's browser data (`EBWebView`), to keep it off the OS drive. Takes effect on restart. */
+  webviewDir?: string;
+  /** Windows: WebView2 HTTP disk cache cap in MB (clamped to 25–1000, default 100). Takes effect on restart. */
+  webviewCacheMb?: number;
   /** What runs Windows programs on Linux, for every app without a runner of its own; unset, Automatic (a Proton, else Wine). */
   windowsRunner?: WindowsRunner;
   /**

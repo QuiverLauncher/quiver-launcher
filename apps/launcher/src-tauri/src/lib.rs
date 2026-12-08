@@ -46,6 +46,7 @@ mod update;
 mod v3;
 #[cfg(windows)]
 mod webview2_check;
+mod webview_cache;
 mod window_state;
 #[cfg(all(feature = "cef", target_os = "linux"))]
 mod x11_wheel;
@@ -416,6 +417,38 @@ fn cache_open_app(data: State<Data>, app: String) -> Result<(), String> {
     let dir = settings["cache"]["dir"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| data.0.join("cache"));
     let folder = cache::app_folder(&dir, &app).ok_or("None of this app's files are in the download cache yet.")?;
     reveal(&folder)
+}
+
+/// How much space WebView2's `EBWebView` folder is taking on Windows; `None` on platforms that don't use WebView2.
+#[tauri::command]
+async fn webview_cache_status(wv: State<'_, webview_cache::WebviewDir>) -> Result<Option<webview_cache::Status>, String> {
+    let Some(dir) = wv.path.clone() else { return Ok(None) };
+    let isolated = wv.isolated;
+    tauri::async_runtime::spawn_blocking(move || Some(webview_cache::stats(&dir, isolated))).await.map_err(|e| e.to_string())
+}
+
+/// Clears WebView2's HTTP disk cache without signing the player out (`Local Storage` and cookies stay intact).
+#[tauri::command]
+async fn webview_cache_clear(window: tauri::WebviewWindow<AppRuntime>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        webview_cache::clear_disk_cache(&window).await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Ok(())
+    }
+}
+
+/// Shows WebView2's `EBWebView` folder in the file manager (Windows only).
+#[tauri::command]
+fn webview_cache_open(wv: State<'_, webview_cache::WebviewDir>) -> Result<(), String> {
+    let dir = wv.path.as_ref().ok_or("No browser cache folder is managed on this platform.")?;
+    if !dir.is_dir() {
+        return Err("The browser cache folder hasn't been created yet.".into());
+    }
+    reveal(dir)
 }
 
 /// Installs under way, by app id: sending true cancels one.
@@ -3699,21 +3732,31 @@ fn find_existing_install(path: String) -> Option<v3::Existing> {
 /// runtime no longer takes the debugging port WebDriver passes it.
 /// The launcher's window, back where it was: on screen unless `shown` is false (started in the tray), when it's
 /// whether to maximize it as it shows.
-fn main_window(app: &tauri::App, dir: &Path, theme: Option<tauri::Theme>, title_bar: bool, shown: bool) -> tauri::Result<bool> {
+fn main_window(
+    app: &tauri::App,
+    dir: &Path,
+    theme: Option<tauri::Theme>,
+    title_bar: bool,
+    shown: bool,
+    webview_data_dir: Option<PathBuf>,
+    webview_cache_mb: u64,
+    debug_port: Option<&str>,
+) -> tauri::Result<bool> {
     let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.theme(theme);
     #[cfg(desktop)]
     let builder = builder.decorations(system_title_bar(title_bar));
     #[cfg(mobile)]
     let _ = title_bar;
-    #[cfg(all(windows, debug_assertions))]
-    let builder = match std::env::var("QUIVER_DEBUG_PORT") {
-        Ok(port) => builder
-            .additional_browser_args(&format!(
-                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-            ))
-            .data_directory(dir.join("webview")),
-        Err(_) => builder,
+    #[cfg(windows)]
+    let builder = {
+        let builder = builder.additional_browser_args(&webview_cache::browser_args(debug_port, webview_cache_mb));
+        match webview_data_dir {
+            Some(data_dir) => builder.data_directory(data_dir),
+            None => builder,
+        }
     };
+    #[cfg(not(windows))]
+    let _ = (webview_data_dir, webview_cache_mb, debug_port);
     // Hidden until it's back where it was, so it doesn't jump.
     let window = builder.visible(false).build()?;
     #[cfg(windows)]
@@ -3838,6 +3881,8 @@ pub fn run() {
             .sandbox(tauri_runtime_cef::SandboxPolicy::Disabled)
             .enable_features(["OverlayScrollbar"])
             .command_line_arg("--disable-extensions", None::<String>)
+            .command_line_arg("--disk-cache-size", Some(webview_cache::disk_cache_bytes(webview_cache::DEFAULT_DISK_CACHE_MB).to_string()))
+            .command_line_arg("--media-cache-size", Some(webview_cache::media_cache_bytes(webview_cache::DEFAULT_DISK_CACHE_MB).to_string()))
             .profile_preference("safebrowsing.enabled", false)
             .profile_preference("scroll_to_text_fragment_enabled", false);
         // The proxy variables, which Chromium ignores on a GNOME-type desktop (issue 637).
@@ -3883,6 +3928,7 @@ pub fn run() {
     builder
         .setup(|app| {
             let portable = portable_data();
+            let isolated = std::env::var_os("QUIVER_DATA").is_some() || portable.is_some();
             // What an earlier update moved aside.
             match update::kind() {
                 update::Kind::AppImage(image) => update::clean_up(&image),
@@ -3928,7 +3974,30 @@ pub fn run() {
             let for_shortcut = shortcut_play::started(&std::env::args().collect::<Vec<_>>()).host;
             #[cfg(windows)]
             app.manage(tray::Tray::new(settings["closeToTray"] == true, unseen));
-            let maximize = main_window(app, &dir, theme_of(settings["theme"].as_str()), title_bar, !unseen && !for_shortcut)?;
+            #[cfg(all(windows, debug_assertions))]
+            let debug_port = std::env::var("QUIVER_DEBUG_PORT").ok().filter(|p| !p.trim().is_empty());
+            #[cfg(not(all(windows, debug_assertions)))]
+            let debug_port: Option<String> = None;
+            #[cfg(windows)]
+            let webview_data_dir = webview_cache::custom_data_dir(&dir, isolated, debug_port.is_some(), settings["webviewDir"].as_str());
+            #[cfg(not(windows))]
+            let webview_data_dir: Option<PathBuf> = {
+                let _ = isolated;
+                None
+            };
+            let webview_cache_mb = webview_cache::clamped_limit_mb(settings["webviewCacheMb"].as_u64());
+            #[cfg(windows)]
+            let (ebwebview, wv_isolated) = {
+                let eb = webview_cache::ebwebview_dir(webview_data_dir.as_deref(), app.path().app_local_data_dir().ok().as_deref());
+                if let Some(ref eb) = eb {
+                    webview_cache::maintain(eb, &app.package_info().version.to_string(), webview_cache_mb);
+                }
+                (eb, isolated || debug_port.is_some())
+            };
+            #[cfg(not(windows))]
+            let (ebwebview, wv_isolated): (Option<PathBuf>, bool) = (None, false);
+            app.manage(webview_cache::WebviewDir { path: ebwebview, isolated: wv_isolated });
+            let maximize = main_window(app, &dir, theme_of(settings["theme"].as_str()), title_bar, !unseen && !for_shortcut, webview_data_dir, webview_cache_mb, debug_port.as_deref())?;
             #[cfg(not(windows))]
             let _ = maximize;
             // Paint behind the page in the theme it will draw in.
@@ -4013,6 +4082,9 @@ pub fn run() {
             cache_remove,
             cache_open,
             cache_open_app,
+            webview_cache_status,
+            webview_cache_clear,
+            webview_cache_open,
             read_state,
             write_state,
             state_problems,

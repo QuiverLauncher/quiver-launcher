@@ -4634,3 +4634,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
   .library-bar.library-bar > .search-row.search-row { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding-inline: 0; translate: none; }
   .library-bar.library-bar > .search-row.search-row > .search { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
 }
+/* Browser cache limit input (Settings → Quiver App → Browser cache). */
+.browser-cache-limit { display: flex; align-items: center; gap: 8px; }
+.browser-cache-limit input[type="number"] { width: 96px; font-variant-numeric: tabular-nums; }
+.browser-cache-unit { font-size: 13px; color: var(--muted); }

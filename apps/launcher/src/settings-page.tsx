@@ -14,7 +14,8 @@ import { FaSteam } from "react-icons/fa6";
 import type { MessageDescriptor } from "@lingui/core";
 import { consoleHome, folderClash, parentOf, samePath, useLauncher, type AppsFolder as AppsFolderRow, type Settings, type StaysReason } from "./store";
 import { WHEEL_SPEEDS, pageArea } from "./spatial";
-import { native, type AppsMoving } from "./native";
+import { native, type AppsMoving, type WebviewCacheStatus } from "./native";
+import { sizeLabel } from "./downloads";
 import { DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
 import { DEFAULT_BACKGROUND_OPACITY, useBackgroundImage } from "./library-background";
 import { enter, useEnterOnChange } from "./motion";
@@ -750,6 +751,8 @@ function SectionBody({ section, v3, topBar, part, onRunSetup, onOpen }: { sectio
           </SubSection>
           {/* Bringing the apps over from Quiver Launcher 3: a part of its own (its banner opens here, at it). */}
           <FindOldLibrary shown={v3} />
+          {/* WebView2 browser cache (Windows): size readout, Clear cache, and optional folder override. */}
+          <BrowserCacheSetting />
           {/* Putting the library back from a backup, and the setup again. */}
           <SubSection
             icon={<RotateCcw size={17} aria-hidden="true" />}
@@ -985,8 +988,198 @@ const PREFERENCES: (keyof Settings)[] = [
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
-  "previewUpdates", "preferredInstallFormat", "preferFlatpak",
+  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb",
 ];
+
+const WEBVIEW_CACHE_MIN_MB = 25;
+const WEBVIEW_CACHE_DEFAULT_MB = 100;
+const WEBVIEW_CACHE_MAX_MB = 1000;
+
+/**
+ * Windows WebView2 browser cache (`EBWebView`, webview_cache.rs): shows how much space it uses, lets the player set a
+ * cache limit, clear cached images and web files without signing out, and move the folder off the OS drive.
+ */
+function BrowserCacheSetting() {
+  const { config, settings, setSettings } = useLauncher();
+  const [status, setStatus] = useState<WebviewCacheStatus | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [said, setSaid] = useState<{ text: string; error?: true } | null>(null);
+
+  const savedLimit = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(settings.webviewCacheMb ?? WEBVIEW_CACHE_DEFAULT_MB)));
+  const [limitDraft, setLimitDraft] = useState(String(savedLimit));
+  const [limitError, setLimitError] = useState<string | null>(null);
+
+  // Keep the input in sync if settings reset or change externally.
+  useEffect(() => {
+    setLimitDraft(String(savedLimit));
+    setLimitError(null);
+  }, [savedLimit]);
+
+  const load = () => {
+    native.webviewCacheStatus().then(setStatus, () => setStatus(null));
+  };
+  useEffect(() => {
+    if (config.os !== "windows") return;
+    load();
+  }, [config.os]);
+
+  if (config.os !== "windows") return null;
+
+  const applyLimit = (mb: number) => {
+    const clamped = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(mb)));
+    setLimitDraft(String(clamped));
+    setLimitError(null);
+    if (clamped === savedLimit) return;
+    setSettings((s) => (clamped === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: clamped }));
+    setSaid({ text: t`Cache limit updated to ${clamped} MB. Takes effect the next time Quiver starts.` });
+  };
+
+  const onLimitChange = (raw: string) => {
+    setLimitDraft(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setLimitError(t`Enter a limit between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < WEBVIEW_CACHE_MIN_MB || parsed > WEBVIEW_CACHE_MAX_MB) {
+      setLimitError(t`Enter a whole number between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    setLimitError(null);
+    if (parsed !== savedLimit) {
+      setSettings((s) => (parsed === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: parsed }));
+      setSaid({ text: t`Cache limit updated to ${parsed} MB. Takes effect the next time Quiver starts.` });
+    }
+  };
+
+  const onLimitBlur = () => {
+    const trimmed = limitDraft.trim();
+    const parsed = Number(trimmed);
+    if (!trimmed || !Number.isFinite(parsed)) {
+      setLimitDraft(String(savedLimit));
+      setLimitError(null);
+      return;
+    }
+    applyLimit(parsed);
+  };
+
+  const clear = async () => {
+    setSaid(null);
+    setClearing(true);
+    try {
+      await native.webviewCacheClear();
+      setSaid({ text: t`Browser cache cleared. Your sign-in and settings were kept.` });
+      // WebView2 removes cache files asynchronously on disk; refresh right away and again briefly after.
+      load();
+      window.setTimeout(load, 800);
+    } catch (error) {
+      setSaid({ text: String(error), error: true });
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const choose = async () => {
+    setSaid(null);
+    const picked = await native.pickFolder(t`Choose a folder for Quiver's browser data`, settings.webviewDir ?? status?.dir);
+    if (!picked) return;
+    setSettings((s) => ({ ...s, webviewDir: picked }));
+    setSaid({ text: t`Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts.` });
+  };
+
+  const resetDir = () => {
+    setSaid(null);
+    setSettings(({ webviewDir: _, ...rest }) => rest);
+    setSaid({ text: t`Back to the default location the next time Quiver starts.` });
+  };
+
+  const cacheSize = status ? sizeLabel(status.cacheBytes) : "";
+  const totalSize = status ? sizeLabel(status.totalBytes) : "";
+
+  return (
+    <SubSection
+      icon={<HardDrive size={17} aria-hidden="true" />}
+      title={t({ message: "Browser cache", comment: "Heading in Settings → Quiver App: Windows WebView2 browser data and cache folder (EBWebView)" })}
+      summary={t({ message: "Keep WebView2's cached files small", comment: "Settings: short description under the Browser cache heading" })}
+      details={t({ message: `Quiver's interface uses Microsoft Edge WebView2 on Windows, which caches artwork and web files inside EBWebView. Cache size is capped automatically at ${savedLimit} MB; you can change the limit, clear cached files without signing out, or move the folder to another drive.`, comment: "Settings: description under the Browser cache heading, while it's open" })}
+    >
+      <span hidden data-search="EBWebView webview2 appdata disk space browser data cache limit" />
+      <p className="save-note">
+        {status
+          ? [
+              t`${cacheSize} cached`,
+              t`${totalSize} total`,
+              plural(status.files, { one: "# file", other: "# files" }),
+            ].join(" · ")
+          : t`Checking folder size…`}
+      </p>
+      <Field
+        label={<Trans comment="Browser cache setting: maximum HTTP disk cache size in MB">Cache limit</Trans>}
+        hint={t`Between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB (default ${WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB.`}
+        error={limitError ?? undefined}
+      >
+        <div className="browser-cache-limit">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={WEBVIEW_CACHE_MIN_MB}
+            max={WEBVIEW_CACHE_MAX_MB}
+            step={1}
+            value={limitDraft}
+            aria-invalid={Boolean(limitError) || undefined}
+            onChange={(e) => onLimitChange(e.target.value)}
+            onBlur={onLimitBlur}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onLimitBlur();
+            }}
+          />
+          <span className="browser-cache-unit">MB</span>
+          {savedLimit !== WEBVIEW_CACHE_DEFAULT_MB && (
+            <button type="button" className="save-button" onClick={() => applyLimit(WEBVIEW_CACHE_DEFAULT_MB)}>
+              <Trans>Use default</Trans>
+            </button>
+          )}
+        </div>
+      </Field>
+      {status && (
+        <div className="save-row cache-folder">
+          <span className="save-main">
+            <span className="save-path">{settings.webviewDir ? `${settings.webviewDir}\\EBWebView` : status.dir}</span>
+            <span className="save-note">
+              {status.isolated
+                ? t`Kept beside this portable copy's data folder`
+                : settings.webviewDir
+                  ? t`Your own folder (applied on restart)`
+                  : t`Default Windows WebView2 folder`}
+            </span>
+          </span>
+          <button type="button" className="save-button" onClick={() => void native.webviewCacheOpen().catch((e) => setSaid({ text: String(e), error: true }))}>
+            <FolderOpen size={14} aria-hidden="true" /> <Trans>Open</Trans>
+          </button>
+          {!status.isolated && (
+            <>
+              <button type="button" className="save-button" onClick={() => void choose()}>
+                <Trans>Change…</Trans>
+              </button>
+              {settings.webviewDir && (
+                <button type="button" className="save-button" onClick={resetDir}>
+                  <Trans>Use default</Trans>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <Button disabled={clearing} onClick={() => void clear()}>
+          {clearing ? <Trans>Clearing…</Trans> : <Trans>Clear browser cache</Trans>}
+        </Button>
+      </div>
+      {said && <p className={said.error ? "save-said error" : "save-said"}>{said.text}</p>}
+    </SubSection>
+  );
+}
 
 /** Restore and Reset's last: every choice back to its default, asked about first, as it can't be undone. */
 function ResetEverything() {

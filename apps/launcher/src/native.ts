@@ -142,6 +142,8 @@ export type InstallRequest = {
 /** A file in the download cache (cache.rs). */
 export type CachedFile = { hash: string; filename: string; path: string; source?: boolean; size: number; apps: { app: string; version: string; os?: string; arch?: string; slug?: string }[]; cachedAt: number; usedAt: number };
 export type CacheStatus = { files: number; bytes: number; entries: CachedFile[] };
+/** Windows WebView2 browser data folder size (webview_cache.rs). */
+export type WebviewCacheStatus = { dir: string; totalBytes: number; cacheBytes: number; files: number; isolated: boolean };
 /** What an install did. A Windows installer (MSI) puts its files where its setup chose. */
 export type Installed = {
   dir: string;
@@ -439,6 +441,12 @@ export const native = {
   cacheReadmeRead: (dir: string, app: string, slug: string) => invoke<(Readme & { keptAt: number; images: Record<string, string> }) | null>("cache_readme_read", { dir, app, slug }),
   /** Shows an app's folder in the cache; fails while none of its files are kept. */
   cacheOpenApp: (app: string) => invoke<void>("cache_open_app", { app }),
+  /** Windows WebView2 browser data folder size; null on platforms that don't manage an EBWebView folder. */
+  webviewCacheStatus: () => invoke<WebviewCacheStatus | null>("webview_cache_status"),
+  /** Clears WebView2's HTTP disk cache without signing the player out. */
+  webviewCacheClear: () => invoke<void>("webview_cache_clear"),
+  /** Shows WebView2's EBWebView folder in the file manager. */
+  webviewCacheOpen: () => invoke<void>("webview_cache_open"),
   /** Starts an app; `id` names it in `onAppClosed` once it closes. `presence` is what Discord shows the player playing while it runs. */
   launch: (id: string | undefined, folder: string, dir: string | undefined, preferred: string[], wine: boolean, program?: string, launch?: LaunchOptions, presence?: DiscordGame) =>
     invoke<void>("launch", { id, folder, dir, preferred, wine, program, launch, presence }),
