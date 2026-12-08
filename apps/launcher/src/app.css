@@ -186,13 +186,19 @@ button.danger { color: var(--danger); }
 .choices button { justify-content: flex-start; }
 .choices button span { display: grid; gap: 2px; text-align: left; }
 .choices button small { color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
-.choose .show-all { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--link); font-size: 13px; }
-.choose .show-all:hover { text-decoration: underline; }
-.choose .suggest-platform { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
-.choose .suggest-platform .field { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
-.choose .suggest-platform select { min-width: 0; }
-.choose .suggest-platform .job-error { grid-column: 1 / -1; margin: 0; }
-.choose .suggest-platform h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.choose .show-all, .release-unoffered .show-all { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--link); font-size: 13px; }
+.choose .show-all:hover, .release-unoffered .show-all:hover { text-decoration: underline; }
+.choose .suggest-platform, .release-unoffered .suggest-platform { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
+.choose .suggest-platform .field, .release-unoffered .suggest-platform .field { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+.choose .suggest-platform select, .release-unoffered .suggest-platform select { min-width: 0; }
+.choose .suggest-platform .job-error, .release-unoffered .suggest-platform .job-error { grid-column: 1 / -1; margin: 0; }
+.choose .suggest-platform h3, .release-unoffered .suggest-platform h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.choices button.highlighted { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
+.choices button.flagged { border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
+.choices .file-match { color: var(--accent); }
+.choices .file-flagged { color: var(--danger); }
+.unavailable-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.unavailable-row .unavailable { margin: 0; }
 .banner {
   display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px;
@@ -1257,13 +1263,16 @@ main.app-main { padding: 0 0 40px; }
 .release-get-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .release-get-file { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 220px; }
 .release-get-title, .release-notes-title { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.release-get-main + .release-files { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--get-tone) 18%, var(--line)); }
+.release-get-main + .release-files, .release-get-main + .release-unoffered, .release-files + .release-unoffered { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--get-tone) 18%, var(--line)); }
 /* The files besides the one Install names, folded under it. */
 .release-files-toggle { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 0 -8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.release-files-toggle.unoffered-toggle { color: var(--link); }
 .release-files-toggle:hover { background: var(--field-hover); color: var(--strong); }
 .release-files-toggle svg { color: var(--muted); transition: transform 0.15s; }
 .release-files-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .release-files-toggle + .download-list { margin-top: 6px; }
+.release-unoffered { display: grid; gap: 8px; }
+.release-unoffered-note, .release-unoffered .suggest-signin { margin: 0; font-size: 12px; line-height: 1.5; }
 .release-notes-title { margin: 22px 0 0; }
 .release-notes-title + .release-notes { margin-top: 8px; }
 .download-list { display: flex; flex-direction: column; gap: 2px; margin-inline: -8px; }
@@ -1274,6 +1283,9 @@ main.app-main { padding: 0 0 40px; }
 /* A file this computer runs installs: a button, as wide as the links beside it, saying so on its right. */
 button.download { width: 100%; text-align: left; }
 .download .download-go { flex: none; display: block; padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.download .download-go.quiet { background: var(--field); color: var(--text-2); }
+.download:hover .download-go.quiet { color: var(--strong); }
+.download.flagged .file-facts strong { color: var(--danger); }
 /* Installs the release, as Change version would: grey for an unverified one, red for a blocked one, as their badges. */
 .release-install {
   flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 8px;
@@ -1289,8 +1301,9 @@ button.download { width: 100%; text-align: left; }
 /* A file not verified with its release: one that changed since in orange, as on the website (an unverified release's
    own badge stays grey here); one Quiver has no checksum for, plain. */
 .file-mark { flex: none; font-size: 11px; }
-.file-mark .release-badge.unverified, .file-facts .file-why { color: var(--caution); }
-.file-mark.unchecked { color: var(--muted); }
+.file-mark .release-badge.unverified, .file-facts .file-why, .file-mark.warning { color: var(--caution); }
+.file-mark.flagged { color: var(--danger); font-weight: 600; }
+.file-mark.unchecked, .file-mark.unapproved { color: var(--muted); }
 .app-page .empty.compact { padding: 32px 20px; }
 
 .feedback { display: flex; flex-direction: column; }

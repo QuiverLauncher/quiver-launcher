@@ -21,7 +21,10 @@ import { earlyHereFor, onlyPrereleases, pulledVerified, useLauncher, type Instal
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
-import { hasBuildFor, otherSystems, releaseFor, runsHere } from "./assets";
+import { AUXILIARY, hasBuildFor, installable, otherSystems, releaseFor, runsHere } from "./assets";
+import { useAccount } from "./account";
+import { correctionClient } from "./corrections";
+import { track } from "./telemetry";
 import { fromKey, isCustom, isLocal } from "./custom";
 import { Dialog, PlaylistChoices } from "./library";
 import { haloMoved } from "./spatial";
@@ -436,6 +439,7 @@ export const checkingOf = (detail: Detail | null | undefined, entry: Pick<Entry,
  * says why and links nothing.
  */
 function ReleaseCard({
+  entryId,
   release,
   open,
   onToggle,
@@ -446,7 +450,9 @@ function ReleaseCard({
   said,
   onInstall,
   runsHere,
+  canInstallFile,
 }: {
+  entryId: string;
   /** A withdrawn one is blocked (withdrawnAsBlocked), with why. */
   release: HistoryRelease & { withdrawn?: Withdrawn };
   open: boolean;
@@ -463,19 +469,29 @@ function ReleaseCard({
   onInstall?: (asset?: string) => void;
   /** Whether this computer can install a file: those it can install it in place of opening it on its host. */
   runsHere: (asset: Asset) => boolean;
+  /** Whether this computer can install an unoffered file picked by hand (whatever system the site says it's for). */
+  canInstallFile: (asset: Asset) => boolean;
 }) {
   const { state, scan, withdrawn, version } = release;
   const files = release.assets.length;
+  const otherAssets = state === "blocked" ? [] : (release.otherAssets ?? []).filter((a) => !AUXILIARY.test(a.filename));
   // A release the site lists no files for (a blocked one from before blocked installs, or one with nothing to install) can't install, as in Change version.
-  const install = onInstall && !(state !== "verified" && files === 0) ? onInstall : undefined;
+  const install = onInstall && !(state !== "verified" && files === 0 && otherAssets.length === 0) ? onInstall : undefined;
+  // On the version already installed, individual files can still be switched to, while the main Install button hides.
+  const mainInstall = !installed ? install : undefined;
   const hours = release.checkEndsAt !== undefined ? hoursFrom(release.checkEndsAt) : 0;
   const engines = scan?.engines ?? t({ message: "flagged", comment: "What VirusTotal said of a release's files, after “VirusTotal:”" });
   // The one file this computer runs is named by Install, which installs it, and not listed again; with several, Install asks which.
-  const here = install && state !== "blocked" ? release.assets.filter(runsHere) : [];
+  const here = mainInstall && state !== "blocked" ? release.assets.filter(runsHere) : [];
   const one = here.length === 1 ? here[0] : undefined;
   // A blocked one doesn't link its files.
   const listed = state === "blocked" ? [] : release.assets.filter((a) => a !== one);
   const [others, setOthers] = useState(false);
+  const [showUnoffered, setShowUnoffered] = useState(false);
+  const unofferedOpen = files === 0 || showUnoffered;
+  const fileVerb = installed
+    ? t({ message: "Switch", comment: "Button on the currently installed release that switches to a different download file of the same version" })
+    : t({ message: "Install", comment: "Button that installs this version" });
   return (
     <article className={`panel release release-${state}${open ? " open" : ""}`}>
       <button type="button" className="release-summary" aria-expanded={open} onClick={onToggle}>
@@ -587,11 +603,11 @@ function ReleaseCard({
             )
           )}
           {/* Getting it, in a box of its own over the notes: Install, the file it installs beside it, and the release's other files. */}
-          {(install || listed.length > 0) && (
+          {(mainInstall || listed.length > 0 || otherAssets.length > 0) && (
             <section className="release-get" aria-label={t`Get ${version}`}>
-              {install && (
+              {mainInstall && (
                 <div className="release-get-main">
-                  <button type="button" className={`release-install ${state}`} onClick={() => install(one?.filename)}>
+                  <button type="button" className={`release-install ${state}`} onClick={() => mainInstall(one?.filename)}>
                     <Download size={18} aria-hidden="true" /> {installLabel(version)}
                   </button>
                   {one && (
@@ -610,7 +626,7 @@ function ReleaseCard({
                       <ChevronDown size={16} aria-hidden="true" />
                     </button>
                   ) : (
-                    install && <h4 className="release-get-title">{t({ message: "Files", comment: "Over a release's files" })}</h4>
+                    (mainInstall || installed) && <h4 className="release-get-title">{t({ message: "Files", comment: "Over a release's files" })}</h4>
                   )}
                   {(!one || others) && (
                     <div className="download-list">
@@ -620,9 +636,7 @@ function ReleaseCard({
                           <button type="button" className="download" key={a.id} onClick={() => install(a.filename)}>
                             <Download size={16} aria-hidden="true" />
                             <FileFacts file={a} release={release} />
-                            <span className="download-go">
-                              <Trans comment="Button that installs this version">Install</Trans>
-                            </span>
+                            <span className="download-go">{fileVerb}</span>
                           </button>
                         ) : (
                           <a className="download" key={a.id} href={a.url}>
@@ -633,6 +647,54 @@ function ReleaseCard({
                         ),
                       )}
                     </div>
+                  )}
+                </div>
+              )}
+              {otherAssets.length > 0 && (
+                <div className="release-unoffered">
+                  {files > 0 ? (
+                    <button type="button" className="release-files-toggle unoffered-toggle" aria-expanded={unofferedOpen} onClick={() => setShowUnoffered((o) => !o)}>
+                      {unofferedOpen
+                        ? plural(otherAssets.length, { one: "Hide # file Quiver doesn't offer", other: "Hide # files Quiver doesn't offer" })
+                        : plural(otherAssets.length, { one: "Show # file Quiver doesn't offer", other: "Show # files Quiver doesn't offer" })}
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <h4 className="release-get-title">
+                      <Trans comment="Over a release's files that Quiver doesn't offer">Files Quiver doesn&apos;t offer</Trans>
+                    </h4>
+                  )}
+                  {unofferedOpen && (
+                    <>
+                      <p className="muted release-unoffered-note">
+                        <Trans>These files aren&apos;t offered by Quiver and may not run on your computer. Installing one asks you to confirm first.</Trans>
+                      </p>
+                      <div className="download-list">
+                        {otherAssets.map((a) => {
+                          const flagged = a.scan?.verdict === "flagged";
+                          return install && canInstallFile(a) ? (
+                            <button type="button" className={`download unoffered${flagged ? " flagged" : ""}`} key={a.id} onClick={() => install(a.filename)}>
+                              <Download size={16} aria-hidden="true" />
+                              <UnofferedFileFacts file={a} />
+                              <span className="download-go quiet">{fileVerb}</span>
+                            </button>
+                          ) : (
+                            <a className={`download unoffered${flagged ? " flagged" : ""}`} key={a.id} href={a.url}>
+                              <Download size={16} aria-hidden="true" />
+                              <UnofferedFileFacts file={a} />
+                              <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          );
+                        })}
+                      </div>
+                      <SuggestPlatform
+                        entryId={entryId}
+                        version={release.version}
+                        unapproved={otherAssets.map((a) => a.id)}
+                        files={[...release.assets, ...otherAssets]}
+                        from="releases_tab"
+                      />
+                    </>
                   )}
                 </div>
               )}
@@ -695,6 +757,131 @@ function FileFacts({ file: a, release }: { file: Asset; release: HistoryRelease 
   );
 }
 
+/** A release's unoffered file: its system, name, approval reason, and VirusTotal status. */
+function UnofferedFileFacts({ file: a }: { file: Asset }) {
+  const verdict = a.scan?.verdict;
+  const engines = a.scan?.engines;
+  const mark =
+    verdict === "flagged"
+      ? engines
+        ? t`Flagged by VirusTotal (${engines})`
+        : t`Flagged by VirusTotal`
+      : verdict === "warning"
+        ? engines
+          ? t`VirusTotal warning (${engines})`
+          : t`VirusTotal warning`
+        : verdict === "pending"
+          ? t({ message: "Virus scan not finished", comment: "A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files" })
+          : t({ message: "Not approved", comment: "A release file a maintainer didn't tick for the app, in Which download?'s Show all files" });
+  return (
+    <>
+      <span className="file-facts">
+        <strong>
+          {a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)}
+          {a.architecture !== "unknown" ? ` · ${a.architecture}` : ""}
+        </strong>
+        <small>{a.filename}</small>
+      </span>
+      <span className={`file-mark ${verdict === "flagged" ? "flagged" : verdict === "warning" ? "warning" : "unapproved"}`}>{mark}</span>
+    </>
+  );
+}
+
+/**
+ * Under Which download?'s and Releases tab's files Quiver doesn't offer: tells the maintainers, in a click, which file
+ * is the build for which system, so they can tick it and set its platform. Sent as a correction to the app's downloads,
+ * as Report a problem sends one; signed in only, as that is.
+ */
+export function SuggestPlatform({
+  entryId,
+  version,
+  unapproved,
+  files,
+  from = "file_choice",
+}: {
+  entryId: string;
+  version: string;
+  unapproved: string[];
+  files: Asset[];
+  from?: string;
+}) {
+  const { config, installs } = useLauncher();
+  const { user, suggestCorrection } = useAccount();
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState(unapproved[0]);
+  const [os, setOs] = useState<string>(config.os in OS_NAMES ? config.os : "windows");
+  const [state, setState] = useState<"busy" | "sent" | { error: string }>();
+  if (!user)
+    return (
+      <p className="muted suggest-signin">
+        <Trans>Sign in to tell the maintainers which file is for which system.</Trans>
+      </p>
+    );
+  if (state === "sent")
+    return (
+      <p className="correction-sent" role="status">
+        <CircleCheck size={14} aria-hidden="true" /> <Trans>Sent. A maintainer will take a look.</Trans>
+      </p>
+    );
+  if (!open)
+    return (
+      <button type="button" className="show-all" onClick={() => setOpen(true)}>
+        <Trans>Tell the maintainers which file is for which system</Trans>
+      </button>
+    );
+  const send = () => {
+    const asset = files.find((a) => a.id === file);
+    if (!asset) return;
+    setState("busy");
+    // For the maintainers, who read corrections in English.
+    const system = OS_NAMES[os] ?? os;
+    suggestCorrection({
+      entryId,
+      topic: "downloads",
+      body: `${asset.filename} in ${versionLabel(version)} is the ${system} build${unapproved.includes(asset.id) ? ", but it isn't offered" : `, but it's marked for ${asset.os === "unknown" ? "no platform" : (OS_NAMES[asset.os] ?? asset.os)}`}. Please tick it and set its platform to ${system}. (Sent from Quiver Launcher.)`,
+      client: correctionClient(config, installs[entryId]?.version),
+    }).then(
+      () => (track("correction_sent", { topic: "downloads", from }), setState("sent")),
+      (error) => setState({ error: error instanceof Error ? error.message : String(error) }),
+    );
+  };
+  return (
+    <div className="suggest-platform" role="group" aria-labelledby={`suggest-platform-title-${version}`}>
+      <h3 id={`suggest-platform-title-${version}`}>
+        <Trans>Submit a correction for a release file&apos;s platform</Trans>
+      </h3>
+      <label className="field">
+        <Trans>File</Trans>
+        <select value={file} onChange={(e) => setFile(e.target.value)}>
+          {files.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.filename}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <Trans comment="Which download?: the system a release file is the build for, to tell the maintainers">Is for</Trans>
+        <select value={os} onChange={(e) => setOs(e.target.value)}>
+          {Object.entries(OS_NAMES).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" disabled={state === "busy"} onClick={send}>
+        <Trans comment="Sends the maintainers which system a release file is for">Send</Trans>
+      </button>
+      {typeof state === "object" && (
+        <p className="job-error" role="status">
+          {state.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** "Install v1.2", as the button that takes an app off a withdrawn release says it. */
 function installLabel(release: string) {
   const version = versionLabel(release);
@@ -742,6 +929,7 @@ export function ReleasesTab({
   // The player's own files are never downloaded over, and one download at a time.
   const canInstall = !isLocal(entry.id) && !install?.local && !(job && !("error" in job));
   const fits = (a: Asset) => runsHere(a, config.os, config.arch);
+  const canInstallFile = (a: Asset) => installable([a], config.os).length > 0;
   // What players said of each version, from the newest feedback: the first page, the one address the site keeps for every launcher.
   const [said, setSaid] = useState<Map<string, Said>>(new Map());
   useEffect(() => {
@@ -821,8 +1009,8 @@ export function ReleasesTab({
             const installed = Boolean(install && !install.local && bare(install.version) === bare(release.version));
             const offered = Boolean(early && release.state === "unverified" && bare(early) === bare(release.version));
             const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
-            const onInstall = canInstall && !installed ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
-            return <ReleaseCard key={release.releaseId} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} runsHere={fits} {...facts} />;
+            const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
+            return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} runsHere={fits} canInstallFile={canInstallFile} {...facts} />;
           })}
         </>
       )}
@@ -1360,9 +1548,9 @@ export function Versions({
   // The release from `start`, once it's found in the list: cancelling its question closes the dialog, as there's no list behind it.
   const [started, setStarted] = useState<Version | null>(null);
   // An unverified release the player chose, waiting for them to confirm; `pin` keeps the app on it after.
-  const [asking, setAsking] = useState<{ version: Version; pin: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ version: Version; pin: boolean; pickFile?: boolean } | null>(null);
   // A blocked release the player chose: installed only once they tick that they understand.
-  const [insisting, setInsisting] = useState<Version | null>(null);
+  const [insisting, setInsisting] = useState<{ version: Version; pickFile?: boolean } | null>(null);
   const [understood, setUnderstood] = useState(false);
   const install = installs[entry.id];
   const pinned = install?.updates === "pinned";
@@ -1403,7 +1591,10 @@ export function Versions({
         client.releaseHistory(entry.slug, 100).then((p) => p.items, missing),
         upstream(3).catch((): Release[] => []),
       ]);
-      if (history) return setVersions(pulled(versionList(checked, unverifiedIn(history), newest)));
+      if (history) {
+        const otherByVersion = new Map(history.filter((h) => h.otherAssets?.length).map((h) => [bare(h.version), h.otherAssets!]));
+        return setVersions(pulled(versionList(checked, unverifiedIn(history), newest, otherByVersion)));
+      }
       // A site that doesn't list the history yet: the releases it knows, and the rest from the host.
       const [unverified, others] = await Promise.all([client.unverifiedReleases(entry.slug).catch(missing), upstream()]);
       setVersions(pulled(versionList(checked, unverified, others)));
@@ -1411,25 +1602,25 @@ export function Versions({
       setVersions(e instanceof Error ? e.message : String(e));
     }
   }
-  function installVersion(version: Version, pin: boolean) {
+  function installVersion(version: Version, pin: boolean, pickFile = false) {
     setVersions(null);
     const blocked = !custom && version.state === "blocked" ? (version.reasons[0] ?? "Quiver blocked this release.") : undefined;
     // By its version: a verified one installs from the effect that found it, before `started` is set.
     const asset = start && bare(version.release.version) === bare(start.version) ? start.asset : undefined;
-    void get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(platform ? { platform } : {}) });
+    void get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
     onClose?.();
   }
-  function pick(version: Version, pin = false) {
-    if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting(version));
+  function pick(version: Version, pin = false, pickFile = false) {
+    if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting({ version, pickFile }));
     // With Newest right away the app's update installs without the question, here as from Update (store.tsx), unless its scan asks.
     const early = earlyHereFor(catalog[entry.id] ?? entry, install)?.version;
     const offered = Boolean(early && bare(early) === bare(version.release.version)) && !scanAsks(version.scan);
-    if (version.state === "unverified" && !custom && !offered) return setAsking({ version, pin });
-    installVersion(version, pin);
+    if (version.state === "unverified" && !custom && !offered) return setAsking({ version, pin, pickFile });
+    installVersion(version, pin, pickFile);
   }
   if (insisting) {
-    const close = () => (insisting === started ? onClose?.() : setInsisting(null));
-    const { release, reasons, scan, withdrawn } = insisting;
+    const close = () => (insisting.version === started ? onClose?.() : setInsisting(null));
+    const { release, reasons, scan, withdrawn } = insisting.version;
     const keep = install && !install.local ? versionLabel(install.version) : undefined;
     // Withdrawn or blocked, the same insisting: only the words differ.
     const { version } = release;
@@ -1474,7 +1665,7 @@ export function Versions({
               disabled={!understood}
               onClick={() => {
                 close();
-                installVersion(insisting, false);
+                installVersion(insisting.version, false, insisting.pickFile);
               }}
             >
               <Trans>Install {version} anyway</Trans>
@@ -1486,7 +1677,7 @@ export function Versions({
   }
   if (asking) {
     const close = () => (asking.version === started ? onClose?.() : setAsking(null));
-    const { version, pin } = asking;
+    const { version, pin, pickFile } = asking;
     const host = providerName(source?.provider ?? "github", source?.host);
     const waits = version.checkEndsAt !== undefined;
     const hours = waits ? hoursFrom(version.checkEndsAt!) : 0;
@@ -1556,7 +1747,7 @@ export function Versions({
             <button
               onClick={() => {
                 close();
-                installVersion(version, pin);
+                installVersion(version, pin, pickFile);
               }}
             >
               <Trans>Install anyway</Trans>
@@ -1643,15 +1834,18 @@ export function Versions({
       <ul>
         {versions.map((version) => {
           const { release, state, reasons } = version;
+          const hasOtherFiles = Boolean(release.otherAssets?.some((a) => !AUXILIARY.test(a.filename)));
+          const hasAnyFiles = release.assets.length > 0 || hasOtherFiles;
           // A site from before blocked installs lists no files for one; a release with nothing to install has none either.
-          const unavailable = !custom && state !== "verified" && release.assets.length === 0;
+          const unavailable = !custom && state !== "verified" && !hasAnyFiles;
           const why =
             custom || state !== "blocked" ? "" : [...(version.withdrawn ? [t({ message: "Withdrawn:", comment: "Before why a release was withdrawn" })] : []), ...reasons, ...(unavailable ? [t`Quiver won't install it.`] : [])].join(" ");
           // "No files" for one with nothing to install, though not for one Quiver hasn't seen, whose files the host lists.
-          const badge = version.known ? badgeState({ state, assets: release.assets }) : state;
+          const badge = version.known ? badgeState({ state, assets: hasAnyFiles ? (release.assets.length ? release.assets : (release.otherAssets ?? [])) : [] }) : state;
           // Files for other systems only: still the player's to install, as the site can mark a file wrongly, but it says so.
           const elsewhere = otherSystems(release.assets, config.os, config.arch);
           const systems = platformList(elsewhere);
+          const canPickFiles = hasAnyFiles && state !== "blocked";
           // One row each: the badge as its icon (its word for screen readers and on hover), the version with when under it, its buttons, and why.
           return (
             <li key={release.id + release.version} className={`version ${custom ? "verified" : state}`}>
@@ -1672,15 +1866,32 @@ export function Versions({
               )}
               {install && bare(install.version) === bare(release.version) ? (
                 <span className="version-actions">
+                  {canPickFiles && (
+                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    </button>
+                  )}
                   <span className="installed">
                     <Trans context="release" comment="This version is the one on this computer">Installed</Trans>
                   </span>
                   {state !== "blocked" && <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />}
                 </span>
               ) : unavailable ? null : lacks(release) ? (
-                <span className="version-actions muted">{missing}</span>
+                <span className="version-actions muted">
+                  {canPickFiles && (
+                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    </button>
+                  )}
+                  {missing}
+                </span>
               ) : (
                 <span className="version-actions">
+                  {canPickFiles && (
+                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    </button>
+                  )}
                   <button className={state === "verified" || custom ? undefined : `quiet ${state}`} onClick={() => pick(version)}>
                     <Trans comment="Button that installs this version">Install</Trans>
                   </button>

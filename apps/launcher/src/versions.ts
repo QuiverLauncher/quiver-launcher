@@ -84,8 +84,18 @@ export const unverifiedIn = (history: HistoryRelease[]) =>
  * unverified releases yet (`unverified` null) leaves every unpublished one
  * unverified, as the host has it.
  */
-export function versionList(published: Release[], unverified: UnverifiedRelease[] | null, upstream: Release[]): Version[] {
-  const verified = new Map(published.map((r) => [bare(r.version), r]));
+export function versionList(
+  published: Release[],
+  unverified: UnverifiedRelease[] | null,
+  upstream: Release[],
+  otherByVersion?: ReadonlyMap<string, Asset[]>,
+): Version[] {
+  const withOthers = (r: Release): Release => {
+    if (r.otherAssets?.length) return r;
+    const extra = otherByVersion?.get(bare(r.version));
+    return extra?.length ? { ...r, otherAssets: extra } : r;
+  };
+  const verified = new Map(published.map((r) => [bare(r.version), withOthers(r)]));
   const known = new Map((unverified ?? []).map((u) => [bare(u.version), u]));
   const notSeen = t`Quiver hasn't seen this release yet.`;
   const list: Version[] = upstream.map((r) => {

@@ -86,6 +86,21 @@ test("the site's history gives every release with its state, verified ones as th
   expect(list[2].release.id).toBe("entry-1.0");
 });
 
+test("carries unoffered files from release history onto verified releases", () => {
+  const extra: Asset = {
+    id: "ai-1",
+    url: "https://github.com/o/r/App-1.0-x86_64.AppImage",
+    filename: "App-1.0-x86_64.AppImage",
+    os: "linux",
+    architecture: "x64",
+    format: "AppImage",
+    unverifiedChecksum: "sha256:" + "b".repeat(64),
+  };
+  const otherByVersion = new Map([["1.0", [extra]]]);
+  const list = versionList([release("1.0", 1, "entry-1.0")], [], [], otherByVersion);
+  expect(list[0].release.otherAssets).toEqual([extra]);
+});
+
 test("GitHub's newest releases add the ones the site hasn't seen yet to its history", () => {
   const history: HistoryRelease[] = [
     { ...unverified("1.1", 2, "unverified", ["Quiver is still checking it."]), notes: "" },
