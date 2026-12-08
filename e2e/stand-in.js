@@ -53,6 +53,11 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     cache_readme_save: ({ app, readme, images }) => void (window.__cache.saved ??= []).push({ app, readme, images }) || true,
     cache_readme_read: ({ app }) => window.__cache.readmes?.[app] ?? null,
     cache_open_app: ({ app }) => void window.__opened.push(`cache:${app}`),
+    webview_cache_status: () => (config.os === "windows" ? (files.webviewCache ?? { dir: "C:\\Users\\Player\\AppData\\Local\\com.quiverlauncher.app\\EBWebView", totalBytes: 148 * 1024 * 1024, cacheBytes: 92 * 1024 * 1024, files: 1420, isolated: false }) : null),
+    webview_cache_clear: () => {
+      if (files.webviewCache) files.webviewCache = { ...files.webviewCache, totalBytes: Math.max(0, files.webviewCache.totalBytes - files.webviewCache.cacheBytes), cacheBytes: 0, files: 210 };
+    },
+    webview_cache_open: () => void window.__opened.push("webview-cache"),
     config: () => config,
     // The computer's PC specs (specs.rs), unless a test's config says otherwise (`pcSpecs`).
     pc_specs: () => more.pcSpecs ?? { cpu: "AMD Ryzen 5 5600", gpu: "AMD Radeon RX 6600", ramGb: 16 },
