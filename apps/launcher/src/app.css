@@ -21,13 +21,13 @@ html, body { overflow: hidden; }
 /* A control moved to (spatial.ts) keeps room for its focus ring at the page's top and bottom. */
 /* Its scrollbar's room kept whether or not the page is long enough to scroll, so nothing shifts sideways from tab to tab. */
 .shell > main { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-block: 8px; }
-/* The page's scrollbar: no track or arrows, the slider in a dark blue, lighter under the pointer and a brighter blue while it's held. */
-.shell > main::-webkit-scrollbar { width: 12px; background: transparent; }
-.shell > main::-webkit-scrollbar-track { background: transparent; }
-.shell > main::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
-.shell > main::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-.shell > main::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
-.shell > main::-webkit-scrollbar-button { display: none; }
+/* The page's scrollbar (and scrolling dialogs/lists): no track or arrows, the slider in a dark blue, lighter under the pointer and a brighter blue while it's held. */
+.shell > main::-webkit-scrollbar, .versions ul::-webkit-scrollbar, .overlay .detail::-webkit-scrollbar { width: 12px; background: transparent; }
+.shell > main::-webkit-scrollbar-track, .versions ul::-webkit-scrollbar-track, .overlay .detail::-webkit-scrollbar-track { background: transparent; }
+.shell > main::-webkit-scrollbar-thumb, .versions ul::-webkit-scrollbar-thumb, .overlay .detail::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+.shell > main::-webkit-scrollbar-thumb:hover, .versions ul::-webkit-scrollbar-thumb:hover, .overlay .detail::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+.shell > main::-webkit-scrollbar-thumb:active, .versions ul::-webkit-scrollbar-thumb:active, .overlay .detail::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+.shell > main::-webkit-scrollbar-button, .versions ul::-webkit-scrollbar-button, .overlay .detail::-webkit-scrollbar-button { display: none; }
 /* Beside the library's sidebar the page runs on under the controller's hints: a control moved to stays above them. */
 .shell:has(> main > div:not([hidden]) > .kept-screen > .kept-box > .library-split) > main { scroll-padding-bottom: calc(8px + var(--pad-hints, 0px)); }
 .topbar {
@@ -380,7 +380,7 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .readme-body { position: relative; overflow: hidden; padding: 5px; margin: -5px; }
 .versions { container: versions / inline-size; display: grid; gap: 8px; }
 /* A column, not a grid: in a grid that scrolls, a row taller than one line overlapped the next. */
-.versions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.versions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
 /*
  * One row per release, as tall as it needs: its badge's icon, the version (wrapping when it's long) with when under it,
  * Choose file…, Install or Installed (matching width so columns align across rows) and the pin at the right, and why it's blocked along the bottom.
