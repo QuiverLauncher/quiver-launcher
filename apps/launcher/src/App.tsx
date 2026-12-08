@@ -3384,6 +3384,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
         ? t({ message: "a Flatpak", comment: "Linux build format name in a sentence, as 'doesn't offer a Flatpak'" })
         : t({ message: "an archive", comment: "Linux build format name in a sentence, as 'doesn't offer an archive'" });
   const matchesInstalled = (a: Asset) => Boolean(choice.installedFormat && linuxFormat(a.filename) === choice.installedFormat);
+  const isInstalledFile = (a: Asset) => Boolean(choice.installedFile && a.filename === choice.installedFile);
   // What the site says each is for, with its name under it.
   const labelled = (a: Asset) => {
     const isUnapproved = unapproved.has(a.id);
@@ -3407,6 +3408,12 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
         <strong>
           {a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)}
           {a.architecture !== "unknown" ? ` · ${a.architecture}` : ""}
+          {isInstalledFile(a) && (
+            <span className="file-installed">
+              {" "}
+              · <Trans comment="Badge on the release file the player currently has installed, in Which download?">Currently installed</Trans>
+            </span>
+          )}
           {matchesInstalled(a) && (
             <span className="file-match">
               {" "}
@@ -3423,7 +3430,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
       </span>
     );
   };
-  const showLabelsOnOffered = Boolean(choice.unmatched || choice.reason === "pick" || choice.reason === "format_mismatch");
+  const showLabelsOnOffered = Boolean(choice.unmatched || choice.reason === "pick" || choice.reason === "format_mismatch" || choice.installedFile);
   const missingFormat = formatName(choice.installedFormat);
   const intro =
     choice.reason === "format_mismatch"
@@ -3452,7 +3459,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
           {choice.assets.length > 0 && (
             <div className="choices">
               {choice.assets.map((a) => (
-                <button key={a.id} onClick={() => choice.resolve(a)}>
+                <button key={a.id} className={isInstalledFile(a) ? "current" : undefined} onClick={() => choice.resolve(a)}>
                   {showLabelsOnOffered ? labelled(a) : a.filename}
                 </button>
               ))}
@@ -3478,7 +3485,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
                   {rest.map((a) => (
                     <button
                       key={a.id}
-                      className={[matchesInstalled(a) ? "highlighted" : "", a.scan?.verdict === "flagged" ? "flagged" : ""].filter(Boolean).join(" ") || undefined}
+                      className={[isInstalledFile(a) ? "current" : "", matchesInstalled(a) ? "highlighted" : "", a.scan?.verdict === "flagged" ? "flagged" : ""].filter(Boolean).join(" ") || undefined}
                       onClick={() => choice.resolve(a)}
                     >
                       {labelled(a)}

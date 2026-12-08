@@ -162,6 +162,21 @@ export function unverifiedFile(asset: Asset, release: Pick<Release, "assets">): 
 export const sameChecksum = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
+ * The filename of the release asset currently installed, if known: saved directly on `install.filename`,
+ * or matched by `install.checksum` against the release's offered and unoffered files.
+ */
+export function installedAssetName(
+  install: { version: string; filename?: string; checksum?: string } | undefined,
+  release: Pick<Release, "version" | "assets" | "otherAssets">,
+): string | undefined {
+  if (!install || bare(install.version) !== bare(release.version)) return undefined;
+  if (install.filename) return install.filename;
+  if (!install.checksum) return undefined;
+  const all = [...release.assets, ...(release.otherAssets ?? [])];
+  return all.find((a) => (a.checksum && sameChecksum(a.checksum, install.checksum!)) || (a.unverifiedChecksum && sameChecksum(a.unverifiedChecksum, install.checksum!)))?.filename;
+}
+
+/**
  * Whether the file installed before Quiver verified it (its checksum) is one
  * its release is verified with now: `verified` when it is, or when there's
  * nothing to tell by (no checksum kept, or none listed, as on GitLab, Gitea/Forgejo or Bitbucket);
