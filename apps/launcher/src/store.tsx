@@ -1660,6 +1660,8 @@ export type Settings = {
   webviewDir?: string;
   /** Windows: WebView2 HTTP disk cache cap in MB (clamped to 25–1000, default 100). Takes effect on restart. */
   webviewCacheMb?: number;
+  /** Windows: whether WebView2 uses GPU hardware acceleration; unset is on, false passes `--disable-gpu`. Takes effect on restart. */
+  hardwareAcceleration?: boolean;
   /** What runs Windows programs on Linux, for every app without a runner of its own; unset, Automatic (a Proton, else Wine). */
   windowsRunner?: WindowsRunner;
   /**

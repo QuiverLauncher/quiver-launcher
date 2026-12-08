@@ -4158,10 +4158,20 @@ msgstr "Good copy"
 msgid "Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it's approved, Quiver sets the next player up the same way."
 msgstr "Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it's approved, Quiver sets the next player up the same way."
 
+#. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Hardware acceleration
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu"
+msgstr "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu"
+
 #. Top bar colour setting: its usual colour, fading out towards its bottom
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Gradient"
 msgstr "Gradient"
+
+#. Settings → Behavior: the group of GPU hardware acceleration for Quiver's window
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Graphics"
+msgstr "Graphics"
 
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
@@ -4227,6 +4237,11 @@ msgstr "Group colour"
 #: ../../apps/launcher/src/library.tsx
 msgid "Group options"
 msgstr "Group options"
+
+#. Setting: whether WebView2 uses the graphics card to draw Quiver's window
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Hardware acceleration"
+msgstr "Hardware acceleration"
 
 #. Library section, Group by status: installed apps with an update waiting
 #: ../../apps/launcher/src/group.ts
@@ -9122,6 +9137,10 @@ msgid "Tags"
 msgstr "Tags"
 
 #: ../../apps/launcher/src/settings-page.tsx
+msgid "Takes effect the next time Quiver starts."
+msgstr "Takes effect the next time Quiver starts."
+
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts."
 msgstr "Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts."
 
@@ -10383,6 +10402,11 @@ msgstr "Use this folder"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Use this folder as your default apps folder and update their locations? No files will be moved."
 msgstr "Use this folder as your default apps folder and update their locations? No files will be moved."
+
+#. Under the Hardware acceleration setting
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu)."
+msgstr "Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu)."
 
 #. Under the System title bar setting
 #: ../../apps/launcher/src/top-bar-buttons.tsx

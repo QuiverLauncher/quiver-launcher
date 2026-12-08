@@ -375,9 +375,13 @@ export function trackScreen(properties: Properties) {
  * more than one frame to settle, harmless and in nearly every window.
  */
 const NOISE = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
+
+/** Whether an error message is benign browser layout noise rather than a real launcher error. */
+export const isBenignBrowserError = (message: string) => NOISE.test(message);
+
 function isNoise(event: ErrorEvent) {
   const list = event.exception?.values;
-  return Array.isArray(list) && list.length > 0 && list.every((e) => typeof e?.value === "string" && NOISE.test(e.value));
+  return Array.isArray(list) && list.length > 0 && list.every((e) => typeof e?.value === "string" && isBenignBrowserError(e.value));
 }
 
 /**

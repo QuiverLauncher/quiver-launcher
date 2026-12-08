@@ -601,6 +601,10 @@ test("each screen is sent once per launch, and again after turning it off and on
 
 test("the browser's harmless ResizeObserver warning isn't sent; other errors are", async () => {
   await started();
+  const { isBenignBrowserError } = await import("./telemetry");
+  expect(isBenignBrowserError("ResizeObserver loop completed with undelivered notifications.")).toBe(true);
+  expect(isBenignBrowserError("ResizeObserver loop limit exceeded")).toBe(true);
+  expect(isBenignBrowserError("TypeError: Failed to fetch")).toBe(false);
   const error = (...values: string[]) => beforeSend({ exception: { values: values.map((value) => ({ type: "Error", value })) } });
   expect(error("ResizeObserver loop completed with undelivered notifications.")).toBeNull();
   expect(error("ResizeObserver loop limit exceeded")).toBeNull();

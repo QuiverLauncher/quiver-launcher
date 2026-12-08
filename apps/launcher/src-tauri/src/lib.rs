@@ -3558,12 +3558,92 @@ fn browser_sign_in_cancel() {
     browser::cancel();
 }
 
-fn append_log(path: &Path, line: &str) {
+/// Keeps `quiver.log` small enough to paste or attach whole in a bug report: once it reaches this size, it is rotated
+/// to `quiver.log.old` (replacing any previous `.old`) before the next line is written.
+const LOG_MAX_BYTES: u64 = 256 * 1024;
+
+fn rotated_log_path(path: &Path) -> PathBuf {
+    let mut old = path.as_os_str().to_os_string();
+    old.push(".old");
+    PathBuf::from(old)
+}
+
+fn rotate_log_if_needed(path: &Path, max_bytes: u64) {
+    if std::fs::metadata(path).is_ok_and(|m| m.len() >= max_bytes) {
+        let old = rotated_log_path(path);
+        // Windows refuses rename over an existing destination. Best-effort: if another process momentarily holds the
+        // file, fall through and append rather than dropping the line.
+        let _ = std::fs::remove_file(&old);
+        let _ = std::fs::rename(path, &old);
+    }
+}
+
+fn startup_log_line(version: &str, disable_gpu: bool) -> String {
+    format!(
+        "start: {version} ({} {}{})",
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        if disable_gpu { ", gpu=off" } else { "" },
+    )
+}
+
+fn append_log_capped(path: &Path, line: &str, max_bytes: u64) {
     use std::io::Write;
+    rotate_log_if_needed(path, max_bytes);
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         // In one write, so lines from Quiver and a shortcut's helper at once don't run into each other.
         let _ = file.write_all(format!("{stamp} {line}\n").as_bytes());
+    }
+}
+
+fn append_log(path: &Path, line: &str) {
+    append_log_capped(path, line, LOG_MAX_BYTES);
+}
+
+#[cfg(test)]
+mod log_tests {
+    use super::*;
+
+    #[test]
+    fn rotates_quiver_log_once_it_reaches_the_cap() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("quiver.log");
+        let old = rotated_log_path(&log);
+
+        append_log_capped(&log, "first line", 40);
+        assert!(!old.exists());
+
+        // Still under 40 bytes, appends in place.
+        let size_after_first = std::fs::metadata(&log).unwrap().len();
+        assert!(size_after_first < 40);
+        append_log_capped(&log, "second line that pushes over the cap", 40);
+        assert!(!old.exists());
+        assert!(std::fs::metadata(&log).unwrap().len() >= 40);
+
+        // Next write rotates the full log to quiver.log.old and starts fresh.
+        append_log_capped(&log, "third line in fresh log", 40);
+        assert!(old.is_file());
+        let old_text = std::fs::read_to_string(&old).unwrap();
+        let new_text = std::fs::read_to_string(&log).unwrap();
+        assert!(old_text.contains("first line") && old_text.contains("second line"));
+        assert!(new_text.contains("third line") && !new_text.contains("first line"));
+
+        // A second rotation replaces quiver.log.old rather than failing on Windows.
+        append_log_capped(&log, "fourth line filling fresh log past cap", 40);
+        append_log_capped(&log, "fifth line after second rotation", 40);
+        let old_text = std::fs::read_to_string(&old).unwrap();
+        let new_text = std::fs::read_to_string(&log).unwrap();
+        assert!(old_text.contains("third line") && !old_text.contains("first line"));
+        assert!(new_text.contains("fifth line") && !new_text.contains("third line"));
+    }
+
+    #[test]
+    fn startup_log_line_includes_version_platform_and_gpu_flag() {
+        let on = startup_log_line("4.2.1", false);
+        assert_eq!(on, format!("start: 4.2.1 ({} {})", std::env::consts::OS, std::env::consts::ARCH));
+        let off = startup_log_line("4.2.1", true);
+        assert_eq!(off, format!("start: 4.2.1 ({} {}, gpu=off)", std::env::consts::OS, std::env::consts::ARCH));
     }
 }
 
@@ -3766,6 +3846,7 @@ fn main_window(
     webview_data_dir: Option<PathBuf>,
     webview_cache_mb: u64,
     debug_port: Option<&str>,
+    disable_gpu: bool,
 ) -> tauri::Result<bool> {
     let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &app.config().app.windows[0])?.theme(theme);
     #[cfg(desktop)]
@@ -3774,14 +3855,15 @@ fn main_window(
     let _ = title_bar;
     #[cfg(windows)]
     let builder = {
-        let builder = builder.additional_browser_args(&webview_cache::browser_args(debug_port, webview_cache_mb));
+        let extra_args = webview_cache::env_browser_args();
+        let builder = builder.additional_browser_args(&webview_cache::browser_args(debug_port, webview_cache_mb, disable_gpu, extra_args.as_deref()));
         match webview_data_dir {
             Some(data_dir) => builder.data_directory(data_dir),
             None => builder,
         }
     };
     #[cfg(not(windows))]
-    let _ = (webview_data_dir, webview_cache_mb, debug_port);
+    let _ = (webview_data_dir, webview_cache_mb, debug_port, disable_gpu);
     // Hidden until it's back where it was, so it doesn't jump.
     let window = builder.visible(false).build()?;
     #[cfg(windows)]
@@ -3910,6 +3992,11 @@ pub fn run() {
             .command_line_arg("--media-cache-size", Some(webview_cache::media_cache_bytes(webview_cache::DEFAULT_DISK_CACHE_MB).to_string()))
             .profile_preference("safebrowsing.enabled", false)
             .profile_preference("scroll_to_text_fragment_enabled", false);
+        let cef = if args.iter().any(|a| a == "--disable-gpu") {
+            cef.command_line_arg("--disable-gpu", None::<String>)
+        } else {
+            cef
+        };
         // The proxy variables, which Chromium ignores on a GNOME-type desktop (issue 637).
         let cef = net::chromium_proxy_args(|name| std::env::var(name).ok())
             .into_iter()
@@ -3990,6 +4077,8 @@ pub fn run() {
                 .unwrap_or_default();
             let title_bar = settings["systemTitleBar"] == true;
             let full = settings["fullscreen"] == true || std::env::args().any(|a| a == "--fullscreen") || in_game_mode();
+            let disable_gpu = settings["hardwareAcceleration"] == false || std::env::args().any(|a| a == "--disable-gpu");
+            append_log(&dir.join("quiver.log"), &startup_log_line(&app.package_info().version.to_string(), disable_gpu));
             // Started by Windows as the player signs in: in the tray, the window unseen till they open it.
             #[cfg(windows)]
             let unseen = std::env::args().any(|a| a == tray::ARG);
@@ -4022,7 +4111,7 @@ pub fn run() {
             #[cfg(not(windows))]
             let (ebwebview, wv_isolated): (Option<PathBuf>, bool) = (None, false);
             app.manage(webview_cache::WebviewDir { path: ebwebview, isolated: wv_isolated });
-            let maximize = main_window(app, &dir, theme_of(settings["theme"].as_str()), title_bar, !unseen && !for_shortcut, webview_data_dir, webview_cache_mb, debug_port.as_deref())?;
+            let maximize = main_window(app, &dir, theme_of(settings["theme"].as_str()), title_bar, !unseen && !for_shortcut, webview_data_dir, webview_cache_mb, debug_port.as_deref(), disable_gpu)?;
             #[cfg(not(windows))]
             let _ = maximize;
             // Paint behind the page in the theme it will draw in.
