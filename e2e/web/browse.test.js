@@ -117,7 +117,7 @@ test("moving by a controller, nothing on a card eases, and a shelf glides along 
   const easing = () =>
     app.execute(() => {
       // Without reach.js's sheet that stills everything for the other tests, which would hide what this looks for.
-      const still = [...document.querySelectorAll("style")].find((s) => s.textContent.includes("transition: none !important"));
+      const still = document.querySelector("style[data-reach-still]");
       if (still) still.disabled = true;
       const found = [];
       for (const el of document.querySelectorAll(".entry-card, .entry-card *")) {
