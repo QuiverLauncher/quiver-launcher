@@ -2650,13 +2650,17 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
             update::swap(exe, &update::exe_from_zip(&bytes)?).map_err(failed)?;
             Command::new(exe)
         }
-        update::Kind::Installer => {
-            let installer = std::env::temp_dir().join(&asset.name);
-            std::fs::write(&installer, &bytes).map_err(failed)?;
-            // Passive, then start the launcher again when it's done.
-            let mut command = Command::new(installer);
-            command.args(["/P", "/R"]);
-            command
+        update::Kind::Installer(dir) => {
+            #[cfg(not(windows))]
+            return Err(format!("Only Windows runs the installer ({}).", dir.display()));
+            #[cfg(windows)]
+            {
+                let installer = std::env::temp_dir().join(&asset.name);
+                std::fs::write(&installer, &bytes).map_err(failed)?;
+                let mut command = Command::new(installer);
+                std::os::windows::process::CommandExt::raw_arg(&mut command, update::installer_args(dir));
+                command
+            }
         }
         update::Kind::Apk => {
             let apk = app.path().app_cache_dir().map_err(|e| e.to_string())?.join(&asset.name);
