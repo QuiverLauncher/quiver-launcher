@@ -17,7 +17,7 @@ import "./app.css";
 import "./discussions.css";
 import { App } from "./App";
 import { LauncherProvider, startupFailed } from "./store";
-import { captureUncaught } from "./telemetry";
+import { captureUncaught, isBenignBrowserError } from "./telemetry";
 import { PadHints } from "./pad-hints";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { goBack, startSpatialNavigation } from "./spatial";
@@ -53,6 +53,7 @@ void native
   })
   .catch(() => {});
 window.addEventListener("error", (e) => {
+  if (isBenignBrowserError(e.message)) return;
   void native.logError(`ui: ${e.message} at ${e.filename}:${e.lineno}`).catch(() => {});
   captureUncaught(e.error ?? e.message);
 });

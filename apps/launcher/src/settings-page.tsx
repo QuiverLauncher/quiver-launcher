@@ -880,7 +880,7 @@ function InterfaceLook() {
 }
 
 function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBar?: boolean }) {
-  const { settings, setSettings, config } = useLauncher();
+  const { settings, setSettings, setNotice, config } = useLauncher();
   return (
     <>
       <SubSection icon={<AppWindow size={17} aria-hidden="true" />} title={t({ message: "Interface", comment: "Heading in Settings → General: how the launcher looks (full screen, TV mode, size, theme, language)" })}
@@ -924,6 +924,22 @@ function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBa
         <>
           <SettingsGroup icon={<PanelBottom size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of closing to the tray and starting with Windows">System tray</Trans>} />
           <TraySettings />
+          <SettingsGroup icon={<Monitor size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of GPU hardware acceleration for Quiver's window">Graphics</Trans>} />
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.hardwareAcceleration !== false}
+              onChange={(e) => {
+                setSettings((s) => (e.target.checked ? (({ hardwareAcceleration: _, ...rest }) => rest)(s) : { ...s, hardwareAcceleration: false }));
+                setNotice(t`Takes effect the next time Quiver starts.`);
+              }}
+            />
+            <OptionText
+              name={<Trans comment="Setting: whether WebView2 uses the graphics card to draw Quiver's window">Hardware acceleration</Trans>}
+              description={<Trans comment="Under the Hardware acceleration setting">Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu).</Trans>}
+            />
+            <span hidden data-search={t({ message: "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Hardware acceleration" })} />
+          </label>
         </>
       )}
       <SettingsGroup icon={<Mouse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of the mouse wheel's speed and smooth scrolling">Scrolling</Trans>} />
@@ -988,7 +1004,7 @@ const PREFERENCES: (keyof Settings)[] = [
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
-  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb",
+  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
 ];
 
 const WEBVIEW_CACHE_MIN_MB = 25;

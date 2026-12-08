@@ -67,13 +67,30 @@ pub struct Status {
     pub isolated: bool,
 }
 
+/// Reads extra WebView2 browser flags from the user's environment, if set.
+/// Checks Microsoft's `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` first, then the
+/// common alias `WEBVIEW2_ADDITIONAL_BROWSER_ARGS`.
+pub fn env_browser_args() -> Option<String> {
+    env_browser_args_from(|name| std::env::var(name).ok())
+}
+
+fn env_browser_args_from(get: impl Fn(&str) -> Option<String>) -> Option<String> {
+    ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "WEBVIEW2_ADDITIONAL_BROWSER_ARGS"]
+        .into_iter()
+        .find_map(|name| get(name).map(|v| v.trim().to_string()).filter(|v| !v.is_empty()))
+}
+
 /// Command-line flags passed to WebView2 on Windows.
 ///
 /// Preserves wry's default flags (`--disable-features=...` and
-/// `--autoplay-policy=no-user-gesture-required` so background music works) and
+/// `--autoplay-policy=no-user-gesture-required` so background music works),
 /// adds disk/media cache limits and `--disable-component-update` to stop Edge
-/// from downloading background CRX components into `EBWebView`.
-pub fn browser_args(debug_port: Option<&str>, limit_mb: u64) -> String {
+/// from downloading background CRX components into `EBWebView`, appends
+/// `--disable-gpu` when hardware acceleration is disabled, and merges any
+/// extra flags from `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` /
+/// `WEBVIEW2_ADDITIONAL_BROWSER_ARGS` (which WebView2 would otherwise ignore
+/// once `additional_browser_args` is set programmatically).
+pub fn browser_args(debug_port: Option<&str>, limit_mb: u64, disable_gpu: bool, extra_args: Option<&str>) -> String {
     let disk = disk_cache_bytes(limit_mb);
     let media = media_cache_bytes(limit_mb);
     let mut args = format!(
@@ -83,8 +100,17 @@ pub fn browser_args(debug_port: Option<&str>, limit_mb: u64) -> String {
          --media-cache-size={media} \
          --disable-component-update"
     );
+    let extra = extra_args.map(str::trim).filter(|s| !s.is_empty());
+    let extra_disables_gpu = extra.is_some_and(|e| e.split_whitespace().any(|tok| tok == "--disable-gpu"));
+    if disable_gpu && !extra_disables_gpu {
+        args.push_str(" --disable-gpu");
+    }
     if let Some(port) = debug_port.map(str::trim).filter(|p| !p.is_empty()) {
         args.push_str(&format!(" --remote-debugging-port={port}"));
+    }
+    if let Some(extra) = extra {
+        args.push(' ');
+        args.push_str(extra);
     }
     args
 }
@@ -315,24 +341,60 @@ mod tests {
 
     #[test]
     fn browser_args_include_cache_caps_autoplay_and_optional_debug_port() {
-        let release = browser_args(None, DEFAULT_DISK_CACHE_MB);
+        let release = browser_args(None, DEFAULT_DISK_CACHE_MB, false, None);
         assert!(release.contains("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection"));
         assert!(release.contains("--autoplay-policy=no-user-gesture-required"));
         assert!(release.contains("--disk-cache-size=104857600"));
         assert!(release.contains("--media-cache-size=20971520"));
         assert!(release.contains("--disable-component-update"));
+        assert!(!release.contains("--disable-gpu"));
         assert!(!release.contains("--remote-debugging-port"));
 
         // Values below min or above max are clamped (0 never slips through as uncapped).
-        let clamped_low = browser_args(None, 0);
+        let clamped_low = browser_args(None, 0, false, None);
         assert!(clamped_low.contains(&format!("--disk-cache-size={}", 25 * MIB)));
         assert!(clamped_low.contains(&format!("--media-cache-size={}", (25 * MIB) / 4)));
-        let clamped_high = browser_args(None, 99_999);
+        let clamped_high = browser_args(None, 99_999, false, None);
         assert!(clamped_high.contains(&format!("--disk-cache-size={}", 1000 * MIB)));
 
-        let debug = browser_args(Some("9222"), 50);
+        let debug = browser_args(Some("9222"), 50, false, None);
         assert!(debug.contains(&format!("--disk-cache-size={}", 50 * MIB)));
         assert!(debug.contains("--remote-debugging-port=9222"));
+    }
+
+    #[test]
+    fn browser_args_handle_disable_gpu_and_env_args() {
+        let no_gpu = browser_args(None, DEFAULT_DISK_CACHE_MB, true, None);
+        assert!(no_gpu.split_whitespace().any(|t| t == "--disable-gpu"));
+
+        let with_extra = browser_args(None, DEFAULT_DISK_CACHE_MB, false, Some("  --disable-direct-composition  "));
+        assert!(with_extra.ends_with(" --disable-direct-composition"));
+
+        // Avoid duplicating --disable-gpu when both the setting/CLI and the env var ask for it.
+        let deduped = browser_args(None, DEFAULT_DISK_CACHE_MB, true, Some("--disable-gpu --use-angle=d3d9"));
+        assert_eq!(deduped.split_whitespace().filter(|&t| t == "--disable-gpu").count(), 1);
+        assert!(deduped.contains("--use-angle=d3d9"));
+
+        // Official Microsoft env var wins over the shorter alias; blank values fall through.
+        assert_eq!(
+            env_browser_args_from(|k| match k {
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" => Some(" --disable-gpu ".into()),
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGS" => Some("--other".into()),
+                _ => None,
+            })
+            .as_deref(),
+            Some("--disable-gpu")
+        );
+        assert_eq!(
+            env_browser_args_from(|k| match k {
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" => Some("   ".into()),
+                "WEBVIEW2_ADDITIONAL_BROWSER_ARGS" => Some(" --disable-gpu ".into()),
+                _ => None,
+            })
+            .as_deref(),
+            Some("--disable-gpu")
+        );
+        assert_eq!(env_browser_args_from(|_| None), None);
     }
 
     #[test]
