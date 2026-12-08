@@ -31,7 +31,7 @@ on:
     tags: ["v*"]
   # And on a pull request that changes it, which builds everything but makes no release.
   pull_request:
-    paths: [.github/workflows/release.yml, .github/cef-tools.sh, .github/cef-appimage-check.sh, apps/launcher/flatpak/**]
+    paths: [.github/workflows/release.yml, .github/cef-tools.sh, .github/cef-appimage-check.sh, apps/launcher/flatpak/**, apps/installer/**]
 
 concurrency:
   group: release-${{ github.event.pull_request.number || github.ref }}
@@ -91,7 +91,11 @@ jobs:
       # crates. Under the default key, named after the job, this got CI's
       # windows job's cache, a debug build, so every crate was compiled again.
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: apps/launcher/src-tauri, shared-key: windows-release }
+        with:
+          workspaces: |
+            apps/launcher/src-tauri
+            apps/installer
+          shared-key: windows-release
       - run: pnpm install --frozen-lockfile
       # Built first and bundled after the Azure login: the login's token from
       # GitHub only lasts about ten minutes, which the compile alone can take.
@@ -103,8 +107,8 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      # Tauri runs signCommand on the app's exe and on the installer. signtool
-      # hands the signing to Artifact Signing's dlib, which uses the login above.
+      # signtool hands code signing to Artifact Signing's dlib, which uses the login above.
+      # build-windows-installer.ps1 signs quiver-launcher.exe, uninstall.exe, and the setup exe.
       - name: Code signing setup
         if: env.CODE_SIGNING == 'true'
         run: |
@@ -118,33 +122,24 @@ jobs:
             CodeSigningAccountName = "${{ vars.AZURE_TRUSTED_SIGNING_ACCOUNT }}"
             CertificateProfileName = "${{ vars.AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE }}"
           } | ConvertTo-Json | Set-Content -Encoding ascii "$dir\metadata.json"
-          @{ bundle = @{ windows = @{ signCommand = @{
-            cmd = $signtool
-            args = @("sign", "/v", "/fd", "SHA256", "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256", "/dlib", $dlib, "/dmdf", "$dir\metadata.json", "%1")
-          } } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$dir\tauri.sign.json"
-          echo "TAURI_SIGN_CONFIG=--config=$dir\tauri.sign.json" >> $env:GITHUB_ENV
-          echo "SIGNTOOL=$signtool" "SIGN_DLIB=$dlib" "SIGN_METADATA=$dir\metadata.json" >> $env:GITHUB_ENV
+          echo "SIGNTOOL=$signtool" >> $env:GITHUB_ENV
+          echo "SIGN_DLIB=$dlib" >> $env:GITHUB_ENV
+          echo "SIGN_METADATA=$dir\metadata.json" >> $env:GITHUB_ENV
       - name: Warn when not code signed
         if: env.CODE_SIGNING != 'true'
         run: echo "::warning::AZURE_TRUSTED_SIGNING_ENABLED isn't true, so the Windows downloads aren't code signed and Windows will warn about them."
-      - run: pnpm --filter @quiver/launcher tauri bundle --bundles nsis $env:TAURI_SIGN_CONFIG
-        # Signing takes seconds; a stuck login shouldn't hold the job for its whole timeout.
-        timeout-minutes: 10
       # Names without spaces, which GitHub would turn into dots. The installer
       # keeps "-setup.exe" and the zip its 3.x name, which is how update.rs finds them.
       - name: Installer and portable zip
+        timeout-minutes: 10
         run: |
-          New-Item -ItemType Directory out | Out-Null
-          $target = "apps\launcher\src-tauri\target\release"
-          Copy-Item (Get-Item "$target\bundle\nsis\*-setup.exe") "out\QuiverLauncher_${env:VERSION}_x64-setup.exe"
-          New-Item -ItemType Directory portable | Out-Null
-          # The exe Tauri leaves in target/release isn't signed after bundling
-          # (only the one in the installer is), so the portable copy is signed here.
-          Copy-Item "$target\quiver-launcher.exe" portable\QuiverLauncher.exe
-          if ($env:CODE_SIGNING -eq "true") {
-            & $env:SIGNTOOL sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib $env:SIGN_DLIB /dmdf $env:SIGN_METADATA portable\QuiverLauncher.exe
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
+          New-Item -ItemType Directory out, portable -Force | Out-Null
+          $signArgs = if ($env:CODE_SIGNING -eq "true") { @("-Sign") } else { @() }
+          & apps\installer\build-windows-installer.ps1 `
+            -OutPath "out\QuiverLauncher_${env:VERSION}_x64-setup.exe" `
+            -SignedAppOut "portable\QuiverLauncher.exe" `
+            @signArgs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType File portable\portable.txt | Out-Null
           Compress-Archive portable\* out\QuiverLauncher-win-Portable.zip
       - name: The exes are code signed
