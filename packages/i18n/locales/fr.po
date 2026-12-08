@@ -2658,6 +2658,11 @@ msgstr "Choisissez « Créer un jeton sur GitLab », puis connectez-vous à GitL
 msgid "Choose executable…"
 msgstr "Choisir l'exécutable…"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file from {version}"
+msgstr ""
+
+#. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release

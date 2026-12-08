@@ -489,3 +489,70 @@ test("Not available for OS offers Choose a file anyway… on the app page", asyn
     await s.close();
   }
 });
+
+test("VirusTotal-flagged blocked releases still offer Choose file… (aligned, gated by consent, with per-file scan badges)", async () => {
+  // Like DKB Recomp v0.6.0: one file flagged by VirusTotal (3/69) blocks the release, while other files are clean or warning.
+  const verified = {
+    id: "release_0.5.7",
+    version: "v0.5.7",
+    releasedAt: Date.UTC(2026, 11, 3),
+    prerelease: false,
+    assets: files(["DKB-Setup-0.5.7-windows.zip", "windows"]),
+  };
+  const blocked = {
+    releaseId: "release_0.6.0",
+    version: "v0.6.0",
+    releasedAt: Date.UTC(2026, 11, 7),
+    prerelease: false,
+    state: "blocked",
+    reasons: ["Several antivirus engines on VirusTotal flag one of its files. A maintainer checks it before it's verified."],
+    scan: { verdict: "flagged", engines: "3 of 69 engines", url: "https://www.virustotal.com/gui/file/dddd" },
+    assets: [
+      { ...files(["DKB-Setup-0.6.0-windows.zip", "windows"])[0], scan: { verdict: "warning", engines: "1 of 45 engines", url: "https://www.virustotal.com/gui/file/1111" } },
+      { ...files(["DKB-Launcher.exe", "windows"])[0], format: "exe", scan: { verdict: "flagged", engines: "3 of 69 engines", url: "https://www.virustotal.com/gui/file/dddd" } },
+      { ...files(["DKB-Setup-0.6.0-linux.tar.gz", "linux"])[0], architecture: "x64", scan: { verdict: "clean", url: "https://www.virustotal.com/gui/file/2222" } },
+    ],
+  };
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: {} },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => {
+      api.setReleases("test-port", [verified]);
+      api.setUnverified("test-port", [blocked]);
+    },
+  });
+  try {
+    await s.page.locator("article[data-slug]").first().hover();
+    await s.page.locator(".tile-get-more").first().click();
+    const blockedRow = s.page.locator(".versions li", { hasText: "v0.6.0" });
+    const verifiedRow = s.page.locator(".versions li", { hasText: "v0.5.7" });
+    await blockedRow.waitFor();
+    await verifiedRow.waitFor();
+    // Choose file… is available on the blocked row and aligns vertically with non-blocked rows.
+    const aBox = await blockedRow.locator(".version-files").boundingBox();
+    const bBox = await verifiedRow.locator(".version-files").boundingBox();
+    assert.ok(aBox && bBox && Math.abs(aBox.x - bBox.x) <= 1, `Blocked Choose file… misaligned: ${aBox?.x} vs ${bBox?.x}`);
+    if (process.env.SHOT_DIR) await s.page.locator(".versions-window").screenshot({ path: `${process.env.SHOT_DIR}/versions-blocked-choose-file.png` });
+    await blockedRow.getByRole("button", { name: "Choose file…" }).click();
+    const consent = s.page.locator(".blocked-prompt");
+    await consent.waitFor();
+    const go = consent.getByRole("button", { name: /Choose file from v0\.6\.0/ });
+    assert.equal(await go.isDisabled(), true);
+    await consent.getByRole("checkbox").check();
+    assert.equal(await go.isDisabled(), false);
+    await go.click();
+    const picker = s.page.locator(".choose");
+    await picker.waitFor();
+    if (process.env.SHOT_DIR) await picker.screenshot({ path: `${process.env.SHOT_DIR}/which-download-blocked-scans.png` });
+    const winZip = picker.locator(".choices button", { hasText: "DKB-Setup-0.6.0-windows.zip" });
+    const launcherExe = picker.locator(".choices button", { hasText: "DKB-Launcher.exe" });
+    const linuxTar = picker.locator(".choices button", { hasText: "DKB-Setup-0.6.0-linux.tar.gz" });
+    assert.match(await winZip.innerText(), /VirusTotal warning \(1 of 45 engines\)/);
+    assert.match(await launcherExe.innerText(), /Flagged by VirusTotal \(3 of 69 engines\)/);
+    await linuxTar.waitFor();
+    await winZip.click();
+    assert.equal(await installedFile(s), "DKB-Setup-0.6.0-windows.zip");
+  } finally {
+    await s.close();
+  }
+});

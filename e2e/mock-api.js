@@ -305,9 +305,14 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     // Every release, newest first, each with its state.
     "catalog:releaseHistory": ({ slug, paginationOpts }) => {
       if (!entries.some((e) => e.slug === slug)) return page([], paginationOpts);
-      // The verified releases a test listed in place of the app's one, as they are.
-      if (listedReleases[slug])
-        return page(listedReleases[slug].map(({ id, ...r }) => ({ ...r, releaseId: id, notes: "", state: "verified", reasons: [] })), paginationOpts);
+      // The verified releases a test listed in place of the app's one, plus any custom unverified/blocked ones.
+      if (listedReleases[slug]) {
+        const list = [
+          ...listedReleases[slug].map(({ id, ...r }) => ({ ...r, releaseId: id, notes: "", state: "verified", reasons: [] })),
+          ...(customUnverified[slug]?.map((r) => ({ notes: "", ...r })) ?? []),
+        ].sort((a, b) => b.releasedAt - a.releasedAt);
+        return page(list, paginationOpts);
+      }
       const { id, assets, ...verified } = release(slug);
       const all = [
         { ...verified, releaseId: id, notes: "Fixes a crash on start.", state: "verified", reasons: [], assets },
@@ -359,6 +364,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   };
   let version = "1.0.0";
   const listedReleases = {};
+  const customUnverified = {};
   const releasedAt = (v) => Date.UTC(2026, 0, Number(v.split(".")[1]) + 1);
   const release = (slug) => ({
     id: `release_${slug}_${version}`,
@@ -377,7 +383,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     })),
   });
   const unverifiedFor = (slug) =>
-    slug === "test-port"
+    customUnverified[slug] ??
+    (slug === "test-port"
       ? unverifiedReleases().filter((r) => r.version.replace(/^v/, "") !== version)
       : slug === "test-remake"
         ? [
@@ -386,7 +393,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
               reasons: ["It changes how the app is built."], upstreamUrl: "https://github.com/quiver/test-remake/releases/tag/v1.1.0", assets: [],
             },
           ]
-        : [];
+        : []);
   // Test Port's releases on GitHub: the site lists them too, so the launcher doesn't ask GitHub.
   const portReleases = () =>
     ["v1.0.0", "v0.9.0"].map((tag, i) => ({
@@ -838,6 +845,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     stalled: () => stalls.size,
     /** The verified releases an app lists in place of its one, newest first. */
     setReleases: (slug, list) => (listedReleases[slug] = list),
+    /** The unverified or blocked releases an app lists in place of the defaults. */
+    setUnverified: (slug, list) => (customUnverified[slug] = list),
     /** Changes a catalog app as the site has it (its tags, say). */
     setEntry: (slug, changes) => Object.assign(entries.find((e) => e.slug === slug), changes),
     /** Adds apps to the catalog: `count` of them, named "App 1" on (after those added before), each with `overrides(i)`. */

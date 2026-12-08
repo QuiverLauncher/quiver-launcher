@@ -2658,6 +2658,11 @@ msgstr "選擇“在 GitLab 上建立權杖”，然後登入 GitLab。"
 msgid "Choose executable…"
 msgstr "選擇執行檔…"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file from {version}"
+msgstr ""
+
+#. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
