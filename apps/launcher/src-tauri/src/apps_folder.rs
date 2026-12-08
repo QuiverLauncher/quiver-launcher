@@ -7,29 +7,30 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::move_journal;
+use crate::{move_journal, portable_paths};
 
 const FILE: &str = "apps-folder.json";
 
 #[derive(Serialize, Deserialize)]
 struct Saved {
-    path: PathBuf,
+    path: String,
 }
 
-/// The apps folder: the one the player picked, else `apps` in the data folder.
+/// The apps folder: the one the player picked (absolute, or relative to the portable root / data folder), else `apps`
+/// in the data folder.
 pub fn current(data: &Path) -> PathBuf {
     fs::read(data.join(FILE))
         .ok()
         .and_then(|b| serde_json::from_slice::<Saved>(&b).ok())
-        .map(|s| s.path)
-        .filter(|p| p.is_absolute())
+        .and_then(|s| portable_paths::resolve_for_data(&s.path, data))
         .unwrap_or_else(|| data.join("apps"))
 }
 
 fn save(data: &Path, path: &Path) -> io::Result<()> {
     fs::create_dir_all(data)?;
     let temp = data.join(format!("{FILE}.tmp"));
-    fs::write(&temp, serde_json::to_vec_pretty(&Saved { path: path.to_path_buf() })?)?;
+    let stored = portable_paths::format_apps_folder(path, data);
+    fs::write(&temp, serde_json::to_vec_pretty(&Saved { path: stored })?)?;
     fs::rename(temp, data.join(FILE))
 }
 
@@ -1324,5 +1325,32 @@ mod tests {
         assert_eq!(done.moved, 0);
         assert!(done.inside.is_empty());
         assert!(done.failed.is_empty());
+    }
+
+    #[test]
+    fn portable_apps_folder_saves_relative_and_follows_moved_pack() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pack_a = tmp.path().join("DriveE/Quiver");
+        let data_a = pack_a.join("data");
+        fs::create_dir_all(&data_a).unwrap();
+        fs::write(pack_a.join("portable.txt"), "").unwrap();
+        let apps_a = pack_a.join("Apps");
+        fs::create_dir_all(&apps_a).unwrap();
+
+        // Switching to a folder beside the portable exe writes a relative path in apps-folder.json.
+        save(&data_a, &apps_a).unwrap();
+        let raw: Saved = serde_json::from_slice(&fs::read(data_a.join(FILE)).unwrap()).unwrap();
+        assert_eq!(raw.path, "./Apps");
+        assert_eq!(current(&data_a), apps_a);
+
+        // Moving the whole portable pack to a new location resolves ./Apps to the new location automatically.
+        let pack_b = tmp.path().join("DriveG/Moved/Quiver");
+        fs::create_dir_all(pack_b.parent().unwrap()).unwrap();
+        fs::rename(&pack_a, &pack_b).unwrap();
+        assert_eq!(current(&pack_b.join("data")), pack_b.join("Apps"));
+
+        // Hand-edited relative paths ("../SharedApps") also resolve cleanly against the portable root.
+        fs::write(pack_b.join("data").join(FILE), r#"{"path":"../SharedApps"}"#).unwrap();
+        assert_eq!(current(&pack_b.join("data")), pack_b.parent().unwrap().join("SharedApps"));
     }
 }

@@ -134,11 +134,13 @@ pub fn recover(data: &Path, apps_dir: &Path) -> (Vec<PathBuf>, Vec<String>) {
         return (retired, said);
     }
     let path = data.join(INSTALLS);
-    let mut installs: Map<String, Value> = match fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
-        Some(Value::Object(map)) => map,
+    let mut installs_value: Value = match fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+        Some(v @ Value::Object(_)) => v,
         // Nothing to record them in, or a file it can't read: the journal waits, the folders untouched.
         _ => return (retired, vec!["Moves under way, but no installs to record them in.".into()]),
     };
+    crate::portable_paths::resolve_installs(&mut installs_value, data, apps_dir);
+    let installs = installs_value.as_object_mut().unwrap();
     let mut changed = false;
     for entry in &entries {
         let Some(record) = installs.get(&entry.id).and_then(Value::as_object) else {
@@ -160,7 +162,8 @@ pub fn recover(data: &Path, apps_dir: &Path) -> (Vec<PathBuf>, Vec<String>) {
         }
     }
     if changed {
-        let bytes = match serde_json::to_vec_pretty(&Value::Object(installs)) {
+        crate::portable_paths::relativize_installs(&mut installs_value, data);
+        let bytes = match serde_json::to_vec_pretty(&installs_value) {
             Ok(b) => b,
             Err(e) => return (vec![], vec![format!("Couldn't record the moved apps: {e}")]),
         };
