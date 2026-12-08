@@ -2517,11 +2517,6 @@ msgstr ""
 msgid "Choose a file for {label}"
 msgstr "為 {label} 選擇檔案"
 
-#. placeholder {0}: release.version
-#: ../../apps/launcher/src/detail.tsx
-msgid "Choose a file from {0}"
-msgstr ""
-
 #: ../../apps/launcher/src/custom-art.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Choose a file…"
@@ -2585,6 +2580,11 @@ msgstr "選擇一個用於啟動應用程式的程式（.exe）。"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Choose a release"
 msgstr "選擇版本"
+
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose a specific file from {0} to install"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Choose a system for {name}"
@@ -2657,6 +2657,13 @@ msgstr "選擇“在 GitLab 上建立權杖”，然後登入 GitLab。"
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Choose executable…"
 msgstr "選擇執行檔…"
+
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file…"
+msgstr ""
 
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
@@ -3231,6 +3238,11 @@ msgstr "建立你的 Quiver 帳戶"
 #: ../../apps/launcher/src/app-files.tsx
 msgid "Creates an empty file with each name. Separate several names with commas. Some apps look for these files to change how they run."
 msgstr "為每個名稱建立一個空檔案。多個名稱請用逗號分隔。某些應用程式會查詢這些檔案，以更改其執行方式。"
+
+#. Badge on the release file the player currently has installed, in Which download?
+#: ../../apps/launcher/src/App.tsx
+msgid "Currently installed"
+msgstr ""
 
 #. Menu from a right-click on the library's banners: opens View options at Banners
 #: ../../apps/launcher/src/library.tsx
@@ -3822,13 +3834,6 @@ msgstr "{version} 的檔案"
 #. Over a release's files that Quiver doesn't offer
 #: ../../apps/launcher/src/detail.tsx
 msgid "Files Quiver doesn't offer"
-msgstr ""
-
-#. Button on a version row that opens the file picker for that release
-#. Button on a version row that opens the file picker for that release
-#. Button on a version row that opens the file picker for that release
-#: ../../apps/launcher/src/detail.tsx
-msgid "Files…"
 msgstr ""
 
 #: ../../apps/launcher/src/release-files.tsx
@@ -4709,6 +4714,14 @@ msgstr "安裝最新版本 →"
 msgid "Install new apps in {0} from now on?"
 msgstr "從現在起將新應用程式安裝到 {0}？"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download ({recFile})"
+msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download for this computer"
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Install the Windows version (Wine)"
 msgstr "安裝 Windows 版本（Wine）"
@@ -4772,6 +4785,11 @@ msgstr "已安裝 {version} → {when}"
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "Installed before Quiver offered it"
 msgstr "在 Quiver 提供之前已安裝"
+
+#. Label before the filename of the currently installed download on a version row
+#: ../../apps/launcher/src/detail.tsx
+msgid "Installed file:"
+msgstr ""
 
 #. Sort order for mods
 #: ../../apps/launcher/src/mods.tsx
@@ -6756,6 +6774,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Pin to the top"
+msgstr ""
+
+#. Short label shown on hover/focus over a version's pin button
+#: ../../apps/launcher/src/detail.tsx
+msgid "Pin version"
 msgstr ""
 
 #. A discussion kept at the top of the list
@@ -9057,6 +9080,11 @@ msgstr ""
 msgid "Switch to {name}"
 msgstr "切換到 {name}"
 
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Switch to a different file from {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to the catalog's"
 msgstr "切換到目錄中的版本"
@@ -10060,7 +10088,9 @@ msgid "Unpacking your copy…"
 msgstr "正在解壓縮你的副本…"
 
 #. Moderation action
+#. Short label shown on hover/focus over a pinned version's pin button
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Unpin"
