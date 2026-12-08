@@ -3634,7 +3634,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
-      await installEntry(entry, release, { pin: options?.pin, unverified: options?.unverified || Boolean(options?.blocked), blocked: options?.blocked, asset: options?.asset, platform: options?.platform, to: options?.to, early: options?.early, setups: options?.setups });
+      await installEntry(entry, release, { pin: options?.pin, unverified: options?.unverified || Boolean(options?.blocked), blocked: options?.blocked, asset: options?.asset, platform: options?.platform, to: options?.to, early: options?.early, pickFile: options?.pickFile, setups: options?.setups });
     },
     async checkPortFiles(id) {
       const saved = installs[id];
