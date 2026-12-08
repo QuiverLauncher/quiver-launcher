@@ -1564,8 +1564,8 @@ export function Versions({
   const [started, setStarted] = useState<Version | null>(null);
   // An unverified release the player chose, waiting for them to confirm; `pin` keeps the app on it after.
   const [asking, setAsking] = useState<{ version: Version; pin: boolean; pickFile?: boolean } | null>(null);
-  // A blocked release the player chose: installed only once they tick that they understand.
-  const [insisting, setInsisting] = useState<{ version: Version; pickFile?: boolean } | null>(null);
+  // A blocked release the player chose: installed only once they tick that they understand; `pin` keeps the app on it after.
+  const [insisting, setInsisting] = useState<{ version: Version; pin?: boolean; pickFile?: boolean } | null>(null);
   const [understood, setUnderstood] = useState(false);
   const install = installs[entry.id];
   const pinned = install?.updates === "pinned";
@@ -1617,21 +1617,23 @@ export function Versions({
       setVersions(e instanceof Error ? e.message : String(e));
     }
   }
-  function installVersion(version: Version, pin: boolean, pickFile = false) {
-    setVersions(null);
+  async function installVersion(version: Version, pin: boolean, pickFile = false) {
     const blocked = !custom && version.state === "blocked" ? (version.reasons[0] ?? "Quiver blocked this release.") : undefined;
     // By its version: a verified one installs from the effect that found it, before `started` is set.
     const asset = start && bare(version.release.version) === bare(start.version) ? start.asset : undefined;
-    void get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
+    const result = await get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
+    // If the player cancelled a prompt (e.g. Which download?) from the Versions list, keep Versions open so they return right to it.
+    if (result === "cancelled" && !start) return;
+    setVersions(null);
     onClose?.();
   }
   function pick(version: Version, pin = false, pickFile = false) {
-    if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting({ version, pickFile }));
+    if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting({ version, pin, pickFile }));
     // With Newest right away the app's update installs without the question, here as from Update (store.tsx), unless its scan asks.
     const early = earlyHereFor(catalog[entry.id] ?? entry, install)?.version;
     const offered = Boolean(early && bare(early) === bare(version.release.version)) && !scanAsks(version.scan);
     if (version.state === "unverified" && !custom && !offered) return setAsking({ version, pin, pickFile });
-    installVersion(version, pin, pickFile);
+    void installVersion(version, pin, pickFile);
   }
   if (insisting) {
     const close = () => (insisting.version === started ? onClose?.() : setInsisting(null));
@@ -1670,6 +1672,11 @@ export function Versions({
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />{" "}
             {withdrawn ? t`I understand this release was withdrawn, and I accept the risk` : t`I understand Quiver blocked this release`}
           </label>
+          {insisting.pin && (
+            <p>
+              <Trans>{app} then stays on this version until you unpin it.</Trans>
+            </p>
+          )}
           <div className="row">
             {/* Keeping what they have is the easy choice: it's first, and where a controller starts. */}
             <button className="primary" autoFocus onClick={close}>
@@ -1679,8 +1686,8 @@ export function Versions({
               className="danger"
               disabled={!understood}
               onClick={() => {
-                close();
-                installVersion(insisting.version, false, insisting.pickFile);
+                setInsisting(null);
+                void installVersion(insisting.version, Boolean(insisting.pin), insisting.pickFile);
               }}
             >
               {insisting.pickFile ? <Trans>Choose file from {version}</Trans> : <Trans>Install {version} anyway</Trans>}
@@ -1761,8 +1768,8 @@ export function Versions({
             </button>
             <button
               onClick={() => {
-                close();
-                installVersion(version, pin, pickFile);
+                setAsking(null);
+                void installVersion(version, pin, pickFile);
               }}
             >
               <Trans>Install anyway</Trans>
@@ -1802,9 +1809,9 @@ export function Versions({
         <button
           className="primary"
           autoFocus
-          onClick={() => {
-            onClose?.();
-            void get(entry, undefined, platform ? { platform } : undefined);
+          onClick={async () => {
+            const result = await get(entry, undefined, platform ? { platform } : undefined);
+            if (result !== "cancelled") onClose?.();
           }}
         >
           <Download size={15} aria-hidden="true" /> {newestRelease ? t`Install ${version}` : t({ message: "Install", comment: "Button that installs an app" })}
@@ -1904,7 +1911,7 @@ export function Versions({
                   <span className="installed version-primary">
                     <Trans context="release" comment="This version is the one on this computer">Installed</Trans>
                   </span>
-                  {state !== "blocked" ? <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} /> : <span className="pin-spacer" aria-hidden="true" />}
+                  <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />
                 </span>
               ) : unavailable ? null : lacks(release) ? (
                 <span className="version-actions muted">
@@ -1925,7 +1932,7 @@ export function Versions({
                   <button className={state === "verified" || custom ? "version-primary" : `version-primary quiet ${state}`} title={installTitle} onClick={() => pick(version)}>
                     <Trans comment="Button that installs this version">Install</Trans>
                   </button>
-                  {state !== "blocked" || custom ? <PinButton pressed={false} onClick={() => pick(version, true)} /> : <span className="pin-spacer" aria-hidden="true" />}
+                  <PinButton pressed={false} onClick={() => pick(version, true)} />
                 </span>
               )}
               {why && <span className="version-why">{why}</span>}

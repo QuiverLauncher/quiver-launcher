@@ -1297,17 +1297,27 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     </>
   );
   const choose = (
+    <button className="primary" onClick={() => setVersions(true)}>
+      <History size={15} aria-hidden="true" /> <Trans>Choose a version</Trans>
+    </button>
+  );
+  // Rendered beside the active state so VersionsDialog stays mounted while Which download? is open and reappears on Cancel.
+  const dialogs = (
     <>
-      <button className="primary" onClick={() => setVersions(true)}>
-        <History size={15} aria-hidden="true" /> <Trans>Choose a version</Trans>
-      </button>
       {versions && <VersionsDialog entry={catalog[entry.id] ?? entry} onClose={() => setVersions(false)} />}
+      {getting && <VersionsDialog entry={catalog[entry.id] ?? entry} getting onClose={() => setGetting(false)} />}
+    </>
+  );
+  const withDialogs = (body: ReactNode) => (
+    <>
+      {body}
+      {dialogs}
     </>
   );
   if (job && "error" in job) {
     const instead = job.instead;
     const other = versionLabel(instead?.version);
-    return (
+    return withDialogs(
       <div className="job-error" role="alert">
         {!reasonElsewhere && (
           <p>
@@ -1364,7 +1374,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     );
   }
   const moving = appMoves[entry.id];
-  if (moving) return <MovingBar moving={moving} />;
+  if (moving) return withDialogs(<MovingBar moving={moving} />);
   if (job) {
     const percent = job.total ? Math.round((job.received / job.total) * 100) : null;
     const name = entry.projectName;
@@ -1375,8 +1385,8 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
       </div>
     );
     // Once its files are going in, an install finishes: stopping then could leave the app half there.
-    if (job.phase === "installing") return bar;
-    return (
+    if (job.phase === "installing") return withDialogs(bar);
+    return withDialogs(
       <div className="row progress-row">
         {bar}
         <button className="icon cancel-download" aria-label={t`Cancel downloading ${name}`} title={t`Cancel download`} onClick={() => cancel(entry.id)}>
@@ -1402,10 +1412,10 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         </button>
       </div>
     );
-    if (apart) return row;
+    if (apart) return withDialogs(row);
     const version = versionLabel(pulled.version);
     const reason = pulled.reason;
-    return (
+    return withDialogs(
       <div className="job-error" role="alert">
         <p>
           <Trans>{version} was withdrawn: {reason}</Trans>
@@ -1416,7 +1426,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   }
   if (install && hasUpdate(catalog[entry.id] ?? entry, install)) {
     const next = versionLabel(updateFor(catalog[entry.id] ?? entry, install)?.version);
-    return (
+    return withDialogs(
       <div className="row">
         <button className="primary" onClick={() => play(entry.id)}>
           {playLabel}
@@ -1427,24 +1437,18 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
       </div>
     );
   }
-  if (install && (install.updates === "pinned" || install.unverified)) {
+  if (install && (install.updates === "pinned" || (install.unverified && !install.blocked))) {
     const version = versionLabel(install.version);
-    const why = install.blocked ?? "";
-    return (
+    return withDialogs(
       <div className="row pinned-action">
         <button className="primary wide" onClick={() => play(entry.id)}>
           {playLabel}
         </button>
-        {install.unverified &&
-          (install.blocked ? (
-            <span className="blocked-mark" role="img" aria-label={t`Quiver blocked ${version}`} title={t`Quiver blocked ${version}: ${why}`}>
-              <ShieldX size={14} />
-            </span>
-          ) : (
-            <span className="unverified-mark" role="img" aria-label={t`${version} was installed before Quiver offered it`} title={t`${version} was installed before Quiver offered it`}>
-              <ShieldAlert size={14} />
-            </span>
-          ))}
+        {install.unverified && !install.blocked && (
+          <span className="unverified-mark" role="img" aria-label={t`${version} was installed before Quiver offered it`} title={t`${version} was installed before Quiver offered it`}>
+            <ShieldAlert size={14} />
+          </span>
+        )}
         {install.updates === "pinned" && (
           <span className="pin-mark" role="img" aria-label={t`Pinned to ${version}`} title={t`Pinned to ${version}`}>
             <Pin size={14} />
@@ -1454,7 +1458,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     );
   }
   if (install)
-    return (
+    return withDialogs(
       <button className="primary wide" onClick={() => play(entry.id)}>
         {playLabel}
       </button>
@@ -1491,7 +1495,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         <Plus size={15} aria-hidden="true" /> <Trans comment="Button that adds an app to the library without installing it">Add</Trans>
       </button>
     );
-  if (noWayOff) return <div className="row">{choose}</div>;
+  if (noWayOff) return withDialogs(<div className="row">{choose}</div>);
   const name = entry.projectName;
   const builds = config.os === "linux" && entry.supportedOS.includes("linux") && entry.supportedOS.includes("windows");
   const getIt = (
@@ -1500,9 +1504,9 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     </button>
   );
   // A phone has one build to get, and an app's versions are on its page: Install alone.
-  if (config.os === "android") return getIt;
+  if (config.os === "android") return withDialogs(getIt);
   // Its own key: as a download's row it was, React would keep Cancel's button as the arrow, the focus still on it.
-  return (
+  return withDialogs(
     <div className="get-split" key="get">
       {getIt}
       <button
@@ -1513,7 +1517,6 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
       >
         <ChevronDown size={16} strokeWidth={2.5} aria-hidden="true" />
       </button>
-      {getting && <VersionsDialog entry={catalog[entry.id] ?? entry} getting onClose={() => setGetting(false)} />}
     </div>
   );
 }
@@ -2052,19 +2055,6 @@ function AppPage({
                       </button>
                     );
                   })
-                )}
-              </p>
-            )}
-            {install?.blocked && !install.local && (
-              <p className="release-pinned-line blocked" role="alert">
-                <ShieldX size={14} aria-hidden="true" />
-                <span>
-                  <Trans>Quiver blocked {installedVersion}: {blockedWhy}</Trans>
-                </span>
-                {entry.verified && bare(entry.verified.version) !== bare(install.version) && (
-                  <button type="button" className="link-button" onClick={() => get(entry)}>
-                    <Trans>Install {verifiedVersion} instead</Trans>
-                  </button>
                 )}
               </p>
             )}

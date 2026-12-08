@@ -556,3 +556,69 @@ test("VirusTotal-flagged blocked releases still offer Choose file… (aligned, g
     await s.close();
   }
 });
+
+test("Cancelling Which download? returns to the Versions popup, blocked releases can be pinned, and installed blocked releases don't nag on the app page", async () => {
+  const verified = {
+    id: "release_0.5.7",
+    version: "v0.5.7",
+    releasedAt: Date.UTC(2026, 11, 3),
+    prerelease: false,
+    assets: files(["DKB-Setup-0.5.7-windows.zip", "windows"]),
+  };
+  const blocked = {
+    releaseId: "release_0.6.0",
+    version: "v0.6.0",
+    releasedAt: Date.UTC(2026, 11, 7),
+    prerelease: false,
+    state: "blocked",
+    reasons: ["Several antivirus engines on VirusTotal flag one of its files. A maintainer checks it before it's verified."],
+    scan: { verdict: "flagged", engines: "3 of 69 engines", url: "https://www.virustotal.com/gui/file/dddd" },
+    assets: [
+      { ...files(["DKB-Setup-0.6.0-windows.zip", "windows"])[0], scan: { verdict: "warning", engines: "1 of 45 engines", url: "https://www.virustotal.com/gui/file/1111" } },
+      { ...files(["DKB-Launcher.exe", "windows"])[0], format: "exe", scan: { verdict: "flagged", engines: "3 of 69 engines", url: "https://www.virustotal.com/gui/file/dddd" } },
+    ],
+  };
+  // 1. Open Versions from the app hero's Install arrow, open Which download?, hit Cancel -> returns to Versions; then pin the blocked release.
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: {} },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => {
+      api.setReleases("test-port", [verified]);
+      api.setUnverified("test-port", [blocked]);
+    },
+  });
+  try {
+    await s.page.locator('article[data-slug="test-port"]').first().hover();
+    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator(".app-actions .get-more").click();
+    const versionsWin = s.page.locator(".versions-window");
+    const v57 = versionsWin.locator(".versions li", { hasText: "v0.5.7" });
+    await v57.waitFor();
+    await v57.getByRole("button", { name: "Choose file…" }).click();
+    const picker = s.page.locator(".choose:not(.versions-window)");
+    await picker.waitFor();
+    await picker.getByRole("button", { name: "Cancel" }).click();
+    // Versions dialog is back immediately after cancelling Which download?.
+    await versionsWin.waitFor();
+    const v60 = versionsWin.locator(".versions li", { hasText: "v0.6.0" });
+    await v60.waitFor();
+    // Blocked release has a Pin button; pinning asks consent with the pin notice and installs+pins v0.6.0.
+    await v60.locator(".pin-button").click();
+    const consent = s.page.locator(".blocked-prompt");
+    await consent.waitFor();
+    assert.match(await consent.innerText(), /stays on this version until you unpin it/);
+    await consent.getByRole("checkbox").check();
+    await consent.getByRole("button", { name: /Install v0\.6\.0 anyway/ }).click();
+    assert.equal(await installedFile(s), "DKB-Setup-0.6.0-windows.zip");
+    // Finish the mocked install so we can verify the post-install app page state.
+    await s.page.evaluate((id) => window.__installs.get(id).resolve({ dir: "/home/player/Games/Quiver/test-port", version: "v0.6.0", installer: null, program: null, location: null, restart: false }), ID);
+    // Once installed and pinned: Play has no red blocked shield and no blocked banner under Play.
+    await s.page.locator(".app-actions button.primary", { hasText: "Play" }).waitFor();
+    assert.equal(await s.page.locator(".blocked-mark").count(), 0);
+    assert.equal(await s.page.locator(".release-pinned-line.blocked").count(), 0);
+    assert.equal(await s.page.locator(".pin-mark").count(), 1);
+    assert.equal(await s.page.locator(".versions-window").count(), 0);
+  } finally {
+    await s.close();
+  }
+});

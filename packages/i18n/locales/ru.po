@@ -4650,10 +4650,6 @@ msgstr "Установить {release} до того, как Quiver её пре�
 msgid "Install {release} with a virus scan warning?"
 msgstr "Установить {release} несмотря на предупреждение антивирусной проверки?"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Install {verifiedVersion} instead"
-msgstr "Установить вместо неё {verifiedVersion}"
-
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/versions.ts
 msgid "Install {version}"
@@ -7129,21 +7125,9 @@ msgstr "Quiver создаёт копии сохранений после игр�
 msgid "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 msgstr "Quiver создаёт копии сохранений, когда вы возвращаетесь из игры, перед обновлением и перед удалением. На этом устройстве хранятся 10 последних."
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {installedVersion}: {blockedWhy}"
-msgstr "Quiver заблокировал {installedVersion}: {blockedWhy}"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}"
-msgstr "Quiver заблокировал {version}"
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver заблокировал {version}, поэтому её не следует устанавливать."
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}: {why}"
-msgstr "Quiver заблокировал {version}: {why}"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver blocked it: {blockedWhy}"
@@ -7152,10 +7136,6 @@ msgstr "Quiver заблокировал её: {blockedWhy}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
 msgstr "Quiver заблокировал эту версию, поэтому ссылок на её файлы нет. Чтобы установить её, сначала нужно принять риск."
-
-#: ../../apps/launcher/src/library-tile.tsx
-msgid "Quiver blocked this version"
-msgstr "Quiver заблокировал эту версию"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Quiver can't find {where}, where this console's apps go. If it's on a drive, connect it, or change the folder in Settings › Apps."

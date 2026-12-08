@@ -4650,10 +4650,6 @@ msgstr "要在 Quiver 提供 {release} 之前安装吗？"
 msgid "Install {release} with a virus scan warning?"
 msgstr "要在病毒扫描警告的情况下安装 {release} 吗？"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Install {verifiedVersion} instead"
-msgstr "改为安装 {verifiedVersion}"
-
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/versions.ts
 msgid "Install {version}"
@@ -7129,21 +7125,9 @@ msgstr "Quiver 会在游玩后、更新前和卸载前备份你的存档。此�
 msgid "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 msgstr "Quiver 会在你游玩回来时、更新前和卸载前备份你的存档。此设备上保留最新的 10 个。"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {installedVersion}: {blockedWhy}"
-msgstr "Quiver 阻止了 {installedVersion}：{blockedWhy}"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}"
-msgstr "Quiver 阻止了 {version}"
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver 阻止了 {version}，因此不应安装。"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}: {why}"
-msgstr "Quiver 阻止了 {version}：{why}"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver blocked it: {blockedWhy}"
@@ -7152,10 +7136,6 @@ msgstr "Quiver 已阻止：{blockedWhy}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
 msgstr "Quiver 阻止了此版本，因此不会关联其文件。安装前，你需要先确认愿意承担风险。"
-
-#: ../../apps/launcher/src/library-tile.tsx
-msgid "Quiver blocked this version"
-msgstr "Quiver 阻止了此版本"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Quiver can't find {where}, where this console's apps go. If it's on a drive, connect it, or change the folder in Settings › Apps."
