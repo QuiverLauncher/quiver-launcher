@@ -14,7 +14,7 @@ import { TabScroller } from "./tab-scroller";
 import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -40,7 +40,6 @@ import { TelemetryNotice, useTelemetrySetup } from "./telemetry-ui";
 import { managesCatalog, useAccount, type CatalogDefaults } from "./account";
 import { native } from "./native";
 import { sizeLabel } from "./downloads";
-import { correctionClient } from "./corrections";
 import { GameFailedPrompt } from "./game-report-prompt";
 import { PortPreparePrompt } from "./port-prepare";
 import { isCustom, isLocal, isOwn } from "./custom";
@@ -74,7 +73,7 @@ import { copiesNeeded } from "./own-copy";
 import { GameCopiesNotice } from "./own-copy-settings";
 import { AppUpdatesNotice } from "./app-updates";
 import { ReleaseFiles } from "./release-files";
-import { installedFormat, type LinuxFormat } from "./assets";
+import { installedFormat, linuxFormat, type LinuxFormat } from "./assets";
 
 type Tab = "library" | "browse";
 /** A page over the library or catalog: an app's, an original game's, Downloads or Settings. */
@@ -1462,7 +1461,17 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     );
   if (!availableOn(entry, config.os)) {
     const os = OS_NAMES[config.os] ?? config.os;
-    return (
+    const hasReleases = !isLocal(entry.id) && Boolean(entry.verified || entry.lastReleaseVersion);
+    return apart && hasReleases ? (
+      <div className="unavailable-row">
+        <p className="unavailable">
+          <Trans>Not available for {os}</Trans>
+        </p>
+        <button type="button" onClick={() => void get(entry, undefined, { pickFile: true })}>
+          <Trans>Choose a file anyway…</Trans>
+        </button>
+      </div>
+    ) : (
       <p className="unavailable">
         <Trans>Not available for {os}</Trans>
       </p>
@@ -3357,8 +3366,8 @@ function ChooseFile() {
 }
 
 function ChooseFileDialog({ choice }: { choice: Choice }) {
-  // Open from the start when nothing else is offered: then the files a maintainer didn't tick are all there is.
-  const [showAll, setShowAll] = useState(choice.assets.length === 0);
+  // Open from the start when nothing else is offered, or when explicitly picking files / resolving a format mismatch.
+  const [showAll, setShowAll] = useState(Boolean(choice.expandAll || choice.assets.length === 0));
   const unapproved = new Set(choice.unapproved);
   const { config } = useLauncher();
   // A phone or tablet is a device, not a computer.
@@ -3368,24 +3377,70 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
   // The release's other files this computer can install, whatever system the site says they're for.
   const offered = new Set(choice.assets.map((a) => a.id));
   const rest = choice.all.filter((a) => !offered.has(a.id));
+  const formatName = (f: LinuxFormat | undefined) =>
+    f === "appimage"
+      ? t({ message: "an AppImage", comment: "Linux build format name in a sentence, as 'doesn't offer an AppImage'" })
+      : f === "flatpak"
+        ? t({ message: "a Flatpak", comment: "Linux build format name in a sentence, as 'doesn't offer a Flatpak'" })
+        : t({ message: "an archive", comment: "Linux build format name in a sentence, as 'doesn't offer an archive'" });
+  const matchesInstalled = (a: Asset) => Boolean(choice.installedFormat && linuxFormat(a.filename) === choice.installedFormat);
   // What the site says each is for, with its name under it.
-  const labelled = (a: Asset) => (
-    <span>
-      <strong>
-        {a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)}
-        {a.architecture !== "unknown" ? ` · ${a.architecture}` : ""}
-        {unapproved.has(a.id)
-          ? ` · ${
-              // Its scan isn't done, which says more than "Not approved": most files the site leaves out are waiting on theirs.
-              a.scan?.verdict === "pending"
-                ? t({ message: "Virus scan not finished", comment: "A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files" })
-                : t({ message: "Not approved", comment: "A release file a maintainer didn't tick for the app, in Which download?'s Show all files" })
-            }`
-          : ""}
-      </strong>
-      <small>{a.filename}</small>
-    </span>
-  );
+  const labelled = (a: Asset) => {
+    const isUnapproved = unapproved.has(a.id);
+    const verdict = a.scan?.verdict;
+    const engines = a.scan?.engines;
+    const statusText = isUnapproved
+      ? verdict === "flagged"
+        ? engines
+          ? t`Flagged by VirusTotal (${engines})`
+          : t`Flagged by VirusTotal`
+        : verdict === "warning"
+          ? engines
+            ? t`VirusTotal warning (${engines})`
+            : t`VirusTotal warning`
+          : verdict === "pending"
+            ? t({ message: "Virus scan not finished", comment: "A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files" })
+            : t({ message: "Not approved", comment: "A release file a maintainer didn't tick for the app, in Which download?'s Show all files" })
+      : "";
+    return (
+      <span>
+        <strong>
+          {a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)}
+          {a.architecture !== "unknown" ? ` · ${a.architecture}` : ""}
+          {matchesInstalled(a) && (
+            <span className="file-match">
+              {" "}
+              · <Trans comment="Badge on an unoffered file that matches the format the player currently has installed">Matches installed</Trans>
+            </span>
+          )}
+          {statusText && (
+            <span className={verdict === "flagged" ? "file-flagged" : undefined}>
+              {` · ${statusText}`}
+            </span>
+          )}
+        </strong>
+        <small>{a.filename}</small>
+      </span>
+    );
+  };
+  const showLabelsOnOffered = Boolean(choice.unmatched || choice.reason === "pick" || choice.reason === "format_mismatch");
+  const missingFormat = formatName(choice.installedFormat);
+  const intro =
+    choice.reason === "format_mismatch"
+      ? t`${name} ${version} doesn't offer ${missingFormat} (what you currently have installed). You can switch to the offered download, or pick another file below.`
+      : choice.reason === "pick"
+        ? choice.unmatched
+          ? device
+            ? t`None of ${name} ${version}'s offered files are marked for your device. Pick a file below to install.`
+            : t`None of ${name} ${version}'s offered files are marked for your computer. Pick a file below to install.`
+          : t`Choose which file of ${name} ${version} to install.`
+        : choice.unmatched
+          ? device
+            ? t`None of ${name} ${version}'s files are marked for your device. If you know which one runs on it, pick it.`
+            : t`None of ${name} ${version}'s files are marked for your computer. If you know which one runs on it, pick it.`
+          : device
+            ? t`${name} ${version} has more than one file for your device.`
+            : t`${name} ${version} has more than one file for your computer.`;
   return (
     <div className="overlay">
       <section className="detail choose" role="dialog" aria-label={t`Choose a download`}>
@@ -3393,20 +3448,12 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
           <h2>
             <Trans>Which download?</Trans>
           </h2>
-          <p className="muted">
-            {choice.unmatched
-              ? device
-                ? t`None of ${name} ${version}'s files are marked for your device. If you know which one runs on it, pick it.`
-                : t`None of ${name} ${version}'s files are marked for your computer. If you know which one runs on it, pick it.`
-              : device
-                ? t`${name} ${version} has more than one file for your device.`
-                : t`${name} ${version} has more than one file for your computer.`}
-          </p>
+          <p className="muted">{intro}</p>
           {choice.assets.length > 0 && (
             <div className="choices">
               {choice.assets.map((a) => (
                 <button key={a.id} onClick={() => choice.resolve(a)}>
-                  {choice.unmatched ? labelled(a) : a.filename}
+                  {showLabelsOnOffered ? labelled(a) : a.filename}
                 </button>
               ))}
             </div>
@@ -3417,19 +3464,23 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
                 <p className="muted">
                   {choice.assets.length > 0 ? (
                     device ? (
-                      <Trans>The release's other files. They may not run on your device.</Trans>
+                      <Trans>The release&apos;s other files. They may not run on your device.</Trans>
                     ) : (
-                      <Trans>The release's other files. They may not run on your computer.</Trans>
+                      <Trans>The release&apos;s other files. They may not run on your computer.</Trans>
                     )
                   ) : device ? (
-                    <Trans>The release's files Quiver doesn't offer. They may not run on your device.</Trans>
+                    <Trans>The release&apos;s files Quiver doesn&apos;t offer. They may not run on your device.</Trans>
                   ) : (
-                    <Trans>The release's files Quiver doesn't offer. They may not run on your computer.</Trans>
+                    <Trans>The release&apos;s files Quiver doesn&apos;t offer. They may not run on your computer.</Trans>
                   )}
                 </p>
                 <div className="choices">
                   {rest.map((a) => (
-                    <button key={a.id} onClick={() => choice.resolve(a)}>
+                    <button
+                      key={a.id}
+                      className={[matchesInstalled(a) ? "highlighted" : "", a.scan?.verdict === "flagged" ? "flagged" : ""].filter(Boolean).join(" ") || undefined}
+                      onClick={() => choice.resolve(a)}
+                    >
                       {labelled(a)}
                     </button>
                   ))}
@@ -3440,95 +3491,14 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
                 <Trans>Show all files</Trans>
               </button>
             ))}
-          {showAll && choice.unapproved.length > 0 && <SuggestPlatform choice={choice} files={[...choice.assets, ...rest]} />}
+          {showAll && choice.unapproved.length > 0 && (
+            <SuggestPlatform entryId={choice.entry.id} version={choice.version} unapproved={choice.unapproved} files={[...choice.assets, ...rest]} from="file_choice" />
+          )}
           <button onClick={() => choice.resolve(null)}>
             <Trans>Cancel</Trans>
           </button>
         </div>
       </section>
-    </div>
-  );
-}
-
-/**
- * Under Which download?'s files Quiver doesn't offer: tells the maintainers, in a click, which file is the build for
- * which system, so they can tick it and set its platform. Sent as a correction to the app's downloads, as Report a
- * problem sends one; signed in only, as that is.
- */
-function SuggestPlatform({ choice, files }: { choice: Choice; files: Asset[] }) {
-  const { config, installs } = useLauncher();
-  const { user, suggestCorrection } = useAccount();
-  const [open, setOpen] = useState(false);
-  const [file, setFile] = useState(choice.unapproved[0]);
-  const [os, setOs] = useState<string>(config.os in OS_NAMES ? config.os : "windows");
-  const [state, setState] = useState<"busy" | "sent" | { error: string }>();
-  if (!user)
-    return (
-      <p className="muted">
-        <Trans>Sign in to tell the maintainers which file is for which system.</Trans>
-      </p>
-    );
-  if (state === "sent")
-    return (
-      <p className="correction-sent" role="status">
-        <CircleCheck size={14} aria-hidden="true" /> <Trans>Sent. A maintainer will take a look.</Trans>
-      </p>
-    );
-  if (!open)
-    return (
-      <button type="button" className="show-all" onClick={() => setOpen(true)}>
-        <Trans>Tell the maintainers which file is for which system</Trans>
-      </button>
-    );
-  const send = () => {
-    const asset = files.find((a) => a.id === file);
-    if (!asset) return;
-    setState("busy");
-    // For the maintainers, who read corrections in English.
-    const system = OS_NAMES[os] ?? os;
-    suggestCorrection({
-      entryId: choice.entry.id,
-      topic: "downloads",
-      body: `${asset.filename} in ${versionLabel(choice.version)} is the ${system} build${choice.unapproved.includes(asset.id) ? ", but it isn't offered" : `, but it's marked for ${asset.os === "unknown" ? "no platform" : (OS_NAMES[asset.os] ?? asset.os)}`}. Please tick it and set its platform to ${system}. (Sent from Which download? in Quiver Launcher.)`,
-      client: correctionClient(config, installs[choice.entry.id]?.version),
-    }).then(
-      () => (track("correction_sent", { topic: "downloads", from: "file_choice" }), setState("sent")),
-      (error) => setState({ error: error instanceof Error ? error.message : String(error) }),
-    );
-  };
-  return (
-    <div className="suggest-platform" role="group" aria-labelledby="suggest-platform-title">
-      <h3 id="suggest-platform-title">
-        <Trans>Submit a correction for a release file's platform</Trans>
-      </h3>
-      <label className="field">
-        <Trans>File</Trans>
-        <select value={file} onChange={(e) => setFile(e.target.value)}>
-          {files.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.filename}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <Trans comment="Which download?: the system a release file is the build for, to tell the maintainers">Is for</Trans>
-        <select value={os} onChange={(e) => setOs(e.target.value)}>
-          {Object.entries(OS_NAMES).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" disabled={state === "busy"} onClick={send}>
-        <Trans comment="Sends the maintainers which system a release file is for">Send</Trans>
-      </button>
-      {typeof state === "object" && (
-        <p className="job-error" role="status">
-          {state.error}
-        </p>
-      )}
     </div>
   );
 }
@@ -3540,32 +3510,44 @@ function SuggestPlatform({ choice, files }: { choice: Choice; files: Asset[] }) 
  * first, and where a controller starts.
  */
 function UnverifiedPrompt() {
-  const { asking, choice, installs } = useLauncher();
+  const { asking, choice } = useLauncher();
   // After a file choice already open for another app (Update all), not on top of it.
   if (!asking || choice) return null;
+  const release = versionLabel(asking.version);
+  const name = asking.file?.name ?? "";
+  return <UnverifiedPromptDialog key={`${asking.entry.id}@${release}:${name}`} asking={asking} />;
+}
+
+function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnType<typeof useLauncher>["asking"]> }) {
+  const { installs } = useLauncher();
+  const [understood, setUnderstood] = useState(false);
   const { entry, file, reasons, scan, checkEndsAt, early, resolve } = asking;
   // Put in the sentences below by name.
   const release = versionLabel(asking.version);
   const app = entry.projectName;
   const name = file?.name ?? "";
   const unchecked = file?.why === "unchecked";
-  // A file a maintainer didn't tick, picked from Show all files.
+  // A file a maintainer didn't tick, picked from Show all files or Releases tab.
   const unapproved = file?.why === "unapproved";
+  // An unapproved file flagged by VirusTotal requires explicit checkbox consent, as a blocked release does.
+  const flaggedUnapproved = unapproved && scan?.verdict === "flagged";
   const waits = checkEndsAt !== undefined;
   const hours = waits ? hoursFrom(checkEndsAt) : 0;
   // Newest right away, where only its scan makes it ask: that's the question, not that it isn't offered.
   const scanned = !file && early === "scan";
-  const title = unapproved
-    ? t`Install a file Quiver doesn't offer?`
-    : unchecked
-      ? t`Install a file Quiver didn't check?`
-      : early === "asked" && waits
-        ? installs[asking.entry.id]
-          ? t`Update to ${release} before its 48 hours are up?`
-          : t`Install ${release} before its 48 hours are up?`
-        : scanned
-          ? t`Install ${release} with a virus scan warning?`
-          : t`Install ${release} before Quiver offers it?`;
+  const title = flaggedUnapproved
+    ? t`Install a flagged file Quiver doesn't offer?`
+    : unapproved
+      ? t`Install a file Quiver doesn't offer?`
+      : unchecked
+        ? t`Install a file Quiver didn't check?`
+        : early === "asked" && waits
+          ? installs[asking.entry.id]
+            ? t`Update to ${release} before its 48 hours are up?`
+            : t`Install ${release} before its 48 hours are up?`
+          : scanned
+            ? t`Install ${release} with a virus scan warning?`
+            : t`Install ${release} before Quiver offers it?`;
   const scanLine = scan && (
     <p className="scan-line">
       VirusTotal: {scanText(scan)}{" "}
@@ -3577,11 +3559,10 @@ function UnverifiedPrompt() {
     </p>
   );
   return (
-    // Each question its own: the next one in turn starts afresh, its first button focused.
-    <Dialog key={`${entry.id}@${release}:${name}`} label={unchecked || unapproved || scanned ? title : t`Install a release before Quiver offers it`} onClose={() => resolve(false)}>
-      <div className="detail-body unverified-prompt">
+    <Dialog label={unchecked || unapproved || scanned ? title : t`Install a release before Quiver offers it`} onClose={() => resolve(false)}>
+      <div className={`detail-body unverified-prompt${flaggedUnapproved ? " blocked-prompt" : ""}`}>
         <h2>
-          <ShieldAlert size={18} /> {title}
+          {flaggedUnapproved ? <ShieldX size={18} /> : <ShieldAlert size={18} />} {title}
         </h2>
         <p>
           {!file
@@ -3591,13 +3572,15 @@ function UnverifiedPrompt() {
               : scanned
                 ? t`Apps are set to update to the newest release right away, and ${release} is the newest. Quiver Launcher is asking in this case because of its virus scan.`
                 : `${early ? "" : `${t`Quiver doesn't offer a release of ${app} yet.`} `}${t`Quiver Launcher isn't offering this release as an update yet.`}`
-            : unapproved
-              ? scan?.verdict === "pending"
-                ? t`Quiver doesn't offer ${name} for ${app}, and its virus scan hasn't finished.`
-                : t`Quiver doesn't offer ${name} for ${app}: it may be for another system, or missed when the downloads were picked.`
-              : unchecked
-                ? t`Quiver checked ${release}'s other files, not ${name}. It downloads as the developer published it.`
-                : t`${name} changed after ${release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since.`}
+            : flaggedUnapproved
+              ? t`Quiver doesn't offer ${name} for ${app}, and VirusTotal flagged it. Install it only if you know why you need this exact file and accept the risk.`
+              : unapproved
+                ? scan?.verdict === "pending"
+                  ? t`Quiver doesn't offer ${name} for ${app}, and its virus scan hasn't finished.`
+                  : t`Quiver doesn't offer ${name} for ${app}: it may be for another system, or missed when the downloads were picked.`
+                : unchecked
+                  ? t`Quiver checked ${release}'s other files, not ${name}. It downloads as the developer published it.`
+                  : t`${name} changed after ${release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since.`}
         </p>
         {/* Asked because of its scan: the scan first, as what the sentence above leads to. */}
         {scanned && scanLine}
@@ -3615,11 +3598,17 @@ function UnverifiedPrompt() {
             {plural(hours, { one: "If you wait, its 48 hours are up in about # hour.", other: "If you wait, its 48 hours are up in about # hours." })}
           </p>
         )}
+        {flaggedUnapproved && (
+          <label className="blocked-consent">
+            <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />{" "}
+            <Trans>I understand VirusTotal flagged this file, and I accept the risk</Trans>
+          </label>
+        )}
         <div className="row">
           <button className="primary" autoFocus onClick={() => resolve(false)}>
             {waits ? t({ message: "Wait", comment: "Button: waits for the release to be verified instead of installing it now" }) : t`Cancel`}
           </button>
-          <button onClick={() => resolve(true)}>
+          <button className={flaggedUnapproved ? "danger" : undefined} disabled={flaggedUnapproved && !understood} onClick={() => resolve(true)}>
             <Trans>Install anyway</Trans>
           </button>
         </div>

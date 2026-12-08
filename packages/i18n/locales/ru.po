@@ -146,6 +146,11 @@ msgstr ""
 msgid "{0, plural, one {Found your app in {1}.} other {Found all # apps in {2}.}}"
 msgstr ""
 
+#. placeholder {0}: otherAssets.length
+#: ../../apps/launcher/src/detail.tsx
+msgid "{0, plural, one {Hide # file Quiver doesn't offer} other {Hide # files Quiver doesn't offer}}"
+msgstr ""
+
 #. placeholder {0}: library.apps.length
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{0, plural, one {If you already installed it somewhere else, show Quiver the folder.} other {If you already installed them somewhere else, show Quiver the folder.}}"
@@ -197,6 +202,11 @@ msgstr "{0, plural, one {Удалить # файл ({size}) приложений
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "{0, plural, one {Remove # file ({size}) of apps that aren't installed?} other {Remove # files ({size}) of apps that aren't installed?}}"
 msgstr "{0, plural, one {Удалить # файл ({size}) приложений, которые не установлены?} few {Удалить # файла ({size}) приложений, которые не установлены?} many {Удалить # файлов ({size}) приложений, которые не установлены?} other {Удалить # файла ({size}) приложений, которые не установлены?}}"
+
+#. placeholder {0}: otherAssets.length
+#: ../../apps/launcher/src/detail.tsx
+msgid "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
+msgstr ""
 
 #. placeholder {0}: others.length
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -722,6 +732,10 @@ msgid "{name} (this device)"
 msgstr "{name} (это устройство)"
 
 #: ../../apps/launcher/src/App.tsx
+msgid "{name} {version} doesn't offer {missingFormat} (what you currently have installed). You can switch to the offered download, or pick another file below."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "{name} {version} has more than one file for your computer."
 msgstr "У {name} {version} несколько файлов для вашего компьютера."
 
@@ -1152,6 +1166,11 @@ msgstr "Повреждён один из файлов Quiver."
 #: ../../apps/launcher/src/recovery.tsx
 msgid "A file Quiver keeps is missing."
 msgstr "Отсутствует один из файлов Quiver."
+
+#. Linux build format name in a sentence, as 'doesn't offer a Flatpak'
+#: ../../apps/launcher/src/App.tsx
+msgid "a Flatpak"
+msgstr ""
 
 #: ../../apps/launcher/src/own.tsx
 msgid "A folder you fill yourself"
@@ -1612,6 +1631,16 @@ msgstr "Приложение"
 #: ../../apps/launcher/src/store.tsx
 msgid "An app moved, but some of its old copy couldn't be deleted. You can delete {path} yourself."
 msgstr "Приложение перемещено, но часть его старой копии не удалось удалить. Вы можете удалить {path} самостоятельно."
+
+#. Linux build format name in a sentence, as 'doesn't offer an AppImage'
+#: ../../apps/launcher/src/App.tsx
+msgid "an AppImage"
+msgstr ""
+
+#. Linux build format name in a sentence, as 'doesn't offer an archive'
+#: ../../apps/launcher/src/App.tsx
+msgid "an archive"
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "An early or experimental build the developer marked as a pre-release. It may change how things work or leave out some systems."
@@ -2480,9 +2509,18 @@ msgstr "Выберите файл для загрузки"
 msgid "Choose a file"
 msgstr "Выберите файл"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Choose a file anyway…"
+msgstr ""
+
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Choose a file for {label}"
 msgstr "Выбрать файл: {label}"
+
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose a file from {0}"
+msgstr ""
 
 #: ../../apps/launcher/src/custom-art.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -2729,6 +2767,10 @@ msgstr ""
 #. Settings: description under the Top Bar heading, while it's open
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Choose which buttons the top bar shows and in what order, add dividers, show names beside the icons, pick the home button, and use the system's title bar."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Choose which file of {name} {version} to install."
 msgstr ""
 
 #. Settings: description under the Platforms heading, while it's open
@@ -3760,7 +3802,7 @@ msgstr ""
 msgid "FEATURES"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "File"
 msgstr "Файл"
 
@@ -3776,6 +3818,18 @@ msgstr ""
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Files of {version}"
 msgstr "Файлы {version}"
+
+#. Over a release's files that Quiver doesn't offer
+#: ../../apps/launcher/src/detail.tsx
+msgid "Files Quiver doesn't offer"
+msgstr ""
+
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#: ../../apps/launcher/src/detail.tsx
+msgid "Files…"
+msgstr ""
 
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Filter"
@@ -3817,6 +3871,16 @@ msgstr "Исправлено в обновлении ({0})"
 #: ../../apps/launcher/src/detail.tsx
 msgid "flagged"
 msgstr "есть срабатывания"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "Flagged by VirusTotal"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "Flagged by VirusTotal ({engines})"
+msgstr ""
 
 #. Top bar colour setting: its usual solid colour
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -4403,6 +4467,10 @@ msgstr "Я понимаю, что Quiver заблокировал эту вер�
 msgid "I understand this release was withdrawn, and I accept the risk"
 msgstr "Я понимаю, что эта версия отозвана, и принимаю риск"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "I understand VirusTotal flagged this file, and I accept the risk"
+msgstr ""
+
 #. Button: the player set up their copy of the game themselves, or will do it themselves
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "I've already set it up / I'll do it myself, don't ask again"
@@ -4585,6 +4653,10 @@ msgstr "Установить файл, который Quiver не проверя
 #: ../../apps/launcher/src/App.tsx
 msgid "Install a file Quiver doesn't offer?"
 msgstr "Установить файл, который Quiver не предлагает?"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Install a flagged file Quiver doesn't offer?"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/detail.tsx
@@ -4771,7 +4843,7 @@ msgid "Interface size"
 msgstr "Размер интерфейса"
 
 #. Which download?: the system a release file is the build for, to tell the maintainers
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Is for"
 msgstr "Для системы"
 
@@ -5490,6 +5562,11 @@ msgstr ""
 msgid "Matches"
 msgstr "Подходит"
 
+#. Badge on an unoffered file that matches the format the player currently has installed
+#: ../../apps/launcher/src/App.tsx
+msgid "Matches installed"
+msgstr ""
+
 #: ../../apps/launcher/src/game.tsx
 msgid "Matching games"
 msgstr "Подходящие игры"
@@ -6134,6 +6211,14 @@ msgstr "Ни один из файлов {name} {version} не помечен д�
 msgid "None of {name} {version}'s files are marked for your device. If you know which one runs on it, pick it."
 msgstr "Ни один из файлов {name} {version} не помечен для вашего устройства. Если знаете, какой из них на нём работает, выберите его."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "None of {name} {version}'s offered files are marked for your computer. Pick a file below to install."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "None of {name} {version}'s offered files are marked for your device. Pick a file below to install."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "None of the files Quiver found look like {game}."
 msgstr "Ни один из найденных файлов не похож на {game}."
@@ -6168,7 +6253,9 @@ msgid "Not a valid pattern: {invalid}"
 msgstr "Неверный шаблон: {invalid}"
 
 #. A release file a maintainer didn't tick for the app, in Which download?'s Show all files
+#. A release file a maintainer didn't tick for the app, in Which download?'s Show all files
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Not approved"
 msgstr "Не одобрен"
 
@@ -7090,6 +7177,10 @@ msgstr "Quiver пока не знает, куда это приложение с
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver doesn't offer {name} for {app}, and its virus scan hasn't finished."
 msgstr "Quiver не предлагает {name} для {app}, и его антивирусная проверка ещё не закончена."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver doesn't offer {name} for {app}, and VirusTotal flagged it. Install it only if you know why you need this exact file and accept the risk."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver doesn't offer {name} for {app}: it may be for another system, or missed when the downloads were picked."
@@ -8118,8 +8209,8 @@ msgstr "Выбранные"
 
 #. Button: send a correction to the maintainers
 #. Sends the maintainers which system a release file is for
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/correction.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Send"
 msgstr "Отправить"
 
@@ -8157,7 +8248,7 @@ msgstr "Отправлено в облачные сохранения."
 msgid "Sent with your account name, this launcher's version and your system, so maintainers can check it."
 msgstr "Отправляется с именем вашей учётной записи, версией этого лаунчера и вашей системой, чтобы сопровождающие могли проверить."
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Sent. A maintainer will take a look."
 msgstr "Отправлено. Сопровождающий посмотрит."
 
@@ -8571,7 +8662,7 @@ msgstr "Войдите, чтобы начать обсуждение или ос
 msgid "Sign in to sync your library"
 msgstr "Войдите, чтобы синхронизировать библиотеку"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Sign in to tell the maintainers which file is for which system."
 msgstr "Войдите, чтобы сообщить сопровождающим, какой файл для какой системы."
 
@@ -8921,7 +9012,7 @@ msgstr "Лимит хранилища"
 msgid "Style"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Submit a correction for a release file's platform"
 msgstr "Отправить исправление платформы файла релиза"
 
@@ -8941,6 +9032,11 @@ msgstr "Поддерживаемые платформы"
 #: ../../apps/launcher/src/controls.tsx
 msgid "Swap {south} and {east}: Confirm on {east}, Back on {south}"
 msgstr "Поменять {south} и {east}: подтверждение на {east}, назад на {south}"
+
+#. Button on the currently installed release that switches to a different download file of the same version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Switch"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to {name}"
@@ -9073,7 +9169,7 @@ msgstr "Укажите Quiver, где вы храните игры для {conso
 msgid "Tell Quiver where you keep your game copies, and it finds this one and the next ones for you."
 msgstr "Укажите Quiver, где вы храните копии игр, и он найдёт эту и следующие за вас."
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Tell the maintainers which file is for which system"
 msgstr "Сообщить сопровождающим, какой файл для какой системы"
 
@@ -9502,6 +9598,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "These are the saves on this computer now."
+msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "These files aren't offered by Quiver and may not run on your computer. Installing one asks you to confirm first."
 msgstr ""
 
 #: ../../apps/launcher/src/launch-options.tsx
@@ -10348,13 +10448,25 @@ msgid "View repository"
 msgstr "Открыть репозиторий"
 
 #. A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files
+#. A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Virus scan not finished"
 msgstr "Антивирусная проверка не закончена"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "VirusTotal hasn't cleared this release, so installing it asks you to confirm first."
 msgstr "VirusTotal ещё не одобрил эту версию, поэтому перед установкой нужно подтвердить."
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "VirusTotal warning"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "VirusTotal warning ({engines})"
+msgstr ""
 
 #. Background music's volume
 #: ../../apps/launcher/src/settings-page.tsx

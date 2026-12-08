@@ -14,7 +14,7 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type Installed, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormat, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
@@ -223,6 +223,12 @@ export type Choice = {
   /** Of `all`, the files a maintainer didn't tick, by id: picking one asks first. */
   unapproved: string[];
   unmatched?: boolean;
+  /** Why the prompt opened: explicit file choice (`pick`), or an update whose offered files drop the installed format (`format_mismatch`). */
+  reason?: "pick" | "format_mismatch";
+  /** The installed Linux format missing from the update's offered files, when `reason === "format_mismatch"`. */
+  installedFormat?: LinuxFormat;
+  /** Start with Show all files expanded. */
+  expandAll?: boolean;
   resolve: (asset: Asset | null) => void;
 };
 /** Deleting an app's files, waiting on the player's yes: `remove` takes it out of the library too, and `then` runs after. */
@@ -265,7 +271,7 @@ export type Asking = {
 /** How an install goes, as `get` takes it; `app`, a custom app's repository not in the library yet; `auto`, Auto Update's. */
 /** `to`: the folder a new install goes in, in a folder of its own; the default apps folder when absent. */
 /** `early`: the newest release still in its 48-hour wait, which the player asked for: it asks first. */
-type InstallOptions = { app?: CustomApp; pin?: boolean; unverified?: boolean; blocked?: string; auto?: boolean; asset?: string; platform?: Os; to?: string; early?: boolean; setups?: SetupBatch };
+type InstallOptions = { app?: CustomApp; pin?: boolean; unverified?: boolean; blocked?: string; auto?: boolean; asset?: string; platform?: Os; to?: string; early?: boolean; pickFile?: boolean; setups?: SetupBatch };
 
 /**
  * How a notice shows: `stays`, as a dialog to close, for one that must be read; `action`, a button on the toast that
@@ -541,7 +547,7 @@ type Launcher = {
 };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
-export type GetOptions = { pin?: boolean; unverified?: boolean; blocked?: string; asset?: string; platform?: Os; to?: string; early?: boolean; setups?: SetupBatch };
+export type GetOptions = { pin?: boolean; unverified?: boolean; blocked?: string; asset?: string; platform?: Os; to?: string; early?: boolean; pickFile?: boolean; setups?: SetupBatch };
 
 /** An app whose folder the player is choosing, with what it was going to install. */
 export type Placing = { entry: Entry; release?: Release; options?: GetOptions; also?: Entry[] };
@@ -2949,7 +2955,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // An update that comes to the version installed, or an older one, has nothing to do: never the same files put
       // back, nor an older release, by a button or an automatic update that said a newer one. Putting them back is for
       // Reinstall, of a file that differs; going back, for the player's own choice of version.
-      if (was && !chosen && !options.platform && !was.differs && !newerThan(release, was)) {
+      if (was && !chosen && !options.platform && !options.pickFile && !was.differs && !newerThan(release, was)) {
         setJobs(({ [entry.id]: _, ...rest }) => rest);
         if (!auto) {
           const name = entry.projectName;
@@ -2960,8 +2966,23 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       version = release.version;
       const settings = release.installationOverride ?? entry.launcher;
-      // The file the player picked on the app's Releases tab: that one, unless it isn't the kind installed.
-      const clicked = options.asset ? release.assets.find((a) => a.filename === options.asset) : undefined;
+      // Lazily read the release's unoffered files once, only when needed.
+      let loadedOther: Asset[] | undefined;
+      const otherFiles = async () => {
+        if (loadedOther !== undefined) return loadedOther;
+        loadedOther = stray || custom ? [] : (release!.otherAssets ?? (await otherFilesOf(entry.slug, release!.version)));
+        return loadedOther;
+      };
+      // The file the player picked on the app's Releases tab (offered or unoffered): that one, unless it isn't the kind installed.
+      let clicked = options.asset ? release.assets.find((a) => a.filename === options.asset) : undefined;
+      let clickedUnapproved = false;
+      if (options.asset && !clicked && !custom) {
+        const found = (await otherFiles()).find((a) => a.filename === options.asset);
+        if (found) {
+          clicked = found;
+          clickedUnapproved = true;
+        }
+      }
       let candidates = stray
         ? []
         : clicked
@@ -2970,8 +2991,15 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // A file the player picked that a later release names differently: they pick again, even from one.
       const missed = !stray && !candidates.length && !clicked && Boolean(custom && settings.releaseAssetFilter);
       if (missed) candidates = formatChoices(wanted(release.assets), config.os, config.arch, undefined, kind, platform, was ? "automatic" : preference);
-      // An update keeps to the kind of file installed, an archive, an AppImage or a Flatpak bundle, without asking.
-      if (was && !clicked && config.os === "linux") candidates = keepFormat(candidates, installedFormat(was, pickedBefore(candidates, lastPick)));
+      // An update keeps to the kind of file installed (archive, AppImage, Flatpak). When the new release's offered
+      // files lack that kind, never switch silently: Auto Update waits, and a manual update asks the player to pick.
+      let formatMismatch: LinuxFormat | undefined;
+      if (was && !clicked && !options.pickFile && config.os === "linux") {
+        const wantedFormat = installedFormat(was, pickedBefore(candidates, lastPick));
+        const kept = keepFormatStrict(candidates, wantedFormat);
+        candidates = kept.matched;
+        if (kept.switched && !was.wine && candidates[0]?.os !== "windows") formatMismatch = wantedFormat;
+      }
       let [asset, ...others] = candidates;
       // An automatic update never stops to ask: it waits until the launcher starts again, or the player updates it.
       const waitForPlayer = (until = Infinity) => {
@@ -3002,22 +3030,44 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!asset && !stray) [asset, ...others] = approved;
       if (!asset && auto) return waitForPlayer();
       // The file the player picked last time, when it's still one of these: taken again without asking.
-      const again = asset && pickedBefore([asset, ...others], lastPick);
+      const again = !options.pickFile && !formatMismatch && asset ? pickedBefore([asset, ...others], lastPick) : undefined;
       let pick = lastPick;
       // The release's files a maintainer didn't tick, which Show all files offers too, once the player is asked.
-      let unapproved: Asset[] = [];
+      let unapproved: Asset[] = clickedUnapproved && clicked ? [clicked] : [];
+      // If the player previously picked a specific file that isn't among the offered candidates, check whether a
+      // matching build exists among the release's unoffered files so updates don't silently switch away from it.
+      let missedPickInOther = false;
+      if (was && !clicked && !options.pickFile && !formatMismatch && lastPick && !again && asset && !others.length && !stray && !custom) {
+        const otherOfKind = ofKind(wanted(await otherFiles()));
+        if (pickedBefore(otherOfKind, lastPick)) {
+          missedPickInOther = true;
+          unapproved = otherOfKind;
+        }
+      }
       // Picked by name: later releases keep to it, as to a file picked from several.
       if (clicked) {
-        const files = installable(release.assets, config.os).map((a) => a.filename);
+        const files = [...new Set([...installable(release.assets, config.os), ...(clickedUnapproved ? [clicked] : [])].map((a) => a.filename))];
         pick = files.length > 1 ? assetFilterFor(clicked.filename, files) : undefined;
       } else if (again) asset = again;
-      else if (!asset || others.length || missed || unmatched) {
+      else if (options.pickFile || formatMismatch || missedPickInOther || !asset || others.length || missed || unmatched) {
         if (auto) return waitForPlayer();
-        unapproved = stray || custom ? [] : ofKind(wanted(release.otherAssets ?? (await otherFilesOf(entry.slug, release.version))));
+        if (!unapproved.length) unapproved = ofKind(wanted(await otherFiles()));
         if (!asset && !unapproved.length) throw new Problem(noDownload);
         const choices = asset ? [asset, ...others] : [];
         const all = [...approved, ...unapproved];
-        const picked = await chooseFile({ entry, version: release.version, assets: choices, all, unapproved: unapproved.map((a) => a.id), unmatched });
+        const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
+        const expandAll = choices.length === 0 || Boolean(options.pickFile || formatMismatch || missedPickInOther);
+        const picked = await chooseFile({
+          entry,
+          version: release.version,
+          assets: choices,
+          all,
+          unapproved: unapproved.map((a) => a.id),
+          unmatched,
+          ...(reason ? { reason } : {}),
+          ...(formatMismatch ? { installedFormat: formatMismatch } : {}),
+          ...(expandAll ? { expandAll } : {}),
+        });
         if (!picked) return stop("file_choice");
         asset = picked;
         // Told apart from every file it could have been, as Show all files may have offered any of them.
