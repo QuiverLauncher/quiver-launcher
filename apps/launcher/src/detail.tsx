@@ -449,6 +449,7 @@ function ReleaseCard({
   checking,
   said,
   onInstall,
+  onPickFile,
   runsHere,
   canInstallFile,
 }: {
@@ -467,6 +468,8 @@ function ReleaseCard({
   said?: Said;
   /** Installs this release, asking first as Change version does: `asset`, the file the player chose. Unset when it can't install now. */
   onInstall?: (asset?: string) => void;
+  /** Opens Which download? for this release (after its warning/consent prompt when blocked). */
+  onPickFile?: () => void;
   /** Whether this computer can install a file: those it can install it in place of opening it on its host. */
   runsHere: (asset: Asset) => boolean;
   /** Whether this computer can install an unoffered file picked by hand (whatever system the site says it's for). */
@@ -603,13 +606,20 @@ function ReleaseCard({
             )
           )}
           {/* Getting it, in a box of its own over the notes: Install, the file it installs beside it, and the release's other files. */}
-          {(mainInstall || listed.length > 0 || otherAssets.length > 0) && (
+          {(mainInstall || (state === "blocked" && install && onPickFile) || listed.length > 0 || otherAssets.length > 0) && (
             <section className="release-get" aria-label={t`Get ${version}`}>
-              {mainInstall && (
+              {(mainInstall || (state === "blocked" && install && onPickFile)) && (
                 <div className="release-get-main">
-                  <button type="button" className={`release-install ${state}`} onClick={() => mainInstall(one?.filename)}>
-                    <Download size={18} aria-hidden="true" /> {installLabel(version)}
-                  </button>
+                  {mainInstall && (
+                    <button type="button" className={`release-install ${state}`} onClick={() => mainInstall(one?.filename)}>
+                      <Download size={18} aria-hidden="true" /> {installLabel(version)}
+                    </button>
+                  )}
+                  {state === "blocked" && install && onPickFile && (
+                    <button type="button" className="release-choose-file" onClick={onPickFile}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
+                    </button>
+                  )}
                   {one && (
                     <span className="release-get-file">
                       <FileFacts file={one} release={release} />
@@ -924,7 +934,7 @@ export function ReleasesTab({
   const { client, installs, jobs, catalog, config, settings, library } = useLauncher();
   const install = installs[entry.id];
   // A release the player chose to install, with the file they chose, in Change version's dialog for its questions.
-  const [chosen, setChosen] = useState<{ version: string; asset?: string } | null>(null);
+  const [chosen, setChosen] = useState<{ version: string; asset?: string; pickFile?: boolean } | null>(null);
   const job = jobs[entry.id];
   // The player's own files are never downloaded over, and one download at a time.
   const canInstall = !isLocal(entry.id) && !install?.local && !(job && !("error" in job));
@@ -1010,7 +1020,8 @@ export function ReleasesTab({
             const offered = Boolean(early && release.state === "unverified" && bare(early) === bare(release.version));
             const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
             const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
-            return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} runsHere={fits} canInstallFile={canInstallFile} {...facts} />;
+            const onPickFile = canInstall ? () => setChosen({ version: release.version, pickFile: true }) : undefined;
+            return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} onPickFile={onPickFile} runsHere={fits} canInstallFile={canInstallFile} {...facts} />;
           })}
         </>
       )}
@@ -1534,8 +1545,8 @@ export function Versions({
   source: Source | null | undefined;
   /** Set, the list opens at once in a dialog of its own, which this closes. */
   onClose?: () => void;
-  /** A release the player chose already, on the Releases tab: it installs as if picked from the list, which shows only when it isn't there. `asset` is the file they chose. */
-  start?: { version: string; asset?: string };
+  /** A release the player chose already, on the Releases tab: it installs as if picked from the list, which shows only when it isn't there. `asset` is the file they chose; `pickFile` opens Which download?. */
+  start?: { version: string; asset?: string; pickFile?: boolean };
   /** Set, it's Get's own choices, from beside Get: what Get would install first, and the build to install where there's a choice. */
   getting?: boolean;
   /** Its dialog over a floating panel that stays open under it (Dialog's `over`). */
@@ -1571,7 +1582,7 @@ export function Versions({
     const chosen = versions.find((v) => bare(v.release.version) === bare(start.version));
     if (!chosen) return;
     setStarted(chosen);
-    pick(chosen);
+    pick(chosen, false, Boolean(start.pickFile));
   }, [versions]); // eslint-disable-line react-hooks/exhaustive-deps
   if (source === undefined || jobs[entry.id]) return null;
   async function load() {
@@ -1672,7 +1683,7 @@ export function Versions({
                 installVersion(insisting.version, false, insisting.pickFile);
               }}
             >
-              <Trans>Install {version} anyway</Trans>
+              {insisting.pickFile ? <Trans>Choose file from {version}</Trans> : <Trans>Install {version} anyway</Trans>}
             </button>
           </div>
         </div>
@@ -1849,7 +1860,7 @@ export function Versions({
           // Files for other systems only: still the player's to install, as the site can mark a file wrongly, but it says so.
           const elsewhere = otherSystems(release.assets, config.os, config.arch);
           const systems = platformList(elsewhere);
-          const canPickFiles = hasAnyFiles && state !== "blocked";
+          const canPickFiles = hasAnyFiles;
           const isInstalled = Boolean(install && bare(install.version) === bare(release.version));
           const installedName = isInstalled ? installedAssetName(install, release) : undefined;
           const releaseFilter = (release.installationOverride ?? entry.launcher).releaseAssetFilter;
@@ -1886,19 +1897,19 @@ export function Versions({
               {isInstalled ? (
                 <span className="version-actions">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Switch to a different file from ${release.version}`} onClick={() => pick(version, false, true)}>
+                    <button type="button" className={state === "blocked" && !custom ? "quiet blocked version-files" : "quiet version-files"} title={t`Switch to a different file from ${release.version}`} onClick={() => pick(version, false, true)}>
                       <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
                   <span className="installed version-primary">
                     <Trans context="release" comment="This version is the one on this computer">Installed</Trans>
                   </span>
-                  {state !== "blocked" && <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />}
+                  {state !== "blocked" ? <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} /> : <span className="pin-spacer" aria-hidden="true" />}
                 </span>
               ) : unavailable ? null : lacks(release) ? (
                 <span className="version-actions muted">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
+                    <button type="button" className={state === "blocked" && !custom ? "quiet blocked version-files" : "quiet version-files"} title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
                       <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
@@ -1907,14 +1918,14 @@ export function Versions({
               ) : (
                 <span className="version-actions">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
+                    <button type="button" className={state === "blocked" && !custom ? "quiet blocked version-files" : "quiet version-files"} title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
                       <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
                   <button className={state === "verified" || custom ? "version-primary" : `version-primary quiet ${state}`} title={installTitle} onClick={() => pick(version)}>
                     <Trans comment="Button that installs this version">Install</Trans>
                   </button>
-                  {(state !== "blocked" || custom) && <PinButton pressed={false} onClick={() => pick(version, true)} />}
+                  {state !== "blocked" || custom ? <PinButton pressed={false} onClick={() => pick(version, true)} /> : <span className="pin-spacer" aria-hidden="true" />}
                 </span>
               )}
               {why && <span className="version-why">{why}</span>}
@@ -1936,7 +1947,7 @@ export const OverMenu = createContext(false);
  * The app's versions in a dialog of their own, from a library card's Install button or its menu's Change version;
  * from the Releases tab, the one release the player chose (`start`). Inside OverMenu, over the panel it came from.
  */
-export function VersionsDialog({ entry, onClose, start, getting }: { entry: Entry; onClose: () => void; start?: { version: string; asset?: string }; getting?: boolean }) {
+export function VersionsDialog({ entry, onClose, start, getting }: { entry: Entry; onClose: () => void; start?: { version: string; asset?: string; pickFile?: boolean }; getting?: boolean }) {
   const { source } = useAppDetail(entry);
   const over = useContext(OverMenu);
   // Over the page, not in the card, which a lifted (transformed) card would hold it inside.

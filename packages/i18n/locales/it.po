@@ -2658,6 +2658,11 @@ msgstr "Scegli «Crea un token su GitLab» e accedi a GitLab."
 msgid "Choose executable…"
 msgstr "Scegli eseguibile…"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file from {version}"
+msgstr ""
+
+#. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release
 #. Button on a version row that opens the file picker for that release

@@ -3390,8 +3390,8 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
     const isUnapproved = unapproved.has(a.id);
     const verdict = a.scan?.verdict;
     const engines = a.scan?.engines;
-    const statusText = isUnapproved
-      ? verdict === "flagged"
+    const statusText =
+      verdict === "flagged"
         ? engines
           ? t`Flagged by VirusTotal (${engines})`
           : t`Flagged by VirusTotal`
@@ -3401,8 +3401,9 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
             : t`VirusTotal warning`
           : verdict === "pending"
             ? t({ message: "Virus scan not finished", comment: "A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files" })
-            : t({ message: "Not approved", comment: "A release file a maintainer didn't tick for the app, in Which download?'s Show all files" })
-      : "";
+            : isUnapproved
+              ? t({ message: "Not approved", comment: "A release file a maintainer didn't tick for the app, in Which download?'s Show all files" })
+              : "";
     return (
       <span>
         <strong>
@@ -3459,7 +3460,11 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
           {choice.assets.length > 0 && (
             <div className="choices">
               {choice.assets.map((a) => (
-                <button key={a.id} className={isInstalledFile(a) ? "current" : undefined} onClick={() => choice.resolve(a)}>
+                <button
+                  key={a.id}
+                  className={[isInstalledFile(a) ? "current" : "", a.scan?.verdict === "flagged" ? "flagged" : ""].filter(Boolean).join(" ") || undefined}
+                  onClick={() => choice.resolve(a)}
+                >
                   {showLabelsOnOffered ? labelled(a) : a.filename}
                 </button>
               ))}
