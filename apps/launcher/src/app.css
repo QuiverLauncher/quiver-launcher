@@ -4038,8 +4038,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 :where(:root:not([data-navigating])) .library-tile:hover .tile-count, .library-tile[data-focus] .tile-count { visibility: hidden; }
 .tile-split > .tile-port-arrow { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
 
-/* The buttons on every card (the library's and Discover's) ease to their hover colours, rather than changing at once. */
-:is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button):not(.card-open) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s !important; }
+/* The buttons on every card (the library's and Discover's) ease to their hover colours with a mouse, not while moving by controller or keys. */
+:where(:root:not([data-navigating])) :is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button):not(.card-open) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s !important; }
 @media (prefers-reduced-motion: reduce) { :is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button) { transition: none !important; } }
 /* An app page's main buttons the same: easing to their hover colours; Open folder's and Uninstall's names opening out on the same curve. */
 .app-page .app-actions :is(button, .menu-button) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s; }

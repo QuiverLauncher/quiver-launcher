@@ -8,22 +8,17 @@
  * WebDriver session and the Rust side, which on a CI runner could take longer than spatial.ts's 300 ms before a held
  * direction repeats. The page's clock is Playwright's, so a test can move it on.
  */
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { webkit } from "playwright";
 import { startMockApi } from "../mock-api.js";
+import { serveLauncher } from "../serve.js";
 import { standInForRust } from "../stand-in.js";
 
-const launcher = resolve(import.meta.dirname, "../../apps/launcher");
 // One server for the launcher's files and one browser, for every app a test file opens.
 let shared;
 async function start() {
-  const { createServer } = await import(pathToFileURL(createRequire(`${launcher}/`).resolve("vite")).href);
-  const vite = await createServer({ root: launcher, configFile: `${launcher}/vite.config.ts`, logLevel: "error", server: { port: 0, strictPort: false } });
-  await vite.listen();
+  const server = await serveLauncher();
   const browser = await webkit.launch();
-  return { vite, browser, url: vite.resolvedUrls.local[0] };
+  return { server, browser, url: server.url };
 }
 
 /** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. */
@@ -69,10 +64,10 @@ export async function openApp({ state = {}, width = 1280, height = 800, config =
 /** Closes the server and browser, once a test file is done with its apps. */
 export async function stop() {
   if (!shared) return;
-  const { vite, browser } = shared;
+  const { server, browser } = shared;
   shared = undefined;
   await browser.close();
-  await vite.close();
+  await server.close();
 }
 
 async function waitUntil(check, timeout) {
