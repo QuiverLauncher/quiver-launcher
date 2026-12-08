@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Asset, HistoryRelease, Release, UnverifiedRelease } from "@quiverlauncher/api";
-import { changesUpTo, installedFile, insteadOf, newestUnblocked, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, wayOffLabel, withdrawnAsBlocked } from "./versions";
+import { changesUpTo, installedAssetName, installedFile, insteadOf, newestUnblocked, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, wayOffLabel, withdrawnAsBlocked } from "./versions";
 
 const release = (version: string, releasedAt: number, id = `gh-${version}`): Release => ({
   id,
@@ -215,4 +215,17 @@ test("a version number gets a v, a tag that isn't one stays as it is", () => {
   expect(versionLabel("1.2.0")).toBe("v1.2.0");
   expect(versionLabel("v1.2.0")).toBe("v1.2.0");
   expect(versionLabel("test-2026-11-26-windows-2")).toBe("test-2026-11-26-windows-2");
+});
+
+test("installedAssetName prefers saved filename and falls back to checksum across offered and otherAssets", () => {
+  const rel = {
+    version: "v1.0.0",
+    assets: [file("Port-windows.zip", { checksum: sha("a") })],
+    otherAssets: [file("Port-linux.tar.gz", { unverifiedChecksum: sha("b") })],
+  };
+  expect(installedAssetName({ version: "1.0.0", filename: "Custom.zip" }, rel)).toBe("Custom.zip");
+  expect(installedAssetName({ version: "1.0.0", checksum: sha("a") }, rel)).toBe("Port-windows.zip");
+  expect(installedAssetName({ version: "1.0.0", checksum: sha("B") }, rel)).toBe("Port-linux.tar.gz");
+  expect(installedAssetName({ version: "0.9.0", filename: "Port-windows.zip" }, rel)).toBeUndefined();
+  expect(installedAssetName({ version: "1.0.0" }, rel)).toBeUndefined();
 });

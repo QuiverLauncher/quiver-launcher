@@ -2516,11 +2516,6 @@ msgstr "Choose a file anyway…"
 msgid "Choose a file for {label}"
 msgstr "Choose a file for {label}"
 
-#. placeholder {0}: release.version
-#: ../../apps/launcher/src/detail.tsx
-msgid "Choose a file from {0}"
-msgstr "Choose a file from {0}"
-
 #: ../../apps/launcher/src/custom-art.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Choose a file…"
@@ -2584,6 +2579,11 @@ msgstr "Choose a program (.exe) that starts the app."
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Choose a release"
 msgstr "Choose a release"
+
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose a specific file from {0} to install"
+msgstr "Choose a specific file from {0} to install"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Choose a system for {name}"
@@ -2656,6 +2656,13 @@ msgstr "Choose Create a token on GitLab, and sign in to GitLab."
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Choose executable…"
 msgstr "Choose executable…"
+
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file…"
+msgstr "Choose file…"
 
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
@@ -3230,6 +3237,11 @@ msgstr "Create your Quiver account"
 #: ../../apps/launcher/src/app-files.tsx
 msgid "Creates an empty file with each name. Separate several names with commas. Some apps look for these files to change how they run."
 msgstr "Creates an empty file with each name. Separate several names with commas. Some apps look for these files to change how they run."
+
+#. Badge on the release file the player currently has installed, in Which download?
+#: ../../apps/launcher/src/App.tsx
+msgid "Currently installed"
+msgstr "Currently installed"
 
 #. Menu from a right-click on the library's banners: opens View options at Banners
 #: ../../apps/launcher/src/library.tsx
@@ -3822,13 +3834,6 @@ msgstr "Files of {version}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Files Quiver doesn't offer"
 msgstr "Files Quiver doesn't offer"
-
-#. Button on a version row that opens the file picker for that release
-#. Button on a version row that opens the file picker for that release
-#. Button on a version row that opens the file picker for that release
-#: ../../apps/launcher/src/detail.tsx
-msgid "Files…"
-msgstr "Files…"
 
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Filter"
@@ -4693,6 +4698,14 @@ msgstr "Install latest…"
 msgid "Install new apps in {0} from now on?"
 msgstr "Install new apps in {0} from now on?"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download ({recFile})"
+msgstr "Install recommended download ({recFile})"
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download for this computer"
+msgstr "Install recommended download for this computer"
+
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Install the Windows version (Wine)"
 msgstr "Install the Windows version (Wine)"
@@ -4756,6 +4769,11 @@ msgstr "Installed {version} · {when}"
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "Installed before Quiver offered it"
 msgstr "Installed before Quiver offered it"
+
+#. Label before the filename of the currently installed download on a version row
+#: ../../apps/launcher/src/detail.tsx
+msgid "Installed file:"
+msgstr "Installed file:"
 
 #. Sort order for mods
 #: ../../apps/launcher/src/mods.tsx
@@ -6741,6 +6759,11 @@ msgstr "Pin {name} to the top"
 #: ../../apps/launcher/src/library.tsx
 msgid "Pin to the top"
 msgstr "Pin to the top"
+
+#. Short label shown on hover/focus over a version's pin button
+#: ../../apps/launcher/src/detail.tsx
+msgid "Pin version"
+msgstr "Pin version"
 
 #. A discussion kept at the top of the list
 #: ../../apps/launcher/src/discussions.tsx
@@ -9041,6 +9064,11 @@ msgstr "Switch"
 msgid "Switch to {name}"
 msgstr "Switch to {name}"
 
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Switch to a different file from {0}"
+msgstr "Switch to a different file from {0}"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to the catalog's"
 msgstr "Switch to the catalog's"
@@ -10040,7 +10068,9 @@ msgid "Unpacking your copy…"
 msgstr "Unpacking your copy…"
 
 #. Moderation action
+#. Short label shown on hover/focus over a pinned version's pin button
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Unpin"

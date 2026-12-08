@@ -14,9 +14,9 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type Installed, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
-import { cameAfter, fromSite, scanAsks, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
+import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
 import { appsDueToday, appsOnComputer, librarySummary } from "./usage-summary";
 import { AccountProvider, useAccount } from "./account";
@@ -154,6 +154,8 @@ export type Install = {
   differs?: true;
   /** The installed file's checksum (`sha256:<hex>`), when it had one. */
   checksum?: string;
+  /** The downloaded release asset's filename, shown in Versions and Which download? so the player knows which build is installed. */
+  filename?: string;
   /** The player's own files (a local app): never downloaded, updated or deleted. */
   local?: true;
   /** A program the player picked, started exactly where it is; for a Windows installer, the program it installed. */
@@ -227,6 +229,8 @@ export type Choice = {
   reason?: "pick" | "format_mismatch";
   /** The installed Linux format missing from the update's offered files, when `reason === "format_mismatch"`. */
   installedFormat?: LinuxFormat;
+  /** The currently installed file's name, when picking from the installed version's files. */
+  installedFile?: string;
   /** Start with Show all files expanded. */
   expandAll?: boolean;
   resolve: (asset: Asset | null) => void;
@@ -547,7 +551,7 @@ type Launcher = {
 };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
-export type GetOptions = { pin?: boolean; unverified?: boolean; blocked?: string; asset?: string; platform?: Os; to?: string; early?: boolean; pickFile?: boolean; setups?: SetupBatch };
+export type GetOptions = Omit<InstallOptions, "app" | "auto">;
 
 /** An app whose folder the player is choosing, with what it was going to install. */
 export type Placing = { entry: Entry; release?: Release; options?: GetOptions; also?: Entry[] };
@@ -1179,7 +1183,7 @@ export const updatesByItself = (install: Partial<Pick<Install, "installer" | "se
  * block or a difference from the verified file) was of the old ones, and a release skipped is behind it now.
  */
 export function installedAs(install: Install, release: { version: string; releasedAt?: number }): Install {
-  const { releaseId: _, checksum: __, differs: ___, blocked: ____, unverified: _____, declined: ______, skip: _______, ...kept } = install;
+  const { releaseId: _, checksum: __, filename: __f, differs: ___, blocked: ____, unverified: _____, declined: ______, skip: _______, ...kept } = install;
   return { ...kept, version: release.version, releasedAt: release.releasedAt };
 }
 
@@ -2998,7 +3002,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const wantedFormat = installedFormat(was, pickedBefore(candidates, lastPick));
         const kept = keepFormatStrict(candidates, wantedFormat);
         candidates = kept.matched;
-        if (kept.switched && !was.wine && candidates[0]?.os !== "windows") formatMismatch = wantedFormat;
+        const knowsFormat = Boolean(was.format || lastPick || [...was.executables, was.program ?? ""].some(isAppImage));
+        if (kept.switched && knowsFormat && !was.wine && candidates[0]?.os !== "windows") formatMismatch = wantedFormat;
       }
       let [asset, ...others] = candidates;
       // An automatic update never stops to ask: it waits until the launcher starts again, or the player updates it.
@@ -3057,6 +3062,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const all = [...approved, ...unapproved];
         const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
         const expandAll = choices.length === 0 || Boolean(options.pickFile || formatMismatch || missedPickInOther);
+        const currentFile = installedAssetName(was, { version: release.version, assets: release.assets, otherAssets: unapproved });
         const picked = await chooseFile({
           entry,
           version: release.version,
@@ -3066,6 +3072,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           unmatched,
           ...(reason ? { reason } : {}),
           ...(formatMismatch ? { installedFormat: formatMismatch } : {}),
+          ...(currentFile ? { installedFile: currentFile } : {}),
           ...(expandAll ? { expandAll } : {}),
         });
         if (!picked) return stop("file_choice");
@@ -3198,7 +3205,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
@@ -3634,7 +3641,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
-      await installEntry(entry, release, { pin: options?.pin, unverified: options?.unverified || Boolean(options?.blocked), blocked: options?.blocked, asset: options?.asset, platform: options?.platform, to: options?.to, early: options?.early, pickFile: options?.pickFile, setups: options?.setups });
+      await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
     },
     async checkPortFiles(id) {
       const saved = installs[id];

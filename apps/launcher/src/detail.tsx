@@ -19,9 +19,9 @@ import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-m
 import { i18n } from "@quiverlauncher/i18n";
 import { earlyHereFor, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
-import { bare, changesUpTo, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
+import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
-import { AUXILIARY, hasBuildFor, installable, otherSystems, releaseFor, runsHere } from "./assets";
+import { AUXILIARY, formatChoices, hasBuildFor, installable, installPreference, otherSystems, releaseFor, runsHere, wantedFiles } from "./assets";
 import { useAccount } from "./account";
 import { correctionClient } from "./corrections";
 import { track } from "./telemetry";
@@ -1498,13 +1498,17 @@ export function scanText(scan: ReleaseScan) {
   return t({ message: "couldn't scan every file.", comment: "Follows “VirusTotal:”" });
 }
 
-/** Keeps the app on a version: pressed while it's pinned there. Its words show for keyboards and controllers. */
+/** Keeps the app on a version: pressed while it's pinned there. Its label expands on hover or focus, like Open folder and Uninstall. */
 function PinButton({ pressed, onClick }: { pressed: boolean; onClick: () => void }) {
+  const hint = pressed ? t`Pinned: click to unpin` : t`Always stay on this version`;
+  const label = pressed
+    ? t({ message: "Unpin", comment: "Short label shown on hover/focus over a pinned version's pin button" })
+    : t({ message: "Pin version", comment: "Short label shown on hover/focus over a version's pin button" });
   return (
-    <button type="button" className="pin-button" aria-pressed={pressed} title={pressed ? t`Pinned: click to unpin` : t`Always stay on this version`} onClick={onClick}>
+    <button type="button" className="pin-button" aria-pressed={pressed} aria-label={hint} title={hint} onClick={onClick}>
       <Pin size={14} aria-hidden="true" />
-      <span className="pin-label">
-        <Trans>Always stay on this version</Trans>
+      <span className="pin-label" aria-hidden="true">
+        {label}
       </span>
     </button>
   );
@@ -1846,32 +1850,47 @@ export function Versions({
           const elsewhere = otherSystems(release.assets, config.os, config.arch);
           const systems = platformList(elsewhere);
           const canPickFiles = hasAnyFiles && state !== "blocked";
+          const isInstalled = Boolean(install && bare(install.version) === bare(release.version));
+          const installedName = isInstalled ? installedAssetName(install, release) : undefined;
+          const releaseFilter = (release.installationOverride ?? entry.launcher).releaseAssetFilter;
+          const mine = library.find((i) => i.id === entry.id)?.overrides?.releaseFiles;
+          const kind = install?.installer === "msi" ? "msi" : install ? "files" : undefined;
+          const recommended = !isInstalled
+            ? formatChoices(wantedFiles(release.assets, mine), config.os, config.arch, releaseFilter, kind, platform, install ? "automatic" : installPreference(settings, config.os))
+            : [];
+          const recFile = recommended.length === 1 ? recommended[0].filename : undefined;
+          const installTitle = recFile
+            ? t`Install recommended download (${recFile})`
+            : t`Install recommended download for this computer`;
           // One row each: the badge as its icon (its word for screen readers and on hover), the version with when under it, its buttons, and why.
           return (
             <li key={release.id + release.version} className={`version ${custom ? "verified" : state}`}>
               {!custom && <ReleaseBadge state={badge} title={reasons.join(" ") || undefined} />}
               <strong>{release.version}</strong>
-              {(release.releasedAt || release.prerelease || elsewhere.length > 0) && (
+              {(release.releasedAt || release.prerelease || elsewhere.length > 0 || installedName) && (
                 <span className="version-date muted">
                   {release.releasedAt ? <span>{fullDate(release.releasedAt)}</span> : null}
-                  {release.prerelease && (
-              <PrereleaseTag />
-            )}
+                  {release.prerelease && <PrereleaseTag />}
                   {elsewhere.length > 0 && (
                     <span className="other-system-tag">
                       <Trans comment="A release with files for these systems and none for this computer, as 'Linux only'">{systems} only</Trans>
                     </span>
                   )}
+                  {installedName && (
+                    <span className="version-installed-file" title={installedName}>
+                      <Trans comment="Label before the filename of the currently installed download on a version row">Installed file:</Trans> <code>{installedName}</code>
+                    </span>
+                  )}
                 </span>
               )}
-              {install && bare(install.version) === bare(release.version) ? (
+              {isInstalled ? (
                 <span className="version-actions">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
-                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    <button type="button" className="quiet version-files" title={t`Switch to a different file from ${release.version}`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
-                  <span className="installed">
+                  <span className="installed version-primary">
                     <Trans context="release" comment="This version is the one on this computer">Installed</Trans>
                   </span>
                   {state !== "blocked" && <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />}
@@ -1879,8 +1898,8 @@ export function Versions({
               ) : unavailable ? null : lacks(release) ? (
                 <span className="version-actions muted">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
-                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    <button type="button" className="quiet version-files" title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
                   {missing}
@@ -1888,11 +1907,11 @@ export function Versions({
               ) : (
                 <span className="version-actions">
                   {canPickFiles && (
-                    <button type="button" className="quiet version-files" title={t`Choose a file from ${release.version}`} onClick={() => pick(version, false, true)}>
-                      <Trans comment="Button on a version row that opens the file picker for that release">Files…</Trans>
+                    <button type="button" className="quiet version-files" title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
+                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
-                  <button className={state === "verified" || custom ? undefined : `quiet ${state}`} onClick={() => pick(version)}>
+                  <button className={state === "verified" || custom ? "version-primary" : `version-primary quiet ${state}`} title={installTitle} onClick={() => pick(version)}>
                     <Trans comment="Button that installs this version">Install</Trans>
                   </button>
                   {(state !== "blocked" || custom) && <PinButton pressed={false} onClick={() => pick(version, true)} />}
