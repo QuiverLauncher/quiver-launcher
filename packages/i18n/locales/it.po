@@ -4650,10 +4650,6 @@ msgstr "Installare {release} prima che Quiver la proponga?"
 msgid "Install {release} with a virus scan warning?"
 msgstr "Installare {release} nonostante un avviso della scansione antivirus?"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Install {verifiedVersion} instead"
-msgstr "Installa invece {verifiedVersion}"
-
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/versions.ts
 msgid "Install {version}"
@@ -7129,21 +7125,9 @@ msgstr "Quiver esegue il backup dei tuoi salvataggi dopo aver giocato, prima di 
 msgid "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 msgstr "Quiver esegue il backup dei tuoi salvataggi quando torni dal gioco, prima di un aggiornamento e prima della disinstallazione. Conserva i 10 più recenti su questo dispositivo."
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {installedVersion}: {blockedWhy}"
-msgstr "Quiver ha bloccato {installedVersion}: {blockedWhy}"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}"
-msgstr "Quiver ha bloccato {version}"
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver ha bloccato {version}, quindi non va installata."
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}: {why}"
-msgstr "Quiver ha bloccato {version}: {why}"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver blocked it: {blockedWhy}"
@@ -7152,10 +7136,6 @@ msgstr "Quiver l'ha bloccata: {blockedWhy}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
 msgstr "Quiver ha bloccato questa versione, quindi non ne collega i file. Per installarla devi prima accettare il rischio."
-
-#: ../../apps/launcher/src/library-tile.tsx
-msgid "Quiver blocked this version"
-msgstr "Quiver ha bloccato questa versione"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Quiver can't find {where}, where this console's apps go. If it's on a drive, connect it, or change the folder in Settings › Apps."

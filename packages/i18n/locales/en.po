@@ -4649,10 +4649,6 @@ msgstr "Install {release} before Quiver offers it?"
 msgid "Install {release} with a virus scan warning?"
 msgstr "Install {release} with a virus scan warning?"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Install {verifiedVersion} instead"
-msgstr "Install {verifiedVersion} instead"
-
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/versions.ts
 msgid "Install {version}"
@@ -7128,21 +7124,9 @@ msgstr "Quiver backs up your saves after you play, before an update and before u
 msgid "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 msgstr "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {installedVersion}: {blockedWhy}"
-msgstr "Quiver blocked {installedVersion}: {blockedWhy}"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}"
-msgstr "Quiver blocked {version}"
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver blocked {version}, so it's not meant to be installed."
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}: {why}"
-msgstr "Quiver blocked {version}: {why}"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver blocked it: {blockedWhy}"
@@ -7151,10 +7135,6 @@ msgstr "Quiver blocked it: {blockedWhy}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
 msgstr "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
-
-#: ../../apps/launcher/src/library-tile.tsx
-msgid "Quiver blocked this version"
-msgstr "Quiver blocked this version"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Quiver can't find {where}, where this console's apps go. If it's on a drive, connect it, or change the folder in Settings › Apps."

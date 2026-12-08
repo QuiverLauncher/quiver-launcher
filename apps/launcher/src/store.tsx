@@ -394,7 +394,7 @@ type Launcher = {
    * `asset`: the name of the release's file the player picked, in place of the one Quiver would choose.
    * `platform`: the system whose build to install, as Windows' through Wine on Linux; later updates keep to it.
    */
-  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<void>;
+  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<"cancelled" | void>;
   /** Starts an app: `executable`, else its one program the player picked, else asks which of them, else the launcher's own choice. */
   /**
    * Starts an installed app. Without the player's copy of its game that it needs, asks for it first, unless `withoutCopy`.
@@ -2844,7 +2844,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     else if (installs[entry.id]) chosenFolder.current.delete(entry.id);
     const to = options.to ?? chosenFolder.current.get(entry.id);
     try {
-      await installNow(entry, chosen, to ? { ...options, to } : options);
+      return await installNow(entry, chosen, to ? { ...options, to } : options);
     } finally {
       installing.current.delete(entry.id);
     }
@@ -2892,6 +2892,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const stop = (stage: "unverified_prompt" | "file_choice" | "setup_prompt") => {
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       track("app_install_cancelled", { ...ref, version: version ?? null, update: Boolean(from), stage });
+      return "cancelled" as const;
     };
     track("app_install_started", { ...ref, version: version ?? null, update: Boolean(from), verified: !unverified, blocked: Boolean(blocked) });
     try {
@@ -3643,7 +3644,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
-      await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
+      return await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
     },
     async checkPortFiles(id) {
       const saved = installs[id];

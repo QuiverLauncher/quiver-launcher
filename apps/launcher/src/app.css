@@ -405,7 +405,6 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .versions li .installed.version-primary { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; font-weight: 600; }
 /* The pin: an icon, its label opening out smoothly on hover or focus like Open folder and Uninstall. */
 .versions li .pin-button { display: inline-flex; align-items: center; justify-content: center; gap: 0; min-width: 28px; height: 28px; padding: 0 7px; overflow: hidden; color: var(--muted); }
-.versions li .pin-spacer { width: 28px; height: 28px; flex: none; }
 .versions li .pin-button > svg { flex: none; }
 .versions li .pin-button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .versions li .pin-button .pin-label {
@@ -430,7 +429,6 @@ p.job-error { color: var(--danger); font-size: 13px; }
     padding-top: 7px;
     border-top: 1px solid var(--line);
   }
-  .versions li .pin-spacer { display: none; }
   .versions li .version-why { grid-column: 1 / -1; grid-row: 4; }
 }
 /* Blocked releases stand out in red with why under them; unverified ones are plain, with a grey badge. Their Install is quieter than a verified one's. */
