@@ -661,10 +661,13 @@ export const native = {
   appsFolderRefusal: (to: string, apps: MovingApp[]) => invoke<string | null>("apps_folder_refusal", { to, apps }),
   /**
    * Moves the installed apps to `to`, which becomes the apps folder: those in it, and those kept elsewhere (with a
-   * `dir`), as Quiver Launcher 3's are. `inside`: the apps now there under their own folder's name; `left`: old copies
-   * that couldn't all be deleted.
+   * `dir`), as Quiver Launcher 3's are. `moved`: how many apps actually moved; `inside`: the apps now there under
+   * their own folder's name; `left`: old copies that couldn't all be deleted.
    */
-  moveAppsFolder: (to: string, apps: MovingApp[]) => invoke<{ appsDir: string; inside: string[]; left: string[]; failed: { folder: string; why: string }[] }>("move_apps_folder", { to, apps }),
+  moveAppsFolder: (to: string, apps: MovingApp[]) => invoke<{ appsDir: string; moved?: number; inside: string[]; left: string[]; failed: { folder: string; why: string }[] }>("move_apps_folder", { to, apps }),
+  /** Looks in `to` (or its `fromName` / `Apps` subfolder) for apps from a moved apps folder. */
+  findAppsInFolder: (to: string, fromName: string | undefined, apps: MovingApp[]) =>
+    invoke<{ folder: string; apps: { id: string; dir: string }[] }>("find_apps_in_folder", { to, fromName: fromName ?? null, apps }),
   /** Opens an apps folder (the default, or one an installed app is kept in) in the file manager. */
   openAppsFolder: (path: string) => invoke<void>("open_apps_folder", { path }),
   /** Whether each apps folder is there (a drive not plugged in isn't), and the bytes free on its drive. */

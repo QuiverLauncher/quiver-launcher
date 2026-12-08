@@ -70,16 +70,27 @@ pub struct Moving {
 }
 
 /// Where an app is once it has moved: `dir`, its folder in the new place.
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Moved {
     pub id: String,
     pub dir: String,
+}
+
+/// Apps from a moved apps folder found on disk at `folder`: `folder` itself (which may be a subfolder of what the
+/// player picked, such as `Apps` inside a moved `Quiver Launcher` folder), and each matched app with its path there.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Found {
+    pub folder: String,
+    pub apps: Vec<Moved>,
 }
 
 /// A finished move.
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Done {
+    /// How many apps actually moved into `to`.
+    pub moved: usize,
     /// The apps now in the apps folder under their own folder's name, which no longer need a `dir`.
     pub inside: Vec<String>,
     /// Old copies that moved safely but couldn't all be deleted (a file was in use): the player can delete them.
@@ -298,6 +309,66 @@ fn own_name(app: &App, dir: &Path) -> String {
     dir.file_name().and_then(|n| n.to_str()).filter(|n| crate::install::plain_name(n).is_ok()).map_or_else(|| app.folder.clone(), str::to_string)
 }
 
+/// Whether `dir` is an existing folder with at least one entry in it.
+fn has_entries(dir: &Path) -> bool {
+    dir.is_dir() && fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
+}
+
+/// The apps from `apps` whose folder already sits in `root` (in their console folder there if grouped, else directly
+/// in `root`), matched by the folder's own name on disk first, then by `app.folder`.
+fn match_in(root: &Path, apps: &[App]) -> Vec<Moved> {
+    let mut found = Vec::new();
+    for app in apps {
+        let mut names = Vec::with_capacity(2);
+        if let Some(dir) = app.dir.as_deref() {
+            let own = own_name(app, Path::new(dir));
+            if crate::install::plain_name(&own).is_ok() {
+                names.push(own);
+            }
+        }
+        if crate::install::plain_name(&app.folder).is_ok() && !names.iter().any(|n| n.eq_ignore_ascii_case(&app.folder)) {
+            names.push(app.folder.clone());
+        }
+        let grouped = place(app, root);
+        let bases: Vec<&Path> = if grouped != root { vec![grouped.as_path(), root] } else { vec![root] };
+        let matched = bases.into_iter().find_map(|base| names.iter().map(|name| base.join(name)).find(|cand| has_entries(cand)));
+        if let Some(dir) = matched {
+            found.push(Moved { id: app.id.clone(), dir: dir.to_string_lossy().into() });
+        }
+    }
+    found
+}
+
+/// Looks in `to` for apps from an apps folder the player moved by hand (or whose drive letter changed). If none are
+/// directly in `to`, also checks a subfolder named `from_name` (the old folder's own name) or `Apps`/`apps` inside
+/// `to`, in case the player picked the parent folder (such as `Quiver Launcher` instead of `Quiver Launcher\Apps`).
+pub fn find_in(to: &Path, from_name: Option<&str>, apps: &[App]) -> Found {
+    if !to.is_dir() {
+        return Found { folder: to.to_string_lossy().into(), apps: Vec::new() };
+    }
+    let direct = match_in(to, apps);
+    if !direct.is_empty() {
+        return Found { folder: to.to_string_lossy().into(), apps: direct };
+    }
+    let mut subs: Vec<&str> = Vec::with_capacity(3);
+    for candidate in [from_name, Some("Apps"), Some("apps")].into_iter().flatten() {
+        let seen = |s: &str| if cfg!(windows) { s.eq_ignore_ascii_case(candidate) } else { s == candidate };
+        if crate::install::plain_name(candidate).is_ok() && !subs.iter().any(|s| seen(s)) {
+            subs.push(candidate);
+        }
+    }
+    for sub in subs {
+        let dir = to.join(sub);
+        if dir.is_dir() {
+            let nested = match_in(&dir, apps);
+            if !nested.is_empty() {
+                return Found { folder: dir.to_string_lossy().into(), apps: nested };
+            }
+        }
+    }
+    Found { folder: to.to_string_lossy().into(), apps: Vec::new() }
+}
+
 /// Moves the installed apps into `to` and makes it the apps folder: those in
 /// the apps folder (`from`), and those kept somewhere else, such as Quiver
 /// Launcher 3's, which come in beside them. `moved` hears each app's new
@@ -342,6 +413,7 @@ pub fn move_apps(data: &Path, from: &Path, to: &Path, apps: &[App], progress: im
             .and_then(|_| move_recorded(data, &app.id, old, &new, &record, |copied, size| progress(Moving { done: i, total, folder: name.clone(), copied, size })));
         match result {
             Ok(()) => {
+                done.moved += 1;
                 moved(Moved { id: app.id.clone(), dir: new.to_string_lossy().into() });
                 // One in a console folder keeps its own path, and its group.
                 if *name == app.folder && app.group.is_none() {
@@ -1191,5 +1263,66 @@ mod tests {
         fs::create_dir_all(&elsewhere).unwrap();
         remove_empty(&elsewhere, &apps);
         assert!(!elsewhere.exists() && root.path().join("drive").is_dir());
+    }
+
+    #[test]
+    fn finds_apps_in_a_moved_folder_including_v3_names_console_folders_and_parent_picks() {
+        let root = tempfile::tempdir().unwrap();
+        let moved_parent = root.path().join("Quiver Launcher");
+        let moved = moved_parent.join("Apps");
+        // Plain v4 app, 3.x-named app, console-grouped app, flattened console app, and an empty folder that shouldn't match.
+        fs::create_dir_all(moved.join("sm64")).unwrap();
+        fs::write(moved.join("sm64/.quiver-version"), "1.0.0").unwrap();
+        fs::create_dir_all(moved.join("Zelda64Recomp")).unwrap();
+        fs::write(moved.join("Zelda64Recomp/zelda.exe"), "bin").unwrap();
+        fs::create_dir_all(moved.join("Ports/N64/Kart")).unwrap();
+        fs::write(moved.join("Ports/N64/Kart/kart.exe"), "bin").unwrap();
+        fs::create_dir_all(moved.join("Flat")).unwrap();
+        fs::write(moved.join("Flat/flat.exe"), "bin").unwrap();
+        fs::create_dir_all(moved.join("Empty")).unwrap();
+
+        let apps = [
+            app("plain", "sm64"),
+            kept("v3", "zelda", Path::new("F:/Games/Quiver Launcher/Apps/Zelda64Recomp")),
+            App { group: Some("Ports/N64".into()), ..kept("grouped", "kart", Path::new("F:/Games/Quiver Launcher/Apps/Ports/N64/Kart")) },
+            App { group: Some("Ports/PS1".into()), ..kept("flattened", "Flat", Path::new("F:/Games/Quiver Launcher/Apps/Ports/PS1/Flat")) },
+            app("empty", "Empty"),
+            app("gone", "Gone"),
+        ];
+
+        // Directly picking the moved Apps folder finds all 4 non-empty apps.
+        let direct = find_in(&moved, Some("Apps"), &apps);
+        assert_eq!(direct.folder, moved.to_string_lossy());
+        assert_eq!(
+            direct.apps,
+            vec![
+                Moved { id: "plain".into(), dir: moved.join("sm64").to_string_lossy().into() },
+                Moved { id: "v3".into(), dir: moved.join("Zelda64Recomp").to_string_lossy().into() },
+                Moved { id: "grouped".into(), dir: moved.join("Ports").join("N64").join("Kart").to_string_lossy().into() },
+                Moved { id: "flattened".into(), dir: moved.join("Flat").to_string_lossy().into() },
+            ]
+        );
+
+        // Picking the parent folder (`Quiver Launcher`) descends into `Apps` and finds them all too.
+        let via_parent = find_in(&moved_parent, Some("Apps"), &apps);
+        assert_eq!(via_parent, direct);
+
+        // An unrelated folder finds nothing.
+        let unrelated = root.path().join("Other");
+        fs::create_dir_all(&unrelated).unwrap();
+        let none = find_in(&unrelated, Some("Apps"), &apps);
+        assert_eq!(none.apps, vec![]);
+    }
+
+    #[test]
+    fn move_apps_reports_zero_moved_when_source_folders_are_missing() {
+        let data = tempfile::tempdir().unwrap();
+        let to = tempfile::tempdir().unwrap();
+        let from = data.path().join("missing-apps");
+        let apps = [app("a", "GameA"), kept("b", "GameB", &from.join("GameB"))];
+        let done = move_apps(data.path(), &from, to.path(), &apps, |_| {}, |_| {}).unwrap();
+        assert_eq!(done.moved, 0);
+        assert!(done.inside.is_empty());
+        assert!(done.failed.is_empty());
     }
 }

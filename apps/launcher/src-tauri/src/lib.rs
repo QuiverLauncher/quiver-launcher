@@ -3131,6 +3131,15 @@ async fn apps_folder_states(paths: Vec<PathBuf>) -> Vec<apps_folder::FolderState
     tauri::async_runtime::spawn_blocking(move || apps_folder::states(&paths)).await.unwrap_or_default()
 }
 
+/// Looks in `to` (or its `from_name` / `Apps` subfolder) for apps from a moved apps folder (`apps_folder::find_in`).
+#[tauri::command]
+async fn find_apps_in_folder(to: String, from_name: Option<String>, apps: Vec<apps_folder::App>) -> apps_folder::Found {
+    let target = PathBuf::from(&to);
+    tauri::async_runtime::spawn_blocking(move || apps_folder::find_in(&target, from_name.as_deref(), &apps))
+        .await
+        .unwrap_or_else(|_| apps_folder::Found { folder: to, apps: Vec::new() })
+}
+
 /// Removes a console folder the player's apps all moved out of, once nothing's left in it (`apps_folder::remove_empty`).
 #[tauri::command]
 fn remove_empty_console_folder(data: State<Data>, path: String) {
@@ -4018,6 +4027,7 @@ pub fn run() {
             picker::browse,
             apps_folder_refusal,
             apps_folder_states,
+            find_apps_in_folder,
             remove_empty_console_folder,
             remove_empty_system_folders,
             move_app,

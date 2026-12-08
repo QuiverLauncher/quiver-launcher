@@ -519,12 +519,18 @@ type Launcher = {
    */
   switchAppsFolder: (to: string) => Promise<void>;
   /**
+   * Points a moved apps folder (`from`) at where its apps are now (`to`), updating each matched app's recorded path
+   * (and copies/launch paths inside it) without moving any files. If `from` is the default folder, `to` becomes the
+   * default.
+   */
+  relocateAppsFolder: (from: string, to: string, found: { id: string; dir: string }[]) => Promise<void>;
+  /**
    * Moves installed apps to `to`, where apps install from then on: the default folder's (`inside`), and those in the
    * other apps folders named in `from`. Each app's new place is recorded as soon as it's there, so one that fails part
-   * way loses none. Resolves to the old copies left to delete, and the apps that couldn't move (each still where it
-   * was, and playable).
+   * way loses none. Resolves to how many apps actually moved, the old copies left to delete, and the apps that couldn't
+   * move (each still where it was, and playable).
    */
-  moveApps: (to: string, which: { inside: boolean; from: string[] }) => Promise<{ left: string[]; failed: { folder: string; why: string }[] }>;
+  moveApps: (to: string, which: { inside: boolean; from: string[] }) => Promise<{ moved: number; left: string[]; failed: { folder: string; why: string }[] }>;
   /**
    * Moves one installed app's folder into `to`, beside what's there, the same safe way the apps folder moves. Resolves
    * to its old copy if that couldn't all be deleted.
@@ -891,19 +897,63 @@ export function movedInside({ dir: _, inApps: __, ...install }: Install): Instal
   return install;
 }
 
+/** `path` moved from inside `from` to the matching place inside `to`, or left alone if it wasn't inside `from`. */
+const remapInside = (path: string, from: string, to: string) => {
+  const norm = (p: string) => p.replace(/[\\/]+/g, "/").replace(/\/$/, "");
+  const fold = (p: string) => (/^[A-Za-z]:/.test(p) ? norm(p).toLowerCase() : norm(p));
+  const old = `${fold(from)}/`;
+  return fold(path).startsWith(old) ? joinPath(to, norm(path).slice(old.length)) : path;
+};
+
 /**
  * An install whose folder went from `from` to `to`, with its copies put inside it (a ROM in the app's own folder)
  * known where they are now: Play passes that path to a game told of its copy by flag or variable.
  */
 export function withCopiesIn(install: Install, from: string, to: string): Install {
   if (!install.copies || samePath(from, to)) return install;
-  const norm = (p: string) => p.replace(/[\\/]+/g, "/").replace(/\/$/, "");
-  const fold = (p: string) => (/^[A-Za-z]:/.test(p) ? norm(p).toLowerCase() : norm(p));
-  const old = `${fold(from)}/`;
   const copies = Object.fromEntries(
-    Object.entries(install.copies).map(([id, c]) => [id, c.placed && fold(c.placed).startsWith(old) ? { ...c, placed: joinPath(to, norm(c.placed).slice(old.length)) } : c]),
+    Object.entries(install.copies).map(([id, c]) => [id, c.placed ? { ...c, placed: remapInside(c.placed, from, to) } : c]),
   );
   return { ...install, copies };
+}
+
+/** An install whose folder went from `from` to `to`, with any absolute launch paths inside `from` updated to `to`. */
+function withLaunchIn(install: Install, from: string, to: string): Install {
+  const launch = install.launch;
+  if (!launch || samePath(from, to)) return install;
+  const executable = launch.executable ? remapInside(launch.executable, from, to) : undefined;
+  const prefix = launch.prefix ? remapInside(launch.prefix, from, to) : undefined;
+  const programs = launch.programs?.map((p) => remapInside(p, from, to));
+  if (executable === launch.executable && prefix === launch.prefix && (!programs || programs.every((p, i) => p === launch.programs![i]))) return install;
+  return { ...install, launch: { ...launch, ...(executable ? { executable } : {}), ...(prefix ? { prefix } : {}), ...(programs ? { programs } : {}) } };
+}
+
+/**
+ * The installs once a moved apps folder has been located at `to` with the matched apps in `found`: each matched app
+ * points at its folder in `to` (with ROM copies and absolute launch paths inside it updated), becoming a native
+ * default-folder app when it sits directly in `newAppsDir` under its own folder name. If the default apps folder
+ * itself changed (`oldAppsDir` !== `newAppsDir`), any unmatched default-folder app keeps its old path so it stays
+ * visible as missing rather than silently looking in `newAppsDir`.
+ */
+export function relocatedAppsFolder(
+  installs: Record<string, Install>,
+  oldAppsDir: string,
+  newAppsDir: string,
+  to: string,
+  found: { id: string; dir: string }[],
+): Record<string, Install> {
+  const next: Record<string, Install> = !samePath(oldAppsDir, newAppsDir) ? keptWhereTheyAre(installs, oldAppsDir) : { ...installs };
+  for (const { id, dir } of found) {
+    const cur = next[id];
+    if (!cur) continue;
+    const oldDir = placeOf(cur, oldAppsDir);
+    const updated = withLaunchIn(withCopiesIn(cur, oldDir, dir), oldDir, dir);
+    const group = updated.group && samePath(parentOf(dir), joinPath(to, updated.group)) ? updated.group : undefined;
+    const { dir: _, inApps: __, group: ___, ...rest } = updated;
+    const own = !group && samePath(parentOf(dir), newAppsDir) && baseName(dir) === rest.folder;
+    next[id] = own ? rest : { ...rest, dir, inApps: true as const, ...(group ? { group } : {}) };
+  }
+  return next;
 }
 
 /** Where an install's folder is: its own path, or its folder in the default apps folder `appsDir`. */
@@ -3929,6 +3979,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setTelemetryAppsDir(switched.appsDir);
       track("apps_folder_changed", { kept: movableApps(installs).inside.length });
     },
+    async relocateAppsFolder(from, to, found) {
+      const oldAppsDir = config.appsDir;
+      const isDefault = samePath(from, oldAppsDir);
+      let newAppsDir = oldAppsDir;
+      if (isDefault && !samePath(to, oldAppsDir)) {
+        const switched = await native.moveAppsFolder(to, []);
+        newAppsDir = switched.appsDir;
+      }
+      const next = relocatedAppsFolder(now.current.installs, oldAppsDir, newAppsDir, to, found);
+      await native.writeState("installs", next);
+      setInstalls(next);
+      if (!samePath(newAppsDir, oldAppsDir)) {
+        setConfig((c) => ({ ...c, appsDir: newAppsDir }));
+        setTelemetryAppsDir(newAppsDir);
+      }
+      // Clear any previous "folder isn't there any more" errors for the apps we just relocated.
+      const ids = new Set(found.map((f) => f.id));
+      setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !ids.has(id) || !("error" in job))));
+      track("apps_folder_relocated", { found: found.length, default: isDefault });
+    },
     renaming,
     askRename,
     failed,
@@ -3986,9 +4056,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // Each app is recorded where it is the moment it gets there: a move that stops part way, or a launcher closed
       // mid-move, leaves every app findable. It's in an apps folder still (or one that couldn't move stays in the
       // old one), so it comes along with the next move.
-      const stop = await native.onAppMoved(({ id, dir }) =>
-        setInstalls((i) => (i[id] ? withTwins({ ...i, [id]: { ...withCopiesIn(i[id], placeOf(i[id], config.appsDir), dir), dir, inApps: true } }, id, twins.get(id) ?? [], config.appsDir) : i)),
-      );
+      const movedIds = new Set<string>();
+      const stop = await native.onAppMoved(({ id, dir }) => {
+        movedIds.add(id);
+        for (const t of twins.get(id) ?? []) movedIds.add(t);
+        setInstalls((i) => (i[id] ? withTwins({ ...i, [id]: { ...withCopiesIn(i[id], placeOf(i[id], config.appsDir), dir), dir, inApps: true } }, id, twins.get(id) ?? [], config.appsDir) : i));
+      });
       try {
         const moved = await native.moveAppsFolder(to, apps);
         setInstalls((i) => {
@@ -4000,8 +4073,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         setConfig((c) => ({ ...c, appsDir: moved.appsDir }));
         setTelemetryAppsDir(moved.appsDir);
-        track("apps_folder_moved", { apps: inside.length, elsewhere: kept.length, failed: moved.failed.length });
-        return { left: moved.left, failed: moved.failed };
+        const movedCount = movedIds.size || (moved.moved ?? moved.inside.length);
+        track("apps_folder_moved", { apps: inside.length, elsewhere: kept.length, moved: movedCount, failed: moved.failed.length });
+        return { moved: movedCount, left: moved.left, failed: moved.failed };
       } finally {
         stop();
         for (const id of all) moving.current.delete(id);
