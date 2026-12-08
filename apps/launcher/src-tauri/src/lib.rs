@@ -25,6 +25,7 @@ mod port_config;
 mod port_inputs;
 mod port_prepare;
 mod port_setup;
+mod portable_paths;
 mod picker;
 mod provider_http;
 #[cfg_attr(target_os = "android", allow(dead_code))]
@@ -180,7 +181,17 @@ fn state_file(data: &Data, name: &str) -> Result<PathBuf, String> {
 #[tauri::command]
 fn read_state(data: State<Data>, name: String) -> Result<Option<serde_json::Value>, String> {
     match std::fs::read(state_file(&data, &name)?) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).ok()),
+        Ok(bytes) => {
+            let Some(mut value) = serde_json::from_slice::<serde_json::Value>(&bytes).ok() else {
+                return Ok(None);
+            };
+            match name.as_str() {
+                "installs" => portable_paths::resolve_installs(&mut value, &data.0, &data.apps()),
+                "settings" => portable_paths::resolve_settings(&mut value, &data.0),
+                _ => {}
+            }
+            Ok(Some(value))
+        }
         Err(_) => Ok(None),
     }
 }
@@ -190,7 +201,13 @@ fn write_state(app: tauri::AppHandle, data: State<Data>, snapshotted: State<Snap
     let path = state_file(&data, &name)?;
     let temp = path.with_extension("json.tmp");
     std::fs::create_dir_all(&data.0).map_err(|e| e.to_string())?;
-    std::fs::write(&temp, serde_json::to_vec_pretty(&value).map_err(|e| e.to_string())?)
+    let mut to_disk = value.clone();
+    match name.as_str() {
+        "installs" => portable_paths::relativize_installs(&mut to_disk, &data.0),
+        "settings" => portable_paths::relativize_settings(&mut to_disk, &data.0),
+        _ => {}
+    }
+    std::fs::write(&temp, serde_json::to_vec_pretty(&to_disk).map_err(|e| e.to_string())?)
         .and_then(|_| std::fs::rename(&temp, &path))
         .map_err(|e| e.to_string())?;
     // A moved app's old copy goes only now its new place is saved.
@@ -401,7 +418,10 @@ fn cache_open(data: State<Data>) -> Result<(), String> {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let dir = settings["cache"]["dir"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| data.0.join("cache"));
+    let dir = settings["cache"]["dir"]
+        .as_str()
+        .and_then(|d| portable_paths::resolve_for_data(d, &data.0))
+        .unwrap_or_else(|| data.0.join("cache"));
     std::fs::create_dir_all(&dir).map_err(|_| "Couldn't open the cache folder. Is its drive connected?".to_string())?;
     reveal(&dir)
 }
@@ -414,7 +434,10 @@ fn cache_open_app(data: State<Data>, app: String) -> Result<(), String> {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let dir = settings["cache"]["dir"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| data.0.join("cache"));
+    let dir = settings["cache"]["dir"]
+        .as_str()
+        .and_then(|d| portable_paths::resolve_for_data(d, &data.0))
+        .unwrap_or_else(|| data.0.join("cache"));
     let folder = cache::app_folder(&dir, &app).ok_or("None of this app's files are in the download cache yet.")?;
     reveal(&folder)
 }
@@ -2427,10 +2450,11 @@ fn wait_for_steam(_dir: &Path, queued: &Path) -> Result<(), String> {
 /// in installs.json, by the app's id.
 #[tauri::command]
 fn open_folder(data: State<Data>, id: String) -> Result<(), String> {
-    let installs: serde_json::Value = std::fs::read(state_file(&data, "installs")?)
+    let mut installs: serde_json::Value = std::fs::read(state_file(&data, "installs")?)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
+    portable_paths::resolve_installs(&mut installs, &data.0, &data.apps());
     let install = installs.get(&id).ok_or("This app isn't installed.")?;
     // A Windows installer's files are where its program is, not in the app's folder.
     if let Some(program) = install["program"].as_str().filter(|_| install["installer"] == "msi" || install["installer"] == "setup") {
@@ -2447,10 +2471,11 @@ fn open_folder(data: State<Data>, id: String) -> Result<(), String> {
 #[tauri::command]
 fn open_apps_folder(data: State<Data>, path: String) -> Result<(), String> {
     let path = PathBuf::from(path);
-    let installs: serde_json::Value = std::fs::read(state_file(&data, "installs")?)
+    let mut installs: serde_json::Value = std::fs::read(state_file(&data, "installs")?)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
+    portable_paths::resolve_installs(&mut installs, &data.0, &data.apps());
     let holds_one = installs
         .as_object()
         .into_iter()
