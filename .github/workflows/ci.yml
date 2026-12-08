@@ -14,6 +14,29 @@ concurrency:
 # Each job's time limit is two to three times as long as it usually takes (check 3 minutes, phone 1, windows 5,
 # installer 6, appimage 5, mac 6), with room for a build with nothing cached, so a stuck run stops instead of running on.
 jobs:
+  # Native builds (windows, mac, installer, appimage) run on main, workflow_dispatch, PRs touching Rust/packaging/CI,
+  # or PRs labelled `build-artifacts`. Pure frontend/test PRs skip them and finish in ~3 minutes.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      native: ${{ steps.filter.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with: { fetch-depth: 0 }
+      - id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ contains(github.event.pull_request.labels.*.name, 'build-artifacts') }}" = "true" ]; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(apps/launcher/src-tauri/|apps/launcher/scripts/|apps/launcher/flatpak/|\.github/|package\.json|pnpm-lock\.yaml)'; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -49,15 +72,26 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - id: playwright-chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       # Chromium alone: the runner's image has the libraries it needs already. --with-deps added only fonts for scripts
       # these English screens don't show, and Ubuntu's mirror stalled on them past the step's 8 minutes three times.
-      - run: pnpm --filter @quiver/e2e exec playwright install chromium
+      - if: steps.playwright-chromium.outputs.cache-hit != 'true'
+        run: pnpm --filter @quiver/e2e exec playwright install chromium
         timeout-minutes: 8
+      - run: pnpm --filter @quiver/launcher exec vite build
       - run: pnpm --filter @quiver/e2e phone
+        env:
+          QUIVER_E2E_DIST: "1"
       # How much of a large library each step restyles (e2e/perf.test.js, docs/ui-performance.md): Chromium's count,
       # so here, where Chromium is.
       - run: pnpm --filter @quiver/e2e perf
         if: ${{ !cancelled() }}
+        env:
+          QUIVER_E2E_DIST: "1"
       # To look over, failed or not.
       - uses: actions/upload-artifact@v4
         if: always()
@@ -65,11 +99,15 @@ jobs:
           name: Phone screenshots
           path: e2e/phone-screenshots/
 
-  # A controller, the keys and the mouse around every screen (e2e/web/): the web side alone in WebKit, the Rust side
-  # stood in for, so no Rust build and no presses waiting on a WebDriver session (about 7 minutes).
+  # A controller, the keys and the mouse around every screen (e2e/web/): the web side alone in WebKit, served from a
+  # single pre-built dist/ and sharded across 4 runners so the full suite finishes in ~2-3 minutes.
   web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -88,11 +126,23 @@ jobs:
         timeout-minutes: 20
         uses: ./.github/actions/apt-install
         with: { packages: "${{ steps.webkit.outputs.packages }}" }
-      - run: pnpm --filter @quiver/e2e exec playwright install webkit
+      - id: playwright-webkit
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.playwright-webkit.outputs.cache-hit != 'true'
+        run: pnpm --filter @quiver/e2e exec playwright install webkit
         timeout-minutes: 8
+      - run: pnpm --filter @quiver/launcher exec vite build
       - run: pnpm --filter @quiver/e2e web
+        env:
+          QUIVER_E2E_DIST: "1"
+          SHARD: "${{ matrix.shard }}/4"
 
   windows:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -118,6 +168,8 @@ jobs:
   # What only a Mac can do: a disk image (.dmg) made and opened by its own hdiutil, and the app in it installed;
   # and an update's app checked by codesign.
   mac:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -129,6 +181,8 @@ jobs:
       - run: "cargo test --manifest-path apps/launcher/src-tauri/Cargo.toml --lib -- disk_image update::"
 
   installer:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -156,6 +210,8 @@ jobs:
   # oldest supported Ubuntu so it works on older and newer distros alike, on
   # Chromium (Tauri's CEF runtime) as the release is.
   appimage:
+    needs: changes
+    if: needs.changes.outputs.native == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:

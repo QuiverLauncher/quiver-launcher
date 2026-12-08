@@ -2317,6 +2317,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   }, []);
   useEffect(() => {
     let live = true;
+    // Items whose fetch hasn't finished yet: if this effect re-runs before they settle (e.g. keychain tokens or
+    // providers loading right after mount, or React StrictMode), release them from `fetched` so the next run fetches
+    // them instead of stranding the library empty.
+    const pending = new Set<string>();
     const missing: LibraryItem[] = [];
     const cached: LibraryItem[] = [];
     for (const item of library) {
@@ -2329,18 +2333,25 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         continue;
       }
       if (custom) {
+        pending.add(item.id);
         releasesOf(custom).then(
           (releases) => {
             if (!live) return;
+            pending.delete(item.id);
             setCatalog((c) => ({ ...c, [item.id]: { ...customEntry(item.id, custom, latestOf(releases), art), forHere: c[item.id]?.forHere, early: c[item.id]?.early } }));
             // Renamed or moved since: the catalog may list it under its name now, which its page then offers to switch to.
             const now = movedTo(custom, releases);
             if (now) setMoved((m) => (m[item.id] === now ? m : { ...m, [item.id]: now }));
           },
-          () => live && setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) })),
+          () => {
+            if (!live) return;
+            pending.delete(item.id);
+            setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) }));
+          },
         );
         continue;
       }
+      pending.add(item.id);
       if (rawCatalogNow.current[item.id]) cached.push(item);
       else missing.push(item);
     }
@@ -2350,13 +2361,17 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         while (live && queue.length) {
           const item = queue.shift()!;
           await client.app(item.slug).then(
-            (d) =>
-              live &&
+            (d) => {
+              if (!live) return;
+              pending.delete(item.id);
               setCatalog((c) => ({
                 ...c,
                 [item.id]: { ...d.entry, withdrawn: d.withdrawn, forHere: c[item.id]?.forHere, early: c[item.id]?.early },
-              })),
-            () => {},
+              }));
+            },
+            () => {
+              if (live) pending.delete(item.id);
+            },
           );
         }
       };
@@ -2371,6 +2386,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           if (!live) return;
           const byId = new Map(all.map((s) => [s.id, s]));
           const renamed: LibraryItem[] = [];
+          for (const item of cached) {
+            const entry = rawCatalogNow.current[item.id];
+            const status = byId.get(item.id);
+            if (entry && status?.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
+          }
           setCatalog((c) => {
             let changed = false;
             const next = { ...c };
@@ -2378,7 +2398,6 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
               const entry = next[item.id];
               const status = byId.get(item.id);
               if (!entry || !status) continue;
-              if (status.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
               const updated: CatalogEntry = {
                 ...entry,
                 slug: status.slug || entry.slug,
@@ -2396,6 +2415,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             }
             return changed ? next : c;
           });
+          const renamedIds = new Set(renamed.map((item) => item.id));
+          for (const item of cached) if (!renamedIds.has(item.id)) pending.delete(item.id);
           if (renamed.length) void fetchApps(renamed);
         })
         .catch(() => {
@@ -2406,6 +2427,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
     return () => {
       live = false;
+      for (const id of pending) fetched.current.delete(id);
     };
   }, [library, client, github, gitlab, providers, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
