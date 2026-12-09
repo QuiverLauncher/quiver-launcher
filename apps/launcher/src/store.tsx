@@ -1858,7 +1858,7 @@ const GITLAB_TOKEN = "gitlabToken";
 /** The tokens from the keychain, moving earlier versions' GitHub and GitLab tokens there first. */
 async function repositoryTokens(settings: Settings | null): Promise<Record<string, string>> {
   const raw = await native.secretGet(REPOSITORY_TOKENS).catch(() => null);
-  let tokens: Record<string, string> = {};
+  let tokens: Record<string, string>;
   try {
     tokens = raw ? (JSON.parse(raw) as Record<string, string>) : {};
   } catch {

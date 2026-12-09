@@ -93,7 +93,6 @@ const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimE
 /** "v1.2" and "1.2" are the same release. */
 /** The website, where accounts are created and passwords reset. */
 const SITE = "https://quiverlauncher.com";
-const bare = (version: string) => version.trim().replace(/^v/i, "");
 
 export function App() {
   useTelemetrySetup();
@@ -712,7 +711,7 @@ function BrowsePage({
   kept: KeptBrowse | null;
   onKeep: (kept: KeptBrowse) => void;
 }) {
-  const { client, config, library, remember, consoles, consoleNames, settings, setSettings, jobs, withShownTags } = useLauncher();
+  const { client, config, library, remember, consoles, consoleNames, settings, setSettings, jobs } = useLauncher();
   const saved = useAccount().user?.catalogDefaults;
   // As in Quiver Launcher 3, apps already in the library stay out of Browse unless the player asks for them.
   const showOwned = Boolean(settings.browseShowsLibrary);
@@ -1559,7 +1558,7 @@ function AppPage({
   onOpenApp: (entry: Entry, at?: PageAt) => void;
   onSignIn: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, withShownTags, play } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);

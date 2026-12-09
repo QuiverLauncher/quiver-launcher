@@ -278,7 +278,7 @@ pub fn summary(folder: &Path) -> Vec<AppKept> {
         let label = dir_name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).map_or(dir_name.as_str(), |(label, _)| label).to_string();
         out.push(AppKept { id, label, copies: copies.len(), size: copies.iter().map(|c| c.size).sum(), newest });
     }
-    out.sort_by(|a, b| b.newest.number.cmp(&a.newest.number));
+    out.sort_by_key(|app| std::cmp::Reverse(app.newest.number));
     out
 }
 

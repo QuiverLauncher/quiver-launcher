@@ -53,6 +53,7 @@ mod window_state;
 mod x11_wheel;
 
 use serde::Serialize;
+#[cfg(not(windows))]
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -207,9 +208,15 @@ fn write_state(app: tauri::AppHandle, data: State<Data>, snapshotted: State<Snap
         "settings" => portable_paths::relativize_settings(&mut to_disk, &data.0),
         _ => {}
     }
-    std::fs::write(&temp, serde_json::to_vec_pretty(&to_disk).map_err(|e| e.to_string())?)
-        .and_then(|_| std::fs::rename(&temp, &path))
-        .map_err(|e| e.to_string())?;
+    let bytes = serde_json::to_vec_pretty(&to_disk).map_err(|e| e.to_string())?;
+    (|| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = std::fs::File::create(&temp)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temp, &path)
+    })()
+    .map_err(|e| e.to_string())?;
     // A moved app's old copy goes only now its new place is saved.
     if name == "installs" {
         delete_moved(Some(app), &data.0, move_journal::recorded(&data.0, &value, &data.apps()));

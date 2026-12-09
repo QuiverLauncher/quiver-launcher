@@ -499,8 +499,12 @@ pub fn status(dir: &Path, names: &HashMap<String, String>) -> Status {
     let mut entries = read_index(dir);
     let before = entries.len();
     entries.retain(|e| path_of(dir, e).is_file());
-    let renamed = entries.iter_mut().fold(false, |any, e| named_for_contents(dir, e) || any);
-    let moved = entries.iter_mut().fold(false, |any, e| readable(dir, e, names) || any);
+    let mut renamed = false;
+    let mut moved = false;
+    for entry in &mut entries {
+        renamed |= named_for_contents(dir, entry);
+        moved |= readable(dir, entry, names);
+    }
     if entries.len() != before || renamed || moved {
         let _ = write_index(dir, &entries);
     }

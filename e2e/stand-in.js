@@ -50,7 +50,10 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     cache_remove: ({ hashes }) => void (window.__cache.files = hashes ? window.__cache.files.filter((f) => !hashes.includes(f.hash)) : []),
     cache_clean: () => 0,
     // A README kept for an app (window.__cache.readmes, by app id), and those kept since.
-    cache_readme_save: ({ app, readme, images }) => void (window.__cache.saved ??= []).push({ app, readme, images }) || true,
+    cache_readme_save: ({ app, readme, images }) => {
+      (window.__cache.saved ??= []).push({ app, readme, images });
+      return true;
+    },
     cache_readme_read: ({ app }) => window.__cache.readmes?.[app] ?? null,
     cache_open_app: ({ app }) => void window.__opened.push(`cache:${app}`),
     webview_cache_status: () => (config.os === "windows" ? (files.webviewCache ?? { dir: "C:\\Users\\Player\\AppData\\Local\\com.quiverlauncher.app\\EBWebView", totalBytes: 148 * 1024 * 1024, cacheBytes: 92 * 1024 * 1024, files: 1420, isolated: false }) : null),

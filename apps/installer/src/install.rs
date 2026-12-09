@@ -277,8 +277,8 @@ pub fn perform_install(
         install_dir.to_string_lossy(),
     ));
     let app_bytes = crate::payload::decompress_app(|done, total| {
-        if total > 0 {
-            let pct = 20 + ((done.saturating_mul(45)) / total) as i32;
+        if let Some(share) = done.saturating_mul(45).checked_div(total) {
+            let pct = 20 + share as i32;
             on_progress(Progress::new(
                 pct.min(65),
                 "Unpacking Quiver Launcher…",
@@ -510,7 +510,7 @@ fn register_install(install_dir: &Path, installed_bytes: u64) -> Result<(), Stri
     let _ = uninst_key.set_value("InstallLocation", &dir_str);
     let _ = uninst_key.set_value("UninstallString", &format!("\"{uninst_str}\""));
     let _ = uninst_key.set_value("QuietUninstallString", &format!("\"{uninst_str}\" /S"));
-    let kb = ((installed_bytes + 1023) / 1024).max(1) as u32;
+    let kb = installed_bytes.div_ceil(1024).max(1) as u32;
     let _ = uninst_key.set_value("EstimatedSize", &kb);
     let _ = uninst_key.set_value("NoModify", &1u32);
     let _ = uninst_key.set_value("NoRepair", &1u32);

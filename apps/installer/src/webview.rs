@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
@@ -279,13 +279,15 @@ pub fn run(config: AppConfig) -> Result<(), String> {
     result
 }
 
-fn run_inner(config: AppConfig, user_data_dir: &PathBuf) -> Result<(), String> {
+fn run_inner(config: AppConfig, user_data_dir: &Path) -> Result<(), String> {
     let hinstance = unsafe { GetModuleHandleW(std::ptr::null()) };
     let class_name: Vec<u16> = "QuiverLauncherSetupWindow\0".encode_utf16().collect();
     let title: Vec<u16> = "Quiver Launcher Setup\0".encode_utf16().collect();
 
     // Night Navy #090f17 in BGR COLORREF
     let bg_brush = unsafe { CreateSolidBrush(0x0017_0F09) };
+    // Resource ID 1 via MAKEINTRESOURCEW(1), not a dereferenceable pointer.
+    #[allow(clippy::manual_dangling_ptr)]
     let icon = unsafe { LoadIconW(hinstance, 1usize as *const u16) };
 
     let wc = WNDCLASSEXW {
@@ -447,7 +449,7 @@ fn apply_dwm_chrome(hwnd: HWND) {
 fn init_webview2(
     hwnd: HWND,
     state: Rc<RefCell<WindowState>>,
-    user_data_dir: &PathBuf,
+    user_data_dir: &Path,
 ) -> Result<(), String> {
     let data_dir = HSTRING::from(user_data_dir.as_os_str());
     let state_env = state.clone();

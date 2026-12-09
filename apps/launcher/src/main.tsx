@@ -28,7 +28,6 @@ import { native } from "./native";
 import { ErrorBoundary, errorText } from "./boundary";
 import { showTheme, systemTheme } from "./theme";
 import { startFpsProbe } from "./fps-probe";
-import { invoke } from "@tauri-apps/api/core";
 import { boxZoom, zoom } from "./zoom";
 
 // Until settings load, the window's own theme (set from them at start, or the system's).
@@ -41,8 +40,8 @@ startTooltips();
 startSegmented();
 startFpsProbe();
 // On CEF the window can't tell when it's in front (gamepad.rs), so controllers go by the page's focus.
-window.addEventListener("focus", () => void invoke("page_focus", { focused: true }).catch(() => {}));
-window.addEventListener("blur", () => void invoke("page_focus", { focused: false }).catch(() => {}));
+window.addEventListener("focus", () => void native.pageFocus(true).catch(() => {}));
+window.addEventListener("blur", () => void native.pageFocus(false).catch(() => {}));
 // Android's Back (its button or gesture, or a TV remote's) goes back in the launcher, as Escape does; its
 // own only knew the webview's history, which the launcher has none of, so it closed the launcher from any page. With
 // nothing left to go back from, it puts the launcher away as Home does, its downloads still going.

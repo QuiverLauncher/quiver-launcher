@@ -103,5 +103,13 @@ tempfile = "3"
 # Packs the archives the tests unpack.
 lzma-rust2 = { version = "0.23", default-features = false, features = ["std", "encoder", "xz"] }
 
+[lints.clippy]
+# Tauri commands take positional parameters from the JS invoke bridge.
+too_many_arguments = "allow"
+# Stylistic lints that don't affect correctness on existing Rust code.
+type_complexity = "allow"
+result_large_err = "allow"
+chunks_exact_to_as_chunks = "allow"
+
 [patch.crates-io]
 tauri-runtime-cef = { path = "cef-stub" }

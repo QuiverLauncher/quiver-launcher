@@ -32,7 +32,7 @@ fn all(data: &Path) -> Vec<(u64, PathBuf)> {
         .flatten()
         .filter_map(|e| Some((e.file_name().to_str()?.parse().ok()?, e.path())))
         .collect();
-    list.sort_by(|a, b| b.0.cmp(&a.0));
+    list.sort_by_key(|item| std::cmp::Reverse(item.0));
     list
 }
 
