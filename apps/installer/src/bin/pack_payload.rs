@@ -25,9 +25,11 @@ fn main() {
     let app_bytes = fs::read(&app_path).expect("failed to read quiver-launcher.exe");
     let uninst_bytes = fs::read(&uninst_path).expect("failed to read quiver-uninstall.exe");
 
-    // Level 19 gives near-LZMA compression ratios with fast decompression.
-    let app_zst = zstd::stream::encode_all(app_bytes.as_slice(), 19).expect("failed to compress app");
-    let uninst_zst = zstd::stream::encode_all(uninst_bytes.as_slice(), 19).expect("failed to compress uninstaller");
+    // Level 19 gives near-LZMA compression ratios with fast decompression for releases;
+    // CI overrides QUIVER_PACK_ZSTD_LEVEL=1 to skip ~15s of compression on throwaway artifacts.
+    let level: i32 = env::var("QUIVER_PACK_ZSTD_LEVEL").ok().and_then(|v| v.parse::<i32>().ok()).map(|v| v.clamp(1, 22)).unwrap_or(19);
+    let app_zst = zstd::stream::encode_all(app_bytes.as_slice(), level).expect("failed to compress app");
+    let uninst_zst = zstd::stream::encode_all(uninst_bytes.as_slice(), level).expect("failed to compress uninstaller");
 
     fs::write(out_dir.join("quiver-launcher.exe.zst"), &app_zst).expect("failed to write app payload");
     fs::write(out_dir.join("uninstall.exe.zst"), &uninst_zst).expect("failed to write uninstaller payload");
