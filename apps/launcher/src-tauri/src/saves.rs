@@ -217,7 +217,7 @@ pub fn catalog_templates(locations: &[Location], os: &str) -> Vec<String> {
 /// A name that means the same on every system. Windows drops a dot or a space from the end of one, so "Startup." there
 /// is "Startup": such a name is never followed, as it would get past every check made on how it's written.
 fn valid_part(part: &str) -> bool {
-    !part.is_empty() && part != "." && part != ".." && !part.ends_with(['.', ' ']) && !part.starts_with(' ') && !part.chars().any(|c| c.is_control() || "<>:\"|?\\".contains(c))
+    !part.is_empty() && part != "." && part != ".." && !part.ends_with(['.', ' ']) && !part.starts_with(' ') && !part.chars().any(|c| c.is_control() || "<>:\"|?\\/".contains(c))
 }
 
 /// Whether a folder's name could be Windows's short name for another ("MICROS~1" for "Microsoft"), which would get
@@ -1063,6 +1063,7 @@ fn unpack(zip_file: &Path, manifest: &Manifest, places: &[Place], temp: &Path) -
         if !fits || !parts.iter().all(|p| valid_part(p)) || !is_save_file(name, info.size) || !seen.insert((info.place, info.path.to_lowercase())) {
             return Err(DAMAGED.into());
         }
+        debug_assert!(parts.iter().all(|p| valid_part(p)) && is_save_file(name, info.size));
         let mut entry = archive.by_name(&format!("{}/{}", info.place, info.path)).map_err(|_| DAMAGED)?;
         let target = temp.join(n.to_string());
         let mut file = fs::File::create(&target).map_err(|e| format!("Couldn't restore this backup: {e}"))?;
@@ -2331,5 +2332,106 @@ mod tests {
         assert_eq!(resolve("localData/Game/saves", &roots, &[]).unwrap().base, user.join("AppData/Local/Game/saves"));
         assert_eq!(resolve("data/Game", &roots, &[]).unwrap().base, user.join("AppData/Roaming/Game"));
         assert_eq!(resolve("documents/My Games/Game", &roots, &[]).unwrap().base, user.join("Documents/My Games/Game"));
+    }
+
+    #[test]
+    fn adversarial_paths_and_blocked_file_types_are_always_rejected() {
+        for bad in ["", ".", "..", "a/b", "a\\b", "foo\0bar", "C:", "save:stream"] {
+            assert!(!valid_part(bad), "valid_part unexpectedly accepted {bad:?}");
+        }
+        for raw_id in ["../etc/passwd", "..\\..\\win", "a/b/c", "x:y", "   ", "...."] {
+            let folder = store_name(raw_id);
+            assert!(!folder.is_empty() && !folder.contains('/') && !folder.contains('\\') && !folder.contains(".."), "unsafe store_name {folder:?} for {raw_id:?}");
+        }
+        for ext in SCRIPTS {
+            for variant in [ext.to_lowercase(), ext.to_uppercase()] {
+                let candidate = format!("payload.{variant}");
+                assert!(left_alone(&candidate), "left_alone unexpectedly allowed script {candidate:?}");
+            }
+        }
+        for ext in PROGRAMS.iter().chain(NOT_SAVES) {
+            for variant in [ext.to_lowercase(), ext.to_uppercase()] {
+                let candidate = format!("payload.{variant}");
+                assert!(!is_save_file(&candidate, 16), "is_save_file unexpectedly accepted {candidate:?}");
+            }
+        }
+        assert!(!is_save_file("slot1.sav", MAX_FILE + 1), "oversized save file accepted");
+        assert!(is_save_file("slot1.sav", 64));
+    }
+
+    #[test]
+    fn tampered_zip_manifest_or_payload_is_rejected_by_unpack() {
+        let (dir, roots, _) = world();
+        let store = dir.path().join("store");
+        let temp = dir.path().join("unpack");
+        fs::create_dir_all(&store).unwrap();
+        fs::create_dir_all(&temp).unwrap();
+        let place = resolve("app/saves", &roots, &[]).unwrap();
+
+        let write_archive = |path: &Path, entry_name: &str, bytes: &[u8], manifest: &Manifest| {
+            let file = fs::File::create(path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("manifest.json", opts).unwrap();
+            io::Write::write_all(&mut zip, &serde_json::to_vec(manifest).unwrap()).unwrap();
+            zip.start_file(entry_name, opts).unwrap();
+            io::Write::write_all(&mut zip, bytes).unwrap();
+            zip.finish().unwrap();
+        };
+
+        let make_manifest = |file_path: &str, size: u64, sha: &str| {
+            let files = vec![FileInfo { place: 0, path: file_path.into(), size, sha256: sha.into() }];
+            let hash = set_hash(&files);
+            Manifest {
+                v: 1,
+                app: "app".into(),
+                at: 1,
+                os: "linux".into(),
+                device: "dev".into(),
+                version: None,
+                reason: "manual".into(),
+                tree: None,
+                places: vec![PlaceInfo { template: "app/saves".into(), kind: Kind::Folder }],
+                files,
+                hash,
+            }
+        };
+
+        let good_bytes = b"save-data";
+        let good_sha = {
+            let mut h = Sha256::new();
+            h.update(good_bytes);
+            format!("{:x}", h.finalize())
+        };
+
+        // 1. Path traversal in manifest path is rejected.
+        let p1 = store.join("traversal.zip");
+        let m1 = make_manifest("../escape.sav", good_bytes.len() as u64, &good_sha);
+        write_archive(&p1, "0/../escape.sav", good_bytes, &m1);
+        assert!(unpack(&p1, &m1, std::slice::from_ref(&place), &temp).is_err());
+
+        // 2a. Blocked script extension is never unpacked (skipped safely by left_alone).
+        let p2 = store.join("script.zip");
+        let m2 = make_manifest("evil.ps1", good_bytes.len() as u64, &good_sha);
+        write_archive(&p2, "0/evil.ps1", good_bytes, &m2);
+        assert!(unpack(&p2, &m2, std::slice::from_ref(&place), &temp).map_or(true, |files| files.is_empty()));
+
+        // 2b. Blocked executable binary in manifest is rejected outright.
+        let p2b = store.join("program.zip");
+        let m2b = make_manifest("evil.exe", good_bytes.len() as u64, &good_sha);
+        write_archive(&p2b, "0/evil.exe", good_bytes, &m2b);
+        assert!(unpack(&p2b, &m2b, std::slice::from_ref(&place), &temp).is_err());
+
+        // 3. Zip payload larger than manifest-declared size is rejected.
+        let p3 = store.join("bomb.zip");
+        let m3 = make_manifest("slot1.sav", 4, &good_sha);
+        write_archive(&p3, "0/slot1.sav", b"way more bytes than declared", &m3);
+        assert!(unpack(&p3, &m3, std::slice::from_ref(&place), &temp).is_err());
+
+        // 4. SHA-256 mismatch between manifest and archive bytes is rejected.
+        let p4 = store.join("tampered.zip");
+        let m4 = make_manifest("slot1.sav", good_bytes.len() as u64, &good_sha);
+        write_archive(&p4, "0/slot1.sav", b"EVIL-DATA", &m4);
+        assert!(unpack(&p4, &m4, std::slice::from_ref(&place), &temp).is_err());
     }
 }

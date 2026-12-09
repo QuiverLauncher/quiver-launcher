@@ -7,6 +7,7 @@
       "ignoreDependencies": ["jsdom"]
     },
     "packages/api": {
+      "entry": ["src/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/ui": {
