@@ -79,6 +79,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
       if (files.stateFailure) throw files.stateFailure;
       return files.stateProblems ?? [];
     },
+    take_last_crash: () => null,
     list_snapshots: () => [],
     // A Quiver Launcher 3 library found by itself, and its apps folders, if `state` says so (v3Library, v3AppsFolders).
     find_v3_library: () => files.v3Library ?? null,

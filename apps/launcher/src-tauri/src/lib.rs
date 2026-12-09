@@ -3608,6 +3608,47 @@ fn append_log(path: &Path, line: &str) {
     append_log_capped(path, line, LOG_MAX_BYTES);
 }
 
+const LAST_CRASH_FILE: &str = "last-crash.txt";
+
+/// Formats a compact, path-free Rust panic summary suitable for the crash marker file.
+/// Strips build-machine directory prefixes from `location.file()` and bounds message length.
+fn format_panic_summary(location: Option<(&str, u32)>, payload: &str) -> String {
+    let cleaned: String = payload
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(240)
+        .collect();
+    let msg = if cleaned.is_empty() { "panic" } else { &cleaned };
+    match location {
+        Some((file, line)) => {
+            let base = file.rsplit(['/', '\\']).next().unwrap_or(file);
+            format!("{base}:{line}: {msg}")
+        }
+        None => format!("panic: {msg}"),
+    }
+}
+
+fn panic_payload_text<'a>(info: &'a std::panic::PanicHookInfo<'_>) -> &'a str {
+    if let Some(s) = info.payload().downcast_ref::<&str>() {
+        s
+    } else if let Some(s) = info.payload().downcast_ref::<String>() {
+        s.as_str()
+    } else {
+        "panic"
+    }
+}
+
+/// Reads and removes the previous session's Rust crash marker so each crash is reported at most once.
+fn take_last_crash_from(dir: &Path) -> Option<String> {
+    let path = dir.join(LAST_CRASH_FILE);
+    let text = std::fs::read_to_string(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    let trimmed = text.trim();
+    if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
+}
+
 #[cfg(test)]
 mod log_tests {
     use super::*;
@@ -3652,11 +3693,33 @@ mod log_tests {
         let off = startup_log_line("4.2.1", true);
         assert_eq!(off, format!("start: 4.2.1 ({} {}, gpu=off)", std::env::consts::OS, std::env::consts::ARCH));
     }
+
+    #[test]
+    fn panic_summary_strips_paths_truncates_and_consumes_crash_marker_once() {
+        let win = format_panic_summary(Some((r"C:\Users\dev\quiver\src\install.rs", 42)), "bad\n  state");
+        assert_eq!(win, "install.rs:42: bad state");
+        let unix = format_panic_summary(Some(("/home/runner/src/saves.rs", 99)), &"x".repeat(500));
+        assert!(unix.starts_with("saves.rs:99: "));
+        assert_eq!(unix.len(), "saves.rs:99: ".len() + 240);
+        assert_eq!(format_panic_summary(None, ""), "panic: panic");
+
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(take_last_crash_from(dir.path()), None);
+        std::fs::write(dir.path().join(LAST_CRASH_FILE), &win).unwrap();
+        assert_eq!(take_last_crash_from(dir.path()), Some(win));
+        assert_eq!(take_last_crash_from(dir.path()), None);
+    }
 }
 
 #[tauri::command]
 fn log_error(data: State<Data>, message: String) {
     append_log(&data.0.join("quiver.log"), &message.chars().take(4000).collect::<String>());
+}
+
+/// Returns and clears the previous session's Rust panic summary, if any, for consent-gated telemetry.
+#[tauri::command]
+fn take_last_crash(data: State<Data>) -> Option<String> {
+    take_last_crash_from(&data.0)
 }
 
 /// Whether the page should measure its frame rate (fps-probe.ts): QUIVER_FPS_LOG names the file.
@@ -4073,9 +4136,13 @@ pub fn run() {
             }
             // Crashes and UI errors go to quiver.log in the data folder, for bug reports.
             let log = dir.join("quiver.log");
+            let crash_marker = dir.join(LAST_CRASH_FILE);
             let previous = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
                 append_log(&log, &format!("crash: {info}"));
+                let loc = info.location().map(|l| (l.file(), l.line()));
+                let summary = format_panic_summary(loc, panic_payload_text(info));
+                let _ = std::fs::write(&crash_marker, summary);
                 previous(info);
             }));
             let settings: serde_json::Value = std::fs::read(dir.join("settings.json"))
@@ -4237,6 +4304,7 @@ pub fn run() {
             browser_sign_in,
             browser_sign_in_cancel,
             log_error,
+            take_last_crash,
             fps_probe,
             fps_report,
             set_fullscreen,
