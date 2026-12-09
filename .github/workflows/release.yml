@@ -178,16 +178,20 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
     steps:
-      # The CEF build and the GNOME SDK the Flatpak builds on don't both fit in the runner's free space: the SDKs it
-      # comes with that this job never uses (Android, .NET, Haskell) make room. Remove them in parallel.
+      # The CEF build and the GNOME SDK the Flatpak builds on need ~25 GB free; only clear preinstalled SDKs if a
+      # runner has less than that (current 146 GB runners already start with ~85 GB free, saving ~85s).
       - name: Room on the disk
         run: |
-          sudo rm -rf /usr/local/lib/android &
-          sudo rm -rf /usr/share/dotnet &
-          sudo rm -rf /opt/ghc &
-          sudo rm -rf /usr/local/.ghcup &
-          wait
+          avail_gb=$(df -BG --output=avail / | tail -1 | tr -d ' G')
           df -h /
+          if [ "$avail_gb" -lt 25 ]; then
+            sudo rm -rf /usr/local/lib/android &
+            sudo rm -rf /usr/share/dotnet &
+            sudo rm -rf /opt/ghc &
+            sudo rm -rf /usr/local/.ghcup &
+            wait
+            df -h /
+          fi
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -240,7 +244,12 @@ jobs:
         with: { path: ~/.cache/tauri-cef-cli, key: "${{ steps.cli.outputs.cache-primary-key }}" }
       - run: pnpm install --frozen-lockfile
       # The AppImage, and a deb whose program and Chromium the Flatpak packs.
+      # zstd:level=9 -S25 -B1 cuts mkdwarfs from ~2m to ~10-15s with ~3-5% size delta vs level=22;
+      # DEPLOY_DATADIR=0 skips quick-sharun scraping unrelated /usr/share dirs (R, djvu, pass, dict) matched in libcef.so.
       - run: sh apps/launcher/scripts/tauri-cef.sh build --bundles appimage,deb
+        env:
+          DWARFS_COMP: "zstd:level=9 -S25 -B1"
+          DEPLOY_DATADIR: "0"
       - if: always() && steps.dist.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: ~/.cache/cef, key: "${{ steps.dist.outputs.cache-primary-key }}" }
