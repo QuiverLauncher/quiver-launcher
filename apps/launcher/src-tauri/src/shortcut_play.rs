@@ -100,7 +100,10 @@ enum Report {
     Started,
     Failed(String),
     /// `stopped`: the helper was asked to stop before the game closed (Steam's Exit Game).
-    Closed { code: Option<i32>, stopped: bool },
+    Closed {
+        code: Option<i32>,
+        stopped: bool,
+    },
 }
 
 /// A shortcut waiting for its page to answer, for `shortcut_requests` and the `shortcut-play` event.
@@ -265,7 +268,10 @@ pub fn listen(app: &AppHandle, data: &Path, quits: bool) {
 pub fn stop_listening(app: &AppHandle) {
     let (Some(host), Some(data)) = (app.try_state::<Host>(), app.try_state::<Data>()) else { return };
     let file = data.0.join(FILE);
-    let ours = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Listening>(&b).ok()).is_some_and(|l| l.token == *host.token.lock().unwrap_or_else(|e| e.into_inner()));
+    let ours = std::fs::read(&file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Listening>(&b).ok())
+        .is_some_and(|l| l.token == *host.token.lock().unwrap_or_else(|e| e.into_inner()));
     if ours {
         let _ = std::fs::remove_file(file);
     }
@@ -298,7 +304,12 @@ fn asked(app: &AppHandle, stream: TcpStream) {
 /// The shortcuts waiting for an answer: for a page that's only now ready, which missed their events.
 #[tauri::command]
 pub fn shortcut_requests(host: tauri::State<'_, Host>) -> Vec<Request> {
-    host.pending.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(request, p)| Request { request: *request, app: p.app.clone(), hidden: p.hidden }).collect()
+    host.pending
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|(request, p)| Request { request: *request, app: p.app.clone(), hidden: p.hidden })
+        .collect()
 }
 
 fn take(host: &Host, request: u64) -> Option<Pending> {
@@ -396,7 +407,9 @@ fn follow(app: AppHandle, request: u64, id: String, hidden: bool, stream: TcpStr
     };
     let data = app.state::<Data>().0.clone();
     match (playing, ended) {
-        (true, Some(ended)) => note(&data, &format!("{id}: the game {} after {}s", if ended == "closed" { "closed" } else { "was stopped" }, session.started.elapsed().as_secs())),
+        (true, Some(ended)) => {
+            note(&data, &format!("{id}: the game {} after {}s", if ended == "closed" { "closed" } else { "was stopped" }, session.started.elapsed().as_secs()))
+        }
         (false, _) => note(&data, &format!("{id}: the game didn't start")),
         _ => {}
     }
@@ -464,7 +477,9 @@ fn quit_if_done(app: &AppHandle) {
     if !host.quits.load(Ordering::SeqCst) {
         return;
     }
-    let busy = !host.pending.lock().unwrap_or_else(|e| e.into_inner()).is_empty() || !host.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty() || host.sending.load(Ordering::SeqCst) > 0;
+    let busy = !host.pending.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+        || !host.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+        || host.sending.load(Ordering::SeqCst) > 0;
     let shown = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false));
     if !busy && !shown {
         if let Some(data) = app.try_state::<Data>() {
@@ -695,7 +710,9 @@ fn hand_off_on_stop(data: PathBuf, app: String) {
         let seconds = playing.map(|at| at.elapsed().as_secs().to_string());
         let mut args = vec![UPLOAD, app.as_str()];
         args.extend(seconds.as_deref());
-        match outside_steam(&args).map(|mut c| c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn()) {
+        match outside_steam(&args)
+            .map(|mut c| c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn())
+        {
             Some(Ok(_)) => note(&data, &format!("{app}: Steam is stopping it; started a Quiver outside Steam to back up and send the saves")),
             Some(Err(e)) => note(&data, &format!("{app}: Steam is stopping it, and the saves couldn't be handed on: {e}")),
             None => note(&data, &format!("{app}: Steam is stopping it, and the saves couldn't be handed on: no systemd-run")),

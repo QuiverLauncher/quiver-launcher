@@ -219,7 +219,10 @@ mod tests {
 
     #[test]
     fn finds_the_program_a_command_starts() {
-        assert_eq!(program_of(r#""C:\Program Files\Quiver Launcher\quiver-launcher.exe" "%1""#).as_deref(), Some(r"C:\Program Files\Quiver Launcher\quiver-launcher.exe"));
+        assert_eq!(
+            program_of(r#""C:\Program Files\Quiver Launcher\quiver-launcher.exe" "%1""#).as_deref(),
+            Some(r"C:\Program Files\Quiver Launcher\quiver-launcher.exe")
+        );
         assert_eq!(program_of(r"C:\Q\quiver.exe %1").as_deref(), Some(r"C:\Q\quiver.exe"));
         assert_eq!(program_of(""), None);
     }

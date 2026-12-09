@@ -32,15 +32,8 @@ fn main() {
     fs::write(out_dir.join("quiver-launcher.exe.zst"), &app_zst).expect("failed to write app payload");
     fs::write(out_dir.join("uninstall.exe.zst"), &uninst_zst).expect("failed to write uninstaller payload");
 
-    let meta = PayloadMeta {
-        app_size: app_bytes.len() as u64,
-        uninstall_size: uninst_bytes.len() as u64,
-    };
-    fs::write(
-        out_dir.join("payload.json"),
-        serde_json::to_string_pretty(&meta).unwrap(),
-    )
-    .expect("failed to write payload.json");
+    let meta = PayloadMeta { app_size: app_bytes.len() as u64, uninstall_size: uninst_bytes.len() as u64 };
+    fs::write(out_dir.join("payload.json"), serde_json::to_string_pretty(&meta).unwrap()).expect("failed to write payload.json");
 
     println!(
         "Packed payload: app {:.2} MB -> {:.2} MB, uninstaller {:.2} MB -> {:.2} MB",

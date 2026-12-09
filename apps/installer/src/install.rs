@@ -40,11 +40,7 @@ pub struct Progress {
 
 impl Progress {
     pub fn new(percent: i32, stage: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self {
-            percent,
-            stage: stage.into(),
-            detail: detail.into(),
-        }
+        Self { percent, stage: stage.into(), detail: detail.into() }
     }
 }
 
@@ -64,9 +60,7 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
     let split = |v: &str| {
         let v = v.trim().trim_start_matches('v');
         let v = v.split('+').next().unwrap_or(v);
-        let (core, pre) = v
-            .split_once('-')
-            .map_or((v, None), |(c, p)| (c, Some(p.to_string())));
+        let (core, pre) = v.split_once('-').map_or((v, None), |(c, p)| (c, Some(p.to_string())));
         let core: Vec<u64> = core.split('.').map(|n| n.parse().unwrap_or(0)).collect();
         (core, pre)
     };
@@ -102,16 +96,11 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
 
 /// Normalizes a user-picked install folder so picking `D:\Games` doesn't dump loose executables into it.
 pub fn normalize_picked_dir(picked: &Path) -> PathBuf {
-    let already_named = picked
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n.eq_ignore_ascii_case(APP_NAME));
+    let already_named = picked.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case(APP_NAME));
     if already_named || picked.join(APP_EXE).is_file() {
         return picked.to_path_buf();
     }
-    let is_empty = fs::read_dir(picked)
-        .map(|mut entries| entries.next().is_none())
-        .unwrap_or(true);
+    let is_empty = fs::read_dir(picked).map(|mut entries| entries.next().is_none()).unwrap_or(true);
     if is_empty {
         picked.to_path_buf()
     } else {
@@ -143,16 +132,9 @@ pub fn detect_existing() -> Option<ExistingInstall> {
         // 1. Standard Add/Remove Programs entry (used by both our installer and Tauri's NSIS).
         if let Ok(key) = hkcu.open_subkey(UNINSTALL_KEY) {
             let version = key.get_value::<String, _>("DisplayVersion").ok();
-            let dir = key
-                .get_value::<String, _>("InstallLocation")
-                .ok()
-                .map(|s| PathBuf::from(s.trim().trim_matches('"')))
-                .or_else(|| {
-                    key.get_value::<String, _>("UninstallString")
-                        .ok()
-                        .and_then(|s| extract_exe_path(&s))
-                        .and_then(|p| p.parent().map(Path::to_path_buf))
-                });
+            let dir = key.get_value::<String, _>("InstallLocation").ok().map(|s| PathBuf::from(s.trim().trim_matches('"'))).or_else(|| {
+                key.get_value::<String, _>("UninstallString").ok().and_then(|s| extract_exe_path(&s)).and_then(|p| p.parent().map(Path::to_path_buf))
+            });
             if let Some(dir) = dir.filter(|d| is_existing_install_dir(d)) {
                 return Some(ExistingInstall { dir, version });
             }
@@ -177,10 +159,7 @@ pub fn detect_existing() -> Option<ExistingInstall> {
     // 3. Fallback: check default %LOCALAPPDATA%\Quiver Launcher folder.
     let def = default_install_dir();
     if is_existing_install_dir(&def) {
-        return Some(ExistingInstall {
-            dir: def,
-            version: None,
-        });
+        return Some(ExistingInstall { dir: def, version: None });
     }
 
     None
@@ -202,20 +181,14 @@ pub fn extract_exe_path(command: &str) -> Option<PathBuf> {
 
 /// Atomically writes `bytes` to `target` with retries in case an old process or AV scanner briefly holds a handle.
 pub fn write_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
-    let parent = target
-        .parent()
-        .ok_or_else(|| format!("Invalid target path: {}", target.display()))?;
+    let parent = target.parent().ok_or_else(|| format!("Invalid target path: {}", target.display()))?;
     fs::create_dir_all(parent).map_err(|e| format!("Couldn't create folder {}: {e}", parent.display()))?;
 
-    let name = target
-        .file_name()
-        .ok_or("Missing file name")?
-        .to_string_lossy();
+    let name = target.file_name().ok_or("Missing file name")?.to_string_lossy();
     let incoming = parent.join(format!("{name}.new"));
     let old = parent.join(format!("{name}.old"));
 
-    fs::write(&incoming, bytes)
-        .map_err(|e| format!("Couldn't write {}: {e}", incoming.display()))?;
+    fs::write(&incoming, bytes).map_err(|e| format!("Couldn't write {}: {e}", incoming.display()))?;
 
     let mut last_err = None;
     for attempt in 0..12 {
@@ -249,67 +222,34 @@ pub fn write_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
     }
 
     let _ = fs::remove_file(&incoming);
-    let err = last_err
-        .map(|e| e.to_string())
-        .unwrap_or_else(|| "file is in use".into());
-    Err(format!(
-        "Couldn't replace {}. Make sure Quiver Launcher isn't running ({err}).",
-        target.display()
-    ))
+    let err = last_err.map(|e| e.to_string()).unwrap_or_else(|| "file is in use".into());
+    Err(format!("Couldn't replace {}. Make sure Quiver Launcher isn't running ({err}).", target.display()))
 }
 
 /// Performs a full install or update into `install_dir`.
-pub fn perform_install(
-    install_dir: &Path,
-    mut on_progress: impl FnMut(Progress),
-) -> Result<(), String> {
-    on_progress(Progress::new(
-        10,
-        "Closing Quiver Launcher…",
-        install_dir.to_string_lossy(),
-    ));
+pub fn perform_install(install_dir: &Path, mut on_progress: impl FnMut(Progress)) -> Result<(), String> {
+    on_progress(Progress::new(10, "Closing Quiver Launcher…", install_dir.to_string_lossy()));
     #[cfg(windows)]
     stop_running_launcher(install_dir);
 
-    on_progress(Progress::new(
-        20,
-        "Unpacking Quiver Launcher…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(20, "Unpacking Quiver Launcher…", install_dir.to_string_lossy()));
     let app_bytes = crate::payload::decompress_app(|done, total| {
         if let Some(share) = done.saturating_mul(45).checked_div(total) {
             let pct = 20 + share as i32;
-            on_progress(Progress::new(
-                pct.min(65),
-                "Unpacking Quiver Launcher…",
-                install_dir.to_string_lossy(),
-            ));
+            on_progress(Progress::new(pct.min(65), "Unpacking Quiver Launcher…", install_dir.to_string_lossy()));
         }
     })?;
 
-    on_progress(Progress::new(
-        70,
-        "Installing files…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(70, "Installing files…", install_dir.to_string_lossy()));
     let uninst_bytes = crate::payload::decompress_uninstaller()?;
 
-    fs::create_dir_all(install_dir)
-        .map_err(|e| format!("Couldn't create {}: {e}", install_dir.display()))?;
+    fs::create_dir_all(install_dir).map_err(|e| format!("Couldn't create {}: {e}", install_dir.display()))?;
 
     write_file_atomic(&install_dir.join(APP_EXE), &app_bytes)?;
-    on_progress(Progress::new(
-        82,
-        "Installing files…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(82, "Installing files…", install_dir.to_string_lossy()));
     write_file_atomic(&install_dir.join(UNINSTALL_EXE), &uninst_bytes)?;
 
-    on_progress(Progress::new(
-        90,
-        "Creating shortcuts…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(90, "Creating shortcuts…", install_dir.to_string_lossy()));
     #[cfg(windows)]
     {
         create_shortcuts(install_dir)?;
@@ -318,41 +258,19 @@ pub fn perform_install(
         notify_shell();
     }
 
-    on_progress(Progress::new(
-        100,
-        "Launching Quiver Launcher…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(100, "Launching Quiver Launcher…", install_dir.to_string_lossy()));
     Ok(())
 }
 
 /// Removes Quiver Launcher executables, shortcuts, and registry entries without touching user games, saves, or settings.
-pub fn perform_uninstall(
-    install_dir: &Path,
-    mut on_progress: impl FnMut(Progress),
-) -> Result<(), String> {
-    on_progress(Progress::new(
-        15,
-        "Closing Quiver Launcher…",
-        install_dir.to_string_lossy(),
-    ));
+pub fn perform_uninstall(install_dir: &Path, mut on_progress: impl FnMut(Progress)) -> Result<(), String> {
+    on_progress(Progress::new(15, "Closing Quiver Launcher…", install_dir.to_string_lossy()));
     #[cfg(windows)]
     stop_running_launcher(install_dir);
 
-    on_progress(Progress::new(
-        45,
-        "Removing application files…",
-        install_dir.to_string_lossy(),
-    ));
+    on_progress(Progress::new(45, "Removing application files…", install_dir.to_string_lossy()));
 
-    for file in [
-        APP_EXE,
-        "quiver-launcher.exe.old",
-        "quiver-launcher.exe.new",
-        UNINSTALL_EXE,
-        "uninstall.exe.old",
-        "uninstall.exe.new",
-    ] {
+    for file in [APP_EXE, "quiver-launcher.exe.old", "quiver-launcher.exe.new", UNINSTALL_EXE, "uninstall.exe.old", "uninstall.exe.new"] {
         let path = install_dir.join(file);
         if path.exists() {
             remove_file_with_retry(&path)?;
@@ -362,11 +280,7 @@ pub fn perform_uninstall(
     // Only remove the directory itself if it's now empty — never delete user files.
     let _ = fs::remove_dir(install_dir);
 
-    on_progress(Progress::new(
-        75,
-        "Removing shortcuts and registration…",
-        "",
-    ));
+    on_progress(Progress::new(75, "Removing shortcuts and registration…", ""));
     #[cfg(windows)]
     {
         remove_shortcuts();
@@ -390,11 +304,7 @@ fn remove_file_with_retry(path: &Path) -> Result<(), String> {
             }
         }
     }
-    Err(format!(
-        "Couldn't remove {} ({}).",
-        path.display(),
-        last_err.map(|e| e.to_string()).unwrap_or_default()
-    ))
+    Err(format!("Couldn't remove {} ({}).", path.display(), last_err.map(|e| e.to_string()).unwrap_or_default()))
 }
 
 /// Launches the installed `quiver-launcher.exe`.
@@ -402,9 +312,7 @@ pub fn launch_app(install_dir: &Path) -> Result<(), String> {
     let exe = install_dir.join(APP_EXE);
     let mut cmd = std::process::Command::new(&exe);
     cmd.current_dir(install_dir);
-    cmd.spawn()
-        .map(|_| ())
-        .map_err(|e| format!("Couldn't start {}: {e}", exe.display()))
+    cmd.spawn().map(|_| ()).map_err(|e| format!("Couldn't start {}: {e}", exe.display()))
 }
 
 // ============================================================================
@@ -464,13 +372,11 @@ fn create_shortcuts(install_dir: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 fn write_lnk(lnk_path: &Path, exe: &Path, working_dir: &Path) -> Result<(), String> {
-    let mut link = mslnk::ShellLink::new(exe)
-        .map_err(|e| format!("Couldn't create shortcut {}: {e}", lnk_path.display()))?;
+    let mut link = mslnk::ShellLink::new(exe).map_err(|e| format!("Couldn't create shortcut {}: {e}", lnk_path.display()))?;
     link.set_working_dir(Some(working_dir.to_string_lossy().into_owned()));
     link.set_name(Some(APP_NAME.to_string()));
     link.set_icon_location(Some(exe.to_string_lossy().into_owned()));
-    link.create_lnk(lnk_path)
-        .map_err(|e| format!("Couldn't save shortcut {}: {e}", lnk_path.display()))
+    link.create_lnk(lnk_path).map_err(|e| format!("Couldn't save shortcut {}: {e}", lnk_path.display()))
 }
 
 #[cfg(windows)]
@@ -499,9 +405,7 @@ fn register_install(install_dir: &Path, installed_bytes: u64) -> Result<(), Stri
     let uninst_str = uninst.to_string_lossy().into_owned();
 
     // Add/Remove Programs (Installed Apps) entry.
-    let (uninst_key, _) = hkcu
-        .create_subkey(UNINSTALL_KEY)
-        .map_err(|e| format!("Couldn't register Quiver Launcher in Windows Settings: {e}"))?;
+    let (uninst_key, _) = hkcu.create_subkey(UNINSTALL_KEY).map_err(|e| format!("Couldn't register Quiver Launcher in Windows Settings: {e}"))?;
     let _ = uninst_key.set_value("DisplayName", &APP_NAME);
     let _ = uninst_key.set_value("DisplayVersion", &VERSION);
     let _ = uninst_key.set_value("Publisher", &PUBLISHER);
@@ -581,13 +485,7 @@ fn unregister_install(install_dir: &Path) {
 
 #[cfg(windows)]
 fn paths_equal(a: &Path, b: &Path) -> bool {
-    let norm = |p: &Path| {
-        p.to_string_lossy()
-            .trim()
-            .trim_end_matches(['\\', '/'])
-            .replace('/', "\\")
-            .to_ascii_lowercase()
-    };
+    let norm = |p: &Path| p.to_string_lossy().trim().trim_end_matches(['\\', '/']).replace('/', "\\").to_ascii_lowercase();
     norm(a) == norm(b)
 }
 
@@ -603,16 +501,12 @@ fn notify_shell() {
 #[cfg(windows)]
 fn stop_running_launcher(install_dir: &Path) {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE, LPARAM, TRUE};
-    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
-    };
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
     use windows_sys::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
-        PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+        OpenProcess, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+        PROCESS_TERMINATE,
     };
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE,
-    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE};
 
     let target_exe = install_dir.join(APP_EXE);
 
@@ -699,16 +593,13 @@ pub fn pick_folder(owner_hwnd: isize, initial_dir: &Path) -> Option<PathBuf> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
     use windows::Win32::UI::Shell::{
-        FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName,
-        FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+        FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
     };
 
     unsafe {
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let opts = dialog.GetOptions().ok()?;
-        dialog
-            .SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST)
-            .ok()?;
+        dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST).ok()?;
         dialog.SetTitle(&HSTRING::from("Choose install folder")).ok()?;
 
         // Walk up to the nearest existing directory for initial folder.
@@ -747,11 +638,7 @@ pub fn maybe_relocate_uninstaller(opts: &crate::cli::Options) -> Result<bool, St
     let Some(parent) = current.parent() else {
         return Ok(false);
     };
-    let target_dir = opts
-        .dir
-        .clone()
-        .or_else(|| detect_existing().map(|e| e.dir))
-        .unwrap_or_else(|| parent.to_path_buf());
+    let target_dir = opts.dir.clone().or_else(|| detect_existing().map(|e| e.dir)).unwrap_or_else(|| parent.to_path_buf());
 
     if !paths_equal(parent, &target_dir) {
         return Ok(false);
@@ -767,11 +654,8 @@ pub fn maybe_relocate_uninstaller(opts: &crate::cli::Options) -> Result<bool, St
     if opts.passive {
         cmd.arg("/P");
     }
-    cmd.arg("--uninstall-from")
-        .arg(&target_dir)
-        .arg("--cleanup-self");
-    cmd.spawn()
-        .map_err(|e| format!("Couldn't start uninstaller: {e}"))?;
+    cmd.arg("--uninstall-from").arg(&target_dir).arg("--cleanup-self");
+    cmd.spawn().map_err(|e| format!("Couldn't start uninstaller: {e}"))?;
     Ok(true)
 }
 
@@ -783,14 +667,8 @@ pub fn schedule_self_delete() {
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
-    let script = format!(
-        "ping 127.0.0.1 -n 3 >NUL & del /F /Q \"{}\"",
-        exe.to_string_lossy()
-    );
-    let _ = std::process::Command::new("cmd.exe")
-        .args(["/C", &script])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+    let script = format!("ping 127.0.0.1 -n 3 >NUL & del /F /Q \"{}\"", exe.to_string_lossy());
+    let _ = std::process::Command::new("cmd.exe").args(["/C", &script]).creation_flags(CREATE_NO_WINDOW).spawn();
 }
 
 #[cfg(test)]
@@ -847,27 +725,9 @@ mod tests {
     #[test]
     fn picks_install_update_or_reinstall_mode() {
         assert_eq!(initial_mode(None), "install");
-        assert_eq!(
-            initial_mode(Some(&ExistingInstall {
-                dir: PathBuf::from("C:\\Q"),
-                version: Some(VERSION.to_string()),
-            })),
-            "reinstall"
-        );
-        assert_eq!(
-            initial_mode(Some(&ExistingInstall {
-                dir: PathBuf::from("C:\\Q"),
-                version: Some("4.0.0".to_string()),
-            })),
-            "update"
-        );
-        assert_eq!(
-            initial_mode(Some(&ExistingInstall {
-                dir: PathBuf::from("C:\\Q"),
-                version: None,
-            })),
-            "update"
-        );
+        assert_eq!(initial_mode(Some(&ExistingInstall { dir: PathBuf::from("C:\\Q"), version: Some(VERSION.to_string()) })), "reinstall");
+        assert_eq!(initial_mode(Some(&ExistingInstall { dir: PathBuf::from("C:\\Q"), version: Some("4.0.0".to_string()) })), "update");
+        assert_eq!(initial_mode(Some(&ExistingInstall { dir: PathBuf::from("C:\\Q"), version: None })), "update");
     }
 
     #[test]
@@ -876,9 +736,6 @@ mod tests {
             extract_exe_path(r#""C:\Users\Me\AppData\Local\Quiver Launcher\uninstall.exe" /S"#),
             Some(PathBuf::from(r"C:\Users\Me\AppData\Local\Quiver Launcher\uninstall.exe"))
         );
-        assert_eq!(
-            extract_exe_path(r"C:\Quiver\quiver-launcher.exe %1"),
-            Some(PathBuf::from(r"C:\Quiver\quiver-launcher.exe"))
-        );
+        assert_eq!(extract_exe_path(r"C:\Quiver\quiver-launcher.exe %1"), Some(PathBuf::from(r"C:\Quiver\quiver-launcher.exe")));
     }
 }

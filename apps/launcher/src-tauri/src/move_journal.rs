@@ -76,7 +76,9 @@ pub fn cancel(data: &Path, id: &str) {
 
 /// Whether two paths name one folder, however they're written.
 fn same(a: &Path, b: &Path) -> bool {
-    a == b || a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b) || (cfg!(windows) && a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()))
+    a == b
+        || a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b)
+        || (cfg!(windows) && a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy()))
 }
 
 /// Whether an app's record has it at `to`: its own path, or, with none, its folder in the apps folder.
@@ -288,7 +290,8 @@ mod tests {
                     fs::create_dir_all(&to).unwrap();
                     fs::write(to.join("save.dat"), b"live").unwrap();
                     fs::create_dir_all(&retired).unwrap();
-                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap()).unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap())
+                        .unwrap();
                 }
                 // Stage 4: crashed with corrupt installs.json.
                 4 => {
@@ -389,7 +392,8 @@ mod tests {
                     fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game" } })).unwrap()).unwrap();
                 }
                 InstallsState::New => {
-                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap()).unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap())
+                        .unwrap();
                 }
                 InstallsState::Corrupt => {
                     fs::write(data.path().join(INSTALLS), b"{corrupt").unwrap();
@@ -402,9 +406,7 @@ mod tests {
             }
 
             // Safety 1: Deleting everything recover() returns NEVER loses the only live copy.
-            let still_live = from.join("save.dat").is_file()
-                || to.join("save.dat").is_file()
-                || retired.join("save.dat").is_file();
+            let still_live = from.join("save.dat").is_file() || to.join("save.dat").is_file() || retired.join("save.dat").is_file();
             assert!(still_live, "SAFETY VIOLATION: crash recovery lost all live copies from {s:?}");
 
             // Liveness: With a readable installs.json, journal drains and installs.json points at an existing live folder.
@@ -420,13 +422,7 @@ mod tests {
             }
         };
 
-        let init = ModelState {
-            from_live: true,
-            to: CopyState::Absent,
-            retired_live: false,
-            journal: false,
-            installs: InstallsState::Old,
-        };
+        let init = ModelState { from_live: true, to: CopyState::Absent, retired_live: false, journal: false, installs: InstallsState::Old };
         let mut visited = HashSet::new();
         let mut queue = VecDeque::new();
         visited.insert(init);

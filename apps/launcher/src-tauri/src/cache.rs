@@ -115,7 +115,11 @@ pub fn hex_of(checksum: &str) -> Option<String> {
 pub fn folder_name(name: &str, or: &str) -> String {
     let safe: String = name.trim().chars().map(|c| if c.is_alphanumeric() || "-_.+ ()".contains(c) { c } else { '_' }).collect();
     let safe = safe.trim_matches(|c| c == '.' || c == ' ').to_string();
-    if safe.is_empty() || crate::install::plain_name(&safe).is_err() { or.to_string() } else { safe }
+    if safe.is_empty() || crate::install::plain_name(&safe).is_err() {
+        or.to_string()
+    } else {
+        safe
+    }
 }
 
 fn read_index(dir: &Path) -> Vec<Cached> {
@@ -847,7 +851,12 @@ mod tests {
     fn an_apps_readme_is_kept_in_one_zip_beside_its_versions_with_its_pictures() {
         let (tmp, cache) = setup();
         put(tmp.path(), &CacheUse { slug: Some("duke".into()), ..uses(&cache, "k1", "1.0") }, "duke.zip", b"duke");
-        let readme = ReadmeCopy { markdown: "# Duke\n![logo](res/logo.png)".into(), raw_base: Some("https://raw.example/duke/main/".into()), html_base: None, fetched_at: Some(5) };
+        let readme = ReadmeCopy {
+            markdown: "# Duke\n![logo](res/logo.png)".into(),
+            raw_base: Some("https://raw.example/duke/main/".into()),
+            html_base: None,
+            fetched_at: Some(5),
+        };
         let logo = "https://raw.example/duke/main/res/logo.png";
         let image = ReadmeImage { url: logo.into(), bytes: b"\x89PNG picture".to_vec(), mime: "image/png".into() };
         assert!(!readme_is(&cache, "k1", "duke", &readme_hash(&readme)));

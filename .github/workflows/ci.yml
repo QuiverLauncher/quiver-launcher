@@ -62,6 +62,7 @@ jobs:
       - run: pnpm test
       # The translation catalogs list every string in the code: a string added without running extract fails here.
       - run: pnpm i18n:check
+      - run: cargo fmt --manifest-path apps/launcher/src-tauri/Cargo.toml -- --check
       - run: cargo clippy --manifest-path apps/launcher/src-tauri/Cargo.toml --lib --bins -- -D warnings
       - run: cargo test --manifest-path apps/launcher/src-tauri/Cargo.toml
 
@@ -160,6 +161,7 @@ jobs:
             apps/launcher/src-tauri
             apps/installer
       - run: pnpm install --frozen-lockfile
+      - run: cargo fmt --manifest-path apps/installer/Cargo.toml -- --check
       - run: cargo clippy --manifest-path apps/installer/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path apps/launcher/src-tauri/Cargo.toml
       - run: cargo test --manifest-path apps/installer/Cargo.toml

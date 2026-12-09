@@ -29,9 +29,7 @@ const META_JSON: &str = include_str!(env!("QUIVER_PAYLOAD_META"));
 pub fn total_installed_bytes() -> u64 {
     #[cfg(feature = "embed-payload")]
     {
-        serde_json::from_str::<PayloadMeta>(META_JSON)
-            .map(|m| m.app_size + m.uninstall_size)
-            .unwrap_or(0)
+        serde_json::from_str::<PayloadMeta>(META_JSON).map(|m| m.app_size + m.uninstall_size).unwrap_or(0)
     }
     #[cfg(not(feature = "embed-payload"))]
     {
@@ -64,19 +62,12 @@ pub fn decompress_uninstaller() -> Result<Vec<u8>, String> {
     }
 }
 
-pub fn decompress_zst(
-    compressed: &[u8],
-    expected_size: u64,
-    mut on_progress: impl FnMut(u64, u64),
-) -> Result<Vec<u8>, String> {
-    let mut decoder =
-        zstd::stream::read::Decoder::new(compressed).map_err(|e| format!("Couldn't open installer payload: {e}"))?;
+pub fn decompress_zst(compressed: &[u8], expected_size: u64, mut on_progress: impl FnMut(u64, u64)) -> Result<Vec<u8>, String> {
+    let mut decoder = zstd::stream::read::Decoder::new(compressed).map_err(|e| format!("Couldn't open installer payload: {e}"))?;
     let mut out = Vec::with_capacity(expected_size as usize);
     let mut buf = [0u8; 64 * 1024];
     loop {
-        let n = decoder
-            .read(&mut buf)
-            .map_err(|e| format!("Couldn't unpack installer payload: {e}"))?;
+        let n = decoder.read(&mut buf).map_err(|e| format!("Couldn't unpack installer payload: {e}"))?;
         if n == 0 {
             break;
         }
