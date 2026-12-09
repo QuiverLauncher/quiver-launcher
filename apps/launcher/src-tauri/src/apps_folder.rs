@@ -409,9 +409,9 @@ pub fn move_apps(data: &Path, from: &Path, to: &Path, apps: &[App], progress: im
         progress(Moving { done: i, total, folder: name.clone(), copied: 0, size: 0 });
         let new = place(app, to).join(name);
         let record = Record { in_apps: true, group: app.group.clone() };
-        let result = fs::create_dir_all(place(app, to))
-            .map_err(|e| explain(&e))
-            .and_then(|_| move_recorded(data, &app.id, old, &new, &record, |copied, size| progress(Moving { done: i, total, folder: name.clone(), copied, size })));
+        let result = fs::create_dir_all(place(app, to)).map_err(|e| explain(&e)).and_then(|_| {
+            move_recorded(data, &app.id, old, &new, &record, |copied, size| progress(Moving { done: i, total, folder: name.clone(), copied, size }))
+        });
         match result {
             Ok(()) => {
                 done.moved += 1;
@@ -500,7 +500,8 @@ fn retired_for(old: &Path) -> PathBuf {
 /// `move_one`, written down first (move_journal.rs): the launcher can't lose track of the app, whenever it stops.
 fn move_recorded(data: &Path, id: &str, old: &Path, new: &Path, record: &Record, progress: impl Fn(u64, u64)) -> Result<(), String> {
     let retired = retired_for(old);
-    let entry = move_journal::Entry { id: id.into(), from: old.into(), to: new.into(), retired: retired.clone(), in_apps: record.in_apps, group: record.group.clone() };
+    let entry =
+        move_journal::Entry { id: id.into(), from: old.into(), to: new.into(), retired: retired.clone(), in_apps: record.in_apps, group: record.group.clone() };
     move_journal::begin(data, entry)?;
     move_one(old, new, &retired, progress).inspect_err(|_| move_journal::cancel(data, id))
 }
@@ -577,7 +578,13 @@ fn size_of(dir: &Path) -> io::Result<u64> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let meta = listed(&entry)?;
-        size += if meta.is_dir() { size_of(&entry.path())? } else if meta.file_type().is_symlink() { 0 } else { meta.len() };
+        size += if meta.is_dir() {
+            size_of(&entry.path())?
+        } else if meta.file_type().is_symlink() {
+            0
+        } else {
+            meta.len()
+        };
     }
     Ok(size)
 }
@@ -775,7 +782,15 @@ mod tests {
         let to = elsewhere.path().join("Games");
         let steps = std::cell::RefCell::new(vec![]);
         let moved = std::cell::RefCell::new(vec![]);
-        let done = move_apps(data.path(), &from, &to, &[app("a", "Game"), app("b", "Gone")], |m| steps.borrow_mut().push((m.done, m.total)), |m| moved.borrow_mut().push((m.id, m.dir))).unwrap();
+        let done = move_apps(
+            data.path(),
+            &from,
+            &to,
+            &[app("a", "Game"), app("b", "Gone")],
+            |m| steps.borrow_mut().push((m.done, m.total)),
+            |m| moved.borrow_mut().push((m.id, m.dir)),
+        )
+        .unwrap();
         assert_eq!(fs::read_to_string(to.join("Game/data/save.dat")).unwrap(), "saved");
         assert!(!from.join("Game").exists() && !from.join(".staging").exists());
         assert_eq!(current(data.path()), to);
@@ -840,7 +855,9 @@ mod tests {
         let to = current(data.path());
         fs::create_dir_all(&to).unwrap();
         let moved = std::cell::RefCell::new(vec![]);
-        let done = move_apps(data.path(), &to, &to, &[kept("a", "YuGiOhRecomp", &shared), kept("b", "YuGiOh", &shared)], |_| {}, |m| moved.borrow_mut().push(m.id)).unwrap();
+        let done =
+            move_apps(data.path(), &to, &to, &[kept("a", "YuGiOhRecomp", &shared), kept("b", "YuGiOh", &shared)], |_| {}, |m| moved.borrow_mut().push(m.id))
+                .unwrap();
         assert_eq!(fs::read_to_string(to.join("YuGiOh/save.dat")).unwrap(), "saved");
         assert!(done.failed.is_empty(), "{:?}", done.failed);
         assert_eq!(moved.into_inner(), ["a"]);
@@ -858,7 +875,12 @@ mod tests {
         fs::create_dir_all(v3.path().join("Apps/SM64")).unwrap();
         fs::write(v3.path().join("Apps/SM64/game.exe"), "mario").unwrap();
         let to = data.path().join("Games");
-        let apps = [app("a", "sm64"), kept("z", "zelda", &v3.path().join("Apps/Zelda64Recomp")), kept("m", "sm64", &v3.path().join("Apps/SM64")), kept("gone", "x", &v3.path().join("Apps/Gone"))];
+        let apps = [
+            app("a", "sm64"),
+            kept("z", "zelda", &v3.path().join("Apps/Zelda64Recomp")),
+            kept("m", "sm64", &v3.path().join("Apps/SM64")),
+            kept("gone", "x", &v3.path().join("Apps/Gone")),
+        ];
         let steps = std::cell::RefCell::new(vec![]);
         let done = move_apps(data.path(), &from, &to, &apps, |m| steps.borrow_mut().push((m.done, m.total)), |_| {}).unwrap();
         assert_eq!(fs::read_to_string(to.join("Zelda64Recomp/saves/file1.sav")).unwrap(), "link");
@@ -961,11 +983,18 @@ mod tests {
         fs::create_dir_all(&to).unwrap();
         let moved = std::cell::RefCell::new(vec![]);
         // Something takes Second's name in the new folder once the move has begun.
-        let done = move_apps(data.path(), &from, &to, &[app("1", "First"), app("2", "Second"), app("3", "Third")], |m| {
-            if m.folder == "Second" && m.copied == 0 {
-                fs::create_dir_all(to.join("Second")).unwrap();
-            }
-        }, |m| moved.borrow_mut().push((m.id, m.dir)))
+        let done = move_apps(
+            data.path(),
+            &from,
+            &to,
+            &[app("1", "First"), app("2", "Second"), app("3", "Third")],
+            |m| {
+                if m.folder == "Second" && m.copied == 0 {
+                    fs::create_dir_all(to.join("Second")).unwrap();
+                }
+            },
+            |m| moved.borrow_mut().push((m.id, m.dir)),
+        )
         .unwrap();
         assert_eq!(done.failed.len(), 1);
         assert_eq!(done.failed[0].folder, "Second");

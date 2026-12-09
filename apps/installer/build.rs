@@ -38,18 +38,14 @@ fn main() {
         String::new()
     };
 
-    let built_html = html
-        .replace("{{ICON_DATA_URI}}", &icon_uri)
-        .replace("{{FONT_FACE_CSS}}", &font_css);
+    let built_html = html.replace("{{ICON_DATA_URI}}", &icon_uri).replace("{{FONT_FACE_CSS}}", &font_css);
     fs::write(out_dir.join("ui.html"), built_html).expect("failed to write OUT_DIR/ui.html");
 
     // Payload files for `embed-payload` builds (produced by `pack-payload`).
     println!("cargo:rerun-if-env-changed=QUIVER_SETUP_PAYLOAD_DIR");
     if env::var_os("CARGO_FEATURE_EMBED_PAYLOAD").is_some() {
-        let payload_dir = PathBuf::from(
-            env::var("QUIVER_SETUP_PAYLOAD_DIR")
-                .expect("QUIVER_SETUP_PAYLOAD_DIR must be set when building with --features embed-payload"),
-        );
+        let payload_dir =
+            PathBuf::from(env::var("QUIVER_SETUP_PAYLOAD_DIR").expect("QUIVER_SETUP_PAYLOAD_DIR must be set when building with --features embed-payload"));
         let app_zst = payload_dir.join("quiver-launcher.exe.zst");
         let uninst_zst = payload_dir.join("uninstall.exe.zst");
         let meta_json = payload_dir.join("payload.json");

@@ -11,35 +11,23 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller,
-    ICoreWebView2Controller2, ICoreWebView2Settings3, COREWEBVIEW2_COLOR,
+    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller, ICoreWebView2Controller2, ICoreWebView2Settings3, COREWEBVIEW2_COLOR,
 };
-use webview2_com::{
-    CreateCoreWebView2ControllerCompletedHandler,
-    CreateCoreWebView2EnvironmentCompletedHandler, WebMessageReceivedEventHandler,
-};
+use webview2_com::{CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, WebMessageReceivedEventHandler};
 use windows_core::{Interface, HSTRING, PCWSTR};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
-use windows_sys::Win32::Graphics::Gdi::{
-    CreateSolidBrush, DeleteObject, GetMonitorInfoW, MonitorFromPoint, HBRUSH, MONITORINFO,
-    MONITOR_DEFAULTTONEAREST,
-};
+use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, DeleteObject, GetMonitorInfoW, MonitorFromPoint, HBRUSH, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows_sys::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::MARGINS;
-use windows_sys::Win32::UI::HiDpi::{
-    GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
-    MDT_EFFECTIVE_DPI,
-};
+use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, MDT_EFFECTIVE_DPI};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos,
-    GetMessageW, GetWindowLongPtrW, KillTimer, LoadCursorW, LoadIconW, PostMessageW,
-    PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer,
-    SetWindowLongPtrW, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA,
-    HTCAPTION, IDC_ARROW, MSG, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED,
-    WM_NCLBUTTONDOWN, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_CLIPCHILDREN, WS_EX_APPWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetCursorPos, GetMessageW, GetWindowLongPtrW, KillTimer, LoadCursorW,
+    LoadIconW, PostMessageW, PostQuitMessage, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW, ShowWindow, TranslateMessage,
+    CS_HREDRAW, CS_VREDRAW, GWLP_USERDATA, HTCAPTION, IDC_ARROW, MSG, SW_SHOW, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_NCLBUTTONDOWN, WM_SIZE,
+    WM_TIMER, WNDCLASSEXW, WS_CLIPCHILDREN, WS_EX_APPWINDOW, WS_POPUP,
 };
 
 const LOGICAL_WIDTH: i32 = 640;
@@ -113,21 +101,9 @@ impl WindowState {
 
     fn resize_webview(&self) {
         if let Some(ctrl) = &self.controller {
-            let mut rc = RECT {
-                left: 0,
-                top: 0,
-                right: 0,
-                bottom: 0,
-            };
+            let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
             unsafe { GetClientRect(self.hwnd, &mut rc) };
-            let _ = unsafe {
-                ctrl.SetBounds(windows::Win32::Foundation::RECT {
-                    left: rc.left,
-                    top: rc.top,
-                    right: rc.right,
-                    bottom: rc.bottom,
-                })
-            };
+            let _ = unsafe { ctrl.SetBounds(windows::Win32::Foundation::RECT { left: rc.left, top: rc.top, right: rc.right, bottom: rc.bottom }) };
         }
     }
 
@@ -157,9 +133,7 @@ impl WindowState {
                     (94, "Creating shortcuts…"),
                     (100, "Launching Quiver Launcher…"),
                 ] {
-                    push(UiEvent::PostJson(
-                        json!({ "type": "progress", "percent": pct, "stage": stage, "detail": dir.to_string_lossy() }).to_string(),
-                    ));
+                    push(UiEvent::PostJson(json!({ "type": "progress", "percent": pct, "stage": stage, "detail": dir.to_string_lossy() }).to_string()));
                     std::thread::sleep(std::time::Duration::from_millis(320));
                 }
                 push(UiEvent::Busy(false));
@@ -218,14 +192,9 @@ impl WindowState {
             };
 
             if is_preview {
-                for (pct, stage) in [
-                    (25, "Closing Quiver Launcher…"),
-                    (60, "Removing application files…"),
-                    (90, "Removing shortcuts and registration…"),
-                ] {
-                    push(UiEvent::PostJson(
-                        json!({ "type": "progress", "percent": pct, "stage": stage, "detail": dir.to_string_lossy() }).to_string(),
-                    ));
+                for (pct, stage) in [(25, "Closing Quiver Launcher…"), (60, "Removing application files…"), (90, "Removing shortcuts and registration…")]
+                {
+                    push(UiEvent::PostJson(json!({ "type": "progress", "percent": pct, "stage": stage, "detail": dir.to_string_lossy() }).to_string()));
                     std::thread::sleep(std::time::Duration::from_millis(300));
                 }
                 push(UiEvent::Busy(false));
@@ -413,99 +382,48 @@ fn apply_dwm_chrome(hwnd: HWND) {
     unsafe {
         // Dark mode (20)
         let dark: u32 = 1;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            20,
-            &dark as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+        let _ = DwmSetWindowAttribute(hwnd, 20, &dark as *const _ as *const _, std::mem::size_of::<u32>() as u32);
         // Rounded corners on Windows 11 (33 = DWMWA_WINDOW_CORNER_PREFERENCE, 2 = DWMWCP_ROUND)
         let corner: u32 = 2;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            33,
-            &corner as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+        let _ = DwmSetWindowAttribute(hwnd, 33, &corner as *const _ as *const _, std::mem::size_of::<u32>() as u32);
         // Hairline border #262d36 in BGR COLORREF (34 = DWMWA_BORDER_COLOR)
         let border: u32 = 0x0036_2D26;
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            34,
-            &border as *const _ as *const _,
-            std::mem::size_of::<u32>() as u32,
-        );
+        let _ = DwmSetWindowAttribute(hwnd, 34, &border as *const _ as *const _, std::mem::size_of::<u32>() as u32);
         // Native drop shadow on frameless popup
-        let margins = MARGINS {
-            cxLeftWidth: 0,
-            cxRightWidth: 0,
-            cyTopHeight: 0,
-            cyBottomHeight: 1,
-        };
+        let margins = MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 1 };
         let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
     }
 }
 
-fn init_webview2(
-    hwnd: HWND,
-    state: Rc<RefCell<WindowState>>,
-    user_data_dir: &Path,
-) -> Result<(), String> {
+fn init_webview2(hwnd: HWND, state: Rc<RefCell<WindowState>>, user_data_dir: &Path) -> Result<(), String> {
     let data_dir = HSTRING::from(user_data_dir.as_os_str());
     let state_env = state.clone();
 
-    let handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(
-        move |err, env| {
+    let handler = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(move |err, env| {
+        err?;
+        let Some(env) = env else {
+            return Ok(());
+        };
+        let state_ctrl = state_env.clone();
+        let ctrl_handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |err, controller| {
             err?;
-            let Some(env) = env else {
+            let Some(controller) = controller else {
                 return Ok(());
             };
-            let state_ctrl = state_env.clone();
-            let ctrl_handler = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(
-                move |err, controller| {
-                    err?;
-                    let Some(controller) = controller else {
-                        return Ok(());
-                    };
-                    setup_controller(hwnd, controller, state_ctrl.clone())?;
-                    Ok(())
-                },
-            ));
-            unsafe {
-                env.CreateCoreWebView2Controller(
-                    windows::Win32::Foundation::HWND(hwnd as *mut _),
-                    &ctrl_handler,
-                )
-            }
-        },
-    ));
+            setup_controller(hwnd, controller, state_ctrl.clone())?;
+            Ok(())
+        }));
+        unsafe { env.CreateCoreWebView2Controller(windows::Win32::Foundation::HWND(hwnd as *mut _), &ctrl_handler) }
+    }));
 
-    unsafe {
-        CreateCoreWebView2EnvironmentWithOptions(
-            PCWSTR::null(),
-            PCWSTR(data_dir.as_ptr()),
-            None,
-            &handler,
-        )
-    }
-    .map_err(|e| format!("Couldn't start WebView2: {e}"))
+    unsafe { CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), PCWSTR(data_dir.as_ptr()), None, &handler) }
+        .map_err(|e| format!("Couldn't start WebView2: {e}"))
 }
 
-fn setup_controller(
-    hwnd: HWND,
-    controller: ICoreWebView2Controller,
-    state: Rc<RefCell<WindowState>>,
-) -> windows_core::Result<()> {
+fn setup_controller(hwnd: HWND, controller: ICoreWebView2Controller, state: Rc<RefCell<WindowState>>) -> windows_core::Result<()> {
     // Match Night Navy (#090f17) before first paint so there is never a white flash.
     if let Ok(ctrl2) = controller.cast::<ICoreWebView2Controller2>() {
-        let _ = unsafe {
-            ctrl2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR {
-                A: 255,
-                R: 9,
-                G: 15,
-                B: 23,
-            })
-        };
+        let _ = unsafe { ctrl2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: 9, G: 15, B: 23 }) };
     }
 
     let webview = unsafe { controller.CoreWebView2()? };
@@ -522,21 +440,9 @@ fn setup_controller(
     }
 
     // Size controller to fill the window.
-    let mut rc = RECT {
-        left: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-    };
+    let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(hwnd, &mut rc) };
-    let _ = unsafe {
-        controller.SetBounds(windows::Win32::Foundation::RECT {
-            left: rc.left,
-            top: rc.top,
-            right: rc.right,
-            bottom: rc.bottom,
-        })
-    };
+    let _ = unsafe { controller.SetBounds(windows::Win32::Foundation::RECT { left: rc.left, top: rc.top, right: rc.right, bottom: rc.bottom }) };
     let _ = unsafe { controller.SetIsVisible(true) };
 
     // Handle JS -> Rust messages.
@@ -615,9 +521,7 @@ fn handle_js_message(state: &Rc<RefCell<WindowState>>, msg: JsMessage) {
         JsMessage::Browse { dir } => {
             let (hwnd, initial, busy) = {
                 let s = state.borrow();
-                let initial = dir
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| s.config.install_dir.clone());
+                let initial = dir.map(PathBuf::from).unwrap_or_else(|| s.config.install_dir.clone());
                 (s.hwnd as isize, initial, s.busy)
             };
             if busy {
@@ -641,12 +545,7 @@ fn handle_js_message(state: &Rc<RefCell<WindowState>>, msg: JsMessage) {
     }
 }
 
-unsafe extern "system" fn wnd_proc(
-    hwnd: HWND,
-    msg: u32,
-    wparam: WPARAM,
-    lparam: LPARAM,
-) -> LRESULT {
+unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const RefCell<WindowState>;
     if ptr.is_null() {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -667,8 +566,7 @@ unsafe extern "system" fn wnd_proc(
                 suggested.top,
                 suggested.right - suggested.left,
                 suggested.bottom - suggested.top,
-                windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOZORDER
-                    | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
+                windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOZORDER | windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOACTIVATE,
             );
             state.borrow().resize_webview();
             0

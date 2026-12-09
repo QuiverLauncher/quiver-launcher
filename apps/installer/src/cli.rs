@@ -58,11 +58,7 @@ pub fn parse_args_str(input: &str) -> Options {
         // `update.rs`'s `/P /R /D=D:\Games\Quiver Launcher` works even with spaces.
         if rest.len() >= 3 && rest[..3].eq_ignore_ascii_case("/D=") {
             let value = rest[3..].trim();
-            let path = value
-                .strip_prefix('"')
-                .and_then(|v| v.strip_suffix('"'))
-                .unwrap_or(value)
-                .trim();
+            let path = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(value).trim();
             if !path.is_empty() {
                 opts.dir = Some(PathBuf::from(path));
             }
@@ -154,9 +150,7 @@ mod tests {
 
     #[test]
     fn parses_nsis_self_update_args_with_spaces() {
-        let opts = parse_raw_cmdline(
-            r#""C:\Users\Player\AppData\Local\Temp\QuiverLauncher_4.3.0_x64-setup.exe" /P /R /D=D:\Games\Quiver Launcher"#,
-        );
+        let opts = parse_raw_cmdline(r#""C:\Users\Player\AppData\Local\Temp\QuiverLauncher_4.3.0_x64-setup.exe" /P /R /D=D:\Games\Quiver Launcher"#);
         assert!(opts.passive);
         assert!(opts.relaunch);
         assert!(!opts.silent);
@@ -173,9 +167,7 @@ mod tests {
 
     #[test]
     fn parses_uninstall_relocation_args() {
-        let opts = parse_raw_cmdline(
-            r#""C:\Temp\quiver-uninstall-123.exe" --uninstall-from "C:\Users\Me\AppData\Local\Quiver Launcher" --cleanup-self"#,
-        );
+        let opts = parse_raw_cmdline(r#""C:\Temp\quiver-uninstall-123.exe" --uninstall-from "C:\Users\Me\AppData\Local\Quiver Launcher" --cleanup-self"#);
         assert!(opts.uninstall);
         assert!(opts.cleanup_self);
         assert_eq!(opts.dir, Some(PathBuf::from(r"C:\Users\Me\AppData\Local\Quiver Launcher")));

@@ -59,19 +59,13 @@ pub fn is_full_absolute(raw: &str) -> bool {
 /// On Windows, a path starting with a single `/` or `\` (e.g. `"/Apps"` or `"\Games\Apps"`) names a folder from the
 /// current drive's root without hardcoding a drive letter.
 fn is_windows_drive_root_relative(raw: &str) -> bool {
-    cfg!(windows)
-        && ((raw.starts_with('/') && !raw.starts_with("//")) || (raw.starts_with('\\') && !raw.starts_with(r"\\")))
+    cfg!(windows) && ((raw.starts_with('/') && !raw.starts_with("//")) || (raw.starts_with('\\') && !raw.starts_with(r"\\")))
 }
 
 /// Whether `raw` uses an explicit portable-relative prefix (`"."`, `"./"`, `"../"`, or Windows drive-root `"/..."`),
 /// distinguishing it from plain names relative to an app folder (`"sm64.exe"`) or `appsDir` (`"Ports/N64"`).
 fn is_explicit_portable_relative(raw: &str) -> bool {
-    raw == "."
-        || raw.starts_with("./")
-        || raw.starts_with(".\\")
-        || raw.starts_with("../")
-        || raw.starts_with("..\\")
-        || is_windows_drive_root_relative(raw)
+    raw == "." || raw.starts_with("./") || raw.starts_with(".\\") || raw.starts_with("../") || raw.starts_with("..\\") || is_windows_drive_root_relative(raw)
 }
 
 /// Lexically cleans `.` and `..` components without touching the filesystem, never popping past the root/prefix.

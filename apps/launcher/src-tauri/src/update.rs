@@ -102,11 +102,7 @@ fn windows_kind(exe: PathBuf, dir: PathBuf) -> Kind {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn installer_args(dir: &Path) -> std::ffi::OsString {
     let text = dir.as_os_str().to_string_lossy();
-    let plain = if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
-        Some(format!(r"\\{share}"))
-    } else {
-        text.strip_prefix(r"\\?\").map(str::to_string)
-    };
+    let plain = if let Some(share) = text.strip_prefix(r"\\?\UNC\") { Some(format!(r"\\{share}")) } else { text.strip_prefix(r"\\?\").map(str::to_string) };
     let mut args = std::ffi::OsString::from("/P /R /D=");
     match plain {
         Some(plain) => args.push(plain),
@@ -299,11 +295,8 @@ pub fn clean_up(current: &Path) {
 /// The exe from a portable release's zip.
 pub fn exe_from_zip(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let mut zip = zip::ZipArchive::new(io::Cursor::new(bytes)).map_err(|e| format!("The update can't be opened: {e}"))?;
-    let name = zip
-        .file_names()
-        .find(|n| n.to_lowercase().ends_with(".exe") && !n.contains('/'))
-        .map(str::to_string)
-        .ok_or("The update has no program in it.")?;
+    let name =
+        zip.file_names().find(|n| n.to_lowercase().ends_with(".exe") && !n.contains('/')).map(str::to_string).ok_or("The update has no program in it.")?;
     let mut exe = Vec::new();
     zip.by_name(&name).map_err(|e| e.to_string())?.read_to_end(&mut exe).map_err(|e| e.to_string())?;
     Ok(exe)
@@ -387,7 +380,8 @@ pub fn clean_up_app(app: &Path) {
 #[cfg(target_os = "macos")]
 pub fn mac_check(current: &Path, new: &Path) -> Result<(), String> {
     use std::process::Command;
-    let verified = Command::new("/usr/bin/codesign").args(["--verify", "--deep", "--strict"]).arg(new).output().map_err(|e| format!("Couldn't check the update: {e}"))?;
+    let verified =
+        Command::new("/usr/bin/codesign").args(["--verify", "--deep", "--strict"]).arg(new).output().map_err(|e| format!("Couldn't check the update: {e}"))?;
     if !verified.status.success() {
         return Err("The update's app isn't signed properly, so it wasn't installed.".into());
     }
@@ -461,7 +455,14 @@ mod tests {
     #[test]
     fn finds_the_download_for_each_kind_of_copy() {
         let mut r = release("v4.0.1", false);
-        for name in ["Quiver Launcher_4.0.1_x64-setup.exe", PORTABLE_ZIP, "Quiver Launcher_4.0.1_amd64.AppImage", "Quiver Launcher_4.0.1_aarch64.AppImage", "QuiverLauncher_4.0.1_arm64.apk", "QuiverLauncher_4.0.1_x86_64.flatpak"] {
+        for name in [
+            "Quiver Launcher_4.0.1_x64-setup.exe",
+            PORTABLE_ZIP,
+            "Quiver Launcher_4.0.1_amd64.AppImage",
+            "Quiver Launcher_4.0.1_aarch64.AppImage",
+            "QuiverLauncher_4.0.1_arm64.apk",
+            "QuiverLauncher_4.0.1_x86_64.flatpak",
+        ] {
             r.assets.push(Asset { name: name.into(), browser_download_url: String::new() });
         }
         assert_eq!(asset(&r, &Kind::Installer("q".into())).unwrap().name, "Quiver Launcher_4.0.1_x64-setup.exe");
@@ -541,7 +542,10 @@ mod tests {
         add("Quiver Launcher.app/Contents/Info.plist", b"<plist/>", 0o644);
         add("Quiver Launcher.app/Contents/MacOS/quiver-launcher", program, 0o755);
         add("Quiver Launcher.app/Contents/Frameworks/Q.framework/Versions/A/Q", b"lib", 0o755);
-        for (link, to) in [("Quiver Launcher.app/Contents/Frameworks/Q.framework/Versions/Current", "A"), ("Quiver Launcher.app/Contents/Frameworks/Q.framework/Q", "Versions/Current/Q")] {
+        for (link, to) in [
+            ("Quiver Launcher.app/Contents/Frameworks/Q.framework/Versions/Current", "A"),
+            ("Quiver Launcher.app/Contents/Frameworks/Q.framework/Q", "Versions/Current/Q"),
+        ] {
             let mut header = tar::Header::new_gnu();
             header.set_entry_type(tar::EntryType::Symlink);
             header.set_size(0);
@@ -562,10 +566,18 @@ mod tests {
 
     #[test]
     fn finds_the_mac_app_bundle_and_its_update() {
-        assert_eq!(mac_bundle(Path::new("/Applications/Quiver Launcher.app/Contents/MacOS/quiver-launcher")), Some(PathBuf::from("/Applications/Quiver Launcher.app")));
+        assert_eq!(
+            mac_bundle(Path::new("/Applications/Quiver Launcher.app/Contents/MacOS/quiver-launcher")),
+            Some(PathBuf::from("/Applications/Quiver Launcher.app"))
+        );
         assert_eq!(mac_bundle(Path::new("/Users/me/dev/target/debug/quiver-launcher")), None);
         let mut r = release("v4.3.0", false);
-        for name in ["QuiverLauncher_4.3.0_universal.dmg", "QuiverLauncher_4.3.0_universal.dmg.sig", "QuiverLauncher_4.3.0_universal.app.tar.gz", "QuiverLauncher_4.3.0_universal.app.tar.gz.sig"] {
+        for name in [
+            "QuiverLauncher_4.3.0_universal.dmg",
+            "QuiverLauncher_4.3.0_universal.dmg.sig",
+            "QuiverLauncher_4.3.0_universal.app.tar.gz",
+            "QuiverLauncher_4.3.0_universal.app.tar.gz.sig",
+        ] {
             r.assets.push(Asset { name: name.into(), browser_download_url: String::new() });
         }
         assert_eq!(asset(&r, &Kind::MacApp("/Applications/Quiver Launcher.app".into())).unwrap().name, "QuiverLauncher_4.3.0_universal.app.tar.gz");

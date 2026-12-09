@@ -39,24 +39,14 @@ pub fn run_app(standalone_uninstaller: bool) -> i32 {
 fn run_with_options(opts: &cli::Options, standalone_uninstaller: bool) -> i32 {
     let existing = install::detect_existing();
 
-    let install_dir = opts
-        .dir
-        .clone()
-        .or_else(|| existing.as_ref().map(|e| e.dir.clone()))
-        .unwrap_or_else(install::default_install_dir);
+    let install_dir = opts.dir.clone().or_else(|| existing.as_ref().map(|e| e.dir.clone())).unwrap_or_else(install::default_install_dir);
 
     // Silent mode: perform install/update or uninstall with no window.
     if opts.silent {
         let res = if opts.uninstall {
             install::perform_uninstall(&install_dir, |_| {})
         } else {
-            install::perform_install(&install_dir, |_| {}).and_then(|()| {
-                if opts.relaunch {
-                    install::launch_app(&install_dir)
-                } else {
-                    Ok(())
-                }
-            })
+            install::perform_install(&install_dir, |_| {}).and_then(|()| if opts.relaunch { install::launch_app(&install_dir) } else { Ok(()) })
         };
         return match res {
             Ok(()) => 0,
@@ -73,16 +63,8 @@ fn run_with_options(opts: &cli::Options, standalone_uninstaller: bool) -> i32 {
         Some("update") => ("update".to_string(), true, Some("4.1.0".to_string())),
         Some("reinstall") => ("reinstall".to_string(), true, Some(install::VERSION.to_string())),
         Some("uninstall") => ("uninstall".to_string(), true, Some(install::VERSION.to_string())),
-        _ if opts.uninstall => (
-            "uninstall".to_string(),
-            existing.is_some(),
-            existing.as_ref().and_then(|e| e.version.clone()),
-        ),
-        _ => (
-            install::initial_mode(existing.as_ref()).to_string(),
-            existing.is_some(),
-            existing.as_ref().and_then(|e| e.version.clone()),
-        ),
+        _ if opts.uninstall => ("uninstall".to_string(), existing.is_some(), existing.as_ref().and_then(|e| e.version.clone())),
+        _ => (install::initial_mode(existing.as_ref()).to_string(), existing.is_some(), existing.as_ref().and_then(|e| e.version.clone())),
     };
 
     // Interactive mode auto-launches when finished; passive mode launches when /R is passed (or always on interactive).
@@ -92,13 +74,7 @@ fn run_with_options(opts: &cli::Options, standalone_uninstaller: bool) -> i32 {
     {
         if !webview2_fallback::present() {
             if opts.passive {
-                let res = install::perform_install(&install_dir, |_| {}).and_then(|()| {
-                    if relaunch {
-                        install::launch_app(&install_dir)
-                    } else {
-                        Ok(())
-                    }
-                });
+                let res = install::perform_install(&install_dir, |_| {}).and_then(|()| if relaunch { install::launch_app(&install_dir) } else { Ok(()) });
                 return if res.is_ok() { 0 } else { 1 };
             }
             return match webview2_fallback::run_fallback(opts.uninstall, &install_dir, relaunch) {

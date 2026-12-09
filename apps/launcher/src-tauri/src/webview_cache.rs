@@ -125,20 +125,11 @@ pub fn browser_args(debug_port: Option<&str>, limit_mb: u64, disable_gpu: bool, 
 /// - Otherwise, an absolute `webviewDir` from `settings.json` is honoured.
 /// - Standard installs return `None` so Tauri keeps `%LOCALAPPDATA%\<id>` and
 ///   existing players stay signed in.
-pub fn custom_data_dir(
-    data_dir: &Path,
-    isolated: bool,
-    debug_port: bool,
-    configured: Option<&str>,
-) -> Option<PathBuf> {
+pub fn custom_data_dir(data_dir: &Path, isolated: bool, debug_port: bool, configured: Option<&str>) -> Option<PathBuf> {
     if debug_port || isolated {
         return Some(data_dir.join("webview"));
     }
-    configured
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
+    configured.map(str::trim).filter(|p| !p.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
 /// The `EBWebView` folder WebView2 creates inside `data_directory` (or inside
@@ -155,13 +146,7 @@ pub fn maintain(ebwebview: &Path, version: &str, limit_mb: u64) {
     maintain_with(ebwebview, version, startup_cache_ceiling(limit_mb), CODE_CACHE_CEILING, SystemTime::now());
 }
 
-fn maintain_with(
-    ebwebview: &Path,
-    version: &str,
-    cache_ceiling: u64,
-    code_cache_ceiling: u64,
-    now: SystemTime,
-) {
+fn maintain_with(ebwebview: &Path, version: &str, cache_ceiling: u64, code_cache_ceiling: u64, now: SystemTime) {
     if !ebwebview.is_dir() {
         return;
     }
@@ -195,12 +180,7 @@ fn maintain_with(
             if !path.is_file() {
                 continue;
             }
-            let stale = entry
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| now.duration_since(t).ok())
-                .is_some_and(|age| age > CRASH_MAX_AGE);
+            let stale = entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| now.duration_since(t).ok()).is_some_and(|age| age > CRASH_MAX_AGE);
             if stale {
                 let _ = fs::remove_file(&path);
             }
@@ -220,12 +200,7 @@ fn maintain_with(
     if let Ok(entries) = fs::read_dir(ebwebview) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_file()
-                && path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("BrowserMetrics") && n.ends_with(".pma"))
-            {
+            if path.is_file() && path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("BrowserMetrics") && n.ends_with(".pma")) {
                 let _ = fs::remove_file(&path);
             }
         }
@@ -240,13 +215,7 @@ pub fn stats(ebwebview: &Path, isolated: bool) -> Status {
     let code_cache = default_profile.join("Code Cache");
     let (total_bytes, files) = dir_usage(ebwebview);
     let cache_bytes = dir_bytes(&http_cache) + dir_bytes(&code_cache);
-    Status {
-        dir: ebwebview.to_string_lossy().into_owned(),
-        total_bytes,
-        cache_bytes,
-        files,
-        isolated,
-    }
+    Status { dir: ebwebview.to_string_lossy().into_owned(), total_bytes, cache_bytes, files, isolated }
 }
 
 fn dir_bytes(path: &Path) -> u64 {
@@ -282,25 +251,14 @@ fn dir_usage(root: &Path) -> (u64, usize) {
 #[cfg(windows)]
 pub async fn clear_disk_cache(window: &tauri::WebviewWindow<crate::AppRuntime>) -> Result<(), String> {
     use webview2_com::ClearBrowsingDataCompletedHandler;
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, ICoreWebView2Profile2, ICoreWebView2_13,
-    };
+    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2Profile2, ICoreWebView2_13, COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE};
     use windows_core::Interface;
 
     let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
     let dispatched = window.with_webview(move |webview| unsafe {
         let result: Result<(), String> = (|| {
-            let core = webview
-                .controller()
-                .CoreWebView2()
-                .map_err(|e| e.to_string())?
-                .cast::<ICoreWebView2_13>()
-                .map_err(|e| e.to_string())?;
-            let profile = core
-                .Profile()
-                .map_err(|e| e.to_string())?
-                .cast::<ICoreWebView2Profile2>()
-                .map_err(|e| e.to_string())?;
+            let core = webview.controller().CoreWebView2().map_err(|e| e.to_string())?.cast::<ICoreWebView2_13>().map_err(|e| e.to_string())?;
+            let profile = core.Profile().map_err(|e| e.to_string())?.cast::<ICoreWebView2Profile2>().map_err(|e| e.to_string())?;
             let mut sender = Some(tx);
             let handler = ClearBrowsingDataCompletedHandler::create(Box::new(move |res| {
                 if let Some(tx) = sender.take() {
@@ -308,9 +266,7 @@ pub async fn clear_disk_cache(window: &tauri::WebviewWindow<crate::AppRuntime>) 
                 }
                 Ok(())
             }));
-            profile
-                .ClearBrowsingData(COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, &handler)
-                .map_err(|e| e.to_string())?;
+            profile.ClearBrowsingData(COREWEBVIEW2_BROWSING_DATA_KINDS_DISK_CACHE, &handler).map_err(|e| e.to_string())?;
             Ok(())
         })();
         if let Err(err) = result {

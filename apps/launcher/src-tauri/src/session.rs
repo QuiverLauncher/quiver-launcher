@@ -14,9 +14,9 @@ use std::process::{Child, ExitStatus};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[cfg(not(windows))]
 use sysinfo::Signal;
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 /// A newer game supersedes an older one's tracking.
 static LATEST: AtomicU64 = AtomicU64::new(0);
@@ -121,7 +121,11 @@ pub fn close_combo(on: bool, buttons: Option<Vec<String>>) {
 /// The buttons that close the game being played.
 pub fn close_buttons() -> Vec<String> {
     let buttons = CLOSE_BUTTONS.lock().unwrap_or_else(|e| e.into_inner());
-    if buttons.is_empty() { DEFAULT_BUTTONS.map(String::from).to_vec() } else { buttons.clone() }
+    if buttons.is_empty() {
+        DEFAULT_BUTTONS.map(String::from).to_vec()
+    } else {
+        buttons.clone()
+    }
 }
 
 /// Closes the game being played and everything it started (in the background);
@@ -165,10 +169,8 @@ fn close_tree(root: Option<Pid>, dir: Option<&Path>, since: u64, grace: Duration
             return format!("{} processes quit when asked", targets.len());
         }
     }
-    let forced: Vec<String> = targets
-        .iter()
-        .filter_map(|pid| system.process(*pid).filter(|p| p.kill()).map(|p| format!("{pid} {}", p.name().to_string_lossy())))
-        .collect();
+    let forced: Vec<String> =
+        targets.iter().filter_map(|pid| system.process(*pid).filter(|p| p.kill()).map(|p| format!("{pid} {}", p.name().to_string_lossy()))).collect();
     format!("{} processes, {} forced: {}", targets.len(), forced.len(), forced.join(", "))
 }
 
@@ -244,7 +246,11 @@ fn same(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
         let s = p.to_string_lossy();
         let s = s.trim_end_matches(['\\', '/']);
-        if cfg!(windows) { s.to_lowercase() } else { s.to_owned() }
+        if cfg!(windows) {
+            s.to_lowercase()
+        } else {
+            s.to_owned()
+        }
     };
     norm(a) == norm(b)
 }
@@ -276,7 +282,8 @@ mod tests {
 
     #[test]
     fn a_folder_is_the_same_with_or_without_its_final_separator() {
-        let (dir, slash) = if cfg!(windows) { (Path::new(r"C:\Apps\Game"), Path::new(r"c:\apps\game\")) } else { (Path::new("/apps/Game"), Path::new("/apps/Game/")) };
+        let (dir, slash) =
+            if cfg!(windows) { (Path::new(r"C:\Apps\Game"), Path::new(r"c:\apps\game\")) } else { (Path::new("/apps/Game"), Path::new("/apps/Game/")) };
         assert!(same(dir, slash));
         assert!(!same(dir, Path::new(if cfg!(windows) { r"C:\Apps\GameTwo" } else { "/apps/GameTwo" })));
     }
