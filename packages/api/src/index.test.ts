@@ -101,12 +101,12 @@ describe("@quiverlauncher/api client", () => {
       sort: "name",
       fresh: true,
     });
-    const first = new URL(seen[0].url);
+    const first = new URL(seen[0]!.url);
     expect(first.searchParams.get("os")).toBe("linux");
     expect(first.searchParams.get("projectType")).toBe("port");
     expect(first.searchParams.get("maker")).toBe("nintendo");
     expect(first.searchParams.get("search")).toBe("zelda");
-    expect(seen[0].init?.cache).toBe("no-cache");
+    expect(seen[0]!.init?.cache).toBe("no-cache");
 
     // Multi values use plural params and hideDevelopers is capped at 50 entries.
     const manyDevs = Array.from({ length: 60 }, (_, i) => `dev-${i}`);
@@ -116,7 +116,7 @@ describe("@quiverlauncher/api client", () => {
       consoles: ["n64", "maker:sega", "ps1"],
       hideDevelopers: manyDevs,
     });
-    const second = new URL(seen[1].url);
+    const second = new URL(seen[1]!.url);
     expect(second.searchParams.get("platforms")).toBe("windows,linux");
     expect(second.searchParams.get("projectTypes")).toBe("port,tool");
     expect(second.searchParams.get("consoles")).toBe("n64,ps1");
@@ -150,5 +150,33 @@ describe("@quiverlauncher/api client", () => {
 
     expect(await client.matchingGames("a")).toEqual([]);
     expect(await client.matchingGames("  zelda ")).toEqual([{ id: "g1", slug: "zelda", title: "Zelda", apps: 2 }]);
+  });
+
+  it("rejects malformed JSON and unexpected response envelopes with ApiError(502)", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/facets")) return new Response("<html>captive portal</html>", { status: 200 });
+      if (url.pathname.endsWith("/apps")) return jsonResponse({ items: "not-an-array", nextCursor: null });
+      if (url.pathname.endsWith("/releases")) return jsonResponse({ items: [], nextCursor: 12345 });
+      if (url.pathname.endsWith("/readme")) return jsonResponse({ body: "wrong-key" });
+      if (url.pathname.endsWith("/setup-file")) return jsonResponse({ text: "ok" });
+      if (url.pathname.endsWith("/games/mm")) return jsonResponse({ game: {}, entries: [] });
+      if (url.pathname.endsWith("/lists/top")) return jsonResponse({ slug: "top" });
+      if (url.pathname.endsWith("/developers/dev")) return jsonResponse({ key: "dev" });
+      if (url.pathname.endsWith("/announcements")) return jsonResponse({});
+      return jsonResponse({});
+    });
+
+    const client = createClient("https://test.local/api/v1", { fetch: fetchMock });
+
+    await expect(client.facets()).rejects.toMatchObject({ status: 502 });
+    await expect(client.apps()).rejects.toMatchObject({ status: 502 });
+    await expect(client.releases("zelda")).rejects.toMatchObject({ status: 502 });
+    await expect(client.readme("zelda")).rejects.toMatchObject({ status: 502 });
+    await expect(client.setupFile("zelda")).rejects.toMatchObject({ status: 502 });
+    await expect(client.game("mm")).rejects.toMatchObject({ status: 502 });
+    await expect(client.sharedList("top")).rejects.toMatchObject({ status: 502 });
+    await expect(client.developer("dev")).rejects.toMatchObject({ status: 502 });
+    await expect(client.announcements()).rejects.toMatchObject({ status: 502 });
   });
 });
