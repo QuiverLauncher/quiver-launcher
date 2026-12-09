@@ -608,6 +608,8 @@ export const native = {
   /** The window's title bar and colour scheme; null follows the system. */
   setTheme: (theme: "light" | "dark" | null) => invoke<void>("set_theme", { theme }),
   logError: (message: string) => invoke<void>("log_error", { message }),
+  /** Returns and clears the previous session's Rust panic summary, if any. */
+  takeLastCrash: () => invoke<string | null>("take_last_crash"),
   findV3Library: () => invoke<V3Library | null>("find_v3_library"),
   /** Every Quiver Launcher 3 apps folder on this computer: an app in one is in an apps folder, whichever library came over. */
   v3AppsFolders: () => invoke<string[]>("v3_apps_folders"),

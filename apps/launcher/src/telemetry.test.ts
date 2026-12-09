@@ -730,3 +730,24 @@ test("a report the player sends has nowhere to go from a build that points somew
   expect(telemetry.playerReportsAvailable()).toBe(false);
   expect(await telemetry.sendPlayerReport("game_exit", "x", [], {})).toBe(false);
 });
+
+test("rust panic summaries are tagged, fingerprinted with scrubbed paths, and dropped when telemetry is off", async () => {
+  const telemetry = await started();
+  sentry.captureException.mockClear();
+
+  telemetry.captureFailure("rust_panic", "install.rs:42: failed reading C:\\Users\\Alice\\Games\\zelda");
+  await settle();
+  const [err, scope] = sentry.captureException.mock.calls.at(-1)!;
+  expect((err as Error).message).toContain("install.rs:42");
+  expect(scope?.tags).toEqual({ failure: "rust_panic" });
+  expect(scope?.fingerprint?.[0]).toBe("failure");
+  expect(scope?.fingerprint?.[1]).toBe("rust_panic");
+  expect(scope?.fingerprint?.[2]).not.toContain("Alice");
+  expect(scope?.fingerprint?.[2]).not.toContain("C:\\Users");
+
+  sentry.captureException.mockClear();
+  telemetry.setTelemetryEnabled(false);
+  telemetry.captureFailure("rust_panic", "saves.rs:10: boom");
+  await settle();
+  expect(sentry.captureException).not.toHaveBeenCalled();
+});
