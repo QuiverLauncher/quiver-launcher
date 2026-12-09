@@ -218,7 +218,7 @@ pub fn listen(app: &AppHandle, data: &Path, quits: bool) {
     let Ok(listener) = TcpListener::bind(("127.0.0.1", 0)) else { return };
     let Ok(port) = listener.local_addr().map(|a| a.port()) else { return };
     let token = token();
-    *host.token.lock().unwrap() = token.clone();
+    *host.token.lock().unwrap_or_else(|e| e.into_inner()) = token.clone();
     let file = data.join(FILE);
     if std::fs::write(&file, serde_json::to_vec(&Listening { port, token }).unwrap_or_default()).is_err() {
         return;
@@ -265,7 +265,7 @@ pub fn listen(app: &AppHandle, data: &Path, quits: bool) {
 pub fn stop_listening(app: &AppHandle) {
     let (Some(host), Some(data)) = (app.try_state::<Host>(), app.try_state::<Data>()) else { return };
     let file = data.0.join(FILE);
-    let ours = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Listening>(&b).ok()).is_some_and(|l| l.token == *host.token.lock().unwrap());
+    let ours = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Listening>(&b).ok()).is_some_and(|l| l.token == *host.token.lock().unwrap_or_else(|e| e.into_inner()));
     if ours {
         let _ = std::fs::remove_file(file);
     }
@@ -276,7 +276,7 @@ fn asked(app: &AppHandle, stream: TcpStream) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Ok(ask) = read::<Ask>(&mut reader) else { return };
-    if ask.token != *host.token.lock().unwrap() || ask.token.is_empty() {
+    if ask.token != *host.token.lock().unwrap_or_else(|e| e.into_inner()) || ask.token.is_empty() {
         return;
     }
     if let Some(link) = ask.link {
@@ -291,18 +291,18 @@ fn asked(app: &AppHandle, stream: TcpStream) {
         note(&data.0, &format!("{}: a shortcut asks to play it", ask.app));
     }
     let shown = Request { request, app: ask.app.clone(), hidden: ask.hidden };
-    host.pending.lock().unwrap().push((request, Pending { app: ask.app, hidden: ask.hidden, args: ask.args, stream }));
+    host.pending.lock().unwrap_or_else(|e| e.into_inner()).push((request, Pending { app: ask.app, hidden: ask.hidden, args: ask.args, stream }));
     let _ = app.emit("shortcut-play", shown);
 }
 
 /// The shortcuts waiting for an answer: for a page that's only now ready, which missed their events.
 #[tauri::command]
 pub fn shortcut_requests(host: tauri::State<'_, Host>) -> Vec<Request> {
-    host.pending.lock().unwrap().iter().map(|(request, p)| Request { request: *request, app: p.app.clone(), hidden: p.hidden }).collect()
+    host.pending.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(request, p)| Request { request: *request, app: p.app.clone(), hidden: p.hidden }).collect()
 }
 
 fn take(host: &Host, request: u64) -> Option<Pending> {
-    let mut pending = host.pending.lock().unwrap();
+    let mut pending = host.pending.lock().unwrap_or_else(|e| e.into_inner());
     let at = pending.iter().position(|(r, _)| *r == request)?;
     Some(pending.remove(at).1)
 }
@@ -349,7 +349,7 @@ pub fn shortcut_start(
     send(&mut pending.stream, &Reply::Start(Run { program, args, env, dir: target.dir.clone() })).map_err(|e| e.to_string())?;
     let hidden = pending.hidden;
     note(&data.0, &format!("{id}: sent the shortcut {}", run_line(&target.program, &target.dir)));
-    host.sessions.lock().unwrap().push((request, Session { started: Instant::now() }));
+    host.sessions.lock().unwrap_or_else(|e| e.into_inner()).push((request, Session { started: Instant::now() }));
     let stream = pending.stream;
     std::thread::spawn(move || follow(app, request, id, hidden, stream, presence));
     Ok(())
@@ -390,7 +390,7 @@ fn follow(app: AppHandle, request: u64, id: String, hidden: bool, stream: TcpStr
     };
     let host = app.state::<Host>();
     let session = {
-        let mut sessions = host.sessions.lock().unwrap();
+        let mut sessions = host.sessions.lock().unwrap_or_else(|e| e.into_inner());
         let Some(at) = sessions.iter().position(|(r, _)| *r == request) else { return };
         sessions.remove(at).1
     };
@@ -464,7 +464,7 @@ fn quit_if_done(app: &AppHandle) {
     if !host.quits.load(Ordering::SeqCst) {
         return;
     }
-    let busy = !host.pending.lock().unwrap().is_empty() || !host.sessions.lock().unwrap().is_empty() || host.sending.load(Ordering::SeqCst) > 0;
+    let busy = !host.pending.lock().unwrap_or_else(|e| e.into_inner()).is_empty() || !host.sessions.lock().unwrap_or_else(|e| e.into_inner()).is_empty() || host.sending.load(Ordering::SeqCst) > 0;
     let shown = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(false));
     if !busy && !shown {
         if let Some(data) = app.try_state::<Data>() {
@@ -691,7 +691,7 @@ fn hand_off_on_stop(data: PathBuf, app: String) {
             std::thread::sleep(Duration::from_millis(20));
         }
         let game = GAME.get_or_init(Game::default);
-        let playing = (!game.closed.load(Ordering::SeqCst)).then(|| *game.started.lock().unwrap()).flatten();
+        let playing = (!game.closed.load(Ordering::SeqCst)).then(|| *game.started.lock().unwrap_or_else(|e| e.into_inner())).flatten();
         let seconds = playing.map(|at| at.elapsed().as_secs().to_string());
         let mut args = vec![UPLOAD, app.as_str()];
         args.extend(seconds.as_deref());
@@ -770,7 +770,7 @@ fn play(stream: &mut TcpStream, ask: Ask) -> Result<i32, String> {
     let game = GAME.get_or_init(Game::default);
     let status: Option<i32> = match spawned {
         Ok(mut child) => {
-            *game.started.lock().unwrap() = Some(Instant::now());
+            *game.started.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
             let _ = send(stream, &Report::Started);
             child.wait().ok().and_then(|s| s.code())
         }
@@ -778,7 +778,7 @@ fn play(stream: &mut TcpStream, ask: Ask) -> Result<i32, String> {
         #[cfg(windows)]
         Err(e) if e.raw_os_error() == Some(crate::elevate::REQUIRED) => match crate::elevate::start(&run.program, &run.args, &run.dir) {
             Ok(process) => {
-                *game.started.lock().unwrap() = Some(Instant::now());
+                *game.started.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
                 let _ = send(stream, &Report::Started);
                 process.map(|p| p.wait());
                 Some(0)

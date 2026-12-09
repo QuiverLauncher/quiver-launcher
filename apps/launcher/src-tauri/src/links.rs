@@ -63,7 +63,7 @@ impl Links {
 /// A link for this Quiver: its window comes to the front, and the page hears of it.
 pub fn arrived(app: &AppHandle, target: Target) {
     if let Some(links) = app.try_state::<Links>() {
-        links.0.lock().unwrap().push(target);
+        links.0.lock().unwrap_or_else(|e| e.into_inner()).push(target);
     }
     show(app);
     let _ = app.emit("open-links", ());
@@ -88,7 +88,7 @@ fn show(app: &AppHandle) {
 /// The links that came since the page last asked, oldest first.
 #[tauri::command]
 pub fn take_links(links: tauri::State<'_, Links>) -> Vec<Target> {
-    std::mem::take(&mut *links.0.lock().unwrap())
+    std::mem::take(&mut *links.0.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 /// Hands the link to the Quiver that's open on this data folder, if one is and it answers: true when it took it.

@@ -320,7 +320,7 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 
 /** The menu's items, made anew each time it opens. */
 function MenuItems({ entry, onOpen, close, escape }: { entry: Entry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null } }) {
-  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, play, reinstall, cancel, dismiss, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
+  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // Where each submenu sits: beside its menu, or under its item where neither side has room (a phone). Kept for each one so Manage stays put behind Add to Steam.
   const [places, setPlaces] = useState<Partial<Record<Sub["key"], Place>>>({});

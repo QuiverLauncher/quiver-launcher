@@ -430,7 +430,7 @@ export async function sendPlayerReport(step: string, message: string, group: str
   if (!sentry || !client) return false;
   // Sent only when Sentry answered that it took it: offline, or dropped on the way, the player is told it didn't go.
   return new Promise<boolean>((resolve) => {
-    let id: string | undefined;
+    const sent: { id?: string } = {};
     const done = (ok: boolean) => {
       clearTimeout(timer);
       stop();
@@ -438,11 +438,11 @@ export async function sendPlayerReport(step: string, message: string, group: str
     };
     const timer = setTimeout(() => done(false), SEND_REPORT_MS);
     const stop = client.on("afterSendEvent", (event, response) => {
-      if (event.event_id !== id) return;
+      if (event.event_id !== sent.id) return;
       const status = response?.statusCode;
       done(typeof status === "number" && status >= 200 && status < 300);
     });
-    id = sentry.captureException(new Error(message), { tags: { failure: step, player_report: "1" }, extra: properties, fingerprint: ["failure", step, ...group] });
+    sent.id = sentry.captureException(new Error(message), { tags: { failure: step, player_report: "1" }, extra: properties, fingerprint: ["failure", step, ...group] });
   });
 }
 

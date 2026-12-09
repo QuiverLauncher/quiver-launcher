@@ -202,9 +202,7 @@ pub fn relativize(path: &Path, base: &Path) -> Option<String> {
     let eq = |x: &str, y: &str| if cfg!(windows) { x.eq_ignore_ascii_case(y) } else { x == y };
     let common = a.iter().zip(b.iter()).take_while(|(x, y)| eq(x, y)).count();
     let mut out: Vec<&str> = Vec::with_capacity((a.len() - common) + (b.len() - common));
-    for _ in common..a.len() {
-        out.push("..");
-    }
+    out.resize(a.len() - common, "..");
     for seg in &b[common..] {
         out.push(seg.as_str());
     }

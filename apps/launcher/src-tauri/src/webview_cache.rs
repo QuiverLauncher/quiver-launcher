@@ -1,6 +1,8 @@
 //! Keeps WebView2's User Data Folder (`EBWebView`) bounded on Windows, keeps
 //! portable / `QUIVER_DATA` installs from writing to `%LOCALAPPDATA%`, and lets
 //! Settings show and clear WebView2's disk cache without signing the player out.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};

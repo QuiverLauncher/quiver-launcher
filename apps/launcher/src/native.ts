@@ -769,6 +769,12 @@ export const native = {
   /** Changes one of a port's settings; what the tab shows after. */
   setPortSetting: (folder: string, dir: string | undefined, wine: boolean, setupFile: string | undefined, id: string, pick: PortPick) =>
     invoke<PortSettings | null>("set_port_setting", { folder, dir, wine, setupFile, id, pick }),
+  /** Whether frame-rate probing is enabled (QUIVER_FPS_LOG). */
+  fpsProbe: () => invoke<boolean>("fps_probe"),
+  /** Writes one measurement line to QUIVER_FPS_LOG. */
+  fpsReport: (line: string) => invoke<void>("fps_report", { line }),
+  /** Tells the native gamepad loop whether the webview page currently has focus (used under CEF). */
+  pageFocus: (focused: boolean) => invoke<void>("page_focus", { focused }),
   onCopyProgress: (handler: (p: CopyProgress) => void) => listen<CopyProgress>("copy-progress", (e) => handler(e.payload)),
 };
 

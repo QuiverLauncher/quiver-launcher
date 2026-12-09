@@ -5,7 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
-import { Rows3, PanelTop, PackagePlus, Volume2, ListCollapse, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, Image as ImageIcon, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X } from "lucide-react";
+import { Rows3, PanelTop, PackagePlus, Volume2, ListCollapse, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, Image as ImageIcon, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -18,7 +18,6 @@ import { native, type AppsMoving, type WebviewCacheStatus } from "./native";
 import { sizeLabel } from "./downloads";
 import { DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
 import { DEFAULT_BACKGROUND_OPACITY, useBackgroundImage } from "./library-background";
-import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions } from "./library-view";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
@@ -76,8 +75,8 @@ function useSideBySide() {
 
 /** `onRunSetup` opens the first start's setup (setup.tsx) again, from General. `start`: a section to open on. */
 export function SettingsPage({
-  back,
-  onBack,
+  back: _back,
+  onBack: _onBack,
   onRunSetup,
   onOpen,
   start,
@@ -94,7 +93,6 @@ export function SettingsPage({
   anchor?: "v3" | "top-bar";
 }) {
   const sideBySide = useSideBySide();
-  const { config } = useLauncher();
   // Cloud saves are for computers, riding on save backups.
   const sections = SECTIONS;
   // Side by side, General shows until another is picked; narrow, the list does. Game copies and cloud saves are parts of Apps folder.
@@ -540,7 +538,6 @@ function useFolding(page: { current: HTMLElement | null }) {
       const open = side ? pane?.querySelector<HTMLElement>(":scope > .settings-section[data-side-open]") : null;
       const first = pane?.querySelector<HTMLElement>(":scope > *");
       if (open && first) {
-        const h = open.querySelector<HTMLElement>(":scope > h3")!;
         // As tall as its heading, as it is folded: its settings beside the list don't push the parts under it down.
         const style = getComputedStyle(open);
         const top = open.offsetTop + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
@@ -879,7 +876,7 @@ function InterfaceLook() {
   );
 }
 
-function GeneralSettings({ onRunSetup, topBar }: { onRunSetup: () => void; topBar?: boolean }) {
+function GeneralSettings({ onRunSetup: _onRunSetup, topBar }: { onRunSetup: () => void; topBar?: boolean }) {
   const { settings, setSettings, setNotice, config } = useLauncher();
   return (
     <>
@@ -1763,7 +1760,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
       (e) => setMessage({ text: String(e), error: true }),
     );
   };
-  const useFolder = (to: string) => {
+  const selectFolder = (to: string) => {
     setAsking(null);
     setMessage(null);
     switchAppsFolder(to).then(
@@ -1879,7 +1876,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                       <Button disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
                         <Trans>Move into default</Trans>
                       </Button>
-                      <Button disabled={busy} title={waitTitle} onClick={() => useFolder(f.path)}>
+                      <Button disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
                         <Trans>Make default</Trans>
                       </Button>
                     </>
@@ -1923,7 +1920,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
             <Button onClick={() => setAsking(null)}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button variant="main" onClick={() => (keep || !count || !homeExists ? useFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
+            <Button variant="main" onClick={() => (keep || !count || !homeExists ? selectFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
               {keep || !count || !homeExists ? t`Use this folder` : t`Move apps`}
             </Button>
           </div>

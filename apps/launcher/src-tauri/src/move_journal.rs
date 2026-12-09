@@ -60,6 +60,7 @@ fn write(data: &Path, entries: &[Entry]) -> io::Result<()> {
 
 /// Writes a move down, before anything of it happens.
 pub fn begin(data: &Path, entry: Entry) -> Result<(), String> {
+    debug_assert!(!entry.id.is_empty() && entry.from != entry.to);
     let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut entries: Vec<Entry> = read(data).into_iter().filter(|e| e.id != entry.id).collect();
     entries.push(entry);
@@ -98,7 +99,9 @@ pub fn recorded(data: &Path, installs: &Value, apps_dir: &Path) -> Vec<PathBuf> 
     if done.is_empty() || write(data, &waiting).is_err() {
         return vec![];
     }
-    done.into_iter().map(|e| e.retired).filter(|r| r.exists()).collect()
+    let retired: Vec<PathBuf> = done.into_iter().map(|e| e.retired).filter(|r| r.exists()).collect();
+    debug_assert!(retired.iter().all(|r| !same(r, apps_dir)));
+    retired
 }
 
 /// An app's record once its folder is at `entry.to`: one of the apps folder's own when it's there under its own name,
@@ -246,5 +249,82 @@ mod tests {
         let (old, _) = recover(data.path(), &apps);
         assert!(old.is_empty());
         assert_eq!(read(data.path()).len(), 1);
+    }
+
+    #[test]
+    fn crash_at_every_move_stage_never_loses_the_only_live_copy() {
+        for stage in 0..=4 {
+            let data = tempfile::tempdir().unwrap();
+            let apps = data.path().join("apps");
+            let from = apps.join("Game");
+            let to = data.path().join("DriveD/Game");
+            let retired = from.with_file_name(".Game.quiver-moved");
+            let mv = entry("g", &from, &to);
+            begin(data.path(), mv.clone()).unwrap();
+
+            match stage {
+                // Stage 0: crashed right after begin() before copy started.
+                0 => {
+                    fs::create_dir_all(&from).unwrap();
+                    fs::write(from.join("save.dat"), b"live").unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game" } })).unwrap()).unwrap();
+                }
+                // Stage 1: crashed mid-copy (from still intact, partial copy at to).
+                1 => {
+                    fs::create_dir_all(&from).unwrap();
+                    fs::write(from.join("save.dat"), b"live").unwrap();
+                    fs::create_dir_all(&to).unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game" } })).unwrap()).unwrap();
+                }
+                // Stage 2: crashed after copy finished and from was renamed to retired, before installs.json updated.
+                2 => {
+                    fs::create_dir_all(&to).unwrap();
+                    fs::write(to.join("save.dat"), b"live").unwrap();
+                    fs::create_dir_all(&retired).unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game" } })).unwrap()).unwrap();
+                }
+                // Stage 3: crashed after installs.json recorded `to`, before retired copy was deleted.
+                3 => {
+                    fs::create_dir_all(&to).unwrap();
+                    fs::write(to.join("save.dat"), b"live").unwrap();
+                    fs::create_dir_all(&retired).unwrap();
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap()).unwrap();
+                }
+                // Stage 4: crashed with corrupt installs.json.
+                4 => {
+                    fs::create_dir_all(&to).unwrap();
+                    fs::write(to.join("save.dat"), b"live").unwrap();
+                    fs::create_dir_all(&retired).unwrap();
+                    fs::write(data.path().join(INSTALLS), b"{corrupt").unwrap();
+                }
+                _ => unreachable!(),
+            }
+
+            let (to_delete, _) = recover(data.path(), &apps);
+            // Deleting everything recover() returns must NEVER delete the only live copy.
+            for p in &to_delete {
+                let _ = fs::remove_dir_all(p);
+            }
+            match stage {
+                0 | 1 => {
+                    assert!(to_delete.is_empty(), "stage {stage}: must not delete anything");
+                    assert_eq!(fs::read(from.join("save.dat")).unwrap(), b"live");
+                    let now: Value = serde_json::from_slice(&fs::read(data.path().join(INSTALLS)).unwrap()).unwrap();
+                    assert!(records_at(&now["g"], &from, &apps));
+                }
+                2 | 3 => {
+                    assert_eq!(to_delete, [retired]);
+                    assert_eq!(fs::read(to.join("save.dat")).unwrap(), b"live");
+                    let now: Value = serde_json::from_slice(&fs::read(data.path().join(INSTALLS)).unwrap()).unwrap();
+                    assert!(records_at(&now["g"], &to, &apps));
+                    assert!(read(data.path()).is_empty());
+                }
+                4 => {
+                    assert!(to_delete.is_empty(), "corrupt installs must keep retired copy safe");
+                    assert_eq!(read(data.path()).len(), 1, "corrupt installs must retain journal");
+                }
+                _ => unreachable!(),
+            }
+        }
     }
 }

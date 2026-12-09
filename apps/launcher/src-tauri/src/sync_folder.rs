@@ -278,7 +278,7 @@ pub fn summary(folder: &Path) -> Vec<AppKept> {
         let label = dir_name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")).map_or(dir_name.as_str(), |(label, _)| label).to_string();
         out.push(AppKept { id, label, copies: copies.len(), size: copies.iter().map(|c| c.size).sum(), newest });
     }
-    out.sort_by(|a, b| b.newest.number.cmp(&a.newest.number));
+    out.sort_by_key(|app| std::cmp::Reverse(app.newest.number));
     out
 }
 
@@ -565,5 +565,36 @@ mod tests {
         assert_eq!(put(&gone, "game", "Game", &pc.store.join(&made.name)).unwrap_err(), GONE);
         assert!(list(&gone, "game", true).is_empty());
         assert_eq!(take(&gone, "game", "1-0a1b2c3d.zip", &pc.store).unwrap_err(), GONE);
+    }
+
+    #[test]
+    fn monotonic_numbering_and_corrupt_file_resilience() {
+        let (pc_a, pc_b, shared) = (computer(), computer(), folder());
+        choose(shared.path(), pc_a.store.as_path()).unwrap();
+        for step in 1..=6 {
+            let body = format!("progress-{step}");
+            if step % 2 == 1 {
+                pc_a.play(&body, shared.path());
+            } else {
+                pc_b.play(&body, shared.path());
+            }
+        }
+        // Inject a corrupt zip with a future number and a random junk file beside valid backups.
+        let app_dir = shared.path().join("The Game Recompiled (game)");
+        fs::write(app_dir.join("9999999999999-deadbeef.zip"), b"not-a-valid-zip").unwrap();
+        fs::write(app_dir.join("desktop.ini"), b"ignored").unwrap();
+
+        let copies = list(shared.path(), "game", true);
+        // Retention caps at KEEP (5), keeps strictly descending Lamport numbers, and ignores the corrupt file.
+        assert_eq!(copies.len(), KEEP);
+        let nums: Vec<u64> = copies.iter().map(|c| c.number).collect();
+        assert!(nums.windows(2).all(|w| w[0] > w[1]), "expected strictly descending numbers, got {nums:?}");
+        // Another write after the corrupt future-numbered file stays strictly monotonic over valid backups
+        // without letting the corrupt filename poison the Lamport clock.
+        pc_a.play("progress-7", shared.path());
+        let after = list(shared.path(), "game", true);
+        assert_eq!(after.len(), KEEP);
+        assert!(after[0].number > nums[0]);
+        assert!(after[0].number < 9_999_999_999_999);
     }
 }

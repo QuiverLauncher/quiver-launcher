@@ -691,7 +691,7 @@ test("every apps folder is taken out of what's sent, not only the default", asyn
   const telemetry = await import("./telemetry");
   telemetry.startTelemetry(context);
   // A folder no path pattern would know, with a space in it.
-  telemetry.setTelemetryAppsFolders(["D:\Quiver\apps", "/gamesdrive/My Apps"]);
+  telemetry.setTelemetryAppsFolders(["D:\\Quiver\\apps", "/gamesdrive/My Apps"]);
   const out = telemetry.scrub("couldn't start /gamesdrive/My Apps/zelda/run");
   expect(out).not.toContain("gamesdrive");
   expect(out).not.toContain("My Apps");
