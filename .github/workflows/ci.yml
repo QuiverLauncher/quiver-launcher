@@ -237,23 +237,35 @@ jobs:
     timeout-minutes: 35
     env:
       RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+      CARGO_INCREMENTAL: "0"
+      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - uses: dtolnay/rust-toolchain@stable
-      # Activate Cargo.cef.lock before Swatinem/rust-cache runs so it keys on the CEF lockfile and doesn't prune
-      # CEF/git crates on save (tauri-cef.sh restores the lockfile it saw on entry, which stays Cargo.cef.lock).
-      - name: Activate CEF lockfile for Rust cache
-        run: cp apps/launcher/src-tauri/Cargo.cef.lock apps/launcher/src-tauri/Cargo.lock
-      # Kept when a later step fails too, and shared with release.yml's appimage job.
-      - uses: Swatinem/rust-cache@v2
+      # Cache the CEF Rust dependencies directly instead of Swatinem/rust-cache, whose cleanup runs `cargo metadata`
+      # without `--features cef` / `.cargo/cef.toml` and prunes all ~83 CEF/git crates from target/release/deps.
+      - id: rust-key
+        run: |
+          rustc_hash=$(rustc -vV | sha256sum | cut -c1-12)
+          lock_hash=$(sha256sum apps/launcher/src-tauri/Cargo.cef.lock apps/launcher/src-tauri/.cargo/cef.toml apps/launcher/src-tauri/Cargo.toml | sha256sum | cut -c1-16)
+          echo "key=cef-rust-v1-${rustc_hash}-${lock_hash}" >> "$GITHUB_OUTPUT"
+          echo "prefix=cef-rust-v1-${rustc_hash}-" >> "$GITHUB_OUTPUT"
+      - id: cef-rust
+        uses: actions/cache/restore@v4
         with:
-          workspaces: apps/launcher/src-tauri
-          shared-key: cef-v2-${{ hashFiles('apps/launcher/src-tauri/.cargo/cef.toml') }}
-          cache-all-crates: true
-          cache-on-failure: true
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            apps/launcher/src-tauri/target/release/deps
+            apps/launcher/src-tauri/target/release/build
+            apps/launcher/src-tauri/target/release/.fingerprint
+          key: "${{ steps.rust-key.outputs.key }}"
+          restore-keys: "${{ steps.rust-key.outputs.prefix }}"
       # The CEF build's CLI (built once per revision in cef-tools.sh), quick-sharun script, and CEF distribution.
       - id: cef
         run: echo "rev=$(sed -n 's/^REV=//p' .github/cef-tools.sh)" >> "$GITHUB_OUTPUT"
@@ -291,6 +303,25 @@ jobs:
       - if: always() && steps.dist.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: ~/.cache/cef, key: "${{ steps.dist.outputs.cache-primary-key }}" }
+      # Save CEF dependency artifacts (dropping only the workspace crate so the cache stays clean and small).
+      - if: always() && steps.cef-rust.outputs.cache-hit != 'true'
+        name: Strip workspace crate before saving CEF Rust cache
+        run: |
+          rm -rf apps/launcher/src-tauri/target/release/deps/*quiver* \
+                 apps/launcher/src-tauri/target/release/build/quiver-launcher-* \
+                 apps/launcher/src-tauri/target/release/.fingerprint/quiver-launcher-*
+      - if: always() && steps.cef-rust.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            apps/launcher/src-tauri/target/release/deps
+            apps/launcher/src-tauri/target/release/build
+            apps/launcher/src-tauri/target/release/.fingerprint
+          key: "${{ steps.rust-key.outputs.key }}"
       - name: The AppImage holds what Chromium loads
         run: .github/cef-appimage-check.sh apps/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
       - name: The AppImage starts
