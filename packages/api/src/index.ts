@@ -3,6 +3,16 @@
  * typed after the site's public DTOs. Unknown fields are ignored.
  */
 import { ApiError } from "./errors";
+import {
+  expectDeveloper,
+  expectFacets,
+  expectGameDetail,
+  expectItems,
+  expectPage,
+  expectReadme,
+  expectSetupFile,
+  expectSharedList,
+} from "./validate";
 export type Os = "windows" | "linux" | "macos" | "android" | "ios" | "unknown";
 export type Architecture = "x64" | "x86" | "arm64" | "arm" | "universal" | "unknown";
 export type ProjectType = "port" | "tool" | "emulator" | "game";
@@ -388,7 +398,7 @@ export const listUrl = (slug: string) => `https://quiverlauncher.com/lists/${slu
 /** A shared list's slug from its address (or the slug itself); null if it isn't one. */
 export function listSlug(input: string): string | null {
   const m = input.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?quiverlauncher\.com\/lists\/)?([a-z0-9-]{1,100})\/?(?:[?#].*)?$/i);
-  return m ? m[1].toLowerCase() : null;
+  return m?.[1] ? m[1].toLowerCase() : null;
 }
 
 /** How an app ran for a player: runs great, runs well with minor issues, runs poorly with major issues, or doesn't run. */
@@ -712,8 +722,15 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     const body = await response.json().catch(() => null);
     throw new ApiError(response.status, body?.error?.message ?? `The catalog answered ${response.status}`);
   }
-  async function get<T>(path: string, init?: RequestInit): Promise<T> {
-    return (await answer(await request(path, init))).json();
+  async function get<T>(path: string, init?: RequestInit, validate?: (data: unknown) => T): Promise<T> {
+    const response = await answer(await request(path, init));
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      throw new ApiError(502, `Unexpected catalog response (${path})`);
+    }
+    return validate ? validate(data) : (data as T);
   }
   const app = (slug: string) => `/apps/${encodeURIComponent(slug)}`;
   const notFound = <T,>(e: unknown): T | null => {
@@ -745,7 +762,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       if (q.developer) params.set("developer", q.developer);
       else if (q.hideDevelopers?.length) params.set("hideDevelopers", q.hideDevelopers.slice(0, 50).join(","));
       if (q.cursor) params.set("cursor", q.cursor);
-      return get<Page<Entry>>(`/apps?${params}`, q.fresh ? { cache: "no-cache" } : undefined);
+      return get<Page<Entry>>(`/apps?${params}`, q.fresh ? { cache: "no-cache" } : undefined, (d) => expectPage<Entry>(d, "apps"));
     },
     // No slug would ask for /apps/, which answers with the catalog's first page rather than a 404; an answer with no
     // entry in it (that page, or anything else) isn't the app either.
@@ -755,34 +772,44 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       if (!Array.isArray(detail?.entry?.games)) throw new ApiError(404, "App not found");
       return detail;
     },
-    facets: () => get<Facets>("/facets"),
-    readme: (slug: string) => get<Readme>(`${app(slug)}/readme`).catch(notFound<Readme>),
-    setupFile: (slug: string) => get<PortSetupFile>(`${app(slug)}/setup-file`).catch(notFound<PortSetupFile>),
+    facets: () => get<Facets>("/facets", undefined, expectFacets),
+    readme: (slug: string) => get<Readme>(`${app(slug)}/readme`, undefined, expectReadme).catch(notFound<Readme>),
+    setupFile: (slug: string) => get<PortSetupFile>(`${app(slug)}/setup-file`, undefined, expectSetupFile).catch(notFound<PortSetupFile>),
     releaseStatus: (cursor?: string | null) =>
-      get<Page<ReleaseStatus>>(`/release-status?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
+      get<Page<ReleaseStatus>>(`/release-status?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, (d) =>
+        expectPage<ReleaseStatus>(d, "release-status"),
+      ),
     releases: (slug: string, limit = 5, cursor?: string | null, prereleases?: boolean) =>
       get<Page<Release>>(
         `${app(slug)}/releases?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${prereleases ? "&prereleases=include" : ""}`,
+        undefined,
+        (d) => expectPage<Release>(d, "releases"),
       ),
-    unverifiedReleases: (slug: string) => get<{ items: UnverifiedRelease[] }>(`${app(slug)}/unverified-releases`).then((r) => r.items),
+    unverifiedReleases: (slug: string) =>
+      get<UnverifiedRelease[]>(`${app(slug)}/unverified-releases`, undefined, (d) => expectItems<UnverifiedRelease>(d, "unverified-releases")),
     releaseHistory: (slug: string, limit = 10, cursor?: string | null) =>
-      get<Page<HistoryRelease>>(`${app(slug)}/release-history?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
+      get<Page<HistoryRelease>>(
+        `${app(slug)}/release-history?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+        undefined,
+        (d) => expectPage<HistoryRelease>(d, "release-history"),
+      ),
     reviews: (slug: string, cursor?: string | null, limit = 12) =>
-      get<Page<Feedback>>(`${app(slug)}/reviews?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`),
-    developer: (key: string) => get<DeveloperProfile>(`/developers/${encodeURIComponent(key)}`).catch(notFound<DeveloperProfile>),
+      get<Page<Feedback>>(`${app(slug)}/reviews?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, (d) =>
+        expectPage<Feedback>(d, "reviews"),
+      ),
+    developer: (key: string) => get<DeveloperProfile>(`/developers/${encodeURIComponent(key)}`, undefined, expectDeveloper).catch(notFound<DeveloperProfile>),
     async matchingGames(search: string) {
       const text = search.trim().slice(0, 200);
       if (text.length < 2) return [];
-      const { items } = await get<{ items: GameMatch[] }>(`/games?search=${encodeURIComponent(text)}`);
+      const items = await get<GameMatch[]>(`/games?search=${encodeURIComponent(text)}`, undefined, (d) => expectItems<GameMatch>(d, "games"));
       // A site without game search lists every game instead, which aren't matches.
       return items.filter((g) => typeof g.apps === "number");
     },
-    game: (slug: string) => get<GameDetail>(`/games/${encodeURIComponent(slug)}`).catch(notFound<GameDetail>),
-    sharedList: (slug: string) => get<SharedList>(`/lists/${encodeURIComponent(slug)}`).catch(notFound<SharedList>),
+    game: (slug: string) => get<GameDetail>(`/games/${encodeURIComponent(slug)}`, undefined, expectGameDetail).catch(notFound<GameDetail>),
+    sharedList: (slug: string) => get<SharedList>(`/lists/${encodeURIComponent(slug)}`, undefined, expectSharedList).catch(notFound<SharedList>),
     // One address for every player, so Cloudflare answers them all from one copy.
     announcements: () =>
-      get<{ items: Announcement[] }>("/announcements").then(
-        (r) => r.items,
+      get<Announcement[]>("/announcements", undefined, (d) => expectItems<Announcement>(d, "announcements")).catch(
         (e) => notFound<Announcement[]>(e) ?? [],
       ),
     async downloadProblem({ slug, catalogId }, report) {

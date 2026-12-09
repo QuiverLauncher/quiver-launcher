@@ -220,11 +220,11 @@ test("the proxy's 499 falls back for that request only, without stranding subseq
       failOnce = false;
       return new Response("{}", { status: 499 });
     }
-    return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({ total: 0, consoles: [] }), { status: 200 });
   }) as typeof globalThis.fetch;
   const proxyClient = createClient(DEFAULT_API, { fetch: proxy });
-  expect(await proxyClient.facets()).toEqual({});
-  expect(await proxyClient.facets()).toEqual({});
+  expect(await proxyClient.facets()).toEqual({ total: 0, consoles: [] });
+  expect(await proxyClient.facets()).toEqual({ total: 0, consoles: [] });
   expect(proxyAsked).toEqual([`${DEFAULT_API}/facets`, `${FALLBACK_API}/facets`, `${DEFAULT_API}/facets`]);
 
   const asked: string[] = [];
@@ -246,9 +246,9 @@ test("a server error falls back to the deployment's own host, and keeps the site
     asked.push(url),
     url.startsWith(DEFAULT_API)
       ? new Response(JSON.stringify({ error: { message: "Unable to load catalog" } }), { status: 500 })
-      : new Response(JSON.stringify({ total: 1 }), { status: 200 })
+      : new Response(JSON.stringify({ total: 1, consoles: [] }), { status: 200 })
   )) as typeof globalThis.fetch;
-  expect(await createClient(DEFAULT_API, { fetch: error }).facets()).toEqual({ total: 1 });
+  expect(await createClient(DEFAULT_API, { fetch: error }).facets()).toEqual({ total: 1, consoles: [] });
   expect(asked).toEqual([`${DEFAULT_API}/facets`, `${FALLBACK_API}/facets`]);
 
   const down = (async () => new Response(JSON.stringify({ error: { message: "Unable to load catalog" } }), { status: 503 })) as typeof globalThis.fetch;
@@ -261,9 +261,9 @@ test("a call the site never answers gives up, and the deployment's own host is a
   /** Answers only from the fallback host; the default one hangs until it's given up on. */
   const stalled = ((url: string, init?: RequestInit) =>
     url.startsWith(FALLBACK_API)
-      ? Promise.resolve(new Response(JSON.stringify({ total: 2 }), { status: 200 }))
+      ? Promise.resolve(new Response(JSON.stringify({ total: 2, consoles: [] }), { status: 200 }))
       : new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof globalThis.fetch;
-  expect(await createClient(DEFAULT_API, { fetch: stalled, timeoutMs: 5 }).facets()).toEqual({ total: 2 });
+  expect(await createClient(DEFAULT_API, { fetch: stalled, timeoutMs: 5 }).facets()).toEqual({ total: 2, consoles: [] });
   await expect(createClient("https://api.test", { fetch: stalled, timeoutMs: 5 }).facets()).rejects.toThrow("took too long to answer");
 });
 
@@ -455,7 +455,7 @@ test("says once when neither address answers, and not when the other one does", 
   const answered: unknown[] = [];
   const other = (async (url: string) => {
     if (url.startsWith(DEFAULT_API)) throw new TypeError("Failed to fetch");
-    return new Response("{}", { status: 200 });
+    return new Response(JSON.stringify({ total: 0, consoles: [] }), { status: 200 });
   }) as typeof globalThis.fetch;
   await createClient(DEFAULT_API, { fetch: other, onUnreachable: (e) => answered.push(e) }).facets();
   expect(answered).toHaveLength(0);

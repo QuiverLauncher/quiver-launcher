@@ -60,8 +60,17 @@ export default tseslint.config(
   },
   {
     // Shared packages are also consumed by quiverlauncher.com and must never depend on app code.
-    files: ["packages/**/*.{ts,tsx}"],
+    files: ["packages/*/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
       "no-restricted-imports": [
         "error",
         {
