@@ -1,6 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
+    ".": {
+      "entry": ["scripts/*.mjs"]
+    },
     "apps/launcher": {
       "entry": ["src/main.tsx", "src/*.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"],
