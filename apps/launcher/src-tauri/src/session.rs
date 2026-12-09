@@ -71,7 +71,7 @@ pub fn track(game: Started, dir: Option<PathBuf>, ended: impl FnOnce(Ended) + Se
         Started::Child(child) => Some(child.id()),
         Started::Elsewhere(_) => None,
     };
-    *PLAYING.lock().unwrap() = Some((session, root, dir.clone(), since));
+    *PLAYING.lock().unwrap_or_else(|e| e.into_inner()) = Some((session, root, dir.clone(), since));
     std::thread::Builder::new()
         .name("game-session".into())
         .spawn(move || {
@@ -91,7 +91,7 @@ pub fn track(game: Started, dir: Option<PathBuf>, ended: impl FnOnce(Ended) + Se
                 }
             }
             if LATEST.load(Ordering::SeqCst) == session {
-                PLAYING.lock().unwrap().take_if(|(s, _, _, _)| *s == session);
+                PLAYING.lock().unwrap_or_else(|e| e.into_inner()).take_if(|(s, _, _, _)| *s == session);
             }
             ended(Ended {
                 seconds: status.map(|_| started.elapsed().as_secs()),
@@ -107,7 +107,7 @@ pub fn track(game: Started, dir: Option<PathBuf>, ended: impl FnOnce(Ended) + Se
 
 /// Whether the controllers are worth reading while a game is in front: for the buttons that close it.
 pub fn watching() -> bool {
-    CLOSE_COMBO.load(Ordering::Relaxed) && PLAYING.lock().unwrap().is_some()
+    CLOSE_COMBO.load(Ordering::Relaxed) && PLAYING.lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
 /// The launcher's setting: whether holding buttons together closes the game being played, and which. Fewer than two
@@ -115,19 +115,19 @@ pub fn watching() -> bool {
 #[tauri::command]
 pub fn close_combo(on: bool, buttons: Option<Vec<String>>) {
     CLOSE_COMBO.store(on, Ordering::Relaxed);
-    *CLOSE_BUTTONS.lock().unwrap() = buttons.filter(|b| b.len() >= 2).unwrap_or_else(|| DEFAULT_BUTTONS.map(String::from).to_vec());
+    *CLOSE_BUTTONS.lock().unwrap_or_else(|e| e.into_inner()) = buttons.filter(|b| b.len() >= 2).unwrap_or_else(|| DEFAULT_BUTTONS.map(String::from).to_vec());
 }
 
 /// The buttons that close the game being played.
 pub fn close_buttons() -> Vec<String> {
-    let buttons = CLOSE_BUTTONS.lock().unwrap();
+    let buttons = CLOSE_BUTTONS.lock().unwrap_or_else(|e| e.into_inner());
     if buttons.is_empty() { DEFAULT_BUTTONS.map(String::from).to_vec() } else { buttons.clone() }
 }
 
 /// Closes the game being played and everything it started (in the background);
 /// false when none is.
 pub fn close_game(log: &Path) -> bool {
-    let Some((session, pid, dir, since)) = PLAYING.lock().unwrap().clone() else { return false };
+    let Some((session, pid, dir, since)) = PLAYING.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return false };
     CLOSED_HERE.store(session, Ordering::SeqCst);
     let log = log.to_path_buf();
     std::thread::Builder::new()

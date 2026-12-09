@@ -188,7 +188,7 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
         }
         let maximized = w.is_maximized().unwrap_or(false);
         let (Ok(position), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
-        let mut saved = last.lock().unwrap();
+        let mut saved = last.lock().unwrap_or_else(|e| e.into_inner());
         // A maximized window keeps the size it had before.
         let rect = match (&*saved, maximized) {
             (Some(before), true) => before.rect,
@@ -203,7 +203,7 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
             if changes.load(Ordering::SeqCst) != change {
                 return;
             }
-            if let Some(saved) = &*last.lock().unwrap() {
+            if let Some(saved) = &*last.lock().unwrap_or_else(|e| e.into_inner()) {
                 write(&data, saved);
             }
         });

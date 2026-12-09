@@ -877,4 +877,28 @@ mod tests {
         assert_eq!(hex_of("md5:abc"), None);
         assert_eq!(hex_of("sha256:../../etc"), None);
     }
+
+    #[test]
+    fn trim_and_clean_preserve_protected_versions_and_byte_accounting() {
+        let (tmp, cache) = setup();
+        let kept_a = put(tmp.path(), &uses(&cache, "app-a", "2.0"), "a-2.0.zip", &vec![b'A'; 64]);
+        let old_a = put(tmp.path(), &uses(&cache, "app-a", "1.0"), "a-1.0.zip", &vec![b'a'; 64]);
+        let old_b = put(tmp.path(), &uses(&cache, "app-b", "1.0"), "b-1.0.zip", &vec![b'b'; 64]);
+
+        // Simulate crash leftovers inside `.incoming`.
+        fs::create_dir_all(cache.join(".incoming")).unwrap();
+        fs::write(cache.join(".incoming/partial.zip"), b"half-downloaded").unwrap();
+        assert_eq!(clean(&cache), 1);
+        assert!(!cache.join(".incoming").exists());
+
+        // Tight trim cap must still protect `kept_a` while evicting unprotected older copies.
+        trim(&cache, Some(1), std::slice::from_ref(&kept_a)).unwrap();
+
+        let st = status(&cache, &HashMap::new());
+        let expected_bytes: u64 = st.entries.iter().map(|e| e.size).sum();
+        assert_eq!(st.bytes, expected_bytes);
+        assert!(has(&cache, std::slice::from_ref(&kept_a))[0], "protected version must survive tight trim");
+        assert!(!has(&cache, std::slice::from_ref(&old_a))[0], "unprotected older version should be evicted");
+        assert!(!has(&cache, std::slice::from_ref(&old_b))[0], "unprotected app should be evicted");
+    }
 }

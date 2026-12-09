@@ -67,7 +67,7 @@ struct Data(PathBuf, std::sync::Mutex<PathBuf>);
 
 impl Data {
     fn apps(&self) -> PathBuf {
-        self.1.lock().unwrap().clone()
+        self.1.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
 
@@ -285,12 +285,12 @@ async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Res
     let apps = app.state::<Data>().apps();
     let id = request.id.clone();
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
-    app.state::<Installing>().0.lock().unwrap().insert(id.clone(), cancel);
+    app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), cancel);
     let result = install::install(&apps, request, cancelled, |p| {
         let _ = app.emit("install-progress", p);
     })
     .await;
-    app.state::<Installing>().0.lock().unwrap().remove(&id);
+    app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
     result
 }
 
@@ -302,19 +302,19 @@ struct CacheFetching(std::sync::Mutex<Option<tokio::sync::watch::Sender<bool>>>)
 #[tauri::command]
 async fn cache_fetch(app: tauri::AppHandle, request: install::InstallRequest) -> Result<(), String> {
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
-    *app.state::<CacheFetching>().0.lock().unwrap() = Some(cancel);
+    *app.state::<CacheFetching>().0.lock().unwrap_or_else(|e| e.into_inner()) = Some(cancel);
     let result = install::fetch_to_cache(request, cancelled, |p| {
         let _ = app.emit("cache-progress", p);
     })
     .await;
-    *app.state::<CacheFetching>().0.lock().unwrap() = None;
+    *app.state::<CacheFetching>().0.lock().unwrap_or_else(|e| e.into_inner()) = None;
     result
 }
 
 /// Stops the download cache's fetch under way; it fails with "cancelled".
 #[tauri::command]
 fn cache_fetch_cancel(fetching: State<CacheFetching>) {
-    if let Some(cancel) = fetching.0.lock().unwrap().as_ref() {
+    if let Some(cancel) = fetching.0.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = cancel.send(true);
     }
 }
@@ -323,7 +323,7 @@ fn cache_fetch_cancel(fetching: State<CacheFetching>) {
 /// under way, so one coming in is never taken from under it. How many files went.
 #[tauri::command]
 async fn cache_clean(app: tauri::AppHandle, dir: String) -> Result<usize, String> {
-    if app.state::<CacheFetching>().0.lock().unwrap().is_some() {
+    if app.state::<CacheFetching>().0.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
         return Ok(0);
     }
     tauri::async_runtime::spawn_blocking(move || cache::clean(Path::new(&dir))).await.map_err(|e| e.to_string())
@@ -488,7 +488,7 @@ struct Installing(std::sync::Mutex<std::collections::HashMap<String, tokio::sync
 /// Cancels an app's install while it downloads; it then fails with "cancelled".
 #[tauri::command]
 fn cancel_install(installing: State<Installing>, id: String) {
-    if let Some(cancel) = installing.0.lock().unwrap().get(&id) {
+    if let Some(cancel) = installing.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         let _ = cancel.send(true);
     }
 }
@@ -692,7 +692,7 @@ async fn launch(
             Some(id) => { let _ = std::fs::write(playing_file(&data), playing_record(id, now_secs())); }
             None => { let _ = std::fs::remove_file(playing_file(&data)); }
         }
-        *app.state::<Playing>().0.lock().unwrap() = id.map(|id| (id, std::time::Instant::now()));
+        *app.state::<Playing>().0.lock().unwrap_or_else(|e| e.into_inner()) = id.map(|id| (id, std::time::Instant::now()));
         Ok(())
     }
     #[cfg(not(target_os = "android"))]
@@ -833,11 +833,11 @@ struct Running(std::sync::Mutex<std::collections::HashMap<String, usize>>);
 
 impl Running {
     fn started(&self, id: &str) {
-        *self.0.lock().unwrap().entry(id.to_string()).or_default() += 1;
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_default() += 1;
     }
 
     fn closed(&self, id: &str) {
-        let mut running = self.0.lock().unwrap();
+        let mut running = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(n) = running.get_mut(id) {
             *n -= 1;
             if *n == 0 {
@@ -847,7 +847,7 @@ impl Running {
     }
 
     fn has(&self, id: &str) -> bool {
-        self.0.lock().unwrap().contains_key(id)
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).contains_key(id)
     }
 }
 
@@ -1184,7 +1184,7 @@ async fn saves_open(data: State<'_, Data>, of: SavesOf, template: String) -> Res
 async fn saves_watch(data: State<'_, Data>, watching: State<'_, Watching>, of: SavesOf) -> Result<(), String> {
     let (roots, _, _) = saves_at(&data, &of)?;
     let watch = saves::watch_start(&roots, &of.names);
-    watching.0.lock().unwrap().insert(of.id.clone(), watch);
+    watching.0.lock().unwrap_or_else(|e| e.into_inner()).insert(of.id.clone(), watch);
     Ok(())
 }
 
@@ -1198,7 +1198,7 @@ async fn saves_played(data: State<'_, Data>, running: State<'_, Running>, watchi
     let (roots, store, os) = saves_at(&data, &of)?;
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let mut state = saves::state(&store);
-    let watch = watching.0.lock().unwrap().remove(&of.id);
+    let watch = watching.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&of.id);
     if let Some(watch) = watch {
         let found = saves::merge(&state.found, &saves::watch_end(watch, &roots));
         if found != state.found {
@@ -1698,7 +1698,7 @@ fn played_while_closed(app: tauri::AppHandle, data: State<'_, Data>) {
     #[cfg(target_os = "android")]
     {
         // Still open since it started the app: coming back tells of it (RunEvent::Resumed).
-        if app.state::<Playing>().0.lock().unwrap().is_some() {
+        if app.state::<Playing>().0.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
             return;
         }
         let file = playing_file(&data);
@@ -3099,7 +3099,7 @@ async fn port_prepare(app: tauri::AppHandle, data: State<'_, Data>, preparing: S
     let command = sandbox::game(command);
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     {
-        let mut running = preparing.0.lock().unwrap();
+        let mut running = preparing.0.lock().unwrap_or_else(|e| e.into_inner());
         if running.contains_key(&id) {
             return Err(problem("Its setup step is already running.".into()));
         }
@@ -3123,14 +3123,14 @@ async fn port_prepare(app: tauri::AppHandle, data: State<'_, Data>, preparing: S
     })
     .await
     .unwrap_or_else(|e| Err(port_prepare::Failed::problem(e.to_string())));
-    preparing.0.lock().unwrap().remove(&id);
+    preparing.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
     result
 }
 
 /// Stops the app's setup step, if it's running.
 #[tauri::command]
 fn port_prepare_stop(preparing: State<'_, Preparing>, id: String) {
-    if let Some(stop) = preparing.0.lock().unwrap().get(&id) {
+    if let Some(stop) = preparing.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
@@ -3267,7 +3267,7 @@ async fn move_apps_folder(app: tauri::AppHandle, to: String, apps: Vec<apps_fold
                 let _ = handle.emit("app-moved", m);
             },
         )?;
-        *data.1.lock().unwrap() = to.clone();
+        *data.1.lock().unwrap_or_else(|e| e.into_inner()) = to.clone();
         Ok(AppsMoved { apps_dir: to.to_string_lossy().into(), done })
     })
     .await
@@ -4365,7 +4365,7 @@ pub fn run() {
             // RunEvent::Resumed only follows a poll of the event loop, which Quiver's never is.
             #[cfg(target_os = "android")]
             if let tauri::RunEvent::Resumed | tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } = _event {
-                if let Some((id, started)) = _app.state::<Playing>().0.lock().unwrap().take() {
+                if let Some((id, started)) = _app.state::<Playing>().0.lock().unwrap_or_else(|e| e.into_inner()).take() {
                     let _ = std::fs::remove_file(playing_file(&_app.state::<Data>()));
                     let _ = _app.emit("app-closed", Played { id, seconds: started.elapsed().as_secs() });
                 }
