@@ -6,7 +6,9 @@ license-file = "../../../LICENSE"
 
 [lib]
 name = "quiver_launcher_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Android loads the library as a cdylib; desktop builds link the rlib into src/main.rs.
+# (iOS is not a target, so omitting staticlib avoids archiving a ~1.3 GB unused static library on every build.)
+crate-type = ["cdylib", "rlib"]
 
 # Chromium (the CEF runtime) in place of WebKitGTK, on Linux only: a spike. Only
 # scripts/tauri-cef.sh turns it on, with .cargo/cef.toml taking Tauri from its
