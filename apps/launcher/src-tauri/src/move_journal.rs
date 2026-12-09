@@ -327,4 +327,155 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn exhaustive_move_protocol_model_check() {
+        use std::collections::{HashSet, VecDeque};
+
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        enum CopyState {
+            Absent,
+            Partial,
+            Live,
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        enum InstallsState {
+            Old,
+            New,
+            Corrupt,
+        }
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        struct ModelState {
+            from_live: bool,
+            to: CopyState,
+            retired_live: bool,
+            journal: bool,
+            installs: InstallsState,
+        }
+
+        let live_copy_exists = |s: ModelState| s.from_live || s.to == CopyState::Live || s.retired_live;
+
+        // Concrete verifier: materializes any reachable ModelState onto a real tempdir, runs
+        // `recover()`, deletes everything it returns, and verifies safety & liveness invariants.
+        let verify_crash_recovery = |s: ModelState| {
+            let data = tempfile::tempdir().unwrap();
+            let apps = data.path().join("apps");
+            let from = apps.join("Game");
+            let to = data.path().join("DriveD/Game");
+            let retired = from.with_file_name(".Game.quiver-moved");
+            if s.from_live {
+                fs::create_dir_all(&from).unwrap();
+                fs::write(from.join("save.dat"), b"live").unwrap();
+            }
+            match s.to {
+                CopyState::Absent => {}
+                CopyState::Partial => {
+                    fs::create_dir_all(&to).unwrap();
+                }
+                CopyState::Live => {
+                    fs::create_dir_all(&to).unwrap();
+                    fs::write(to.join("save.dat"), b"live").unwrap();
+                }
+            }
+            if s.retired_live {
+                fs::create_dir_all(&retired).unwrap();
+                fs::write(retired.join("save.dat"), b"live").unwrap();
+            }
+            if s.journal {
+                begin(data.path(), entry("g", &from, &to)).unwrap();
+            }
+            match s.installs {
+                InstallsState::Old => {
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game" } })).unwrap()).unwrap();
+                }
+                InstallsState::New => {
+                    fs::write(data.path().join(INSTALLS), serde_json::to_vec(&json!({ "g": { "folder": "Game", "dir": to, "inApps": true } })).unwrap()).unwrap();
+                }
+                InstallsState::Corrupt => {
+                    fs::write(data.path().join(INSTALLS), b"{corrupt").unwrap();
+                }
+            }
+
+            let (to_delete, _) = recover(data.path(), &apps);
+            for p in &to_delete {
+                let _ = fs::remove_dir_all(p);
+            }
+
+            // Safety 1: Deleting everything recover() returns NEVER loses the only live copy.
+            let still_live = from.join("save.dat").is_file()
+                || to.join("save.dat").is_file()
+                || retired.join("save.dat").is_file();
+            assert!(still_live, "SAFETY VIOLATION: crash recovery lost all live copies from {s:?}");
+
+            // Liveness: With a readable installs.json, journal drains and installs.json points at an existing live folder.
+            if s.installs != InstallsState::Corrupt {
+                assert!(read(data.path()).is_empty(), "LIVENESS VIOLATION: journal did not drain from {s:?}");
+                let saved: Value = serde_json::from_slice(&fs::read(data.path().join(INSTALLS)).unwrap()).unwrap();
+                let points_new = records_at(&saved["g"], &to, &apps);
+                if points_new {
+                    assert!(to.join("save.dat").is_file(), "SAFETY VIOLATION: installs.json points to non-live `to` from {s:?}");
+                } else {
+                    assert!(from.join("save.dat").is_file(), "SAFETY VIOLATION: installs.json points to missing `from` from {s:?}");
+                }
+            }
+        };
+
+        let init = ModelState {
+            from_live: true,
+            to: CopyState::Absent,
+            retired_live: false,
+            journal: false,
+            installs: InstallsState::Old,
+        };
+        let mut visited = HashSet::new();
+        let mut queue = VecDeque::new();
+        visited.insert(init);
+        queue.push_back(init);
+
+        while let Some(s) = queue.pop_front() {
+            assert!(live_copy_exists(s), "unreachable live-loss state {s:?}");
+            verify_crash_recovery(s);
+
+            let mut next = Vec::new();
+            // 1. begin() writes journal before mutating folders
+            if !s.journal && s.from_live && s.installs == InstallsState::Old && s.to == CopyState::Absent {
+                next.push(ModelState { journal: true, ..s });
+            }
+            // 2. Copy starts (partial directory created at `to`)
+            if s.journal && s.from_live && s.to == CopyState::Absent {
+                next.push(ModelState { to: CopyState::Partial, ..s });
+            }
+            // 3. Copy completes (`to` is now live)
+            if s.journal && s.from_live && s.to == CopyState::Partial {
+                next.push(ModelState { to: CopyState::Live, ..s });
+            }
+            // 4. Original `from` is renamed to `retired` once `to` is live
+            if s.journal && s.from_live && s.to == CopyState::Live && !s.retired_live {
+                next.push(ModelState { from_live: false, retired_live: true, ..s });
+            }
+            // 5. installs.json atomically records `to`
+            if s.journal && !s.from_live && s.to == CopyState::Live && s.installs == InstallsState::Old {
+                next.push(ModelState { installs: InstallsState::New, ..s });
+            }
+            // 6. recorded() clears journal and deletes retired copy once installs.json == New
+            if s.journal && s.installs == InstallsState::New && s.to == CopyState::Live {
+                next.push(ModelState { journal: false, retired_live: false, ..s });
+            }
+            // 7. Crash corrupting installs.json while journal is active
+            if s.journal && s.installs != InstallsState::Corrupt {
+                next.push(ModelState { installs: InstallsState::Corrupt, ..s });
+            }
+            // 8. Cancel before retiring original
+            if s.journal && s.from_live && s.installs == InstallsState::Old {
+                next.push(ModelState { journal: false, ..s });
+            }
+
+            for n in next {
+                if visited.insert(n) {
+                    queue.push_back(n);
+                }
+            }
+        }
+        assert!(visited.len() >= 10, "expected exhaustive BFS to cover all protocol stages, got {}", visited.len());
+    }
 }
