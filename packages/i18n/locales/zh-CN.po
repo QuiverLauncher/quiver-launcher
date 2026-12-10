@@ -139,6 +139,11 @@ msgstr ""
 msgid "{0, plural, one {# Port:} other {# Ports:}}"
 msgstr ""
 
+#. placeholder {0}: inDefault.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Discovered # app in your default apps folder} other {Discovered # apps in your default apps folder}}"
+msgstr ""
+
 #. placeholder {0}: locating.found.length
 #. placeholder {1}: locating.to
 #. placeholder {2}: locating.to
@@ -233,14 +238,26 @@ msgstr "{0, plural, one {取消隐藏 # 个应用} other {取消隐藏全部 # �
 msgid "{0, plural, one {Uninstall # app…} other {Uninstall # apps…}}"
 msgstr "{0, plural, other {卸载 # 个应用…}}"
 
+#. placeholder {0}: inDefault.length
 #. placeholder {0}: updatable.length
 #: ../../apps/launcher/src/library-ticking.tsx
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, other {更新 # 个应用}}"
+
+#. placeholder {0}: inDefault.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Update its location to {dir}? No files will be moved.} other {Update their locations to {dir}? No files will be moved.}}"
+msgstr ""
 
 #. placeholder {0}: locating.target.apps.length - locating.found.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
+msgstr ""
+
+#. placeholder {0}: found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Updated # app to {dir}.} other {Updated # apps to {dir}.}}"
 msgstr ""
 
 #. placeholder {0}: found.length
@@ -10159,6 +10176,10 @@ msgstr "更新并重启"
 #: ../../apps/launcher/src/mods.tsx
 msgid "Update available"
 msgstr "有可用更新"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Update discovered apps"
+msgstr ""
 
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Update early to {earlier}…"
