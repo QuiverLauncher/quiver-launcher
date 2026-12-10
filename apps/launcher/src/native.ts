@@ -146,6 +146,8 @@ export type InstallRequest = {
 /** A file in the download cache (cache.rs). */
 export type CachedFile = { hash: string; filename: string; path: string; source?: boolean; size: number; apps: { app: string; version: string; os?: string; arch?: string; slug?: string }[]; cachedAt: number; usedAt: number };
 export type CacheStatus = { files: number; bytes: number; entries: CachedFile[] };
+/** Windows WebView2 browser data folder size (webview_cache.rs). */
+export type WebviewCacheStatus = { dir: string; totalBytes: number; cacheBytes: number; files: number; isolated: boolean };
 /** What an install did. A Windows installer (MSI) puts its files where its setup chose. */
 export type Installed = {
   dir: string;
@@ -443,6 +445,12 @@ export const native = {
   cacheReadmeRead: (dir: string, app: string, slug: string) => invoke<(Readme & { keptAt: number; images: Record<string, string> }) | null>("cache_readme_read", { dir, app, slug }),
   /** Shows an app's folder in the cache; fails while none of its files are kept. */
   cacheOpenApp: (app: string) => invoke<void>("cache_open_app", { app }),
+  /** Windows WebView2 browser data folder size; null on platforms that don't manage an EBWebView folder. */
+  webviewCacheStatus: () => invoke<WebviewCacheStatus | null>("webview_cache_status"),
+  /** Clears WebView2's HTTP disk cache without signing the player out. */
+  webviewCacheClear: () => invoke<void>("webview_cache_clear"),
+  /** Shows WebView2's EBWebView folder in the file manager. */
+  webviewCacheOpen: () => invoke<void>("webview_cache_open"),
   /** Starts an app; `id` names it in `onAppClosed` once it closes. `presence` is what Discord shows the player playing while it runs. */
   launch: (id: string | undefined, folder: string, dir: string | undefined, preferred: string[], wine: boolean, program?: string, launch?: LaunchOptions, presence?: DiscordGame) =>
     invoke<void>("launch", { id, folder, dir, preferred, wine, program, launch, presence }),
@@ -609,6 +617,8 @@ export const native = {
   /** The window's title bar and colour scheme; null follows the system. */
   setTheme: (theme: "light" | "dark" | null) => invoke<void>("set_theme", { theme }),
   logError: (message: string) => invoke<void>("log_error", { message }),
+  /** Returns and clears the previous session's Rust panic summary, if any. */
+  takeLastCrash: () => invoke<string | null>("take_last_crash"),
   findV3Library: () => invoke<V3Library | null>("find_v3_library"),
   /** Every Quiver Launcher 3 apps folder on this computer: an app in one is in an apps folder, whichever library came over. */
   v3AppsFolders: () => invoke<string[]>("v3_apps_folders"),
@@ -672,10 +682,15 @@ export const native = {
   appsFolderRefusal: (to: string, apps: MovingApp[]) => invoke<string | null>("apps_folder_refusal", { to, apps }),
   /**
    * Moves the installed apps to `to`, which becomes the apps folder: those in it, and those kept elsewhere (with a
-   * `dir`), as Quiver Launcher 3's are. `inside`: the apps now there under their own folder's name; `left`: old copies
-   * that couldn't all be deleted.
+   * `dir`), as Quiver Launcher 3's are. `moved`: how many apps actually moved; `inside`: the apps now there under
+   * their own folder's name; `left`: old copies that couldn't all be deleted.
    */
-  moveAppsFolder: (to: string, apps: MovingApp[]) => invoke<{ appsDir: string; inside: string[]; left: string[]; failed: { folder: string; why: string }[] }>("move_apps_folder", { to, apps }),
+  moveAppsFolder: (to: string, apps: MovingApp[]) => invoke<{ appsDir: string; moved?: number; inside: string[]; left: string[]; failed: { folder: string; why: string }[] }>("move_apps_folder", { to, apps }),
+  /** Looks in `to` (or its `fromName` / `Apps` / `data/apps` subfolder) for apps from a moved apps folder. */
+  findAppsInFolder: (to: string, fromName: string | undefined, apps: MovingApp[]) =>
+    invoke<{ folder: string; apps: { id: string; dir: string }[] }>("find_apps_in_folder", { to, fromName: fromName ?? null, apps }),
+  /** The ids of installed apps whose folder isn't on disk where it's recorded. */
+  missingApps: (apps: MovingApp[]) => invoke<string[]>("missing_apps", { apps }),
   /** Opens an apps folder (the default, or one an installed app is kept in) in the file manager. */
   openAppsFolder: (path: string) => invoke<void>("open_apps_folder", { path }),
   /** Whether each apps folder is there (a drive not plugged in isn't), and the bytes free on its drive. */
@@ -769,6 +784,12 @@ export const native = {
   /** Changes one of a port's settings; what the tab shows after. */
   setPortSetting: (folder: string, dir: string | undefined, wine: boolean, setupFile: string | undefined, id: string, pick: PortPick) =>
     invoke<PortSettings | null>("set_port_setting", { folder, dir, wine, setupFile, id, pick }),
+  /** Whether frame-rate probing is enabled (QUIVER_FPS_LOG). */
+  fpsProbe: () => invoke<boolean>("fps_probe"),
+  /** Writes one measurement line to QUIVER_FPS_LOG. */
+  fpsReport: (line: string) => invoke<void>("fps_report", { line }),
+  /** Tells the native gamepad loop whether the webview page currently has focus (used under CEF). */
+  pageFocus: (focused: boolean) => invoke<void>("page_focus", { focused }),
   onCopyProgress: (handler: (p: CopyProgress) => void) => listen<CopyProgress>("copy-progress", (e) => handler(e.payload)),
 };
 

@@ -5,8 +5,8 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { CustomDot } from "./look-dot";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
-import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, useMemo } from "react";
+import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon, AlertTriangle, ChevronDown } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -16,12 +16,14 @@ import { OPTION_HOVER } from "./select-picker";
 import { Maximize2, MousePointer2, MousePointerClick, ArrowUpFromLine, MoveHorizontal, Layers, ChevronsUp, ChevronsDown, Wind, Zap, Waves, AudioWaveform, RectangleVertical, VolumeX, Volume1 } from "lucide-react";
 import { FaSteam } from "react-icons/fa6";
 import type { MessageDescriptor } from "@lingui/core";
-import { consoleHome, folderClash, parentOf, samePath, useLauncher, type AppsFolder as AppsFolderRow, type Settings, type StaysReason } from "./store";
+import { appsFolderRows, appsFolders as listAppsFolders, consoleHome, folderClash, parentOf, placedApps, samePath, useLauncher, type AppsFolder as AppsFolderRow, type MissingFolderRow, type Settings, type StaysReason } from "./store";
 import { WHEEL_SPEEDS, pageArea } from "./spatial";
-import { native, type AppsMoving } from "./native";
+import { native, type AppsMoving, type MovingApp, type WebviewCacheStatus } from "./native";
 import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
 import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions, customTip, layoutTip, useBannerScroll, useBannerScrollCustom } from "./library-view";
+import { sizeLabel } from "./downloads";
+import { DEFAULT_BACKGROUND_OPACITY, useBackgroundImage } from "./library-background";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
 import { FindOldLibrary } from "./old-library";
@@ -82,8 +84,8 @@ function useSideBySide() {
 
 /** `onRunSetup` opens the first start's setup (setup.tsx) again, from General. `start`: a section to open on. */
 export function SettingsPage({
-  back,
-  onBack,
+  back: _back,
+  onBack: _onBack,
   onRunSetup,
   onOpen,
   start,
@@ -100,7 +102,6 @@ export function SettingsPage({
   anchor?: "v3" | "top-bar" | "rows" | "library-look" | "library-cards";
 }) {
   const sideBySide = useSideBySide();
-  const { config } = useLauncher();
   // Cloud saves are for computers, riding on save backups.
   const sections = SECTIONS;
   // Side by side, General shows until another is picked; narrow, the list does. Game copies and cloud saves are parts of Apps folder.
@@ -881,7 +882,6 @@ function useFolding(page: { current: HTMLElement | null }) {
       const open = side ? pane?.querySelector<HTMLElement>(":scope > .settings-section[data-side-open]") : null;
       const first = pane?.querySelector<HTMLElement>(":scope > *");
       if (open && first) {
-        const h = open.querySelector<HTMLElement>(":scope > h3")!;
         // As tall as its heading, as it is folded: its settings beside the list don't push the parts under it down.
         const style = getComputedStyle(open);
         const top = open.offsetTop + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
@@ -1051,8 +1051,8 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
       return (
         <>
           <SubSection icon={<FolderOpen size={17} aria-hidden="true" />} title={t({ message: "App install folders", comment: "Heading in Settings → Apps folder: the folders apps install in, and how new installs go there" })}
-            summary={t({ message: "Manage where apps install", comment: "Settings: short description under the App install folders heading" })}
-            details={t({ message: "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
+            summary={t({ message: "Change or move where apps install", comment: "Settings: short description under the App install folders heading" })}
+            details={t({ message: "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
           >
             <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of the folders apps install in">Folders</Trans>} />
             <AppsFolder />
@@ -1106,6 +1106,8 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
           </SubSection>
           {/* Bringing the apps over from Quiver Launcher 3: a part of its own (its banner opens here, at it). */}
           <FindOldLibrary shown={v3} />
+          {/* WebView2 browser cache (Windows): size readout, Clear cache, and optional folder override. */}
+          <BrowserCacheSetting />
           {/* Putting the library back from a backup, and the setup again. */}
           <SubSection
             icon={<RotateCcw size={17} aria-hidden="true" />}
@@ -1251,8 +1253,8 @@ function InterfaceLook() {
   );
 }
 
-function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
-  const { settings, setSettings, config } = useLauncher();
+function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void; topBar?: boolean }) {
+  const { settings, setSettings, setNotice, config } = useLauncher();
   return (
     <>
       <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Behavior", comment: "Heading in Settings → General: how the launcher behaves (the tray, Discord)" })}
@@ -1263,6 +1265,22 @@ function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
         <>
           <SettingsGroup icon={<PanelBottom size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of closing to the tray and starting with Windows">System tray</Trans>} />
           <TraySettings />
+          <SettingsGroup icon={<Monitor size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of GPU hardware acceleration for Quiver's window">Graphics</Trans>} />
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.hardwareAcceleration !== false}
+              onChange={(e) => {
+                setSettings((s) => (e.target.checked ? (({ hardwareAcceleration: _, ...rest }) => rest)(s) : { ...s, hardwareAcceleration: false }));
+                setNotice(t`Takes effect the next time Quiver starts.`);
+              }}
+            />
+            <OptionText
+              name={<Trans comment="Setting: whether WebView2 uses the graphics card to draw Quiver's window">Hardware acceleration</Trans>}
+              description={<Trans comment="Under the Hardware acceleration setting">Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu).</Trans>}
+            />
+            <span hidden data-search={t({ message: "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Hardware acceleration" })} />
+          </label>
         </>
       )}
       {(onComputer(config.os) || shortcutsOn(config.os)) && <SettingsGroup icon={<Plug size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of showing what's played on Discord, and adding Quiver to Steam">Discord and Steam</Trans>} />}
@@ -1323,8 +1341,198 @@ const PREFERENCES: (keyof Settings)[] = [
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
-  "previewUpdates", "preferredInstallFormat", "preferFlatpak",
+  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
 ];
+
+const WEBVIEW_CACHE_MIN_MB = 25;
+const WEBVIEW_CACHE_DEFAULT_MB = 100;
+const WEBVIEW_CACHE_MAX_MB = 1000;
+
+/**
+ * Windows WebView2 browser cache (`EBWebView`, webview_cache.rs): shows how much space it uses, lets the player set a
+ * cache limit, clear cached images and web files without signing out, and move the folder off the OS drive.
+ */
+function BrowserCacheSetting() {
+  const { config, settings, setSettings } = useLauncher();
+  const [status, setStatus] = useState<WebviewCacheStatus | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [said, setSaid] = useState<{ text: string; error?: true } | null>(null);
+
+  const savedLimit = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(settings.webviewCacheMb ?? WEBVIEW_CACHE_DEFAULT_MB)));
+  const [limitDraft, setLimitDraft] = useState(String(savedLimit));
+  const [limitError, setLimitError] = useState<string | null>(null);
+
+  // Keep the input in sync if settings reset or change externally.
+  useEffect(() => {
+    setLimitDraft(String(savedLimit));
+    setLimitError(null);
+  }, [savedLimit]);
+
+  const load = () => {
+    native.webviewCacheStatus().then(setStatus, () => setStatus(null));
+  };
+  useEffect(() => {
+    if (config.os !== "windows") return;
+    load();
+  }, [config.os]);
+
+  if (config.os !== "windows") return null;
+
+  const applyLimit = (mb: number) => {
+    const clamped = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(mb)));
+    setLimitDraft(String(clamped));
+    setLimitError(null);
+    if (clamped === savedLimit) return;
+    setSettings((s) => (clamped === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: clamped }));
+    setSaid({ text: t`Cache limit updated to ${clamped} MB. Takes effect the next time Quiver starts.` });
+  };
+
+  const onLimitChange = (raw: string) => {
+    setLimitDraft(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setLimitError(t`Enter a limit between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < WEBVIEW_CACHE_MIN_MB || parsed > WEBVIEW_CACHE_MAX_MB) {
+      setLimitError(t`Enter a whole number between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    setLimitError(null);
+    if (parsed !== savedLimit) {
+      setSettings((s) => (parsed === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: parsed }));
+      setSaid({ text: t`Cache limit updated to ${parsed} MB. Takes effect the next time Quiver starts.` });
+    }
+  };
+
+  const onLimitBlur = () => {
+    const trimmed = limitDraft.trim();
+    const parsed = Number(trimmed);
+    if (!trimmed || !Number.isFinite(parsed)) {
+      setLimitDraft(String(savedLimit));
+      setLimitError(null);
+      return;
+    }
+    applyLimit(parsed);
+  };
+
+  const clear = async () => {
+    setSaid(null);
+    setClearing(true);
+    try {
+      await native.webviewCacheClear();
+      setSaid({ text: t`Browser cache cleared. Your sign-in and settings were kept.` });
+      // WebView2 removes cache files asynchronously on disk; refresh right away and again briefly after.
+      load();
+      window.setTimeout(load, 800);
+    } catch (error) {
+      setSaid({ text: String(error), error: true });
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const choose = async () => {
+    setSaid(null);
+    const picked = await native.pickFolder(t`Choose a folder for Quiver's browser data`, settings.webviewDir ?? status?.dir);
+    if (!picked) return;
+    setSettings((s) => ({ ...s, webviewDir: picked }));
+    setSaid({ text: t`Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts.` });
+  };
+
+  const resetDir = () => {
+    setSaid(null);
+    setSettings(({ webviewDir: _, ...rest }) => rest);
+    setSaid({ text: t`Back to the default location the next time Quiver starts.` });
+  };
+
+  const cacheSize = status ? sizeLabel(status.cacheBytes) : "";
+  const totalSize = status ? sizeLabel(status.totalBytes) : "";
+
+  return (
+    <SubSection
+      icon={<HardDrive size={17} aria-hidden="true" />}
+      title={t({ message: "Browser cache", comment: "Heading in Settings → Quiver App: Windows WebView2 browser data and cache folder (EBWebView)" })}
+      summary={t({ message: "Keep WebView2's cached files small", comment: "Settings: short description under the Browser cache heading" })}
+      details={t({ message: `Quiver's interface uses Microsoft Edge WebView2 on Windows, which caches artwork and web files inside EBWebView. Cache size is capped automatically at ${savedLimit} MB; you can change the limit, clear cached files without signing out, or move the folder to another drive.`, comment: "Settings: description under the Browser cache heading, while it's open" })}
+    >
+      <span hidden data-search="EBWebView webview2 appdata disk space browser data cache limit" />
+      <p className="save-note">
+        {status
+          ? [
+              t`${cacheSize} cached`,
+              t`${totalSize} total`,
+              plural(status.files, { one: "# file", other: "# files" }),
+            ].join(" · ")
+          : t`Checking folder size…`}
+      </p>
+      <Field
+        label={<Trans comment="Browser cache setting: maximum HTTP disk cache size in MB">Cache limit</Trans>}
+        hint={t`Between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB (default ${WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB.`}
+        error={limitError ?? undefined}
+      >
+        <div className="browser-cache-limit">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={WEBVIEW_CACHE_MIN_MB}
+            max={WEBVIEW_CACHE_MAX_MB}
+            step={1}
+            value={limitDraft}
+            aria-invalid={Boolean(limitError) || undefined}
+            onChange={(e) => onLimitChange(e.target.value)}
+            onBlur={onLimitBlur}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onLimitBlur();
+            }}
+          />
+          <span className="browser-cache-unit">MB</span>
+          {savedLimit !== WEBVIEW_CACHE_DEFAULT_MB && (
+            <button type="button" className="save-button" onClick={() => applyLimit(WEBVIEW_CACHE_DEFAULT_MB)}>
+              <Trans>Use default</Trans>
+            </button>
+          )}
+        </div>
+      </Field>
+      {status && (
+        <div className="save-row cache-folder">
+          <span className="save-main">
+            <span className="save-path">{settings.webviewDir ? `${settings.webviewDir}\\EBWebView` : status.dir}</span>
+            <span className="save-note">
+              {status.isolated
+                ? t`Kept beside this portable copy's data folder`
+                : settings.webviewDir
+                  ? t`Your own folder (applied on restart)`
+                  : t`Default Windows WebView2 folder`}
+            </span>
+          </span>
+          <button type="button" className="save-button" onClick={() => void native.webviewCacheOpen().catch((e) => setSaid({ text: String(e), error: true }))}>
+            <FolderOpen size={14} aria-hidden="true" /> <Trans>Open</Trans>
+          </button>
+          {!status.isolated && (
+            <>
+              <button type="button" className="save-button" onClick={() => void choose()}>
+                <Trans>Change…</Trans>
+              </button>
+              {settings.webviewDir && (
+                <button type="button" className="save-button" onClick={resetDir}>
+                  <Trans>Use default</Trans>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <Button disabled={clearing} onClick={() => void clear()}>
+          {clearing ? <Trans>Clearing…</Trans> : <Trans>Clear browser cache</Trans>}
+        </Button>
+      </div>
+      {said && <p className={said.error ? "save-said error" : "save-said"}>{said.text}</p>}
+    </SubSection>
+  );
+}
 
 /** Restore and Reset's last: every choice back to its default, asked about first, as it can't be undone. */
 function ResetEverything() {
@@ -1900,17 +2108,28 @@ function ChooseSystem({ id, name, onPick }: { id: string; name: string; onPick: 
   );
 }
 
-/** Where a path's last folder starts (at its last separator, kept with it), for showing it whole while what it's in shortens. */
-const pathCut = (path: string) => {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  return Math.max(0, trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
+/**
+ * Where a path's tail starts (at the separator before its last `segments` folder names, kept with it), for showing the
+ * distinguishing end whole while what it's in shortens.
+ */
+const pathCut = (path: string, segments = 1) => {
+  let trimmed = path.replace(/[\\/]+$/, "");
+  let cut = 0;
+  for (let i = 0; i < segments; i++) {
+    const next = Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
+    if (next <= 0) break;
+    cut = next;
+    trimmed = trimmed.slice(0, next);
+  }
+  return cut;
 };
 
 /**
- * A folder's path on one line: what it's in cut short where there isn't room, then "…" and its own folder's name,
- * flush (text-overflow's ellipsis left a gap like a space after it).
+ * A folder's path on one line: what it's in cut short where there isn't room, then "…" and its own folder's name
+ * (or parent + name when two rows share the same folder name), flush (text-overflow's ellipsis left a gap like a space
+ * after it).
  */
-function FolderPath({ path }: { path: string }) {
+function FolderPath({ path, segments = 1 }: { path: string; segments?: number }) {
   const head = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
   useEffect(() => {
@@ -1921,8 +2140,8 @@ function FolderPath({ path }: { path: string }) {
     const watch = new ResizeObserver(check);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [path]);
-  const at = pathCut(path);
+  }, [path, segments]);
+  const at = pathCut(path, segments);
   return (
     <span className="apps-folder-path" data-cut={cut || undefined}>
       <span ref={head} className="apps-folder-path-head">
@@ -1980,40 +2199,150 @@ function MoveMessage({ message }: { message: MoveOutcome }) {
  * has got.
  */
 export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (busy: boolean) => void } = {}) {
-  const { config, jobs, movableApps, appsFolders, switchAppsFolder, moveApps, settings, setSettings, sortPlan, moveApp, installs } = useLauncher();
+  const { config, jobs, movableApps, switchAppsFolder, relocateAppsFolder, reconnectMissingApps, dismissMissingInstalls, moveApps, settings, setSettings, sortPlan, moveApp, installs, catalog, library } = useLauncher();
   const [asking, setAsking] = useState<{ to: string } | null>(null);
   // Moving the apps along is the player's choice; keeping them where they are is instant and first.
   const [keep, setKeep] = useState(true);
   const [bring, setBring] = useState(true);
   // The other apps folder whose apps the player asked to move into the default.
   const [bringing, setBringing] = useState<AppsFolderRow | null>(null);
+  // A missing apps folder (or set of missing apps) the player located at a new path, ready to confirm.
+  const [locating, setLocating] = useState<{ target: { path: string; apps: MovingApp[]; changeDefault: boolean }; to: string; found: { id: string; dir: string }[] } | null>(null);
   const [moving, setMoving] = useState<AppsMoving | null>(null);
   // Measuring the apps against the drive's free space takes a while for many: said while it does, with nothing to press.
   const [checking, setChecking] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState<MoveOutcome | null>(null);
   const [states, setStates] = useState<Record<string, { exists: boolean; free?: number | null }>>({});
+  const [missingIds, setMissingIds] = useState<string[]>([]);
+  // Which folder rows have their missing-apps list expanded, and which row is confirming a Dismiss missing action.
+  const [expandedMissing, setExpandedMissing] = useState<Record<string, boolean>>({});
+  const [confirmingDismiss, setConfirmingDismiss] = useState<string | null>(null);
+  const [recheck, setRecheck] = useState(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const busy = Object.values(jobs).some((j) => !("error" in j));
   const { placed } = movableApps();
-  const folders = appsFolders();
-  const [home, ...others] = folders;
   const dir = config.appsDir;
+  const folders = useMemo(() => listAppsFolders(installs, dir), [installs, dir]);
+  const [home, ...others] = folders;
   const count = home.apps.length;
   const kept = others.reduce((n, f) => n + f.apps.length, 0);
-  const paths = folders.map((f) => f.path).join("\n");
+  const rows = useMemo(() => appsFolderRows(folders, installs, new Set(missingIds), states), [folders, installs, missingIds, states]);
+  const [homeRow] = rows;
+  const homeExists = states[dir]?.exists !== false;
+  const visibleRows = inSetup ? [homeRow] : rows;
   useEffect(() => {
     // Only where new apps go changing moves nothing, and needs no bar.
     const off = native.onAppsMoving((m) => m.total > 0 && setMoving(m));
     return () => void off.then((stop) => stop());
   }, []);
   useEffect(() => {
-    let live = true;
-    const list = paths.split("\n");
-    native.appsFolderStates(list).then(
-      (found) => live && setStates(Object.fromEntries(list.map((p, i) => [p, found?.[i] ?? { exists: true }]))),
-      () => {},
+    const onFocus = () => setRecheck((n) => n + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  const checkAndReconnect = async (announce: boolean, alive: () => boolean) => {
+    const folderPaths = folders.map((f) => f.path);
+    const checkable = [...folders.flatMap((f) => f.apps), ...placedApps(installs)];
+    const [folderStates, rawMissing] = await Promise.all([
+      native.appsFolderStates(folderPaths).catch(() => folderPaths.map(() => ({ exists: true }))),
+      checkable.length ? native.missingApps(checkable).catch(() => []) : Promise.resolve([]),
+    ]);
+    if (!alive()) return;
+    const nextStates: Record<string, { exists: boolean; free?: number | null }> = Object.fromEntries(
+      folderPaths.map((p, i) => [p, folderStates?.[i] ?? { exists: true }]),
     );
+    let missing = rawMissing ?? [];
+    let reconnectedCount = 0;
+    // Automatically reconnect any missing apps already sitting in another (or reorganized) configured folder.
+    if (!inSetup && !busy && !moving && missing.length > 0) {
+      const missingSet = new Set(missing);
+      const seen = new Set<string>();
+      let remaining = checkable.filter((a) => missingSet.has(a.id) && !seen.has(a.id) && seen.add(a.id));
+      const existingCandidates = folders.filter((f) => nextStates[f.path]?.exists !== false);
+      const matches: { to: string; found: { id: string; dir: string }[] }[] = [];
+      for (const cand of existingCandidates) {
+        if (!remaining.length) break;
+        const matched = await native.findAppsInFolder(cand.path, undefined, remaining).catch(() => null);
+        if (!alive()) return;
+        if (matched?.apps.length && samePath(matched.folder, cand.path)) {
+          matches.push({ to: cand.path, found: matched.apps });
+          const matchedIds = new Set(matched.apps.map((a) => a.id));
+          remaining = remaining.filter((a) => !matchedIds.has(a.id));
+        }
+      }
+      if (matches.length > 0 && alive()) {
+        reconnectedCount = await reconnectMissingApps(matches).catch(() => 0);
+        // `reconnectMissingApps` updates `installs`, which re-runs this effect (setting `live = false`); still show
+        // the status message as long as the settings section itself is mounted.
+        if (reconnectedCount > 0 && mounted.current) {
+          const singleTo = matches.length === 1 ? matches[0].to : null;
+          setMessage({
+            text: singleTo
+              ? plural(reconnectedCount, {
+                  one: `Found # moved app in ${singleTo}.`,
+                  other: `Found # moved apps in ${singleTo}.`,
+                })
+              : plural(reconnectedCount, {
+                  one: "Found # moved app in your folders.",
+                  other: "Found # moved apps in your folders.",
+                }),
+          });
+        }
+        if (!alive()) return;
+        if (reconnectedCount > 0) {
+          const matchedIds = new Set(matches.flatMap((m) => m.found.map((a) => a.id)));
+          missing = missing.filter((id) => !matchedIds.has(id));
+        }
+      }
+    }
+    // Check existence for any unlisted missing placed-app parent folders too so we know if their folder is gone.
+    if (missing.length > 0) {
+      const missingSet = new Set(missing);
+      const extraPaths: string[] = [];
+      for (const app of placedApps(installs)) {
+        if (!missingSet.has(app.id)) continue;
+        const p = parentOf(app.dir!) || app.dir!;
+        if (!folderPaths.some((fp) => samePath(fp, p)) && !extraPaths.some((ep) => samePath(ep, p))) extraPaths.push(p);
+      }
+      if (extraPaths.length) {
+        const extraStates = await native.appsFolderStates(extraPaths).catch(() => extraPaths.map(() => ({ exists: true })));
+        if (!alive()) return;
+        extraPaths.forEach((p, i) => {
+          nextStates[p] = extraStates?.[i] ?? { exists: true };
+        });
+      }
+    }
+    setStates(nextStates);
+    setMissingIds(missing);
+    if (reconnectedCount === 0 && announce) {
+      setMessage({
+        text:
+          missing.length > 0
+            ? plural(missing.length, {
+                one: "Checked your folders. # app still not found.",
+                other: "Checked your folders. # apps still not found.",
+              })
+            : checkable.length > 0
+              ? plural(checkable.length, {
+                  one: "All # app found.",
+                  other: "All # apps found.",
+                })
+              : t`No installed apps to check.`,
+      });
+    }
+  };
+  useEffect(() => {
+    let live = true;
+    void checkAndReconnect(false, () => live);
     return () => void (live = false);
-  }, [paths, moving]);
+  }, [folders, installs, moving, inSetup, busy, recheck]); // eslint-disable-line react-hooks/exhaustive-deps
   const desktop = config.os !== "android" && config.os !== "ios";
   // Quiver Launcher 3's apps folders, which a row says it's from: the folder the player shouldn't delete yet.
   const [v3Folders, setV3Folders] = useState<string[]>([]);
@@ -2036,23 +2365,119 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   // Apps given systems in the list just now: they stay in it, to add more systems (several go in Multi-system).
   const [picked, setPicked] = useState<{ id: string; folder: string }[]>([]);
   const noSystem = [...stays.filter((a) => a.why === "noConsole"), ...picked.filter((p) => installs[p.id] && !stays.some((a) => a.id === p.id))];
-  const idle = !asking && !bringing && !moving && !checking && !sorting;
+  const idle = !asking && !bringing && !locating && !moving && !checking && !scanning && !sorting;
   // A move under way, or the check before it: the setup's own buttons wait for it.
-  const working = Boolean(moving || checking || sorting);
+  const working = Boolean(moving || checking || scanning || sorting);
   useEffect(() => onBusy?.(working), [working]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitTitle = busy ? t`Wait for downloads to finish first` : undefined;
+  const homeAllMissing = count > 0 && homeRow.missing.length === homeRow.apps.length;
+  const homeHasLiveApps = count > 0 && homeExists && !homeAllMissing;
+  const folderLeaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || undefined;
   const pick = async () => {
     setMessage(null);
     const to = await native.pickFolder(t`Choose where to install apps`);
     if (!to) return;
     if (samePath(to, dir)) return setMessage({ text: t`Apps already install there.`, error: true });
+    if ((!homeExists || homeAllMissing) && count > 0) {
+      const missingHere = homeRow.missing.length ? homeRow.missing : home.apps;
+      setScanning(true);
+      const matched = await native.findAppsInFolder(to, folderLeaf(dir), missingHere).catch(() => ({ folder: to, apps: [] }));
+      setScanning(false);
+      if (matched.apps.length > 0) {
+        const clash = folderClash(matched.folder, folders.filter((f) => !f.default));
+        if (clash) return setMessage({ text: clash, error: true });
+        setLocating({ target: { path: home.path, apps: missingHere, changeDefault: true }, to: matched.folder, found: matched.apps });
+        return;
+      }
+    }
     const clash = folderClash(to, folders);
     if (clash) return setMessage({ text: clash, error: true });
     setKeep(true);
     setBring(true);
     setAsking({ to });
   };
-  const useFolder = (to: string) => {
+  const locate = async (row: MissingFolderRow) => {
+    setMessage(null);
+    const picked = await native.pickFolder(t`Choose where this folder moved to`);
+    if (!picked) return;
+    if (samePath(picked, row.path)) return setMessage({ text: t`That's the same folder that wasn't found. Choose where you moved it to.`, error: true });
+    const appsToFind = row.missing.length ? row.missing : row.apps;
+    const allMissing = row.apps.length > 0 && appsToFind.length === row.apps.length;
+    setScanning(true);
+    const matched = await native.findAppsInFolder(picked, folderLeaf(row.path), appsToFind).catch(() => ({ folder: picked, apps: [] }));
+    setScanning(false);
+    if (!matched.apps.length) {
+      return setMessage({
+        text: plural(appsToFind.length, {
+          one: `Your app wasn't found in ${picked}. Choose the folder that has your apps in it.`,
+          other: `None of those # apps were found in ${picked}. Choose the folder that has your apps in it.`,
+        }),
+        error: true,
+      });
+    }
+    const clash = folderClash(matched.folder, folders.filter((other) => !samePath(other.path, row.path)));
+    if (clash) return setMessage({ text: clash, error: true });
+    setLocating({
+      target: { path: row.path, apps: appsToFind, changeDefault: row.default && (!homeExists || allMissing) },
+      to: matched.folder,
+      found: matched.apps,
+    });
+  };
+  const confirmLocate = () => {
+    if (!locating) return;
+    const { target, to, found } = locating;
+    setLocating(null);
+    setMessage(null);
+    relocateAppsFolder(target.path, to, found, { changeDefault: target.changeDefault }).then(
+      () =>
+        setMessage({
+          text:
+            found.length === target.apps.length
+              ? plural(found.length, {
+                  one: `Updated # app to ${to}.`,
+                  other: `Updated # apps to ${to}.`,
+                })
+              : t`Updated ${found.length} of ${plural(target.apps.length, { one: "# app", other: "# apps" })} to ${to}.`,
+        }),
+      (e) => setMessage({ text: String(e), error: true }),
+    );
+  };
+  const scanFolders = async () => {
+    setMessage(null);
+    setScanning(true);
+    try {
+      await checkAndReconnect(true, () => true);
+    } finally {
+      setScanning(false);
+    }
+  };
+  const dismissMissing = async (row: MissingFolderRow) => {
+    const ids = row.missing.map((a) => a.id);
+    setConfirmingDismiss(null);
+    setExpandedMissing((prev) => ({ ...prev, [row.path]: false }));
+    setMessage(null);
+    try {
+      const removed = await dismissMissingInstalls(ids);
+      setMissingIds((prev) => prev.filter((id) => !ids.includes(id)));
+      if (removed > 0) {
+        setMessage({
+          text: plural(removed, {
+            one: "Dismissed # missing app. Your library entry and saves were kept.",
+            other: "Dismissed # missing apps. Your library entries and saves were kept.",
+          }),
+        });
+      }
+    } catch (e) {
+      setMessage({ text: String(e), error: true });
+    }
+  };
+  const appName = (app: MovingApp) => {
+    const entry = catalog[app.id];
+    if (entry?.name) return entry.name;
+    const item = library.find((i) => i.id === app.id);
+    return item?.local?.name ?? app.folder;
+  };
+  const selectFolder = (to: string) => {
     setAsking(null);
     setMessage(null);
     switchAppsFolder(to).then(
@@ -2085,11 +2510,11 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     if (n) setMoving({ done: 0, total: n, folder: "", copied: 0, size: 0 });
     setChecking(false);
     moveApps(to, { inside, from: from.map((f) => f.path) }).then(
-      ({ left, failed }) =>
+      ({ moved, left, failed }) =>
         setMessage(
           failed.length
-            ? { text: t`Moved ${n - failed.length} of ${plural(n, { one: "# app", other: "# apps" })}.`, error: true, left, failed }
-            : { text: n ? t`Moved ${plural(n, { one: "# app", other: "# apps" })}.` : t`New apps install here.`, left },
+            ? { text: t`Moved ${moved} of ${plural(moved + failed.length, { one: "# app", other: "# apps" })}.`, error: true, left, failed }
+            : { text: moved ? t`Moved ${plural(moved, { one: "# app", other: "# apps" })}.` : t`New apps install here.`, left },
         ),
       (e) => setMessage({ text: String(e), error: true }),
     ).finally(() => setMoving(null));
@@ -2129,43 +2554,168 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     setShowStays(true);
   };
   const open = (path: string) => void native.openAppsFolder(path).catch((e) => setMessage({ text: String(e), error: true }));
+  // When two visible rows share the same last folder name (e.g. "Apps"), keep the parent folder visible so they're distinguishable.
+  const leafCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of visibleRows) {
+      const leaf = folderLeaf(r.path)?.toLowerCase();
+      if (leaf) counts.set(leaf, (counts.get(leaf) ?? 0) + 1);
+    }
+    return counts;
+  }, [visibleRows]);
   return (
     <section className="settings-section apps-folder" aria-label={t`Apps folders`}>
+      {!inSetup && desktop && (
+        <div className="apps-folders-bar">
+          <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
+            <RefreshCw size={14} aria-hidden="true" />
+            <Trans>Scan folders</Trans>
+          </Button>
+        </div>
+      )}
       {/* The folders first, the page's main thing; then where in them new apps go. */}
       <ul className="apps-folders">
-        {(inSetup ? [home] : folders).map((f) => {
+        {visibleRows.map((f) => {
           const state = states[f.path];
+          const notFound = state?.exists === false;
+          const missingCount = f.missing.length;
+          const allMissing = f.apps.length > 0 && missingCount === f.apps.length;
+          const hasMissing = missingCount > 0;
+          const leaf = folderLeaf(f.path)?.toLowerCase();
+          const pathSegments = leaf && (leafCounts.get(leaf) ?? 0) > 1 ? 2 : 1;
+          const expanded = Boolean(expandedMissing[f.path]);
+          const confirming = confirmingDismiss === f.path;
+          const status = notFound
+            ? ` · ${t`Folder not found — is its drive connected?`}`
+            : state?.free != null
+              ? ` · ${t`${space(state.free)} free`}`
+              : "";
+          const missingList = expanded
+            ? [...f.missing].sort((a, b) => appName(a).localeCompare(appName(b)))
+            : [];
           return (
             <li key={f.path} className="apps-folder-row" data-default={f.default || undefined}>
-              <div className="apps-folder-info">
-                {/* On one line: what it's in shortened first, its own name kept; the whole path on hover. */}
-                <p className="apps-folder-name" title={f.path}>
-                  <FolderPath path={f.path} />
-                  {f.default && <span className="apps-folder-badge">{t`Default`}</span>}
-                </p>
-                <p className={state && !state.exists ? "job-error" : "muted"}>
-                  {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
-                  {state && !state.exists ? ` · ${t`Not found. Is its drive connected?`}` : state?.free != null ? ` · ${t`${space(state.free)} free`}` : ""}
-                </p>
+              <div className="apps-folder-main">
+                <div className="apps-folder-info">
+                  {/* On one line: what it's in shortened first, its own name (and parent if ambiguous) kept; full path on hover. */}
+                  <p className="apps-folder-name" title={f.path}>
+                    <FolderPath path={f.path} segments={pathSegments} />
+                    {f.default && <span className="apps-folder-badge">{t`Default`}</span>}
+                  </p>
+                  <p className={notFound ? "job-error" : "muted"}>
+                    {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
+                    {status}
+                  </p>
+                </div>
+                {idle && (
+                  <div className="row">
+                    {notFound ? (
+                      <>
+                        {f.apps.length > 0 && (
+                          <Button variant="main" disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                            <Trans>Locate moved folder…</Trans>
+                          </Button>
+                        )}
+                        {f.default && (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
+                            <Trans>Change default…</Trans>
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {allMissing && (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                            <Trans>Find in another folder…</Trans>
+                          </Button>
+                        )}
+                        {!f.unlisted && (
+                          <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
+                            <Trans>Open</Trans>
+                          </Button>
+                        )}
+                        {f.default ? (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
+                            <Trans>Change default…</Trans>
+                          </Button>
+                        ) : allMissing || f.unlisted ? null : (
+                          <>
+                            <Button disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
+                              <Trans>Move into default</Trans>
+                            </Button>
+                            <Button disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
+                              <Trans>Make default</Trans>
+                            </Button>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-              {idle && (
-                <div className="row">
-                  <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
-                    <Trans>Open</Trans>
-                  </Button>
-                  {f.default ? (
-                    <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
-                      <Trans>Change…</Trans>
-                    </Button>
-                  ) : (
-                    <>
-                      <Button disabled={busy || state?.exists === false} title={waitTitle} onClick={() => setBringing(f)}>
-                        <Trans>Move into default</Trans>
-                      </Button>
-                      <Button disabled={busy || state?.exists === false} title={waitTitle} onClick={() => useFolder(f.path)}>
-                        <Trans>Make default</Trans>
-                      </Button>
-                    </>
+              {!inSetup && hasMissing && (
+                <div className="apps-folder-missing">
+                  <button
+                    type="button"
+                    className="apps-folder-missing-toggle"
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      setExpandedMissing((prev) => ({ ...prev, [f.path]: !prev[f.path] }));
+                      if (confirming) setConfirmingDismiss(null);
+                    }}
+                  >
+                    <span className={notFound ? "apps-folder-missing-label muted" : "apps-folder-missing-label job-error"}>
+                      {!notFound && <AlertTriangle size={14} aria-hidden="true" />}
+                      {notFound
+                        ? plural(missingCount, { one: "# app recorded in this folder", other: "# apps recorded in this folder" })
+                        : plural(missingCount, { one: "# app not found in this folder", other: "# apps not found in this folder" })}
+                    </span>
+                    <span className="apps-folder-missing-hint muted">
+                      {expanded ? t`Hide list` : t`View list`}
+                      <ChevronDown size={14} className={expanded ? "apps-folder-chevron open" : "apps-folder-chevron"} aria-hidden="true" />
+                    </span>
+                  </button>
+                  {expanded && (
+                    <div className="apps-folder-missing-body">
+                      <ul className="apps-folder-missing-list">
+                        {missingList.map((app) => (
+                          <li key={app.id} title={app.dir ?? app.folder}>
+                            {appName(app)}
+                          </li>
+                        ))}
+                      </ul>
+                      {idle && (
+                        confirming ? (
+                          <div className="apps-folder-missing-confirm">
+                            <p>
+                              {plural(missingCount, {
+                                one: "Dismiss # missing app? It will be marked as not installed — your library entry and saves stay.",
+                                other: "Dismiss # missing apps? They'll be marked as not installed — your library entries and saves stay.",
+                              })}
+                            </p>
+                            <div className="row">
+                              <Button onClick={() => setConfirmingDismiss(null)}>
+                                <Trans>Cancel</Trans>
+                              </Button>
+                              <Button variant="danger" disabled={busy} title={waitTitle} onClick={() => void dismissMissing(f)}>
+                                <Trans>Dismiss missing</Trans>
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="apps-folder-missing-actions">
+                            {!notFound && !allMissing && (
+                              <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                                <Trans>Find in another folder…</Trans>
+                              </Button>
+                            )}
+                            <Button disabled={busy} title={waitTitle} onClick={() => setConfirmingDismiss(f.path)}>
+                              {plural(missingCount, { one: "Dismiss missing (#)", other: "Dismiss missing (#)" })}
+                            </Button>
+                          </div>
+                        )
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -2175,7 +2725,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
       </ul>
       {asking ? (
         <Panel className="move-confirm" role="group" aria-label={t`Change the default apps folder`} heading="h4" title={t`Install new apps in ${asking.to} from now on?`}>
-          {count > 0 && (
+          {homeHasLiveApps && (
             <div className="move-choice" role="radiogroup">
               <label className="toggle">
                 <input type="radio" name="apps-keep" checked={keep} onChange={() => setKeep(true)} />
@@ -2187,19 +2737,61 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
               </label>
             </div>
           )}
-          {!keep && kept > 0 && (
+          {count > 0 && !homeHasLiveApps && (
+            <p className="muted">
+              {plural(count, {
+                one: `Your # installed app in ${dir} wasn't found in ${asking.to}. It will stay listed under ${dir} until you locate its folder or reconnect its drive.`,
+                other: `Your # installed apps in ${dir} weren't found in ${asking.to}. They will stay listed under ${dir} until you locate their folder or reconnect their drive.`,
+              })}
+            </p>
+          )}
+          {!keep && homeHasLiveApps && kept > 0 && (
             <label className="toggle">
               <input type="checkbox" checked={bring} onChange={(e) => setBring(e.target.checked)} />
               {plural(kept, { one: "Include # app from your other apps folders", other: "Include # apps from your other apps folders" })}
             </label>
           )}
-          {!keep && <MoveNotes placed={placed} />}
+          {!keep && homeHasLiveApps && <MoveNotes placed={placed} />}
           <div className="ql-actions">
             <Button onClick={() => setAsking(null)}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button variant="main" onClick={() => (keep || !count ? useFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
-              {keep || !count ? t`Use this folder` : t`Move apps`}
+            <Button variant="main" onClick={() => (keep || !homeHasLiveApps ? selectFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
+              {keep || !homeHasLiveApps ? t`Use this folder` : t`Move apps`}
+            </Button>
+          </div>
+        </Panel>
+      ) : locating ? (
+        <Panel
+          className="move-confirm"
+          role="group"
+          aria-label={t`Locate moved apps folder`}
+          heading="h4"
+          title={
+            locating.found.length === locating.target.apps.length
+              ? plural(locating.found.length, {
+                  one: `Found your app in ${locating.to}.`,
+                  other: `Found all # apps in ${locating.to}.`,
+                })
+              : t`Found ${locating.found.length} of ${plural(locating.target.apps.length, { one: "# app", other: "# apps" })} in ${locating.to}.`
+          }
+        >
+          <p className="muted">
+            {locating.found.length === locating.target.apps.length
+              ? locating.target.changeDefault
+                ? t`Use this folder as your default apps folder and update their locations? No files will be moved.`
+                : t`Update their locations to this folder? No files will be moved.`
+              : plural(locating.target.apps.length - locating.found.length, {
+                  one: `Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.`,
+                  other: `Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.`,
+                })}
+          </p>
+          <div className="ql-actions">
+            <Button onClick={() => setLocating(null)}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button variant="main" onClick={confirmLocate}>
+              <Trans>Use this folder</Trans>
             </Button>
           </div>
         </Panel>
@@ -2223,13 +2815,13 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
         </Panel>
       ) : moving ? (
         <MovingApps moving={moving} />
-      ) : checking ? (
+      ) : checking || scanning ? (
         <div className="apps-moving" role="status">
           <div className="progress waiting" aria-label={t`Checking the folder`} role="progressbar">
             <div className="bar" />
-            <span>{t`Checking there's room…`}</span>
+            <span>{scanning ? t`Looking for your apps…` : t`Checking there's room…`}</span>
           </div>
-          <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>
+          {checking && <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>}
         </div>
       ) : null}
       {message && <MoveMessage message={message} />}

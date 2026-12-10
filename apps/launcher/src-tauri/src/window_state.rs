@@ -154,7 +154,8 @@ pub fn restore(window: &WebviewWindow, data: &Path) -> bool {
         let _ = window.set_position(PhysicalPosition::new(r.x, r.y));
     }
     // Its screen: the one it was on, else the first (a new window's place, where Wayland has no primary screen to ask for).
-    let screen = screens.iter().find(|(name, _)| saved.as_ref().is_some_and(|s| s.monitor.is_some() && *name == s.monitor)).or(screens.first()).map(|(_, r)| *r);
+    let screen =
+        screens.iter().find(|(name, _)| saved.as_ref().is_some_and(|s| s.monitor.is_some() && *name == s.monitor)).or(screens.first()).map(|(_, r)| *r);
     let size = place.map(|r| (r.width, r.height)).or_else(|| window.inner_size().ok().map(|s| (s.width, s.height)));
     let maximize = maximized(saved.as_ref(), size, screen);
     // The first time, keep its own size and place as the one it goes back to when the player restores it down,
@@ -188,7 +189,7 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
         }
         let maximized = w.is_maximized().unwrap_or(false);
         let (Ok(position), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
-        let mut saved = last.lock().unwrap();
+        let mut saved = last.lock().unwrap_or_else(|e| e.into_inner());
         // A maximized window keeps the size it had before.
         let rect = match (&*saved, maximized) {
             (Some(before), true) => before.rect,
@@ -203,7 +204,7 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
             if changes.load(Ordering::SeqCst) != change {
                 return;
             }
-            if let Some(saved) = &*last.lock().unwrap() {
+            if let Some(saved) = &*last.lock().unwrap_or_else(|e| e.into_inner()) {
                 write(&data, saved);
             }
         });

@@ -8,7 +8,8 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { BasedOn, Entry, Game, GameDetail, GameMatch } from "@quiverlauncher/api";
-import { Artwork, EntryCard, ScrollingText } from "@quiverlauncher/ui";
+import { Artwork, EntryCard, ScrollingText, SourcedImage, cardSources } from "@quiverlauncher/ui";
+import { launcherHero } from "./discover";
 import { useBrowseCards } from "./library-view";
 import { useLauncher } from "./store";
 import { byPlayerFeedback } from "./catalog";
@@ -55,7 +56,7 @@ export function GamesSection({ games, onOpen }: { games: GameMatch[]; onOpen: (g
           return (
             <li key={g.slug}>
               <button type="button" data-game={g.slug} onClick={() => onOpen(g)}>
-                <Artwork src={g.art} name={g.title} className="search-game-art cover-photo" />
+                <Artwork src={g.art} sources={g.art ? cardSources(g.art, "96px") : undefined} name={g.title} className="search-game-art cover-photo" />
                 <span>
                   {/* Versions of one game differ only at the end of a long title: it scrolls while hovered, as a card's does. */}
                   <strong>
@@ -171,6 +172,7 @@ export function GamePage({
   const title = game?.title ?? link.title ?? "";
   const backdrop = game?.libraryArt?.hero || game?.libraryArt?.header;
   const boxArt = game?.libraryArt?.capsule;
+  const cover = boxArt ?? game?.artwork;
   const systems = [...new Set(game?.originalSystems ?? [])];
   const entries = data ? [...data.entries].sort(byPlayerFeedback) : [];
   const groups = byVersion(entries);
@@ -178,7 +180,7 @@ export function GamePage({
   return (
     <section className="app-page game-page" aria-label={title || t`Game`} aria-busy={data === undefined} data-game={link.slug}>
       <div className={`app-backdrop${backdrop ? " has-art" : ""}`}>
-        {backdrop && <img key={backdrop} className="backdrop-art" src={backdrop} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
+        {backdrop && <SourcedImage key={backdrop} className="backdrop-art" sources={launcherHero(backdrop)} alt="" priority onFail={() => {}} />}
         <div className="backdrop-inner">
           {/* The way back, then where this is, as on an app's page: the game's console, the game, its ports. */}
           <div className="app-path">
@@ -195,7 +197,7 @@ export function GamePage({
             <div className="eyebrow">{t({ message: "Ports", comment: "On a game's page, the path at its top: the console, the game, then its ports (the apps that play it)" }).toLocaleUpperCase(i18n.locale)}</div>
           </div>
           <div className="app-hero">
-            {game && <Artwork key={boxArt ?? game.artwork} src={boxArt ?? game.artwork} name={title} className={boxArt ? "cover-photo box-art" : ""} />}
+            {game && <Artwork key={cover} src={cover} sources={cover ? cardSources(cover, boxArt ? "220px" : "96px") : undefined} name={title} className={boxArt ? "cover-photo box-art" : ""} />}
             <div>
               <div className="eyebrow">
                 <Trans>THE ORIGINAL GAME</Trans>
