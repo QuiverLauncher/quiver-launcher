@@ -1,11 +1,11 @@
 //! Relative path support for portable copies (and hand-edited relative paths in config files).
 //!
 //! When Quiver Launcher runs in portable mode (`portable.txt` beside the executable, with its state in `<root>/data`),
-//! paths saved to `apps-folder.json`, `installs.json`, `library.json`, and `settings.json` that live on the same
-//! drive/volume as `<root>` are written as portable relative paths (`"."`, `".."`, `"./..."`, `"../..."`) using `/`
-//! separators, and resolved back to full absolute paths on read. That way plugging an external drive into another
-//! computer with a different drive letter, or moving the whole portable pack to another folder, keeps every app, ROM
-//! copy, cache, background, music file, runner, and setting working without re-locating anything.
+//! paths saved to `apps-folder.json`, `installs.json`, `library.json`, and `settings.json` that live inside `<root>`
+//! are written as portable relative paths (`"."` or `"./..."`) using `/` separators, and resolved back to full
+//! absolute paths on read. Paths outside `<root>` (even on the same drive, such as `C:\Users\...\Music` or OneDrive)
+//! stay absolute so moving the Quiver folder itself (for example out of `Downloads`) never breaks external files.
+//! Hand-edited `".."`, `"../..."`, and Windows drive-root `"/..."` paths are still resolved on read.
 //!
 //! Fields that already use plain relative names for another base (`settings.consoleFolders` relative to `appsDir`,
 //! `install.launch.*` relative to the app's own folder) only resolve paths with an explicit portable prefix (`"."`,
@@ -181,8 +181,10 @@ fn same_volume(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Expresses `path` relative to `base` using `/` separators (`"."`, `"./..."`, or `"../..."`) when both are absolute
-/// and on the same volume/filesystem; returns `None` otherwise so callers keep the absolute path.
+/// Expresses `path` relative to `base` using `/` separators (`"."` or `"./..."`) only when `path` is `base` itself or
+/// inside `base` on the same volume/filesystem; returns `None` for paths outside `base` (including sibling or parent
+/// folders on the same drive) so callers keep the absolute path and moving the portable folder cannot break external
+/// files.
 pub fn relativize(path: &Path, base: &Path) -> Option<String> {
     let path = normalize(path);
     let base = normalize(base);
@@ -199,24 +201,22 @@ pub fn relativize(path: &Path, base: &Path) -> Option<String> {
     };
     let a = normals(&base)?;
     let b = normals(&path)?;
-    let eq = |x: &str, y: &str| if cfg!(windows) { x.eq_ignore_ascii_case(y) } else { x == y };
-    let common = a.iter().zip(b.iter()).take_while(|(x, y)| eq(x, y)).count();
-    let mut out: Vec<&str> = Vec::with_capacity((a.len() - common) + (b.len() - common));
-    out.resize(a.len() - common, "..");
-    for seg in &b[common..] {
-        out.push(seg.as_str());
+    if b.len() < a.len() {
+        return None;
     }
-    if out.is_empty() {
+    let eq = |x: &str, y: &str| if cfg!(windows) { x.eq_ignore_ascii_case(y) } else { x == y };
+    if !a.iter().zip(b.iter()).all(|(x, y)| eq(x, y)) {
+        return None;
+    }
+    if b.len() == a.len() {
         Some(".".into())
-    } else if out[0] == ".." {
-        Some(out.join("/"))
     } else {
-        Some(format!("./{}", out.join("/")))
+        Some(format!("./{}", b[a.len()..].join("/")))
     }
 }
 
-/// Formats `path` for writing to `apps-folder.json`: relative to the portable root in portable mode when on the same
-/// volume, otherwise absolute.
+/// Formats `path` for writing to `apps-folder.json`: relative to the portable root in portable mode when inside the
+/// portable root on the same volume, otherwise absolute.
 pub fn format_apps_folder(path: &Path, data: &Path) -> String {
     if let Some(root) = portable_root(data) {
         if let Some(rel) = relativize(path, &root) {
@@ -294,7 +294,8 @@ pub fn resolve_installs(value: &mut Value, data: &Path, apps_dir: &Path) {
     }
 }
 
-/// In portable mode, rewrites same-volume absolute paths in `installs.json` to portable-relative paths before saving.
+/// In portable mode, rewrites absolute paths inside the portable root in `installs.json` to portable-relative paths
+/// before saving, leaving external paths absolute.
 pub fn relativize_installs(value: &mut Value, data: &Path) {
     let Some(root) = portable_root(data) else { return };
     let Some(map) = value.as_object_mut() else { return };
@@ -368,8 +369,8 @@ pub fn resolve_settings(value: &mut Value, data: &Path) {
     }
 }
 
-/// In portable mode, rewrites same-volume absolute paths in `settings.json` to portable-relative paths before saving,
-/// leaving plain `appsDir`-relative `consoleFolders` names untouched.
+/// In portable mode, rewrites absolute paths inside the portable root in `settings.json` to portable-relative paths
+/// before saving, leaving external paths absolute and plain `appsDir`-relative `consoleFolders` names untouched.
 pub fn relativize_settings(value: &mut Value, data: &Path) {
     let Some(root) = portable_root(data) else { return };
     let Some(obj) = value.as_object_mut() else { return };
@@ -417,7 +418,8 @@ pub fn resolve_library(value: &mut Value, data: &Path) {
     }
 }
 
-/// In portable mode, rewrites same-volume absolute `local.path` entries in `library.json` to portable-relative paths.
+/// In portable mode, rewrites absolute `local.path` entries inside the portable root in `library.json` to
+/// portable-relative paths, leaving external paths absolute.
 pub fn relativize_library(value: &mut Value, data: &Path) {
     let Some(root) = portable_root(data) else { return };
     let Some(items) = value.as_array_mut() else { return };
@@ -446,7 +448,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_relative_and_parent_paths_and_round_trips_in_portable_mode() {
+    fn resolves_relative_and_parent_paths_and_only_relativizes_inside_portable_root() {
         let tmp = tempfile::tempdir().unwrap();
         let pack = tmp.path().join("QuiverPack");
         let data = make_portable(&pack);
@@ -458,10 +460,17 @@ mod tests {
         assert_eq!(resolve("./Apps", &pack), apps);
         assert_eq!(resolve("Apps", &pack), apps);
 
-        // Sibling outside portable root on same volume -> "../..."
+        // Paths outside portable root (siblings, prefix-similar siblings, parent) stay absolute on save,
+        // while hand-edited "../..." and ".." still resolve on read.
         let sibling = tmp.path().join("SharedGames").join("Apps");
-        assert_eq!(relativize(&sibling, &pack).as_deref(), Some("../SharedGames/Apps"));
+        let similar_prefix = tmp.path().join("QuiverPack2").join("Apps");
+        let escaped = pack.join("..").join("SharedGames").join("Apps");
+        assert_eq!(relativize(&sibling, &pack), None);
+        assert_eq!(relativize(&similar_prefix, &pack), None);
+        assert_eq!(relativize(&escaped, &pack), None);
+        assert_eq!(relativize(tmp.path(), &pack), None);
         assert_eq!(resolve("../SharedGames/Apps", &pack), sibling);
+        assert_eq!(resolve("..", &pack), normalize(tmp.path()));
 
         // Portable root itself -> "."
         assert_eq!(relativize(&pack, &pack).as_deref(), Some("."));
@@ -470,14 +479,16 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn windows_handles_drive_root_paths_and_keeps_other_drives_absolute() {
+    fn windows_handles_drive_root_paths_and_only_relativizes_inside_base() {
         let base = Path::new(r"G:\Packs\Quiver Launcher");
         assert_eq!(resolve("/Apps", base), PathBuf::from(r"G:\Apps"));
         assert_eq!(resolve(r"\Games\Apps", base), PathBuf::from(r"G:\Games\Apps"));
         assert_eq!(resolve("./Apps", base), PathBuf::from(r"G:\Packs\Quiver Launcher\Apps"));
         assert_eq!(resolve("../Apps", base), PathBuf::from(r"G:\Packs\Apps"));
-        // Same drive (case-insensitive) relativizes; different drive returns None so absolute path stays.
-        assert_eq!(relativize(Path::new(r"g:\Packs\Apps"), base).as_deref(), Some("../Apps"));
+        // Inside base on same drive (case-insensitive) relativizes; sibling/parent on same drive or other drives stay absolute.
+        assert_eq!(relativize(Path::new(r"g:\packs\quiver launcher\Apps"), base).as_deref(), Some("./Apps"));
+        assert_eq!(relativize(Path::new(r"g:\Packs\Apps"), base), None);
+        assert_eq!(relativize(Path::new(r"G:\Packs\Quiver Launcher Extra\Apps"), base), None);
         assert_eq!(relativize(Path::new(r"C:\Games\Apps"), base), None);
         // Extended \\?\ prefix is stripped cleanly.
         assert_eq!(relativize(Path::new(r"\\?\G:\Packs\Quiver Launcher\Apps"), base).as_deref(), Some("./Apps"));
@@ -559,22 +570,22 @@ mod tests {
     }
 
     #[test]
-    fn resolves_exact_parent_dotdot_and_covers_background_music_runners_and_local_library_entries() {
+    fn resolves_hand_edited_parent_dotdot_and_covers_background_music_runners_and_local_library_entries() {
         let tmp = tempfile::tempdir().unwrap();
         let parent_a = tmp.path().join("DriveE").join("Games");
         let pack_a = parent_a.join("Quiver");
         let data_a = make_portable(&pack_a);
         let apps_a = pack_a.join("Apps");
 
-        // Exact parent directory of the portable root relativizes to ".." (no trailing slash).
-        assert_eq!(relativize(&parent_a, &pack_a).as_deref(), Some(".."));
+        // Parent directory outside portable root does NOT auto-relativize on save.
+        assert_eq!(relativize(&parent_a, &pack_a), None);
 
         let mut installs = json!({
             "sm64": {
                 "folder": "sm64",
                 "dir": apps_a.join("sm64").to_string_lossy(),
                 "launch": {
-                    "prefix": parent_a.to_string_lossy(),
+                    "prefix": "..",
                     "runner": { "kind": "proton", "path": pack_a.join("Runners").join("GE-Proton").to_string_lossy() }
                 }
             },
@@ -593,7 +604,7 @@ mod tests {
             "music": pack_a.join("Music").join("theme.ogg").to_string_lossy(),
             "windowsRunner": { "kind": "proton", "path": pack_a.join("Runners").join("Proton-Exp").to_string_lossy() },
             "consoleFolders": {
-                "port:n64": parent_a.to_string_lossy(),
+                "port:n64": "..",
                 "port:snes": "Ports/SNES"
             }
         });
@@ -623,7 +634,7 @@ mod tests {
         assert_eq!(library[0]["local"]["path"], "./Tools/tool.exe");
         assert_eq!(library[1]["local"]["folder"], "MyFolder");
 
-        // Move the entire DriveE/Games tree to DriveG/Moved/Games and verify every field resolves cleanly.
+        // Move the entire DriveE/Games tree to DriveG/Moved/Games and verify every field (including hand-edited "..") resolves cleanly.
         let parent_b = tmp.path().join("DriveG").join("Moved").join("Games");
         let pack_b = parent_b.join("Quiver");
         let data_b = make_portable(&pack_b);
@@ -644,6 +655,78 @@ mod tests {
         resolve_library(&mut library, &data_b);
         assert_eq!(library[0]["local"]["path"], pack_b.join("Tools").join("tool.exe").to_string_lossy().as_ref());
         assert_eq!(library[1]["local"]["folder"], "MyFolder");
+    }
+
+    #[test]
+    fn moving_portable_folder_out_of_downloads_preserves_external_same_drive_paths() {
+        let tmp = tempfile::tempdir().unwrap();
+        let user_dir = tmp.path().join("DriveC").join("Users").join("Alex");
+        let pack_in_downloads = user_dir.join("Downloads").join("Quiver");
+        let data_a = make_portable(&pack_in_downloads);
+
+        // External files/folders on the same drive that stay put when the user moves Quiver.
+        let ext_music = user_dir.join("Music").join("theme.mp3");
+        let ext_saves = user_dir.join("OneDrive").join("Saves");
+        let ext_roms = user_dir.join("ROMs").join("sm64.z64");
+        let ext_tool = tmp.path().join("DriveC").join("Tools").join("helper.exe");
+
+        // Internal files/folders inside the Quiver folder that move with Quiver.
+        let int_apps = pack_in_downloads.join("Apps");
+        let int_wall = pack_in_downloads.join("Art").join("wall.png");
+        let int_tool = pack_in_downloads.join("Tools").join("portable.exe");
+
+        let mut settings = json!({
+            "music": ext_music.to_string_lossy(),
+            "syncFolder": ext_saves.to_string_lossy(),
+            "libraryBackground": int_wall.to_string_lossy(),
+            "copyFolders": { "n64": [user_dir.join("ROMs").to_string_lossy()] }
+        });
+        relativize_settings(&mut settings, &data_a);
+        assert_eq!(settings["music"], ext_music.to_string_lossy().as_ref());
+        assert_eq!(settings["syncFolder"], ext_saves.to_string_lossy().as_ref());
+        assert_eq!(settings["copyFolders"]["n64"][0], user_dir.join("ROMs").to_string_lossy().as_ref());
+        assert_eq!(settings["libraryBackground"], "./Art/wall.png");
+
+        let mut installs = json!({
+            "sm64": {
+                "folder": "sm64",
+                "dir": int_apps.join("sm64").to_string_lossy(),
+                "copies": { "rom": { "path": ext_roms.to_string_lossy() } },
+                "launch": { "programs": [ext_tool.to_string_lossy()] }
+            }
+        });
+        relativize_installs(&mut installs, &data_a);
+        assert_eq!(installs["sm64"]["dir"], "./Apps/sm64");
+        assert_eq!(installs["sm64"]["copies"]["rom"]["path"], ext_roms.to_string_lossy().as_ref());
+        assert_eq!(installs["sm64"]["launch"]["programs"][0], ext_tool.to_string_lossy().as_ref());
+
+        let mut library = json!([
+            { "id": "local:ext", "local": { "kind": "program", "name": "External", "path": ext_tool.to_string_lossy() } },
+            { "id": "local:int", "local": { "kind": "program", "name": "Portable", "path": int_tool.to_string_lossy() } }
+        ]);
+        relativize_library(&mut library, &data_a);
+        assert_eq!(library[0]["local"]["path"], ext_tool.to_string_lossy().as_ref());
+        assert_eq!(library[1]["local"]["path"], "./Tools/portable.exe");
+
+        // User moves ONLY the Quiver folder to DriveC/Quiver (shallower depth on same drive).
+        let pack_moved = tmp.path().join("DriveC").join("Quiver");
+        let data_b = make_portable(&pack_moved);
+        let apps_b = pack_moved.join("Apps");
+
+        resolve_settings(&mut settings, &data_b);
+        assert_eq!(settings["music"], ext_music.to_string_lossy().as_ref());
+        assert_eq!(settings["syncFolder"], ext_saves.to_string_lossy().as_ref());
+        assert_eq!(settings["copyFolders"]["n64"][0], user_dir.join("ROMs").to_string_lossy().as_ref());
+        assert_eq!(settings["libraryBackground"], pack_moved.join("Art").join("wall.png").to_string_lossy().as_ref());
+
+        resolve_installs(&mut installs, &data_b, &apps_b);
+        assert_eq!(installs["sm64"]["dir"], apps_b.join("sm64").to_string_lossy().as_ref());
+        assert_eq!(installs["sm64"]["copies"]["rom"]["path"], ext_roms.to_string_lossy().as_ref());
+        assert_eq!(installs["sm64"]["launch"]["programs"][0], ext_tool.to_string_lossy().as_ref());
+
+        resolve_library(&mut library, &data_b);
+        assert_eq!(library[0]["local"]["path"], ext_tool.to_string_lossy().as_ref());
+        assert_eq!(library[1]["local"]["path"], pack_moved.join("Tools").join("portable.exe").to_string_lossy().as_ref());
     }
 
     #[test]
