@@ -167,3 +167,150 @@ test("Locate folder… on a missing kept row (after an earlier Change… → Kee
     await s.close();
   }
 });
+
+test("Locate folder… surfaces missing placed (!inApps) apps consolidated into the default folder even when the old folder still exists", async () => {
+  const s = await openApp({
+    config: { appsDir: NEW },
+    state: {
+      appsFolderStates: {
+        [NEW]: { exists: true, free: 500e9 },
+        // Old folder still exists on disk (empty after moving its subfolders by hand).
+        [OLD]: { exists: true, free: 500e9 },
+      },
+      missingDirs: [OLD],
+      pickFolder: "/mnt/new/Quiver Launcher",
+      foundAppsInFolder: {
+        "/mnt/new/Quiver Launcher": {
+          folder: NEW,
+          apps: [
+            { id: "entry_tampered-port", dir: `${NEW}/TamperedV3` },
+            { id: "entry_third-port", dir: `${NEW}/third-port` },
+          ],
+        },
+      },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_third-port", slug: "third-port", addedAt: Date.now() - 86400_000 },
+      ],
+      installs: {
+        // Already in the 4.0 default folder.
+        "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [] },
+        // Prior apps without `inApps: true` (e.g. portable v3 / custom folder consolidated by hand).
+        "entry_tampered-port": { version: "1.0.0", folder: "tampered-port", dir: `${OLD}/TamperedV3`, executables: [] },
+        "entry_third-port": { version: "1.0.0", folder: "third-port", dir: `${OLD}/third-port`, executables: [] },
+      },
+    },
+  });
+  const { page } = s;
+  try {
+    await openAppsSettings(page);
+    assert.equal(await page.locator(".apps-folder-row").count(), 2);
+    const defaultRow = page.locator(".apps-folder-row").first();
+    assert.match(await defaultRow.innerText(), /1 app/);
+
+    const missingRow = page.locator(".apps-folder-row").nth(1);
+    await missingRow.getByText(/Kept here from before\. 2 apps · Not found in this folder/).waitFor();
+    assert.equal(await missingRow.getByRole("button", { name: "Move into default" }).count(), 0);
+
+    await missingRow.getByRole("button", { name: "Locate folder…" }).click();
+    const confirm = page.locator(".move-confirm");
+    await confirm.getByText(`Found all 2 apps in ${NEW}.`).waitFor();
+    await confirm.getByText("Update their locations to this folder? No files will be moved.").waitFor();
+    await confirm.getByRole("button", { name: "Use this folder" }).click();
+
+    await page.getByText(`Updated 2 apps to ${NEW}.`).waitFor();
+    assert.equal(await page.locator(".apps-folder-row").count(), 1);
+    assert.match(await page.locator(".apps-folder-row").first().innerText(), /3 apps/);
+    const installs = await page.evaluate(() => window.__files.installs);
+    assert.equal(installs["entry_third-port"].dir, undefined);
+    assert.equal(installs["entry_tampered-port"].dir, `${NEW}/TamperedV3`);
+    assert.equal(installs["entry_tampered-port"].inApps, true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Locate folder… on a default folder with only some apps missing keeps the default folder and updates only the missing ones", async () => {
+  const OTHER = "/mnt/other/Apps";
+  const s = await openApp({
+    config: { appsDir: NEW },
+    state: {
+      appsFolderStates: {
+        [NEW]: { exists: true, free: 500e9 },
+        [OTHER]: { exists: true, free: 500e9 },
+      },
+      missingDirs: [`${NEW}/TamperedV3`],
+      pickFolder: OTHER,
+      foundAppsInFolder: {
+        [OTHER]: {
+          folder: OTHER,
+          apps: [{ id: "entry_tampered-port", dir: `${OTHER}/TamperedV3` }],
+        },
+      },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() - 86400_000 },
+      ],
+      installs: {
+        "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [] },
+        "entry_tampered-port": { version: "1.0.0", folder: "tampered-port", dir: `${NEW}/TamperedV3`, inApps: true, executables: [] },
+      },
+    },
+  });
+  const { page } = s;
+  try {
+    await openAppsSettings(page);
+    const defaultRow = page.locator(".apps-folder-row").first();
+    await defaultRow.getByText(/2 apps · 1 not found in this folder/).waitFor();
+
+    await defaultRow.getByRole("button", { name: "Locate folder…" }).click();
+    const confirm = page.locator(".move-confirm");
+    await confirm.getByText(`Found your app in ${OTHER}.`).waitFor();
+    await confirm.getByText("Update their locations to this folder? No files will be moved.").waitFor();
+    await confirm.getByRole("button", { name: "Use this folder" }).click();
+
+    await page.getByText(`Updated 1 app to ${OTHER}.`).waitFor();
+    assert.equal(await page.locator(".apps-folder-row").count(), 2);
+    assert.match(await page.locator(".apps-folder-row").first().innerText(), /1 app/);
+    const installs = await page.evaluate(() => window.__files.installs);
+    assert.equal(installs["entry_test-port"].dir, undefined);
+    assert.equal(installs["entry_tampered-port"].dir, `${OTHER}/TamperedV3`);
+    assert.equal(installs["entry_tampered-port"].inApps, true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Locate existing install… into the default apps folder counts the app in Settings › Apps", async () => {
+  const s = await openApp({
+    config: { appsDir: NEW },
+    state: {
+      appsFolderStates: { [NEW]: { exists: true, free: 500e9 } },
+      pickFolder: `${NEW}/TamperedV3`,
+      existingInstalls: {
+        [`${NEW}/TamperedV3`]: { version: "1.0.0", program: null },
+      },
+      library: [{ id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() - 86400_000 }],
+      installs: {},
+    },
+  });
+  const { page } = s;
+  try {
+    await page.locator('article[data-slug="tampered-port"]').first().click({ button: "right" });
+    await page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
+    await page.locator('.game-submenu [role="menuitem"]', { hasText: "Locate existing install…" }).click();
+
+    await openAppsSettings(page);
+    assert.equal(await page.locator(".apps-folder-row").count(), 1);
+    assert.match(await page.locator(".apps-folder-row").first().innerText(), /1 app/);
+    const installs = await page.evaluate(() => window.__files.installs);
+    assert.equal(installs["entry_tampered-port"].dir, `${NEW}/TamperedV3`);
+    assert.equal(installs["entry_tampered-port"].inApps, true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

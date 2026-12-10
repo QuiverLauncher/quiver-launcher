@@ -340,9 +340,21 @@ fn match_in(root: &Path, apps: &[App]) -> Vec<Moved> {
     found
 }
 
+/// The ids of installed apps in `apps` whose recorded folder isn't on disk (in `apps_dir`, or at `app.dir`).
+pub fn missing(apps_dir: &Path, apps: &[App]) -> Vec<String> {
+    apps.iter()
+        .filter(|app| {
+            let dir = app.dir.as_deref().map(PathBuf::from).unwrap_or_else(|| apps_dir.join(&app.folder));
+            !dir.is_dir()
+        })
+        .map(|app| app.id.clone())
+        .collect()
+}
+
 /// Looks in `to` for apps from an apps folder the player moved by hand (or whose drive letter changed). If none are
-/// directly in `to`, also checks a subfolder named `from_name` (the old folder's own name) or `Apps`/`apps` inside
-/// `to`, in case the player picked the parent folder (such as `Quiver Launcher` instead of `Quiver Launcher\Apps`).
+/// directly in `to`, also checks a subfolder named `from_name` (the old folder's own name), `Apps`/`apps`, or
+/// `data/apps` inside `to`, in case the player picked the parent folder (such as `Quiver Launcher` instead of
+/// `Quiver Launcher\Apps` or a portable `QuiverLauncher` root instead of `QuiverLauncher\data\apps`).
 pub fn find_in(to: &Path, from_name: Option<&str>, apps: &[App]) -> Found {
     if !to.is_dir() {
         return Found { folder: to.to_string_lossy().into(), apps: Vec::new() };
@@ -351,15 +363,16 @@ pub fn find_in(to: &Path, from_name: Option<&str>, apps: &[App]) -> Found {
     if !direct.is_empty() {
         return Found { folder: to.to_string_lossy().into(), apps: direct };
     }
-    let mut subs: Vec<&str> = Vec::with_capacity(3);
+    let mut subs: Vec<PathBuf> = Vec::with_capacity(4);
     for candidate in [from_name, Some("Apps"), Some("apps")].into_iter().flatten() {
-        let seen = |s: &str| if cfg!(windows) { s.eq_ignore_ascii_case(candidate) } else { s == candidate };
-        if crate::install::plain_name(candidate).is_ok() && !subs.iter().any(|s| seen(s)) {
-            subs.push(candidate);
+        let seen = |p: &Path| p.to_str().is_some_and(|s| if cfg!(windows) { s.eq_ignore_ascii_case(candidate) } else { s == candidate });
+        if crate::install::plain_name(candidate).is_ok() && !subs.iter().any(|p| seen(p)) {
+            subs.push(PathBuf::from(candidate));
         }
     }
+    subs.push(PathBuf::from("data").join("apps"));
     for sub in subs {
-        let dir = to.join(sub);
+        let dir = to.join(&sub);
         if dir.is_dir() {
             let nested = match_in(&dir, apps);
             if !nested.is_empty() {
@@ -1337,11 +1350,40 @@ mod tests {
         let via_parent = find_in(&moved_parent, Some("Apps"), &apps);
         assert_eq!(via_parent, direct);
 
+        // Picking a portable root (`QuiverLauncher-win-4.0`) descends into `data/apps`.
+        let portable_root = root.path().join("QuiverLauncher-win-4.0");
+        let portable_apps = portable_root.join("data").join("apps");
+        fs::create_dir_all(portable_apps.join("sm64")).unwrap();
+        fs::write(portable_apps.join("sm64/game.exe"), "bin").unwrap();
+        let via_portable = find_in(&portable_root, Some("Apps"), &apps);
+        assert_eq!(via_portable.folder, portable_apps.to_string_lossy());
+        assert_eq!(via_portable.apps, vec![Moved { id: "plain".into(), dir: portable_apps.join("sm64").to_string_lossy().into() }]);
+
         // An unrelated folder finds nothing.
         let unrelated = root.path().join("Other");
         fs::create_dir_all(&unrelated).unwrap();
         let none = find_in(&unrelated, Some("Apps"), &apps);
         assert_eq!(none.apps, vec![]);
+    }
+
+    #[test]
+    fn missing_reports_apps_whose_folders_are_gone_even_when_parent_exists() {
+        let root = tempfile::tempdir().unwrap();
+        let default_dir = root.path().join("apps");
+        let old_dir = root.path().join("old-apps");
+        fs::create_dir_all(default_dir.join("present-default")).unwrap();
+        // old_dir exists on disk (now empty after moving its subfolders by hand).
+        fs::create_dir_all(&old_dir).unwrap();
+        let custom_present = root.path().join("custom/present-custom");
+        fs::create_dir_all(&custom_present).unwrap();
+
+        let apps = [
+            app("p-def", "present-default"),
+            app("m-def", "missing-default"),
+            kept("p-cus", "present-custom", &custom_present),
+            kept("m-old", "missing-old", &old_dir.join("MegaMan64-MegaMan64Precompiled")),
+        ];
+        assert_eq!(missing(&default_dir, &apps), vec!["m-def", "m-old"]);
     }
 
     #[test]

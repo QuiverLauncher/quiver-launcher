@@ -238,7 +238,7 @@ msgstr "{0, plural, other {앱 #개 제거…}}"
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, other {앱 #개 업데이트}}"
 
-#. placeholder {0}: locating.from.apps.length - locating.found.length
+#. placeholder {0}: locating.target.apps.length - locating.found.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
 msgstr ""
@@ -248,7 +248,7 @@ msgstr ""
 msgid "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
 msgstr ""
 
-#. placeholder {0}: folder.apps.length
+#. placeholder {0}: appsToFind.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
 msgstr ""
@@ -677,6 +677,10 @@ msgstr "{missing, plural, other {나머지를 옮겼다면 Quiver에 폴더를 �
 #: ../../apps/launcher/src/mods.tsx
 msgid "{missing, plural, one {Install both} other {Install all}}"
 msgstr "{missing, plural, other {모두 설치}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{missingCount, plural, one {# not found in this folder} other {# not found in this folder}}"
+msgstr ""
 
 #: ../../apps/launcher/src/mods.tsx
 msgid "{modWithFiles} has more than one file. Which one do you want?"
@@ -3977,7 +3981,7 @@ msgid "Forward"
 msgstr "앞으로"
 
 #. placeholder {0}: locating.found.length
-#. placeholder {1}: locating.from.apps.length
+#. placeholder {1}: locating.target.apps.length
 #. placeholder {2}: locating.to
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Found {0} of {1, plural, one {# app} other {# apps}} in {2}."
@@ -6321,6 +6325,10 @@ msgstr "이 기기용 아님"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Not found in the catalog"
 msgstr "카탈로그에서 찾을 수 없음"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Not found in this folder"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Not found. Is its drive connected?"
@@ -10215,7 +10223,7 @@ msgid "Update your notes"
 msgstr "메모 수정"
 
 #. placeholder {0}: found.length
-#. placeholder {1}: from.apps.length
+#. placeholder {1}: target.apps.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
 msgstr ""

@@ -530,10 +530,10 @@ type Launcher = {
   switchAppsFolder: (to: string) => Promise<void>;
   /**
    * Points a moved apps folder (`from`) at where its apps are now (`to`), updating each matched app's recorded path
-   * (and copies/launch paths inside it) without moving any files. If `from` is the default folder, `to` becomes the
-   * default.
+   * (and copies/launch paths inside it) without moving any files. If `changeDefault` is true (default when `from` is
+   * the default folder), `to` becomes the default.
    */
-  relocateAppsFolder: (from: string, to: string, found: { id: string; dir: string }[]) => Promise<void>;
+  relocateAppsFolder: (from: string, to: string, found: { id: string; dir: string }[], options?: { changeDefault?: boolean }) => Promise<void>;
   /**
    * Moves installed apps to `to`, where apps install from then on: the default folder's (`inside`), and those in the
    * other apps folders named in `from`. Each app's new place is recorded as soon as it's there, so one that fails part
@@ -888,6 +888,71 @@ export const unsortedApps = (...args: Parameters<typeof sortPlan>) => sortPlan(.
 
 /** Whether an install may be one of 3.x's that came over before Quiver knew which of them were in its apps folder. */
 export const unsureInApps = (i: Install) => Boolean(i.dir && !i.inApps && !i.local && !i.installer);
+
+/**
+ * Installs kept in a folder of their own (`dir` without `inApps`, excluding local apps and Windows installers):
+ * normally hidden from Settings › Apps' folder list, unless their folder goes missing on disk (e.g. a portable
+ * Quiver 3 or custom folder the player consolidated by hand).
+ */
+export function placedApps(installs: Record<string, Install>): MovingApp[] {
+  return Object.entries(installs).flatMap(([id, i]) => (unsureInApps(i) ? [{ id, folder: i.folder, dir: i.dir! }] : []));
+}
+
+/** An apps folder row shown in Settings › Apps, with whichever of its apps are missing on disk. */
+export type MissingFolderRow = AppsFolder & {
+  /** Missing apps from installs not tracked under `inApps` (e.g. portable v3 or custom folders moved by hand). */
+  unlisted?: true;
+  /** The subset of `apps` currently missing on disk (empty when all are present). */
+  missing: MovingApp[];
+};
+
+/**
+ * Builds the folder rows for Settings › Apps: each listed apps folder with its missing apps, plus one row per parent
+ * folder of any missing `placed` (`!inApps`) installs so players can locate them in one step instead of one by one.
+ */
+export function appsFolderRows(
+  folders: AppsFolder[],
+  installs: Record<string, Install>,
+  missingIds: ReadonlySet<string>,
+  states: Record<string, { exists: boolean; free?: number | null }>,
+): MissingFolderRow[] {
+  const rows: MissingFolderRow[] = folders.map((f) => {
+    const exists = states[f.path]?.exists !== false;
+    const missing = exists ? f.apps.filter((a) => missingIds.has(a.id)) : [...f.apps];
+    return { ...f, apps: [...f.apps], missing };
+  });
+  const extra: MissingFolderRow[] = [];
+  for (const app of placedApps(installs)) {
+    if (!missingIds.has(app.id)) continue;
+    const path = parentOf(app.dir!) || app.dir!;
+    const existing = rows.find((r) => samePath(r.path, path)) ?? extra.find((r) => samePath(r.path, path));
+    if (existing) {
+      if (!existing.apps.some((a) => a.id === app.id)) existing.apps.push(app);
+      if (!existing.missing.some((a) => a.id === app.id)) existing.missing.push(app);
+    } else {
+      extra.push({ path, default: false, unlisted: true, apps: [app], missing: [app] });
+    }
+  }
+  extra.sort((a, b) => a.path.localeCompare(b.path));
+  return [...rows, ...extra];
+}
+
+/**
+ * An install located at a folder on disk: if it sits directly inside the default apps folder under its own folder
+ * name it becomes a native default-folder install; if it sits directly inside the default or another listed apps
+ * folder under another name it's marked `inApps` so Settings › Apps counts and moves it with that folder.
+ */
+export function locatedInApps(install: Install, appsDir: string, knownFolders: string[] = []): Install {
+  if (!install.dir || install.local || install.installer) return install;
+  const parent = parentOf(install.dir);
+  if (samePath(parent, appsDir)) {
+    return baseName(install.dir) === install.folder ? movedInside(install) : { ...install, inApps: true as const };
+  }
+  if (knownFolders.some((f) => samePath(parent, f))) {
+    return { ...install, inApps: true as const };
+  }
+  return install;
+}
 
 /**
  * The installs with those 3.x has in its apps folder marked as such, or the same object when none needs it: the ones
@@ -2101,10 +2166,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           })
           .catch(() => {});
     } else native.findV3Library().then(setOldLibrary, () => setOldLibrary(null));
-    // 3.x's installs brought over before Quiver told those in its apps folder from those placed on purpose.
+    // 3.x's installs brought over before Quiver told those in its apps folder from those placed on purpose, plus any
+    // previously located directly inside the default apps folder.
     if (Object.values(saved.installs).some(unsureInApps))
       Promise.all([native.findV3Library().catch(() => null), native.v3AppsFolders().catch(() => [])])
-        .then(([old, folders]) => setInstalls((i) => markedInApps(i, old?.apps ?? [], folders)))
+        .then(([old, folders]) =>
+          setInstalls((i) => {
+            const marked = markedInApps(i, old?.apps ?? [], [...folders, saved.config.appsDir]);
+            return marked === i ? i : ownedBy(marked, saved.config.appsDir);
+          }),
+        )
         .catch(() => {});
     // Its bytes alone go to what shows them (useJob); `jobs` changes as the download moves on a stage.
     const off = native.onProgress((p) => {
@@ -3918,11 +3989,27 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const found = await native.findExistingInstall(path).catch(() => null);
       const install = found && adoptedInstall({ name, provider: "github", dir: path, version: found.version, program: found.program ?? undefined }, catalog[entry.id] ?? entry, config.os);
       if (!install) return setNotice(t`That folder doesn't have an installed app in it.`, { stays: true });
+      const placed = locatedInApps(
+        install,
+        config.appsDir,
+        appsFolders(now.current.installs, config.appsDir).map((f) => f.path),
+      );
       // From its page it may not be in the library yet.
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
       // Anything installed here while the player was choosing stays.
-      setInstalls((i) => ({ ...i, [entry.id]: i[entry.id] === was ? relocatedInstall(was, install) : i[entry.id] }));
+      setInstalls((i) => ({
+        ...i,
+        [entry.id]:
+          i[entry.id] === was
+            ? (() => {
+                const next = relocatedInstall(was, placed);
+                if (!was) return next;
+                const oldDir = placeOf(was, config.appsDir);
+                return withLaunchIn(withCopiesIn(next, oldDir, path), oldDir, path);
+              })()
+            : i[entry.id],
+      }));
       // What it failed with is over, not a download that's started since.
       setJobs(({ [entry.id]: job, ...rest }) => (job && !("error" in job) ? { ...rest, [entry.id]: job } : rest));
     },
@@ -4043,11 +4130,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setTelemetryAppsDir(switched.appsDir);
       track("apps_folder_changed", { kept: movableApps(installs).inside.length });
     },
-    async relocateAppsFolder(from, to, found) {
+    async relocateAppsFolder(from, to, found, options) {
       const oldAppsDir = config.appsDir;
-      const isDefault = samePath(from, oldAppsDir);
+      const changeDefault = options?.changeDefault ?? samePath(from, oldAppsDir);
       let newAppsDir = oldAppsDir;
-      if (isDefault && !samePath(to, oldAppsDir)) {
+      if (changeDefault && !samePath(to, oldAppsDir)) {
         const switched = await native.moveAppsFolder(to, []);
         newAppsDir = switched.appsDir;
       }
@@ -4061,7 +4148,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // Clear any previous "folder isn't there any more" errors for the apps we just relocated.
       const ids = new Set(found.map((f) => f.id));
       setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !ids.has(id) || !("error" in job))));
-      track("apps_folder_relocated", { found: found.length, default: isDefault });
+      track("apps_folder_relocated", { found: found.length, default: changeDefault });
     },
     renaming,
     askRename,
