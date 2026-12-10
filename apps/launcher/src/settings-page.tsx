@@ -5,7 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
-import { Rows3, PanelTop, PackagePlus, Volume2, ListCollapse, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, Image as ImageIcon, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Rows3, PanelTop, PackagePlus, Volume2, ListCollapse, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, Image as ImageIcon, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -1552,17 +1552,28 @@ function ChooseSystem({ id, name, onPick }: { id: string; name: string; onPick: 
   );
 }
 
-/** Where a path's last folder starts (at its last separator, kept with it), for showing it whole while what it's in shortens. */
-const pathCut = (path: string) => {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  return Math.max(0, trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
+/**
+ * Where a path's tail starts (at the separator before its last `segments` folder names, kept with it), for showing the
+ * distinguishing end whole while what it's in shortens.
+ */
+const pathCut = (path: string, segments = 1) => {
+  let trimmed = path.replace(/[\\/]+$/, "");
+  let cut = 0;
+  for (let i = 0; i < segments; i++) {
+    const next = Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
+    if (next <= 0) break;
+    cut = next;
+    trimmed = trimmed.slice(0, next);
+  }
+  return cut;
 };
 
 /**
- * A folder's path on one line: what it's in cut short where there isn't room, then "…" and its own folder's name,
- * flush (text-overflow's ellipsis left a gap like a space after it).
+ * A folder's path on one line: what it's in cut short where there isn't room, then "…" and its own folder's name
+ * (or parent + name when two rows share the same folder name), flush (text-overflow's ellipsis left a gap like a space
+ * after it).
  */
-function FolderPath({ path }: { path: string }) {
+function FolderPath({ path, segments = 1 }: { path: string; segments?: number }) {
   const head = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
   useEffect(() => {
@@ -1573,8 +1584,8 @@ function FolderPath({ path }: { path: string }) {
     const watch = new ResizeObserver(check);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [path]);
-  const at = pathCut(path);
+  }, [path, segments]);
+  const at = pathCut(path, segments);
   return (
     <span className="apps-folder-path" data-cut={cut || undefined}>
       <span ref={head} className="apps-folder-path-head">
@@ -1632,7 +1643,7 @@ function MoveMessage({ message }: { message: MoveOutcome }) {
  * has got.
  */
 export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (busy: boolean) => void } = {}) {
-  const { config, jobs, movableApps, switchAppsFolder, relocateAppsFolder, moveApps, settings, setSettings, sortPlan, moveApp, installs } = useLauncher();
+  const { config, jobs, movableApps, switchAppsFolder, relocateAppsFolder, reconnectMissingApps, dismissMissingInstalls, moveApps, settings, setSettings, sortPlan, moveApp, installs, catalog, library } = useLauncher();
   const [asking, setAsking] = useState<{ to: string } | null>(null);
   // Moving the apps along is the player's choice; keeping them where they are is instant and first.
   const [keep, setKeep] = useState(true);
@@ -1648,9 +1659,17 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const [message, setMessage] = useState<MoveOutcome | null>(null);
   const [states, setStates] = useState<Record<string, { exists: boolean; free?: number | null }>>({});
   const [missingIds, setMissingIds] = useState<string[]>([]);
-  // Missing apps already found sitting inside the default apps folder, ready to reconnect in one click.
-  const [inDefault, setInDefault] = useState<{ id: string; dir: string }[]>([]);
+  // Which folder rows have their missing-apps list expanded, and which row is confirming a Dismiss missing action.
+  const [expandedMissing, setExpandedMissing] = useState<Record<string, boolean>>({});
+  const [confirmingDismiss, setConfirmingDismiss] = useState<string | null>(null);
   const [recheck, setRecheck] = useState(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const busy = Object.values(jobs).some((j) => !("error" in j));
   const { placed } = movableApps();
   const dir = config.appsDir;
@@ -1660,10 +1679,8 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const kept = others.reduce((n, f) => n + f.apps.length, 0);
   const rows = useMemo(() => appsFolderRows(folders, installs, new Set(missingIds), states), [folders, installs, missingIds, states]);
   const [homeRow] = rows;
-  const allMissing = useMemo(() => rows.flatMap((r) => r.missing), [rows]);
   const homeExists = states[dir]?.exists !== false;
   const visibleRows = inSetup ? [homeRow] : rows;
-  const paths = visibleRows.map((f) => f.path).join("\n");
   useEffect(() => {
     // Only where new apps go changing moves nothing, and needs no bar.
     const off = native.onAppsMoving((m) => m.total > 0 && setMoving(m));
@@ -1674,43 +1691,102 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
-  useEffect(() => {
-    let live = true;
-    const list = paths.split("\n");
-    native.appsFolderStates(list).then(
-      (found) => live && setStates(Object.fromEntries(list.map((p, i) => [p, found?.[i] ?? { exists: true }]))),
-      () => {},
-    );
-    return () => void (live = false);
-  }, [paths, moving, recheck]);
-  useEffect(() => {
-    let live = true;
+  const checkAndReconnect = async (announce: boolean, alive: () => boolean) => {
+    const folderPaths = folders.map((f) => f.path);
     const checkable = [...folders.flatMap((f) => f.apps), ...placedApps(installs)];
-    if (!checkable.length) {
-      setMissingIds([]);
-      return;
-    }
-    native.missingApps(checkable).then(
-      (missing) => live && setMissingIds(missing ?? []),
-      () => {},
+    const [folderStates, rawMissing] = await Promise.all([
+      native.appsFolderStates(folderPaths).catch(() => folderPaths.map(() => ({ exists: true }))),
+      checkable.length ? native.missingApps(checkable).catch(() => []) : Promise.resolve([]),
+    ]);
+    if (!alive()) return;
+    const nextStates: Record<string, { exists: boolean; free?: number | null }> = Object.fromEntries(
+      folderPaths.map((p, i) => [p, folderStates?.[i] ?? { exists: true }]),
     );
-    return () => void (live = false);
-  }, [folders, installs, moving, recheck]);
+    let missing = rawMissing ?? [];
+    let reconnectedCount = 0;
+    // Automatically reconnect any missing apps already sitting in another (or reorganized) configured folder.
+    if (!inSetup && !busy && !moving && missing.length > 0) {
+      const missingSet = new Set(missing);
+      const seen = new Set<string>();
+      let remaining = checkable.filter((a) => missingSet.has(a.id) && !seen.has(a.id) && seen.add(a.id));
+      const existingCandidates = folders.filter((f) => nextStates[f.path]?.exists !== false);
+      const matches: { to: string; found: { id: string; dir: string }[] }[] = [];
+      for (const cand of existingCandidates) {
+        if (!remaining.length) break;
+        const matched = await native.findAppsInFolder(cand.path, undefined, remaining).catch(() => null);
+        if (!alive()) return;
+        if (matched?.apps.length && samePath(matched.folder, cand.path)) {
+          matches.push({ to: cand.path, found: matched.apps });
+          const matchedIds = new Set(matched.apps.map((a) => a.id));
+          remaining = remaining.filter((a) => !matchedIds.has(a.id));
+        }
+      }
+      if (matches.length > 0 && alive()) {
+        reconnectedCount = await reconnectMissingApps(matches).catch(() => 0);
+        // `reconnectMissingApps` updates `installs`, which re-runs this effect (setting `live = false`); still show
+        // the status message as long as the settings section itself is mounted.
+        if (reconnectedCount > 0 && mounted.current) {
+          const singleTo = matches.length === 1 ? matches[0].to : null;
+          setMessage({
+            text: singleTo
+              ? plural(reconnectedCount, {
+                  one: `Found # moved app in ${singleTo}.`,
+                  other: `Found # moved apps in ${singleTo}.`,
+                })
+              : plural(reconnectedCount, {
+                  one: "Found # moved app in your folders.",
+                  other: "Found # moved apps in your folders.",
+                }),
+          });
+        }
+        if (!alive()) return;
+        if (reconnectedCount > 0) {
+          const matchedIds = new Set(matches.flatMap((m) => m.found.map((a) => a.id)));
+          missing = missing.filter((id) => !matchedIds.has(id));
+        }
+      }
+    }
+    // Check existence for any unlisted missing placed-app parent folders too so we know if their folder is gone.
+    if (missing.length > 0) {
+      const missingSet = new Set(missing);
+      const extraPaths: string[] = [];
+      for (const app of placedApps(installs)) {
+        if (!missingSet.has(app.id)) continue;
+        const p = parentOf(app.dir!) || app.dir!;
+        if (!folderPaths.some((fp) => samePath(fp, p)) && !extraPaths.some((ep) => samePath(ep, p))) extraPaths.push(p);
+      }
+      if (extraPaths.length) {
+        const extraStates = await native.appsFolderStates(extraPaths).catch(() => extraPaths.map(() => ({ exists: true })));
+        if (!alive()) return;
+        extraPaths.forEach((p, i) => {
+          nextStates[p] = extraStates?.[i] ?? { exists: true };
+        });
+      }
+    }
+    setStates(nextStates);
+    setMissingIds(missing);
+    if (reconnectedCount === 0 && announce) {
+      setMessage({
+        text:
+          missing.length > 0
+            ? plural(missing.length, {
+                one: "Checked your folders. # app still not found.",
+                other: "Checked your folders. # apps still not found.",
+              })
+            : checkable.length > 0
+              ? plural(checkable.length, {
+                  one: "All # app found.",
+                  other: "All # apps found.",
+                })
+              : t`No installed apps to check.`,
+      });
+    }
+  };
   useEffect(() => {
-    if (inSetup || !homeExists || !allMissing.length) {
-      setInDefault([]);
-      return;
-    }
     let live = true;
-    native.findAppsInFolder(dir, undefined, allMissing).then(
-      (matched) => {
-        if (!live) return;
-        setInDefault(matched?.apps.length && samePath(matched.folder, dir) ? matched.apps : []);
-      },
-      () => live && setInDefault([]),
-    );
+    void checkAndReconnect(false, () => live);
     return () => void (live = false);
-  }, [inSetup, homeExists, dir, allMissing, recheck]);
+  }, [folders, installs, moving, inSetup, busy, recheck]); // eslint-disable-line react-hooks/exhaustive-deps
   const desktop = config.os !== "android" && config.os !== "ios";
   // Quiver Launcher 3's apps folders, which a row says it's from: the folder the player shouldn't delete yet.
   const [v3Folders, setV3Folders] = useState<string[]>([]);
@@ -1810,21 +1886,40 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
       (e) => setMessage({ text: String(e), error: true }),
     );
   };
-  const confirmInDefault = () => {
-    if (!inDefault.length) return;
-    const found = inDefault;
-    setInDefault([]);
+  const scanFolders = async () => {
     setMessage(null);
-    relocateAppsFolder(dir, dir, found, { changeDefault: false }).then(
-      () =>
+    setScanning(true);
+    try {
+      await checkAndReconnect(true, () => true);
+    } finally {
+      setScanning(false);
+    }
+  };
+  const dismissMissing = async (row: MissingFolderRow) => {
+    const ids = row.missing.map((a) => a.id);
+    setConfirmingDismiss(null);
+    setExpandedMissing((prev) => ({ ...prev, [row.path]: false }));
+    setMessage(null);
+    try {
+      const removed = await dismissMissingInstalls(ids);
+      setMissingIds((prev) => prev.filter((id) => !ids.includes(id)));
+      if (removed > 0) {
         setMessage({
-          text: plural(found.length, {
-            one: `Updated # app to ${dir}.`,
-            other: `Updated # apps to ${dir}.`,
+          text: plural(removed, {
+            one: "Dismissed # missing app. Your library entry and saves were kept.",
+            other: "Dismissed # missing apps. Your library entries and saves were kept.",
           }),
-        }),
-      (e) => setMessage({ text: String(e), error: true }),
-    );
+        });
+      }
+    } catch (e) {
+      setMessage({ text: String(e), error: true });
+    }
+  };
+  const appName = (app: MovingApp) => {
+    const entry = catalog[app.id];
+    if (entry?.name) return entry.name;
+    const item = library.find((i) => i.id === app.id);
+    return item?.local?.name ?? app.folder;
   };
   const selectFolder = (to: string) => {
     setAsking(null);
@@ -1903,8 +1998,25 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     setShowStays(true);
   };
   const open = (path: string) => void native.openAppsFolder(path).catch((e) => setMessage({ text: String(e), error: true }));
+  // When two visible rows share the same last folder name (e.g. "Apps"), keep the parent folder visible so they're distinguishable.
+  const leafCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of visibleRows) {
+      const leaf = folderLeaf(r.path)?.toLowerCase();
+      if (leaf) counts.set(leaf, (counts.get(leaf) ?? 0) + 1);
+    }
+    return counts;
+  }, [visibleRows]);
   return (
     <section className="settings-section apps-folder" aria-label={t`Apps folders`}>
+      {!inSetup && desktop && (
+        <div className="apps-folders-bar">
+          <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
+            <RefreshCw size={14} aria-hidden="true" />
+            <Trans>Scan folders</Trans>
+          </Button>
+        </div>
+      )}
       {/* The folders first, the page's main thing; then where in them new apps go. */}
       <ul className="apps-folders">
         {visibleRows.map((f) => {
@@ -1913,53 +2025,141 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
           const missingCount = f.missing.length;
           const allMissing = f.apps.length > 0 && missingCount === f.apps.length;
           const hasMissing = missingCount > 0;
+          const leaf = folderLeaf(f.path)?.toLowerCase();
+          const pathSegments = leaf && (leafCounts.get(leaf) ?? 0) > 1 ? 2 : 1;
+          const expanded = Boolean(expandedMissing[f.path]);
+          const confirming = confirmingDismiss === f.path;
           const status = notFound
-            ? ` · ${t`Not found. Is its drive connected?`}`
-            : allMissing
-              ? ` · ${t`Not found in this folder`}`
-              : hasMissing
-                ? ` · ${plural(missingCount, { one: "# not found in this folder", other: "# not found in this folder" })}`
-                : state?.free != null
-                  ? ` · ${t`${space(state.free)} free`}`
-                  : "";
+            ? ` · ${t`Folder not found — is its drive connected?`}`
+            : state?.free != null
+              ? ` · ${t`${space(state.free)} free`}`
+              : "";
+          const missingList = expanded
+            ? [...f.missing].sort((a, b) => appName(a).localeCompare(appName(b)))
+            : [];
           return (
             <li key={f.path} className="apps-folder-row" data-default={f.default || undefined}>
-              <div className="apps-folder-info">
-                {/* On one line: what it's in shortened first, its own name kept; the whole path on hover. */}
-                <p className="apps-folder-name" title={f.path}>
-                  <FolderPath path={f.path} />
-                  {f.default && <span className="apps-folder-badge">{t`Default`}</span>}
-                </p>
-                <p className={notFound || hasMissing ? "job-error" : "muted"}>
-                  {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
-                  {status}
-                </p>
+              <div className="apps-folder-main">
+                <div className="apps-folder-info">
+                  {/* On one line: what it's in shortened first, its own name (and parent if ambiguous) kept; full path on hover. */}
+                  <p className="apps-folder-name" title={f.path}>
+                    <FolderPath path={f.path} segments={pathSegments} />
+                    {f.default && <span className="apps-folder-badge">{t`Default`}</span>}
+                  </p>
+                  <p className={notFound ? "job-error" : "muted"}>
+                    {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
+                    {status}
+                  </p>
+                </div>
+                {idle && (
+                  <div className="row">
+                    {notFound ? (
+                      <>
+                        {f.apps.length > 0 && (
+                          <Button variant="main" disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                            <Trans>Locate moved folder…</Trans>
+                          </Button>
+                        )}
+                        {f.default && (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
+                            <Trans>Change default…</Trans>
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {allMissing && (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                            <Trans>Find in another folder…</Trans>
+                          </Button>
+                        )}
+                        {!f.unlisted && (
+                          <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
+                            <Trans>Open</Trans>
+                          </Button>
+                        )}
+                        {f.default ? (
+                          <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
+                            <Trans>Change default…</Trans>
+                          </Button>
+                        ) : allMissing || f.unlisted ? null : (
+                          <>
+                            <Button disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
+                              <Trans>Move into default</Trans>
+                            </Button>
+                            <Button disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
+                              <Trans>Make default</Trans>
+                            </Button>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-              {idle && (
-                <div className="row">
-                  {hasMissing && (
-                    <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
-                      <Trans>Locate folder…</Trans>
-                    </Button>
-                  )}
-                  {!notFound && (!allMissing || f.default) && !f.unlisted && (
-                    <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
-                      <Trans>Open</Trans>
-                    </Button>
-                  )}
-                  {f.default ? (
-                    <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
-                      <Trans>Change…</Trans>
-                    </Button>
-                  ) : notFound || allMissing || f.unlisted ? null : (
-                    <>
-                      <Button disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
-                        <Trans>Move into default</Trans>
-                      </Button>
-                      <Button disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
-                        <Trans>Make default</Trans>
-                      </Button>
-                    </>
+              {!inSetup && hasMissing && (
+                <div className="apps-folder-missing">
+                  <button
+                    type="button"
+                    className="apps-folder-missing-toggle"
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      setExpandedMissing((prev) => ({ ...prev, [f.path]: !prev[f.path] }));
+                      if (confirming) setConfirmingDismiss(null);
+                    }}
+                  >
+                    <span className={notFound ? "apps-folder-missing-label muted" : "apps-folder-missing-label job-error"}>
+                      {!notFound && <AlertTriangle size={14} aria-hidden="true" />}
+                      {notFound
+                        ? plural(missingCount, { one: "# app recorded in this folder", other: "# apps recorded in this folder" })
+                        : plural(missingCount, { one: "# app not found in this folder", other: "# apps not found in this folder" })}
+                    </span>
+                    <span className="apps-folder-missing-hint muted">
+                      {expanded ? t`Hide list` : t`View list`}
+                      <ChevronDown size={14} className={expanded ? "apps-folder-chevron open" : "apps-folder-chevron"} aria-hidden="true" />
+                    </span>
+                  </button>
+                  {expanded && (
+                    <div className="apps-folder-missing-body">
+                      <ul className="apps-folder-missing-list">
+                        {missingList.map((app) => (
+                          <li key={app.id} title={app.dir ?? app.folder}>
+                            {appName(app)}
+                          </li>
+                        ))}
+                      </ul>
+                      {idle && (
+                        confirming ? (
+                          <div className="apps-folder-missing-confirm">
+                            <p>
+                              {plural(missingCount, {
+                                one: "Dismiss # missing app? It will be marked as not installed — your library entry and saves stay.",
+                                other: "Dismiss # missing apps? They'll be marked as not installed — your library entries and saves stay.",
+                              })}
+                            </p>
+                            <div className="row">
+                              <Button onClick={() => setConfirmingDismiss(null)}>
+                                <Trans>Cancel</Trans>
+                              </Button>
+                              <Button variant="danger" disabled={busy} title={waitTitle} onClick={() => void dismissMissing(f)}>
+                                <Trans>Dismiss missing</Trans>
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="apps-folder-missing-actions">
+                            {!notFound && !allMissing && (
+                              <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                                <Trans>Find in another folder…</Trans>
+                              </Button>
+                            )}
+                            <Button disabled={busy} title={waitTitle} onClick={() => setConfirmingDismiss(f.path)}>
+                              {plural(missingCount, { one: "Dismiss missing (#)", other: "Dismiss missing (#)" })}
+                            </Button>
+                          </div>
+                        )
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -2067,29 +2267,6 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
           </div>
           {checking && <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>}
         </div>
-      ) : inDefault.length > 0 ? (
-        <Panel
-          className="move-confirm"
-          role="group"
-          aria-label={t`Update discovered apps`}
-          heading="h4"
-          title={plural(inDefault.length, {
-            one: "Discovered # app in your default apps folder",
-            other: "Discovered # apps in your default apps folder",
-          })}
-        >
-          <p className="muted">
-            {plural(inDefault.length, {
-              one: `Update its location to ${dir}? No files will be moved.`,
-              other: `Update their locations to ${dir}? No files will be moved.`,
-            })}
-          </p>
-          <div className="ql-actions">
-            <Button variant="main" disabled={busy} title={waitTitle} onClick={confirmInDefault}>
-              {plural(inDefault.length, { one: "Update # app", other: "Update # apps" })}
-            </Button>
-          </div>
-        </Panel>
       ) : null}
       {message && <MoveMessage message={message} />}
       {/* Where each app goes is the desktop's: on a phone the system keeps apps where it does. */}

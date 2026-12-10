@@ -78,7 +78,12 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
         .map((a) => a.id);
     },
     pick_folder: () => (Array.isArray(files.pickFolder) ? (files.pickFolder.shift() ?? null) : (files.pickFolder ?? null)),
-    find_apps_in_folder: ({ to }) => files.foundAppsInFolder?.[to] ?? { folder: to, apps: [] },
+    find_apps_in_folder: ({ to, apps }) => {
+      const hit = files.foundAppsInFolder?.[to];
+      if (!hit) return { folder: to, apps: [] };
+      const wanted = new Set((apps ?? []).map((a) => a.id));
+      return { folder: hit.folder, apps: wanted.size ? hit.apps.filter((a) => wanted.has(a.id)) : hit.apps };
+    },
     move_app: ({ to, folder }) => ({ dir: [to, folder].join("\\"), left: null }),
     // A move of apps into an apps folder: there's room, and every one of them gets there.
     apps_folder_refusal: () => null,

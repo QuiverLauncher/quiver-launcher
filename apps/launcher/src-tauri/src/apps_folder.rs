@@ -315,9 +315,30 @@ fn has_entries(dir: &Path) -> bool {
     dir.is_dir() && fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some())
 }
 
-/// The apps from `apps` whose folder already sits in `root` (in their console folder there if grouped, else directly
-/// in `root`), matched by the folder's own name on disk first, then by `app.folder`.
+/// System subfolders inside `root` (`Ports/<System>`, `Emulators`, `Tools`, `Standalone games`) that may hold apps
+/// even when the install record has no `group` set yet (e.g. moved into a system folder or imported from 3.x).
+fn system_subfolders(root: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let ports = root.join("Ports");
+    if let Ok(entries) = fs::read_dir(&ports) {
+        let mut consoles: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        consoles.sort();
+        dirs.extend(consoles);
+    }
+    for name in ["Emulators", "Tools", "Standalone games"] {
+        let dir = root.join(name);
+        if dir.is_dir() {
+            dirs.push(dir);
+        }
+    }
+    dirs
+}
+
+/// The apps from `apps` whose folder already sits in `root` (in their console folder there if grouped, directly in
+/// `root`, or inside one of `root`'s system subfolders), matched by the folder's own name on disk first, then by
+/// `app.folder`.
 fn match_in(root: &Path, apps: &[App]) -> Vec<Moved> {
+    let extras = system_subfolders(root);
     let mut found = Vec::new();
     for app in apps {
         let mut names = Vec::with_capacity(2);
@@ -331,7 +352,12 @@ fn match_in(root: &Path, apps: &[App]) -> Vec<Moved> {
             names.push(app.folder.clone());
         }
         let grouped = place(app, root);
-        let bases: Vec<&Path> = if grouped != root { vec![grouped.as_path(), root] } else { vec![root] };
+        let mut bases: Vec<&Path> = if grouped != root { vec![grouped.as_path(), root] } else { vec![root] };
+        for sub in &extras {
+            if !bases.contains(&sub.as_path()) {
+                bases.push(sub.as_path());
+            }
+        }
         let matched = bases.into_iter().find_map(|base| names.iter().map(|name| base.join(name)).find(|cand| has_entries(cand)));
         if let Some(dir) = matched {
             found.push(Moved { id: app.id.clone(), dir: dir.to_string_lossy().into() });
@@ -1364,6 +1390,26 @@ mod tests {
         fs::create_dir_all(&unrelated).unwrap();
         let none = find_in(&unrelated, Some("Apps"), &apps);
         assert_eq!(none.apps, vec![]);
+    }
+
+    #[test]
+    fn find_in_discovers_ungrouped_apps_inside_system_subfolders() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("Apps");
+        let n64 = target.join("Ports").join("N64").join("BanjoRecomp");
+        let emu = target.join("Emulators").join("Dolphin");
+        fs::create_dir_all(&n64).unwrap();
+        fs::write(n64.join("game.exe"), "bin").unwrap();
+        fs::create_dir_all(&emu).unwrap();
+        fs::write(emu.join("dolphin.exe"), "bin").unwrap();
+
+        let apps = [kept("banjo", "banjo", Path::new("F:/Old/Apps/BanjoRecomp")), app("dolphin", "Dolphin")];
+        let found = find_in(&target, None, &apps);
+        assert_eq!(found.folder, target.to_string_lossy());
+        assert_eq!(
+            found.apps,
+            vec![Moved { id: "banjo".into(), dir: n64.to_string_lossy().into() }, Moved { id: "dolphin".into(), dir: emu.to_string_lossy().into() },]
+        );
     }
 
     #[test]

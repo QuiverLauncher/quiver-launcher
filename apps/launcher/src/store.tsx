@@ -535,6 +535,16 @@ type Launcher = {
    */
   relocateAppsFolder: (from: string, to: string, found: { id: string; dir: string }[], options?: { changeDefault?: boolean }) => Promise<void>;
   /**
+   * Updates missing installs discovered in one or more existing apps folders without moving any files or changing
+   * the default apps folder. Resolves to the total number of apps reconnected.
+   */
+  reconnectMissingApps: (matches: { to: string; found: { id: string; dir: string }[] }[]) => Promise<number>;
+  /**
+   * Clears missing install records for apps whose folders were deleted on disk, marking them as not installed without
+   * deleting any files, library entries, or cloud saves. Resolves to how many records were dismissed.
+   */
+  dismissMissingInstalls: (ids: string[]) => Promise<number>;
+  /**
    * Moves installed apps to `to`, where apps install from then on: the default folder's (`inside`), and those in the
    * other apps folders named in `from`. Each app's new place is recorded as soon as it's there, so one that fails part
    * way loses none. Resolves to how many apps actually moved, the old copies left to delete, and the apps that couldn't
@@ -1003,6 +1013,17 @@ function withLaunchIn(install: Install, from: string, to: string): Install {
   return { ...install, launch: { ...launch, ...(executable ? { executable } : {}), ...(prefix ? { prefix } : {}), ...(programs ? { programs } : {}) } };
 }
 
+/** Relative subfolder between `to` and `parentOf(dir)` when `dir` sits inside a system subfolder of `to` (e.g. `Ports/N64`). */
+const groupIn = (to: string, dir: string): string | undefined => {
+  const parent = parentOf(dir);
+  if (!parent || samePath(parent, to)) return undefined;
+  const norm = (p: string) => p.replace(/[\\/]+/g, "/").replace(/\/$/, "");
+  const fold = (p: string) => (/^[A-Za-z]:/.test(p) ? norm(p).toLowerCase() : norm(p));
+  const prefix = `${fold(to)}/`;
+  if (!fold(parent).startsWith(prefix)) return undefined;
+  return norm(parent).slice(prefix.length) || undefined;
+};
+
 /**
  * The installs once a moved apps folder has been located at `to` with the matched apps in `found`: each matched app
  * points at its folder in `to` (with ROM copies and absolute launch paths inside it updated), becoming a native
@@ -1023,11 +1044,23 @@ export function relocatedAppsFolder(
     if (!cur) continue;
     const oldDir = placeOf(cur, oldAppsDir);
     const updated = withLaunchIn(withCopiesIn(cur, oldDir, dir), oldDir, dir);
-    const group = updated.group && samePath(parentOf(dir), joinPath(to, updated.group)) ? updated.group : undefined;
+    const group = updated.group && samePath(parentOf(dir), joinPath(to, updated.group)) ? updated.group : groupIn(to, dir);
     const { dir: _, inApps: __, group: ___, ...rest } = updated;
     const own = !group && samePath(parentOf(dir), newAppsDir) && baseName(dir) === rest.folder;
     next[id] = own ? rest : { ...rest, dir, inApps: true as const, ...(group ? { group } : {}) };
   }
+  return next;
+}
+
+/**
+ * The installs with the given missing install ids removed (never removing local apps), or the same object when none
+ * matched: used when the player dismisses missing apps they deleted by hand.
+ */
+export function dismissedMissingInstalls(installs: Record<string, Install>, ids: ReadonlySet<string>): Record<string, Install> {
+  const dropping = [...ids].filter((id) => installs[id] && !installs[id].local);
+  if (!dropping.length) return installs;
+  const next = { ...installs };
+  for (const id of dropping) delete next[id];
   return next;
 }
 
@@ -4160,6 +4193,35 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const ids = new Set(found.map((f) => f.id));
       setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !ids.has(id) || !("error" in job))));
       track("apps_folder_relocated", { found: found.length, default: changeDefault });
+    },
+    async reconnectMissingApps(matches) {
+      const appsDir = config.appsDir;
+      let next = now.current.installs;
+      const ids = new Set<string>();
+      for (const { to, found } of matches) {
+        if (!found.length) continue;
+        next = relocatedAppsFolder(next, appsDir, appsDir, to, found);
+        for (const item of found) ids.add(item.id);
+      }
+      if (!ids.size) return 0;
+      await native.writeState("installs", next);
+      setInstalls(next);
+      setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !ids.has(id) || !("error" in job))));
+      track("apps_folder_relocated", { found: ids.size, default: false });
+      return ids.size;
+    },
+    async dismissMissingInstalls(ids) {
+      const safe = new Set(ids.filter((id) => !installing.current.has(id) && !moving.current.has(id)));
+      const before = now.current.installs;
+      const next = dismissedMissingInstalls(before, safe);
+      if (next === before) return 0;
+      const removed = Object.keys(before).filter((id) => !(id in next));
+      await native.writeState("installs", next);
+      setInstalls(next);
+      for (const id of removed) chosenFolder.current.delete(id);
+      const removedSet = new Set(removed);
+      setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !removedSet.has(id) || !("error" in job))));
+      return removed.length;
     },
     renaming,
     askRename,
