@@ -1378,6 +1378,14 @@ mod tests {
         fs::rename(&pack_a, &pack_b).unwrap();
         assert_eq!(current(&pack_b.join("data")), pack_b.join("Apps"));
 
+        // Saving an apps folder outside the portable root keeps it absolute so moving Quiver won't break it.
+        let external_apps = tmp.path().join("SharedExternalApps");
+        fs::create_dir_all(&external_apps).unwrap();
+        save(&pack_b.join("data"), &external_apps).unwrap();
+        let raw_ext: Saved = serde_json::from_slice(&fs::read(pack_b.join("data").join(FILE)).unwrap()).unwrap();
+        assert_eq!(PathBuf::from(&raw_ext.path), external_apps);
+        assert_eq!(current(&pack_b.join("data")), external_apps);
+
         // Hand-edited relative paths ("../SharedApps") also resolve cleanly against the portable root.
         fs::write(pack_b.join("data").join(FILE), r#"{"path":"../SharedApps"}"#).unwrap();
         assert_eq!(current(&pack_b.join("data")), pack_b.parent().unwrap().join("SharedApps"));
