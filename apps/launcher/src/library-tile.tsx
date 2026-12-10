@@ -366,7 +366,7 @@ const Tile = memo(function Tile({
           )}
         </span>
       </button>
-      <div className="tile-overlay">
+      <div className={`tile-overlay${!tv && install && foldersOn(os) ? " has-folder" : ""}`}>
         {/* A withdrawn release: why, in place of the rest, which the app's page has. */}
         {(!tv || pulled) && (
           <div className="tile-facts">
@@ -815,7 +815,7 @@ const Game = memo(
             </OverMenu.Provider>
           )}
         </Popover>
-        <div className={`tile-overlay${!busy && apps > 1 && chosen ? " has-ports" : ""}`}>
+        <div className={`tile-overlay${!busy && apps > 1 && chosen ? " has-ports" : ""}${!tv && menu && folders && (chosen ? chosenReady : ready) ? " has-folder" : ""}`}>
           {!tv && menu && (
             <div className="tile-icons">
               <button type="button" className="tile-icon tile-info" title={t`App page`} onClick={openMine}>

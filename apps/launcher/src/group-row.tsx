@@ -35,7 +35,10 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
     clearInterval(hovering.current);
     hovering.current = 0;
   };
-  useEffect(() => stopHover, []);
+  useEffect(() => {
+    if (!hoverScroll) stopHover();
+    return stopHover;
+  }, [hoverScroll]);
   const hoverArrow = (way: 1 | -1) =>
     hoverScroll ? { onPointerEnter: () => (stopHover(), (hovering.current = window.setInterval(() => slideRef.current?.(way), 1000))), onPointerLeave: stopHover } : {};
   const box = useRef<HTMLDivElement>(null);

@@ -126,10 +126,10 @@ export function LibraryBackground() {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A colour's hue, in degrees: the canvas reads it out as #rrggbb (or rgba()), whatever CSS form it came in. */
-function accentHue(ctx: CanvasRenderingContext2D, colour: string) {
+export function accentHue(ctx: Pick<CanvasRenderingContext2D, "fillStyle">, colour: string) {
   ctx.fillStyle = colour;
   const c = String(ctx.fillStyle);
-  const [r, g, b] = c.startsWith("#") ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) : (c.match(/[d.]+/g) ?? ["76", "141", "255"]).slice(0, 3).map((n) => Number(n) / 255);
+  const [r, g, b] = c.startsWith("#") ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) : (c.match(/[\d.]+/g) ?? ["76", "141", "255"]).slice(0, 3).map((n) => Number(n) / 255);
   const max = Math.max(r, g, b);
   const d = max - Math.min(r, g, b);
   if (!d) return 220;
@@ -271,9 +271,13 @@ function Drawn({ effect, strength, speed, tint, follow }: { effect: "bubbles" | 
     let banner = 0;
     if (follow === "card") {
       // To start: the big card's (Single row), else the first; again till its picture has loaded.
-      const first = () => !paints.length && take(document.querySelector<HTMLImageElement>(".library-tile[data-grown] .card-cover img, .library-tile .card-cover img"));
+      const first = () => {
+        if (paints.length) return void (clearInterval(banner), (banner = 0));
+        take(document.querySelector<HTMLImageElement>(".library-tile[data-grown] .card-cover img, .library-tile .card-cover img"));
+        if (paints.length) (clearInterval(banner), (banner = 0));
+      };
       first();
-      banner = window.setInterval(first, 500);
+      if (!paints.length) banner = window.setInterval(first, 500);
       document.addEventListener("pointerover", onCard, { passive: true });
       document.addEventListener("focusin", onCard);
     } else if (follow === "banner") {
@@ -328,12 +332,12 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
   pace.current = fadeSpeed;
   const every = useRef(AUTO_EVERY[step]);
   every.current = AUTO_EVERY[step];
+  const nextId = useRef(0);
   const [layers, setLayers] = useState<{ src: string; id: number; ready?: true }[]>([]);
   const [faded, setFaded] = useState(false);
   // Auto: every game in the library in turn, in a shuffled order, a new one as often as Speed says; not the pointer's.
   useEffect(() => {
     if (!auto) return;
-    let id = 1000;
     let order: string[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const covers = () => {
@@ -350,7 +354,7 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
       if (src) {
         setFaded(false);
         setLayers((l) => {
-          const more = [...l, { src, id: ++id }];
+          const more = [...l, { src, id: ++nextId.current }];
           return more.length > 5 ? [more[0], ...more.slice(-4)] : more;
         });
       }
@@ -364,7 +368,6 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
   useEffect(() => {
     if (mode !== "banner") return;
     let now: string | undefined;
-    let id = 2000;
     let clear: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
       const slide = document.querySelector(".banner-slide[data-current]");
@@ -383,7 +386,7 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
       }
       setFaded(false);
       setLayers((l) => {
-        const next = [...l, { src, id: ++id }];
+        const next = [...l, { src, id: ++nextId.current }];
         return next.length > 5 ? [next[0], ...next.slice(-4)] : next;
       });
     };
@@ -402,7 +405,6 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
   useEffect(() => {
     if (mode !== "hover") return;
     let now: string | undefined;
-    let id = 0;
     let leave: ReturnType<typeof setTimeout> | undefined;
     let clear: ReturnType<typeof setTimeout> | undefined;
     // A card the pointer only passes over on its way doesn't start its colours: they wait till it rests a moment.
@@ -432,7 +434,7 @@ function GameColours({ strength, speed: { step, factor }, mode }: { strength: nu
         // A few at most: the lowest, under all the rest, goes first.
         // Past that, one in the middle goes, never the lowest, which may be all that shows yet: no flash of the page.
         setLayers((l) => {
-          const next = [...l, { src, id: ++id }];
+          const next = [...l, { src, id: ++nextId.current }];
           return next.length > 5 ? [next[0], ...next.slice(-4)] : next;
         });
       }, 75);

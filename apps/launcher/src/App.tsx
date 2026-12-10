@@ -279,10 +279,6 @@ export function App() {
   }, [goForward]);
   const top = stack.at(-1);
   // A whoosh as the page changes, however it was changed: a top bar page, an app's page opened, back (ui-sound.ts).
-  // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
-  // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
-  // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
-  // doesn't look picked too; with Ignore hover the mouse doesn't pick it either ([data-hover-pick-off]).
   const pageAt = useRef("");
   useEffect(() => {
     const now = `${tab} ${stack.length}`;
