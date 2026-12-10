@@ -21,13 +21,13 @@ html, body { overflow: hidden; }
 /* A control moved to (spatial.ts) keeps room for its focus ring at the page's top and bottom. */
 /* Its scrollbar's room kept whether or not the page is long enough to scroll, so nothing shifts sideways from tab to tab. */
 .shell > main { flex: 1; min-height: 0; overflow-y: auto; scroll-padding-block: 8px; }
-/* The page's scrollbar: no track or arrows, the slider in a dark blue, lighter under the pointer and a brighter blue while it's held. */
-.shell > main::-webkit-scrollbar { width: 12px; background: transparent; }
-.shell > main::-webkit-scrollbar-track { background: transparent; }
-.shell > main::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
-.shell > main::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-.shell > main::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
-.shell > main::-webkit-scrollbar-button { display: none; }
+/* The page's scrollbar (and scrolling dialogs/lists): no track or arrows, the slider in a dark blue, lighter under the pointer and a brighter blue while it's held. */
+.shell > main::-webkit-scrollbar, .versions ul::-webkit-scrollbar, .overlay .detail::-webkit-scrollbar { width: 12px; background: transparent; }
+.shell > main::-webkit-scrollbar-track, .versions ul::-webkit-scrollbar-track, .overlay .detail::-webkit-scrollbar-track { background: transparent; }
+.shell > main::-webkit-scrollbar-thumb, .versions ul::-webkit-scrollbar-thumb, .overlay .detail::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+.shell > main::-webkit-scrollbar-thumb:hover, .versions ul::-webkit-scrollbar-thumb:hover, .overlay .detail::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+.shell > main::-webkit-scrollbar-thumb:active, .versions ul::-webkit-scrollbar-thumb:active, .overlay .detail::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+.shell > main::-webkit-scrollbar-button, .versions ul::-webkit-scrollbar-button, .overlay .detail::-webkit-scrollbar-button { display: none; }
 /* Beside the library's sidebar the page runs on under the controller's hints: a control moved to stays above them. */
 .shell:has(> main > div:not([hidden]) > .kept-screen > .kept-box > .library-split) > main { scroll-padding-bottom: calc(8px + var(--pad-hints, 0px)); }
 .topbar {
@@ -184,15 +184,24 @@ button.danger { color: var(--danger); }
 .save-places { margin: 0 0 12px; padding: 8px 12px; list-style: none; border: 1px solid var(--line-strong); border-radius: 8px; font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
 .save-places li + li { margin-top: 4px; }
 .choices button { justify-content: flex-start; }
-.choices button span { display: grid; gap: 2px; text-align: left; }
+.choices button > span { display: grid; gap: 2px; text-align: left; }
 .choices button small { color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
-.choose .show-all { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--link); font-size: 13px; }
-.choose .show-all:hover { text-decoration: underline; }
-.choose .suggest-platform { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
-.choose .suggest-platform .field { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
-.choose .suggest-platform select { min-width: 0; }
-.choose .suggest-platform .job-error { grid-column: 1 / -1; margin: 0; }
-.choose .suggest-platform h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.choose .show-all, .release-unoffered .show-all { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--link); font-size: 13px; }
+.choose .show-all:hover, .release-unoffered .show-all:hover { text-decoration: underline; }
+.choose .suggest-platform, .release-unoffered .suggest-platform { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
+@media (max-width: 520px) { .choose .suggest-platform, .release-unoffered .suggest-platform { grid-template-columns: minmax(0, 1fr); } }
+.choose .suggest-platform .field, .release-unoffered .suggest-platform .field { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+.choose .suggest-platform select, .release-unoffered .suggest-platform select { min-width: 0; }
+.choose .suggest-platform .job-error, .release-unoffered .suggest-platform .job-error { grid-column: 1 / -1; margin: 0; }
+.choose .suggest-platform h3, .release-unoffered .suggest-platform h3 { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+.choices button.current { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); }
+.choices button.highlighted { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--field)); }
+.choices button.flagged { border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
+.choices .file-installed { color: var(--green); }
+.choices .file-match { color: var(--accent); }
+.choices .file-flagged { color: var(--danger); }
+.unavailable-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.unavailable-row .unavailable { margin: 0; }
 .banner {
   display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px;
@@ -369,12 +378,12 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .readme-full:hover { text-decoration: underline; }
 /* Room inside its clipping for a link's focus ring (3px out, 2px wide). */
 .readme-body { position: relative; overflow: hidden; padding: 5px; margin: -5px; }
-.versions { display: grid; gap: 8px; }
+.versions { container: versions / inline-size; display: grid; gap: 8px; }
 /* A column, not a grid: in a grid that scrolls, a row taller than one line overlapped the next. */
-.versions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; scrollbar-width: thin; }
+.versions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
 /*
  * One row per release, as tall as it needs: its badge's icon, the version (wrapping when it's long) with when under it,
- * Install or Installed and the pin at the right, and why it's blocked along the bottom. Nothing is cut short.
+ * Choose file…, Install or Installed (matching width so columns align across rows) and the pin at the right, and why it's blocked along the bottom.
  */
 .versions li {
   flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "badge name actions" ". when actions";
@@ -386,13 +395,42 @@ p.job-error { color: var(--danger); font-size: 13px; }
 .versions li > .version-date { grid-area: when; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; font-size: 12px; }
 .versions li > .version-date .prerelease-tag { padding: 0 5px; font-size: 11px; }
 .versions li > .version-date .other-system-tag { padding: 0 5px; border: 1px solid var(--muted); border-radius: 4px; color: var(--text-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.versions li > .version-date .version-installed-file { flex-basis: 100%; color: var(--muted); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.versions li > .version-date .version-installed-file code { font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-2); }
 .versions li > .version-actions { grid-area: actions; }
 .version-actions { display: inline-flex; align-items: center; gap: 6px; }
-/* The pin: an icon, with its words shown when a keyboard or controller is on it. */
-.versions li .pin-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; height: 28px; padding: 0 7px; color: var(--muted); }
+.versions li .version-files { white-space: nowrap; }
+/* Same minimum width on Install and Installed so Choose file… stays aligned vertically across every row. */
+.versions li .version-primary { box-sizing: border-box; min-width: 80px; justify-content: center; text-align: center; white-space: nowrap; }
+.versions li .installed.version-primary { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; font-weight: 600; }
+/* The pin: an icon, its label opening out smoothly on hover or focus like Open folder and Uninstall. */
+.versions li .pin-button { display: inline-flex; align-items: center; justify-content: center; gap: 0; min-width: 28px; height: 28px; padding: 0 7px; overflow: hidden; color: var(--muted); }
+.versions li .pin-button > svg { flex: none; }
 .versions li .pin-button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.pin-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pin-button:focus-visible .pin-label { position: static; width: auto; height: auto; clip-path: none; }
+.versions li .pin-button .pin-label {
+  display: inline-block; max-width: 0; overflow: hidden; opacity: 0; white-space: nowrap;
+  transition: max-width 0.25s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+.versions li .pin-button:is(:hover, :focus-visible) .pin-label { max-width: 120px; margin-left: 6px; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .versions li .pin-button .pin-label { transition: none; } }
+/* Narrow panels and portrait phones: stack the action row neatly below the version and date so neither is squeezed. */
+@container versions (max-width: 440px) {
+  .versions li {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "badge name" ". when" "actions actions";
+    gap: 3px 8px;
+    padding: 9px 10px;
+  }
+  .versions li > .version-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 4px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+  }
+  .versions li .version-why { grid-column: 1 / -1; grid-row: 4; }
+}
 /* Blocked releases stand out in red with why under them; unverified ones are plain, with a grey badge. Their Install is quieter than a verified one's. */
 .versions li.blocked {
   --release-tone: var(--danger); border: 1px solid color-mix(in srgb, var(--release-tone) 45%, var(--line)); background: color-mix(in srgb, var(--release-tone) 9%, var(--panel));
@@ -1281,13 +1319,18 @@ main.app-main { padding: 0 0 40px; }
 .release-get-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .release-get-file { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 220px; }
 .release-get-title, .release-notes-title { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.release-get-main + .release-files { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--get-tone) 18%, var(--line)); }
+.release-get-main + .release-files, .release-get-main + .release-unoffered, .release-files + .release-unoffered { padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--get-tone) 18%, var(--line)); }
+.release-choose-file { height: 38px; padding: 0 14px; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 50%, var(--line)); color: var(--danger); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.release-choose-file:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 /* The files besides the one Install names, folded under it. */
 .release-files-toggle { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 0 -8px; padding: 6px 8px; border-radius: 6px; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.release-files-toggle.unoffered-toggle { color: var(--link); }
 .release-files-toggle:hover { background: var(--field-hover); color: var(--strong); }
 .release-files-toggle svg { color: var(--muted); transition: transform 0.15s; }
 .release-files-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .release-files-toggle + .download-list { margin-top: 6px; }
+.release-unoffered { display: grid; gap: 8px; }
+.release-unoffered-note, .release-unoffered .suggest-signin { margin: 0; font-size: 12px; line-height: 1.5; }
 .release-notes-title { margin: 22px 0 0; }
 .release-notes-title + .release-notes { margin-top: 8px; }
 .download-list { display: flex; flex-direction: column; gap: 2px; margin-inline: -8px; }
@@ -1298,6 +1341,9 @@ main.app-main { padding: 0 0 40px; }
 /* A file this computer runs installs: a button, as wide as the links beside it, saying so on its right. */
 button.download { width: 100%; text-align: left; }
 .download .download-go { flex: none; display: block; padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.download .download-go.quiet { background: var(--field); color: var(--text-2); }
+.download:hover .download-go.quiet { color: var(--strong); }
+.download.flagged .file-facts strong { color: var(--danger); }
 /* Installs the release, as Change version would: grey for an unverified one, red for a blocked one, as their badges. */
 .release-install {
   flex: none; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 8px;
@@ -1313,8 +1359,9 @@ button.download { width: 100%; text-align: left; }
 /* A file not verified with its release: one that changed since in orange, as on the website (an unverified release's
    own badge stays grey here); one Quiver has no checksum for, plain. */
 .file-mark { flex: none; font-size: 11px; }
-.file-mark .release-badge.unverified, .file-facts .file-why { color: var(--caution); }
-.file-mark.unchecked { color: var(--muted); }
+.file-mark .release-badge.unverified, .file-facts .file-why, .file-mark.warning { color: var(--caution); }
+.file-mark.flagged { color: var(--danger); font-weight: 600; }
+.file-mark.unchecked, .file-mark.unapproved { color: var(--muted); }
 .app-page .empty.compact { padding: 32px 20px; }
 
 .feedback { display: flex; flex-direction: column; }
@@ -2399,8 +2446,8 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
 .get-choices .segmented button[aria-pressed="true"] { background: var(--segment-on); color: var(--strong); box-shadow: 0 1px 3px var(--card-shadow), inset 0 0 0 1px var(--line-strong); }
 .get-choices > .primary { justify-self: start; min-height: 40px; padding: 0 20px; font-size: 14px; }
 .versions-heading { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
-/* One scrollbar, the list's, in what room the window leaves it. */
-.detail.choose.versions-window { display: flex; flex-direction: column; overflow: hidden; }
+/* One scrollbar, the list's, in what room the window leaves it. Wide enough for Choose file…, Install, and expanding Pin version on one row on desktop. */
+.detail.choose.versions-window { display: flex; flex-direction: column; width: min(600px, 100%); overflow: hidden; }
 .versions-dialog { min-height: 0; }
 .versions-dialog .versions { display: flex; flex-direction: column; min-height: 0; }
 .versions-dialog .versions ul { min-height: 96px; max-height: none; }
@@ -4214,8 +4261,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 :where(:root:not([data-navigating], [data-hover-off])) .library-tile:hover .tile-count, .library-tile[data-focus] .tile-count { visibility: hidden; }
 .tile-split > .tile-port-arrow { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 600; }
 
-/* The buttons on every card (the library's and Discover's) ease to their hover colours, rather than changing at once. */
-:is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button):not(.card-open) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s !important; }
+/* The buttons on every card (the library's and Discover's) ease to their hover colours with a mouse, not while moving by controller or keys. */
+:where(:root:not([data-navigating])) :is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button):not(.card-open) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s !important; }
 @media (prefers-reduced-motion: reduce) { :is(.library-grid .library-tile, .catalog-grid .entry-card) :is(button, a[href], .menu-button) { transition: none !important; } }
 /* An app page's main buttons the same: easing to their hover colours; Open folder's and Uninstall's names opening out on the same curve. */
 .app-page .app-actions :is(button, .menu-button) { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.14s, transform 0.16s; }
@@ -5486,3 +5533,7 @@ body { user-select: none; -webkit-user-select: none; }
 /* Settings with a controller or the keys: the mouse resting over it lights nothing (no hover backgrounds), only the
    focus shows; it moving again ends that (spatial.ts drops [data-navigating]). */
 :root[data-navigating] .settings-page { pointer-events: none; }
+/* Browser cache limit input (Settings → Quiver App → Browser cache). */
+.browser-cache-limit { display: flex; align-items: center; gap: 8px; }
+.browser-cache-limit input[type="number"] { width: 96px; font-variant-numeric: tabular-nums; }
+.browser-cache-unit { font-size: 13px; color: var(--muted); }

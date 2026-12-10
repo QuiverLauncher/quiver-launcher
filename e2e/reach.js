@@ -15,6 +15,7 @@ export function install(app) {
     // scrolling and no transitions (a focused card lifts). Where things end up
     // is the same; only the waiting goes.
     const still = document.head.appendChild(document.createElement("style"));
+    still.dataset.reachStill = "";
     still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }";
     const instant = (options) => (options && typeof options === "object" ? { ...options, behavior: "instant" } : options);
     for (const [target, name] of [[Element.prototype, "scrollIntoView"], [Element.prototype, "scrollTo"], [Element.prototype, "scrollBy"], [window, "scrollTo"], [window, "scrollBy"]]) {

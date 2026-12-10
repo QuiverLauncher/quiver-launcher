@@ -14,9 +14,9 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type Installed, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isMsi, keepFormat, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
-import { cameAfter, fromSite, scanAsks, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
+import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
 import { appsDueToday, appsOnComputer, librarySummary } from "./usage-summary";
 import { AccountProvider, useAccount } from "./account";
@@ -157,6 +157,8 @@ export type Install = {
   differs?: true;
   /** The installed file's checksum (`sha256:<hex>`), when it had one. */
   checksum?: string;
+  /** The downloaded release asset's filename, shown in Versions and Which download? so the player knows which build is installed. */
+  filename?: string;
   /** The player's own files (a local app): never downloaded, updated or deleted. */
   local?: true;
   /** A program the player picked, started exactly where it is; for a Windows installer, the program it installed. */
@@ -226,6 +228,14 @@ export type Choice = {
   /** Of `all`, the files a maintainer didn't tick, by id: picking one asks first. */
   unapproved: string[];
   unmatched?: boolean;
+  /** Why the prompt opened: explicit file choice (`pick`), or an update whose offered files drop the installed format (`format_mismatch`). */
+  reason?: "pick" | "format_mismatch";
+  /** The installed Linux format missing from the update's offered files, when `reason === "format_mismatch"`. */
+  installedFormat?: LinuxFormat;
+  /** The currently installed file's name, when picking from the installed version's files. */
+  installedFile?: string;
+  /** Start with Show all files expanded. */
+  expandAll?: boolean;
   resolve: (asset: Asset | null) => void;
 };
 /** Deleting an app's files, waiting on the player's yes: `remove` takes it out of the library too, and `then` runs after. */
@@ -268,7 +278,7 @@ export type Asking = {
 /** How an install goes, as `get` takes it; `app`, a custom app's repository not in the library yet; `auto`, Auto Update's. */
 /** `to`: the folder a new install goes in, in a folder of its own; the default apps folder when absent. */
 /** `early`: the newest release still in its 48-hour wait, which the player asked for: it asks first. */
-type InstallOptions = { app?: CustomApp; pin?: boolean; unverified?: boolean; blocked?: string; auto?: boolean; asset?: string; platform?: Os; to?: string; early?: boolean; setups?: SetupBatch };
+type InstallOptions = { app?: CustomApp; pin?: boolean; unverified?: boolean; blocked?: string; auto?: boolean; asset?: string; platform?: Os; to?: string; early?: boolean; pickFile?: boolean; setups?: SetupBatch };
 
 /**
  * How a notice shows: `stays`, as a dialog to close, for one that must be read; `action`, a button on the toast that
@@ -387,7 +397,7 @@ type Launcher = {
    * `asset`: the name of the release's file the player picked, in place of the one Quiver would choose.
    * `platform`: the system whose build to install, as Windows' through Wine on Linux; later updates keep to it.
    */
-  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<void>;
+  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<"cancelled" | void>;
   /** Starts an app: `executable`, else its one program the player picked, else asks which of them, else the launcher's own choice. */
   /**
    * Starts an installed app. Without the player's copy of its game that it needs, asks for it first, unless `withoutCopy`.
@@ -522,12 +532,18 @@ type Launcher = {
    */
   switchAppsFolder: (to: string) => Promise<void>;
   /**
+   * Points a moved apps folder (`from`) at where its apps are now (`to`), updating each matched app's recorded path
+   * (and copies/launch paths inside it) without moving any files. If `from` is the default folder, `to` becomes the
+   * default.
+   */
+  relocateAppsFolder: (from: string, to: string, found: { id: string; dir: string }[]) => Promise<void>;
+  /**
    * Moves installed apps to `to`, where apps install from then on: the default folder's (`inside`), and those in the
    * other apps folders named in `from`. Each app's new place is recorded as soon as it's there, so one that fails part
-   * way loses none. Resolves to the old copies left to delete, and the apps that couldn't move (each still where it
-   * was, and playable).
+   * way loses none. Resolves to how many apps actually moved, the old copies left to delete, and the apps that couldn't
+   * move (each still where it was, and playable).
    */
-  moveApps: (to: string, which: { inside: boolean; from: string[] }) => Promise<{ left: string[]; failed: { folder: string; why: string }[] }>;
+  moveApps: (to: string, which: { inside: boolean; from: string[] }) => Promise<{ moved: number; left: string[]; failed: { folder: string; why: string }[] }>;
   /**
    * Moves one installed app's folder into `to`, beside what's there, the same safe way the apps folder moves. Resolves
    * to its old copy if that couldn't all be deleted.
@@ -538,7 +554,7 @@ type Launcher = {
 };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
-export type GetOptions = { pin?: boolean; unverified?: boolean; blocked?: string; asset?: string; platform?: Os; to?: string; early?: boolean; setups?: SetupBatch };
+export type GetOptions = Omit<InstallOptions, "app" | "auto">;
 
 /** An app whose folder the player is choosing, with what it was going to install. */
 export type Placing = { entry: Entry; release?: Release; options?: GetOptions; also?: Entry[] };
@@ -894,19 +910,63 @@ export function movedInside({ dir: _, inApps: __, ...install }: Install): Instal
   return install;
 }
 
+/** `path` moved from inside `from` to the matching place inside `to`, or left alone if it wasn't inside `from`. */
+const remapInside = (path: string, from: string, to: string) => {
+  const norm = (p: string) => p.replace(/[\\/]+/g, "/").replace(/\/$/, "");
+  const fold = (p: string) => (/^[A-Za-z]:/.test(p) ? norm(p).toLowerCase() : norm(p));
+  const old = `${fold(from)}/`;
+  return fold(path).startsWith(old) ? joinPath(to, norm(path).slice(old.length)) : path;
+};
+
 /**
  * An install whose folder went from `from` to `to`, with its copies put inside it (a ROM in the app's own folder)
  * known where they are now: Play passes that path to a game told of its copy by flag or variable.
  */
 export function withCopiesIn(install: Install, from: string, to: string): Install {
   if (!install.copies || samePath(from, to)) return install;
-  const norm = (p: string) => p.replace(/[\\/]+/g, "/").replace(/\/$/, "");
-  const fold = (p: string) => (/^[A-Za-z]:/.test(p) ? norm(p).toLowerCase() : norm(p));
-  const old = `${fold(from)}/`;
   const copies = Object.fromEntries(
-    Object.entries(install.copies).map(([id, c]) => [id, c.placed && fold(c.placed).startsWith(old) ? { ...c, placed: joinPath(to, norm(c.placed).slice(old.length)) } : c]),
+    Object.entries(install.copies).map(([id, c]) => [id, c.placed ? { ...c, placed: remapInside(c.placed, from, to) } : c]),
   );
   return { ...install, copies };
+}
+
+/** An install whose folder went from `from` to `to`, with any absolute launch paths inside `from` updated to `to`. */
+function withLaunchIn(install: Install, from: string, to: string): Install {
+  const launch = install.launch;
+  if (!launch || samePath(from, to)) return install;
+  const executable = launch.executable ? remapInside(launch.executable, from, to) : undefined;
+  const prefix = launch.prefix ? remapInside(launch.prefix, from, to) : undefined;
+  const programs = launch.programs?.map((p) => remapInside(p, from, to));
+  if (executable === launch.executable && prefix === launch.prefix && (!programs || programs.every((p, i) => p === launch.programs![i]))) return install;
+  return { ...install, launch: { ...launch, ...(executable ? { executable } : {}), ...(prefix ? { prefix } : {}), ...(programs ? { programs } : {}) } };
+}
+
+/**
+ * The installs once a moved apps folder has been located at `to` with the matched apps in `found`: each matched app
+ * points at its folder in `to` (with ROM copies and absolute launch paths inside it updated), becoming a native
+ * default-folder app when it sits directly in `newAppsDir` under its own folder name. If the default apps folder
+ * itself changed (`oldAppsDir` !== `newAppsDir`), any unmatched default-folder app keeps its old path so it stays
+ * visible as missing rather than silently looking in `newAppsDir`.
+ */
+export function relocatedAppsFolder(
+  installs: Record<string, Install>,
+  oldAppsDir: string,
+  newAppsDir: string,
+  to: string,
+  found: { id: string; dir: string }[],
+): Record<string, Install> {
+  const next: Record<string, Install> = !samePath(oldAppsDir, newAppsDir) ? keptWhereTheyAre(installs, oldAppsDir) : { ...installs };
+  for (const { id, dir } of found) {
+    const cur = next[id];
+    if (!cur) continue;
+    const oldDir = placeOf(cur, oldAppsDir);
+    const updated = withLaunchIn(withCopiesIn(cur, oldDir, dir), oldDir, dir);
+    const group = updated.group && samePath(parentOf(dir), joinPath(to, updated.group)) ? updated.group : undefined;
+    const { dir: _, inApps: __, group: ___, ...rest } = updated;
+    const own = !group && samePath(parentOf(dir), newAppsDir) && baseName(dir) === rest.folder;
+    next[id] = own ? rest : { ...rest, dir, inApps: true as const, ...(group ? { group } : {}) };
+  }
+  return next;
 }
 
 /** Where an install's folder is: its own path, or its folder in the default apps folder `appsDir`. */
@@ -1126,7 +1186,7 @@ export const updatesByItself = (install: Partial<Pick<Install, "installer" | "se
  * block or a difference from the verified file) was of the old ones, and a release skipped is behind it now.
  */
 export function installedAs(install: Install, release: { version: string; releasedAt?: number }): Install {
-  const { releaseId: _, checksum: __, differs: ___, blocked: ____, unverified: _____, declined: ______, skip: _______, ...kept } = install;
+  const { releaseId: _, checksum: __, filename: __f, differs: ___, blocked: ____, unverified: _____, declined: ______, skip: _______, ...kept } = install;
   return { ...kept, version: release.version, releasedAt: release.releasedAt };
 }
 
@@ -1603,6 +1663,12 @@ export const tvModeOn = (settings: Pick<Settings, "tvMode">, config: Pick<Config
 export type Settings = {
   /** The download cache (cache.ts): what it keeps, where, and how much. Unset, off. */
   cache?: CacheSettings;
+  /** Windows: custom folder for WebView2's browser data (`EBWebView`), to keep it off the OS drive. Takes effect on restart. */
+  webviewDir?: string;
+  /** Windows: WebView2 HTTP disk cache cap in MB (clamped to 25–1000, default 100). Takes effect on restart. */
+  webviewCacheMb?: number;
+  /** Windows: whether WebView2 uses GPU hardware acceleration; unset is on, false passes `--disable-gpu`. Takes effect on restart. */
+  hardwareAcceleration?: boolean;
   /** What runs Windows programs on Linux, for every app without a runner of its own; unset, Automatic (a Proton, else Wine). */
   windowsRunner?: WindowsRunner;
   /**
@@ -1831,7 +1897,7 @@ const GITLAB_TOKEN = "gitlabToken";
 /** The tokens from the keychain, moving earlier versions' GitHub and GitLab tokens there first. */
 async function repositoryTokens(settings: Settings | null): Promise<Record<string, string>> {
   const raw = await native.secretGet(REPOSITORY_TOKENS).catch(() => null);
-  let tokens: Record<string, string> = {};
+  let tokens: Record<string, string>;
   try {
     tokens = raw ? (JSON.parse(raw) as Record<string, string>) : {};
   } catch {
@@ -2338,16 +2404,29 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     setScrolling(settings);
   }, [settings]);
 
-  // Catalog data for library apps: refreshed at start and every so often, fetched for apps another device added.
+  // Catalog data for library apps: refreshed at start and every two hours, fetched for apps another device added.
+  const rawCatalogNow = useRef(rawCatalog);
+  rawCatalogNow.current = rawCatalog;
   const fetched = useRef(new Set<string>());
   const [moved, setMoved] = useState<Record<string, string>>({});
-  // Every half hour, look again for new releases.
+  // Every two hours while visible, look again for new releases.
   const [round, setRound] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => (fetched.current.clear(), setRound((r) => r + 1)), 30 * 60_000);
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetched.current.clear();
+      setRound((r) => r + 1);
+    }, 2 * 60 * 60_000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
+    let live = true;
+    // Items whose fetch hasn't finished yet: if this effect re-runs before they settle (e.g. keychain tokens or
+    // providers loading right after mount, or React StrictMode), release them from `fetched` so the next run fetches
+    // them instead of stranding the library empty.
+    const pending = new Set<string>();
+    const missing: LibraryItem[] = [];
+    const cached: LibraryItem[] = [];
     for (const item of library) {
       if (fetched.current.has(item.id)) continue;
       fetched.current.add(item.id);
@@ -2358,22 +2437,102 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         continue;
       }
       if (custom) {
+        pending.add(item.id);
         releasesOf(custom).then(
           (releases) => {
+            if (!live) return;
+            pending.delete(item.id);
             setCatalog((c) => ({ ...c, [item.id]: { ...customEntry(item.id, custom, latestOf(releases), art), forHere: c[item.id]?.forHere, early: c[item.id]?.early } }));
             // Renamed or moved since: the catalog may list it under its name now, which its page then offers to switch to.
             const now = movedTo(custom, releases);
             if (now) setMoved((m) => (m[item.id] === now ? m : { ...m, [item.id]: now }));
           },
-          () => setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) })),
+          () => {
+            if (!live) return;
+            pending.delete(item.id);
+            setCatalog((c) => (c[item.id] ? c : { ...c, [item.id]: customEntry(item.id, custom, undefined, art) }));
+          },
         );
         continue;
       }
-      client.app(item.slug).then(
-        (d) => setCatalog((c) => ({ ...c, [item.id]: { ...d.entry, withdrawn: d.withdrawn, forHere: c[item.id]?.forHere, early: c[item.id]?.early } })),
-        () => {},
-      );
+      pending.add(item.id);
+      if (rawCatalogNow.current[item.id]) cached.push(item);
+      else missing.push(item);
     }
+    const fetchApps = async (items: LibraryItem[]) => {
+      const queue = [...items];
+      const worker = async () => {
+        while (live && queue.length) {
+          const item = queue.shift()!;
+          await client.app(item.slug).then(
+            (d) => {
+              if (!live) return;
+              pending.delete(item.id);
+              setCatalog((c) => ({
+                ...c,
+                [item.id]: { ...d.entry, withdrawn: d.withdrawn, forHere: c[item.id]?.forHere, early: c[item.id]?.early },
+              }));
+            },
+            () => {
+              if (live) pending.delete(item.id);
+            },
+          );
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+    };
+    if (missing.length) void fetchApps(missing);
+    // For larger libraries whose entries are already cached locally, refresh release & withdrawal state from the
+    // shared release-status feed instead of firing dozens of individual /apps/<slug> requests.
+    if (cached.length > 15) {
+      void catalogStatuses()
+        .then((all) => {
+          if (!live) return;
+          const byId = new Map(all.map((s) => [s.id, s]));
+          const renamed: LibraryItem[] = [];
+          for (const item of cached) {
+            const entry = rawCatalogNow.current[item.id];
+            const status = byId.get(item.id);
+            if (entry && status?.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
+          }
+          setCatalog((c) => {
+            let changed = false;
+            const next = { ...c };
+            for (const item of cached) {
+              const entry = next[item.id];
+              const status = byId.get(item.id);
+              if (!entry || !status) continue;
+              const updated: CatalogEntry = {
+                ...entry,
+                slug: status.slug || entry.slug,
+                ...(status.latestUpstream
+                  ? { lastReleaseVersion: status.latestUpstream.version, lastReleaseAt: status.latestUpstream.releasedAt }
+                  : {}),
+                ...(status.verified !== undefined ? { verified: status.verified } : {}),
+                ...(status.verifiedPrerelease !== undefined ? { verifiedPrerelease: status.verifiedPrerelease } : {}),
+                ...(status.withdrawn !== undefined ? { withdrawn: status.withdrawn } : {}),
+              };
+              if (JSON.stringify(updated) !== JSON.stringify(entry)) {
+                next[item.id] = updated;
+                changed = true;
+              }
+            }
+            return changed ? next : c;
+          });
+          const renamedIds = new Set(renamed.map((item) => item.id));
+          for (const item of cached) if (!renamedIds.has(item.id)) pending.delete(item.id);
+          if (renamed.length) void fetchApps(renamed);
+        })
+        .catch(() => {
+          if (live) void fetchApps(cached);
+        });
+    } else if (cached.length) {
+      void fetchApps(cached);
+    }
+    return () => {
+      live = false;
+      for (const id of pending) fetched.current.delete(id);
+    };
   }, [library, client, github, gitlab, providers, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Signed in: fold the account's library in, live.
@@ -2723,7 +2882,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     else if (installs[entry.id]) chosenFolder.current.delete(entry.id);
     const to = options.to ?? chosenFolder.current.get(entry.id);
     try {
-      await installNow(entry, chosen, to ? { ...options, to } : options);
+      return await installNow(entry, chosen, to ? { ...options, to } : options);
     } finally {
       installing.current.delete(entry.id);
     }
@@ -2771,6 +2930,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const stop = (stage: "unverified_prompt" | "file_choice" | "setup_prompt") => {
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       track("app_install_cancelled", { ...ref, version: version ?? null, update: Boolean(from), stage });
+      return "cancelled" as const;
     };
     track("app_install_started", { ...ref, version: version ?? null, update: Boolean(from), verified: !unverified, blocked: Boolean(blocked) });
     try {
@@ -2840,7 +3000,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // An update that comes to the version installed, or an older one, has nothing to do: never the same files put
       // back, nor an older release, by a button or an automatic update that said a newer one. Putting them back is for
       // Reinstall, of a file that differs; going back, for the player's own choice of version.
-      if (was && !chosen && !options.platform && !was.differs && !newerThan(release, was)) {
+      if (was && !chosen && !options.platform && !options.pickFile && !was.differs && !newerThan(release, was)) {
         setJobs(({ [entry.id]: _, ...rest }) => rest);
         if (!auto) {
           const name = entry.projectName;
@@ -2851,8 +3011,23 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       version = release.version;
       const settings = release.installationOverride ?? entry.launcher;
-      // The file the player picked on the app's Releases tab: that one, unless it isn't the kind installed.
-      const clicked = options.asset ? release.assets.find((a) => a.filename === options.asset) : undefined;
+      // Lazily read the release's unoffered files once, only when needed.
+      let loadedOther: Asset[] | undefined;
+      const otherFiles = async () => {
+        if (loadedOther !== undefined) return loadedOther;
+        loadedOther = stray || custom ? [] : (release!.otherAssets ?? (await otherFilesOf(entry.slug, release!.version)));
+        return loadedOther;
+      };
+      // The file the player picked on the app's Releases tab (offered or unoffered): that one, unless it isn't the kind installed.
+      let clicked = options.asset ? release.assets.find((a) => a.filename === options.asset) : undefined;
+      let clickedUnapproved = false;
+      if (options.asset && !clicked && !custom) {
+        const found = (await otherFiles()).find((a) => a.filename === options.asset);
+        if (found) {
+          clicked = found;
+          clickedUnapproved = true;
+        }
+      }
       let candidates = stray
         ? []
         : clicked
@@ -2861,8 +3036,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // A file the player picked that a later release names differently: they pick again, even from one.
       const missed = !stray && !candidates.length && !clicked && Boolean(custom && settings.releaseAssetFilter);
       if (missed) candidates = formatChoices(wanted(release.assets), config.os, config.arch, undefined, kind, platform, was ? "automatic" : preference);
-      // An update keeps to the kind of file installed, an archive, an AppImage or a Flatpak bundle, without asking.
-      if (was && !clicked && config.os === "linux") candidates = keepFormat(candidates, installedFormat(was, pickedBefore(candidates, lastPick)));
+      // An update keeps to the kind of file installed (archive, AppImage, Flatpak). When the new release's offered
+      // files lack that kind, never switch silently: Auto Update waits, and a manual update asks the player to pick.
+      let formatMismatch: LinuxFormat | undefined;
+      if (was && !clicked && !options.pickFile && config.os === "linux") {
+        const wantedFormat = installedFormat(was, pickedBefore(candidates, lastPick));
+        const kept = keepFormatStrict(candidates, wantedFormat);
+        candidates = kept.matched;
+        const knowsFormat = Boolean(was.format || lastPick || [...was.executables, was.program ?? ""].some(isAppImage));
+        if (kept.switched && knowsFormat && !was.wine && candidates[0]?.os !== "windows") formatMismatch = wantedFormat;
+      }
       let [asset, ...others] = candidates;
       // An automatic update never stops to ask: it waits until the launcher starts again, or the player updates it.
       const waitForPlayer = (until = Infinity) => {
@@ -2893,22 +3076,46 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!asset && !stray) [asset, ...others] = approved;
       if (!asset && auto) return waitForPlayer();
       // The file the player picked last time, when it's still one of these: taken again without asking.
-      const again = asset && pickedBefore([asset, ...others], lastPick);
+      const again = !options.pickFile && !formatMismatch && asset ? pickedBefore([asset, ...others], lastPick) : undefined;
       let pick = lastPick;
       // The release's files a maintainer didn't tick, which Show all files offers too, once the player is asked.
-      let unapproved: Asset[] = [];
+      let unapproved: Asset[] = clickedUnapproved && clicked ? [clicked] : [];
+      // If the player previously picked a specific file that isn't among the offered candidates, check whether a
+      // matching build exists among the release's unoffered files so updates don't silently switch away from it.
+      let missedPickInOther = false;
+      if (was && !clicked && !options.pickFile && !formatMismatch && lastPick && !again && asset && !others.length && !stray && !custom) {
+        const otherOfKind = ofKind(wanted(await otherFiles()));
+        if (pickedBefore(otherOfKind, lastPick)) {
+          missedPickInOther = true;
+          unapproved = otherOfKind;
+        }
+      }
       // Picked by name: later releases keep to it, as to a file picked from several.
       if (clicked) {
-        const files = installable(release.assets, config.os).map((a) => a.filename);
+        const files = [...new Set([...installable(release.assets, config.os), ...(clickedUnapproved ? [clicked] : [])].map((a) => a.filename))];
         pick = files.length > 1 ? assetFilterFor(clicked.filename, files) : undefined;
       } else if (again) asset = again;
-      else if (!asset || others.length || missed || unmatched) {
+      else if (options.pickFile || formatMismatch || missedPickInOther || !asset || others.length || missed || unmatched) {
         if (auto) return waitForPlayer();
-        unapproved = stray || custom ? [] : ofKind(wanted(release.otherAssets ?? (await otherFilesOf(entry.slug, release.version))));
+        if (!unapproved.length) unapproved = ofKind(wanted(await otherFiles()));
         if (!asset && !unapproved.length) throw new Problem(noDownload);
         const choices = asset ? [asset, ...others] : [];
         const all = [...approved, ...unapproved];
-        const picked = await chooseFile({ entry, version: release.version, assets: choices, all, unapproved: unapproved.map((a) => a.id), unmatched });
+        const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
+        const expandAll = choices.length === 0 || Boolean(options.pickFile || formatMismatch || missedPickInOther);
+        const currentFile = installedAssetName(was, { version: release.version, assets: release.assets, otherAssets: unapproved });
+        const picked = await chooseFile({
+          entry,
+          version: release.version,
+          assets: choices,
+          all,
+          unapproved: unapproved.map((a) => a.id),
+          unmatched,
+          ...(reason ? { reason } : {}),
+          ...(formatMismatch ? { installedFormat: formatMismatch } : {}),
+          ...(currentFile ? { installedFile: currentFile } : {}),
+          ...(expandAll ? { expandAll } : {}),
+        });
         if (!picked) return stop("file_choice");
         asset = picked;
         // Told apart from every file it could have been, as Show all files may have offered any of them.
@@ -3041,7 +3248,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
@@ -3477,7 +3684,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
-      await installEntry(entry, release, { pin: options?.pin, unverified: options?.unverified || Boolean(options?.blocked), blocked: options?.blocked, asset: options?.asset, platform: options?.platform, to: options?.to, early: options?.early, setups: options?.setups });
+      return await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
     },
     async checkPortFiles(id) {
       const saved = installs[id];
@@ -3876,6 +4083,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setTelemetryAppsDir(switched.appsDir);
       track("apps_folder_changed", { kept: movableApps(installs).inside.length });
     },
+    async relocateAppsFolder(from, to, found) {
+      const oldAppsDir = config.appsDir;
+      const isDefault = samePath(from, oldAppsDir);
+      let newAppsDir = oldAppsDir;
+      if (isDefault && !samePath(to, oldAppsDir)) {
+        const switched = await native.moveAppsFolder(to, []);
+        newAppsDir = switched.appsDir;
+      }
+      const next = relocatedAppsFolder(now.current.installs, oldAppsDir, newAppsDir, to, found);
+      await native.writeState("installs", next);
+      setInstalls(next);
+      if (!samePath(newAppsDir, oldAppsDir)) {
+        setConfig((c) => ({ ...c, appsDir: newAppsDir }));
+        setTelemetryAppsDir(newAppsDir);
+      }
+      // Clear any previous "folder isn't there any more" errors for the apps we just relocated.
+      const ids = new Set(found.map((f) => f.id));
+      setJobs((j) => Object.fromEntries(Object.entries(j).filter(([id, job]) => !ids.has(id) || !("error" in job))));
+      track("apps_folder_relocated", { found: found.length, default: isDefault });
+    },
     renaming,
     askRename,
     failed,
@@ -3933,9 +4160,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // Each app is recorded where it is the moment it gets there: a move that stops part way, or a launcher closed
       // mid-move, leaves every app findable. It's in an apps folder still (or one that couldn't move stays in the
       // old one), so it comes along with the next move.
-      const stop = await native.onAppMoved(({ id, dir }) =>
-        setInstalls((i) => (i[id] ? withTwins({ ...i, [id]: { ...withCopiesIn(i[id], placeOf(i[id], config.appsDir), dir), dir, inApps: true } }, id, twins.get(id) ?? [], config.appsDir) : i)),
-      );
+      const movedIds = new Set<string>();
+      const stop = await native.onAppMoved(({ id, dir }) => {
+        movedIds.add(id);
+        for (const t of twins.get(id) ?? []) movedIds.add(t);
+        setInstalls((i) => (i[id] ? withTwins({ ...i, [id]: { ...withCopiesIn(i[id], placeOf(i[id], config.appsDir), dir), dir, inApps: true } }, id, twins.get(id) ?? [], config.appsDir) : i));
+      });
       try {
         const moved = await native.moveAppsFolder(to, apps);
         setInstalls((i) => {
@@ -3947,8 +4177,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         setConfig((c) => ({ ...c, appsDir: moved.appsDir }));
         setTelemetryAppsDir(moved.appsDir);
-        track("apps_folder_moved", { apps: inside.length, elsewhere: kept.length, failed: moved.failed.length });
-        return { left: moved.left, failed: moved.failed };
+        const movedCount = movedIds.size || (moved.moved ?? moved.inside.length);
+        track("apps_folder_moved", { apps: inside.length, elsewhere: kept.length, moved: movedCount, failed: moved.failed.length });
+        return { moved: movedCount, left: moved.left, failed: moved.failed };
       } finally {
         stop();
         for (const id of all) moving.current.delete(id);

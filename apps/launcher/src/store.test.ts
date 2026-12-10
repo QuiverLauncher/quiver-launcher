@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -736,6 +736,67 @@ describe("several apps folders", () => {
     expect(folderClash("d:/games/sm64", folders)).toContain("sm64");
     expect(folderClash("D:\\Games\\sm64\\Mods", folders)).toContain("sm64");
     expect(folderClash("C:\\QuiverLauncher3\\Apps\\Zelda64Recomp\\New", folders)).toContain("Zelda64Recomp");
+  });
+
+  it("relocates a missing default folder: updates copies and launch paths, keeps custom names and groups, leaves unmatched apps at the old path", () => {
+    const oldDefault = "F:\\Games\\Quiver Launcher\\Apps";
+    const newDefault = "G:\\Games\\Quiver Launcher\\Apps";
+    const before = {
+      plain: {
+        ...base,
+        folder: "sm64",
+        copies: { rom: { path: "D:/ROMs/sm64.z64", placed: `${oldDefault}\\sm64\\baserom.us.z64`, at: 1 } },
+        launch: { executable: `${oldDefault}\\sm64\\sm64.exe`, prefix: `${oldDefault}\\sm64\\.prefix` },
+      },
+      v3: { ...base, folder: "zelda", dir: `${oldDefault}\\Zelda64Recomp`, inApps: true as const },
+      grouped: { ...base, folder: "kart", dir: `${oldDefault}\\Ports\\N64\\kart`, inApps: true as const, group: "Ports/N64" },
+      flattened: { ...base, folder: "flat", dir: `${oldDefault}\\Ports\\PS1\\flat`, inApps: true as const, group: "Ports/PS1" },
+      missing: { ...base, folder: "gone" },
+    };
+    const found = [
+      { id: "plain", dir: `${newDefault}\\sm64` },
+      { id: "v3", dir: `${newDefault}\\Zelda64Recomp` },
+      { id: "grouped", dir: `${newDefault}\\Ports\\N64\\kart` },
+      { id: "flattened", dir: `${newDefault}\\flat` },
+    ];
+    const after = relocatedAppsFolder(before, oldDefault, newDefault, newDefault, found);
+    // Native default-folder app drops dir/inApps and updates copies + launch paths.
+    expect(after.plain.dir).toBeUndefined();
+    expect(after.plain.inApps).toBeUndefined();
+    expect(after.plain.copies?.rom.placed).toBe(`${newDefault}\\sm64\\baserom.us.z64`);
+    expect(after.plain.launch).toEqual({ executable: `${newDefault}\\sm64\\sm64.exe`, prefix: `${newDefault}\\sm64\\.prefix` });
+    // 3.x-named app keeps its disk folder name in the new default folder.
+    expect(after.v3).toMatchObject({ dir: `${newDefault}\\Zelda64Recomp`, inApps: true });
+    // Grouped app still under Ports/N64 keeps its group; flattened one drops group and becomes native default.
+    expect(after.grouped).toMatchObject({ dir: `${newDefault}\\Ports\\N64\\kart`, inApps: true, group: "Ports/N64" });
+    expect(after.flattened.dir).toBeUndefined();
+    expect(after.flattened.group).toBeUndefined();
+    // Unmatched app stays pointed at the old default so it remains visible as missing.
+    expect(after.missing).toMatchObject({ dir: `${oldDefault}\\gone`, inApps: true });
+    expect(appsFolders(after, newDefault).map((f) => [f.path, f.apps.map((a) => a.id)])).toEqual([
+      [newDefault, ["plain", "flattened", "v3", "grouped"]],
+      [oldDefault, ["missing"]],
+    ]);
+  });
+
+  it("relocates a missing kept folder into the current default folder and removes the dead row", () => {
+    const oldFolder = "F:\\Games\\Quiver Launcher\\Apps";
+    const currentDefault = "G:\\Games\\Quiver Launcher\\Apps";
+    // State after a user clicked Change… → Keep on a missing folder.
+    const before = {
+      sm64: { ...base, folder: "sm64", dir: `${oldFolder}\\sm64`, inApps: true as const },
+      zelda: { ...base, folder: "zelda", dir: `${oldFolder}\\Zelda64Recomp`, inApps: true as const },
+    };
+    const found = [
+      { id: "sm64", dir: `${currentDefault}\\sm64` },
+      { id: "zelda", dir: `${currentDefault}\\Zelda64Recomp` },
+    ];
+    const after = relocatedAppsFolder(before, currentDefault, currentDefault, currentDefault, found);
+    expect(after.sm64.dir).toBeUndefined();
+    expect(after.zelda).toMatchObject({ dir: `${currentDefault}\\Zelda64Recomp`, inApps: true });
+    expect(appsFolders(after, currentDefault).map((f) => [f.path, f.apps.map((a) => a.id)])).toEqual([
+      [currentDefault, ["sm64", "zelda"]],
+    ]);
   });
 });
 

@@ -401,7 +401,7 @@ const Tile = memo(function Tile({
                     {stillWaiting(latest.lastReleaseAt) ? <Trans>{newerLabel} not offered yet: less than 48 hours old</Trans> : <Trans>{newerLabel} not offered yet</Trans>}
                   </span>
                 )}
-                {install?.unverified && (install.blocked || !hasNewest) && <span className="tile-unverified">{install.blocked ? t`Quiver blocked this version` : t`Installed before Quiver offered it`}</span>}
+                {install?.unverified && !install.blocked && !hasNewest && <span className="tile-unverified">{t`Installed before Quiver offered it`}</span>}
                 {pinned && (
                   <span>
                     <Trans>Staying on {installedLabel}</Trans>

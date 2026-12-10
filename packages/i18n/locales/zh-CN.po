@@ -109,6 +109,7 @@ msgstr "{0, plural, other {已保留 # 个文件}}"
 #: ../../apps/launcher/src/cache-page.tsx
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, other {# 个文件}}"
 
@@ -140,6 +141,18 @@ msgstr ""
 #. placeholder {0}: ports.length
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{0, plural, one {# Port installed:} other {# Ports installed:}}"
+msgstr ""
+
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.to
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Found your app in {1}.} other {Found all # apps in {2}.}}"
+msgstr ""
+
+#. placeholder {0}: otherAssets.length
+#: ../../apps/launcher/src/detail.tsx
+msgid "{0, plural, one {Hide # file Quiver doesn't offer} other {Hide # files Quiver doesn't offer}}"
 msgstr ""
 
 #. placeholder {0}: library.apps.length
@@ -194,6 +207,11 @@ msgstr "{0, plural, other {要删除不在所选作品中的应用的 # 个文�
 msgid "{0, plural, one {Remove # file ({size}) of apps that aren't installed?} other {Remove # files ({size}) of apps that aren't installed?}}"
 msgstr "{0, plural, other {要删除未安装应用的 # 个文件（{size}）吗？}}"
 
+#. placeholder {0}: otherAssets.length
+#: ../../apps/launcher/src/detail.tsx
+msgid "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
+msgstr ""
+
 #. placeholder {0}: others.length
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "{0, plural, one {Show # other file} other {Show # other files}}"
@@ -223,6 +241,21 @@ msgstr "{0, plural, other {卸载 # 个应用…}}"
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, other {更新 # 个应用}}"
+
+#. placeholder {0}: locating.from.apps.length - locating.found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
+msgstr ""
+
+#. placeholder {0}: found.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
+msgstr ""
+
+#. placeholder {0}: folder.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
+msgstr ""
 
 #. placeholder {0}: space(free)
 #. placeholder {0}: space(state.free)
@@ -324,6 +357,10 @@ msgstr ""
 #: ../../apps/launcher/src/downloads.ts
 msgid "{bySetup, plural, one {Update all leaves out # app that updates with its setup program, which waits for you. Update it on its own.} other {Update all leaves out # apps that update with their setup programs, which wait for you. Update them one at a time.}}"
 msgstr "{bySetup, plural, other {“全部更新”会跳过 # 个通过安装程序更新的应用，因为安装程序需要你操作。请逐个更新它们。}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{cacheSize} cached"
+msgstr ""
 
 #. A version of a game, by the console it came out on: PlayStation version
 #: ../../apps/launcher/src/game.tsx
@@ -440,6 +477,12 @@ msgstr "{count, plural, other {正在卸载 # 个应用…}}"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{count, plural, one {Use it} other {Use them}}"
 msgstr "{count, plural, one {使用它} other {使用它们}}"
+
+#. placeholder {0}: asking.to
+#. placeholder {1}: asking.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{count, plural, one {Your # installed app in {dir} wasn't found in {0}. It will stay listed under {dir} until you locate its folder or reconnect its drive.} other {Your # installed apps in {dir} weren't found in {1}. They will stay listed under {dir} until you locate their folder or reconnect their drive.}}"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{count, plural, one {Your # installed app is still in Quiver Launcher 3's folder, and plays from there.} other {Your # installed apps are still in Quiver Launcher 3's folder, and play from there.}}"
@@ -701,6 +744,10 @@ msgid "{name} (this device)"
 msgstr "{name}（此设备）"
 
 #: ../../apps/launcher/src/App.tsx
+msgid "{name} {version} doesn't offer {missingFormat} (what you currently have installed). You can switch to the offered download, or pick another file below."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "{name} {version} has more than one file for your computer."
 msgstr "{name} {version} 有多个适用于你电脑的文件。"
 
@@ -954,6 +1001,10 @@ msgstr "{total, plural, one {# 条反馈} other {# 条反馈}}"
 msgid "{total, plural, one {From the newest player feedback: # report on this version} other {From the newest player feedback: # reports on this version}}"
 msgstr "{total, plural, one {来自最新的玩家反馈：此版本有 # 条反馈} other {来自最新的玩家反馈：此版本有 # 条反馈}}"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{totalSize} total"
+msgstr ""
+
 #: ../../apps/launcher/src/library.tsx
 msgid "{unavailable, plural, one {# of its apps left the catalog.} other {# of its apps left the catalog.}}"
 msgstr "{unavailable, plural, one {其中 # 个应用已从目录中移除。} other {其中 # 个应用已从目录中移除。}}"
@@ -1127,6 +1178,11 @@ msgstr "Quiver 保存的文件已损坏。"
 #: ../../apps/launcher/src/recovery.tsx
 msgid "A file Quiver keeps is missing."
 msgstr "Quiver 保存的文件已丢失。"
+
+#. Linux build format name in a sentence, as 'doesn't offer a Flatpak'
+#: ../../apps/launcher/src/App.tsx
+msgid "a Flatpak"
+msgstr ""
 
 #: ../../apps/launcher/src/own.tsx
 msgid "A folder you fill yourself"
@@ -1620,6 +1676,16 @@ msgstr "一个应用"
 msgid "An app moved, but some of its old copy couldn't be deleted. You can delete {path} yourself."
 msgstr "一个应用已移动，但其旧副本的部分内容无法删除。你可以自行删除 {path}。"
 
+#. Linux build format name in a sentence, as 'doesn't offer an AppImage'
+#: ../../apps/launcher/src/App.tsx
+msgid "an AppImage"
+msgstr ""
+
+#. Linux build format name in a sentence, as 'doesn't offer an archive'
+#: ../../apps/launcher/src/App.tsx
+msgid "an archive"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "An early or experimental build the developer marked as a pre-release. It may change how things work or leave out some systems."
 msgstr "开发者标记为预发布版本的早期或实验性构建。它可能会改变某些功能的工作方式，或不提供某些系统的构建。"
@@ -1960,6 +2026,10 @@ msgstr "返回"
 msgid "Back to results for “{searched}”"
 msgstr "返回“{searched}”的搜索结果"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Back to the default location the next time Quiver starts."
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Back to top"
@@ -2102,6 +2172,10 @@ msgstr "除了此设备，Quiver 还可以把你的应用的存档备份保存�
 msgid "Best first, by player feedback"
 msgstr "按玩家反馈从优到劣排序"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB (default {WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB."
+msgstr ""
+
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "big picture couch controller"
@@ -2169,6 +2243,15 @@ msgstr "为 {name} 浏览文件夹"
 #: ../../apps/launcher/src/console-folders.tsx
 msgid "Browse…"
 msgstr "浏览…"
+
+#. Heading in Settings → Quiver App: Windows WebView2 browser data and cache folder (EBWebView)
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Browser cache"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Browser cache cleared. Your sign-in and settings were kept."
+msgstr ""
 
 #. On the player's Discord profile, under Quiver Launcher's name, while no game they started from it is running
 #: ../../apps/launcher/src/settings-page.tsx
@@ -2244,6 +2327,19 @@ msgstr ""
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Bypass Quiver (no cloud saves)"
 msgstr "绕过 Quiver（无云存档）"
+
+#. Browser cache setting: maximum HTTP disk cache size in MB
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Cache limit"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Cache limit updated to {clamped} MB. Takes effect the next time Quiver starts."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Cache limit updated to {parsed} MB. Takes effect the next time Quiver starts."
+msgstr ""
 
 #. Menu item: the download cache keeps this installed app's file now
 #: ../../apps/launcher/src/card-menu.tsx
@@ -2451,6 +2547,11 @@ msgstr ""
 msgid "Change name or artwork"
 msgstr "更改名称或插画"
 
+#. Settings: short description under the App install folders heading
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Change or move where apps install"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Change the default apps folder"
 msgstr "更改默认应用文件夹"
@@ -2501,6 +2602,10 @@ msgid "Checked {finished}"
 msgstr "检查于 {finished}"
 
 #: ../../apps/launcher/src/settings-page.tsx
+msgid "Checking folder size…"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Checking the folder"
 msgstr "正在检查文件夹"
 
@@ -2545,6 +2650,10 @@ msgstr "选择下载项"
 msgid "Choose a file"
 msgstr "选择文件"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Choose a file anyway…"
+msgstr ""
+
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Choose a file for {label}"
 msgstr "为 {label} 选择文件"
@@ -2557,6 +2666,10 @@ msgstr "选择文件…"
 #: ../../apps/launcher/src/console-folders.tsx
 msgid "Choose a folder for {name}"
 msgstr "为 {name} 选择文件夹"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose a folder for Quiver's browser data"
+msgstr ""
 
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Choose a folder for the download cache"
@@ -2608,6 +2721,11 @@ msgstr "选择一个用于启动应用的程序（.exe）。"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Choose a release"
 msgstr "选择版本"
+
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose a specific file from {0} to install"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Choose a system for {name}"
@@ -2680,6 +2798,18 @@ msgstr "选择“在 GitLab 上创建令牌”，然后登录 GitLab。"
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Choose executable…"
 msgstr "选择可执行文件…"
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file from {version}"
+msgstr ""
+
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#. Button on a version row that opens the file picker for that release
+#: ../../apps/launcher/src/detail.tsx
+msgid "Choose file…"
+msgstr ""
 
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
@@ -2758,6 +2888,10 @@ msgstr "选择过期时间。"
 msgid "Choose where this app saves"
 msgstr "选择此应用的存档位置"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose where this folder moved to"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Choose where to install {app}"
 msgstr "选择 {app} 的安装位置"
@@ -2786,6 +2920,10 @@ msgstr ""
 #. Settings: description under the Top Bar heading, while it's open
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Choose which buttons the top bar shows and in what order, add dividers, show names beside the icons, pick the home button, and use the system's title bar."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Choose which file of {name} {version} to install."
 msgstr ""
 
 #: ../../apps/launcher/src/old-library.tsx
@@ -2823,6 +2961,10 @@ msgstr "清除 {label}"
 msgid "Clear all"
 msgstr "全部清除"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Clear browser cache"
+msgstr ""
+
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Clear cache"
 msgstr "清空缓存"
@@ -2850,6 +2992,10 @@ msgstr "清理孤立文件…"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Clear search"
 msgstr "清除搜索内容"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Clearing…"
+msgstr ""
 
 #. In Group by's tooltip, beside a mouse: clicking the button…
 #: ../../apps/launcher/src/library-view.tsx
@@ -3302,6 +3448,11 @@ msgstr "创建你的 Quiver 帐户"
 msgid "Creates an empty file with each name. Separate several names with commas. Some apps look for these files to change how they run."
 msgstr "为每个名称创建一个空文件。多个名称请用逗号分隔。某些应用会查找这些文件，以更改其运行方式。"
 
+#. Badge on the release file the player currently has installed, in Which download?
+#: ../../apps/launcher/src/App.tsx
+msgid "Currently installed"
+msgstr ""
+
 #. Settings: a dot after a setting's name, while the library layout picked beside the part's title has its own value for it
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Custom for this layout"
@@ -3377,6 +3528,10 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Default"
 msgstr "默认"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Default Windows WebView2 folder"
+msgstr ""
 
 #. Button: confirm deleting one of the player's tags from all their apps
 #. Button: delete one of the player's tags from all their apps
@@ -3802,6 +3957,10 @@ msgstr "模拟器"
 msgid "Enlarge on hover"
 msgstr ""
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Enter a limit between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
+msgstr ""
+
 #: ../../apps/launcher/src/store.tsx
 msgid "Enter a name for its folder."
 msgstr "为其文件夹输入名称。"
@@ -3809,6 +3968,10 @@ msgstr "为其文件夹输入名称。"
 #: ../../apps/launcher/src/store.tsx
 msgid "Enter a repository: owner/name, or its address on a forge."
 msgstr "输入代码仓库：owner/name，或它在代码托管平台上的地址。"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Enter a whole number between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
+msgstr ""
 
 #. Scrolling on a row setting: each turn of the wheel slides the entire row along 3 or 4 cards
 #: ../../apps/launcher/src/settings-page.tsx
@@ -3882,7 +4045,7 @@ msgstr ""
 msgid "FEATURES"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "File"
 msgstr "文件"
 
@@ -3898,6 +4061,11 @@ msgstr ""
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Files of {version}"
 msgstr "{version} 的文件"
+
+#. Over a release's files that Quiver doesn't offer
+#: ../../apps/launcher/src/detail.tsx
+msgid "Files Quiver doesn't offer"
+msgstr ""
 
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Filter"
@@ -3939,6 +4107,16 @@ msgstr "已在更新中修复（{0}）"
 #: ../../apps/launcher/src/detail.tsx
 msgid "flagged"
 msgstr "已标记"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "Flagged by VirusTotal"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "Flagged by VirusTotal ({engines})"
+msgstr ""
 
 #. Top bar colour setting: its usual solid colour
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -4025,6 +4203,13 @@ msgstr "忘记密码？"
 #: ../../apps/launcher/src/spatial.ts
 msgid "Forward"
 msgstr "前进"
+
+#. placeholder {0}: locating.found.length
+#. placeholder {1}: locating.from.apps.length
+#. placeholder {2}: locating.to
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Found {0} of {1, plural, one {# app} other {# apps}} in {2}."
+msgstr ""
 
 #. placeholder {0}: library.folder
 #: ../../apps/launcher/src/old-library.tsx
@@ -4229,9 +4414,19 @@ msgstr "正常副本"
 msgid "Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it's approved, Quiver sets the next player up the same way."
 msgstr ""
 
+#. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Hardware acceleration
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu"
+msgstr ""
+
 #. Top bar colour setting: its usual colour, fading out towards its bottom
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Gradient"
+msgstr ""
+
+#. Settings → Behavior: the group of GPU hardware acceleration for Quiver's window
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Graphics"
 msgstr ""
 
 #. A colour for a library group's background
@@ -4312,6 +4507,11 @@ msgstr ""
 #. Library Group by menu: a drop shadow behind each group's box
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Group shadows"
+msgstr ""
+
+#. Setting: whether WebView2 uses the graphics card to draw Quiver's window
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Hardware acceleration"
 msgstr ""
 
 #. Library section, Group by status: installed apps with an update waiting
@@ -4572,6 +4772,10 @@ msgstr "我了解 Quiver 已阻止此版本"
 msgid "I understand this release was withdrawn, and I accept the risk"
 msgstr "我了解此版本已撤回，并愿意承担风险"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "I understand VirusTotal flagged this file, and I accept the risk"
+msgstr ""
+
 #. Button: the player set up their copy of the game themselves, or will do it themselves
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "I've already set it up / I'll do it myself, don't ask again"
@@ -4743,10 +4947,6 @@ msgstr "要在 Quiver 提供 {release} 之前安装吗？"
 msgid "Install {release} with a virus scan warning?"
 msgstr "要在病毒扫描警告的情况下安装 {release} 吗？"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Install {verifiedVersion} instead"
-msgstr "改为安装 {verifiedVersion}"
-
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/versions.ts
 msgid "Install {version}"
@@ -4771,6 +4971,10 @@ msgstr "要安装未经 Quiver 检查的文件吗？"
 #: ../../apps/launcher/src/App.tsx
 msgid "Install a file Quiver doesn't offer?"
 msgstr "要安装 Quiver 未提供的文件吗？"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Install a flagged file Quiver doesn't offer?"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/detail.tsx
@@ -4807,6 +5011,14 @@ msgstr "安装最新版本…"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Install new apps in {0} from now on?"
 msgstr "从现在起将新应用安装到 {0}？"
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download ({recFile})"
+msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download for this computer"
+msgstr ""
 
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Install the Windows version (Wine)"
@@ -4871,6 +5083,11 @@ msgstr "已安装 {version} · {when}"
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "Installed before Quiver offered it"
 msgstr "在 Quiver 提供之前已安装"
+
+#. Label before the filename of the currently installed download on a version row
+#: ../../apps/launcher/src/detail.tsx
+msgid "Installed file:"
+msgstr ""
 
 #. Sort order for mods
 #: ../../apps/launcher/src/mods.tsx
@@ -4962,7 +5179,7 @@ msgid "Interface sounds"
 msgstr ""
 
 #. Which download?: the system a release file is the build for, to tell the maintainers
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Is for"
 msgstr "适用于"
 
@@ -5193,6 +5410,11 @@ msgstr "将此应用的存档保存到我的 Quiver 账号"
 msgid "Keep using Quiver"
 msgstr ""
 
+#. Settings: short description under the Browser cache heading
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Keep WebView2's cached files small"
+msgstr ""
+
 #. Settings: description under the Sync folder heading, while it's open
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Keep your save backups in a folder of your own too, such as one inside Dropbox, OneDrive, Google Drive or Syncthing. Choose the same folder on your other computers, and Quiver offers your newest saves when you start an app there. It needs no Quiver account, and works for apps you added yourself."
@@ -5218,6 +5440,10 @@ msgstr "保留你选择的应用的最新版本，在每个应用页面的“管
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "Kept {version} · {file} · {when}"
 msgstr "已保留 {version} · {file} · {when}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Kept beside this portable copy's data folder"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Kept here from before."
@@ -5546,6 +5772,14 @@ msgstr "正在加载你的云存档…"
 msgid "Locate existing install…"
 msgstr "定位现有安装…"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate folder…"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate moved apps folder"
+msgstr ""
+
 #. Moderation action
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Lock"
@@ -5594,6 +5828,10 @@ msgstr "正在查找程序…"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Looking for Quiver Launcher 3…"
 msgstr "正在查找 Quiver Launcher 3…"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Looking for your apps…"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Looking in your game folders…"
@@ -5685,11 +5923,6 @@ msgstr "管理标签"
 msgid "Manage tags…"
 msgstr "管理标签…"
 
-#. Settings: short description under the App install folders heading
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Manage where apps install"
-msgstr ""
-
 #. Settings: short description under the Game copies heading
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Manage your game files"
@@ -5712,6 +5945,11 @@ msgstr "手动管理"
 #: ../../apps/launcher/src/release-files.tsx
 msgid "Matches"
 msgstr "匹配"
+
+#. Badge on an unoffered file that matches the format the player currently has installed
+#: ../../apps/launcher/src/App.tsx
+msgid "Matches installed"
+msgstr ""
 
 #: ../../apps/launcher/src/game.tsx
 msgid "Matching games"
@@ -5970,6 +6208,15 @@ msgid "Moved {0} of {n, plural, one {# app} other {# apps}}."
 msgstr "已移动 {0}/{n, plural, one {# 个应用} other {# 个应用}}。"
 
 #: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#. placeholder {0}: moved + failed.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Moved {moved} of {0, plural, one {# app} other {# apps}}."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}} into Quiver's apps folder. Once you've checked they run, you can delete your Quiver Launcher 3 folder."
 msgstr "已将 {n, plural, other {# 个应用}}移到 Quiver 的应用文件夹。确认它们能运行后，就可以删除你的 Quiver Launcher 3 文件夹。"
 
@@ -5978,7 +6225,6 @@ msgid "Moved {n, plural, one {# app} other {# apps}} into system folders."
 msgstr "已将 {n, plural, other {# 个应用}}移到系统文件夹。"
 
 #: ../../apps/launcher/src/console-folders.tsx
-#: ../../apps/launcher/src/settings-page.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "已移动 {n, plural, one {# 个应用} other {# 个应用}}。"
 
@@ -6421,6 +6667,14 @@ msgstr "{name} {version} 的文件均未标记为适用于你的电脑。如果�
 msgid "None of {name} {version}'s files are marked for your device. If you know which one runs on it, pick it."
 msgstr "{name} {version} 的文件均未标记为适用于你的设备。如果你知道哪个文件可以运行，请选择它。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "None of {name} {version}'s offered files are marked for your computer. Pick a file below to install."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "None of {name} {version}'s offered files are marked for your device. Pick a file below to install."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "None of the files Quiver found look like {game}."
 msgstr "Quiver 找到的文件都不像是 {game}。"
@@ -6457,7 +6711,9 @@ msgid "Not a valid pattern: {invalid}"
 msgstr "无效的模式：{invalid}"
 
 #. A release file a maintainer didn't tick for the app, in Which download?'s Show all files
+#. A release file a maintainer didn't tick for the app, in Which download?'s Show all files
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Not approved"
 msgstr "未批准"
 
@@ -7002,6 +7258,11 @@ msgstr ""
 msgid "Pin to the top"
 msgstr ""
 
+#. Short label shown on hover/focus over a version's pin button
+#: ../../apps/launcher/src/detail.tsx
+msgid "Pin version"
+msgstr ""
+
 #. A discussion kept at the top of the list
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Pinned"
@@ -7369,21 +7630,9 @@ msgstr "Quiver 会在游玩后、更新前和卸载前备份你的存档。此�
 msgid "Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device."
 msgstr "Quiver 会在你游玩回来时、更新前和卸载前备份你的存档。此设备上保留最新的 10 个。"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {installedVersion}: {blockedWhy}"
-msgstr "Quiver 阻止了 {installedVersion}：{blockedWhy}"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}"
-msgstr "Quiver 阻止了 {version}"
-
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver 阻止了 {version}，因此不应安装。"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Quiver blocked {version}: {why}"
-msgstr "Quiver 阻止了 {version}：{why}"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver blocked it: {blockedWhy}"
@@ -7392,10 +7641,6 @@ msgstr "Quiver 已阻止：{blockedWhy}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked this release, so it doesn't link its files. Installing it asks you to accept the risk first."
 msgstr "Quiver 阻止了此版本，因此不会关联其文件。安装前，你需要先确认愿意承担风险。"
-
-#: ../../apps/launcher/src/library-tile.tsx
-msgid "Quiver blocked this version"
-msgstr "Quiver 阻止了此版本"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Quiver can't find {where}, where this console's apps go. If it's on a drive, connect it, or change the folder in Settings › Apps."
@@ -7460,6 +7705,10 @@ msgstr "Quiver 还不知道此应用的存档位置。游玩一次，或选择�
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver doesn't offer {name} for {app}, and its virus scan hasn't finished."
 msgstr "Quiver 没有为 {app} 提供 {name}，而且它的病毒扫描还没有完成。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver doesn't offer {name} for {app}, and VirusTotal flagged it. Install it only if you know why you need this exact file and accept the risk."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver doesn't offer {name} for {app}: it may be for another system, or missed when the downloads were picked."
@@ -7686,6 +7935,11 @@ msgstr "Quiver 的目录现在已列出此应用，并会检查其版本。"
 #: ../../apps/launcher/src/App.tsx
 msgid "Quiver's catalog lists this app now, and checks its releases. Switching keeps its files, play time and your settings."
 msgstr "Quiver 的目录现在已列出此应用，并会检查其版本。切换来源会保留文件、游玩时间和你的设置。"
+
+#. Settings: description under the Browser cache heading, while it's open
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Quiver's interface uses Microsoft Edge WebView2 on Windows, which caches artwork and web files inside EBWebView. Cache size is capped automatically at {savedLimit} MB; you can change the limit, clear cached files without signing out, or move the folder to another drive."
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver's maintainers trust this creator"
@@ -8562,8 +8816,8 @@ msgstr "所选作品"
 
 #. Button: send a correction to the maintainers
 #. Sends the maintainers which system a release file is for
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/correction.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Send"
 msgstr "发送"
 
@@ -8601,7 +8855,7 @@ msgstr "已发送到你的云存档。"
 msgid "Sent with your account name, this launcher's version and your system, so maintainers can check it."
 msgstr "报告会包含你的帐户名称、此启动器的版本和你的系统信息，以便维护者进行检查。"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Sent. A maintainer will take a look."
 msgstr "已发送。维护者会查看。"
 
@@ -9076,7 +9330,7 @@ msgstr "登录后即可发起讨论或评论。"
 msgid "Sign in to sync your library"
 msgstr "登录以同步你的游戏库"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Sign in to tell the maintainers which file is for which system."
 msgstr "登录后即可告诉维护者哪个文件适用于哪个系统。"
 
@@ -9469,7 +9723,7 @@ msgstr "存储上限"
 msgid "Style"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Submit a correction for a release file's platform"
 msgstr "提交版本文件平台的更正"
 
@@ -9490,9 +9744,19 @@ msgstr "支持的平台"
 msgid "Swap {south} and {east}"
 msgstr ""
 
+#. Button on the currently installed release that switches to a different download file of the same version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Switch"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to {name}"
 msgstr "切换到 {name}"
+
+#. placeholder {0}: release.version
+#: ../../apps/launcher/src/detail.tsx
+msgid "Switch to a different file from {0}"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to the catalog's"
@@ -9572,6 +9836,14 @@ msgstr "标签"
 msgid "Tags"
 msgstr "标签"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Takes effect the next time Quiver starts."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts."
+msgstr ""
+
 #. Banners: the Continue playing banner, taller
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Tall"
@@ -9615,7 +9887,7 @@ msgstr "告诉 Quiver 你把 {consoleName} 游戏存放在哪里，Quiver 会为
 msgid "Tell Quiver where you keep your game copies, and it finds this one and the next ones for you."
 msgstr "告诉 Quiver 你把游戏副本存放在哪里，Quiver 会为你查找此副本以及之后的副本。"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Tell the maintainers which file is for which system"
 msgstr "告诉维护者哪个文件适用于哪个系统"
 
@@ -9716,6 +9988,10 @@ msgstr "它位于 {name} 中，那是某个应用自己的文件夹，卸载该�
 #: ../../apps/launcher/src/store.tsx
 msgid "That's the apps folder itself. Choose a folder in it, or somewhere else."
 msgstr "这就是应用文件夹本身。请选择其中或其他位置的文件夹。"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That's the same folder that wasn't found. Choose where you moved it to."
+msgstr ""
 
 #. A mod's version, by its date, inside a sentence: the 3 Jan 2025 version installed
 #: ../../apps/launcher/src/mods.tsx
@@ -9847,7 +10123,7 @@ msgstr "包含 Quiver Launcher 3 程序的文件夹。如果是便携版，就�
 
 #. Settings: description under the App install folders heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
+msgid "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
@@ -10079,6 +10355,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "These are the saves on this computer now."
+msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "These files aren't offered by Quiver and may not run on your computer. Installing one asks you to confirm first."
 msgstr ""
 
 #: ../../apps/launcher/src/launch-options.tsx
@@ -10538,7 +10818,9 @@ msgid "Unpacking your copy…"
 msgstr "正在解压你的副本…"
 
 #. Moderation action
+#. Short label shown on hover/focus over a pinned version's pin button
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Unpin"
@@ -10635,6 +10917,10 @@ msgstr "立即更新"
 msgid "Update shared playlist"
 msgstr "更新共享播放列表"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Update their locations to this folder? No files will be moved."
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Update to {newer}"
@@ -10672,6 +10958,12 @@ msgstr "更新你的反馈"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Update your notes"
 msgstr "更新你的备注"
+
+#. placeholder {0}: found.length
+#. placeholder {1}: from.apps.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
+msgstr ""
 
 #. When a mod last changed
 #: ../../apps/launcher/src/mods.tsx
@@ -10787,6 +11079,7 @@ msgid "Use controllers to move around Quiver"
 msgstr "使用手柄浏览 Quiver"
 
 #: ../../apps/launcher/src/cache-page.tsx
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Use default"
 msgstr "使用默认"
 
@@ -10874,6 +11167,15 @@ msgstr ""
 msgid "Use this folder"
 msgstr "使用此文件夹"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Use this folder as your default apps folder and update their locations? No files will be moved."
+msgstr ""
+
+#. Under the Hardware acceleration setting
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu)."
+msgstr ""
+
 #. Under the System title bar setting
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Use your system's title bar instead of Quiver's window buttons."
@@ -10936,13 +11238,25 @@ msgid "View repository"
 msgstr "查看代码仓库"
 
 #. A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files
+#. A release file Quiver doesn't offer while its virus scan runs, in Which download?'s Show all files
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "Virus scan not finished"
 msgstr "病毒扫描未完成"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "VirusTotal hasn't cleared this release, so installing it asks you to confirm first."
 msgstr "VirusTotal 尚未确认此版本安全，因此安装前需要先确认。"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "VirusTotal warning"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
+msgid "VirusTotal warning ({engines})"
+msgstr ""
 
 #. Background music's volume
 #. Background music's volume
@@ -11570,6 +11884,10 @@ msgstr "你的游戏库会在各设备间同步，你也可以评价应用。不
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Your own folder"
 msgstr "你自己的文件夹"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Your own folder (applied on restart)"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Your own folders and programs"

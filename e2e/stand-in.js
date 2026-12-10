@@ -61,18 +61,28 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     cache_remove: ({ hashes }) => void (window.__cache.files = hashes ? window.__cache.files.filter((f) => !hashes.includes(f.hash)) : []),
     cache_clean: () => 0,
     // A README kept for an app (window.__cache.readmes, by app id), and those kept since.
-    cache_readme_save: ({ app, readme, images }) => void (window.__cache.saved ??= []).push({ app, readme, images }) || true,
+    cache_readme_save: ({ app, readme, images }) => {
+      (window.__cache.saved ??= []).push({ app, readme, images });
+      return true;
+    },
     cache_readme_read: ({ app }) => window.__cache.readmes?.[app] ?? null,
     cache_open_app: ({ app }) => void window.__opened.push(`cache:${app}`),
+    webview_cache_status: () => (config.os === "windows" ? (files.webviewCache ?? { dir: "C:\\Users\\Player\\AppData\\Local\\com.quiverlauncher.app\\EBWebView", totalBytes: 148 * 1024 * 1024, cacheBytes: 92 * 1024 * 1024, files: 1420, isolated: false }) : null),
+    webview_cache_clear: () => {
+      if (files.webviewCache) files.webviewCache = { ...files.webviewCache, totalBytes: Math.max(0, files.webviewCache.totalBytes - files.webviewCache.cacheBytes), cacheBytes: 0, files: 210 };
+    },
+    webview_cache_open: () => void window.__opened.push("webview-cache"),
     config: () => config,
     // The computer's PC specs (specs.rs), unless a test's config says otherwise (`pcSpecs`).
     pc_specs: () => more.pcSpecs ?? { cpu: "AMD Ryzen 5 5600", gpu: "AMD Radeon RX 6600", ramGb: 16 },
-    // Every apps folder is there, with room to spare.
-    apps_folder_states: ({ paths }) => paths.map(() => ({ exists: true, free: 500e9 })),
+    // Every apps folder is there with room to spare, unless a test says otherwise (`appsFolderStates`, by path).
+    apps_folder_states: ({ paths }) => paths.map((p) => files.appsFolderStates?.[p] ?? { exists: true, free: 500e9 }),
+    pick_folder: () => (Array.isArray(files.pickFolder) ? (files.pickFolder.shift() ?? null) : (files.pickFolder ?? null)),
+    find_apps_in_folder: ({ to }) => files.foundAppsInFolder?.[to] ?? { folder: to, apps: [] },
     move_app: ({ to, folder }) => ({ dir: [to, folder].join("\\"), left: null }),
     // A move of apps into an apps folder: there's room, and every one of them gets there.
     apps_folder_refusal: () => null,
-    move_apps_folder: ({ to, apps }) => ({ appsDir: to, inside: apps.map((a) => a.id), left: [], failed: [] }),
+    move_apps_folder: ({ to, apps }) => ({ appsDir: to, moved: apps.length, inside: apps.map((a) => a.id), left: [], failed: [] }),
     read_state: ({ name }) => files[name] ?? null,
     write_state: ({ name, value }) => void (files[name] = value),
     // Damaged files, if `state` says so (stateProblems), or the Rust side not answering (stateFailure).
@@ -80,6 +90,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
       if (files.stateFailure) throw files.stateFailure;
       return files.stateProblems ?? [];
     },
+    take_last_crash: () => null,
     list_snapshots: () => [],
     // A Quiver Launcher 3 library found by itself, and its apps folders, if `state` says so (v3Library, v3AppsFolders).
     find_v3_library: () => files.v3Library ?? null,

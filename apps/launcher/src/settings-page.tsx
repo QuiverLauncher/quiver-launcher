@@ -5,7 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
-import { MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon } from "lucide-react";
+import { MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, X, Rows3 } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -17,9 +17,9 @@ import { FaSteam } from "react-icons/fa6";
 import type { MessageDescriptor } from "@lingui/core";
 import { consoleHome, folderClash, parentOf, samePath, useLauncher, type AppsFolder as AppsFolderRow, type Settings, type StaysReason } from "./store";
 import { WHEEL_SPEEDS, pageArea } from "./spatial";
-import { native, type AppsMoving } from "./native";
+import { native, type AppsMoving, type WebviewCacheStatus } from "./native";
+import { sizeLabel } from "./downloads";
 import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
-import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions } from "./library-view";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
@@ -81,8 +81,8 @@ function useSideBySide() {
 
 /** `onRunSetup` opens the first start's setup (setup.tsx) again, from General. `start`: a section to open on. */
 export function SettingsPage({
-  back,
-  onBack,
+  back: _back,
+  onBack: _onBack,
   onRunSetup,
   onOpen,
   start,
@@ -99,7 +99,6 @@ export function SettingsPage({
   anchor?: "v3" | "top-bar" | "rows";
 }) {
   const sideBySide = useSideBySide();
-  const { config } = useLauncher();
   // Cloud saves are for computers, riding on save backups.
   const sections = SECTIONS;
   // Side by side, General shows until another is picked; narrow, the list does. Game copies and cloud saves are parts of Apps folder.
@@ -802,7 +801,6 @@ function useFolding(page: { current: HTMLElement | null }) {
       const open = side ? pane?.querySelector<HTMLElement>(":scope > .settings-section[data-side-open]") : null;
       const first = pane?.querySelector<HTMLElement>(":scope > *");
       if (open && first) {
-        const h = open.querySelector<HTMLElement>(":scope > h3")!;
         // As tall as its heading, as it is folded: its settings beside the list don't push the parts under it down.
         const style = getComputedStyle(open);
         const top = open.offsetTop + parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
@@ -972,8 +970,8 @@ function SectionBody({ section, v3, topBar, rows, part, onRunSetup, onOpen }: { 
       return (
         <>
           <SubSection icon={<FolderOpen size={17} aria-hidden="true" />} title={t({ message: "App install folders", comment: "Heading in Settings → Apps folder: the folders apps install in, and how new installs go there" })}
-            summary={t({ message: "Manage where apps install", comment: "Settings: short description under the App install folders heading" })}
-            details={t({ message: "The folders apps install into and the space left in them, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
+            summary={t({ message: "Change or move where apps install", comment: "Settings: short description under the App install folders heading" })}
+            details={t({ message: "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
           >
             <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of the folders apps install in">Folders</Trans>} />
             <AppsFolder />
@@ -1027,6 +1025,8 @@ function SectionBody({ section, v3, topBar, rows, part, onRunSetup, onOpen }: { 
           </SubSection>
           {/* Bringing the apps over from Quiver Launcher 3: a part of its own (its banner opens here, at it). */}
           <FindOldLibrary shown={v3} />
+          {/* WebView2 browser cache (Windows): size readout, Clear cache, and optional folder override. */}
+          <BrowserCacheSetting />
           {/* Putting the library back from a backup, and the setup again. */}
           <SubSection
             icon={<RotateCcw size={17} aria-hidden="true" />}
@@ -1172,8 +1172,8 @@ function InterfaceLook() {
   );
 }
 
-function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
-  const { settings, setSettings, config } = useLauncher();
+function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void }) {
+  const { settings, setSettings, setNotice, config } = useLauncher();
   return (
     <>
       <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Behavior", comment: "Heading in Settings → General: how the launcher behaves (the tray, Discord)" })}
@@ -1184,6 +1184,22 @@ function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
         <>
           <SettingsGroup icon={<PanelBottom size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of closing to the tray and starting with Windows">System tray</Trans>} />
           <TraySettings />
+          <SettingsGroup icon={<Monitor size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of GPU hardware acceleration for Quiver's window">Graphics</Trans>} />
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.hardwareAcceleration !== false}
+              onChange={(e) => {
+                setSettings((s) => (e.target.checked ? (({ hardwareAcceleration: _, ...rest }) => rest)(s) : { ...s, hardwareAcceleration: false }));
+                setNotice(t`Takes effect the next time Quiver starts.`);
+              }}
+            />
+            <OptionText
+              name={<Trans comment="Setting: whether WebView2 uses the graphics card to draw Quiver's window">Hardware acceleration</Trans>}
+              description={<Trans comment="Under the Hardware acceleration setting">Use your graphics card to draw Quiver's window. Turn off if Quiver freezes or causes black screens on launch (takes effect on restart; you can also start with --disable-gpu).</Trans>}
+            />
+            <span hidden data-search={t({ message: "gpu webview2 graphics driver freeze black screen software rendering --disable-gpu", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Hardware acceleration" })} />
+          </label>
         </>
       )}
       {(onComputer(config.os) || shortcutsOn(config.os)) && <SettingsGroup icon={<Plug size={16} aria-hidden="true" />} title={<Trans comment="Settings → Behavior: the group of showing what's played on Discord, and adding Quiver to Steam">Discord and Steam</Trans>} />}
@@ -1244,8 +1260,198 @@ const PREFERENCES: (keyof Settings)[] = [
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
-  "previewUpdates", "preferredInstallFormat", "preferFlatpak",
+  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
 ];
+
+const WEBVIEW_CACHE_MIN_MB = 25;
+const WEBVIEW_CACHE_DEFAULT_MB = 100;
+const WEBVIEW_CACHE_MAX_MB = 1000;
+
+/**
+ * Windows WebView2 browser cache (`EBWebView`, webview_cache.rs): shows how much space it uses, lets the player set a
+ * cache limit, clear cached images and web files without signing out, and move the folder off the OS drive.
+ */
+function BrowserCacheSetting() {
+  const { config, settings, setSettings } = useLauncher();
+  const [status, setStatus] = useState<WebviewCacheStatus | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [said, setSaid] = useState<{ text: string; error?: true } | null>(null);
+
+  const savedLimit = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(settings.webviewCacheMb ?? WEBVIEW_CACHE_DEFAULT_MB)));
+  const [limitDraft, setLimitDraft] = useState(String(savedLimit));
+  const [limitError, setLimitError] = useState<string | null>(null);
+
+  // Keep the input in sync if settings reset or change externally.
+  useEffect(() => {
+    setLimitDraft(String(savedLimit));
+    setLimitError(null);
+  }, [savedLimit]);
+
+  const load = () => {
+    native.webviewCacheStatus().then(setStatus, () => setStatus(null));
+  };
+  useEffect(() => {
+    if (config.os !== "windows") return;
+    load();
+  }, [config.os]);
+
+  if (config.os !== "windows") return null;
+
+  const applyLimit = (mb: number) => {
+    const clamped = Math.min(WEBVIEW_CACHE_MAX_MB, Math.max(WEBVIEW_CACHE_MIN_MB, Math.round(mb)));
+    setLimitDraft(String(clamped));
+    setLimitError(null);
+    if (clamped === savedLimit) return;
+    setSettings((s) => (clamped === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: clamped }));
+    setSaid({ text: t`Cache limit updated to ${clamped} MB. Takes effect the next time Quiver starts.` });
+  };
+
+  const onLimitChange = (raw: string) => {
+    setLimitDraft(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setLimitError(t`Enter a limit between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < WEBVIEW_CACHE_MIN_MB || parsed > WEBVIEW_CACHE_MAX_MB) {
+      setLimitError(t`Enter a whole number between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB.`);
+      return;
+    }
+    setLimitError(null);
+    if (parsed !== savedLimit) {
+      setSettings((s) => (parsed === WEBVIEW_CACHE_DEFAULT_MB ? (({ webviewCacheMb: _, ...rest }) => rest)(s) : { ...s, webviewCacheMb: parsed }));
+      setSaid({ text: t`Cache limit updated to ${parsed} MB. Takes effect the next time Quiver starts.` });
+    }
+  };
+
+  const onLimitBlur = () => {
+    const trimmed = limitDraft.trim();
+    const parsed = Number(trimmed);
+    if (!trimmed || !Number.isFinite(parsed)) {
+      setLimitDraft(String(savedLimit));
+      setLimitError(null);
+      return;
+    }
+    applyLimit(parsed);
+  };
+
+  const clear = async () => {
+    setSaid(null);
+    setClearing(true);
+    try {
+      await native.webviewCacheClear();
+      setSaid({ text: t`Browser cache cleared. Your sign-in and settings were kept.` });
+      // WebView2 removes cache files asynchronously on disk; refresh right away and again briefly after.
+      load();
+      window.setTimeout(load, 800);
+    } catch (error) {
+      setSaid({ text: String(error), error: true });
+    } finally {
+      setClearing(false);
+    }
+  };
+
+  const choose = async () => {
+    setSaid(null);
+    const picked = await native.pickFolder(t`Choose a folder for Quiver's browser data`, settings.webviewDir ?? status?.dir);
+    if (!picked) return;
+    setSettings((s) => ({ ...s, webviewDir: picked }));
+    setSaid({ text: t`Takes effect the next time Quiver starts. You'll need to sign in again after moving it, and you can delete the old EBWebView folder once Quiver restarts.` });
+  };
+
+  const resetDir = () => {
+    setSaid(null);
+    setSettings(({ webviewDir: _, ...rest }) => rest);
+    setSaid({ text: t`Back to the default location the next time Quiver starts.` });
+  };
+
+  const cacheSize = status ? sizeLabel(status.cacheBytes) : "";
+  const totalSize = status ? sizeLabel(status.totalBytes) : "";
+
+  return (
+    <SubSection
+      icon={<HardDrive size={17} aria-hidden="true" />}
+      title={t({ message: "Browser cache", comment: "Heading in Settings → Quiver App: Windows WebView2 browser data and cache folder (EBWebView)" })}
+      summary={t({ message: "Keep WebView2's cached files small", comment: "Settings: short description under the Browser cache heading" })}
+      details={t({ message: `Quiver's interface uses Microsoft Edge WebView2 on Windows, which caches artwork and web files inside EBWebView. Cache size is capped automatically at ${savedLimit} MB; you can change the limit, clear cached files without signing out, or move the folder to another drive.`, comment: "Settings: description under the Browser cache heading, while it's open" })}
+    >
+      <span hidden data-search="EBWebView webview2 appdata disk space browser data cache limit" />
+      <p className="save-note">
+        {status
+          ? [
+              t`${cacheSize} cached`,
+              t`${totalSize} total`,
+              plural(status.files, { one: "# file", other: "# files" }),
+            ].join(" · ")
+          : t`Checking folder size…`}
+      </p>
+      <Field
+        label={<Trans comment="Browser cache setting: maximum HTTP disk cache size in MB">Cache limit</Trans>}
+        hint={t`Between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB (default ${WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB.`}
+        error={limitError ?? undefined}
+      >
+        <div className="browser-cache-limit">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={WEBVIEW_CACHE_MIN_MB}
+            max={WEBVIEW_CACHE_MAX_MB}
+            step={1}
+            value={limitDraft}
+            aria-invalid={Boolean(limitError) || undefined}
+            onChange={(e) => onLimitChange(e.target.value)}
+            onBlur={onLimitBlur}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onLimitBlur();
+            }}
+          />
+          <span className="browser-cache-unit">MB</span>
+          {savedLimit !== WEBVIEW_CACHE_DEFAULT_MB && (
+            <button type="button" className="save-button" onClick={() => applyLimit(WEBVIEW_CACHE_DEFAULT_MB)}>
+              <Trans>Use default</Trans>
+            </button>
+          )}
+        </div>
+      </Field>
+      {status && (
+        <div className="save-row cache-folder">
+          <span className="save-main">
+            <span className="save-path">{settings.webviewDir ? `${settings.webviewDir}\\EBWebView` : status.dir}</span>
+            <span className="save-note">
+              {status.isolated
+                ? t`Kept beside this portable copy's data folder`
+                : settings.webviewDir
+                  ? t`Your own folder (applied on restart)`
+                  : t`Default Windows WebView2 folder`}
+            </span>
+          </span>
+          <button type="button" className="save-button" onClick={() => void native.webviewCacheOpen().catch((e) => setSaid({ text: String(e), error: true }))}>
+            <FolderOpen size={14} aria-hidden="true" /> <Trans>Open</Trans>
+          </button>
+          {!status.isolated && (
+            <>
+              <button type="button" className="save-button" onClick={() => void choose()}>
+                <Trans>Change…</Trans>
+              </button>
+              {settings.webviewDir && (
+                <button type="button" className="save-button" onClick={resetDir}>
+                  <Trans>Use default</Trans>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <Button disabled={clearing} onClick={() => void clear()}>
+          {clearing ? <Trans>Clearing…</Trans> : <Trans>Clear browser cache</Trans>}
+        </Button>
+      </div>
+      {said && <p className={said.error ? "save-said error" : "save-said"}>{said.text}</p>}
+    </SubSection>
+  );
+}
 
 /** Restore and Reset's last: every choice back to its default, asked about first, as it can't be undone. */
 function ResetEverything() {
@@ -1848,16 +2054,19 @@ function MoveMessage({ message }: { message: MoveOutcome }) {
  * has got.
  */
 export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (busy: boolean) => void } = {}) {
-  const { config, jobs, movableApps, appsFolders, switchAppsFolder, moveApps, settings, setSettings, sortPlan, moveApp, installs } = useLauncher();
+  const { config, jobs, movableApps, appsFolders, switchAppsFolder, relocateAppsFolder, moveApps, settings, setSettings, sortPlan, moveApp, installs } = useLauncher();
   const [asking, setAsking] = useState<{ to: string } | null>(null);
   // Moving the apps along is the player's choice; keeping them where they are is instant and first.
   const [keep, setKeep] = useState(true);
   const [bring, setBring] = useState(true);
   // The other apps folder whose apps the player asked to move into the default.
   const [bringing, setBringing] = useState<AppsFolderRow | null>(null);
+  // A missing apps folder the player located at a new path, ready to confirm.
+  const [locating, setLocating] = useState<{ from: AppsFolderRow; to: string; found: { id: string; dir: string }[] } | null>(null);
   const [moving, setMoving] = useState<AppsMoving | null>(null);
   // Measuring the apps against the drive's free space takes a while for many: said while it does, with nothing to press.
   const [checking, setChecking] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState<MoveOutcome | null>(null);
   const [states, setStates] = useState<Record<string, { exists: boolean; free?: number | null }>>({});
   const busy = Object.values(jobs).some((j) => !("error" in j));
@@ -1904,23 +2113,76 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   // Apps given systems in the list just now: they stay in it, to add more systems (several go in Multi-system).
   const [picked, setPicked] = useState<{ id: string; folder: string }[]>([]);
   const noSystem = [...stays.filter((a) => a.why === "noConsole"), ...picked.filter((p) => installs[p.id] && !stays.some((a) => a.id === p.id))];
-  const idle = !asking && !bringing && !moving && !checking && !sorting;
+  const idle = !asking && !bringing && !locating && !moving && !checking && !scanning && !sorting;
   // A move under way, or the check before it: the setup's own buttons wait for it.
-  const working = Boolean(moving || checking || sorting);
+  const working = Boolean(moving || checking || scanning || sorting);
   useEffect(() => onBusy?.(working), [working]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitTitle = busy ? t`Wait for downloads to finish first` : undefined;
+  const homeExists = states[dir]?.exists !== false;
+  const folderLeaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || undefined;
   const pick = async () => {
     setMessage(null);
     const to = await native.pickFolder(t`Choose where to install apps`);
     if (!to) return;
     if (samePath(to, dir)) return setMessage({ text: t`Apps already install there.`, error: true });
+    if (!homeExists && count > 0) {
+      setScanning(true);
+      const matched = await native.findAppsInFolder(to, folderLeaf(dir), home.apps).catch(() => ({ folder: to, apps: [] }));
+      setScanning(false);
+      if (matched.apps.length > 0) {
+        const clash = folderClash(matched.folder, folders.filter((f) => !f.default));
+        if (clash) return setMessage({ text: clash, error: true });
+        setLocating({ from: home, to: matched.folder, found: matched.apps });
+        return;
+      }
+    }
     const clash = folderClash(to, folders);
     if (clash) return setMessage({ text: clash, error: true });
     setKeep(true);
     setBring(true);
     setAsking({ to });
   };
-  const useFolder = (to: string) => {
+  const locate = async (folder: AppsFolderRow) => {
+    setMessage(null);
+    const picked = await native.pickFolder(t`Choose where this folder moved to`);
+    if (!picked) return;
+    if (samePath(picked, folder.path)) return setMessage({ text: t`That's the same folder that wasn't found. Choose where you moved it to.`, error: true });
+    setScanning(true);
+    const matched = await native.findAppsInFolder(picked, folderLeaf(folder.path), folder.apps).catch(() => ({ folder: picked, apps: [] }));
+    setScanning(false);
+    if (!matched.apps.length) {
+      return setMessage({
+        text: plural(folder.apps.length, {
+          one: `Your app wasn't found in ${picked}. Choose the folder that has your apps in it.`,
+          other: `None of those # apps were found in ${picked}. Choose the folder that has your apps in it.`,
+        }),
+        error: true,
+      });
+    }
+    const clash = folderClash(matched.folder, folders.filter((other) => !samePath(other.path, folder.path)));
+    if (clash) return setMessage({ text: clash, error: true });
+    setLocating({ from: folder, to: matched.folder, found: matched.apps });
+  };
+  const confirmLocate = () => {
+    if (!locating) return;
+    const { from, to, found } = locating;
+    setLocating(null);
+    setMessage(null);
+    relocateAppsFolder(from.path, to, found).then(
+      () =>
+        setMessage({
+          text:
+            found.length === from.apps.length
+              ? plural(found.length, {
+                  one: `Updated # app to ${to}.`,
+                  other: `Updated # apps to ${to}.`,
+                })
+              : t`Updated ${found.length} of ${plural(from.apps.length, { one: "# app", other: "# apps" })} to ${to}.`,
+        }),
+      (e) => setMessage({ text: String(e), error: true }),
+    );
+  };
+  const selectFolder = (to: string) => {
     setAsking(null);
     setMessage(null);
     switchAppsFolder(to).then(
@@ -1953,11 +2215,11 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     if (n) setMoving({ done: 0, total: n, folder: "", copied: 0, size: 0 });
     setChecking(false);
     moveApps(to, { inside, from: from.map((f) => f.path) }).then(
-      ({ left, failed }) =>
+      ({ moved, left, failed }) =>
         setMessage(
           failed.length
-            ? { text: t`Moved ${n - failed.length} of ${plural(n, { one: "# app", other: "# apps" })}.`, error: true, left, failed }
-            : { text: n ? t`Moved ${plural(n, { one: "# app", other: "# apps" })}.` : t`New apps install here.`, left },
+            ? { text: t`Moved ${moved} of ${plural(moved + failed.length, { one: "# app", other: "# apps" })}.`, error: true, left, failed }
+            : { text: moved ? t`Moved ${plural(moved, { one: "# app", other: "# apps" })}.` : t`New apps install here.`, left },
         ),
       (e) => setMessage({ text: String(e), error: true }),
     ).finally(() => setMoving(null));
@@ -2018,19 +2280,25 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
               </div>
               {idle && (
                 <div className="row">
-                  <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
-                    <Trans>Open</Trans>
-                  </Button>
+                  {state?.exists === false && f.apps.length > 0 ? (
+                    <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                      <Trans>Locate folder…</Trans>
+                    </Button>
+                  ) : (
+                    <Button onClick={() => open(f.path)} disabled={state ? !state.exists : false}>
+                      <Trans>Open</Trans>
+                    </Button>
+                  )}
                   {f.default ? (
                     <Button disabled={busy} title={waitTitle} onClick={() => void pick()}>
                       <Trans>Change…</Trans>
                     </Button>
-                  ) : (
+                  ) : state?.exists === false ? null : (
                     <>
-                      <Button disabled={busy || state?.exists === false} title={waitTitle} onClick={() => setBringing(f)}>
+                      <Button disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
                         <Trans>Move into default</Trans>
                       </Button>
-                      <Button disabled={busy || state?.exists === false} title={waitTitle} onClick={() => useFolder(f.path)}>
+                      <Button disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
                         <Trans>Make default</Trans>
                       </Button>
                     </>
@@ -2043,7 +2311,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
       </ul>
       {asking ? (
         <Panel className="move-confirm" role="group" aria-label={t`Change the default apps folder`} heading="h4" title={t`Install new apps in ${asking.to} from now on?`}>
-          {count > 0 && (
+          {count > 0 && homeExists && (
             <div className="move-choice" role="radiogroup">
               <label className="toggle">
                 <input type="radio" name="apps-keep" checked={keep} onChange={() => setKeep(true)} />
@@ -2055,19 +2323,61 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
               </label>
             </div>
           )}
-          {!keep && kept > 0 && (
+          {count > 0 && !homeExists && (
+            <p className="muted">
+              {plural(count, {
+                one: `Your # installed app in ${dir} wasn't found in ${asking.to}. It will stay listed under ${dir} until you locate its folder or reconnect its drive.`,
+                other: `Your # installed apps in ${dir} weren't found in ${asking.to}. They will stay listed under ${dir} until you locate their folder or reconnect their drive.`,
+              })}
+            </p>
+          )}
+          {!keep && homeExists && kept > 0 && (
             <label className="toggle">
               <input type="checkbox" checked={bring} onChange={(e) => setBring(e.target.checked)} />
               {plural(kept, { one: "Include # app from your other apps folders", other: "Include # apps from your other apps folders" })}
             </label>
           )}
-          {!keep && <MoveNotes placed={placed} />}
+          {!keep && homeExists && <MoveNotes placed={placed} />}
           <div className="ql-actions">
             <Button onClick={() => setAsking(null)}>
               <Trans>Cancel</Trans>
             </Button>
-            <Button variant="main" onClick={() => (keep || !count ? useFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
-              {keep || !count ? t`Use this folder` : t`Move apps`}
+            <Button variant="main" onClick={() => (keep || !count || !homeExists ? selectFolder(asking.to) : void checkThenMove(asking.to, true, bring ? others : []))}>
+              {keep || !count || !homeExists ? t`Use this folder` : t`Move apps`}
+            </Button>
+          </div>
+        </Panel>
+      ) : locating ? (
+        <Panel
+          className="move-confirm"
+          role="group"
+          aria-label={t`Locate moved apps folder`}
+          heading="h4"
+          title={
+            locating.found.length === locating.from.apps.length
+              ? plural(locating.found.length, {
+                  one: `Found your app in ${locating.to}.`,
+                  other: `Found all # apps in ${locating.to}.`,
+                })
+              : t`Found ${locating.found.length} of ${plural(locating.from.apps.length, { one: "# app", other: "# apps" })} in ${locating.to}.`
+          }
+        >
+          <p className="muted">
+            {locating.found.length === locating.from.apps.length
+              ? locating.from.default
+                ? t`Use this folder as your default apps folder and update their locations? No files will be moved.`
+                : t`Update their locations to this folder? No files will be moved.`
+              : plural(locating.from.apps.length - locating.found.length, {
+                  one: `Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.`,
+                  other: `Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.`,
+                })}
+          </p>
+          <div className="ql-actions">
+            <Button onClick={() => setLocating(null)}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button variant="main" onClick={confirmLocate}>
+              <Trans>Use this folder</Trans>
             </Button>
           </div>
         </Panel>
@@ -2091,13 +2401,13 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
         </Panel>
       ) : moving ? (
         <MovingApps moving={moving} />
-      ) : checking ? (
+      ) : checking || scanning ? (
         <div className="apps-moving" role="status">
           <div className="progress waiting" aria-label={t`Checking the folder`} role="progressbar">
             <div className="bar" />
-            <span>{t`Checking there's room…`}</span>
+            <span>{scanning ? t`Looking for your apps…` : t`Checking there's room…`}</span>
           </div>
-          <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>
+          {checking && <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>}
         </div>
       ) : null}
       {message && <MoveMessage message={message} />}

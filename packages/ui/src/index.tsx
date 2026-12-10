@@ -50,7 +50,7 @@ export function PlatformIcons({ os }: { os: readonly string[] }) {
     <span className="platform-icons" role="img" aria-label={label} title={label}>
       {shown.map((id) => {
         const Icon = OS_ICONS[id];
-        return <Icon key={id} data-os={id} aria-hidden />;
+        return Icon ? <Icon key={id} data-os={id} aria-hidden /> : null;
       })}
     </span>
   );
@@ -164,6 +164,7 @@ export function SourcedImage({
 }) {
   const [index, setIndex] = useState(0);
   const source = sources[index];
+  if (!source) return null;
   return (
     <img
       key={source.src}
@@ -740,7 +741,7 @@ export function EntryCardContent({
             {shows("subtitle") && entry.games.length > 0 && (
               <span className="based-on">
                 <span className="based-on-label">{t({ message: "Based on", comment: "Before the game(s) an app is made from" })}</span>
-                {entry.games.length === 1 ? (
+                {entry.games.length === 1 && entry.games[0] ? (
                   <span className="game-chip">
                     <ScrollingText text={entry.games[0].title} />
                   </span>

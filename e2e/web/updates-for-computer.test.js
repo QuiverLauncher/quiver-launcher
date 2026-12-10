@@ -156,7 +156,7 @@ test("an update keeps Linux to the build installed: Windows' through Wine, or it
 
 test("a copy whose version Quiver doesn't know becomes the release the player says it is, nothing downloaded", async () => {
   // A folder the player unzipped and located: 3.x's 0.0.0, with no release date.
-  const s = await open([LINUX, WINDOWS, OLDER], { [ID]: { version: "0.0.0", folder: "test-port", dir: "C:\Games\Port", executables: [] } });
+  const s = await open([LINUX, WINDOWS, OLDER], { [ID]: { version: "0.0.0", folder: "test-port", dir: "C:\\Games\\Port", executables: [] } });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
     await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
@@ -168,7 +168,7 @@ test("a copy whose version Quiver doesn't know becomes the release the player sa
     await line.waitFor({ state: "detached" });
     assert.match(await s.page.locator(".app-version").innerText(), /Installed v0\.5\.0/);
     const calls = await s.page.evaluate(() => window.__calls);
-    assert.deepEqual(calls.find((c) => c.cmd === "mark_version")?.args, { folder: "test-port", dir: "C:\Games\Port", version: "0.5.0" });
+    assert.deepEqual(calls.find((c) => c.cmd === "mark_version")?.args, { folder: "test-port", dir: "C:\\Games\\Port", version: "0.5.0" });
     assert.equal(calls.some((c) => c.cmd === "install"), false);
   } finally {
     await s.close();

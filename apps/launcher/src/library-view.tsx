@@ -1100,7 +1100,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
   const one = useContext(OneOpen);
   const [ownOpen, setOwnOpen] = useState(inSettings);
   const open = one ? one.open === id : ownOpen;
-  const toggle = (e: ReactMouseEvent<HTMLButtonElement>) => {
+  const toggle = () => {
     if (!one) {
       setOwnOpen(!open);
       return;
@@ -1118,7 +1118,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
   };
   return (
     <div className="view-section" data-section={id} data-open={open || undefined}>
-      <button type="button" className="view-section-head" aria-expanded={open} onClick={toggle} onPointerEnter={one?.remember ? (e) => e.pointerType === "mouse" && toggle(e) : one?.setHover && (() => one.setHover?.(id))} onPointerLeave={one?.setHover && (() => one.setHover?.(null))}>
+      <button type="button" className="view-section-head" aria-expanded={open} onClick={toggle} onPointerEnter={one?.remember ? (e) => e.pointerType === "mouse" && toggle() : one?.setHover && (() => one.setHover?.(id))} onPointerLeave={one?.setHover && (() => one.setHover?.(null))}>
         {icon}
         <span className="view-section-title">{title}</span>
         <ChevronDown size={16} className="view-section-chevron" aria-hidden="true" />
