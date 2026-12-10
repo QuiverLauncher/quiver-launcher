@@ -1,15 +1,15 @@
 //! Relative path support for portable copies (and hand-edited relative paths in config files).
 //!
 //! When Quiver Launcher runs in portable mode (`portable.txt` beside the executable, with its state in `<root>/data`),
-//! paths saved to `apps-folder.json`, `installs.json`, and `settings.json` that live on the same drive/volume as
-//! `<root>` are written as portable relative paths (`"."`, `"./..."`, `"../..."`) using `/` separators, and resolved
-//! back to full absolute paths on read. That way plugging an external drive into another computer with a different
-//! drive letter, or moving the whole portable pack to another folder, keeps every app, ROM copy, cache, and setting
-//! working without re-locating anything.
+//! paths saved to `apps-folder.json`, `installs.json`, `library.json`, and `settings.json` that live on the same
+//! drive/volume as `<root>` are written as portable relative paths (`"."`, `".."`, `"./..."`, `"../..."`) using `/`
+//! separators, and resolved back to full absolute paths on read. That way plugging an external drive into another
+//! computer with a different drive letter, or moving the whole portable pack to another folder, keeps every app, ROM
+//! copy, cache, background, music file, runner, and setting working without re-locating anything.
 //!
 //! Fields that already use plain relative names for another base (`settings.consoleFolders` relative to `appsDir`,
 //! `install.launch.*` relative to the app's own folder) only resolve paths with an explicit portable prefix (`"."`,
-//! `"./"`, `"../"`, or a Windows drive-root path like `"/Apps"`), leaving plain names untouched.
+//! `".."`, `"./"`, `"../"`, or a Windows drive-root path like `"/Apps"`), leaving plain names untouched.
 
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
@@ -62,10 +62,16 @@ fn is_windows_drive_root_relative(raw: &str) -> bool {
     cfg!(windows) && ((raw.starts_with('/') && !raw.starts_with("//")) || (raw.starts_with('\\') && !raw.starts_with(r"\\")))
 }
 
-/// Whether `raw` uses an explicit portable-relative prefix (`"."`, `"./"`, `"../"`, or Windows drive-root `"/..."`),
-/// distinguishing it from plain names relative to an app folder (`"sm64.exe"`) or `appsDir` (`"Ports/N64"`).
+/// Whether `raw` uses an explicit portable-relative prefix (`"."`, `".."`, `"./"`, `"../"`, or Windows drive-root
+/// `"/..."`), distinguishing it from plain names relative to an app folder (`"sm64.exe"`) or `appsDir` (`"Ports/N64"`).
 fn is_explicit_portable_relative(raw: &str) -> bool {
-    raw == "." || raw.starts_with("./") || raw.starts_with(".\\") || raw.starts_with("../") || raw.starts_with("..\\") || is_windows_drive_root_relative(raw)
+    raw == "."
+        || raw == ".."
+        || raw.starts_with("./")
+        || raw.starts_with(".\\")
+        || raw.starts_with("../")
+        || raw.starts_with("..\\")
+        || is_windows_drive_root_relative(raw)
 }
 
 /// Lexically cleans `.` and `..` components without touching the filesystem, never popping past the root/prefix.
@@ -268,8 +274,8 @@ pub fn resolve_installs(value: &mut Value, data: &Path, apps_dir: &Path) {
                 }
             }
         }
-        if let Some(root) = portable.as_deref() {
-            if let Some(launch) = obj.get_mut("launch").and_then(Value::as_object_mut) {
+        if let Some(launch) = obj.get_mut("launch").and_then(Value::as_object_mut) {
+            if let Some(root) = portable.as_deref() {
                 for key in ["executable", "prefix"] {
                     if let Some(slot) = launch.get_mut(key) {
                         resolve_str(slot, root, true);
@@ -280,6 +286,9 @@ pub fn resolve_installs(value: &mut Value, data: &Path, apps_dir: &Path) {
                         resolve_str(slot, root, true);
                     }
                 }
+            }
+            if let Some(slot) = launch.get_mut("runner").and_then(Value::as_object_mut).and_then(|r| r.get_mut("path")) {
+                resolve_str(slot, &base_for(data), false);
             }
         }
     }
@@ -318,6 +327,9 @@ pub fn relativize_installs(value: &mut Value, data: &Path) {
                     relativize_str(slot, &root);
                 }
             }
+            if let Some(slot) = launch.get_mut("runner").and_then(Value::as_object_mut).and_then(|r| r.get_mut("path")) {
+                relativize_str(slot, &root);
+            }
         }
     }
 }
@@ -327,13 +339,18 @@ pub fn relativize_installs(value: &mut Value, data: &Path) {
 pub fn resolve_settings(value: &mut Value, data: &Path) {
     let Some(obj) = value.as_object_mut() else { return };
     let base = base_for(data);
-    if let Some(slot) = obj.get_mut("syncFolder") {
-        resolve_str(slot, &base, false);
+    for key in ["syncFolder", "libraryBackground", "music"] {
+        if let Some(slot) = obj.get_mut(key) {
+            resolve_str(slot, &base, false);
+        }
     }
     if let Some(cache) = obj.get_mut("cache").and_then(Value::as_object_mut) {
         if let Some(slot) = cache.get_mut("dir") {
             resolve_str(slot, &base, false);
         }
+    }
+    if let Some(slot) = obj.get_mut("windowsRunner").and_then(Value::as_object_mut).and_then(|r| r.get_mut("path")) {
+        resolve_str(slot, &base, false);
     }
     if let Some(folders) = obj.get_mut("copyFolders").and_then(Value::as_object_mut) {
         for list in folders.values_mut() {
@@ -356,13 +373,18 @@ pub fn resolve_settings(value: &mut Value, data: &Path) {
 pub fn relativize_settings(value: &mut Value, data: &Path) {
     let Some(root) = portable_root(data) else { return };
     let Some(obj) = value.as_object_mut() else { return };
-    if let Some(slot) = obj.get_mut("syncFolder") {
-        relativize_str(slot, &root);
+    for key in ["syncFolder", "libraryBackground", "music"] {
+        if let Some(slot) = obj.get_mut(key) {
+            relativize_str(slot, &root);
+        }
     }
     if let Some(cache) = obj.get_mut("cache").and_then(Value::as_object_mut) {
         if let Some(slot) = cache.get_mut("dir") {
             relativize_str(slot, &root);
         }
+    }
+    if let Some(slot) = obj.get_mut("windowsRunner").and_then(Value::as_object_mut).and_then(|r| r.get_mut("path")) {
+        relativize_str(slot, &root);
     }
     if let Some(folders) = obj.get_mut("copyFolders").and_then(Value::as_object_mut) {
         for list in folders.values_mut() {
@@ -375,6 +397,36 @@ pub fn relativize_settings(value: &mut Value, data: &Path) {
     }
     if let Some(consoles) = obj.get_mut("consoleFolders").and_then(Value::as_object_mut) {
         for slot in consoles.values_mut() {
+            relativize_str(slot, &root);
+        }
+    }
+}
+
+/// Resolves relative paths in `library.json` (`local.path` for local program entries) into full absolute paths.
+pub fn resolve_library(value: &mut Value, data: &Path) {
+    let Some(items) = value.as_array_mut() else { return };
+    let base = base_for(data);
+    for item in items.iter_mut() {
+        let Some(local) = item.get_mut("local").and_then(Value::as_object_mut) else { continue };
+        if local.get("kind").and_then(Value::as_str) != Some("program") {
+            continue;
+        }
+        if let Some(slot) = local.get_mut("path") {
+            resolve_str(slot, &base, false);
+        }
+    }
+}
+
+/// In portable mode, rewrites same-volume absolute `local.path` entries in `library.json` to portable-relative paths.
+pub fn relativize_library(value: &mut Value, data: &Path) {
+    let Some(root) = portable_root(data) else { return };
+    let Some(items) = value.as_array_mut() else { return };
+    for item in items.iter_mut() {
+        let Some(local) = item.get_mut("local").and_then(Value::as_object_mut) else { continue };
+        if local.get("kind").and_then(Value::as_str) != Some("program") {
+            continue;
+        }
+        if let Some(slot) = local.get_mut("path") {
             relativize_str(slot, &root);
         }
     }
@@ -507,6 +559,94 @@ mod tests {
     }
 
     #[test]
+    fn resolves_exact_parent_dotdot_and_covers_background_music_runners_and_local_library_entries() {
+        let tmp = tempfile::tempdir().unwrap();
+        let parent_a = tmp.path().join("DriveE").join("Games");
+        let pack_a = parent_a.join("Quiver");
+        let data_a = make_portable(&pack_a);
+        let apps_a = pack_a.join("Apps");
+
+        // Exact parent directory of the portable root relativizes to ".." (no trailing slash).
+        assert_eq!(relativize(&parent_a, &pack_a).as_deref(), Some(".."));
+
+        let mut installs = json!({
+            "sm64": {
+                "folder": "sm64",
+                "dir": apps_a.join("sm64").to_string_lossy(),
+                "launch": {
+                    "prefix": parent_a.to_string_lossy(),
+                    "runner": { "kind": "proton", "path": pack_a.join("Runners").join("GE-Proton").to_string_lossy() }
+                }
+            },
+            "other": {
+                "folder": "other",
+                "launch": { "runner": { "kind": "wine" } }
+            }
+        });
+        relativize_installs(&mut installs, &data_a);
+        assert_eq!(installs["sm64"]["launch"]["prefix"], "..");
+        assert_eq!(installs["sm64"]["launch"]["runner"]["path"], "./Runners/GE-Proton");
+        assert_eq!(installs["other"]["launch"]["runner"], json!({ "kind": "wine" }));
+
+        let mut settings = json!({
+            "libraryBackground": pack_a.join("Art").join("wall.png").to_string_lossy(),
+            "music": pack_a.join("Music").join("theme.ogg").to_string_lossy(),
+            "windowsRunner": { "kind": "proton", "path": pack_a.join("Runners").join("Proton-Exp").to_string_lossy() },
+            "consoleFolders": {
+                "port:n64": parent_a.to_string_lossy(),
+                "port:snes": "Ports/SNES"
+            }
+        });
+        relativize_settings(&mut settings, &data_a);
+        assert_eq!(settings["libraryBackground"], "./Art/wall.png");
+        assert_eq!(settings["music"], "./Music/theme.ogg");
+        assert_eq!(settings["windowsRunner"]["path"], "./Runners/Proton-Exp");
+        assert_eq!(settings["consoleFolders"]["port:n64"], "..");
+        assert_eq!(settings["consoleFolders"]["port:snes"], "Ports/SNES");
+
+        let mut library = json!([
+            {
+                "id": "local:1",
+                "slug": "",
+                "local": { "kind": "program", "name": "My Tool", "path": pack_a.join("Tools").join("tool.exe").to_string_lossy() },
+                "addedAt": 1
+            },
+            {
+                "id": "local:2",
+                "slug": "",
+                "local": { "kind": "folder", "name": "My Folder", "folder": "MyFolder" },
+                "addedAt": 2
+            },
+            { "id": "entry_sm64", "slug": "sm64", "addedAt": 3 }
+        ]);
+        relativize_library(&mut library, &data_a);
+        assert_eq!(library[0]["local"]["path"], "./Tools/tool.exe");
+        assert_eq!(library[1]["local"]["folder"], "MyFolder");
+
+        // Move the entire DriveE/Games tree to DriveG/Moved/Games and verify every field resolves cleanly.
+        let parent_b = tmp.path().join("DriveG").join("Moved").join("Games");
+        let pack_b = parent_b.join("Quiver");
+        let data_b = make_portable(&pack_b);
+        let apps_b = pack_b.join("Apps");
+
+        resolve_installs(&mut installs, &data_b, &apps_b);
+        assert_eq!(installs["sm64"]["launch"]["prefix"], parent_b.to_string_lossy().as_ref());
+        assert_eq!(installs["sm64"]["launch"]["runner"]["path"], pack_b.join("Runners").join("GE-Proton").to_string_lossy().as_ref());
+        assert_eq!(installs["other"]["launch"]["runner"], json!({ "kind": "wine" }));
+
+        resolve_settings(&mut settings, &data_b);
+        assert_eq!(settings["libraryBackground"], pack_b.join("Art").join("wall.png").to_string_lossy().as_ref());
+        assert_eq!(settings["music"], pack_b.join("Music").join("theme.ogg").to_string_lossy().as_ref());
+        assert_eq!(settings["windowsRunner"]["path"], pack_b.join("Runners").join("Proton-Exp").to_string_lossy().as_ref());
+        assert_eq!(settings["consoleFolders"]["port:n64"], parent_b.to_string_lossy().as_ref());
+        assert_eq!(settings["consoleFolders"]["port:snes"], "Ports/SNES");
+
+        resolve_library(&mut library, &data_b);
+        assert_eq!(library[0]["local"]["path"], pack_b.join("Tools").join("tool.exe").to_string_lossy().as_ref());
+        assert_eq!(library[1]["local"]["folder"], "MyFolder");
+    }
+
+    #[test]
     fn non_portable_installs_keep_saving_absolute_paths() {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path().join("appdata");
@@ -517,5 +657,15 @@ mod tests {
         let mut installs = json!({ "sm64": { "folder": "sm64", "dir": dir } });
         relativize_installs(&mut installs, &data);
         assert_eq!(installs["sm64"]["dir"], dir);
+
+        let tool = tmp.path().join("Tools").join("tool.exe").to_string_lossy().into_owned();
+        let mut library = json!([{ "id": "local:1", "local": { "kind": "program", "name": "Tool", "path": tool } }]);
+        relativize_library(&mut library, &data);
+        assert_eq!(library[0]["local"]["path"], tool);
+
+        let wall = tmp.path().join("Art").join("wall.png").to_string_lossy().into_owned();
+        let mut settings = json!({ "libraryBackground": wall });
+        relativize_settings(&mut settings, &data);
+        assert_eq!(settings["libraryBackground"], wall);
     }
 }

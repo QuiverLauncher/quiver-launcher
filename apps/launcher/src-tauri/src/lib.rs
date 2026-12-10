@@ -188,6 +188,7 @@ fn read_state(data: State<Data>, name: String) -> Result<Option<serde_json::Valu
             };
             match name.as_str() {
                 "installs" => portable_paths::resolve_installs(&mut value, &data.0, &data.apps()),
+                "library" => portable_paths::resolve_library(&mut value, &data.0),
                 "settings" => portable_paths::resolve_settings(&mut value, &data.0),
                 _ => {}
             }
@@ -205,6 +206,7 @@ fn write_state(app: tauri::AppHandle, data: State<Data>, snapshotted: State<Snap
     let mut to_disk = value.clone();
     match name.as_str() {
         "installs" => portable_paths::relativize_installs(&mut to_disk, &data.0),
+        "library" => portable_paths::relativize_library(&mut to_disk, &data.0),
         "settings" => portable_paths::relativize_settings(&mut to_disk, &data.0),
         _ => {}
     }
