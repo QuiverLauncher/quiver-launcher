@@ -51,7 +51,7 @@ export function OwnCopyChips({ entry, install }: { entry: Entry; install: Instal
     return (
       <button key={f.id} className={`own-copy-chip ${tone}`} title={`${label}: ${state} ${action}`} aria-label={`${label}: ${state} ${action}`} onClick={() => setUpCopy({ id: entry.id, fileId: f.id })}>
         {tone === "needed" ? <TriangleAlert size={15} aria-hidden="true" /> : <Disc3 size={15} aria-hidden="true" />}
-        <span className="own-copy-name">{tone === "needed" && !missing ? t`Needs your ${label}` : label}</span>
+        <span className="own-copy-name">{tone === "needed" && !missing ? (/^your\b/i.test(label) ? t`Needs ${label.charAt(0).toLowerCase() + label.slice(1)}` : t`Needs your ${label}`) : label}</span>
         {tone !== "needed" && <span className="own-copy-state">{chipState(f, copy)}</span>}
         {tone === "ready" && <CircleCheck size={14} aria-hidden="true" />}
       </button>
