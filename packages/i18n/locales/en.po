@@ -138,10 +138,15 @@ msgstr "{0, plural, one {# other file} other {# other files}}"
 msgid "{0, plural, one {# Port:} other {# Ports:}}"
 msgstr "{0, plural, one {# Port:} other {# Ports:}}"
 
-#. placeholder {0}: inDefault.length
+#. placeholder {0}: checkable.length
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "{0, plural, one {Discovered # app in your default apps folder} other {Discovered # apps in your default apps folder}}"
-msgstr "{0, plural, one {Discovered # app in your default apps folder} other {Discovered # apps in your default apps folder}}"
+msgid "{0, plural, one {All # app found.} other {All # apps found.}}"
+msgstr "{0, plural, one {All # app found.} other {All # apps found.}}"
+
+#. placeholder {0}: missing.length
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{0, plural, one {Checked your folders. # app still not found.} other {Checked your folders. # apps still not found.}}"
+msgstr "{0, plural, one {Checked your folders. # app still not found.} other {Checked your folders. # apps still not found.}}"
 
 #. placeholder {0}: locating.found.length
 #. placeholder {1}: locating.to
@@ -237,27 +242,15 @@ msgstr "{0, plural, one {Unhide # app} other {Unhide all # apps}}"
 msgid "{0, plural, one {Uninstall # app…} other {Uninstall # apps…}}"
 msgstr "{0, plural, one {Uninstall # app…} other {Uninstall # apps…}}"
 
-#. placeholder {0}: inDefault.length
 #. placeholder {0}: updatable.length
 #: ../../apps/launcher/src/library-ticking.tsx
-#: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, one {Update # app} other {Update # apps}}"
-
-#. placeholder {0}: inDefault.length
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "{0, plural, one {Update its location to {dir}? No files will be moved.} other {Update their locations to {dir}? No files will be moved.}}"
-msgstr "{0, plural, one {Update its location to {dir}? No files will be moved.} other {Update their locations to {dir}? No files will be moved.}}"
 
 #. placeholder {0}: locating.target.apps.length - locating.found.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
 msgstr "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
-
-#. placeholder {0}: found.length
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "{0, plural, one {Updated # app to {dir}.} other {Updated # apps to {dir}.}}"
-msgstr "{0, plural, one {Updated # app to {dir}.} other {Updated # apps to {dir}.}}"
 
 #. placeholder {0}: found.length
 #: ../../apps/launcher/src/settings-page.tsx
@@ -695,8 +688,20 @@ msgid "{missing, plural, one {Install both} other {Install all}}"
 msgstr "{missing, plural, one {Install both} other {Install all}}"
 
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "{missingCount, plural, one {# not found in this folder} other {# not found in this folder}}"
-msgstr "{missingCount, plural, one {# not found in this folder} other {# not found in this folder}}"
+msgid "{missingCount, plural, one {# app not found in this folder} other {# apps not found in this folder}}"
+msgstr "{missingCount, plural, one {# app not found in this folder} other {# apps not found in this folder}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{missingCount, plural, one {# app recorded in this folder} other {# apps recorded in this folder}}"
+msgstr "{missingCount, plural, one {# app recorded in this folder} other {# apps recorded in this folder}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{missingCount, plural, one {Dismiss # missing app? It will be marked as not installed — your library entry and saves stay.} other {Dismiss # missing apps? They'll be marked as not installed — your library entries and saves stay.}}"
+msgstr "{missingCount, plural, one {Dismiss # missing app? It will be marked as not installed — your library entry and saves stay.} other {Dismiss # missing apps? They'll be marked as not installed — your library entries and saves stay.}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{missingCount, plural, one {Dismiss missing (#)} other {Dismiss missing (#)}}"
+msgstr "{missingCount, plural, one {Dismiss missing (#)} other {Dismiss missing (#)}}"
 
 #: ../../apps/launcher/src/mods.tsx
 msgid "{modWithFiles} has more than one file. Which one do you want?"
@@ -950,9 +955,21 @@ msgstr "{received} of {size}"
 msgid "{received} so far"
 msgstr "{received} so far"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{reconnectedCount, plural, one {Found # moved app in {singleTo}.} other {Found # moved apps in {singleTo}.}}"
+msgstr "{reconnectedCount, plural, one {Found # moved app in {singleTo}.} other {Found # moved apps in {singleTo}.}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{reconnectedCount, plural, one {Found # moved app in your folders.} other {Found # moved apps in your folders.}}"
+msgstr "{reconnectedCount, plural, one {Found # moved app in your folders.} other {Found # moved apps in your folders.}}"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{release} is less than 48 hours old. You've chosen to wait 48 hours for updates, so that if a release turns out to be malicious, Quiver has time to withdraw it before it reaches you. Installing it now skips that wait."
 msgstr "{release} is less than 48 hours old. You've chosen to wait 48 hours for updates, so that if a release turns out to be malicious, Quiver has time to withdraw it before it reaches you. Installing it now skips that wait."
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{removed, plural, one {Dismissed # missing app. Your library entry and saves were kept.} other {Dismissed # missing apps. Your library entries and saves were kept.}}"
+msgstr "{removed, plural, one {Dismissed # missing app. Your library entry and saves were kept.} other {Dismissed # missing apps. Your library entries and saves were kept.}}"
 
 #: ../ui/src/index.tsx
 msgid "{runs, plural, one {# runs great} other {# run great}}"
@@ -2399,6 +2416,10 @@ msgstr "Caution"
 msgid "Change"
 msgstr "Change"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Change default…"
+msgstr "Change default…"
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Change game"
 msgstr "Change game"
@@ -3503,6 +3524,10 @@ msgstr "Dismiss"
 msgid "Dismiss all"
 msgstr "Dismiss all"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Dismiss missing"
+msgstr "Dismiss missing"
+
 #. Settings → Top Bar: a thin line between the top bar's buttons
 #. Settings → Top Bar: a thin line between the top bar's buttons
 #. Settings → Top Bar: a thin line between the top bar's buttons
@@ -3875,6 +3900,10 @@ msgstr "Filters"
 msgid "Filters on"
 msgstr "Filters on"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Find in another folder…"
+msgstr "Find in another folder…"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Finish in your browser, then sign in here."
 msgstr "Finish in your browser, then sign in here."
@@ -3924,6 +3953,10 @@ msgstr "Folder"
 #: ../../apps/launcher/src/App.tsx
 msgid "Folder name"
 msgstr "Folder name"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Folder not found — is its drive connected?"
+msgstr "Folder not found — is its drive connected?"
 
 #. Settings → App install folders: the group of the folders apps install in
 #: ../../apps/launcher/src/settings-page.tsx
@@ -4375,6 +4408,10 @@ msgstr "Hide from library"
 #: ../../apps/launcher/src/library.tsx
 msgid "Hide hidden apps"
 msgstr "Hide hidden apps"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Hide list"
+msgstr "Hide list"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Hide mostly AI-generated"
@@ -5448,12 +5485,12 @@ msgid "Locate existing install…"
 msgstr "Locate existing install…"
 
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "Locate folder…"
-msgstr "Locate folder…"
-
-#: ../../apps/launcher/src/settings-page.tsx
 msgid "Locate moved apps folder"
 msgstr "Locate moved apps folder"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Locate moved folder…"
+msgstr "Locate moved folder…"
 
 #. Moderation action
 #: ../../apps/launcher/src/discussions.tsx
@@ -6182,6 +6219,10 @@ msgstr "No folders in here."
 msgid "No groups"
 msgstr "No groups"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "No installed apps to check."
+msgstr "No installed apps to check."
+
 #: ../../apps/launcher/src/mods.tsx
 msgid "No mods are installed yet. Find some under Browse."
 msgstr "No mods are installed yet. Find some under Browse."
@@ -6346,14 +6387,6 @@ msgstr "Not for this device"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Not found in the catalog"
 msgstr "Not found in the catalog"
-
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Not found in this folder"
-msgstr "Not found in this folder"
-
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Not found. Is its drive connected?"
-msgstr "Not found. Is its drive connected?"
 
 #. Playlists filter: apps on none of the player's playlists, still to sort
 #: ../../apps/launcher/src/library.tsx
@@ -8048,6 +8081,10 @@ msgstr "Say where {0} goes in the app's folder, like roms/game.z64."
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Say where the folder {0} goes in the app's folder."
 msgstr "Say where the folder {0} goes in the app's folder."
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Scan folders"
+msgstr "Scan folders"
 
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Mouse wheel speed
 #: ../../apps/launcher/src/settings-page.tsx
@@ -10181,10 +10218,6 @@ msgstr "Update and restart"
 msgid "Update available"
 msgstr "Update available"
 
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Update discovered apps"
-msgstr "Update discovered apps"
-
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Update early to {earlier}…"
 msgstr "Update early to {earlier}…"
@@ -10504,6 +10537,10 @@ msgstr "View {version} on {host}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "View full README on {host}"
 msgstr "View full README on {host}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "View list"
+msgstr "View list"
 
 #. placeholder {0}: providerName(source.provider, source.host)
 #: ../../apps/launcher/src/card-menu.tsx

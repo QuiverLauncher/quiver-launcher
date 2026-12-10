@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -846,6 +846,35 @@ describe("several apps folders", () => {
     const outside = locatedInApps({ ...base, folder: "mario", dir: "F:\\Standalone\\mario" }, appsDir, [appsDir, otherDir]);
     expect(outside.inApps).toBeUndefined();
     expect(outside.dir).toBe("F:\\Standalone\\mario");
+  });
+
+  it("relocatedAppsFolder infers system subfolder group when an ungrouped app is found inside Ports/<System>", () => {
+    const appsDir = "C:\\Users\\Player\\Quiver\\Apps";
+    const before = {
+      banjo: { ...base, folder: "banjo", dir: "D:\\Old\\Apps\\BanjoRecomp" },
+    };
+    const found = [{ id: "banjo", dir: `${appsDir}\\Ports\\N64\\BanjoRecomp` }];
+    const after = relocatedAppsFolder(before, appsDir, appsDir, appsDir, found);
+    expect(after.banjo).toMatchObject({
+      dir: `${appsDir}\\Ports\\N64\\BanjoRecomp`,
+      inApps: true,
+      group: "Ports/N64",
+    });
+    expect(appsFolders(after, appsDir).map((f) => [f.path, f.apps.map((a) => a.id)])).toEqual([
+      [appsDir, ["banjo"]],
+    ]);
+  });
+
+  it("dismissedMissingInstalls drops missing non-local installs and preserves others and local apps", () => {
+    const before = {
+      live: { ...base, folder: "sm64" },
+      missingA: { ...base, folder: "kart", dir: "D:\\Old\\kart", inApps: true as const },
+      missingB: { ...base, folder: "zelda", dir: "D:\\Old\\zelda" },
+      own: { ...base, folder: "local", dir: "D:\\Own\\app", local: true as const },
+    };
+    expect(dismissedMissingInstalls(before, new Set(["unknown"]))).toBe(before);
+    const after = dismissedMissingInstalls(before, new Set(["missingA", "missingB", "own"]));
+    expect(Object.keys(after)).toEqual(["live", "own"]);
   });
 });
 
