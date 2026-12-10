@@ -5990,6 +5990,11 @@ msgstr "Navegar para cima"
 msgid "Needed to play"
 msgstr "Necessária para jogar"
 
+#. placeholder {0}: label.charAt(0).toLowerCase() + label.slice(1)
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Needs {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Needs your {label}"
 msgstr "Falta: {label}"

@@ -3721,6 +3721,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const saved = installs[id];
       const slug = catalog[id]?.slug;
       if (!saved || config.os === "android" || config.os === "ios" || preparingNow.current?.id === id) return;
+      if (catalog[id]?.launcher?.setupSource === "catalog") {
+        if (saved.portFiles?.length) {
+          setInstalls((i) => {
+            if (!i[id]?.portFiles?.length) return i;
+            const { portFiles: _, ...rest } = i[id];
+            return { ...i, [id]: rest };
+          });
+        }
+        return;
+      }
       const asked = await portFilesAsked(catalog[id], saved, slug ? await setupFileText(client, slug) : undefined);
       // Only when what's asked changed: the page asks each time it opens.
       const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id);
@@ -3754,17 +3764,18 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         desktop &&
         (ownLauncher ?? saved.launch?.ownLauncher ?? settings.openOwnLauncher !== false) &&
         (await native.portSetupPresent(saved.folder, saved.dir, setupFile).catch(() => false));
+      const useCatalogSetup = catalog[id]?.launcher?.setupSource === "catalog";
       // The files its own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
-      // the catalog's, rather than the step run to fail without them.
-      let portFiles = saved.portFiles;
-      if (desktop && !withoutCopy) {
+      // the catalog's, rather than the step run to fail without them. Skipped when staff pinned setupSource to "catalog".
+      let portFiles = useCatalogSetup ? undefined : saved.portFiles;
+      if (desktop && !withoutCopy && !useCatalogSetup) {
         const asked = await portFilesAsked(catalog[id], saved, setupFile);
         if (asked) {
           portFiles = asked;
           setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
         }
       }
-      const install: Install = portFiles ? { ...saved, portFiles } : saved;
+      const install: Install = portFiles ? { ...saved, portFiles } : useCatalogSetup && saved.portFiles ? (({ portFiles: _, ...rest }) => rest)(saved) : saved;
       // The game needs the player's own copy, which Quiver gets to it: asked for first.
       // From a shortcut too, which waits meanwhile: a Quiver it started shows its window for the question, and
       // whatever the player chooses that plays (the copy, Play without it, already set up) starts it through the shortcut.
@@ -3836,8 +3847,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const patterns = program || launch?.executable ? install.executables : startPatterns(install, entry, config.os);
       const starting = setupFile ? { ...launch, setupFile } : launch;
       // The port's own setup step first, when it hasn't run for this release or these copies (port_prepare.rs), in a
-      // window a shortcut's Quiver shows for it. It failing, or the player stopping it, starts nothing.
-      const prepare = desktop ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
+      // window a shortcut's Quiver shows for it. Skipped when staff pinned setupSource to "catalog".
+      const prepare = desktop && !useCatalogSetup ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
       if (prepare) {
         // One setup step at a time: another's runs on in the corner, and this one waits to be asked for again.
         const other = preparingNow.current;
