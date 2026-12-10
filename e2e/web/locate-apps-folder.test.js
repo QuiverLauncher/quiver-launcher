@@ -314,3 +314,57 @@ test("Locate existing install… into the default apps folder counts the app in 
     await s.close();
   }
 });
+
+test("Auto-detected missing apps already sitting in the default folder can be reconnected in one click across multiple old folders", async () => {
+  const OLD_A = "/mnt/old-a/Apps";
+  const OLD_B = "/mnt/old-b/Apps";
+  const s = await openApp({
+    config: { appsDir: NEW },
+    state: {
+      appsFolderStates: {
+        [NEW]: { exists: true, free: 500e9 },
+        [OLD_A]: { exists: true, free: 500e9 },
+        [OLD_B]: { exists: false, free: null },
+      },
+      missingDirs: [OLD_A, OLD_B],
+      foundAppsInFolder: {
+        [NEW]: {
+          folder: NEW,
+          apps: [
+            { id: "entry_tampered-port", dir: `${NEW}/TamperedV3` },
+            { id: "entry_third-port", dir: `${NEW}/third-port` },
+          ],
+        },
+      },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_third-port", slug: "third-port", addedAt: Date.now() - 86400_000 },
+      ],
+      installs: {
+        "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [] },
+        "entry_tampered-port": { version: "1.0.0", folder: "tampered-port", dir: `${OLD_A}/TamperedV3`, executables: [] },
+        "entry_third-port": { version: "1.0.0", folder: "third-port", dir: `${OLD_B}/third-port`, executables: [] },
+      },
+    },
+  });
+  const { page } = s;
+  try {
+    await openAppsSettings(page);
+    assert.equal(await page.locator(".apps-folder-row").count(), 3);
+    const panel = page.locator(".move-confirm");
+    await panel.getByText("Discovered 2 apps in your default apps folder").waitFor();
+    await panel.getByRole("button", { name: "Update 2 apps" }).click();
+
+    await page.getByText(`Updated 2 apps to ${NEW}.`).waitFor();
+    assert.equal(await page.locator(".apps-folder-row").count(), 1);
+    assert.match(await page.locator(".apps-folder-row").first().innerText(), /3 apps/);
+    const installs = await page.evaluate(() => window.__files.installs);
+    assert.equal(installs["entry_third-port"].dir, undefined);
+    assert.equal(installs["entry_tampered-port"].dir, `${NEW}/TamperedV3`);
+    assert.equal(installs["entry_tampered-port"].inApps, true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

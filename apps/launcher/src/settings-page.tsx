@@ -1648,6 +1648,8 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const [message, setMessage] = useState<MoveOutcome | null>(null);
   const [states, setStates] = useState<Record<string, { exists: boolean; free?: number | null }>>({});
   const [missingIds, setMissingIds] = useState<string[]>([]);
+  // Missing apps already found sitting inside the default apps folder, ready to reconnect in one click.
+  const [inDefault, setInDefault] = useState<{ id: string; dir: string }[]>([]);
   const [recheck, setRecheck] = useState(0);
   const busy = Object.values(jobs).some((j) => !("error" in j));
   const { placed } = movableApps();
@@ -1658,6 +1660,8 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const kept = others.reduce((n, f) => n + f.apps.length, 0);
   const rows = useMemo(() => appsFolderRows(folders, installs, new Set(missingIds), states), [folders, installs, missingIds, states]);
   const [homeRow] = rows;
+  const allMissing = useMemo(() => rows.flatMap((r) => r.missing), [rows]);
+  const homeExists = states[dir]?.exists !== false;
   const visibleRows = inSetup ? [homeRow] : rows;
   const paths = visibleRows.map((f) => f.path).join("\n");
   useEffect(() => {
@@ -1692,6 +1696,21 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     );
     return () => void (live = false);
   }, [folders, installs, moving, recheck]);
+  useEffect(() => {
+    if (inSetup || !homeExists || !allMissing.length) {
+      setInDefault([]);
+      return;
+    }
+    let live = true;
+    native.findAppsInFolder(dir, undefined, allMissing).then(
+      (matched) => {
+        if (!live) return;
+        setInDefault(matched?.apps.length && samePath(matched.folder, dir) ? matched.apps : []);
+      },
+      () => live && setInDefault([]),
+    );
+    return () => void (live = false);
+  }, [inSetup, homeExists, dir, allMissing, recheck]);
   const desktop = config.os !== "android" && config.os !== "ios";
   // Quiver Launcher 3's apps folders, which a row says it's from: the folder the player shouldn't delete yet.
   const [v3Folders, setV3Folders] = useState<string[]>([]);
@@ -1719,7 +1738,6 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const working = Boolean(moving || checking || scanning || sorting);
   useEffect(() => onBusy?.(working), [working]); // eslint-disable-line react-hooks/exhaustive-deps
   const waitTitle = busy ? t`Wait for downloads to finish first` : undefined;
-  const homeExists = states[dir]?.exists !== false;
   const homeAllMissing = count > 0 && homeRow.missing.length === homeRow.apps.length;
   const homeHasLiveApps = count > 0 && homeExists && !homeAllMissing;
   const folderLeaf = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || undefined;
@@ -1788,6 +1806,22 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                   other: `Updated # apps to ${to}.`,
                 })
               : t`Updated ${found.length} of ${plural(target.apps.length, { one: "# app", other: "# apps" })} to ${to}.`,
+        }),
+      (e) => setMessage({ text: String(e), error: true }),
+    );
+  };
+  const confirmInDefault = () => {
+    if (!inDefault.length) return;
+    const found = inDefault;
+    setInDefault([]);
+    setMessage(null);
+    relocateAppsFolder(dir, dir, found, { changeDefault: false }).then(
+      () =>
+        setMessage({
+          text: plural(found.length, {
+            one: `Updated # app to ${dir}.`,
+            other: `Updated # apps to ${dir}.`,
+          }),
         }),
       (e) => setMessage({ text: String(e), error: true }),
     );
@@ -2033,6 +2067,29 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
           </div>
           {checking && <p className="muted">{t`Quiver is measuring the apps and the free space on the drive. This can take a moment.`}</p>}
         </div>
+      ) : inDefault.length > 0 ? (
+        <Panel
+          className="move-confirm"
+          role="group"
+          aria-label={t`Update discovered apps`}
+          heading="h4"
+          title={plural(inDefault.length, {
+            one: "Discovered # app in your default apps folder",
+            other: "Discovered # apps in your default apps folder",
+          })}
+        >
+          <p className="muted">
+            {plural(inDefault.length, {
+              one: `Update its location to ${dir}? No files will be moved.`,
+              other: `Update their locations to ${dir}? No files will be moved.`,
+            })}
+          </p>
+          <div className="ql-actions">
+            <Button variant="main" disabled={busy} title={waitTitle} onClick={confirmInDefault}>
+              {plural(inDefault.length, { one: "Update # app", other: "Update # apps" })}
+            </Button>
+          </div>
+        </Panel>
       ) : null}
       {message && <MoveMessage message={message} />}
       {/* Where each app goes is the desktop's: on a phone the system keeps apps where it does. */}
