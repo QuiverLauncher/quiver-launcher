@@ -3314,7 +3314,15 @@ async fn apps_folder_states(paths: Vec<PathBuf>) -> Vec<apps_folder::FolderState
     tauri::async_runtime::spawn_blocking(move || apps_folder::states(&paths)).await.unwrap_or_default()
 }
 
-/// Looks in `to` (or its `from_name` / `Apps` subfolder) for apps from a moved apps folder (`apps_folder::find_in`).
+/// The ids of installed apps whose recorded folder isn't on disk (`apps_folder::missing`). Off the window's thread, as
+/// an unplugged or network drive can take a while to answer.
+#[tauri::command]
+async fn missing_apps(data: State<'_, Data>, apps: Vec<apps_folder::App>) -> Result<Vec<String>, String> {
+    let apps_dir = data.apps();
+    Ok(tauri::async_runtime::spawn_blocking(move || apps_folder::missing(&apps_dir, &apps)).await.unwrap_or_default())
+}
+
+/// Looks in `to` (or its `from_name` / `Apps` / `data/apps` subfolder) for apps from a moved apps folder (`apps_folder::find_in`).
 #[tauri::command]
 async fn find_apps_in_folder(to: String, from_name: Option<String>, apps: Vec<apps_folder::App>) -> apps_folder::Found {
     let target = PathBuf::from(&to);
@@ -4402,6 +4410,7 @@ pub fn run() {
             picker::browse,
             apps_folder_refusal,
             apps_folder_states,
+            missing_apps,
             find_apps_in_folder,
             remove_empty_console_folder,
             remove_empty_system_folders,

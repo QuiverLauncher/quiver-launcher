@@ -237,7 +237,7 @@ msgstr "{0, plural, one {Uninstall # app…} other {Uninstall # apps…}}"
 msgid "{0, plural, one {Update # app} other {Update # apps}}"
 msgstr "{0, plural, one {Update # app} other {Update # apps}}"
 
-#. placeholder {0}: locating.from.apps.length - locating.found.length
+#. placeholder {0}: locating.target.apps.length - locating.found.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
 msgstr "{0, plural, one {Update the ones found here? The other # wasn't found in this folder and will stay listed as not found. No files will be moved.} other {Update the ones found here? The other # weren't found in this folder and will stay listed as not found. No files will be moved.}}"
@@ -247,7 +247,7 @@ msgstr "{0, plural, one {Update the ones found here? The other # wasn't found in
 msgid "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
 msgstr "{0, plural, one {Updated # app to {to}.} other {Updated # apps to {to}.}}"
 
-#. placeholder {0}: folder.apps.length
+#. placeholder {0}: appsToFind.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
 msgstr "{0, plural, one {Your app wasn't found in {picked}. Choose the folder that has your apps in it.} other {None of those # apps were found in {picked}. Choose the folder that has your apps in it.}}"
@@ -676,6 +676,10 @@ msgstr "{missing, plural, one {If you moved the other one, show Quiver the folde
 #: ../../apps/launcher/src/mods.tsx
 msgid "{missing, plural, one {Install both} other {Install all}}"
 msgstr "{missing, plural, one {Install both} other {Install all}}"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{missingCount, plural, one {# not found in this folder} other {# not found in this folder}}"
+msgstr "{missingCount, plural, one {# not found in this folder} other {# not found in this folder}}"
 
 #: ../../apps/launcher/src/mods.tsx
 msgid "{modWithFiles} has more than one file. Which one do you want?"
@@ -3976,7 +3980,7 @@ msgid "Forward"
 msgstr "Forward"
 
 #. placeholder {0}: locating.found.length
-#. placeholder {1}: locating.from.apps.length
+#. placeholder {1}: locating.target.apps.length
 #. placeholder {2}: locating.to
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Found {0} of {1, plural, one {# app} other {# apps}} in {2}."
@@ -6320,6 +6324,10 @@ msgstr "Not for this device"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Not found in the catalog"
 msgstr "Not found in the catalog"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Not found in this folder"
+msgstr "Not found in this folder"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Not found. Is its drive connected?"
@@ -10214,7 +10222,7 @@ msgid "Update your notes"
 msgstr "Update your notes"
 
 #. placeholder {0}: found.length
-#. placeholder {1}: from.apps.length
+#. placeholder {1}: target.apps.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
 msgstr "Updated {0} of {1, plural, one {# app} other {# apps}} to {to}."
