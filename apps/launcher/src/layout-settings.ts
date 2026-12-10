@@ -8,8 +8,8 @@ import type { Layout } from "./view";
 
 export type OwnPart = "music" | "sounds" | "rows";
 export const PART_KEYS: Record<OwnPart, (keyof Settings)[]> = {
-  music: ["music", "musicVolume"],
-  sounds: ["uiSounds", "uiSoundGroups", "uiSoundSlots", "selectionSoundOff"],
+  music: ["music", "musicVolume", "musicOff"],
+  sounds: ["uiSoundsOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "selectionSoundOff"],
   rows: ["rowWheelCards", "rowWheelVertical", "rowHoverOff"],
 };
 const PARTS = Object.keys(PART_KEYS) as OwnPart[];

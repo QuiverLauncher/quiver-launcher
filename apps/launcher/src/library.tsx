@@ -9,7 +9,8 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, LayoutGrid, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, LayoutGrid, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { SCROLL_SETTINGS } from "./card-menu";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -1489,6 +1490,10 @@ export function LibraryPage({
           <button role="menuitem" onClick={() => (close(), customiseBanners())}>
             <SlidersHorizontal size={15} aria-hidden="true" />
             {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
+          </button>
+          <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
+            <MoveHorizontal size={15} aria-hidden="true" />
+            {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
           </button>
           </>
         )}

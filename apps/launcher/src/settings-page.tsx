@@ -1318,7 +1318,7 @@ function GeneralSettings({ onRunSetup }: { onRunSetup: () => void }) {
 const PREFERENCES: (keyof Settings)[] = [
   "windowsRunner", "projectDetailsClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
   "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowWheelVertical", "rowHoverOff",
-  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "selectionSoundOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "layoutOwnOff", "layoutOwnSet", "lookChanged", "lookOwn", "libraryBackground",
+  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "musicOff", "soundMuted", "selectionSoundOff", "quietForOtherAudio", "uiSoundsOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "layoutOwnOff", "layoutOwnSet", "lookChanged", "lookOwn", "libraryBackground",
   "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "openOwnLauncher", "downloadsAtOnce",
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
@@ -1550,7 +1550,7 @@ function LibrarySettings() {
  * The small sounds Quiver makes as you use it (ui-sound.ts): Off, On, or Advanced, where each is Off, Low or On, and
  * which sound it makes is picked.
  */
-function InterfaceSounds({ edit }: { edit: PartEdit }) {
+function InterfaceSounds({ edit, off }: { edit: PartEdit; off?: boolean }) {
   const settings = edit.s;
   const setSettings = edit.set;
   const slots = settings.uiSoundSlots ?? {};
@@ -1630,7 +1630,7 @@ function InterfaceSounds({ edit }: { edit: PartEdit }) {
     return () => window.removeEventListener("pointerdown", pressed, { capture: true });
   }, []);
   return (
-    <div className="view-options home-choice sound-list" ref={list}>
+    <div className="view-options home-choice sound-list sound-dependent" ref={list} data-off={off || undefined} inert={off}>
       {SOUND_GROUPS.map(([group, members]) => {
         const mode = groupMode(settings, group);
         const shown = Boolean(open[group]) && mode !== "off";
@@ -1725,8 +1725,13 @@ function InterfaceSounds({ edit }: { edit: PartEdit }) {
 function MusicSetting() {
   const musicEdit = usePartEdit("music");
   const soundsEdit = usePartEdit("sounds");
+  const launcher = useLauncher();
+  const { config } = launcher;
   const settings = musicEdit.s;
   const setSettings = musicEdit.set;
+  const sounds = soundsEdit.s;
+  // Background music turned off: its rows greyed out and not usable, kept as set.
+  const musicOff = settings.musicOff ? { "data-off": true, inert: true } : {};
   const problem = useSyncExternalStore(watchMusicProblem, musicProblem);
   const music = settings.music;
   // Quiver's own music (the setup offers it) by its name; a file by its own.
@@ -1747,9 +1752,30 @@ function MusicSetting() {
         summary={t({ message: "Customise Quiver's sounds", comment: "Settings: short description under the Sounds heading" })}
         details={t({ message: "The sounds Quiver plays, such as music of your own in the background while it's open.", comment: "Settings: description under the Sounds heading, while it's open" })}
       />
+      {config.os === "windows" && (
+        <label className="toggle">
+          <input type="checkbox" checked={Boolean(launcher.settings.quietForOtherAudio)} onChange={(e) => launcher.setSettings({ ...launcher.settings, quietForOtherAudio: e.target.checked || undefined })} />
+          <OptionText
+            name={<Trans comment="Setting: Quiver's own sounds and music are muted while another app on the computer is playing sound">Mute when other apps play sound</Trans>}
+            description={<Trans comment="Under the Mute when other apps play sound setting">Quiver's sounds and music go quiet while another app is playing sound, even while you're in Quiver.</Trans>}
+          />
+        </label>
+      )}
       <SettingsGroup icon={<Music size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of background music's settings">Background music</Trans>} extra={<LayoutPick edit={musicEdit} />} />
+      {/* The main switch: off, no music plays and its options below are greyed out, the file kept for turning on again. */}
+      <label className="toggle">
+        <input type="checkbox" checked={!settings.musicOff} onChange={(e) => setSettings({ ...settings, musicOff: e.target.checked ? undefined : true })} />
+        <OptionText
+          name={
+            <>
+              <Trans comment="Setting: the main switch for music played behind Quiver">Background music</Trans>
+              <CustomDot on={musicEdit.differs((x) => !x.musicOff)} />
+            </>
+          }
+        />
+      </label>
       {/* One row as a setting's: its short name and the file (or none) under it, the buttons on the right. */}
-      <div className="steam-row-line">
+      <div className="steam-row-line sound-dependent" {...musicOff}>
         <OptionText
           name={
             <>
@@ -1770,7 +1796,8 @@ function MusicSetting() {
       </div>
       {music && (
         <Field
-          className="settings-dependent"
+          className="settings-dependent sound-dependent"
+          {...musicOff}
           label={
             <>
               <Trans comment="Background music's volume">Volume</Trans>
@@ -1782,12 +1809,24 @@ function MusicSetting() {
         </Field>
       )}
       {problem && (
-        <p className="job-error" role="status">
+        <p className="job-error sound-dependent" role="status" {...musicOff}>
           {problem}
         </p>
       )}
       <SettingsGroup icon={<Volume2 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of the small sounds Quiver makes as you use it">Interface sounds</Trans>} extra={<LayoutPick edit={soundsEdit} />} />
-      <InterfaceSounds edit={soundsEdit} />
+      {/* The main switch: off, every Interface sound is quiet and their options below are greyed out, each kept as set. */}
+      <label className="toggle">
+        <input type="checkbox" checked={!sounds.uiSoundsOff} onChange={(e) => soundsEdit.set({ ...sounds, uiSoundsOff: e.target.checked ? undefined : true })} />
+        <OptionText
+          name={
+            <>
+              <Trans comment="Setting: the main switch for all the small sounds Quiver makes as you use it">Interface sounds</Trans>
+              <CustomDot on={soundsEdit.differs((x) => !x.uiSoundsOff)} />
+            </>
+          }
+        />
+      </label>
+      <InterfaceSounds edit={soundsEdit} off={Boolean(sounds.uiSoundsOff)} />
     </section>
   );
 }

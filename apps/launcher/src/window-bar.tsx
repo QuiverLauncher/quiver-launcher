@@ -49,21 +49,30 @@ const CONTROLS = "button, a, input, select, textarea, label, summary, [role], [t
  * With `byPage` the page moves the window itself, following the pointer: on an X11 desktop the window manager can't
  * take the pointer from Chromium to move it (`x11_session` in lib.rs).
  */
-export function moveWindow(e: MouseEvent, byPage = false) {
-  if (e.button !== 0 || (e.target as Element).closest(CONTROLS)) return;
+export function moveWindow(e: MouseEvent, byPage = false, maximized = false) {
+  // Only a press on the bar itself: not one in a menu or panel opened from it, which reaches it through React though
+  // it's elsewhere on the page.
+  if (e.button !== 0 || !(e.currentTarget as Element).contains(e.target as Node) || (e.target as Element).closest(CONTROLS)) return;
   e.preventDefault();
   if (e.detail === 2) {
     void native.toggleMaximize();
     return;
   }
   const [x, y] = [e.screenX, e.screenY];
+  // Over at the release, wherever it lands (first, before anything can keep it from the window), or the window losing
+  // the pointer: left waiting, a later press anywhere that moved a little dragged the window, out of maximized and full screen.
   const stop = () => {
     window.removeEventListener("mousemove", move);
-    window.removeEventListener("mouseup", stop);
+    window.removeEventListener("mouseup", stop, true);
+    window.removeEventListener("pointerup", stop, true);
+    window.removeEventListener("pointercancel", stop, true);
+    window.removeEventListener("blur", stop);
   };
   const move = (m: globalThis.MouseEvent) => {
     if (!(m.buttons & 1)) return stop();
-    if (Math.hypot(m.screenX - x, m.screenY - y) < 4) return;
+    // Maximized, a drag takes it out of maximized, under the pointer: only a real one, not a click that wobbled a
+    // little on the bar's gaps beside its buttons.
+    if (Math.hypot(m.screenX - x, m.screenY - y) < (maximized ? 24 : 4)) return;
     if (byPage) return follow(m);
     stop();
     void native.startDragging();
@@ -93,7 +102,10 @@ export function moveWindow(e: MouseEvent, byPage = false) {
   };
   if (byPage) void native.windowRect().then((r) => (start = r), () => {});
   window.addEventListener("mousemove", move);
-  window.addEventListener("mouseup", stop);
+  window.addEventListener("mouseup", stop, true);
+  window.addEventListener("pointerup", stop, true);
+  window.addEventListener("pointercancel", stop, true);
+  window.addEventListener("blur", stop);
 }
 
 /** Where the window goes as it's dragged `dx` and `dy` screen pixels from where it was at `start`. */

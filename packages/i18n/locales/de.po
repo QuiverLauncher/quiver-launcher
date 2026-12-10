@@ -770,6 +770,7 @@ msgstr "{name} wird geteilt"
 
 #. An app's menu, named for the app
 #. An app's menu, named for the app
+#. An app's menu, named for the app
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "{name} menu"
 msgstr "Menü von {name}"
@@ -1269,6 +1270,11 @@ msgstr ""
 #: ../../apps/launcher/src/controls.tsx
 msgid "Action"
 msgstr "Aktion"
+
+#. Setting in Settings → Controllers: an icon in each button hint for what it does
+#: ../../apps/launcher/src/controls.tsx
+msgid "Action icons"
+msgstr ""
 
 #. On Card setting: hovering a card selects it and makes it bigger
 #. On Card setting: hovering a card selects it and makes it bigger
@@ -2024,6 +2030,7 @@ msgstr "Gesichert."
 msgid "Background"
 msgstr ""
 
+#. Setting: the main switch for music played behind Quiver
 #. Settings → Sounds: the group of background music's settings
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/setup.tsx
@@ -2170,6 +2177,11 @@ msgstr "Gesperrt"
 msgid "Blue"
 msgstr ""
 
+#. Setting under the library's background Picture: how blurred it is
+#: ../../apps/launcher/src/library-background-setting.tsx
+msgid "Blur"
+msgstr ""
+
 #. Library view option, Blurred background: whose colours show, the pointed-at game's, the banner's or every game's in turn
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Blur colours"
@@ -2233,11 +2245,6 @@ msgstr "Build"
 #: ../ui/src/index.tsx
 msgid "Built with some AI assistance"
 msgstr "Mit etwas KI-Hilfe erstellt"
-
-#. Library view option: the colour of a card's Play or Install button (dark or blue)
-#: ../../apps/launcher/src/library-view.tsx
-msgid "Button colour"
-msgstr ""
 
 #. Setting in Settings → Controllers → Controller: what the buttons do, along the bottom
 #: ../../apps/launcher/src/controls.tsx
@@ -3414,6 +3421,11 @@ msgstr ""
 msgid "Dark"
 msgstr "Dunkel"
 
+#. Setting under the library's background Picture: how dark it's made
+#: ../../apps/launcher/src/library-background-setting.tsx
+msgid "Darken"
+msgstr ""
+
 #. Library view option: how much a card's picture darkens when the pointer is over it (4 steps)
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Darken on hover"
@@ -4022,11 +4034,6 @@ msgstr "Folgen"
 
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Follow it to see its new comments in Community's Following."
-msgstr ""
-
-#. Settings → Library look: button beside the preview's layouts; on, pointing at an option only some layouts use turns the preview to one of them
-#: ../../apps/launcher/src/library-view.tsx
-msgid "Follow options: pointing at an option shows it on a layout it's for"
 msgstr ""
 
 #. Community tab: the discussions the player follows
@@ -4692,6 +4699,11 @@ msgstr "Icon-Adresse"
 msgid "Icon on its tab"
 msgstr "Icon auf dem Tab"
 
+#. Button prompts: drawn by the buttons' places, the one meant drawn as an icon for what it does
+#: ../../apps/launcher/src/controls.tsx
+msgid "Icons (experimental)"
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "If {name} plays fine with it, choose I've already set it up below, and Quiver won't ask again."
 msgstr ""
@@ -4788,6 +4800,8 @@ msgid "Increased internal resolution"
 msgstr ""
 
 #. Controller hint: what Quick action does on a library card, opening the app's page
+#. Controller hint: what Quick action does on a library card, opening the app's page
+#: ../../apps/launcher/src/pad-hints.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Info page"
 msgstr ""
@@ -5069,6 +5083,7 @@ msgstr ""
 msgid "Interface size"
 msgstr "Oberflächengröße"
 
+#. Setting: the main switch for all the small sounds Quiver makes as you use it
 #. Settings → Sounds: the group of the small sounds Quiver makes as you use it
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Interface sounds"
@@ -5558,6 +5573,7 @@ msgid "Library synced: {fromDevice, plural, one {# app} other {# apps}} from thi
 msgstr "Bibliothek synchronisiert: {fromDevice, plural, one {# App} other {# Apps}} von diesem Computer, {fromAccount} aus deinem Konto."
 
 #. Theme
+#: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Light"
 msgstr "Hell"
@@ -5770,6 +5786,11 @@ msgstr "Erstellt von"
 msgid "Made by you"
 msgstr "Von dir erstellt"
 
+#. Library view option: the colour of a card's Play or Install button (dark or blue)
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Main button colour"
+msgstr ""
+
 #. Which releases an app gets: only the ones its developer didn't mark as pre-releases
 #: ../../apps/launcher/src/App.tsx
 msgid "Main releases only"
@@ -5873,6 +5894,7 @@ msgstr "Medien"
 
 #. Library card size
 #. Library view option, Search bar size
+#: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/library-view.tsx
 #: ../../apps/launcher/src/view.ts
 msgid "Medium"
@@ -5944,6 +5966,8 @@ msgstr "Mods zum Entdecken"
 #. Button over the selected apps: the rest of what can change on them
 #. Button over the selected apps: the rest of what can change on them
 #. Menu item on an app's menu: unfolds the rest of its items under it
+#. Menu item on an app's menu: unfolds the rest of its items under it
+#. Menu item on an app's menu: unfolds the rest of its items under it
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -5956,8 +5980,10 @@ msgid "More like this"
 msgstr "Mehr davon"
 
 #. Controller hint: what Options does on a card, opening its menu
+#. Controller hint: what Options does on a card, opening its menu
 #. Tooltip on a library card's ⋯ button, which opens the app's menu
 #. Tooltip on a library card's ⋯ button, which opens the app's menu
+#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tooltips.ts
 msgid "More options"
@@ -6166,6 +6192,18 @@ msgstr "Wird verschoben…"
 #. Setting: the music file played behind Quiver
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Music file"
+msgstr ""
+
+#. Top bar's Sound button: mutes all of Quiver's sounds and music
+#. Top bar's right-click menu: mutes all of Quiver's sounds and music
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "Mute sound"
+msgstr ""
+
+#. Setting: Quiver's own sounds and music are muted while another app on the computer is playing sound
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Mute when other apps play sound"
 msgstr ""
 
 #. Library view option: which name the sidebar shows, the game's or the app's
@@ -6541,19 +6579,20 @@ msgstr "Noch hat niemand geteilt, wie es läuft"
 
 #. Home button setting: no home button
 #. No game's artwork and consoles
+#: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/own.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "None"
 msgstr "Keine"
 
+#. Under the Picture file setting, while no picture is chosen
+#: ../../apps/launcher/src/library-background-setting.tsx
+msgid "None chosen: the picked game's picture, from its page. The List layout doesn't show it."
+msgstr ""
+
 #. Under the Music file setting, while no music is chosen
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "None chosen. It fades out while you play."
-msgstr ""
-
-#. Under the Picture file setting, while no picture is chosen
-#: ../../apps/launcher/src/library-background-setting.tsx
-msgid "None chosen. The List layout doesn't show it."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -7248,6 +7287,7 @@ msgstr "Plattformen"
 #. Button: start the app
 #. Button: start the app
 #. Controller hint: what Confirm does on a library card
+#. Controller hint: what Confirm does on a library card
 #. Menu item that starts an installed app
 #. Tooltip on a library card when a click on it plays the app
 #: ../../apps/launcher/src/App.tsx
@@ -7256,6 +7296,7 @@ msgstr "Plattformen"
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
+#: ../../apps/launcher/src/pad-hints.tsx
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tooltips.ts
 msgid "Play"
@@ -7395,6 +7436,11 @@ msgstr "Position der Playlists"
 msgid "Pointing anywhere on a group's name row lights the group. Off, only its icon, name, number and arrow do."
 msgstr ""
 
+#. Settings → Library look: tooltip on the Preview the option's layout button
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Pointing at an option switches the preview to a layout that uses it, whichever layout is picked."
+msgstr ""
+
 #. A kind of project: a game brought to other platforms
 #. Project type: a game ported to another platform
 #: ../../apps/launcher/src/App.tsx
@@ -7472,6 +7518,11 @@ msgstr "Drücke, was du nutzen willst, oder Esc zum Abbrechen."
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Preview"
 msgstr "Vorschau"
+
+#. Settings → Library look: button beside the preview's layouts; on, pointing at an option shows the preview in a layout that uses it
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Preview the option's layout"
+msgstr ""
 
 #. A library group on one row: the big arrow at its left end, sliding it back
 #: ../../apps/launcher/src/group-row.tsx
@@ -7881,6 +7932,11 @@ msgstr "Die Maintainer von Quiver vertrauen diesem Entwickler"
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Quiver's own folder for this app"
 msgstr "Quivers eigener Ordner für diese App"
+
+#. Under the Mute when other apps play sound setting
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Quiver's sounds and music go quiet while another app is playing sound, even while you're in Quiver."
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "quiverlauncher.com can't be reached, so this is the copy saved in your download cache on {when}."
@@ -8545,7 +8601,9 @@ msgid "Scroll {title} on"
 msgstr "{title} weiterblättern"
 
 #. Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows
+#. Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Scroll behavior"
 msgstr ""
 
@@ -9018,6 +9076,11 @@ msgstr "Alle Dateien anzeigen"
 msgid "Show all ports"
 msgstr ""
 
+#. Under the Action icons setting
+#: ../../apps/launcher/src/controls.tsx
+msgid "Show an icon for what each button does, between the button and its words"
+msgstr ""
+
 #. Top bar's right-click menu
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Show announcements"
@@ -9415,6 +9478,11 @@ msgstr "Mods sortieren"
 msgid "Sort tags"
 msgstr "Tags sortieren"
 
+#. Top bar button that mutes or unmutes all of Quiver's sounds and music, in Settings → Top Bar
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "Sound"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Sound for {name}"
 msgstr ""
@@ -9637,6 +9705,10 @@ msgstr ""
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Storage limit"
 msgstr "Speicherlimit"
+
+#: ../../apps/launcher/src/library-background-setting.tsx
+msgid "Strong"
+msgstr ""
 
 #. Setting: the top bar's look: flat, matching the page, or fading out
 #. Setting: the top bar's look: flat, matching the page, or fading out
@@ -10641,6 +10713,11 @@ msgstr "Ausschalten"
 msgid "Turn off cloud saves for {largestName}"
 msgstr "Cloud-Spielstände für {largestName} ausschalten"
 
+#. Settings → Library look: tooltip on the greyed Preview the option's layout button
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Turn off Only this layout's options to use this."
+msgstr ""
+
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Top bar button, in Settings → Top Bar
@@ -10749,6 +10826,13 @@ msgstr "Entsperren"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Unlocked framerate"
+msgstr ""
+
+#. Top bar's Sound button, while Quiver's sound is muted
+#. Top bar's right-click menu, while Quiver's sound is muted
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "Unmute sound"
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -11235,7 +11319,10 @@ msgstr "Warnung"
 msgid "Waves"
 msgstr ""
 
+#. Back, at the top of a library card's list of a game's ways to play
 #: ../../apps/launcher/src/game.tsx
+#: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/pad-hints.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Ways to play"
 msgstr "Spielmöglichkeiten"

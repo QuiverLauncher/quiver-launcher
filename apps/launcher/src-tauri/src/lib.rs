@@ -2,6 +2,7 @@
 mod android;
 mod apps_folder;
 mod browser;
+mod other_audio;
 mod cache;
 mod custom_art;
 mod device;
@@ -3985,6 +3986,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             session::close_combo,
+            other_audio::other_audio_playing,
             game_log::game_log,
             config,
             pc_specs,

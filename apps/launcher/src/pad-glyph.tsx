@@ -4,6 +4,7 @@
  * frames with their name inside. Generic (Settings → Controller → Button prompts): the same with no controller's names,
  * so the face buttons by their place alone.
  */
+import type { ReactNode } from "react";
 import type { PadLabels } from "./native";
 import { label } from "./spatial";
 
@@ -27,7 +28,22 @@ const ARROW: Record<string, string> = {
 /** Whether a binding is one of the four face buttons. */
 export const isFace = (binding: string) => binding in FACE_AT;
 
-function Face({ binding }: { binding: keyof typeof FACE_AT }) {
+function Face({ binding, icon }: { binding: keyof typeof FACE_AT; icon?: ReactNode }) {
+  // Icons (experimental): the one meant drawn as what it does, in blue; the other three small grey dots.
+  if (icon)
+    return (
+      <span className="pad-shape pad-face-icon" data-at={binding.toLowerCase()} aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          {(Object.keys(FACE_AT) as (keyof typeof FACE_AT)[])
+            .filter((b) => b !== binding)
+            .map((b) => (
+              // Drawn in towards the middle, so the three sit close together, and moved up to the icon, the nearest going under it.
+              <circle key={b} cx={12 + (FACE_AT[b][0] - 12) * 0.8 + ((FACE_AT[binding][0] - 12) / 7.5) * 1} cy={12 + (FACE_AT[b][1] - 12) * 0.8 + ((FACE_AT[binding][1] - 12) / 7.5) * 1} r={1.9} className="pad-dot" />
+            ))}
+        </svg>
+        <span className="pad-face-lit">{icon}</span>
+      </span>
+    );
   return (
     <svg className="pad-shape" viewBox="0 0 24 24" aria-hidden="true">
       {(Object.keys(FACE_AT) as (keyof typeof FACE_AT)[]).map((b) => {
@@ -63,7 +79,7 @@ function Stick({ side, way }: { side: string; way?: string }) {
  * One binding, drawn; its name kept for screen readers. `binding` may also be "LeftStick" or "RightStick" alone, a
  * stick that scrolls both ways.
  */
-export function PadGlyph({ binding, labels, generic }: { binding: string; labels: PadLabels | null; generic?: boolean }) {
+export function PadGlyph({ binding, labels, generic, icon }: { binding: string; labels: PadLabels | null; generic?: boolean; icon?: ReactNode }) {
   const name = /^(Left|Right)Stick$/.test(binding) ? (binding.startsWith("Left") ? "LS" : "RS") : label("pad", binding, labels);
   const side = binding.startsWith("Left") ? "L" : "R";
   const way = WAY.exec(binding)?.[1];
@@ -71,7 +87,7 @@ export function PadGlyph({ binding, labels, generic }: { binding: string; labels
   if (binding in FACE_AT)
     shape = (
       <>
-        <Face binding={binding as keyof typeof FACE_AT} />
+        <Face binding={binding as keyof typeof FACE_AT} icon={icon} />
         {!generic && <span className="pad-name">{name}</span>}
       </>
     );

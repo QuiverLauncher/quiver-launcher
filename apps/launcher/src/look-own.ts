@@ -41,7 +41,7 @@ export const SECTION_KEYS: Record<LookSection, { view: (keyof LibraryView)[]; ow
   "card-hover": { view: ["cardClick", "cardButton", "hoverDarken", "hoverBlur", "hoverColour"], own: [] },
   background: {
     view: [],
-    own: ["libraryBackground", "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundSpeed", "libraryBackgroundColor", "libraryBackgroundGames", "libraryBackgroundEffect"],
+    own: ["libraryBackground", "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundSpeed", "libraryBackgroundColor", "libraryBackgroundGames", "libraryBackgroundEffect", "libraryBackgroundDarken", "libraryBackgroundBlur"],
   },
 };
 export const LOOK_SECTIONS = Object.keys(SECTION_KEYS) as LookSection[];

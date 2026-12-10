@@ -105,10 +105,13 @@ export function LibraryBackground() {
   // At 0%, nothing to draw.
   const effect = level ? backgroundMode(settings) : "off";
   const url = useBackgroundImage(effect === "picture" ? settings.libraryBackground : undefined);
+  // Picture with no file of the player's: the game picked's own, as its page has it, over the whole window.
+  const gamePicture = effect === "picture" && !settings.libraryBackground;
+  const look = { filter: `blur(${BLURS[settings.libraryBackgroundBlur ?? 2]}px) brightness(${1 - DARKENS[settings.libraryBackgroundDarken ?? 2]})` };
   /** The Opacity slider's, over the whole layer: each at 100% is as strong as it's made to be. */
   const strength = level / 3;
   // While something's behind the grid, the groups' see-through boxes get a solid base, so it shows behind them, not through (app.css).
-  const behind = Boolean(url) || effect === "bubbles" || effect === "waves" || effect === "game";
+  const behind = Boolean(url) || gamePicture || effect === "bubbles" || effect === "waves" || effect === "game";
   useEffect(() => {
     if (!behind) return;
     document.documentElement.dataset.libraryBehind = "";
@@ -118,9 +121,10 @@ export function LibraryBackground() {
     <>
       {url && (
         <div className="library-background" aria-hidden="true" style={{ opacity: strength }}>
-          <img src={url} alt="" style={{ opacity: PICTURE_OPACITY }} />
+          <img src={url} alt="" className="background-picture" style={{ opacity: PICTURE_OPACITY, ...look }} />
         </div>
       )}
+      {gamePicture && <GamePicture strength={strength} look={look} />}
       {(effect === "bubbles" || effect === "waves") && <Drawn effect={effect} strength={strength} speed={backgroundSpeed(settings).factor} tint={backgroundTint(settings)} follow={backgroundFollows(settings)} />}
       {effect === "game" && <GameColours strength={strength} speed={backgroundSpeed(settings)} mode={settings.libraryBackgroundGames ?? "hover"} />}
     </>
@@ -128,6 +132,53 @@ export function LibraryBackground() {
 }
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Picture's Darken and Blur, at each of their steps: how much darker (0 to 1), and how many pixels of blur. */
+export const DARKENS = [0, 0.25, 0.5, 0.75];
+export const BLURS = [0, 8, 20, 40];
+
+/**
+ * The picked game's own picture, as its page has it (a card's data-hero, library-tile.tsx), blown up over the whole
+ * window: the card under the pointer or the focus, else the Single row layout's big one, else the first. A new one fades
+ * in over the last.
+ */
+function GamePicture({ strength, look }: { strength: number; look: { filter: string } }) {
+  // The one showing last; those before it fading out as it fades in, gone once they have.
+  const [layers, setLayers] = useState<{ src: string; id: number; leaving?: true }[]>([]);
+  useEffect(() => {
+    let id = 0;
+    const show = (src: string | undefined) =>
+      src && setLayers((l) => (l.at(-1)?.src === src ? l : [...l.slice(-3).map((x) => ({ ...x, leaving: true as const })), { src, id: ++id }]));
+    const heroOf = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>(".library-tile[data-hero]")?.dataset.hero : undefined);
+    const onCard = (e: Event) => show(heroOf(e.target));
+    // To start, and as the Single row layout's big card changes by itself.
+    const picked = () => show(document.querySelector<HTMLElement>(".library-tile[data-grown][data-hero], .library-tile[data-focus][data-hero]")?.dataset.hero ?? (id ? undefined : document.querySelector<HTMLElement>(".library-tile[data-hero]")?.dataset.hero));
+    picked();
+    const timer = window.setInterval(picked, 600);
+    document.addEventListener("pointerover", onCard, { passive: true });
+    document.addEventListener("focusin", onCard);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("pointerover", onCard);
+      document.removeEventListener("focusin", onCard);
+    };
+  }, []);
+  return (
+    <div className="library-background game-picture" aria-hidden="true" style={{ opacity: strength }}>
+      {layers.map((l) => (
+        <img
+          key={l.id}
+          src={l.src}
+          alt=""
+          className="background-picture"
+          data-leaving={l.leaving}
+          style={{ opacity: PICTURE_OPACITY, ...look }}
+          onAnimationEnd={(e) => l.leaving && e.animationName === "picture-out" && setLayers((all) => all.filter((x) => x.id !== l.id))}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** A colour's hue, in degrees: the canvas reads it out as #rrggbb (or rgba()), whatever CSS form it came in. */
 function accentHue(ctx: CanvasRenderingContext2D, colour: string) {

@@ -6,12 +6,12 @@ import type { Layout } from "./view";
 
 /** The top bar's layout buttons' layouts (top-bar-buttons.tsx). */
 const LAYOUT_OF = { layout: "sidebar", grid: "grid", row: "row" } as const satisfies Record<string, Layout>;
-import { setUiSounds, sound } from "./ui-sound";
-import { setMusic } from "./music";
+import { setOthersPlaying, setUiSounds, sound } from "./ui-sound";
+import { musicForOthers, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
-import { Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
+import { Volume2, VolumeX, Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -401,6 +401,30 @@ export function App() {
     setMusic(here);
     setUiSounds(here);
   }, [here]);
+  // Settings → Sounds' Quiet when other apps play sound (Windows): asked each second whether another app is making
+  // sound; while it is, no interface sounds, and the music fades out.
+  const quietForOthers = Boolean(settings.quietForOtherAudio) && config.os === "windows";
+  // The top bar's Sound button muted: quiet the same way, whatever plays elsewhere.
+  const soundMuted = Boolean(settings.soundMuted);
+  useEffect(() => {
+    const set = (on: boolean) => {
+      setOthersPlaying(on || soundMuted);
+      musicForOthers(on || soundMuted);
+    };
+    if (!quietForOthers) return set(false);
+    let asking = false;
+    const ask = () => {
+      if (asking) return;
+      asking = true;
+      native.otherAudioPlaying().then(set, () => set(false)).finally(() => (asking = false));
+    };
+    ask();
+    const timer = setInterval(ask, 1000);
+    return () => {
+      clearInterval(timer);
+      set(false);
+    };
+  }, [quietForOthers, soundMuted]);
   // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
   // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
   // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
@@ -481,12 +505,15 @@ export function App() {
     setSettings({ ...settings, fullscreen });
     void native.setFullscreen(fullscreen, Boolean(settings.systemTitleBar)).catch(() => {});
   };
+  // The top bar's Sound button: all of Quiver's sounds and music muted or back on.
+  const toggleMuted = () => setSettings({ ...settings, soundMuted: settings.soundMuted ? undefined : true });
   const topBarAct = (b: TopBarButton) => {
     if (b === "account") return signedIn ? void native.openUrl(`${SITE}/account`) : setSigningIn(true);
     if (b === "layout" || b === "grid" || b === "row") return showLayout(LAYOUT_OF[b]);
     if (b === "tv") return setTv(true);
     if (b === "theme") return nextTheme();
     if (b === "fullscreen") return toggleFullscreen();
+    if (b === "sound") return toggleMuted();
     if (b === "community") return openCommunity();
     if (b === "announcements") return setAnnouncementsOpen(true);
     if (b === "downloads") return openDownloads();
@@ -526,7 +553,7 @@ export function App() {
         ref={topBar}
         className={buttons === "none" ? "topbar" : "topbar with-window-controls"}
         data-color={settings.topBarColor ?? "match"}
-        onMouseDown={buttons === "window" ? (e) => moveWindow(e, movesByPage(config.x11, maximized)) : undefined}
+        onMouseDown={buttons === "window" ? (e) => moveWindow(e, movesByPage(config.x11, maximized), maximized) : undefined}
         onContextMenu={(e) => {
           // Past the tabs, not in TV mode (its own look) nor on the window's buttons.
           const tabs = e.currentTarget.querySelector("nav");
@@ -623,6 +650,16 @@ export function App() {
               return (
                 <button key={b} type="button" className={`icon fullscreen-button${named}`} aria-label={says} aria-pressed={Boolean(settings.fullscreen)} title={says} onClick={toggleFullscreen}>
                   {settings.fullscreen ? <Minimize size={19} /> : <Maximize size={19} />}
+                  {nameText}
+                </button>
+              );
+            }
+            case "sound": {
+              // All of Quiver's sounds and music muted or back on: its icon crossed out while muted.
+              const says = settings.soundMuted ? t({ message: "Unmute sound", comment: "Top bar's Sound button, while Quiver's sound is muted" }) : t({ message: "Mute sound", comment: "Top bar's Sound button: mutes all of Quiver's sounds and music" });
+              return (
+                <button key={b} type="button" className={`icon sound-button${named}`} aria-label={says} aria-pressed={Boolean(settings.soundMuted)} title={says} onClick={toggleMuted}>
+                  {settings.soundMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
                   {nameText}
                 </button>
               );

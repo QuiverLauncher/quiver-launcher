@@ -36,7 +36,7 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
       <div className="steam-row-line">
         <OptionText
           name={<><FileImage size={15} aria-hidden="true" className="setting-name-icon" /><Trans comment="Setting: the picture shown behind the library's grid">Picture file</Trans><LookDot keys={["libraryBackground"]} /></>}
-          description={name ?? <Trans comment="Under the Picture file setting, while no picture is chosen">None chosen. The List layout doesn't show it.</Trans>}
+          description={name ?? <Trans comment="Under the Picture file setting, while no picture is chosen">None chosen: the picked game's picture, from its page. The List layout doesn't show it.</Trans>}
         />
         <div className="music-buttons">
           <Button onClick={() => void choose()}>{picture ? <Trans>Change…</Trans> : <Trans>Choose a picture…</Trans>}</Button>
@@ -47,6 +47,27 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
           )}
         </div>
       </div>
+      {/* How dark and how blurred the picture is, the game's or the player's. */}
+      {(
+        [
+          ["libraryBackgroundDarken", t({ message: "Darken", comment: "Setting under the library's background Picture: how dark it's made" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
+          ["libraryBackgroundBlur", t({ message: "Blur", comment: "Setting under the library's background Picture: how blurred it is" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
+        ] as const
+      ).map(([key, label, steps]) => (
+        <div key={key} className="view-choice">
+          <span className="view-label">
+            {label}
+            <LookDot keys={[key]} />
+          </span>
+          <div className="segmented" role="group" aria-label={label}>
+            {steps.map((says, i) => (
+              <button key={says} type="button" aria-pressed={(settings[key] ?? 2) === i} onClick={() => setSettings({ ...settings, [key]: i })}>
+                {says}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       {url && broken !== url && (
         <div className="background-preview">
           {/* At full strength: the Opacity slider above sets how strongly it shows in the library. */}

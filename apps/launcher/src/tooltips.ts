@@ -80,6 +80,7 @@ export function startTooltips() {
     after: HTMLSpanElement;
     layouts: { name: "sidebar" | "grid" | "row"; el: HTMLDivElement; words: HTMLSpanElement }[];
     lines: { el: HTMLDivElement; mouse: SVGElement; left: SVGElement; key: HTMLSpanElement; trash: SVGElement; does: HTMLSpanElement }[];
+    desc: HTMLDivElement;
   } | null = null;
   const svg = (html: string) => {
     const holder = document.createElement("span");
@@ -106,7 +107,10 @@ export function startTooltips() {
     const inline = Object.fromEntries(Object.keys(INLINE_ICONS).map((name) => [name, svg(icon(name))]));
     const after = markable();
     main.append(...Object.values(icons), text, ...Object.values(inline), after);
-    box.append(main);
+    // A sentence under it, saying more (data-tip-desc).
+    const desc = Object.assign(document.createElement("div"), { className: "tip-desc" });
+    desc.append("");
+    box.append(main, desc);
     // The library layouts, a row each, with their icons (data-tip-layouts, data-tip-layouts-off): Global's, which it's for.
     const layouts = (["sidebar", "grid", "row"] as const).map((name) => {
       const el = Object.assign(document.createElement("div"), { className: "tip-layout" });
@@ -129,7 +133,7 @@ export function startTooltips() {
       box?.append(el);
       return { el, mouse, left, key, trash, does };
     });
-    parts = { icons, text, inline, after, layouts, lines };
+    parts = { icons, text, inline, after, layouts, lines, desc };
     document.body.append(box);
     return { box, parts };
   };
@@ -179,6 +183,8 @@ export function startTooltips() {
     for (const [name, svg] of Object.entries(parts.inline)) shownIf(svg, el.dataset.tipInline === name);
     sayMarked(parts.after, el.dataset.tipAfter ?? "", custom);
     shownIf(parts.after, Boolean(el.dataset.tipAfter));
+    say(parts.desc, el.dataset.tipDesc ?? "");
+    shownIf(parts.desc, Boolean(el.dataset.tipDesc));
     // A row for each layout listed, the ones it isn't for in red.
     const on = (el.dataset.tipLayouts ?? "").split(",");
     const off = (el.dataset.tipLayoutsOff ?? "").split(",");

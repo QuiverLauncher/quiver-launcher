@@ -1657,8 +1657,16 @@ export type Settings = {
   settingsFolds?: Record<string, boolean>;
   /** A sound file played behind the launcher, looped (music.ts), as in Quiver Launcher 3. */
   music?: string;
+  /** The top bar's Sound button: all of Quiver's sounds and music muted. */
+  soundMuted?: boolean;
+  /** Settings → Sounds: Background music turned off (its file kept for turning on again). */
+  musicOff?: boolean;
+  /** Settings → Sounds: all Interface sounds turned off (each group's choice kept). */
+  uiSoundsOff?: boolean;
   /** Its volume, 0 to 1; unset, music.ts's default. */
   musicVolume?: number;
+  /** Settings → Sounds: the launcher's sounds and music go quiet while another app makes sound (Windows). */
+  quietForOtherAudio?: boolean;
   /** Settings → Sounds: no tick as a card's picked (ui-sound.ts). */
   selectionSoundOff?: boolean;
   /** Settings → Sounds' UI sounds: none, or each set on its own (Advanced); unset, all on (ui-sound.ts). */
@@ -1695,6 +1703,10 @@ export type Settings = {
   libraryBackgroundGames?: "hover" | "auto" | "banner";
   /** What's behind the library's grid (library-background.tsx): the picture, something moving, or nothing; unset, the picture if there is one. */
   libraryBackgroundEffect?: "off" | "picture" | "bubbles" | "waves" | "game";
+  /** Picture: how dark it's made, 0 to 3 (none, a little, half, a lot); unset, 2. */
+  libraryBackgroundDarken?: number;
+  /** Picture: how blurred, 0 to 3 (none, a little, more, a lot); unset, 2. */
+  libraryBackgroundBlur?: number;
   /** Light or dark; unset follows the system. */
   theme?: Theme;
   /** The language Quiver shows in (@quiverlauncher/i18n); unset follows the system. */
@@ -1745,8 +1757,11 @@ export type Settings = {
   padOff?: boolean;
   /** No hints along the bottom for what a controller's buttons do. */
   padHintsOff?: boolean;
+  /** The button hints without an icon for what each does, between the button and its words (on by default). */
+  padHintIconsOff?: boolean;
   /** Controller prompts drawn by the buttons' places, the same for every controller, not as the one used last names them (pad-glyph.tsx). */
-  padPrompts?: "generic";
+  /** Generic: the face buttons drawn by their place. Icons (experimental): the same, the one meant drawn as an icon for what it does. */
+  padPrompts?: "generic" | "icons";
   /** Holding buttons together doesn't close the game being played (src-tauri/src/session.rs). */
   closeComboOff?: boolean;
   /** The buttons that close it, as gamepad.rs names them; unset is Start + Select (CLOSE_COMBOS in controls.tsx). */

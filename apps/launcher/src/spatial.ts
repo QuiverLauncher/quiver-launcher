@@ -64,8 +64,9 @@ export const DEFAULT_PAD: Bindings = {
   back: ["East"],
   // None: a controller's buttons are all taken. The player can give it one in Settings.
   forward: [],
-  options: ["North"],
-  quick: ["West"],
+  // The left face button a card's More options, the top one its app's page (Quick action, on a library card).
+  options: ["West"],
+  quick: ["North"],
   top: ["RightThumb"],
   up: ["DPadUp", "LeftStickUp"],
   down: ["DPadDown", "LeftStickDown"],
@@ -236,6 +237,12 @@ export const confirmButton = (el: EventTarget | null) => playOf(el);
  * on a card opens its page, as a store's does, so a stray press never starts a
  * download. Not from a text field or a form over the page.
  */
+/** On a game's library card of several ways to play: the button listing them (library-tile.tsx), which Back presses there. */
+function waysButton(el: EventTarget | null) {
+  if (!(el instanceof HTMLElement) || !el.matches(".game-tile .card-open")) return null;
+  return el.closest("article")?.querySelector<HTMLElement>(".tile-ports, .tile-choose") ?? null;
+}
+
 export function quickButton(el: EventTarget | null) {
   if (!(el instanceof HTMLElement) || takesText(el) || el.closest('[role="dialog"]')) return null;
   if (el.matches("article .card-open")) return el.closest("article")?.querySelector<HTMLElement>(".card-action .primary:not(:disabled), .tile-play:not(:disabled)") ?? null;
@@ -879,10 +886,11 @@ export function buttonsNow(): [Action, string][] {
     else if (focused.closest("article")?.querySelector(".card-open")) now.push(["options", t({ message: "Details", comment: "Controller hint: what Options does on an app card, opening its page" })]);
     // On a library card, whose Play Confirm presses: its page.
     const get = quickButton(focused);
-    if (play) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
+    if (play || focused.matches(".library-tile .card-open")) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
     else if (get) now.push(["quick", get.innerText.trim() || t({ message: "Install", comment: "Controller hint: what Quick action does on a catalog card or an app's page, installing the app" })]);
   }
   if (backGoes()) now.push(["back",t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" })]);
+  else if (waysButton(focused)) now.push(["back", t`Ways to play`]);
   // Not the tabs (the prompts beside them say so) nor letters or pages.
   const area = scrollArea(focused);
   if (area !== undefined && scrolling(area).scrollTop > 0) now.push(["top", t({ message: "Top", comment: "Controller hint: what Back to top does" })]);
@@ -1089,7 +1097,10 @@ function placeHalo() {
     return;
   }
   // Its corners round as what it's over does, no rounder than half its height (a pill's 999px).
-  const radius = Math.min(Math.max((parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) + pad, inside ? 6 : 10), Math.min(box.w, box.h) / 2);
+  // A card's, its picture's corners, as big as they show (the Simple layout's picked card is grown by a transform).
+  const shape = (el.matches(".card-open") && el.querySelector<HTMLElement>(".card-cover")) || el;
+  const grownBy = shape instanceof HTMLElement && shape.offsetWidth ? shape.getBoundingClientRect().width / zoom / shape.offsetWidth : 1;
+  const radius = Math.min(Math.max((parseFloat(getComputedStyle(shape).borderTopLeftRadius) || 0) * grownBy + pad, inside ? 6 : 10), Math.min(box.w, box.h) / 2);
   halo.style.setProperty("--halo-radius", `${radius}px`);
   // The least room round it for its glow (app.css's, 24 pixels out from its edge), less than none where it's cut.
   const [above, after, below, before] = inset.map((d) => -d);
@@ -1425,6 +1436,8 @@ function act(action: Action) {
   }
   // A dropdown's list closes by itself: Escape would reach the page or dialog under it too.
   else if (action === "back" && pickerPanel()) closePicker();
+  // On a game's card of several ways to play, with nothing to close: those ways (in the card, Simple layout).
+  else if (action === "back" && !backGoes() && waysButton(focused)) waysButton(focused)!.click();
   else if (action === "back") pressEscape();
   // The pages are App.tsx's: it reopens the one Back last left.
   else if (action === "forward") window.dispatchEvent(new Event(FORWARD));
@@ -1437,7 +1450,8 @@ function act(action: Action) {
   }
   // A card's or an app page's Get (or Play).
   // On a library card, whose Play Confirm presses: its page.
-  else if (action === "quick") (playOf(focused) ? focused : quickButton(focused))?.click();
+  // On a library card: its app's page, or the chosen way to play's, on a game's card of several (its App page button).
+  else if (action === "quick") (focused?.matches(".library-tile .card-open") ? (focused.closest("article")?.querySelector<HTMLElement>(".tile-info") ?? (playOf(focused) ? focused : null)) : quickButton(focused))?.click();
   else if (action === "top") toTop(focused);
   else if (action === "prevTab" || action === "nextTab") nextTab(action === "prevTab" ? -1 : 1);
   else if (action === "prevLetter" || action === "nextLetter") jump(action === "prevLetter" ? -1 : 1);
@@ -1496,6 +1510,9 @@ function rowStick(key: string, action?: Action) {
     return true;
   }
   const way = key === "RightStickLeft" ? "back" : key === "RightStickRight" ? "on" : key === "RightStickUp" ? -1 : key === "RightStickDown" ? 1 : null;
+  // A Simple layout card's menu, open in the card (card-menu.tsx): up and down scroll its list.
+  const inCardList = document.activeElement?.closest(".card-inmenu")?.querySelector<HTMLElement>(".card-inmenu-list");
+  if (inCardList && typeof way === "number") return (easeTo(inCardList, headed(inCardList) + way * inCardList.clientHeight * 0.5, "scrollTop", true), true);
   if (way === null || pageShowing() || document.querySelector('[role="dialog"]') || inMenu()) return false;
   const row = [...document.querySelectorAll<HTMLElement>(".group-row.bottom-row")].find(shown);
   if (!row) return false;

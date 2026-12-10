@@ -475,7 +475,7 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
   const [previewKeys, setPreviewKeys] = useState<string | null>(null);
   // Its two buttons beside the preview's layouts: following the options pointed at, and only the layout showing's.
   const [previewFollows, setPreviewFollows] = useState(true);
-  const [previewOnly, setPreviewOnly] = useState(false);
+  const [previewOnly, setPreviewOnly] = useState(true);
   // Settings' Library look: its sections' own scroll, eased turn by turn.
   // Whenever it's on the page (it isn't while its part is folded).
   const lookScroll = useCallback((el: HTMLDivElement | null) => {
@@ -752,11 +752,20 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
           {/* Beside it: whether pointing at an option turns the preview to a layout it's for, and whether only the
               options of the layout showing are listed. */}
           <span className="look-preview-tools">
-            <button type="button" className="icon" aria-pressed={previewFollows} data-tip={t({ message: "Follow options: pointing at an option shows it on a layout it's for", comment: "Settings → Library look: button beside the preview's layouts; on, pointing at an option only some layouts use turns the preview to one of them" })} onClick={() => setPreviewFollows(!previewFollows)}>
-              <MousePointerClick size={16} aria-hidden="true" />
-            </button>
+            {/* Only this layout's options first, on from the start; while it's on, pointing at an option has nothing to switch to. */}
             <button type="button" className="icon" aria-pressed={previewOnly} data-tip={t({ message: "Only this layout's options", comment: "Settings → Library look: button beside the preview's layouts; on, only the options the layout the preview shows uses are listed" })} onClick={() => setPreviewOnly(!previewOnly)}>
               <Filter size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="icon"
+              aria-pressed={previewFollows && !previewOnly}
+              disabled={previewOnly}
+              data-tip={t({ message: "Preview the option's layout", comment: "Settings → Library look: button beside the preview's layouts; on, pointing at an option shows the preview in a layout that uses it" })}
+              data-tip-desc={previewOnly ? t({ message: "Turn off Only this layout's options to use this.", comment: "Settings → Library look: tooltip on the greyed Preview the option's layout button" }) : t({ message: "Pointing at an option switches the preview to a layout that uses it, whichever layout is picked.", comment: "Settings → Library look: tooltip on the Preview the option's layout button" })}
+              onClick={() => setPreviewFollows(!previewFollows)}
+            >
+              <MousePointerClick size={16} aria-hidden="true" />
             </button>
           </span>
         </div>
@@ -970,7 +979,7 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
             tip={t({ message: "What a click on a card does: open its app page, press its Play or Install button, or nothing. The buttons that show on hover work whichever you pick.", comment: "Tooltip in the library's View options: Clicking a card" })}
           />
           <Choice
-            label={t({ message: "Button colour", comment: "Library view option: the colour of a card's Play or Install button (dark or blue)" })}
+            label={t({ message: "Main button colour", comment: "Library view option: the colour of a card's Play or Install button (dark or blue)" })}
             labelIcon={<PaintBucket size={15} aria-hidden="true" />}
             options={CARD_BUTTONS} icons={CARD_BUTTONS_ICONS}
             value={view.cardButton}
@@ -1107,7 +1116,7 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
   };
   const scoped = <LookScope.Provider value={{ settings, setSettings }}><LookPromote.Provider value={own ? promote : null}><LookDiffers.Provider value={lookDiffers}>{list}</LookDiffers.Provider></LookPromote.Provider></LookScope.Provider>;
   // Settings' Library look: its sections can turn its preview to a layout they're for.
-  const inner = inSettings && !only ? <PreviewPick.Provider value={{ layout: previewLayout, set: setPreviewLayout, keys: previewKeys, setKeys: setPreviewKeys, follows: previewFollows, only: previewOnly }}>{scoped}</PreviewPick.Provider> : scoped;
+  const inner = inSettings && !only ? <PreviewPick.Provider value={{ layout: previewLayout, set: setPreviewLayout, keys: previewKeys, setKeys: setPreviewKeys, follows: previewFollows && !previewOnly, only: previewOnly }}>{scoped}</PreviewPick.Provider> : scoped;
   // A section of Settings': only it, its picker beside its title, in the menu's one-open (its parent's).
   if (only && sub) {
     const pickTo = (to: Layout | "global") => onPick?.(to);

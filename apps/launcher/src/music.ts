@@ -31,6 +31,13 @@ let fading: ReturnType<typeof setInterval> | undefined;
 let held = false;
 let left = false;
 let holding: ReturnType<typeof setTimeout> | undefined;
+/** Another app is making sound, and Settings has the launcher go quiet for it (App.tsx). */
+let othersPlaying = false;
+export function musicForOthers(on: boolean) {
+  if (on === othersPlaying) return;
+  othersPlaying = on;
+  follow();
+}
 
 /** What went wrong with the music file, for Settings to say; null when it plays, or there's none. */
 let problem: string | null = null;
@@ -46,7 +53,9 @@ export function watchMusicProblem(watch: () => void) {
 }
 
 /** The player's music and its volume (Settings); a new file loads, none stops it. */
-export function setMusic({ music, musicVolume }: { music?: string; musicVolume?: number }) {
+export function setMusic({ music: file, musicVolume, musicOff }: { music?: string; musicVolume?: number; musicOff?: boolean }) {
+  // Turned off in Settings: as if there were none, the file kept for turning on again.
+  const music = musicOff ? undefined : file;
   volume = Math.min(1, Math.max(0, musicVolume ?? DEFAULT_MUSIC_VOLUME));
   if (audio) audio.volume = volume * level;
   if (music === path) return;
@@ -119,7 +128,7 @@ const inFront = () => document.visibilityState === "visible" && document.hasFocu
 /** Faded in or out, as the launcher is in front or not; at once when it's hidden, where timers are slowed to a crawl. */
 function follow() {
   if (!audio) return;
-  const quiet = held || !inFront();
+  const quiet = held || othersPlaying || !inFront();
   if (quiet && document.visibilityState === "hidden") {
     clearInterval(fading);
     level = 0;

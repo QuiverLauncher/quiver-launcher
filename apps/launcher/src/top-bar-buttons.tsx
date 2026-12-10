@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Gamepad, PanelLeft, Droplets, GalleryHorizontal, EyeOff, Square, RectangleHorizontal, SunMoon, Home, Expand, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, Check, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv } from "lucide-react";
+import { Gamepad, PanelLeft, Droplets, GalleryHorizontal, EyeOff, Square, RectangleHorizontal, SunMoon, Home, Expand, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, Check, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv, Volume2 } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { Field } from "@quiverlauncher/ui/controls";
 import { zoom } from "./zoom";
@@ -17,9 +17,9 @@ import { native } from "./native";
 import { DEFAULT_KEYS, DEFAULT_PAD, label as bindingLabel, withDefaults } from "./spatial";
 import { usePadLabels, usePads } from "./pad-hints";
 
-export type TopBarButton = "account" | "layout" | "grid" | "row" | "tv" | "theme" | "fullscreen" | "community" | "announcements" | "downloads" | "settings";
+export type TopBarButton = "account" | "layout" | "grid" | "row" | "tv" | "theme" | "fullscreen" | "sound" | "community" | "announcements" | "downloads" | "settings";
 // The buttons that act, then those that open a page.
-export const TOP_BAR_BUTTONS: TopBarButton[] = ["account", "layout", "grid", "row", "tv", "theme", "fullscreen", "announcements", "community", "downloads", "settings"];
+export const TOP_BAR_BUTTONS: TopBarButton[] = ["account", "layout", "grid", "row", "tv", "theme", "fullscreen", "sound", "announcements", "community", "downloads", "settings"];
 /** How many dividers the top bar takes, so Settings' row of its buttons stays one line. */
 const MAX_DIVIDERS = 4;
 /** A thin line the player puts between buttons, each with its own id. */
@@ -29,7 +29,7 @@ export const isDivider = (item: string): item is TopBarDivider => item.startsWit
 /** The buttons that open a page, as the Library and Discover tabs do. */
 export const isPageButton = (b: TopBarButton) => b === "community" || b === "downloads" || b === "settings";
 /** Until the player arranges them: a divider between the buttons that act and those that open a page. */
-const DEFAULT_ORDER: TopBarItem[] = ["layout", "grid", "row", "tv", "announcements", "account", "theme", "fullscreen", "divider:pages", "downloads", "community", "settings"];
+const DEFAULT_ORDER: TopBarItem[] = ["layout", "grid", "row", "tv", "announcements", "account", "theme", "fullscreen", "sound", "divider:pages", "downloads", "community", "settings"];
 
 /** The buttons and dividers in the player's order: any button they haven't placed (one added since) where it comes by default. */
 export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
@@ -63,6 +63,7 @@ const ICONS: Record<TopBarButton, ReactNode> = {
   tv: <Tv size={16} aria-hidden="true" />,
   theme: <SunMoon size={16} aria-hidden="true" />,
   fullscreen: <Expand size={16} aria-hidden="true" />,
+  sound: <Volume2 size={16} aria-hidden="true" />,
   community: <MessagesSquare size={16} aria-hidden="true" />,
   announcements: <Megaphone size={16} aria-hidden="true" />,
   downloads: <Download size={16} aria-hidden="true" />,
@@ -90,6 +91,8 @@ function label(b: TopBarButton) {
       return t({ message: "Theme", comment: "Top bar button that switches between the system's theme, light and dark, in Settings → Top Bar" });
     case "fullscreen":
       return t({ message: "Full screen", comment: "Top bar button that turns full screen on or off, in Settings → Top Bar" });
+    case "sound":
+      return t({ message: "Sound", comment: "Top bar button that mutes or unmutes all of Quiver's sounds and music, in Settings → Top Bar" });
     case "community":
       return t({ message: "Community", comment: "Top bar button, in Settings → Top Bar" });
     case "announcements":
@@ -102,7 +105,7 @@ function label(b: TopBarButton) {
 }
 
 /** A button as the top bar's right-click menu lists it: what pressing it does. `tv`: TV mode's on, so it leaves it; `full`: full screen's on. */
-function actionLabel(b: TopBarButton, tv: boolean, full: boolean) {
+function actionLabel(b: TopBarButton, tv: boolean, full: boolean, muted = false) {
   switch (b) {
     case "account":
       return t({ message: "Show account", comment: "Top bar's right-click menu: opens the account menu" });
@@ -118,6 +121,8 @@ function actionLabel(b: TopBarButton, tv: boolean, full: boolean) {
       return t({ message: "Change theme", comment: "Top bar's right-click menu: switches between the system's theme, light and dark" });
     case "fullscreen":
       return full ? t({ message: "Leave full screen", comment: "Top bar's right-click menu, while full screen is on" }) : t({ message: "Full screen", comment: "Top bar's right-click menu: makes the launcher fill the screen" });
+    case "sound":
+      return muted ? t({ message: "Unmute sound", comment: "Top bar's right-click menu, while Quiver's sound is muted" }) : t({ message: "Mute sound", comment: "Top bar's right-click menu: mutes all of Quiver's sounds and music" });
     case "community":
       return t({ message: "Open community", comment: "Top bar's right-click menu: opens the Community page" });
     case "announcements":
@@ -532,15 +537,16 @@ export function TopBarMenu({ x, y, active, onAct, onSettings, onClose }: { x: nu
   const { settings, config } = useLauncher();
   const tv = tvModeOn(settings, config);
   const full = Boolean(settings.fullscreen);
+  const muted = Boolean(settings.soundMuted);
   // Only what isn't on the top bar already: the buttons the player hid there.
   const hidden = topBarHidden(settings.topBarHidden, config.os);
   const off = (list: readonly TopBarButton[]) => list.filter((b) => !topBarShows(hidden, b));
-  const acts = off(["account", "layout", "grid", "row", "tv", "theme", ...(fullscreenToggles(config) ? (["fullscreen"] as const) : []), "announcements"]);
+  const acts = off(["account", "layout", "grid", "row", "tv", "theme", ...(fullscreenToggles(config) ? (["fullscreen"] as const) : []), "sound", "announcements"]);
   const pages = off(["community", "downloads"]);
   const row = (pick: (go: () => void) => () => void) => (b: TopBarButton) => (
     <button key={b} type="button" role="menuitem" data-item className={b === active ? "active" : undefined} aria-current={b === active ? "page" : undefined} onClick={pick(() => onAct(b))}>
       {ICONS[b]}
-      <span>{actionLabel(b, tv, full)}</span>
+      <span>{actionLabel(b, tv, full, muted)}</span>
     </button>
   );
   return (

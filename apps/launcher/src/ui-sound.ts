@@ -40,7 +40,7 @@ export const SOUND_GROUPS: [SoundGroup, SoundSlot[]][] = [
 ];
 const GROUP_OF = Object.fromEntries(SOUND_GROUPS.flatMap(([g, list]) => list.map((slot) => [slot, g]))) as Record<SoundSlot, SoundGroup>;
 
-type SoundSettings = { selectionSoundOff?: boolean; uiSounds?: "off" | "advanced"; uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>; uiSoundSlots?: Partial<Record<SoundSlot, SlotSetting>> };
+type SoundSettings = { uiSoundsOff?: boolean; selectionSoundOff?: boolean; uiSounds?: "off" | "advanced"; uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>; uiSoundSlots?: Partial<Record<SoundSlot, SlotSetting>> };
 /**
  * A group's Off or On: its own, else as the one choice for all there was before. Advanced (once saved) is On: it only
  * shows the group's sounds in Settings, each always as set there.
@@ -51,18 +51,23 @@ let audio: AudioContext | null = null;
 let modes: Record<SoundGroup, GroupMode> = { cards: "on", rows: "on", navigation: "on" };
 let slots: Partial<Record<SoundSlot, SlotSetting>> = {};
 export const setUiSounds = (s: SoundSettings) => {
-  modes = { cards: groupMode(s, "cards"), rows: groupMode(s, "rows"), navigation: groupMode(s, "navigation") };
+  // Interface sounds turned off as a whole: every group quiet, each one's own choice kept.
+  modes = s.uiSoundsOff ? { cards: "off", rows: "off", navigation: "off" } : { cards: groupMode(s, "cards"), rows: groupMode(s, "rows"), navigation: groupMode(s, "navigation") };
   slots = s.uiSoundSlots ?? {};
 };
 
 /** Till when no click plays: a page changing by the shoulder buttons, whose own sound is enough (spatial.ts). */
 let hushed = 0;
+/** Another app is making sound, and Settings has the launcher go quiet for it (App.tsx). */
+let othersPlaying = false;
+export const setOthersPlaying = (on: boolean) => void (othersPlaying = on);
 export const hush = (ms: number) => void (hushed = performance.now() + ms);
 
 const LOW = 0.4;
 
 /** A slot's sound, as Settings has it. */
 export function sound(slot: SoundSlot) {
+  if (othersPlaying) return;
   const mode = modes[GROUP_OF[slot]];
   if (mode === "off") return;
   const own = slots[slot];

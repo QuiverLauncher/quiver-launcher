@@ -5232,7 +5232,9 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .group-row.bottom-row .library-grid.no-names > .library-tile[data-grown] .tile-overlay, .group-row.bottom-row .library-grid.names-inside > .library-tile[data-grown] .tile-overlay { bottom: 0; height: calc(100% * var(--grow, 1.8)); }
 /* The top bar's Single row button while the library's on one row: blue, its icon filled. */
 .topbar :is(.row-button, .grid-button, .layout-button)[aria-pressed="true"] { color: var(--accent); }
-.topbar :is(.row-button, .grid-button)[aria-pressed="true"] svg rect { fill: currentColor; }
+.topbar .grid-button[aria-pressed="true"] svg rect { fill: currentColor; }
+/* Simple: two tones, its outline and buttons blue, inside a see-through blue. */
+.topbar .row-button[aria-pressed="true"] svg rect { fill: currentColor; fill-opacity: 0.3; }
 /* List: its panel filled lighter, so the line down its side still shows. */
 .topbar .layout-button[aria-pressed="true"] svg rect { fill: currentColor; fill-opacity: 0.35; }
 /* Round each row's arrows, a margin that's theirs: the pointer that close is on the arrow, never the card under it. */
@@ -5536,6 +5538,9 @@ body { user-select: none; -webkit-user-select: none; }
 /* Library look's On Card: under On Row, set in as its sub-option. */
 .view-options .toggle.sub-option, .view-options .view-choice.sub-option { margin-left: 20px; }
 .settings-pane .toggle.settings-dependent > .option-text, .settings-pane .ql-field.settings-dependent > .ql-field-label, .settings-pane .settings-dependent .view-label { margin-left: 20px; }
+/* Settings → Sounds: a main switch off (Background music, Interface sounds): its options greyed out, kept as set. */
+.sound-dependent { transition: opacity 0.2s ease; }
+.sound-dependent[data-off] { opacity: 0.4; }
 /* A layout that can't have its own of that part yet: fainter still, not clickable. */
 .settings-pane .layout-pick > button[data-soon] { opacity: 0.25; cursor: not-allowed; }
 .settings-pane .layout-pick > button[data-soon][aria-disabled]:hover { opacity: 1; background: color-mix(in srgb, var(--danger, #e5484d) 30%, transparent); color: var(--danger, #e5484d); }
@@ -5727,3 +5732,142 @@ body { user-select: none; -webkit-user-select: none; }
    before coming in (not going out), so passing over them doesn't flash. */
 .settings-pane .look-tile :is(.toggle, .view-choice):hover { transition-delay: 0.25s; }
 .look-preview:is([data-keys], [data-lit]) :is(.look-banner, .look-search, .look-tabs > span, .look-panel, .look-cards > span, .look-list-names > span, .look-dots > span, .look-cards, .look-bar, .look-list-names), .look-preview:is([data-keys], [data-lit]) .look-arrow { transition-delay: 0.25s; }
+
+/* Simple layout: a card's menu in the card itself (card-menu.tsx), over all of it, frosted; its items fading in one after another down it, each on one line,
+   icons in a column; a submenu in its place, from the left. No scrollbar: a short button at the top and the foot. */
+.card-inmenu { position: absolute; inset: 0; z-index: 6; visibility: visible; display: flex; flex-direction: column; padding: 4px 10px; overflow: hidden; border-radius: var(--radius-8); background: color-mix(in srgb, var(--panel) 55%, transparent); backdrop-filter: blur(18px) saturate(1.4); animation: inmenu-fade var(--duration-base) var(--ease-enter) both; }
+/* The grown card's picture, its corners grown with it. */
+.library-tile[data-grown] .card-inmenu { border-radius: calc(var(--radius-8) * var(--grow, 1.8)); }
+.card-inmenu-list { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.card-inmenu-list::-webkit-scrollbar { display: none; }
+.card-inmenu-scroll { flex: none; display: grid; place-items: center; height: 22px; border-radius: 6px; color: var(--fg); opacity: 0.8; transition: opacity var(--duration-fast) var(--ease-enter); }
+.card-inmenu-scroll:hover { opacity: 1; background: var(--field-hover); }
+.card-inmenu-scroll[data-off] { visibility: hidden; }
+.card-inmenu .game-menu button { gap: 10px; min-width: 0; padding: 7px 8px; font-size: 11px; white-space: nowrap; }
+.card-inmenu .game-menu button > svg:first-child, .card-inmenu .game-menu-spacer { flex: none; width: 20px; height: 20px; }
+.card-inmenu .game-menu-arrow { flex: none; }
+.card-inmenu .game-menu hr { margin: 3px 4px; }
+.card-inmenu .game-menu > :not(.game-submenu) { animation: inmenu-down var(--duration-slow) var(--ease-enter) both; }
+.card-inmenu .game-menu > :nth-child(2) { animation-delay: 40ms; }
+.card-inmenu .game-menu > :nth-child(3) { animation-delay: 80ms; }
+.card-inmenu .game-menu > :nth-child(4) { animation-delay: 120ms; }
+.card-inmenu .game-menu > :nth-child(5) { animation-delay: 160ms; }
+.card-inmenu .game-menu > :nth-child(6) { animation-delay: 200ms; }
+.card-inmenu .game-menu > :nth-child(7) { animation-delay: 240ms; }
+.card-inmenu .game-menu > :nth-child(8) { animation-delay: 280ms; }
+.card-inmenu .game-menu > :nth-child(n + 9) { animation-delay: 320ms; }
+.card-inmenu .game-menu[data-sub-open] > :not(.game-submenu, .game-menu-folded), .card-inmenu .game-menu[data-sub-open] > .game-menu-folded > :not(.game-submenu), .card-inmenu .game-submenu[data-sub-open] > :not(.game-submenu) { display: none; }
+.card-inmenu .game-submenu.in-card { position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: inmenu-left var(--duration-slow) var(--ease-enter) both; }
+.card-inmenu .game-menu-back { color: var(--muted); font-weight: 600; }
+@keyframes inmenu-fade { from { opacity: 0; } }
+@keyframes inmenu-down { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes inmenu-left { from { opacity: 0; transform: translateX(-16px); } }
+@media (prefers-reduced-motion: reduce) { .card-inmenu, .card-inmenu .game-menu > *, .card-inmenu .game-submenu.in-card { animation: none; } }
+/* The preview's layout tabs: no grey under the pointer. */
+.settings-pane .look-preview-tile .segmented > button:not([aria-pressed="true"]):hover { background: none; }
+/* Simple layout: a game's ways to play in its card (library-tile.tsx), as its menu is there: one after another, fading in down it. */
+.card-inmenu-ports { display: flex; flex-direction: column; gap: 2px; }
+.card-inmenu-ports > * { animation: inmenu-down var(--duration-slow) var(--ease-enter) both; }
+.card-inmenu-ports > :nth-child(2) { animation-delay: 40ms; }
+.card-inmenu-ports > :nth-child(3) { animation-delay: 80ms; }
+.card-inmenu-ports > :nth-child(4) { animation-delay: 120ms; }
+.card-inmenu-ports > :nth-child(5) { animation-delay: 160ms; }
+.card-inmenu-ports > :nth-child(n + 6) { animation-delay: 200ms; }
+.card-inmenu-ports .port-choice-head { padding: 4px 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.card-inmenu-ports .port-choice-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.card-inmenu-ports .port-choice { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; text-align: left; }
+.card-inmenu-ports .port-choice:is(:hover, :focus-visible), .card-inmenu-ports .port-open:is(:hover, :focus-visible) { background: var(--field-hover); }
+.card-inmenu-ports .port-choice-names { min-width: 0; display: flex; flex-direction: column; }
+.card-inmenu-ports .port-choice-names > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-inmenu-ports .port-choice-names strong { font-size: 11px; }
+.card-inmenu-ports .port-choice-names small { font-size: 10px; }
+.card-inmenu-ports .port-choice-info { flex: none; width: 26px; height: 26px; }
+.card-inmenu-ports .port-open { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px; border-radius: 8px; font-size: 11px; }
+.card-inmenu-ports .ways-divider { margin: 3px 4px; border: 0; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .card-inmenu-ports > * { animation: none; } }
+/* The mouse off the card: the in-card menu fades away (card-menu.tsx closes it once it has). */
+.card-inmenu[data-leaving] { animation: inmenu-out var(--duration-base) var(--ease-exit) both; pointer-events: none; }
+@keyframes inmenu-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .card-inmenu[data-leaving] { animation: inmenu-out 1ms both; } }
+/* In the card: no box round each item; each faint, the one under the pointer or the focus brightening to white. Over the card's own buttons' looks (app.css, Button colour). */
+.library-tile :is(.card-inmenu, #in-card) button { border: 0 !important; background: none !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: rgb(255 255 255 / 0.55) !important; transition: color var(--duration-base) var(--ease-enter) !important; }
+.library-tile :is(.card-inmenu, #in-card) button:not(:disabled):is(:hover, :focus-visible), :where(:root[data-navigating]) .library-tile :is(.card-inmenu, #in-card) button:focus { color: #fff !important; }
+.library-tile :is(.card-inmenu, #in-card) button:disabled { color: rgb(255 255 255 / 0.3) !important; }
+/* Its items shown whatever the card's buttons are doing (app.css hides them off the card), so they fade in as it opens. */
+.card-inmenu { --btn-shown: 1; --btn-delay: 0s; }
+.library-tile .card-inmenu .card-inmenu-scroll[data-off] { visibility: hidden; }
+.card-inmenu-ports > .game-menu-back { display: flex; align-items: center; gap: 10px; padding: 7px 8px; font-size: 11px; font-weight: 600; }
+.card-inmenu-ports > .game-menu-back > svg { flex: none; width: 20px; height: 20px; }
+/* More's items, in the menu itself: display: contents, so they sit in its list. */
+.game-menu-folded { display: contents; }
+/* In the card: down it only as it opens. More's unfolding in from the left; back from a submenu, in from the right. */
+.card-inmenu .game-menu > .game-menu-folded > :not(.game-submenu) { animation: inmenu-left var(--duration-slow) var(--ease-enter) both; }
+.card-inmenu .game-menu[data-back] > :not(.game-submenu), .card-inmenu .game-menu[data-back] > .game-menu-folded > :not(.game-submenu) { animation: inmenu-right var(--duration-slow) var(--ease-enter) both; animation-delay: 0s; }
+@keyframes inmenu-right { from { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: reduce) { .card-inmenu .game-menu > .game-menu-folded > *, .card-inmenu .game-menu[data-back] > * { animation: none; } }
+/* In the card: its dividers white. */
+.card-inmenu hr, .card-inmenu .game-menu hr, .card-inmenu-ports .ways-divider { flex: none; height: 2px; margin: 5px 18px; border: 0; border-radius: 2px; background: rgb(255 255 255 / 0.5); }
+/* Its ways to play: a column each for the tick, the icon (its own picture, no box behind it), the names, and the two buttons. */
+.card-inmenu-ports .port-choice-row .port-choice { gap: 8px; padding: 6px 8px; }
+.card-inmenu-ports .port-choice > .port-choice-on { flex: none; display: grid; place-items: center; width: 14px; height: 14px; color: var(--link); }
+.card-inmenu-ports .port-choice > .port-choice-on + * { flex: none; width: 24px; height: 24px; border-radius: 4px; overflow: hidden; background: none !important; box-shadow: none !important; }
+.card-inmenu-ports .port-choice > .port-choice-on + * img { width: 100%; height: 100%; object-fit: contain; background: none !important; }
+.card-inmenu-ports .port-choice-row :is(.port-choice-info, .card-menu button) { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; }
+.card-inmenu-ports .port-choice-head, .card-inmenu-ports .port-open { padding-inline: 8px; }
+.card-inmenu-ports .port-open > svg:first-child { flex: none; width: 20px; height: 20px; }
+/* Simple layout: the picked card's dark shade goes with its buttons, as they fade away (above), and comes back with them. */
+.group-row.bottom-row .library-grid > .library-tile[data-grown]:not(:hover, [data-fresh], [data-focus="keys"], [data-busy]) .card-cover::after { opacity: 0 !important; transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1) 1.5s !important; }
+/* In the card: every divider the same, a short, thin, faint line. */
+.library-tile :is(.card-inmenu, #in-card) hr { flex: none !important; height: 1.5px !important; margin: 4px 18px !important; border: 0 !important; border-radius: 2px !important; background: rgb(255 255 255 / 0.25) !important; }
+/* In the card: more room round each divider; smaller icons; every row but the back one at the top drawn in from the sides, level with the dividers. */
+.library-tile :is(.card-inmenu, #in-card) hr { margin: 9px 18px !important; }
+.card-inmenu .game-menu button > svg:first-child, .card-inmenu .game-menu-spacer, .card-inmenu-ports > .game-menu-back > svg, .card-inmenu-ports .port-open > svg:first-child { width: 16px; height: 16px; }
+.library-tile :is(.card-inmenu, #in-card) :is(.game-menu, .game-submenu) > button:not(.game-menu-back), .library-tile :is(.card-inmenu, #in-card) .game-menu-folded > button, .library-tile :is(.card-inmenu, #in-card) .card-inmenu-ports > :not(.game-menu-back, hr) { margin-inline: 14px; }
+/* Its list: a finger scrolls it up and down. */
+.card-inmenu-list { touch-action: pan-y; }
+/* A tooltip's sentence under its name (data-tip-desc). */
+.fluent-tooltip .tip-desc { max-width: 260px; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.35; white-space: normal; }
+/* Library look's preview buttons: greyed while they've nothing to do. */
+.settings-pane .look-preview-tools > button:disabled { opacity: 0.35; cursor: default; }
+/* A card's menu open in it (card-menu.tsx): its buttons' layer shown, whatever moves the focus, and the buttons under the menu hidden. */
+.library-tile .tile-overlay[data-inmenu] { opacity: 1 !important; visibility: visible !important; }
+.library-tile .tile-overlay[data-inmenu] > :not(.card-inmenu) { visibility: hidden !important; }
+/* Simple layout: a game card's ways to play in it, each row shorter, its name in the card's name instead (title-fade, fading in). */
+.library-tile :is(.card-inmenu, #in-card) .card-inmenu-ports .port-choice-row .port-choice { padding-block: 3px; }
+.card-inmenu-ports .port-choice-names { display: none; }
+.card-inmenu-ports .port-choice-row { justify-content: space-between; }
+.card-inmenu-ports .port-choice-row .port-choice { flex: 0 1 auto; }
+.card-title.title-fade { animation: inmenu-fade var(--duration-slow) var(--ease-enter) both; }
+@media (prefers-reduced-motion: reduce) { .card-title.title-fade { animation: none; } }
+/* A button hint's icon for what it does, between the button and its words (pad-hints.tsx). */
+.pad-hints .pad-hint-icon { flex: none; margin-inline: 2px -2px; opacity: 0.85; }
+/* Button prompts, Icons (experimental): the face button meant drawn as what it does, blue, where its circle is; the other three small grey dots. */
+.pad-face-icon { position: relative; display: inline-block; width: 24px; height: 24px; }
+.pad-face-icon > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pad-face-icon .pad-dot { fill: color-mix(in srgb, var(--muted) 75%, transparent); stroke: none; }
+.pad-face-icon > .pad-face-lit { position: absolute; display: grid; place-items: center; width: 12px; height: 12px; color: var(--accent); }
+.pad-face-icon > .pad-face-lit > svg { width: 12px; height: 12px; fill: color-mix(in srgb, var(--accent) 35%, transparent); stroke-width: 2.5; }
+.pad-face-icon[data-at="north"] > .pad-face-lit { left: 6px; top: 0; }
+.pad-face-icon[data-at="south"] > .pad-face-lit { left: 6px; bottom: 0; }
+.pad-face-icon[data-at="west"] > .pad-face-lit { left: 0; top: 6px; }
+.pad-face-icon[data-at="east"] > .pad-face-lit { right: 0; top: 6px; }
+.pad-hints .pad-face-lit > .pad-hint-icon { margin: 0; opacity: 1; }
+/* Each hint's button, icon and words on one middle line. */
+.pad-hints .pad-glyph.pad-glyph-drawn { align-items: center; align-self: center; }
+.pad-hints .pad-glyph-drawn > *, .pad-hints .pad-face-icon, .pad-hints .pad-shape, .pad-hints .pad-hint-icon { display: block; flex: none; align-self: center; vertical-align: middle; }
+/* Icons (experimental): the dots and the icon as one group, its middle on the words' middle. The icon at an edge and
+   the dots drawn in towards the centre leave the group's middle 2.6px off the box's, towards the icon: moved back by that. */
+.pad-face-icon[data-at="north"] { translate: 0 2.6px; }
+.pad-face-icon[data-at="south"] { translate: 0 -2.6px; }
+.pad-face-icon[data-at="west"] { translate: 2.6px 0; }
+.pad-face-icon[data-at="east"] { translate: -2.6px 0; }
+/* Icons (experimental): the action icon outlined in black, its own shape drawn a little bigger behind it. */
+.pad-face-icon > .pad-face-lit > svg { filter: drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.4px #000); }
+/* Background Picture: blown up a little past the window, so the blur's soft edge stays outside it; the game's fading in over the last. */
+.library-background .background-picture { transform: scale(1.08); }
+.library-background.game-picture img { position: absolute; inset: 0; animation: inmenu-fade 0.6s ease both; }
+@media (prefers-reduced-motion: reduce) { .library-background.game-picture img { animation: none; } }
+/* The game's picture before: fading out as the next fades in over it. */
+.library-background.game-picture img[data-leaving] { animation: picture-out 0.9s ease both; }
+@keyframes picture-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .library-background.game-picture img[data-leaving] { animation: picture-out 1ms both; } }
