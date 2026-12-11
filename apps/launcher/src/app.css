@@ -2275,13 +2275,14 @@ button.apps-folder-missing-toggle:hover { background: color-mix(in srgb, var(--f
  */
 /* What changes inside a card as it's focused (its names making room for Play, say) is laid out within it, not the whole grid again. */
 .library-tile { position: relative; overflow: hidden; contain: layout; container: library-tile / inline-size; }
-/* Offscreen grid cards and grouped sections skip layout, container queries, style and paint during resize and scroll (horizontal rows handle their own culling).
-   Use block-size only (never contain-intrinsic-size, which also sets inline-size and overrides flex card widths inside container-queried .library-tile). */
-:is(.library-panelled, .library-unpanelled) .library-grid > .entry-card { content-visibility: auto; contain-intrinsic-block-size: auto 240px; overflow-clip-margin: 40px; }
-:is(.library-panelled, .library-unpanelled) .library-grid.image-box > .entry-card { contain-intrinsic-block-size: auto 320px; }
-:is(.library-panelled, .library-unpanelled) .console-section { content-visibility: auto; contain-intrinsic-block-size: auto 340px; overflow-clip-margin: 40px; }
-.group-row > .library-grid > .entry-card,
-.group-row > .library-grid.image-box > .entry-card { content-visibility: visible; contain-intrinsic-block-size: none; overflow-clip-margin: 0px; }
+/* Offscreen grid cards (past the first screenful) and lower grouped sections skip layout, container queries, style and paint during resize and scroll (horizontal rows handle their own culling).
+   Use block-size only (never contain-intrinsic-size, which also sets inline-size and overrides flex card widths inside container-queried .library-tile),
+   and keep the first 24 cards always visible so initial paint and short libraries never wait on an intersection tick. */
+:is(.library-panelled, .library-unpanelled) .library-grid > .entry-card:nth-child(n + 25) { content-visibility: auto; contain-intrinsic-block-size: auto 240px; overflow-clip-margin: 40px; }
+:is(.library-panelled, .library-unpanelled) .library-grid.image-box > .entry-card:nth-child(n + 25) { contain-intrinsic-block-size: auto 320px; }
+:is(.library-panelled, .library-unpanelled) .console-section:nth-child(n + 4) { content-visibility: auto; contain-intrinsic-block-size: auto 340px; overflow-clip-margin: 40px; }
+.group-row > .library-grid > .entry-card:nth-child(n + 25),
+.group-row > .library-grid.image-box > .entry-card:nth-child(n + 25) { content-visibility: visible; contain-intrinsic-block-size: none; overflow-clip-margin: 0px; }
 /*
  * Under a mouse, a library card lifts as Browse's do, eased up and back. Only the lift eases, which the compositor
  * moves alone, and not with the focus: a held d-pad's steps still lift at once (.entry-card above), without redrawing.
@@ -5006,6 +5007,18 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 .view-options.sectioned > .view-row-title > .look-link { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-top: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); opacity: 0.7; transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease; }
 .view-options.sectioned > .view-row-title > .look-link:is(:hover, :focus-visible) { background: var(--field); color: var(--strong); opacity: 1; }
 .view-options.sectioned > .view-row-title > .look-link.on { color: var(--accent); opacity: 1; }
+/* On phones, stack the Library look section buttons above the active section's options and fade vertically so the sheet never overflows sideways. */
+@keyframes view-panel-in-phone { from { opacity: 0; translate: 0 12px; } }
+@media (max-width: 600px) {
+  .menu.floating.sheet { box-sizing: border-box; }
+  .menu.floating.view-panel { animation-name: view-panel-in-phone; }
+  .menu.view-panel { scrollbar-gutter: auto; }
+  .view-options.sectioned { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; gap: 6px; width: 100%; height: auto; }
+  .view-options.sectioned > .view-row-title { grid-column: 1 / -1; }
+  .view-options.sectioned > .view-section > .view-section-head { grid-column: auto; gap: 8px; padding: 9px 12px; font-size: 13px; }
+  .view-options.sectioned > .view-section > .view-section-head > svg { width: 16px; height: 16px; }
+  .view-options.sectioned > .view-section > .view-section-body { grid-column: 1 / -1; grid-row: auto; margin-top: 6px; }
+}
 /* Sticky search bar with the top bar Transparent: no shade behind the bar; the cards and group titles scrolling under it fade out as they go, the background showing (library.tsx sets --under-bar, the bar's bottom). */
 @supports (animation-timeline: view()) {
   :is(.library-panelled, .library-unpanelled)[data-fade-under] :is(.library-grid > .entry-card, .library-grid > .library-split, .console-section > h2, .console-section > .group-row) { animation: library-fade-under linear both; animation-timeline: view(block var(--under-bar, 0px) 0px); animation-range: exit 0% exit 100%; }
