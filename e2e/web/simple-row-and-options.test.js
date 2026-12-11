@@ -124,3 +124,164 @@ test("Per-layout settings in Settings → Navigation let Simple override Mouse h
     await s.close();
   }
 });
+
+test("Grid view with top playlists keeps clear spacing between playlists (+ button), search bar, and library tools at 1280px and 1920px", async () => {
+  const collections = [
+    { key: "favorites", name: "Favorites", tags: [], consoles: [], apps: ["entry_test-port"], order: 0 },
+    { key: "n64-classics", name: "N64 Classics", tags: [], consoles: [], apps: ["entry_test-remake"], order: 1 },
+    { key: "weekend", name: "Weekend", tags: [], consoles: [], apps: ["entry_second-game"], order: 2 },
+  ];
+  for (const width of [1280, 1440, 1920]) {
+    const s = await openApp({
+      width,
+      height: 800,
+      state: { library, installs, collections, settings: { library: { playlists: "top", searchSize: 2 } } },
+    });
+    const { page } = s;
+    try {
+      await page.locator(".library-grid .entry-card").first().waitFor();
+      const playlists = page.locator(".library-bar > nav.playlists");
+      const addBtn = playlists.locator('button[aria-label="Add a playlist"]');
+      const search = page.locator(".library-bar > .search-row > .search");
+      const searchRow = page.locator(".library-bar > .search-row");
+      const tools = page.locator(".library-bar > .library-tools");
+
+      await playlists.waitFor();
+      await addBtn.waitFor();
+      await search.waitFor();
+      await tools.waitFor();
+
+      const [plBox, addBox, searchBox, rowBox, toolsBox] = await Promise.all([
+        playlists.boundingBox(),
+        addBtn.boundingBox(),
+        search.boundingBox(),
+        searchRow.boundingBox(),
+        tools.boundingBox(),
+      ]);
+      assert.ok(plBox && addBox && searchBox && rowBox && toolsBox, `all bar elements measured at ${width}px`);
+
+      // The playlists container and its + button must stay inside their column and clearly left of the search bar (>= 8px gap).
+      assert.ok(addBox.x + addBox.width <= plBox.x + plBox.width + 2, `at ${width}px: + button right (${addBox.x + addBox.width}) overflowed playlists (${plBox.x + plBox.width})`);
+      assert.ok(addBox.x + addBox.width <= rowBox.x - 8, `at ${width}px: + button right (${addBox.x + addBox.width}) overlaps search row left (${rowBox.x})`);
+      assert.ok(addBox.x + addBox.width <= searchBox.x - 8, `at ${width}px: + button right (${addBox.x + addBox.width}) overlaps search left (${searchBox.x})`);
+      assert.ok(plBox.x + plBox.width <= rowBox.x - 8, `at ${width}px: playlists right (${plBox.x + plBox.width}) overlaps search row left (${rowBox.x})`);
+      // The search row must also stay clearly left of the right-hand library tools.
+      assert.ok(rowBox.x + rowBox.width <= toolsBox.x - 8, `at ${width}px: search row right (${rowBox.x + rowBox.width}) overlaps tools left (${toolsBox.x})`);
+
+      // Clicking the + button opens its menu cleanly (not intercepted by the search bar).
+      await addBtn.click();
+      await page.getByRole("menuitem", { name: "New playlist" }).waitFor();
+      await page.keyboard.press("Escape");
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Background picture picker inside Library look stacks label over description with clean spacing from its button", async () => {
+  const s = await openApp({ state: { library, installs, pickBackground: "/home/player/Pictures/missing-wallpaper.png" } });
+  const { page } = s;
+  try {
+    await page.locator(".library-grid .entry-card").first().waitFor();
+    await page.getByRole("button", { name: /^Library look/ }).first().click();
+    const panel = page.locator(".menu.view-panel");
+    await panel.waitFor();
+
+    const bgHead = panel.locator('.view-section[data-section="background"] > .view-section-head');
+    if ((await bgHead.getAttribute("aria-expanded")) !== "true") await bgHead.click();
+    const bgBody = panel.locator('.view-section[data-section="background"] > .view-section-body');
+    await bgBody.locator(".segmented button", { hasText: "Picture" }).click();
+
+    const row = bgBody.locator(".steam-row-line");
+    const name = row.locator(".option-name");
+    const desc = row.locator(".option-description");
+    const choose = row.locator(".music-buttons button").first();
+    await name.waitFor();
+    await desc.waitFor();
+    await choose.waitFor();
+
+    const [nameBox, descBox, textBox, btnBox] = await Promise.all([
+      name.boundingBox(),
+      desc.boundingBox(),
+      row.locator(".option-text").boundingBox(),
+      choose.boundingBox(),
+    ]);
+    assert.ok(nameBox && descBox && textBox && btnBox, "background picker row boxes measured");
+    // Label ("Picture file") sits strictly above the description ("None chosen..."), never squished inline.
+    assert.ok(nameBox.y + nameBox.height <= descBox.y + 1, `Picture file label (${nameBox.y + nameBox.height}) collided with description (${descBox.y})`);
+    // Text block and Choose button never overlap (either cleanly side-by-side with gap or cleanly stacked).
+    const sideBySide = textBox.x + textBox.width <= btnBox.x - 8;
+    const stacked = textBox.y + textBox.height <= btnBox.y - 4;
+    assert.ok(sideBySide || stacked, `option-text (${JSON.stringify(textBox)}) squished against button (${JSON.stringify(btnBox)})`);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Switching between Grid, Simple and List never calls set_min_size while the window is maximized", async () => {
+  const s = await openApp({ maximized: true, state: { library, installs } });
+  const { page } = s;
+  try {
+    await page.locator(".library-grid .entry-card").first().waitFor();
+    await page.locator(".topbar .row-button").click();
+    await page.locator(".group-row.bottom-row").waitFor();
+
+    await page.locator(".topbar .layout-button").click();
+    await page.locator(".library-sidebar").waitFor();
+
+    await page.locator(".topbar .grid-button").click();
+    await page.locator(".library-grid").waitFor();
+
+    const minSizeCalls = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "plugin:window|set_min_size"));
+    assert.deepEqual(minSizeCalls, [], "set_min_size must not be called while the window is maximized");
+  } finally {
+    await s.close();
+  }
+});
+
+test("Account stays in the top bar, cannot be turned off in Settings → UI → Top Bar, and defaults keep backgrounds, hover blur and bottom scroll mask off", async () => {
+  const s = await openApp({
+    state: {
+      library,
+      installs,
+      // Even if a saved config previously hid account, it must remain shown.
+      settings: { topBarHidden: ["account", "tv"] },
+    },
+  });
+  const { page } = s;
+  try {
+    await page.locator(".library-grid .entry-card").first().waitFor();
+
+    // Account button is visible in the top bar.
+    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Account button always shows in header");
+
+    // Defaults: no blurred coloured background layer, no hover-blur on cards, and no bottom mask-image on cards.
+    assert.equal(await page.locator(".library-background").count(), 0, "blurred background off by default");
+    assert.equal(await page.locator(".library-grid.hover-blur").count(), 0, "card hover blur off by default");
+    const cardMask = await page.locator(".library-grid > .entry-card").first().evaluate((el) => getComputedStyle(el).maskImage);
+    assert.equal(cardMask, "none", "library cards have no intense bottom scroll mask");
+
+    // Resize logo uses steady CSS centering rather than animated transform chasing.
+    const resizeLogoStyle = await page.evaluate(() => {
+      const img = [...document.querySelectorAll('body > img[aria-hidden="true"]')].find((el) => el.getAttribute("src")?.includes("quiver-icon"));
+      return img ? { left: img.style.left, top: img.style.top, transform: img.style.transform } : null;
+    });
+    assert.deepEqual(resizeLogoStyle, { left: "50%", top: "50%", transform: "translate(-50%, -50%)" });
+
+    // Settings → UI → Top Bar has no chip to turn Account off.
+    await page.locator(".topbar button[aria-label='Settings']").click();
+    await page.locator(".settings-nav").waitFor();
+    await page.locator('.settings-nav button[data-section="look"]').click();
+    const topBarSide = page.locator(".settings-side-item", { hasText: "Top Bar" });
+    if (await topBarSide.count()) await topBarSide.first().click();
+    else {
+      const topBarHead = page.locator('section[aria-label="Top Bar"] > h3');
+      if ((await topBarHead.getAttribute("aria-expanded")) === "false") await topBarHead.click();
+    }
+    await page.locator(".top-bar-chips").waitFor();
+    assert.equal(await page.locator('.top-bar-chips .top-bar-chip[data-button="account"]').count(), 0, "Account cannot be toggled off in Top Bar settings");
+    assert.equal(await page.locator('.top-bar-chips .top-bar-chip[data-button="tv"]').count(), 1, "Other buttons remain configurable");
+  } finally {
+    await s.close();
+  }
+});

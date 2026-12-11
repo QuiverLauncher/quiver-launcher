@@ -91,8 +91,8 @@ function picturePaint(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: n
   return paint;
 }
 
-/** Which of the Background section's choices is picked: before there were choices, a picture chosen was shown. */
-export const backgroundMode = (s: Pick<Settings, "libraryBackground" | "libraryBackgroundEffect">) => s.libraryBackgroundEffect ?? (s.libraryBackground ? "picture" : "game");
+/** Which of the Background section's choices is picked: off by default, unless a picture was already chosen. */
+export const backgroundMode = (s: Pick<Settings, "libraryBackground" | "libraryBackgroundEffect">) => s.libraryBackgroundEffect ?? (s.libraryBackground ? "picture" : "off");
 
 /** Behind everything in the page, over the window's own background (app.css). */
 export function LibraryBackground() {

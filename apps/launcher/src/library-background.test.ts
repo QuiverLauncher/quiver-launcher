@@ -33,7 +33,7 @@ test("background helpers clamp level and speed, resolve tint/follow, and infer m
   expect(backgroundFollows({ libraryBackgroundColor: "banner" })).toBe("banner");
   expect(backgroundFollows({ libraryBackgroundColor: "blue" })).toBeUndefined();
 
-  expect(backgroundMode({})).toBe("game");
+  expect(backgroundMode({})).toBe("off");
   expect(backgroundMode({ libraryBackground: "/wall.png" })).toBe("picture");
   expect(backgroundMode({ libraryBackground: "/wall.png", libraryBackgroundEffect: "waves" })).toBe("waves");
 });

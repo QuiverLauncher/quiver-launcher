@@ -447,15 +447,17 @@ export function LibraryPage({
     // (and Sort) and the tools. Less Add a playlist after them.
     const add = big ? 58 : 40;
     const searchLeft = bar.current.classList.contains("search-left");
-    const searchWidth = Math.min(720, Math.max(210, room * 0.6 - 120));
+    const simpleBar = bar.current.classList.contains("simple-bar");
+    const searchWidth = Math.min(720, Math.max(210, room * 0.5 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const left = big
+    const middleWidth = searchWidth + (sortWidth ? sortWidth + 10 : 0);
+    const left = big || simpleBar
       ? room - add
       : searchLeft
         ? room - Math.min(360, searchWidth) - sortWidth - across(tools) - 3 * 20 - add
-        : (room - searchWidth) / 2 - 20 - add;
-    // A tab and the gap after it (.playlists'); one not yet seen, about a playlist's.
-    const widths = tabKeys.current.map((key) => (tabWidths.current.get(look + key) ?? (big ? 180 : 140)) + gap);
+        : (room - middleWidth - 32) / 2 - add;
+    // A tab and the gap after it (.playlists'); one not yet seen, about a playlist's ("All" is much shorter).
+    const widths = tabKeys.current.map((key) => (tabWidths.current.get(look + key) ?? (key === "all" ? (big ? 80 : 54) : big ? 180 : 140)) + gap);
     // More is as wide as what it names: the open playlist, with its menu beside it, when that's among its tabs; else
     // "More…". Each is measured while it shows and kept, as the tabs' are. Going by the More on the screen alone had a
     // More that named a long playlist fold the tabs away (not even All fitted beside it), then, with no More left to

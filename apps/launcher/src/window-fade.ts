@@ -1,17 +1,16 @@
 /**
  * The window resized: everything in it (the top bar, the page, the controller's prompts and focus box) fades out as it
- * starts, and back in once the window has been still a moment. Not as it's moved. Meanwhile Quiver's logo shows in
- * the middle of the window, gliding there as its size changes rather than jumping with each step of it.
+ * starts, and back in once the window has been still a moment. Not as it's moved. Meanwhile Quiver's logo stays centred
+ * in the window with CSS (no per-frame chase/bounce) and fades softly in and out.
  */
 import { native } from "./native";
 
 /** How long the window stays still before everything comes back (ms). */
-const STILL = 350;
-/** The logo's size, and how much of the way to the middle it goes each frame (the rest the next). */
-const LOGO = 72;
-const EASE = 0.22;
+const STILL = 200;
+/** The logo's size in CSS pixels. */
+const LOGO = 64;
 /** How long the logo takes to go, before everything comes back (ms). */
-const LOGO_OUT = 140;
+const LOGO_OUT = 100;
 
 const phone = /Android|iPhone|iPad/.test(navigator.userAgent);
 let out: Animation[] | null = null;
@@ -21,34 +20,13 @@ let timer = 0;
 let logo: HTMLImageElement | null = null;
 let shown: Animation | null = null;
 let showing = false;
-let frame = 0;
-let at: { x: number; y: number } | null = null;
-
-const middle = () => ({ x: (window.innerWidth - LOGO) / 2, y: (window.innerHeight - LOGO) / 2 });
-const place = () => logo && at && (logo.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`);
-
-/** Each frame while it shows: a share of the way to the window's middle, so its jumps as the window's size changes are eased. */
-function glide() {
-  const to = middle();
-  at ??= to;
-  at = { x: at.x + (to.x - at.x) * EASE, y: at.y + (to.y - at.y) * EASE };
-  if (Math.abs(to.x - at.x) < 0.2 && Math.abs(to.y - at.y) < 0.2) at = to;
-  place();
-  frame = requestAnimationFrame(glide);
-}
 
 function showLogo() {
-  if (!logo) return;
-  if (!frame) {
-    at = middle();
-    place();
-    frame = requestAnimationFrame(glide);
-  }
-  if (showing) return;
+  if (!logo || showing) return;
   showing = true;
   const from = getComputedStyle(logo).opacity;
   shown?.cancel();
-  shown = logo.animate([{ opacity: from }, { opacity: 1 }], { duration: 160, delay: from === "0" ? 60 : 0, easing: "ease-out", fill: "forwards" });
+  shown = logo.animate([{ opacity: from }, { opacity: 0.85 }], { duration: 140, delay: from === "0" ? 80 : 0, easing: "ease-out", fill: "forwards" });
 }
 
 function hideLogo() {
@@ -56,17 +34,7 @@ function hideLogo() {
   showing = false;
   const from = getComputedStyle(logo).opacity;
   shown?.cancel();
-  const going = logo.animate([{ opacity: from }, { opacity: 0 }], { duration: LOGO_OUT, easing: "ease-in", fill: "forwards" });
-  shown = going;
-  void going.finished.then(
-    () => {
-      if (shown !== going) return;
-      cancelAnimationFrame(frame);
-      frame = 0;
-      at = null;
-    },
-    () => {},
-  );
+  shown = logo.animate([{ opacity: from }, { opacity: 0 }], { duration: LOGO_OUT, easing: "ease-in", fill: "forwards" });
 }
 
 /** The window's size last heard: a signal that it was resized that changes nothing (one more as it's let go) does nothing. */
@@ -80,7 +48,7 @@ function resized() {
   const all = [document.getElementById("root"), document.querySelector<HTMLElement>(".pad-halo")].filter((el): el is HTMLElement => Boolean(el));
   // Not on a phone, where the keyboard coming up resizes it.
   if (!all.length || phone || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (!out) out = all.map((el) => el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 120, easing: "ease-in", fill: "forwards" }));
+  if (!out) out = all.map((el) => el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 100, easing: "ease-in", fill: "forwards" }));
   // Again, if it was going (resized once more as it went).
   showLogo();
   clearTimeout(timer);
@@ -94,7 +62,7 @@ function resized() {
         fade.cancel();
         // To its own opacity (the focus box hidden while the mouse is used stays hidden).
         const el = (fade.effect as KeyframeEffect | null)?.target;
-        if (el) el.animate([{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], { duration: 180, easing: "ease-out" });
+        if (el) el.animate([{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], { duration: 150, easing: "ease-out" });
       }
     }, LOGO_OUT);
   }, STILL);
@@ -107,7 +75,8 @@ export function fadeOnWindowMove() {
     logo.src = "/quiver-icon-96.png";
     logo.alt = "";
     logo.setAttribute("aria-hidden", "true");
-    Object.assign(logo.style, { position: "fixed", left: "0", top: "0", width: `${LOGO}px`, height: `${LOGO}px`, opacity: "0", pointerEvents: "none", zIndex: "2147483647", willChange: "transform, opacity" });
+    // Centred with CSS rather than an easing chase loop so it never lags or bounces while dragging an edge.
+    Object.assign(logo.style, { position: "fixed", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: `${LOGO}px`, height: `${LOGO}px`, opacity: "0", pointerEvents: "none", zIndex: "2147483647", willChange: "opacity" });
     document.body.appendChild(logo);
   }
   // The page's own, and the window's from the system (a window being dragged larger may tell only that, as it goes).
