@@ -684,9 +684,11 @@ export const native = {
    * their own folder's name; `left`: old copies that couldn't all be deleted.
    */
   moveAppsFolder: (to: string, apps: MovingApp[]) => invoke<{ appsDir: string; moved?: number; inside: string[]; left: string[]; failed: { folder: string; why: string }[] }>("move_apps_folder", { to, apps }),
-  /** Looks in `to` (or its `fromName` / `Apps` subfolder) for apps from a moved apps folder. */
+  /** Looks in `to` (or its `fromName` / `Apps` / `data/apps` subfolder) for apps from a moved apps folder. */
   findAppsInFolder: (to: string, fromName: string | undefined, apps: MovingApp[]) =>
     invoke<{ folder: string; apps: { id: string; dir: string }[] }>("find_apps_in_folder", { to, fromName: fromName ?? null, apps }),
+  /** The ids of installed apps whose folder isn't on disk where it's recorded. */
+  missingApps: (apps: MovingApp[]) => invoke<string[]>("missing_apps", { apps }),
   /** Opens an apps folder (the default, or one an installed app is kept in) in the file manager. */
   openAppsFolder: (path: string) => invoke<void>("open_apps_folder", { path }),
   /** Whether each apps folder is there (a drive not plugged in isn't), and the bytes free on its drive. */

@@ -27,6 +27,12 @@ export type InstallSettings = {
   mods?: ModSettings;
   /** What the player brings of their own, such as their copy of the game, and how the app gets it. */
   setupFiles?: SetupFile[];
+  /**
+   * Which easy setup source Quiver Launcher uses when the port also ships a `recomplauncher.json`:
+   * `"port"` (default) uses `recomplauncher.json`'s inputs & prepare step and suppresses unlinked catalog `setupFiles`;
+   * `"catalog"` uses only the catalog's `setupFiles` and skips `recomplauncher.json`'s inputs & prepare step.
+   */
+  setupSource?: "port" | "catalog";
   /** Where the app keeps its saves, for the launcher's save backups. */
   saves?: SaveSettings;
 };
