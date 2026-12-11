@@ -2275,6 +2275,11 @@ button.apps-folder-missing-toggle:hover { background: color-mix(in srgb, var(--f
  */
 /* What changes inside a card as it's focused (its names making room for Play, say) is laid out within it, not the whole grid again. */
 .library-tile { position: relative; overflow: hidden; contain: layout; container: library-tile / inline-size; }
+/* Offscreen grid cards and grouped sections skip layout, container queries, style and paint during resize and scroll (horizontal rows handle their own culling). overflow-clip-margin preserves card shadows and selection outlines. */
+:is(.library-panelled, .library-unpanelled) .library-grid > .entry-card { content-visibility: auto; contain-intrinsic-size: auto 240px; overflow-clip-margin: 40px; }
+:is(.library-panelled, .library-unpanelled) .library-grid.image-box > .entry-card { contain-intrinsic-size: auto 320px; }
+:is(.library-panelled, .library-unpanelled) .console-section { content-visibility: auto; contain-intrinsic-size: auto 340px; overflow-clip-margin: 40px; }
+.group-row > .library-grid > .entry-card { content-visibility: visible; }
 /*
  * Under a mouse, a library card lifts as Browse's do, eased up and back. Only the lift eases, which the compositor
  * moves alone, and not with the focus: a held d-pad's steps still lift at once (.entry-card above), without redrawing.
@@ -4680,8 +4685,8 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 /* Blue, also in Settings' card preview, whose own button look would otherwise grey them. */
 .library-grid.blue-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary) { color: var(--on-accent); background: var(--accent); }
 .library-grid.blue-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary):is(:hover, :focus-visible) { background: var(--accent-hover); }
-/* A combined card's ports, once one is chosen: a small dark frosted button at its top left, the stack and how many. */
-.tile-overlay > .tile-ports { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; height: 30px; margin: 0; padding: 0 9px; border: 0; border-radius: 8px; color: #fff; background: rgb(0 0 0 / 0.38); backdrop-filter: blur(5px); font-size: 13px; font-weight: 700; }
+/* A combined card's ports, once one is chosen: a small dark pill at its top left, the stack and how many. Avoids per-card GPU backdrop-filter surfaces while unhovered. */
+.tile-overlay > .tile-ports { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; height: 30px; margin: 0; padding: 0 9px; border: 0; border-radius: 8px; color: #fff; background: rgb(15 18 24 / 0.68); font-size: 13px; font-weight: 700; }
 /* Always there, as it is on hover: the card's stack and how many ports, unchanged. */
 .library-tile .tile-overlay > .tile-ports { visibility: visible; }
 .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) { color: #fff; background: rgb(0 0 0 / 0.65); }
@@ -5400,7 +5405,7 @@ body { user-select: none; -webkit-user-select: none; }
 .library-bar .library-tools > :is(.tool.icon-only.view-options-button, .add-app.primary) svg { color: inherit; transition: color 0.2s ease; }
 /* The card buttons' acrylic: neutral grey frosted glass, alike on every card and every button, the stack button too. The
    picture behind blurred but not made more colourful (no saturate boost), so no button takes on its colours. */
-.library-grid:not(.blue-buttons) .library-tile .tile-overlay button, .library-grid.blue-buttons .library-tile .tile-overlay :is(.tile-icon, .tile-icons .menu-button, .tile-ports) { backdrop-filter: blur(12px) saturate(0.7) !important; -webkit-backdrop-filter: blur(12px) saturate(0.7) !important; box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 14px rgb(0 0 0 / 0.18) !important; }
+.library-grid:not(.blue-buttons) .library-tile .tile-overlay button:not(.tile-ports), .library-grid.blue-buttons .library-tile .tile-overlay :is(.tile-icon, .tile-icons .menu-button), :where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover .tile-overlay > .tile-ports, .library-grid .library-tile[data-focus] .tile-overlay > .tile-ports { backdrop-filter: blur(12px) saturate(0.7) !important; -webkit-backdrop-filter: blur(12px) saturate(0.7) !important; box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 14px rgb(0 0 0 / 0.18) !important; }
 .library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)) { background: rgb(120 126 136 / 0.42) !important; color: #fff !important; }
 .library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)):is(:hover, :focus-visible, [aria-expanded="true"]) { background: rgb(140 146 156 / 0.55) !important; }
 /* Simple: the big card's white wash fades in and out (past the cards' "no hover animation"), and stays under its buttons,

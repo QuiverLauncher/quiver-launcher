@@ -699,7 +699,16 @@ export function LibraryPage({
     const root = libraryBox.current;
     if (!fadeUnder || !box || !root) return;
     // Stuck, its top is 28px above the page's (app.css's .library-sticky): its bottom is that much less than its height down.
-    const measure = new ResizeObserver(() => root.style.setProperty("--under-bar", `${Math.max(0, box.offsetHeight - 28)}px`));
+    // Only write --under-bar when the height actually changes so horizontal resizes don't invalidate inherited styles across the whole library grid.
+    let last = "";
+    const update = () => {
+      const next = `${Math.max(0, box.offsetHeight - 28)}px`;
+      if (next === last) return;
+      last = next;
+      root.style.setProperty("--under-bar", next);
+    };
+    update();
+    const measure = new ResizeObserver(update);
     measure.observe(box);
     return () => {
       measure.disconnect();
