@@ -70,13 +70,14 @@ function useSideBySide() {
   const { config, settings } = useLauncher();
   // The interface size zooms the page by its scale.
   const scale = settings.scale ?? 1;
-  const [width, setWidth] = useState(window.innerWidth);
+  const [wide, setWide] = useState(() => window.innerWidth / scale >= SIDE_BY_SIDE_WIDTH);
   useEffect(() => {
-    const resize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-  return width / scale >= SIDE_BY_SIDE_WIDTH && config.os !== "android" && config.os !== "ios";
+    const check = () => setWide(window.innerWidth / scale >= SIDE_BY_SIDE_WIDTH);
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
+  }, [scale]);
+  return wide && config.os !== "android" && config.os !== "ios";
 }
 
 /** `onRunSetup` opens the first start's setup (setup.tsx) again, from General. `start`: a section to open on. */

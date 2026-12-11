@@ -386,13 +386,13 @@ export function useSidebarFits() {
   const { config, settings } = useLauncher();
   // The interface size zooms the page by its scale.
   const scale = settings.scale ?? 1;
-  const [width, setWidth] = useState(window.innerWidth);
+  const [wide, setWide] = useState(() => window.innerWidth / scale >= SIDEBAR_MIN_WIDTH);
   useEffect(() => {
-    const resize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-  const wide = width / scale >= SIDEBAR_MIN_WIDTH;
+    const check = () => setWide(window.innerWidth / scale >= SIDEBAR_MIN_WIDTH);
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
+  }, [scale]);
   return wide && config.os !== "android" && config.os !== "ios";
 }
 

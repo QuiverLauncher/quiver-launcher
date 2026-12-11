@@ -494,9 +494,19 @@ export function LibraryPage({
   useLayoutEffect(fitTabs);
   useEffect(() => {
     if (!bar.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => fitTabs());
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fitTabs();
+      });
+    });
     observer.observe(bar.current);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hidden = new Set(settings.hidden);
   const collection = collections.find((c) => c.key === tab);

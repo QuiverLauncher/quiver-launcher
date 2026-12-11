@@ -2483,9 +2483,15 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const tv = tvModeOn(settings, config);
   // Again as the window changes: TV mode's going full screen, or the launcher moving to another screen.
   useEffect(() => {
-    const apply = () => document.documentElement.style.setProperty("zoom", String(pageZoom(settings.scale ?? 1, tv, window.innerWidth, window.innerHeight)));
+    let last = document.documentElement.style.getPropertyValue("zoom");
+    const apply = () => {
+      const next = String(pageZoom(settings.scale ?? 1, tv, window.innerWidth, window.innerHeight));
+      if (next === last) return;
+      last = next;
+      document.documentElement.style.setProperty("zoom", next);
+    };
     apply();
-    window.addEventListener("resize", apply);
+    window.addEventListener("resize", apply, { passive: true });
     return () => window.removeEventListener("resize", apply);
   }, [settings.scale, tv]);
   // TV mode fills the screen, as a console does, and leaving it puts the window back: unless full screen is the

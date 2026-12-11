@@ -261,12 +261,14 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
     const cardMask = await page.locator(".library-grid > .entry-card").first().evaluate((el) => getComputedStyle(el).maskImage);
     assert.equal(cardMask, "none", "library cards have no intense bottom scroll mask");
 
-    // Resize logo uses steady CSS centering rather than animated transform chasing.
-    const resizeLogoStyle = await page.evaluate(() => {
-      const img = [...document.querySelectorAll('body > img[aria-hidden="true"]')].find((el) => el.getAttribute("src")?.includes("quiver-icon"));
-      return img ? { left: img.style.left, top: img.style.top, transform: img.style.transform } : null;
-    });
-    assert.deepEqual(resizeLogoStyle, { left: "50%", top: "50%", transform: "translate(-50%, -50%)" });
+    // Resizing the window keeps the UI live at full opacity with no jarring logo overlay.
+    const resizeLogos = await page.evaluate(() => [...document.querySelectorAll('body > img[aria-hidden="true"]')].filter((el) => el.getAttribute("src")?.includes("quiver-icon")).length);
+    assert.equal(resizeLogos, 0, "no resize logo overlay attached to body");
+    await page.setViewportSize({ width: 1100, height: 760 });
+    await page.waitForTimeout(50);
+    const rootOpacity = await page.evaluate(() => Number(getComputedStyle(document.getElementById("root")).opacity));
+    assert.equal(rootOpacity, 1, "resizing never fades the app to blank");
+    await page.setViewportSize({ width: 1280, height: 800 });
 
     // Settings → UI → Top Bar has no chip to turn Account off.
     await page.locator(".topbar button[aria-label='Settings']").click();
