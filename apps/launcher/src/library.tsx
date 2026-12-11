@@ -40,6 +40,7 @@ import { GroupRow } from "./group-row";
 const ROW_MORE = 24;
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
+import { SupportBanner, useSupportBannerShown } from "./support-banner";
 import { byWhen } from "./sidebar";
 import { GameTile, LibraryTile } from "./library-tile";
 import { closesOutside } from "./overlay";
@@ -183,6 +184,8 @@ export function LibraryPage({
   const colorMenu = useRef<((x: number, y: number) => void) | null>(null);
   // A right-click on the banners: Customise banners, which opens View options at its Banners section.
   const bannerMenu = useRef<((x: number, y: number) => void) | null>(null);
+  // After an update, the Support Quiver banner in the banners' place, until it's dismissed.
+  const supportShown = useSupportBannerShown();
   const viewOpener = useRef<((x: number, y: number) => void) | null>(null);
   const customiseBanners = () => (openViewSection("banners"), viewOpener.current?.(0, 0));
   // The same on the search bar: Customise search bar.
@@ -839,6 +842,19 @@ export function LibraryPage({
     </span>
   );
   const empty = hiddenNote ? hiddenNote : collection && !search && !filtering ? (collection.follows ? t`Nothing in this playlist.` : t`No apps in this playlist yet. Add some from each app's menu, or edit its filters.`) : t`Nothing here.`;
+  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
+  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
+  // search or filters, so the page doesn't jump as they change. None when turned off.
+  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
+  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
+  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
+  const updatedApps = bannerPool
+    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
+    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
+  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
+  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
+  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
+  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   if (sidebar && page) {
     // Under headings by console, or by when they were played or added; else one list.
     const groups: [string, Entry[]][] = groupBy
@@ -856,6 +872,12 @@ export function LibraryPage({
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
+      {/* The banners over the List layout too, pushing the list and the page beside it down. */}
+      {view.continuePlaying && (supportShown || banners.length > 0) && (
+        <div className="sidebar-banners">
+          {supportShown ? <SupportBanner tall={view.tallBanner} /> : <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        </div>
+      )}
       <SidebarLayout
         side={
           <>
@@ -995,19 +1017,6 @@ export function LibraryPage({
   const isPinned = (name: string) => pinnedNow.has(`${shelvesBy}:${name}`);
   const shelves = shelvesBy ? sections(items, shelvesBy, { names: consoleNames, makers, status: statusOf }) : [];
   if (shelvesBy && pinnedNow.size) shelves.sort((a, b) => Number(isPinned(b[0])) - Number(isPinned(a[0])));
-  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
-  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
-  // search or filters, so the page doesn't jump as they change. None when turned off.
-  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
-  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
-  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
-  const updatedApps = bannerPool
-    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
-    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
-  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
-  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
-  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
-  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   // By name or by game, and not in sections: the letters the apps file under, for the triggers and the index.
   const byLetter = !shelvesBy && (order === "name" || order === "game");
   const letterFor = (e: Entry) => letterOf(order === "game" ? (e.games[0]?.title ?? e.projectName) : e.projectName);
@@ -1101,7 +1110,7 @@ export function LibraryPage({
   const body = (
     <>
       <PlaylistsTip panel={panel} fits={fits && !tv && !sidebar} onPanel={() => setView({ playlists: "side" })} />
-        {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "top" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
@@ -1269,7 +1278,7 @@ export function LibraryPage({
         </>,
         )}
         {/* Banners: Middle, under the search and its filters, over the library, as Browse has its featured apps. */}
-        {banners.length > 0 && view.bannerPlace === "middle" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "middle" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {notes}
         {/* Empty but for other platforms' apps: the way to them under it. */}
         {nothing && (

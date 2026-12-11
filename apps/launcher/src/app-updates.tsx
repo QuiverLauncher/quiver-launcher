@@ -6,7 +6,7 @@
  * early by asking, and right away, a release VirusTotal warned of or flagged asks first when the player installs it, though
  * an automatic update takes it without asking (store.tsx `installNow`).
  */
-import { Download, Clock, PackageCheck, Rocket, ShieldCheck, Zap } from "lucide-react";
+import { Download, Clock, PackageCheck, Rocket, ShieldCheck, ShieldQuestion } from "lucide-react";
 import type { ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -34,7 +34,7 @@ export function AppUpdatesSetting({ inSetup = false }: { inSetup?: boolean }) {
     setSettings((s) => withAppUpdates(s, to));
     track("app_updates_mode_set", { mode: to, in_setup: inSetup });
   };
-  const option = (to: Mode, icon: ReactNode, title: string, text: string) => (
+  const option = (to: Mode, icon: ReactNode, title: string, text: ReactNode) => (
     <button type="button" role="radio" aria-checked={mode === to} className="add-choice update-choice" onClick={() => pick(to)}>
       {icon}
       <span>
@@ -59,13 +59,13 @@ export function AppUpdatesSetting({ inSetup = false }: { inSetup?: boolean }) {
           "wait",
           <ShieldCheck size={22} aria-hidden="true" />,
           t({ message: "Wait 48 hours (recommended)", comment: "How apps update: only to releases that have been out for 48 hours" }),
-          t`Updates arrive 48 hours after they come out. That gives Quiver time to withdraw a harmful release before it reaches you. You can still update an app early yourself.`,
+          inSetup ? <Trans>Updates land <strong>48 hours</strong> after release, so Quiver can catch anything harmful first.</Trans> : t`Updates arrive 48 hours after they come out. That gives Quiver time to withdraw a harmful release before it reaches you. You can still update an app early yourself.`,
         )}
         {option(
           "newest",
-          <Zap size={22} aria-hidden="true" />,
+          <ShieldQuestion size={22} aria-hidden="true" />,
           t({ message: "Newest right away", comment: "How apps update: to the newest release as soon as it's out, without waiting 48 hours" }),
-          t`Updates install as soon as they come out, without asking first. If one turns out to be harmful, you may already have it before Quiver can withdraw it. Quiver still stops releases it has blocked.`,
+          inSetup ? <Trans>Every update <strong>the moment it's out</strong>. Releases Quiver has blocked are still stopped.</Trans> : t`Updates install as soon as they come out, without asking first. If one turns out to be harmful, you may already have it before Quiver can withdraw it. Quiver still stops releases it has blocked.`,
         )}
       </div>
       {!inSetup && <SettingsGroup icon={<PackageCheck size={16} aria-hidden="true" />} title={<Trans comment="Settings → App updates: the group of installing updates by themselves and pre-releases">What to install</Trans>} />}

@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@lingui/core/macro";
-import { SettingsGroup } from "./settings-heading";
+import { OptionText, SettingsGroup } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { Pencil, Tags, Trash2 } from "lucide-react";
 import { Button } from "@quiverlauncher/ui/controls";
@@ -68,7 +68,7 @@ export function TagSettings() {
   const own = tagCounts(library);
   const { tags: theirs, known } = useCatalogTags();
   const [open, setOpen] = useState<TagsTab | null>(null);
-  const section = useRef<HTMLElement>(null);
+  const section = useRef<HTMLDivElement>(null);
   // Asked for from an app's Tags menu: on the player's own, as Settings opens here or while it shows already.
   useEffect(() => {
     const take = () => {
@@ -84,45 +84,46 @@ export function TagSettings() {
   const off = theirs.filter(({ tag }) => hiddenEverywhere(hidden, tag)).length;
   const any = own.length > 0 || theirs.length > 0;
   return (
-    // A group in Settings → General → Library + Discover.
-    <section ref={section} className="settings-tags" aria-label={t`Tags`}>
-      <SettingsGroup icon={<Tags size={16} aria-hidden="true" />} title={<Trans comment="Settings section: the player's own tags and the catalog's">Tags</Trans>} />
-      <p className="muted">
-        {any ? (
-          <Trans>Your own tags, which you can rename or delete on every app at once, and the tags your apps have from the catalog, which you can hide on this computer.</Trans>
-        ) : (
-          <Trans>You haven't tagged any apps yet. Add tags from an app's menu, under Tags.</Trans>
-        )}
-      </p>
-      {any && (
-        <div className="tags-summary">
-          {/* First, at the line's start: Down from the Platforms above lands on it, not on the next section's button. */}
-          <Button variant="main" onClick={() => setOpen(own.length || !theirs.length ? "yours" : "catalog")}>
-            <Trans comment="Button: opens the window listing the player's tags and the catalog's">Manage tags</Trans>
-          </Button>
-          <span role="status" className="tags-summary-counts">
-            <span>
-              <strong>{own.length}</strong> <span className="muted">{plural(own.length, { one: "of your tags", other: "of your tags" })}</span>
-            </span>
-            <span>
-              <strong>{theirs.length}</strong>{" "}
-              <span className="muted">
+    // A group in Settings → General → Library + Discover: its rows straight in that section, as its other groups' are.
+    <>
+      <SettingsGroup ref={section} icon={<Tags size={16} aria-hidden="true" />} title={<Trans comment="Settings section: the player's own tags and the catalog's">Tags</Trans>} />
+      {/* The setting's name and what there is under it, Manage tags on the right. */}
+      <div className="steam-row-line">
+        <OptionText
+          name={<Trans comment="Setting: the player's own tags and the catalog's, opened with Manage tags">Your tags and the catalog's</Trans>}
+          description={
+            any ? (
+              <span role="status">
+                {plural(own.length, { one: "# of your tags", other: "# of your tags" })}
+                {" · "}
                 {off === 0
-                  ? t({ message: "from the catalog", comment: "After how many catalog tags the library's apps have, when none is hidden" })
-                  : plural(off, { one: "from the catalog, # hidden", other: "from the catalog, # hidden" })}
+                  ? plural(theirs.length, { one: "# from the catalog", other: "# from the catalog" })
+                  : t`${theirs.length} from the catalog, ${off} hidden`}
               </span>
-            </span>
-          </span>
-        </div>
-      )}
+            ) : (
+              <Trans>You haven't tagged any apps yet. Add tags from an app's menu, under Tags.</Trans>
+            )
+          }
+        />
+        {any && (
+          <div className="music-buttons">
+            <Button onClick={() => setOpen(own.length || !theirs.length ? "yours" : "catalog")}>
+              <Trans comment="Button: opens the window listing the player's tags and the catalog's">Manage tags</Trans>
+            </Button>
+          </div>
+        )}
+      </div>
       {(theirs.length > 0 || hidden?.hideNew) && (
         <label className="toggle">
           <input type="checkbox" checked={Boolean(hidden?.hideNew)} onChange={(e) => setSettings((s) => ({ ...s, hiddenTags: hideNewTags(s.hiddenTags, e.target.checked, known()) }))} />
-          <Trans>Hide tags the catalog adds from now on</Trans>
+          <OptionText
+            name={<Trans comment="Setting: new tags from the catalog start hidden">Hide new catalog tags</Trans>}
+            description={<Trans>Hide tags the catalog adds from now on</Trans>}
+          />
         </label>
       )}
       {open && <TagsDialog tab={open} onClose={() => setOpen(null)} />}
-    </section>
+    </>
   );
 }
 

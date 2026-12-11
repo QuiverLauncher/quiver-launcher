@@ -7,7 +7,7 @@ import { boxZoom } from "./zoom";
 import { createPortal } from "react-dom";
 import { GameTile, LibraryTile } from "./library-tile";
 import { Popover } from "./library";
-import { SettingsGroup } from "./settings-heading";
+import { OptionText, SettingsGroup } from "./settings-heading";
 import { BackgroundOptions } from "./library-background-setting";
 import { Library as LibraryIcon, ArrowUpRight, Eye, Filter, Gamepad, WrapText, Heading, AlignLeft, Tag, ThumbsUp, CalendarClock, RefreshCw, Monitor, Bot, CircleCheck, CircleArrowUp, Globe, SlidersHorizontal, Image as ImageIcon, Blend, AppWindow, Play, CircleOff, Sparkles, Circle, Waves, Palette, MousePointer2, Droplets, SunDim, Hash, Search, Pin, ListChecks, Type, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, ListVideo, ArrowDownToLine, PanelBottom, SquareDashed, Folder, CaseSensitive, Check, Group, ChevronDown, EyeOff, Gamepad2, Ghost, Layers, Grid2x2, Grid3x3, LayoutGrid, List, PanelLeft, PanelTop, RectangleHorizontal, RectangleVertical, Square, MousePointerClick, PaintBucket, Layers2, Gauge, Repeat, MoveHorizontal, ArrowLeftRight, StepForward, Maximize2, ArrowUpFromLine, AlignCenter, AlignJustify, AlignVerticalSpaceAround, ArrowUpToLine, ChevronRight, ChevronsRight, Contrast, Disc3, Droplet, Equal, Expand, FastForward, Minus, Package, PanelLeftClose, PanelLeftOpen, Shrink } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -1145,9 +1145,46 @@ export function usePlatforms() {
  * A box for each platform, at least one ticked; in the library's platform menu and in Settings. In the library's, by
  * each platform not ticked, how many of its apps ticking it would show (`hidden`), rather than a line under its filters.
  */
-export function PlatformChoice({ onChange, hidden }: { onChange?: () => void; hidden?: Partial<Record<Platform, number>> }) {
+export function PlatformChoice({ onChange, hidden, inSettings }: { onChange?: () => void; hidden?: Partial<Record<Platform, number>>; inSettings?: boolean }) {
   const { platforms, picked, set } = usePlatforms();
   const change = (next: Platform[]) => (set(next), onChange?.());
+  // In Settings: as its other rows (Sounds'), a switch for each platform with its name, then the note and the reset.
+  if (inSettings)
+    return (
+      <>
+        {PLATFORMS.map((os) => {
+          const on = platforms.includes(os);
+          const Icon = OS_ICONS[os];
+          const count = on ? 0 : (hidden?.[os] ?? 0);
+          return (
+            <label key={os} className="toggle">
+              {/* The last one ticked stays: a library of no platform's apps would be empty. */}
+              <input type="checkbox" checked={on} disabled={on && platforms.length === 1} onChange={() => change(on ? platforms.filter((p) => p !== os) : [...platforms, os])} />
+              <OptionText
+                name={
+                  <span className="with-icon">
+                    <Icon aria-hidden />
+                    {OS_NAMES[os]}
+                  </span>
+                }
+                description={count > 0 ? plural(count, { one: "# app hidden", other: "# apps hidden" }) : undefined}
+              />
+            </label>
+          );
+        })}
+        <p className="muted">
+          <Trans>Apps installed here always show.</Trans>
+          {picked && (
+            <>
+              {" "}
+              <button type="button" className="text-button" onClick={() => change([])}>
+                <Trans comment="Puts the library's platforms back to this device's own">Just this device's</Trans>
+              </button>
+            </>
+          )}
+        </p>
+      </>
+    );
   return (
     <div className="view-choice platform-choice">
       <span className="view-label">
@@ -1189,17 +1226,17 @@ export function PlatformChoice({ onChange, hidden }: { onChange?: () => void; hi
 const NAME_LINES_ICONS: Record<string, ReactNode> = { "one": <Minus size={15} aria-hidden="true" />, "two": <Equal size={15} aria-hidden="true" />, "full": <AlignJustify size={15} aria-hidden="true" /> };
 const NAME_ORDERS_ICONS: Record<string, ReactNode> = { "game": <Disc3 size={15} aria-hidden="true" />, "app": <Package size={15} aria-hidden="true" /> };
 const PADDINGS_ICONS: Record<string, ReactNode> = { "0": <Shrink size={15} aria-hidden="true" />, "1": <Square size={15} aria-hidden="true" />, "2": <Expand size={15} aria-hidden="true" /> };
-const BANNER_PLACES_ICONS: Record<string, ReactNode> = { "top": <ArrowUpToLine size={15} aria-hidden="true" />, "middle": <AlignVerticalSpaceAround size={15} aria-hidden="true" /> };
+export const BANNER_PLACES_ICONS: Record<string, ReactNode> = { "top": <ArrowUpToLine size={15} aria-hidden="true" />, "middle": <AlignVerticalSpaceAround size={15} aria-hidden="true" /> };
 const BANNER_SHOWS_ICONS: Record<string, ReactNode> = { "playing": <Play size={15} aria-hidden="true" />, "updates": <CircleArrowUp size={15} aria-hidden="true" />, "all": <Layers size={15} aria-hidden="true" /> };
 const BANNER_SLIDES_ICONS: Record<string, ReactNode> = { "3": <ChevronRight size={15} aria-hidden="true" />, "5": <ChevronsRight size={15} aria-hidden="true" />, "10": <FastForward size={15} aria-hidden="true" /> };
 const BANNER_SCROLLS_ICONS: Record<string, ReactNode> = { "page": <ArrowDownToLine size={15} aria-hidden="true" />, "slides": <ArrowLeftRight size={15} aria-hidden="true" /> };
-const SEARCH_ALIGNS_ICONS: Record<string, ReactNode> = { "left": <AlignLeft size={15} aria-hidden="true" />, "center": <AlignCenter size={15} aria-hidden="true" /> };
+export const SEARCH_ALIGNS_ICONS: Record<string, ReactNode> = { "left": <AlignLeft size={15} aria-hidden="true" />, "center": <AlignCenter size={15} aria-hidden="true" /> };
 const SEARCH_LOOKS_ICONS: Record<string, ReactNode> = { "classic": <Square size={15} aria-hidden="true" />, "clear": <SquareDashed size={15} aria-hidden="true" />, "acrylic": <Droplets size={15} aria-hidden="true" /> };
 const CARD_BUTTONS_ICONS: Record<string, ReactNode> = { "dark": <Contrast size={15} aria-hidden="true" />, "blue": <Droplet size={15} aria-hidden="true" /> };
 const GAME_COLOUR_MODES_ICONS: Record<string, ReactNode> = { "hover": <MousePointer2 size={15} aria-hidden="true" />, "auto": <Repeat size={15} aria-hidden="true" />, "banner": <GalleryThumbnails size={15} aria-hidden="true" /> };
 const SIDEBAR_SIZES_ICONS: Record<string, ReactNode> = { "fit": <MoveHorizontal size={15} aria-hidden="true" />, "narrow": <PanelLeftClose size={15} aria-hidden="true" />, "wide": <PanelLeft size={15} aria-hidden="true" />, "wider": <PanelLeftOpen size={15} aria-hidden="true" /> };
-const SEARCH_SIZES_ICONS: Record<string, ReactNode> = { "0": <Search size={12} aria-hidden="true" />, "1": <Search size={15} aria-hidden="true" />, "2": <Search size={18} aria-hidden="true" /> };
-const SEARCH_ALIGNS: ["center" | "left", MessageDescriptor][] = [
+export const SEARCH_SIZES_ICONS: Record<string, ReactNode> = { "0": <Search size={12} aria-hidden="true" />, "1": <Search size={15} aria-hidden="true" />, "2": <Search size={18} aria-hidden="true" /> };
+export const SEARCH_ALIGNS: ["center" | "left", MessageDescriptor][] = [
   ["left", msg({ message: "Left", comment: "Library view option, Search bar place: at the left, the playlists in the middle" })],
   ["center", msg({ message: "Middle", comment: "Library view option, Search bar place: in the middle" })],
 ];
@@ -1208,7 +1245,7 @@ const PADDINGS: ["0" | "1" | "2", MessageDescriptor][] = [
   ["1", msg({ message: "Normal", comment: "Library view option, Padding" })],
   ["2", msg({ message: "Comfortable", comment: "Library view option, Padding: the most room" })],
 ];
-const SEARCH_SIZES: ["0" | "1" | "2", MessageDescriptor][] = [
+export const SEARCH_SIZES: ["0" | "1" | "2", MessageDescriptor][] = [
   ["0", msg({ message: "Small", comment: "Library view option, Search bar size" })],
   ["1", msg({ message: "Medium", comment: "Library view option, Search bar size" })],
   ["2", msg({ message: "Large", comment: "Library view option, Search bar size" })],
@@ -1227,7 +1264,7 @@ const CARD_CLICK_ICONS: Record<CardClick, ReactNode> = {
   play: <Play size={15} aria-hidden="true" />,
   none: <CircleOff size={15} aria-hidden="true" />,
 };
-const LAYOUT_ICONS: Record<LibraryView["layout"], ReactNode> = { grid: <LayoutGrid size={15} aria-hidden="true" />, row: <Gamepad size={15} aria-hidden="true" />, sidebar: <List size={15} aria-hidden="true" /> };
+export const LAYOUT_ICONS: Record<LibraryView["layout"], ReactNode> = { grid: <LayoutGrid size={15} aria-hidden="true" />, row: <Gamepad size={15} aria-hidden="true" />, sidebar: <List size={15} aria-hidden="true" /> };
 const PLAYLISTS_ICONS: Record<PlaylistsPlace, ReactNode> = { top: <PanelTop size={15} aria-hidden="true" />, side: <PanelLeft size={15} aria-hidden="true" />, none: <EyeOff size={15} aria-hidden="true" /> };
 const IMAGE_ICONS: Record<CardImage, ReactNode> = {
   cover: <RectangleHorizontal size={15} aria-hidden="true" />,
@@ -1288,7 +1325,7 @@ function LevelSlider({ label, icon, value, onChange, always, look }: { look?: re
  * left and right move it (data-arrows), as the arrow keys do; up and down leave it. While it moves, only the grids'
  * size changes; it's saved once it stops, as saving draws the whole launcher again, every card with it.
  */
-function CardSizeSlider({ value, onChange }: { value: number; onChange: (scale: number) => void }) {
+export function CardSizeSlider({ value, onChange }: { value: number; onChange: (scale: number) => void }) {
   const label = t`Card size`;
   const [moving, setMoving] = useState<number | null>(null);
   const shown = moving ?? value;
@@ -1412,10 +1449,12 @@ function LookPick({ section, target, onPick, allowed }: { section: LookSection; 
   const icons: Record<Layout, ReactNode> = { sidebar: <List size={14} aria-hidden="true" />, grid: <LayoutGrid size={14} aria-hidden="true" />, row: <Gamepad size={14} aria-hidden="true" /> };
   const global = t({ message: "Global settings apply to:", comment: "Settings: the tooltip of the globe in a small custom menu, over the layouts it's for (and in red, the ones it isn't)" });
   const all = ["sidebar", "grid", "row"] as Layout[];
-  const usedBy = all.filter((l) => !allowed || allowed.includes(l));
+  const allowedHere = all.filter((l) => !allowed || allowed.includes(l));
+  // Only those the global ones are working on now: a layout with its own (custom) settings applied isn't listed.
+  const usedBy = allowedHere.filter((l) => !hasLookOwn(settings, l, section));
   return (
     <span className="layout-pick" role="group" aria-label={t({ message: "Settings for", comment: "Settings: the picker beside a part's title, Global or a library layout" })}>
-      <button type="button" aria-pressed={target === "global"} aria-label={`${global} ${usedBy.map(layoutTip).join(", ")}`} data-tip={global} data-tip-layouts={usedBy.join(",")} data-tip-layouts-off={all.filter((l) => !usedBy.includes(l)).join(",")} onClick={() => (target !== "global" && sound("globalCustom"), onPick("global"))}>
+      <button type="button" aria-pressed={target === "global"} aria-label={`${global} ${usedBy.map(layoutTip).join(", ")}`} data-tip={global} data-tip-layouts={usedBy.join(",")} data-tip-layouts-off={all.filter((l) => !allowedHere.includes(l)).join(",")} onClick={() => (target !== "global" && sound("globalCustom"), onPick("global"))}>
         <Globe size={14} aria-hidden="true" />
       </button>
       {(["sidebar", "grid", "row"] as Layout[]).map((l) => {
@@ -1718,7 +1757,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
   );
 }
 
-function Choice<T extends string>({ label, labelIcon, options, icons, value, onChange, bare, tip, className, marked, look, optionTip }: { optionTip?: (option: T) => { tip: string; icon: string }; look?: readonly string[]; className?: string; label: string; labelIcon?: ReactNode; options: [T, MessageDescriptor][]; icons?: Record<T, ReactNode>; value: T | null; onChange: (value: T) => void; bare?: boolean; tip?: string; marked?: (option: T) => boolean }) {
+export function Choice<T extends string>({ label, labelIcon, options, icons, value, onChange, bare, tip, className, marked, look, optionTip }: { optionTip?: (option: T) => { tip: string; icon: string }; look?: readonly string[]; className?: string; label: string; labelIcon?: ReactNode; options: [T, MessageDescriptor][]; icons?: Record<T, ReactNode>; value: T | null; onChange: (value: T) => void; bare?: boolean; tip?: string; marked?: (option: T) => boolean }) {
   const buttons = (
     <div className="segmented" role="group" aria-label={label} data-tip={bare ? tip : undefined}>
       {options.map(([option, text]) => (
@@ -1769,24 +1808,24 @@ const BACKGROUND_EFFECT_ICONS: Record<Effect, ReactNode> = {
 };
 
 /** Continue playing's banner (View options' Banners). */
-const BANNER_SIZES: ["off" | "on" | "tall", MessageDescriptor][] = [
+export const BANNER_SIZES: ["off" | "on" | "tall", MessageDescriptor][] = [
   ["off", msg({ message: "Off", comment: "Banners: no Continue playing banner" })],
   ["on", msg({ message: "Short", comment: "Banners: the banners at their usual height" })],
   ["tall", msg({ message: "Tall", comment: "Banners: the Continue playing banner, taller" })],
 ];
-const BANNER_ICONS: Record<"off" | "on" | "tall", ReactNode> = {
+export const BANNER_ICONS: Record<"off" | "on" | "tall", ReactNode> = {
   off: <EyeOff size={15} aria-hidden="true" />,
   on: <RectangleHorizontal size={15} aria-hidden="true" />,
   tall: <Square size={15} aria-hidden="true" />,
 };
 
 /** Where cards show their names (View options' Show names). */
-const NAME_PLACES: ["off" | "inside" | "below", MessageDescriptor][] = [
+export const NAME_PLACES: ["off" | "inside" | "below", MessageDescriptor][] = [
   ["off", msg({ message: "Off", comment: "Show names: cards show no name" })],
   ["inside", msg({ message: "Inside", comment: "Show names: in a band on the card's picture" })],
   ["below", msg({ message: "Below", comment: "Show names: under the card's picture" })],
 ];
-const NAME_PLACE_ICONS: Record<"off" | "inside" | "below", ReactNode> = {
+export const NAME_PLACE_ICONS: Record<"off" | "inside" | "below", ReactNode> = {
   off: <EyeOff size={15} aria-hidden="true" />,
   inside: <PanelBottom size={15} aria-hidden="true" />,
   below: <ArrowDownToLine size={15} aria-hidden="true" />,
@@ -1872,7 +1911,7 @@ function LookBackdrop() {
   );
 }
 
-function LibraryLookPreview({ layout }: { layout: Layout }) {
+export function LibraryLookPreview({ layout }: { layout: Layout }) {
   const { settings } = useLauncher();
   // The layout picked above it, as it looks: the global settings, its own over them.
   const view: LibraryView = { ...lookViewFor(settings, layout), layout };
@@ -1906,14 +1945,18 @@ function LibraryLookPreview({ layout }: { layout: Layout }) {
       <span />
     </span>
   );
+  // As the library lays them out: only the grid has a side panel of playlists; the List layout has its banners at the
+  // top and its search bar at the head of its list, not across the page.
+  const list = view.layout === "sidebar";
+  const side = view.layout === "grid" && view.playlists === "side";
   return (
     <div className="view-choice look-sample" aria-hidden="true">
-      <div className="look-preview" data-lit={lit ?? undefined} data-keys={keys} data-size={view.searchSize} data-padding={view.padding} data-side={view.playlists === "side" || undefined}>
+      <div className="look-preview" data-lit={lit ?? undefined} data-keys={keys} data-size={view.searchSize} data-padding={view.padding} data-side={side || undefined} data-cards={view.size} data-names={view.names ? (view.namesInside ? "inside" : "under") : "none"}>
         <LookBackdrop />
-        {view.playlists === "side" && <span className="look-panel" />}
+        {side && <span className="look-panel" />}
         <span className="look-page">
-          {view.bannerPlace === "top" && banner}
-          {view.searchAlign === "left" ? (
+          {(view.bannerPlace === "top" || list) && banner}
+          {list ? null : view.searchAlign === "left" ? (
             <span className="look-bar">
               {search}
               {tabs || <span className="look-gap" />}
@@ -1926,11 +1969,12 @@ function LibraryLookPreview({ layout }: { layout: Layout }) {
               {tools}
             </span>
           )}
-          {view.bannerPlace === "middle" && banner}
+          {view.bannerPlace === "middle" && !list && banner}
           {/* The List layout: a narrow sidebar full of games (an icon and a name each), the app picked open beside it; the Grid, cards. */}
           {view.layout === "sidebar" ? (
             <span className="look-list">
               <span className="look-list-names">
+                <span className="look-search look-list-search" />
                 {Array.from({ length: 14 }, (_, n) => (
                   <span key={n} />
                 ))}

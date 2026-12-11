@@ -13,7 +13,7 @@ import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
 import { Button, Dialog as AskDialog, Field, Panel } from "@quiverlauncher/ui/controls";
 import { groupMode, play, sound, SLOTS, SOUND_GROUPS, SOUND_NAMES, type GroupMode, type SoundGroup, type SoundLevel, type SoundName, type SoundSlot } from "./ui-sound";
 import { OPTION_HOVER } from "./select-picker";
-import { Maximize2, MousePointer2, MousePointerClick, ArrowUpFromLine, MoveHorizontal, Layers, ChevronsUp, ChevronsDown, Wind, Zap, Waves, AudioWaveform, RectangleVertical, VolumeX, Volume1 } from "lucide-react";
+import { Maximize2, MousePointer2, MousePointerClick, ArrowUpFromLine, MoveHorizontal, Layers, ChevronsUp, ChevronsDown, Wind, Zap, Waves, AudioWaveform, RectangleVertical, VolumeX, Volume1, ToggleRight, ToggleLeft } from "lucide-react";
 import { FaSteam } from "react-icons/fa6";
 import type { MessageDescriptor } from "@lingui/core";
 import { appsFolderRows, appsFolders as listAppsFolders, consoleHome, folderClash, parentOf, placedApps, samePath, useLauncher, type AppsFolder as AppsFolderRow, type MissingFolderRow, type Settings, type StaysReason } from "./store";
@@ -28,6 +28,7 @@ import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
 import { FindOldLibrary } from "./old-library";
 import { TagSettings } from "./tag-settings";
+import { InfoLookOptions } from "./info-look";
 import { BindingSettings, ControlSettings } from "./controls";
 import { OwnLauncherSetting, WindowsRunnerSetting } from "./launch-options";
 import { PortableDefaultSetting } from "./app-files";
@@ -497,7 +498,9 @@ function LayoutPick({ edit, only, also }: { edit: PartEdit; only?: Layout[]; als
   const global = t({ message: "Global settings apply to:", comment: "Settings: the tooltip of the globe in a small custom menu, over the layouts it's for (and in red, the ones it isn't)" });
   // The layouts these are for: the ones shown that can have them; the rest in red in Global's tooltip.
   const every = ["sidebar", "grid", "row"] as Layout[];
-  const usedBy = every.filter((l) => (only ?? every).includes(l) && ownAllowed(l, edit.part));
+  const allowedHere = every.filter((l) => (only ?? every).includes(l) && ownAllowed(l, edit.part));
+  // Only those the global ones are working on now: a layout with its own (custom) settings applied isn't listed.
+  const usedBy = allowedHere.filter((l) => !(hasOwn(settings, l, edit.part) || also?.differs(l)));
   const rightClick = t({ message: "Right-click", comment: "In a tooltip, beside a mouse: right-clicking the button…" });
   // The global ones as they'd be with their defaults.
   const defaults = savePart(settings, {} as Settings, edit.part, "global");
@@ -511,7 +514,7 @@ function LayoutPick({ edit, only, also }: { edit: PartEdit; only?: Layout[]; als
         aria-label={`${global} ${usedBy.map(layoutTip).join(", ")}`}
         data-tip={global}
         data-tip-layouts={usedBy.join(",")}
-        data-tip-layouts-off={every.filter((l) => !usedBy.includes(l)).join(",")}
+        data-tip-layouts-off={every.filter((l) => !allowedHere.includes(l)).join(",")}
         data-tip-key={fromDefaults.length ? rightClick : undefined}
         data-tip-hint={fromDefaults.length ? t({ message: "Restore to defaults", comment: "In the tooltip of the globe beside a Settings part's title, after Right-click: the global settings back to how Quiver comes" }) : undefined}
         onClick={() => (edit.editing !== "global" && sound("globalCustom"), edit.pick("global"))}
@@ -1334,13 +1337,13 @@ function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void; 
  * what they've answered (the setup, notices, usage data, cloud saves turned off: a reset never starts sending saves).
  */
 const PREFERENCES: (keyof Settings)[] = [
-  "windowsRunner", "projectDetailsClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
-  "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowWheelVertical", "rowHoverOff",
-  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "musicOff", "soundMuted", "selectionSoundOff", "quietForOtherAudio", "uiSoundsOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "layoutOwnOff", "layoutOwnSet", "lookChanged", "lookOwn", "libraryBackground",
+  "windowsRunner", "projectDetailsClosed", "readmeClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
+  "topBarOrder", "topBarHidden", "windowButtonsFullscreenOff", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowWheelVertical", "rowHoverOff",
+  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "musicOff", "soundMuted", "selectionSoundOff", "quietOthersMusic", "quietOthersSounds", "uiSoundsOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "layoutOwnOff", "layoutOwnSet", "lookChanged", "lookOwn", "libraryBackground",
   "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "openOwnLauncher", "downloadsAtOnce",
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
-  "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
+  "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "pioneerApps", "pioneerOffApps", "autoUpdates", "prereleases",
   "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
 ];
 
@@ -1458,21 +1461,18 @@ function BrowserCacheSetting() {
       details={t({ message: `Quiver's interface uses Microsoft Edge WebView2 on Windows, which caches artwork and web files inside EBWebView. Cache size is capped automatically at ${savedLimit} MB; you can change the limit, clear cached files without signing out, or move the folder to another drive.`, comment: "Settings: description under the Browser cache heading, while it's open" })}
     >
       <span hidden data-search="EBWebView webview2 appdata disk space browser data cache limit" />
-      <p className="save-note">
-        {status
-          ? [
-              t`${cacheSize} cached`,
-              t`${totalSize} total`,
-              plural(status.files, { one: "# file", other: "# files" }),
-            ].join(" · ")
-          : t`Checking folder size…`}
-      </p>
-      <Field
-        label={<Trans comment="Browser cache setting: maximum HTTP disk cache size in MB">Cache limit</Trans>}
-        hint={t`Between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB (default ${WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB.`}
-        error={limitError ?? undefined}
-      >
-        <div className="browser-cache-limit">
+      <SettingsGroup icon={<HardDrive size={16} aria-hidden="true" />} title={<Trans comment="Settings → Browser cache: the group of the cache's size and clearing it">Cache</Trans>} />
+      {/* As Sounds' rows: the setting's name and what it is under it, its controls on the right. */}
+      <div className="steam-row-line">
+        <OptionText
+          name={<Trans comment="Browser cache setting: maximum HTTP disk cache size in MB">Cache limit</Trans>}
+          description={
+            status
+              ? [t`${cacheSize} cached`, t`${totalSize} total`, plural(status.files, { one: "# file", other: "# files" })].join(" · ")
+              : t`Checking folder size…`
+          }
+        />
+        <div className="music-buttons browser-cache-limit">
           <input
             type="number"
             inputMode="numeric"
@@ -1480,6 +1480,7 @@ function BrowserCacheSetting() {
             max={WEBVIEW_CACHE_MAX_MB}
             step={1}
             value={limitDraft}
+            aria-label={t`Cache limit`}
             aria-invalid={Boolean(limitError) || undefined}
             onChange={(e) => onLimitChange(e.target.value)}
             onBlur={onLimitBlur}
@@ -1489,46 +1490,52 @@ function BrowserCacheSetting() {
           />
           <span className="browser-cache-unit">MB</span>
           {savedLimit !== WEBVIEW_CACHE_DEFAULT_MB && (
-            <button type="button" className="save-button" onClick={() => applyLimit(WEBVIEW_CACHE_DEFAULT_MB)}>
+            <Button onClick={() => applyLimit(WEBVIEW_CACHE_DEFAULT_MB)}>
               <Trans>Use default</Trans>
-            </button>
+            </Button>
           )}
         </div>
-      </Field>
-      {status && (
-        <div className="save-row cache-folder">
-          <span className="save-main">
-            <span className="save-path">{settings.webviewDir ? `${settings.webviewDir}\\EBWebView` : status.dir}</span>
-            <span className="save-note">
-              {status.isolated
-                ? t`Kept beside this portable copy's data folder`
-                : settings.webviewDir
-                  ? t`Your own folder (applied on restart)`
-                  : t`Default Windows WebView2 folder`}
-            </span>
-          </span>
-          <button type="button" className="save-button" onClick={() => void native.webviewCacheOpen().catch((e) => setSaid({ text: String(e), error: true }))}>
-            <FolderOpen size={14} aria-hidden="true" /> <Trans>Open</Trans>
-          </button>
-          {!status.isolated && (
-            <>
-              <button type="button" className="save-button" onClick={() => void choose()}>
-                <Trans>Change…</Trans>
-              </button>
-              {settings.webviewDir && (
-                <button type="button" className="save-button" onClick={resetDir}>
-                  <Trans>Use default</Trans>
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
-      <div>
-        <Button disabled={clearing} onClick={() => void clear()}>
-          {clearing ? <Trans>Clearing…</Trans> : <Trans>Clear browser cache</Trans>}
-        </Button>
       </div>
+      <p className={limitError ? "save-said error" : "muted"}>{limitError ?? t`Between ${WEBVIEW_CACHE_MIN_MB} and ${WEBVIEW_CACHE_MAX_MB} MB (default ${WEBVIEW_CACHE_DEFAULT_MB} MB). Applies on restart; WebView2's own profile files still use around 30–50 MB.`}</p>
+      <div className="steam-row-line">
+        <OptionText
+          name={<Trans comment="Browser cache setting: deletes the cached files">Clear cache</Trans>}
+          description={<Trans comment="Under the Clear cache setting">Deletes cached artwork and web files. Your sign-in and settings are kept.</Trans>}
+        />
+        <div className="music-buttons">
+          <Button disabled={clearing} onClick={() => void clear()}>
+            {clearing ? <Trans>Clearing…</Trans> : <Trans>Clear browser cache</Trans>}
+          </Button>
+        </div>
+      </div>
+      {status && (
+        <>
+          <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → Browser cache: the group of where the browser data folder is">Folder</Trans>} />
+          <div className="steam-row-line">
+            <OptionText
+              name={<span className="save-path">{settings.webviewDir ? `${settings.webviewDir}\\EBWebView` : status.dir}</span>}
+              description={status.isolated ? t`Kept beside this portable copy's data folder` : settings.webviewDir ? t`Your own folder (applied on restart)` : t`Default Windows WebView2 folder`}
+            />
+            <div className="music-buttons">
+              <Button onClick={() => void native.webviewCacheOpen().catch((e) => setSaid({ text: String(e), error: true }))}>
+                <FolderOpen size={14} aria-hidden="true" /> <Trans>Open</Trans>
+              </Button>
+              {!status.isolated && (
+                <>
+                  <Button onClick={() => void choose()}>
+                    <Trans>Change…</Trans>
+                  </Button>
+                  {settings.webviewDir && (
+                    <Button onClick={resetDir}>
+                      <Trans>Use default</Trans>
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
       {said && <p className={said.error ? "save-said error" : "save-said"}>{said.text}</p>}
     </SubSection>
   );
@@ -1730,6 +1737,14 @@ function LookSettings({ topBar, look }: { topBar?: boolean; look?: "library" | "
         />
         <BrowseCardOptions />
       </section>
+      {/* The same options as the info page's Info page look window. */}
+      <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Info page look", comment: "Settings section: how an app's info page looks, as the info page's Info page look window has it" })}
+        summary={t({ message: "Customise the info page", comment: "Settings: short description under the Info page look heading" })}
+        details={t({ message: "The same options as the info page's Info page look window.", comment: "Settings: description under the Info page look heading, while it's open" })}
+        startFolded
+      >
+        <InfoLookOptions inSettings />
+      </SubSection>
     </>
   );
 }
@@ -1742,13 +1757,12 @@ function LibrarySettings() {
       details={t({ message: "Which systems' apps your library lists, your own and the catalog's tags, and which rows Discover shows.", comment: "Settings: description under the Library + Discover heading, while it's open" })}
     >
       <SettingsGroup icon={<MonitorSmartphone size={16} aria-hidden="true" />} title={<Trans>Platforms</Trans>} />
-      <PlatformChoice />
+      <PlatformChoice inSettings />
       <TagSettings />
       {/* The same list as Discover's View menu: untick a row to hide it, and move rows up or down. */}
-      <section aria-label={t({ message: "Discover rows", comment: "Settings section: which rows Discover shows, and in what order" })}>
-        <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
-        <DiscoverRowOptions />
-      </section>
+      {/* Straight in this section, as its other groups are. */}
+      <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
+      <DiscoverRowOptions />
     </SubSection>
   );
 }
@@ -1772,6 +1786,8 @@ function InterfaceSounds({ edit, off }: { edit: PartEdit; off?: boolean }) {
     rowSlide: [t({ message: "Row slides", comment: "Settings → Sounds, Advanced: the sound as a row of cards slides along" }), <MoveHorizontal size={15} aria-hidden="true" />],
     pageChange: [t({ message: "Page changes", comment: "Settings → Sounds, Advanced: the sound as the launcher changes page" }), <Layers size={15} aria-hidden="true" />],
     tabSlider: [t({ message: "Tab slider changes", comment: "Settings → Sounds, Advanced: the sound as a tab slider (a choice of buttons side by side) changes" }), <SlidersHorizontal size={15} aria-hidden="true" />],
+    toggleOn: [t({ message: "Switch turned on", comment: "Settings → Sounds, Advanced: the sound as a switch is turned on" }), <ToggleRight size={15} aria-hidden="true" />],
+    toggleOff: [t({ message: "Switch turned off", comment: "Settings → Sounds, Advanced: the sound as a switch is turned off" }), <ToggleLeft size={15} aria-hidden="true" />],
     focusMove: [t({ message: "Controller or keys move", comment: "Settings → Sounds, Advanced: the sound as a controller or the keys move the selection" }), <Gamepad2 size={15} aria-hidden="true" />],
     settingsNav: [t({ message: "Settings pages and parts", comment: "Settings → Sounds, Advanced: the sound as a Settings page is picked or a part opens or folds" }), <SettingsIcon size={15} aria-hidden="true" />],
     globalCustom: [t({ message: "Global or custom settings", comment: "Settings → Sounds, Advanced: the sound as a layout's settings are switched between Global and Custom (Library look, Settings' layout picker)" }), <Globe size={15} aria-hidden="true" />],
@@ -1960,14 +1976,44 @@ function MusicSetting() {
         summary={t({ message: "Customise Quiver's sounds", comment: "Settings: short description under the Sounds heading" })}
         details={t({ message: "The sounds Quiver plays, such as music of your own in the background while it's open.", comment: "Settings: description under the Sounds heading, while it's open" })}
       />
+      {/* Muting for other apps (Windows): music and interface sounds each a switch of their own, then how long other
+          apps must be quiet before Quiver's sounds come back. */}
       {config.os === "windows" && (
-        <label className="toggle">
-          <input type="checkbox" checked={Boolean(launcher.settings.quietForOtherAudio)} onChange={(e) => launcher.setSettings({ ...launcher.settings, quietForOtherAudio: e.target.checked || undefined })} />
-          <OptionText
-            name={<Trans comment="Setting: Quiver's own sounds and music are muted while another app on the computer is playing sound">Mute when other apps play sound</Trans>}
-            description={<Trans comment="Under the Mute when other apps play sound setting">Quiver's sounds and music go quiet while another app is playing sound, even while you're in Quiver.</Trans>}
-          />
-        </label>
+        <>
+          <label className="toggle">
+            <input type="checkbox" checked={Boolean(launcher.settings.quietOthersMusic)} onChange={(e) => launcher.setSettings({ ...launcher.settings, quietOthersMusic: e.target.checked || undefined })} />
+            <OptionText
+              name={<Trans comment="Setting: Quiver's background music is muted while another app on the computer is playing sound">Mute music when other apps play sound</Trans>}
+              description={<Trans comment="Under the Mute music when other apps play sound setting">The background music fades out while another app plays sound.</Trans>}
+            />
+          </label>
+          <label className="toggle">
+            <input type="checkbox" checked={Boolean(launcher.settings.quietOthersSounds)} onChange={(e) => launcher.setSettings({ ...launcher.settings, quietOthersSounds: e.target.checked || undefined })} />
+            <OptionText
+              name={<Trans comment="Setting: Quiver's interface sounds are muted while another app on the computer is playing sound">Mute UI sounds when other apps play sound</Trans>}
+              description={<Trans comment="Under the Mute UI sounds when other apps play sound setting">No interface sounds while another app plays sound.</Trans>}
+            />
+          </label>
+          <div className="steam-row-line silence-row" aria-disabled={!launcher.settings.quietOthersMusic && !launcher.settings.quietOthersSounds}>
+            <OptionText
+              name={<Trans comment="Setting: how long other apps must be quiet before Quiver's muted sounds and music play again">Time of silence before Quiver sounds resume</Trans>}
+              description={<Trans comment="Under the Time of silence before Quiver sounds resume setting">How long other apps must be quiet first.</Trans>}
+            />
+            <div className="segmented silence-choice" role="group" aria-label={t`Time of silence before Quiver sounds resume`}>
+              {[0, 2, 5, 10, 30].map((seconds) => (
+                <button
+                  key={seconds}
+                  type="button"
+                  disabled={!launcher.settings.quietOthersMusic && !launcher.settings.quietOthersSounds}
+                  aria-pressed={(launcher.settings.quietOthersResume ?? 2) === seconds}
+                  onClick={() => launcher.setSettings({ ...launcher.settings, quietOthersResume: seconds === 2 ? undefined : seconds })}
+                >
+                  {seconds === 0 ? t({ message: "Instantly", comment: "Time of silence before Quiver sounds resume: none" }) : t({ message: `${seconds}s`, comment: "Time of silence before Quiver sounds resume: a number of seconds, such as 5s" })}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
       )}
       <SettingsGroup icon={<Music size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of background music's settings">Background music</Trans>} extra={<LayoutPick edit={musicEdit} />} />
       {/* The main switch: off, no music plays and its options below are greyed out, the file kept for turning on again. */}
@@ -2566,11 +2612,18 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   return (
     <section className="settings-section apps-folder" aria-label={t`Apps folders`}>
       {!inSetup && desktop && (
-        <div className="apps-folders-bar">
-          <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
-            <RefreshCw size={14} aria-hidden="true" />
-            <Trans>Scan folders</Trans>
-          </Button>
+        // As Settings' other rows (Sounds'): its name and what it does, the button on the right.
+        <div className="steam-row-line">
+          <OptionText
+            name={<Trans comment="Setting: looks through the apps folders for apps already there and missing ones">Scan folders</Trans>}
+            description={<Trans comment="Under the Scan folders setting">Finds apps already in your folders and reconnects ones that moved.</Trans>}
+          />
+          <div className="music-buttons">
+            <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
+              <RefreshCw size={14} aria-hidden="true" />
+              <Trans comment="Button: looks through the apps folders now">Scan</Trans>
+            </Button>
+          </div>
         </div>
       )}
       {/* The folders first, the page's main thing; then where in them new apps go. */}

@@ -196,6 +196,9 @@ function accentHue(ctx: CanvasRenderingContext2D, colour: string) {
  * Bubbles rising and swaying, or a few big slow uneven waves across the middle: drawn on a canvas in the accent colour, about
  * 30 times a second, so nothing in the page restyles. Still with Reduce motion; nothing drawn while the window's hidden.
  */
+/** The library's waves, at their usual strength and speed, for behind the first start's setup. */
+export const SetupWaves = () => <Drawn effect="waves" strength={0.67} speed={1} />;
+
 function Drawn({ effect, strength, speed, tint, follow }: { effect: "bubbles" | "waves"; strength: number; speed: number; tint?: string; follow?: "card" | "banner" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Read each frame, so a new speed carries on from where things are, with no jump.

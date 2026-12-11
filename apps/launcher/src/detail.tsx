@@ -3,21 +3,30 @@
  * releases, the project's details, shortcuts, picking another version, and
  * the player's tags.
  */
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { CardArt } from "./library-view";
+import { Anchor as AnchorIcon } from "lucide-react";
+import { SettingRow } from "./settings-heading";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type SVGProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Download, ExternalLink, GitBranch, Github, Gitlab, History, Monitor, Package, Pin, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X } from "lucide-react";
-import { FaSteam } from "react-icons/fa6";
+import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Download, ExternalLink, GitBranch, Github, Gitlab, History, Monitor, Package, Pin, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X, BadgeHelp as UnverifiedBadge, ShieldQuestion as LatestUnverified } from "lucide-react";
+import { Info as SectionInfo, BookOpen as SectionBookOpen } from "lucide-react";
+import { Monitor as FeatureMonitor, RectangleHorizontal as FeatureRectangleHorizontal, Gauge as FeatureGauge, Scaling as FeatureScaling, Gamepad2 as FeatureGamepad2, Keyboard as FeatureKeyboard, Users as FeatureUsers, Columns2 as FeatureColumns2, SquareSplitHorizontal as FeatureSquareSplitHorizontal, Globe as FeatureGlobe, Glasses as FeatureGlasses, Puzzle as FeaturePuzzle } from "lucide-react";
+import { FaSteam, FaDiscord, FaPatreon, FaGithub, FaPaypal, FaYoutube, FaReddit, FaXTwitter, FaBluesky, FaGlobe, FaBook, FaMastodon, FaTwitch, FaLink, FaFileLines } from "react-icons/fa6";
+import { SiKofi, SiBuymeacoffee } from "react-icons/si";
 import { msg, plural, t } from "@lingui/core/macro";
-import { Trans } from "@lingui/react/macro";
+import { Plural, Trans } from "@lingui/react/macro";
+import { Download as TagDownload, Save as TagSave, Gamepad2 as TagGamepad, Puzzle as TagPuzzle, SlidersHorizontal as TagSliders, Image as TagImage, Music as TagMusic, Terminal as TagTerminal, Laptop as TagLaptop, Gamepad as TagHandheld, ListChecks as TagList, Wrench as TagWrench, Hammer as TagHammer, CircleHelp as TagHelp, Users as TagUsers, Keyboard as TagKeyboard } from "lucide-react";
+import { Filter, Search as SearchIcon, Zap as PioneerIcon, ScrollText as NotesIcon, History as ReleasesIcon, FileText, MonitorCheck as PlatformOnlyIcon, Package as KindStable, FlaskConical as KindBeta, Moon as KindNightly, ClockArrowUp as LatestOnlyIcon, Layers as GroupIcon, Layers2 as GroupLatestIcon, Hourglass, Globe, CircleCheckBig as ShowInstalledIcon } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { ApiError, providerFor, type AiUse, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type ReleaseScan, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
 import { EasySetupChip, OS_ICONS, OS_NAMES, ReleaseBadge, alertTitles, badgeState, hasEasySetup, fullDate, platformList, relativeTime, tagLabel } from "@quiverlauncher/ui";
 import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
-import { Markdown, readmeImages } from "@quiverlauncher/ui/markdown";
+import { Markdown, readmeImages, resolveUrl } from "@quiverlauncher/ui/markdown";
+import { chaptersOf, features, gameTagsOf, iconFor, linkListOf, ReadmeChapters, searchWords, suggestionsFor } from "./readme-chapters";
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
+import { earlyHereFor, pioneerOn, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -228,6 +237,61 @@ export function useReleaseHistory(entry: Entry, on: boolean) {
 export type ReleaseHistory = ReturnType<typeof useReleaseHistory>;
 
 /** A project's repository: its host's mark (named for a screen reader), then its path, onto another line only after a slash. */
+/** An app's repository on two lines, each a link of its own: its owner (their page on the host), then the repository. */
+/** The icon of where an app's code is: GitHub's, GitLab's, or a branch for any other. */
+function HostMark({ source }: { source: Source }) {
+  const Mark = source.provider === "github" ? Github : source.provider === "gitlab" ? Gitlab : GitBranch;
+  return <Mark size={14} aria-hidden="true" />;
+}
+
+function RepositoryLines({ source, badges }: { source: Source; badges?: Detail["developerBadges"] }) {
+  const host = providerName(source.provider, source.host);
+  const Mark = source.provider === "github" ? Github : source.provider === "gitlab" ? Gitlab : GitBranch;
+  const parts = source.repository.split("/");
+  const name = parts.pop() ?? "";
+  const owner = parts.join("/");
+  const ownerUrl = source.url.replace(/\/+$/, "").split("/").slice(0, -1).join("/");
+  return (
+    <>
+      {owner && (
+        <a
+          className="repo-link"
+          href={ownerUrl}
+          aria-label={`${host}: ${owner}`}
+          // The modern tooltip: green and verified, or grey and not (data-tip-tone, tooltips.ts).
+          data-tip={badges?.trusted ? t`Trusted creator` : badges?.verified ? t`Verified creator` : t`Unverified creator`}
+          data-tip-icon={badges?.trusted || badges?.verified ? "verified" : "unverified"}
+          data-tip-tone={badges?.trusted || badges?.verified ? "good" : "muted"}
+          // Under it, what that means.
+          data-tip-desc={
+            badges?.trusted
+              ? t({ message: "Quiver's maintainers know and trust this creator.", comment: "Tooltip on an app's author, under Trusted creator" })
+              : badges?.verified
+                ? t({ message: "The developer proved to Quiver that they make this app.", comment: "Tooltip on an app's author, under Verified creator" })
+                : t({ message: "The developer hasn't proved to Quiver that they make this app yet.", comment: "Tooltip on an app's author, under Unverified creator" })
+          }
+        >
+          {/* Before the author, their badge when Quiver trusts them or they proved they make it. */}
+          {badges?.trusted ? (
+            <ShieldCheck size={14} className="trusted-badge-icon" aria-label={t`Quiver's maintainers trust this creator`} />
+          ) : badges?.verified ? (
+            <BadgeCheck size={14} className="verified-badge-icon" aria-label={t`The developer proved they make this app`} />
+          ) : (
+            <UnverifiedBadge size={14} className="unverified-badge-icon" aria-label={t`The developer hasn't proved they make this app yet`} />
+          )}
+          <span>{owner}</span>
+        </a>
+      )}
+      {/* A slash after the author, as in its path: plain, not part of the link. */}
+      {owner && <span className="repo-slash" aria-hidden="true">/</span>}
+      <a className="repo-link" href={source.url} title={`${host}: ${source.repository}`}>
+        <Mark size={14} aria-hidden="true" />
+        <span>{name}</span>
+      </a>
+    </>
+  );
+}
+
 export function RepositoryLink({ source }: { source: Source }) {
   const host = providerName(source.provider, source.host);
   const Mark = source.provider === "github" ? Github : source.provider === "gitlab" ? Gitlab : GitBranch;
@@ -333,7 +397,7 @@ function useWindowHeight() {
  */
 export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry; source: Source | null | undefined; asked?: boolean; tall?: boolean; onArrived?: () => void }) {
   const windowHeight = useWindowHeight();
-  const { client, providers, settings, config, installs } = useLauncher();
+  const { client, providers, settings, setSettings, config, installs } = useLauncher();
   // A kept copy, while quiverlauncher.com can't be reached: its pictures, and when it was kept. The site's copy, when
   // one asked ahead came (app-memory.ts), is drawn with the page.
   const [readme, setReadme] = useState<(ReadmeText & { images?: Record<string, string>; keptAt?: number }) | null | undefined>(() =>
@@ -372,49 +436,438 @@ export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry
     })();
     return () => void (live = false);
   }, [client, providers, entry.id, entry.slug, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  // As App details: a collapsible panel, its title the same (an icon, small capitals), kept open or closed as left.
+  const open = !settings.readmeClosed;
+  const [query, setQuery] = useState("");
+  // The searched words in the README, picked out in yellow (app.css's ::highlight) wherever they show, chapters opening
+  // and closing included: marked over the text, so the README's own drawing is left as it is.
+  const readmeBody = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = readmeBody.current;
+    const words = searchWords(query);
+    if (!root || !words || typeof CSS === "undefined" || !("highlights" in CSS)) return;
+    const mark = () => {
+      const ranges: Range[] = [];
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        for (const found of (node.nodeValue ?? "").matchAll(words)) {
+          const range = new Range();
+          range.setStart(node, found.index);
+          range.setEnd(node, found.index + found[0].length);
+          ranges.push(range);
+        }
+      }
+      CSS.highlights.set("readme-search", new Highlight(...ranges));
+    };
+    let frame = 0;
+    const again = new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(mark);
+    });
+    mark();
+    again.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      again.disconnect();
+      cancelAnimationFrame(frame);
+      CSS.highlights.delete("readme-search");
+    };
+  }, [query, open]);
+  const flip = () => setSettings({ ...settings, readmeClosed: open || undefined });
+  // Its title, then anything beside it (View full README), then the arrow: the whole row opens and closes it, but a link in it.
+  const toggle = (title: ReactNode, beside?: ReactNode) => (
+    <div className="readme-head" onClick={(e) => !(e.target as Element).closest("a, button, .readme-search") && flip()}>
+      <button type="button" className="eyebrow project-details-toggle" aria-expanded={open} onClick={flip}>
+        <span className="section-title">
+          <SectionBookOpen size={15} aria-hidden="true" />
+          {title}
+        </span>
+      </button>
+      {beside}
+      <ChevronDown className="readme-chevron" size={16} aria-hidden="true" />
+    </div>
+  );
   // No README: what the catalog says about it, as on the website.
   if (readme === null && entry.description.trim() && !isLocal(entry.id))
     return (
-      <section className="readme">
+      <section className="panel content-panel readme" data-open={open || undefined}>
         {top}
         <h2>
-          <Trans>About this app</Trans>
+          {toggle(
+            // As README's title: the app's icon before it, its book icon and name beside.
+            <span className="readme-title-stack">
+              <span className="readme-title-word">
+                <SectionBookOpen size={15} aria-hidden="true" />
+                <Trans comment="Title of an app's info page section, in capitals: what the catalog says about it, when it has no README">ABOUT THIS APP</Trans>
+              </span>
+              <span className="readme-app-name readme-app-icon">
+                <CardArt entry={entry} image="icon" />
+              </span>
+            </span>,
+          )}
         </h2>
-        <p className="detail-description">{entry.description}</p>
+        {open && <p className="detail-description">{entry.description}</p>}
       </section>
     );
   if (!readme) return null;
   const host = source && providerName(source.provider, source.host);
+  // A big logo and the app's name at its top, as READMEs often open: taken out of it, shown small in its title row.
+  const head = logoHeadOf(readme.markdown);
+  // Its own list of links (Website, Discord…), taken out and shown as buttons under its logo.
+  const listed = linkListOf(head ? head.rest : readme.markdown);
+  const markdown = listed ? listed.rest : head ? head.rest : readme.markdown;
+  // Search in README, in the middle of its title row (while it's open); the end of the row (View full README) as wide
+  // as the title's, so it sits centred.
+  // Shown folded too: searching opens it, to show what it finds.
+  const search = (
+    <ReadmeSearch
+      value={query}
+      set={(value) => {
+        setQuery(value);
+        if (value.trim() && !open) flip();
+      }}
+      markdown={readme.markdown}
+    />
+  );
   return (
-    <section className="readme">
+    <section className="panel content-panel readme" data-open={open || undefined}>
       {top}
-      <div className="readme-top">
-        <h2>README</h2>
-        {/* The whole README, store badges included, as its host shows it. */}
-        {source && (
-          <a className="readme-full" href={source.url}>
-            <Trans>View full README on {host}</Trans>
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </a>
+      {/* Beside its title, before the arrow: the whole README, store badges included, as its host shows it. */}
+      <h2>
+        {toggle(
+          head ? (
+            <span className="readme-title-stack">
+              {/* The logo down both rows at the left; README (its icon with it) over the name, both from one left edge. */}
+              <span className="readme-title-word">
+                <SectionBookOpen size={15} aria-hidden="true" />
+                README
+              </span>
+              <ReadmeAppName logo={resolveUrl(head.logo, "src", readme)} name={head.name} />
+            </span>
+          ) : (
+            // No logo of its own at its top: the app's icon before README, where the logo would be.
+            <span className="readme-title-stack">
+              <span className="readme-title-word">
+                <SectionBookOpen size={15} aria-hidden="true" />
+                README
+              </span>
+              <span className="readme-app-name readme-app-icon">
+                <CardArt entry={entry} image="icon" />
+              </span>
+            </span>
+          ),
+          <>
+            {search}
+            <span className="readme-head-end">
+              {source && (
+                <>
+                  {/* Short (its icon, View full), opening out to the left to say all of it under the pointer, as Open
+                      folder by Play does. Over its place, so nothing beside it moves: an unseen short copy holds that. */}
+                  <span className="readme-full-room" aria-hidden="true">
+                    <HostMark source={source} />
+                    <Trans comment="Short link to an app's whole README on its host; opens out to: View full README on GitHub">View full</Trans>
+                    <ArrowUpRight size={13} />
+                  </span>
+                  <a className="readme-full readme-full-grow" href={source.url} aria-label={t`View full README on ${host ?? ""}`}>
+                    <HostMark source={source} />
+                    <span aria-hidden="true">
+                      <Trans comment="Short link to an app's whole README on its host; opens out to: View full README on GitHub">View full</Trans>
+                      <span className="grow-text">
+                        {" "}
+                        <Trans comment="The rest of the README link once it opens out, after View full">README on {host}</Trans>
+                      </span>
+                    </span>
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                </>
+              )}
+            </span>
+          </>,
         )}
+      </h2>
+      {open && (
+      <div ref={readmeBody} className="readme-body">
+        {/* In chapters, each folded (readme-chapters.tsx): no Read more, the chapters keep it short. */}
+        <ReadmeChapters remember={entry.id} markdown={markdown} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
       </div>
-      <div className="readme-body">
-        <Clipped height={tall ? Math.max(320, Math.round(windowHeight * 0.6)) : 320} opened={asked}>
-          {readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />}
-          <Markdown text={readme.markdown} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} />
-        </Clipped>
-      </div>
+      )}
     </section>
+  );
+}
+
+/**
+ * Under README in its title row: the README's own logo and the app's name. A long, wide logo is taken for one with the
+ * name in it already: alone, no name repeated.
+ */
+function ReadmeAppName({ logo, name }: { logo: string; name: string }) {
+  const [wide, setWide] = useState(false);
+  return (
+    <span className="readme-app-name" data-wide={wide || undefined}>
+      <img src={logo} alt={wide ? name : ""} onLoad={(e) => setWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 2.2)} />
+      {!wide && <span className="readme-app-name-text">{name}</span>}
+    </span>
+  );
+}
+
+/**
+ * A README's opening logo and name (a picture, alone or in its first heading, and that heading), with the README
+ * without them; nothing when it doesn't open so. Only its first few blocks are looked at, before anything else.
+ */
+function logoHeadOf(markdown: string): { logo: string; name: string; rest: string } | null {
+  const blocks = markdown.replace(/^\s+/, "").split(/\n\s*\n/);
+  const imageIn = (block: string) => block.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i)?.[1] ?? block.match(/!\[[^\]]*\]\(\s*<?([^)\s>]+)/)?.[1];
+  // Only a picture (in its paragraph, div, link or picture element): no words beside it.
+  // One picture, not a badge (shields and the like, or a row of them).
+  const onlyImage = (block: string) => Boolean(imageIn(block)) && (block.match(/<img\b|!\[/gi)?.length ?? 0) === 1 && !/shields\.io|badge|badgen/i.test(imageIn(block) ?? "") && !block.replace(/<[^>]+>|!\[[^\]]*\]\([^)]*\)|\[|\]\([^)]*\)/g, "").trim();
+  const headingIn = (block: string) => {
+    const html = block.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+    const md = block.match(/^#\s+(.+)$/m)?.[1] ?? block.match(/^(.+)\n=+\s*$/m)?.[1];
+    const raw = html ?? md;
+    const name = raw?.replace(/<[^>]+>|!\[[^\]]*\]\([^)]*\)|[*_`#]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+    return name ? { name, image: raw && imageIn(raw) } : null;
+  };
+  let logo: string | undefined;
+  let name: string | undefined;
+  let used = 0;
+  for (const block of blocks.slice(0, 3)) {
+    const heading = headingIn(block);
+    if (heading && !name) {
+      name = heading.name;
+      // The logo in the same block (one wrapper holding both), when nothing but the two is in it.
+      const outside = block.replace(/<h1\b[\s\S]*?<\/h1>|^#\s+.+$|^.+\n=+\s*$/im, "");
+      logo ??= heading.image ?? (onlyImage(outside) ? imageIn(outside) : undefined);
+      used++;
+      if (logo) break;
+    } else if (!logo && onlyImage(block)) {
+      logo = imageIn(block);
+      used++;
+      if (name) break;
+    } else break;
+  }
+  if (!logo || !name || name.length > 60) return null;
+  return { logo, name, rest: blocks.slice(used).join("\n\n") };
+}
+
+/** What the README search's placeholder shows in turn, each for two seconds, fading from one to the next. */
+const README_HINTS = [
+  msg({ message: "Search in README", comment: "Placeholder of the search in an app's README" }),
+  msg({ message: "Try looking up “Saves”", comment: "Placeholder of the search in an app's README: an example search" }),
+  msg({ message: "Try looking up “Install”", comment: "Placeholder of the search in an app's README: an example search" }),
+  msg({ message: "Try looking up “Controller”", comment: "Placeholder of the search in an app's README: an example search" }),
+  msg({ message: "Try looking up “Mods”", comment: "Placeholder of the search in an app's README: an example search" }),
+  msg({ message: "Try looking up “Linux”", comment: "Placeholder of the search in an app's README: an example search" }),
+];
+
+/** The README's search: its placeholder cycling through examples while it's empty; an × clears it, as Escape does. */
+/** Words a README's search often wants: the ones this README has a chapter for become its tag pills. */
+const README_TAGS = ["Install", "Saves", "Controller", "Mods", "Settings", "Graphics", "Audio", "Linux", "macOS", "Steam Deck", "Requirements", "Troubleshooting", "Build", "FAQ", "Multiplayer", "Shortcuts"];
+const TAGS_AT_ONCE = 3;
+/** Suggested words' pills, while searching: hues either side of the search's yellow. */
+/** A game's own tag's colour: a hue from its letters, the same each time. */
+const hueOf = (tag: string) => [...tag].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+const YELLOWS = [45, 30, 58, 20, 70, 38];
+/** Each tag pill's icon and colour (a hue, app.css's --tag-hue). */
+const TAG_LOOKS: Record<string, [typeof SearchIcon, number]> = {
+  Install: [TagDownload, 205],
+  Saves: [TagSave, 145],
+  Controller: [TagGamepad, 275],
+  Mods: [TagPuzzle, 325],
+  Settings: [TagSliders, 180],
+  Graphics: [TagImage, 250],
+  Audio: [TagMusic, 350],
+  Linux: [TagTerminal, 35],
+  macOS: [TagLaptop, 225],
+  "Steam Deck": [TagHandheld, 195],
+  Requirements: [TagList, 55],
+  Troubleshooting: [TagWrench, 10],
+  Build: [TagHammer, 85],
+  FAQ: [TagHelp, 165],
+  Multiplayer: [TagUsers, 115],
+  Shortcuts: [TagKeyboard, 295],
+};
+
+function ReadmeSearch({ value, set, markdown }: { value: string; set: (value: string) => void; markdown: string }) {
+  const [hint, setHint] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const [typing, setTyping] = useState(false);
+  // Only the pills that fit whole show, in order (none when the bar is short): each past the room left hidden.
+  const tagsBox = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const box = tagsBox.current;
+    if (!box) return;
+    const fit = () => {
+      const pills = [...box.children] as HTMLElement[];
+      pills.forEach((p) => (p.hidden = false));
+      const room = box.parentElement!.getBoundingClientRect().right - 8;
+      let full = false;
+      for (const p of pills) {
+        if (full || p.getBoundingClientRect().right > room) (full = true), (p.hidden = true);
+      }
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(box.parentElement!);
+    return () => watch.disconnect();
+  });
+  const pilled = Boolean(value.trim()) && !typing;
+  // Its tag pills (as wide as the row allows, app.css): the words with a chapter here, three at a time, the next three
+  // fading in every few seconds; a click searches it.
+  // The usual words this README has a chapter for, mixed one for one with its own (gameTagsOf: its chapters and main
+  // features), each found in a chapter and none twice.
+  const allTags = useMemo(() => {
+    const { chapters } = chaptersOf(markdown, true);
+    const found = (tag: string) => chapters.some((c) => features(c.title, c.body, tag));
+    const usual = README_TAGS.filter(found);
+    const same = (a: string, b: string) => {
+      const words = searchWords(a);
+      return Boolean(words && (words.lastIndex = 0, words.test(b)));
+    };
+    const own = gameTagsOf(markdown)
+      .filter((tag) => found(tag) && !usual.some((u) => same(u, tag) || same(tag, u)))
+      .slice(0, 8);
+    const mixed: string[] = [];
+    for (let i = 0; i < Math.max(usual.length, own.length); i++) mixed.push(...(usual[i] ? [usual[i]] : []), ...(own[i] ? [own[i]] : []));
+    return mixed;
+  }, [markdown]);
+  // Searching: words that go with it and this README has, in place of the tags (in yellows, app.css).
+  const suggested = useMemo(() => (value.trim() ? suggestionsFor(value, chaptersOf(markdown).chapters, true) : []), [value, markdown]);
+  const suggesting = suggested.length > 0;
+  const tags = suggesting ? suggested : allTags;
+  const [page, setPage] = useState(0);
+  const [tagsFading, setTagsFading] = useState(false);
+  useEffect(() => {
+    if (tags.length <= TAGS_AT_ONCE) return;
+    let swap: ReturnType<typeof setTimeout> | undefined;
+    const timer = setInterval(() => {
+      setTagsFading(true);
+      swap = setTimeout(() => {
+        setPage((p) => p + 1);
+        setTagsFading(false);
+      }, 700);
+    }, 7000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(swap);
+    };
+  }, [tags.length]);
+  const pages = Math.max(1, Math.ceil(tags.length / TAGS_AT_ONCE));
+  const shownTags = tags.slice((page % pages) * TAGS_AT_ONCE, (page % pages) * TAGS_AT_ONCE + TAGS_AT_ONCE);
+  const [fading, setFading] = useState(false);
+  // "Search in README" for longer, then two examples, back to it, the next two… each fading out and the next in.
+  const [examples, setExamples] = useState(0);
+  useEffect(() => {
+    if (value) return;
+    let swap: ReturnType<typeof setTimeout> | undefined;
+    const next = setTimeout(() => {
+      setFading(true);
+      swap = setTimeout(() => {
+        const count = README_HINTS.length - 1;
+        const step = examples + 1;
+        setExamples(step);
+        // After every second example, Search in README again.
+        setHint(step % 3 === 0 ? 0 : 1 + ((Math.floor(step / 3) * 2 + (step % 3) - 1) % count));
+        setFading(false);
+      }, 600);
+    }, hint === 0 ? 8000 : 5000);
+    return () => {
+      clearTimeout(next);
+      clearTimeout(swap);
+    };
+  }, [value, examples, hint]);
+  return (
+    <span className="readme-search-row">
+    <span className="readme-search" data-searching={value.trim() ? "" : undefined}>
+      <SearchIcon size={14} aria-hidden="true" />
+      <input
+        ref={field}
+        type="search"
+        value={value}
+        data-pilled={pilled || undefined}
+        aria-label={i18n._(README_HINTS[0])}
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
+        onChange={(e) => set(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && value) (e.stopPropagation(), set(""));
+          if (e.key === "Enter") field.current?.blur();
+        }}
+      />
+      {/* Searched (not being typed): the word as a yellow pill; a click to change it. */}
+      {pilled && (
+        <button type="button" className="readme-search-pill" onClick={() => field.current?.focus()}>
+          {value.trim()}
+        </button>
+      )}
+      {!value && (
+        <span className="readme-search-hint" data-fading={fading || undefined} aria-hidden="true">
+          {i18n._(README_HINTS[hint])}
+        </span>
+      )}
+      {/* Its tag pills inside it, before the ×, while there is room. */}
+      {shownTags.length > 0 && (
+        <span ref={tagsBox} className="readme-tags" data-fading={tagsFading || undefined}>
+          {shownTags.map((tag) => (
+            <button key={tag} type="button" className="readme-tag" data-suggested={suggesting || undefined} style={{ "--tag-hue": suggesting ? YELLOWS[tags.indexOf(tag) % YELLOWS.length] : (TAG_LOOKS[tag]?.[1] ?? hueOf(tag)) } as CSSProperties} aria-pressed={value.trim().toLowerCase() === tag.toLowerCase()} onClick={() => set(value.trim().toLowerCase() === tag.toLowerCase() ? "" : tag)}>
+              {(() => {
+                const Icon = TAG_LOOKS[tag]?.[0] ?? iconFor(tag);
+                return <Icon size={12} aria-hidden="true" />;
+              })()}
+              {tag}
+            </button>
+          ))}
+        </span>
+      )}
+      {value && (
+        <button type="button" className="readme-search-clear" aria-label={t`Clear search`} onClick={() => set("")}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
+    </span>
+    </span>
   );
 }
 
 /** Where a newer, unverified release stands, as the website words it; kept current each minute. */
 export function CheckingStatus({ checking }: { checking: Checking }) {
+  return <>{useCheckingWords(checking)}</>;
+}
+
+/**
+ * A release being checked, on its badge: Unverified, then (a couple of seconds on, when it has an end) a turning
+ * hourglass and the hours left until it's verified.
+ */
+function UnverifiedCountdown({ endsAt }: { endsAt: number | undefined }) {
+  const [counting, setCounting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    // Back and forth, each for a few seconds, for as long as it's shown.
+    const swap = setInterval(() => setCounting((c) => !c), 3000);
+    const tick = setInterval(() => setNow(Date.now()), 60_000);
+    return () => {
+      clearInterval(swap);
+      clearInterval(tick);
+    };
+  }, []);
+  if (!counting || endsAt === undefined)
+    return <span key="said" className={endsAt === undefined ? "badge-swap still" : "badge-swap"}>{t({ message: "Unverified", comment: "Badge beside a release being checked, on an app's Releases tab" })}</span>;
+  const hours = Math.ceil((endsAt - now) / 3_600_000);
+  return (
+    <span key="count" className="badge-swap badge-countdown">
+      <Hourglass size={13} aria-hidden="true" />
+      {hours <= 0
+        ? t({ message: "Verified shortly", comment: "Badge beside a release being checked: its check ends within the hour" })
+        : plural(hours, { one: "# hour left", other: "# hours left" })}
+    </span>
+  );
+}
+
+/** CheckingStatus's words, for a tooltip; nothing without `checking`. */
+function useCheckingWords(checking: Checking | undefined): string | undefined {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
+  if (!checking) return undefined;
   // Each follows "Version 1.2 is".
   if (checking.checkEndsAt === undefined)
     return checking.needsReview
@@ -438,6 +891,57 @@ export const checkingOf = (detail: Detail | null | undefined, entry: Pick<Entry,
  * says why, with its files under a warning; a blocked one stands out in red,
  * says why and links nothing.
  */
+/** A release's kind, before its version: its icon and its name, grey with its colour in it. */
+type FileAction = { kind: "installed" } | { kind: "install"; label: string; state: string; run: () => void } | { kind: "open"; url: string };
+
+/** One of a release's files on one line: its icon and facts on the left, its button on the right. */
+function FileRow({ file, release, action, primary }: { file: Asset; release: HistoryRelease; action: FileAction; primary?: boolean }) {
+  return (
+    <div className={primary ? "release-file-row primary" : "release-file-row"}>
+      <span className="release-file-facts">
+        <FileText size={16} aria-hidden="true" />
+        <FileFacts file={file} release={release} />
+      </span>
+      {action.kind === "installed" ? (
+        <span className="release-tag installed">
+          <Check size={14} aria-hidden="true" />
+          <Trans>Installed</Trans>
+        </span>
+      ) : action.kind === "install" ? (
+        <button type="button" className={`release-install ${action.state}`} onClick={action.run}>
+          <Download size={16} aria-hidden="true" /> {action.label}
+        </button>
+      ) : (
+        <a className="release-file-open" href={action.url}>
+          <Trans>Open</Trans>
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+export function ReleaseKindIcon({ release }: { release: { prerelease: boolean; version: string } }) {
+  const kind = kindOf(release);
+  const Icon = KIND_ICONS[kind];
+  const name = kind === "stable" ? t`Stable` : kind === "beta" ? t`Beta` : t`Nightly`;
+  return (
+    <span className="release-kind" data-kind={kind}>
+      <Icon size={16} aria-hidden="true" />
+      {name}
+    </span>
+  );
+}
+
+/** Its version without its kind's own name, which is said before it: "nightly-2024-05-01" as 2024-05-01, "1.2-beta" as 1.2. */
+export function shortVersion(release: { prerelease: boolean; version: string }) {
+  const kind = kindOf(release);
+  const words = kind === "nightly" ? /(^|[^a-z])(nightly|nightlies)(?=[^a-z]|$)/gi : kind === "beta" ? /(^|[^a-z])beta(?=[^a-z]|$)/gi : null;
+  if (!words) return release.version;
+  const short = release.version.replace(words, "$1").replace(/[-_.\s]{2,}/g, (m) => m[0] ?? "").replace(/^[-_.\s]+|[-_.\s]+$/g, "");
+  return short || release.version;
+}
+
 function ReleaseCard({
   entryId,
   release,
@@ -451,6 +955,8 @@ function ReleaseCard({
   onInstall,
   onPickFile,
   runsHere,
+  forHere = () => true,
+  installedFile,
   canInstallFile,
 }: {
   entryId: string;
@@ -472,74 +978,118 @@ function ReleaseCard({
   onPickFile?: () => void;
   /** Whether this computer can install a file: those it can install it in place of opening it on its host. */
   runsHere: (asset: Asset) => boolean;
+  /** This system's files only (Releases' Platform only): others' aren't listed. */
+  forHere?: (asset: Asset) => boolean;
+  /** The file installed from this app, by name: the main one on its version (and its like on others). */
+  installedFile?: string;
   /** Whether this computer can install an unoffered file picked by hand (whatever system the site says it's for). */
   canInstallFile: (asset: Asset) => boolean;
 }) {
   const { state, scan, withdrawn, version } = release;
   const files = release.assets.length;
-  const otherAssets = state === "blocked" ? [] : (release.otherAssets ?? []).filter((a) => !AUXILIARY.test(a.filename));
+  const otherAssets = state === "blocked" ? [] : (release.otherAssets ?? []).filter((a) => !AUXILIARY.test(a.filename) && forHere(a));
   // A release the site lists no files for (a blocked one from before blocked installs, or one with nothing to install) can't install, as in Change version.
   const install = onInstall && !(state !== "verified" && files === 0 && otherAssets.length === 0) ? onInstall : undefined;
   // On the version already installed, individual files can still be switched to, while the main Install button hides.
   const mainInstall = !installed ? install : undefined;
   const hours = release.checkEndsAt !== undefined ? hoursFrom(release.checkEndsAt) : 0;
+  const checkingText = useCheckingWords(checking);
+  const checkingWords = checkingText && checkingText.charAt(0).toUpperCase() + checkingText.slice(1);
   const engines = scan?.engines ?? t({ message: "flagged", comment: "What VirusTotal said of a release's files, after “VirusTotal:”" });
   // The one file this computer runs is named by Install, which installs it, and not listed again; with several, Install asks which.
-  const here = mainInstall && state !== "blocked" ? release.assets.filter(runsHere) : [];
+  const here = state !== "blocked" ? release.assets.filter(runsHere) : [];
   const one = here.length === 1 ? here[0] : undefined;
   // A blocked one doesn't link its files.
-  const listed = state === "blocked" ? [] : release.assets.filter((a) => a !== one);
+  const listed = state === "blocked" ? [] : release.assets.filter((a) => a !== one && forHere(a));
   const [others, setOthers] = useState(false);
+  // The main file: the one installed (this version), else the one like it the player has (another version's), else
+  // the one Quiver installs here; the rest, and the files Quiver doesn't offer, fold under it.
+  const sameKind = (name: string) => name.toLowerCase().replace(/\d+/g, "#");
+  const main =
+    state === "blocked"
+      ? undefined
+      : (installedFile && release.assets.find((a) => a.filename === installedFile)) ||
+        (installedFile && here.length > 1 ? here.find((a) => sameKind(a.filename) === sameKind(installedFile)) : undefined) ||
+        one ||
+        here[0];
+  const rest = state === "blocked" ? [] : release.assets.filter((a) => a !== main && forHere(a));
+  const moreCount = rest.length + otherAssets.length;
+  const isInstalledFile = (a: Asset) => installed && (installedFile ? a.filename === installedFile : a === main);
+  // Each file's button: Installed for the one installed; Install (Switch, on the installed version) for one this computer
+  // runs; else Open, on its host.
+  const mainAction = (a: Asset): FileAction =>
+    isInstalledFile(a)
+      ? { kind: "installed" }
+      : install && runsHere(a)
+        ? { kind: "install", label: installed ? fileVerb : installLabel(version), state, run: () => install(a.filename) }
+        : { kind: "open", url: a.url };
   const [showUnoffered, setShowUnoffered] = useState(false);
   const unofferedOpen = files === 0 || showUnoffered;
   const fileVerb = installed
     ? t({ message: "Switch", comment: "Button on the currently installed release that switches to a different download file of the same version" })
     : t({ message: "Install", comment: "Button that installs this version" });
   return (
-    <article className={`panel release release-${state}${open ? " open" : ""}`}>
-      <button type="button" className="release-summary" aria-expanded={open} onClick={onToggle}>
+    <article className={`panel release release-${state}${open ? " open" : ""}`} data-installed={installed || undefined}>
+      {/* A quick second click (a double-click) mustn't select the words it opened. */}
+      <button type="button" className="release-summary" aria-expanded={open} onMouseDown={(e) => e.detail > 1 && e.preventDefault()} onClick={onToggle}>
         <span>
           <strong>
-            {release.version}
+            {/* Installed: a blue tick before everything, its word on hover. */}
+            {/* Its place kept on every release, so their names line up with the installed one's. */}
+            {installed ? (
+              <span className="release-installed-tick" role="img" aria-label={t({ message: "Installed", context: "release", comment: "This release is the one on this computer" })} data-tip={t({ message: "Installed", context: "release", comment: "This release is the one on this computer" })}>
+                <Check size={16} strokeWidth={3} aria-hidden="true" />
+              </span>
+            ) : (
+              <span className="release-installed-tick" data-empty aria-hidden="true">
+                <Check size={16} strokeWidth={3} />
+              </span>
+            )}
+            {/* Its kind's icon, as on the filter pills: Stable, Beta or Nightly. */}
+            <ReleaseKindIcon release={release} />
+            {shortVersion(release)}
             {release.prerelease && (
               <PrereleaseTag />
             )}
           </strong>
-          <small className="muted">
-            {fullDate(release.releasedAt)} · {plural(files, { one: "# file", other: "# files" })}
-          </small>
         </span>
         {/* Everything right of the name, together: on a narrow screen it goes under the name as one. */}
+        {/* What players said of it, at the middle of the row, at the same place on every release. */}
+        {said && (
+          <span className="release-said-spot">
+            <SaidLine said={said} />
+          </span>
+        )}
         <span className="release-side">
+          {/* How many files, left of its status. */}
+          <small className="release-file-count">{plural(files, { one: "# file", other: "# files" })}</small>
           <span className="release-tags">
-            {said && <SaidLine said={said} />}
             {withdrawn && (
               <span className="release-tag withdrawn" title={withdrawn.reason}>
                 <Ban size={13} aria-hidden="true" /> <Trans comment="A release that was taken back">Withdrawn</Trans>
               </span>
             )}
-            {installed && (
-              <span className="release-tag installed">
-                <Check size={13} strokeWidth={3} aria-hidden="true" /> <Trans context="release" comment="This release is the one on this computer">Installed</Trans>
-              </span>
-            )}
           </span>
           {/* One status each: Withdrawn says it all, in place of Blocked. */}
+          {/* Being checked: Unverified, the longer words (waiting for a maintainer…) on hover. */}
           {!withdrawn && (
+            <span className="release-badge-tip" data-tip={!offered && checking ? t({ message: "Unverified", comment: "Badge beside a release being checked, on an app's Releases tab" }) : undefined} data-tip-desc={!offered && checking ? checkingWords : undefined}>
             <ReleaseBadge
               state={offered || checking ? state : badgeState(release)}
               label={
                 offered ? (
                   t({ message: "Available", comment: "A release Quiver Launcher offers: its files have been out for 48 hours" })
-                ) : checking ? (
-                  // Worded to follow "Version 1.2 is": here it stands alone, so its first letter is a capital (app.css).
-                  <span className="release-checking">
-                    <CheckingStatus checking={checking} />
-                  </span>
+                ) : checking || (badgeState(release) === "unverified" && release.checkEndsAt !== undefined) ? (
+                  // Its own check's end, else the app's newer one being checked.
+                  <UnverifiedCountdown endsAt={release.checkEndsAt ?? checking?.checkEndsAt} />
+                ) : badgeState(release) === "verified" ? (
+                  // On the Releases tab a verified one says so (the website's own badge says Available).
+                  t({ message: "Verified", comment: "Badge beside a release on an app's Releases tab: Quiver checked it and offers it" })
                 ) : undefined
               }
               title={offered ? t`Apps are set to update to the newest release right away, so Quiver Launcher offers this one now` : undefined}
             />
+            </span>
           )}
           <span className="release-chevron" aria-hidden="true">
             <ChevronDown size={20} />
@@ -608,59 +1158,82 @@ function ReleaseCard({
           {/* Getting it, in a box of its own over the notes: Install, the file it installs beside it, and the release's other files. */}
           {(mainInstall || (state === "blocked" && install && onPickFile) || listed.length > 0 || otherAssets.length > 0) && (
             <section className="release-get" aria-label={t`Get ${version}`}>
-              {(mainInstall || (state === "blocked" && install && onPickFile)) && (
-                <div className="release-get-main">
-                  {mainInstall && (
-                    <button type="button" className={`release-install ${state}`} onClick={() => mainInstall(one?.filename)}>
-                      <Download size={18} aria-hidden="true" /> {installLabel(version)}
-                    </button>
-                  )}
-                  {state === "blocked" && install && onPickFile && (
-                    <button type="button" className="release-choose-file" onClick={onPickFile}>
-                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
-                    </button>
-                  )}
-                  {one && (
-                    <span className="release-get-file">
-                      <FileFacts file={one} release={release} />
-                    </span>
-                  )}
-                </div>
-              )}
-              {listed.length > 0 && (
-                <div className="release-files">
-                  {/* Under the file Install names, the rest fold away, so Install stays the first thing in sight. */}
-                  {one ? (
-                    <button type="button" className="release-files-toggle" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
-                      {plural(listed.length, { one: "# other file", other: "# other files" })}
+              {main ? (
+                <>
+                  {/* The file Quiver would install (or the one installed), on one line: its facts, Install on the right. */}
+                  <FileRow file={main} release={release} action={mainAction(main)} primary />
+                  {/* The release's other files under it, folded: "3 more files", the whole row opening them. */}
+                  {moreCount > 0 && (
+                    <button type="button" className="release-more-files" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+                      {plural(moreCount, { one: "# more file", other: "# more files" })}
                       <ChevronDown size={16} aria-hidden="true" />
                     </button>
-                  ) : (
-                    (mainInstall || installed) && <h4 className="release-get-title">{t({ message: "Files", comment: "Over a release's files" })}</h4>
                   )}
-                  {(!one || others) && (
-                    <div className="download-list">
-                      {listed.map((a) =>
-                        // One this computer runs installs, as the player chose it; any other opens on its host.
-                        install && runsHere(a) ? (
-                          <button type="button" className="download" key={a.id} onClick={() => install(a.filename)}>
-                            <Download size={16} aria-hidden="true" />
-                            <FileFacts file={a} release={release} />
-                            <span className="download-go">{fileVerb}</span>
-                          </button>
-                        ) : (
-                          <a className="download" key={a.id} href={a.url}>
-                            <Download size={16} aria-hidden="true" />
-                            <FileFacts file={a} release={release} />
-                            <ExternalLink size={14} aria-hidden="true" />
-                          </a>
-                        ),
-                      )}
+                  {others && rest.length > 0 && (
+                    <div className="release-more-list">
+                      {rest.map((a) => (
+                        <FileRow key={a.id} file={a} release={release} action={mainAction(a)} />
+                      ))}
                     </div>
                   )}
-                </div>
+                </>
+              ) : (
+                <>
+                {(mainInstall || (state === "blocked" && install && onPickFile)) && (
+                  <div className="release-get-main">
+                    {mainInstall && (
+                      <button type="button" className={`release-install ${state}`} onClick={() => mainInstall(one?.filename)}>
+                        <Download size={18} aria-hidden="true" /> {installLabel(version)}
+                      </button>
+                    )}
+                    {state === "blocked" && install && onPickFile && (
+                      <button type="button" className="release-choose-file" onClick={onPickFile}>
+                        <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
+                      </button>
+                    )}
+                    {one && (
+                      <span className="release-get-file">
+                        <FileFacts file={one} release={release} />
+                      </span>
+                    )}
+                  </div>
+                )}
+                {listed.length > 0 && (
+                  <div className="release-files">
+                    {/* Under the file Install names, the rest fold away, so Install stays the first thing in sight. */}
+                    {one ? (
+                      <button type="button" className="release-files-toggle" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+                        {plural(listed.length, { one: "# other file", other: "# other files" })}
+                        <ChevronDown size={16} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      (mainInstall || installed) && <h4 className="release-get-title">{t({ message: "Files", comment: "Over a release's files" })}</h4>
+                    )}
+                    {(!one || others) && (
+                      <div className="download-list">
+                        {listed.map((a) =>
+                          // One this computer runs installs, as the player chose it; any other opens on its host.
+                          install && runsHere(a) ? (
+                            <button type="button" className="download" key={a.id} onClick={() => install(a.filename)}>
+                              <Download size={16} aria-hidden="true" />
+                              <FileFacts file={a} release={release} />
+                              <span className="download-go">{fileVerb}</span>
+                            </button>
+                          ) : (
+                            <a className="download" key={a.id} href={a.url}>
+                              <Download size={16} aria-hidden="true" />
+                              <FileFacts file={a} release={release} />
+                              <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          ),
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                </>
               )}
-              {otherAssets.length > 0 && (
+              {otherAssets.length > 0 && (!main || others) && (
                 <div className="release-unoffered">
                   {files > 0 ? (
                     <button type="button" className="release-files-toggle unoffered-toggle" aria-expanded={unofferedOpen} onClick={() => setShowUnoffered((o) => !o)}>
@@ -711,14 +1284,29 @@ function ReleaseCard({
             </section>
           )}
           {/* Its notes after its files, cut to their start: a long changelog doesn't push them out of sight. */}
+          {/* A line across the whole release first, then its title with an icon. */}
+          <hr className="release-notes-divider" />
           <h4 className="release-notes-title">
+            <NotesIcon size={15} aria-hidden="true" />
             <Trans comment="Over a release's notes">Release notes</Trans>
           </h4>
           {release.notes.trim() ? (
             <div className="release-notes">
-              <Clipped height={180}>
-                <Markdown text={release.notes} alertTitles={alertTitles()} />
-              </Clipped>
+              {/* In chapters as the README (Added, Fixed…), each folded; notes without any, cut to their start. */}
+              {chaptersOf(release.notes, true).chapters.length > 0 ? (
+                // Summary open at first, titled with its version ("v0.3.9 Summary").
+                <ReadmeChapters
+                  markdown={release.notes}
+                  upTo
+                  opened={(title) => /^summary$/i.test(title.trim())}
+                  label={(title) => (/^summary$/i.test(title.trim()) ? `${version} ${title}` : title)}
+                  alertTitles={alertTitles()}
+                />
+              ) : (
+                <Clipped height={180}>
+                  <Markdown text={release.notes} alertTitles={alertTitles()} />
+                </Clipped>
+              )}
             </div>
           ) : (
             <p className="muted release-notes">
@@ -914,6 +1502,286 @@ function changedFile(checkEndsAt?: number) {
  * website's Releases tab. Each but the installed one installs from here, or
  * one of its files does, asking first as Change version does.
  */
+/**
+ * A release's kind, from its version's words as developers name them: nightly (built on its own, maybe every day: nightly,
+ * daily, dev, snapshot, canary, and wip, test, experimental, unstable), beta (put out by hand to try: beta, rc, alpha,
+ * preview, pre), else stable. Marked a pre-release where it was put out (GitHub's own box) without a word saying which: beta.
+ */
+export type ReleaseKind = "stable" | "beta" | "nightly";
+const word = (words: string) => new RegExp(`(^|[^a-z])(${words})([^a-z]|$)`, "i");
+const NIGHTLY_WORDS = word("nightly|nightlies|daily|dev|snapshot|canary|wip|test|testing|experimental|unstable");
+const BETA_WORDS = word("beta|rc|alpha|preview|pre|prerelease");
+export const kindOf = (r: { prerelease: boolean; version: string }): ReleaseKind =>
+  NIGHTLY_WORDS.test(r.version) ? "nightly" : BETA_WORDS.test(r.version) || r.prerelease ? "beta" : "stable";
+
+/**
+ * The releases' timeline, left of the list: each item's day of the month on a line, the line cut between months, each
+ * month's name at its foot (its year too, before this one): how often releases came, at a glance.
+ */
+type When = { day: number; short: string; month: string; first: boolean; last: boolean; /** Out the same day as the one above: its day not said again. */ again: boolean };
+function withTimeline<I extends ShownRelease<{ releasedAt: number }>>(items: I[]): { item: I; when: When | undefined }[] {
+  const at = (item: I) => ("group" in item ? item.group[0]?.releasedAt : item.release.releasedAt) ?? 0;
+  const key = (time: number) => {
+    const d = new Date(time);
+    return d.getFullYear() * 12 + d.getMonth();
+  };
+  return items.map((item, i) => {
+    const time = at(item);
+    if (!time) return { item, when: undefined };
+    const date = new Date(time);
+    const before = items[i - 1];
+    const after = items[i + 1];
+    const month = new Intl.DateTimeFormat(i18n.locale, date.getFullYear() === new Date().getFullYear() ? { month: "long" } : { month: "long", year: "numeric" }).format(date);
+    const short = new Intl.DateTimeFormat(i18n.locale, { month: "short" }).format(date).replace(/\.$/, "");
+    const again = Boolean(before && at(before) && new Date(at(before)).toDateString() === date.toDateString());
+    return { item, when: { again, day: date.getDate(), short, month, first: !before || !at(before) || key(at(before)) !== key(time), last: !after || !at(after) || key(at(after)) !== key(time) } };
+  });
+}
+
+function TimelineRow({ when, children }: { when: When | undefined; children: ReactNode }) {
+  return (
+    <div className="release-row" data-first={when?.first || undefined} data-last={when?.last || undefined} data-again={when?.again || undefined}>
+      <span className="release-when" aria-hidden="true">
+        <span className="release-when-line top" />
+        {when && !when.again && (
+          <span className="release-when-day">
+            {when.day}
+            {/* Its month, short, under it (DEC). */}
+            <small>{when.short}</small>
+          </span>
+        )}
+        <span className="release-when-line" />
+      </span>
+      <div className="release-row-item">{children}</div>
+    </div>
+  );
+}
+
+/** How many releases (or groups) the list shows at first, and more each time Show more is pressed. */
+const SHOWN_AT_FIRST = 6;
+
+/** Verified only's tooltip: its important words bold, those with an icon after it (tooltips.ts), in the player's language. */
+const VERIFIED_MARKS = (): [string, string][] => [
+  [t({ message: "48-hour wait", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "mark-clock"],
+  [t({ message: "48 hours", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "mark-clock"],
+  [t({ message: "Settings, Updates", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "mark-settings"],
+  [t({ message: "Not offered", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "mark-hidden"],
+  [t({ message: "Blocked", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "mark-ban"],
+  [t({ message: "hasn't changed", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "release-verified"],
+  [t({ message: "newest release", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), "release-latest"],
+  [t({ message: "withdrawn", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), ""],
+  [t({ message: "choose it and confirm", comment: "Marked in bold in the Verified only tooltip, as it is in its sentence" }), ""],
+];
+
+const KIND_ICONS = { stable: KindStable, beta: KindBeta, nightly: KindNightly };
+
+/** Releases' filter pills: each its key, its name, its icon, its words on the pill and its tooltip's. */
+/** Where Make global keeps the Releases tab's filters for every app without its own. */
+const GLOBAL_KINDS_KEY = "release-kinds-global";
+
+const RELEASE_PILLS = (): [ReleaseKind | "latest" | "group" | "groupLatest" | "platform" | "showInstalled", string, typeof KindStable, string, string][] => [
+  ["stable", t`Stable`, KindStable, t`Stable`, t`Finished releases, meant for everyone.`],
+  ["beta", t`Beta`, KindBeta, t`Beta`, t`Nearly finished, put out by the developer to try: betas, release candidates, alphas and previews. May have bugs.`],
+  ["nightly", t`Nightly`, KindNightly, t`Nightly`, t`Built on their own, often every day, from the newest code: nightlies, dev and test builds. Can break.`],
+  ["latest", t`Latest only`, LatestOnlyIcon, t`Latest only`, t`Only the newest release of each kind shown.`],
+  ["group", t`Bundle`, GroupIcon, t`Bundle`, t`Betas or nightlies one after another are bundled into one row, opened with a click.`],
+  ["groupLatest", t`Latest of each bundle`, GroupLatestIcon, t`Latest of each bundle`, t`Betas or nightlies one after another show only their newest, as one release. An older one you have installed may not be listed.`],
+  ["showInstalled", t`Always show installed`, ShowInstalledIcon, t`Always show installed`, t`The version you have installed stays in the list whatever the other filters, in its place by date among the releases shown.`],
+  ["platform", t`Platform only`, PlatformOnlyIcon, t`Platform only`, t`Only files for your system are listed: on Windows, Linux and Mac files are hidden.`],
+];
+
+/** A file name saying it's for a system other than `os`: Linux, Mac, Android… or their file types (.dmg, .AppImage). */
+const SYSTEM_WORDS: Record<string, RegExp> = {
+  windows: /(^|[^a-z])(win|win32|win64|windows)([^a-z]|$)|\.(exe|msi)$/i,
+  linux: /(^|[^a-z])(linux|ubuntu|debian|fedora|arch|flatpak|steamdeck|deck)([^a-z]|$)|\.(appimage|deb|rpm|flatpak)$|\.tar\.(gz|xz|zst)$/i,
+  macos: /(^|[^a-z])(mac|macos|osx|darwin|apple)([^a-z]|$)|\.(dmg|pkg)$/i,
+  android: /(^|[^a-z])android([^a-z]|$)|\.apk$/i,
+  ios: /(^|[^a-z])(ios|iphone|ipad)([^a-z]|$)|\.ipa$/i,
+};
+const otherSystemNamed = (name: string, os: Os) => Object.entries(SYSTEM_WORDS).some(([system, words]) => system !== os && words.test(name));
+
+type ShownRelease<R> = { release: R } | { group: R[]; kind: ReleaseKind };
+/** The releases as the pills show them: only the kinds on, each kind's newest only, and runs grouped. */
+function shownReleases<R extends { prerelease: boolean; version: string; state: string }>(releases: R[], on: Partial<Record<ReleaseKind | "latest" | "group" | "groupLatest" | "platform" | "showInstalled" | "verified", boolean>>): ShownRelease<R>[] {
+  let list = releases.filter((r) => on[kindOf(r)] && (!on.verified || r.state === "verified"));
+  if (on.latest) {
+    const seen = new Set<ReleaseKind>();
+    list = list.filter((r) => !seen.has(kindOf(r)) && Boolean(seen.add(kindOf(r))));
+  }
+  // Latest of each group: of betas, or nightlies, one after another, only the newest.
+  if (on.groupLatest) list = list.filter((r, i) => kindOf(r) === "stable" || i === 0 || kindOf(list[i - 1] as R) !== kindOf(r));
+  if (!on.group) return list.map((release) => ({ release }));
+  // Two or more betas, or nightlies, one after another: one group. Stable releases stay each on its own.
+  const out: ShownRelease<R>[] = [];
+  for (let i = 0; i < list.length; ) {
+    const kind = kindOf(list[i] as R);
+    let j = i + 1;
+    while (j < list.length && kindOf(list[j] as R) === kind) j++;
+    const run = list.slice(i, j);
+    if (kind !== "stable" && run.length > 1) out.push({ group: run, kind });
+    else for (const release of run) out.push({ release });
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * Pioneer mode's switch, for one app (My installation, on its Releases tab): its line under it; either way it asks
+ * first (PioneerDialog).
+ */
+export function PioneerMode({ entry, anchored }: { entry: Entry; anchored?: boolean }) {
+  const { installs, settings, setSettings, confirmUninstall } = useLauncher();
+  const install = installs[entry.id];
+  const pioneer = pioneerOn(settings, entry.id);
+  const everywhere = settings.appUpdates === "newest";
+  const [pioneerAsk, setPioneerAsk] = useState<"on" | "off" | null>(null);
+  // This app alone; or, with `all`, every app's default too: on (Newest right away), or back to verified only.
+  const setPioneer = (on: boolean, all: boolean) =>
+    setSettings((s) => {
+      const without = (list?: string[]) => {
+        const rest = (list ?? []).filter((id) => id !== entry.id);
+        return rest.length ? rest : undefined;
+      };
+      if (all) return on ? { ...s, appUpdates: "newest", pioneerOffApps: undefined } : { ...s, appUpdates: undefined, pioneerApps: without(s.pioneerApps), pioneerOffApps: undefined };
+      if (s.appUpdates === "newest") return { ...s, pioneerOffApps: on ? without(s.pioneerOffApps) : [...(without(s.pioneerOffApps) ?? []), entry.id] };
+      return { ...s, pioneerApps: on ? [...(without(s.pioneerApps) ?? []), entry.id] : without(s.pioneerApps) };
+    });
+  return (
+    <>
+    <SettingRow
+      sub
+      off={anchored}
+      tip={anchored ? t`Anchored to its version: updates are up to you, so Pioneer mode does nothing` : undefined}
+      icon={<PioneerIcon size={17} aria-hidden="true" />}
+      name={<Trans comment="Toggle on an app's Releases tab: install its newest releases as soon as they're out, before Quiver verifies them">Pioneer mode</Trans>}
+      description={<Trans comment="Under Pioneer mode in My installation">Which releases this app gets as soon as they&apos;re out.</Trans>}
+    >
+      {/* Its two choices as the releases mark them; either way it asks first (PioneerDialog), changing once the player
+          says so. */}
+      <div className="segmented" role="group" aria-label={t`Pioneer mode`}>
+        <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified`} onClick={() => pioneer && setPioneerAsk("off")}>
+          <ShieldCheck size={14} aria-hidden="true" />
+          {t({ message: "Verified", comment: "Pioneer mode choice: verified releases only" })}
+        </button>
+        <button type="button" disabled={anchored} aria-pressed={pioneer} data-tip={t`Unverified releases too, as soon as they're out`} onClick={() => !pioneer && setPioneerAsk("on")}>
+          <LatestUnverified size={14} aria-hidden="true" />
+          {t({ message: "Unverified", comment: "Pioneer mode choice: unverified releases too" })}
+        </button>
+      </div>
+    </SettingRow>
+    {pioneerAsk && (
+      <PioneerDialog
+        turning={pioneerAsk}
+        everywhere={everywhere}
+        unverified={install && !install.local && install.unverified ? install.version : undefined}
+        onClose={() => setPioneerAsk(null)}
+        onConfirm={(uninstall, all) => {
+          setPioneer(pioneerAsk === "on", all);
+          setPioneerAsk(null);
+          if (uninstall) confirmUninstall({ entry });
+        }}
+      />
+    )}
+    </>
+  );
+}
+
+/**
+ * Pioneer mode asked about, on or off. On: what verified and not yet verified releases are, and that this app then gets
+ * its newest as soon as it's out, shown as any other. Off: back to verified ones; one installed that isn't verified yet
+ * can be uninstalled with it.
+ */
+function PioneerDialog({ turning, everywhere, unverified, onClose, onConfirm }: { turning: "on" | "off"; everywhere: boolean; unverified?: string; onClose: () => void; onConfirm: (uninstall: boolean, all: boolean) => void }) {
+  // Every app's default as well: turning on, for all apps; turning off while that's on, back to verified only for all.
+  const [all, setAll] = useState(false);
+  const offersAll = turning === "on" ? !everywhere : everywhere;
+  return (
+    <Dialog label={turning === "on" ? t`Turn on Pioneer mode` : t`Turn off Pioneer mode`} onClose={onClose}>
+      <div className="detail-body unverified-prompt pioneer-prompt">
+        <h2>
+          <PioneerIcon size={18} aria-hidden="true" /> {turning === "on" ? t`Turn on Pioneer mode for this app?` : t`Turn off Pioneer mode for this app?`}
+        </h2>
+        {/* The two kinds side by side, each its badge, word and colour as the Releases tab marks them. */}
+        <div className="pioneer-kinds">
+          <div className="pioneer-kind verified">
+            <span className="badge-word verified">
+              <ShieldCheck size={15} aria-hidden="true" />
+              <Trans comment="Pioneer mode dialog: heading for releases Quiver has verified">Verified</Trans>
+            </span>
+            <p>
+              <Trans>Each of their files has been out for 48 hours, time for a bad upload to be spotted and withdrawn. Quiver Launcher offers and installs only these by default.</Trans>
+            </p>
+          </div>
+          <div className="pioneer-kind unverified">
+            <span className="badge-word unverified">
+              <LatestUnverified size={15} aria-hidden="true" />
+              <Trans comment="Pioneer mode dialog: heading for releases not verified yet">Unverified</Trans>
+            </span>
+            <p>
+              <Trans>Still in that wait. Usually fine, but nobody has had time to catch a problem yet.</Trans>
+            </p>
+          </div>
+        </div>
+        {turning === "on" ? (
+          <p>
+            <Trans>With Pioneer mode on, this app gets its newest release as soon as it&apos;s out, and its unverified releases show like any other. Quiver Launcher still checks every download hasn&apos;t changed since its release came out.</Trans>
+          </p>
+        ) : (
+          <p>
+            <Trans>With Pioneer mode off, this app goes back to verified releases only.</Trans>{" "}
+            {unverified && <Trans>You have {unverified} installed, which isn&apos;t verified yet. Uninstall it?</Trans>}
+          </p>
+        )}
+        {offersAll && (
+          <label className="toggle pioneer-all">
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            <span>
+              {turning === "on" ? (
+                <Trans comment="Pioneer mode dialog: also make Pioneer mode every app's default">Turn on Pioneer mode for all apps</Trans>
+              ) : (
+                <Trans comment="Pioneer mode dialog, while it's every app's default: back to verified releases only for all apps">Restore the default for all apps: verified only</Trans>
+              )}
+            </span>
+          </label>
+        )}
+        <div className="row">
+          {turning === "on" ? (
+            <>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+                <Trans>Turn on Pioneer mode</Trans>
+              </button>
+              <button onClick={onClose}>
+                <Trans>Cancel</Trans>
+              </button>
+            </>
+          ) : unverified ? (
+            <>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+                <Trans>Turn off and keep it</Trans>
+              </button>
+              <button className="danger" onClick={() => onConfirm(true, all)}>
+                <Trans>Turn off and uninstall it</Trans>
+              </button>
+              <button onClick={onClose}>
+                <Trans>Cancel</Trans>
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+                <Trans>Turn off Pioneer mode</Trans>
+              </button>
+              <button onClick={onClose}>
+                <Trans>Cancel</Trans>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function ReleasesTab({
   entry,
   detail,
@@ -929,9 +1797,72 @@ export function ReleasesTab({
   /** A version whose notes start open too, as the one just installed (Downloads' See changelog). */
   openVersion?: string;
 }) {
-  const [toggled, setToggled] = useState<Set<string>>(new Set());
+  // Every release folded at first, but the ones the player left open on this app's page today (kept with the day; a
+  // new day, all folded again). The same for groups.
+  const openKey = `releases-open:${entry.id}`;
+  const today = new Date().toDateString();
+  const keptOpen = (which: "releases" | "groups") => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(openKey) ?? "null") as { day: string; releases?: string[]; groups?: string[] } | null;
+      return new Set(kept?.day === today ? (kept[which] ?? []) : []);
+    } catch {
+      return new Set<string>();
+    }
+  };
+  const [toggled, setToggled] = useState<Set<string>>(() => keptOpen("releases"));
+  // Its filter pills: Stable, Nightly / Beta; on, only those; none on, all.
+  // Its filter pills: Stable, Beta, Nightly; then toggles, Latest only (each kind's newest) and Group (a run of betas or
+  // nightlies one after another as one, opened on a click).
+  // Stable, Beta and Nightly all on at first; as the player leaves them, kept for this app (its own, in this computer's
+  // storage). Latest only and Group off at first, each time.
+  const kindsKey = `release-kinds:${entry.id}`;
+  const [kinds, setKindsState] = useState<Partial<Record<ReleaseKind | "latest" | "group" | "groupLatest" | "platform" | "showInstalled" | "verified", boolean>>>(() => {
+    try {
+      // Every filter as it was last left for this app (older saves kept only the kinds).
+      // This app's own, else the ones made global (Make global), else everything shown.
+      const kept = JSON.parse(localStorage.getItem(kindsKey) ?? localStorage.getItem(GLOBAL_KINDS_KEY) ?? "null") as Partial<Record<ReleaseKind | "latest" | "group" | "groupLatest" | "platform" | "showInstalled" | "verified", boolean>> | null;
+      if (kept) return { stable: Boolean(kept.stable), beta: Boolean(kept.beta), nightly: Boolean(kept.nightly), latest: Boolean(kept.latest), group: Boolean(kept.group), groupLatest: Boolean(kept.groupLatest), showInstalled: Boolean(kept.showInstalled), platform: Boolean(kept.platform), verified: Boolean(kept.verified) };
+    } catch {
+      /* None kept. */
+    }
+    return { stable: true, beta: true, nightly: true };
+  });
+  // The filters' box, open at first; how many filters differ from showing everything, on its button.
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const filtersOn = (["stable", "beta", "nightly"] as const).filter((k) => !kinds[k]).length + (["latest", "group", "groupLatest", "platform", "showInstalled", "verified"] as const).filter((k) => kinds[k]).length;
+  // Make global: these filters for every app's Releases tab, each app's own forgotten.
+  const [madeGlobal, setMadeGlobal] = useState(false);
+  const makeGlobal = () => {
+    try {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("release-kinds:")) localStorage.removeItem(key);
+      localStorage.setItem(GLOBAL_KINDS_KEY, JSON.stringify(kinds));
+    } catch {
+      /* Not kept: this page still shows them. */
+    }
+    setMadeGlobal(true);
+    window.setTimeout(() => setMadeGlobal(false), 2000);
+  };
+  const setKinds = (next: typeof kinds) => {
+    setKindsState(next);
+    try {
+      localStorage.setItem(kindsKey, JSON.stringify({ stable: next.stable, beta: next.beta, nightly: next.nightly, latest: next.latest, group: next.group, groupLatest: next.groupLatest, showInstalled: next.showInstalled, platform: next.platform, verified: next.verified }));
+    } catch {
+      /* Not kept: the page still shows it. */
+    }
+  };
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => keptOpen("groups"));
+  useEffect(() => {
+    try {
+      localStorage.setItem(openKey, JSON.stringify({ day: today, releases: [...toggled], groups: [...openGroups] }));
+    } catch {
+      /* Not kept: they still open and fold. */
+    }
+  }, [toggled, openGroups]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [shownCount, setShownCount] = useState(SHOWN_AT_FIRST);
   const { items } = history;
   const { client, installs, jobs, catalog, config, settings, library } = useLauncher();
+  // Pioneer mode, for this app: its newest release installed as soon as it's out, verified or not (store.tsx).
+  const pioneer = pioneerOn(settings, entry.id);
   const install = installs[entry.id];
   // A release the player chose to install, with the file they chose, in Change version's dialog for its questions.
   const [chosen, setChosen] = useState<{ version: string; asset?: string; pickFile?: boolean } | null>(null);
@@ -939,6 +1870,8 @@ export function ReleasesTab({
   // The player's own files are never downloaded over, and one download at a time.
   const canInstall = !isLocal(entry.id) && !install?.local && !(job && !("error" in job));
   const fits = (a: Asset) => runsHere(a, config.os, config.arch);
+  // Platform only: a file for this system, or one the site couldn't place whose name says no other system's.
+  const forHere = (a: Asset) => a.os === config.os || (a.os === "unknown" && !otherSystemNamed(a.filename, config.os));
   const canInstallFile = (a: Asset) => installable([a], config.os).length > 0;
   // What players said of each version, from the newest feedback: the first page, the one address the site keeps for every launcher.
   const [said, setSaid] = useState<Map<string, Said>>(new Map());
@@ -954,26 +1887,112 @@ export function ReleasesTab({
   const host = custom ? providerName(custom.provider, custom.host) : providerName(detail?.project.provider ?? "github", detail?.project.host);
   // A withdrawn release is blocked, whatever the site still says of it.
   const releases = items && withdrawnAsBlocked<HistoryRelease & { withdrawn?: Withdrawn }>(items, (r) => r.version, detail?.withdrawn);
-  const newestVerified = releases?.find((r) => r.state === "verified");
   // Put in the sentence by name, as it was on the page's top.
   const checkingVersion = checking?.version;
   // With Newest right away, the release that's this install's update though its wait isn't over.
   const early = earlyHereFor(catalog[entry.id] ?? entry, install)?.version;
+  // Always show installed: the installed release, when the list doesn't show it, put in among those shown by its
+  // place in release order (last, when it's older than all of them; further up once more are loaded).
+  const withInstalled = <T extends ShownRelease<HistoryRelease & { withdrawn?: Withdrawn }>>(list: T[]): T[] => {
+    if (!kinds.showInstalled || !install || install.local || !releases) return list;
+    const mine = releases.find((r) => bare(r.version) === bare(install.version));
+    if (!mine) return list;
+    const firstOf = (item: T) => ("group" in item ? item.group : [item.release]);
+    if (list.some((item) => firstOf(item).includes(mine))) return list;
+    const at = releases.indexOf(mine);
+    const before = list.findIndex((item) => releases.indexOf(firstOf(item)[0] as (typeof releases)[number]) > at);
+    const out = [...list];
+    out.splice(before < 0 ? out.length : before, 0, { release: mine } as T);
+    return out;
+  };
   const isChecking = (r: HistoryRelease & { withdrawn?: Withdrawn }) => Boolean(checking && r.state === "unverified" && !r.withdrawn && bare(r.version) === bare(checking.version));
   const checkingListed = Boolean(releases?.some(isChecking));
+  // One release's card, in the list or a group.
+  const card = (release: HistoryRelease & { withdrawn?: Withdrawn }) => {
+      // Folded unless left open today (or the one just installed, from Downloads' See changelog).
+      const open = (openVersion !== undefined && bare(release.version) === bare(openVersion)) !== toggled.has(release.releaseId);
+      // A fresh set each time: React may run this twice, so it mustn't change the one it's given.
+      const flip = () =>
+        setToggled((t) => {
+          const next = new Set(t);
+          if (!next.delete(release.releaseId)) next.add(release.releaseId);
+          return next;
+        });
+      const installed = Boolean(install && !install.local && bare(install.version) === bare(release.version));
+      const offered = Boolean(early && release.state === "unverified" && bare(early) === bare(release.version));
+      const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
+      const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
+      const onPickFile = canInstall ? () => setChosen({ version: release.version, pickFile: true }) : undefined;
+      return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} onPickFile={onPickFile} runsHere={fits} forHere={kinds.platform ? forHere : undefined} installedFile={install && !install.local ? install.filename : undefined} canInstallFile={canInstallFile} {...facts} />;
+  };
+  // A release, or a group of them, in the list.
+  const itemView = (item: ShownRelease<HistoryRelease & { withdrawn?: Withdrawn }>) => {
+      if ("group" in item) {
+        const id = item.group[0]?.releaseId ?? "";
+        const opened = openGroups.has(id);
+        const Icon = KIND_ICONS[item.kind];
+        return (
+          <div key={`group-${id}`} className="release-group" data-open={opened || undefined}>
+            {/* As a single release's row: its kind (icon, name), the newest's version and date; after its version, how
+                many, on a filled group badge, so it shows it's a group. */}
+            {/* Greyed out as a single release is when none of its releases is offered (verified). */}
+                  <article data-installed={(install && !install.local && item.group.some((r) => bare(install.version) === bare(r.version))) || undefined} className={`panel release release-group-row${opened ? " open" : ""}${item.group.every((r) => r.state !== "verified") ? (item.group.every((r) => r.state === "blocked") ? " release-blocked" : " release-unverified") : ""}`}>
+              <button
+                type="button"
+                className="release-summary"
+                aria-expanded={opened}
+                onClick={() =>
+                  setOpenGroups((s) => {
+                    const next = new Set(s);
+                    if (!next.delete(id)) next.add(id);
+                    return next;
+                  })
+                }
+              >
+                <span>
+                  <strong>
+                    {/* The tick's place, as on a release's row, so the group's name lines up with theirs. */}
+                    <span className="release-installed-tick" data-empty aria-hidden="true">
+                      <Check size={16} strokeWidth={3} />
+                    </span>
+                    <span className="release-kind" data-kind={item.kind}>
+                      <Icon size={16} aria-hidden="true" />
+                      {item.kind === "nightly" ? <Plural value={item.group.length} one="Nightly build" other="Nightly builds" /> : <Plural value={item.group.length} one="Beta" other="Betas" />}
+                    </span>
+                    {/* The newest of them, by name; then how many, on the filled group badge. */}
+                    {shortVersion(item.group[0]!)}
+                    <span className="release-group-count" data-kind={item.kind}>
+                      <GroupIcon size={13} aria-hidden="true" />
+                      {item.group.length}
+                    </span>
+                  </strong>
+                </span>
+                <span className="release-side">
+                  <span className="release-chevron" aria-hidden="true">
+                    <ChevronDown size={20} />
+                  </span>
+                </span>
+              </button>
+            </article>
+            {opened && <div className="release-group-list">
+                {/* Each with its day of the month, as on the timeline. */}
+                {item.group.map((release) => (
+                  <div key={release.releaseId} className="release-group-entry">
+                    <span className="release-group-day" aria-hidden="true">{release.releasedAt ? new Date(release.releasedAt).getDate() : ""}</span>
+                    {card(release)}
+                  </div>
+                ))}
+              </div>}
+          </div>
+        );
+      }
+      return card(item.release);
+  };
   return (
-    <section className="release-section">
+    <section className="release-section" data-pioneer={pioneer || undefined}>
       {/* As on the website: a newer release the site is still checking. */}
       {/* How releases are offered, first: the notices under it are about this app's own. */}
-      {releases && releases.length > 0 && (
-        <p className="muted release-intro">
-          {settings.appUpdates === "newest" ? (
-            <Trans>Apps are set to update to the newest release right away (Settings, Updates), so Quiver Launcher offers an app&apos;s newest release as soon as it&apos;s out, without the 48-hour wait. A release marked Not offered or Blocked installs only if you choose it and confirm. Quiver Launcher checks that every download hasn&apos;t changed since its release came out.</Trans>
-          ) : (
-            <Trans>Quiver Launcher offers a release once each of its files has been out for 48 hours, so there was time for a bad upload to be spotted and withdrawn. A release marked Not offered or Blocked installs only if you choose it and confirm. Quiver Launcher checks that every download hasn&apos;t changed since its release came out. If a file is replaced after that, the new one waits its own 48 hours.</Trans>
-          )}
-        </p>
-      )}
+      {/* How releases are offered: the Verified only toggle's tooltip says it. */}
       {/* Only when its release isn't in the list below, whose header says it. */}
       {checking && !checkingListed && !(early && bare(early) === bare(checking.version)) && (
         <p className="release-checking-line">
@@ -1006,27 +2025,137 @@ export function ReleasesTab({
         </div>
       ) : (
         <>
-          {releases.map((release) => {
-            // The newest verified release starts open; the others fold.
-            const open = (release === newestVerified || (openVersion !== undefined && bare(release.version) === bare(openVersion))) !== toggled.has(release.releaseId);
-            // A fresh set each time: React may run this twice, so it mustn't change the one it's given.
-            const flip = () =>
-              setToggled((t) => {
-                const next = new Set(t);
-                if (!next.delete(release.releaseId)) next.add(release.releaseId);
-                return next;
-              });
-            const installed = Boolean(install && !install.local && bare(install.version) === bare(release.version));
-            const offered = Boolean(early && release.state === "unverified" && bare(early) === bare(release.version));
-            const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
-            const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
-            const onPickFile = canInstall ? () => setChosen({ version: release.version, pickFile: true }) : undefined;
-            return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} onPickFile={onPickFile} runsHere={fits} canInstallFile={canInstallFile} {...facts} />;
-          })}
+          <h3 className="release-section-title release-list-title">
+            <ReleasesIcon size={16} aria-hidden="true" />
+            <Trans comment="Title over the list of an app's releases, on its Releases tab">Releases</Trans>
+            {/* With the filters' box away: what the list shows, in words, quietly on the title's line left of its button.
+                Group and My platform aren't said: they only change how it's shown. */}
+            {!filtersOpen && (
+              <span className="release-filters-said">
+                {(() => {
+                  const shown = RELEASE_PILLS().filter(([key]) => (key === "stable" || key === "beta" || key === "nightly") && kinds[key]);
+                  // One sentence for the kinds and Latest only: "Showing only the latest of all 3 types of builds".
+                  const names = shown.map(([, name]) => name.toLowerCase()).join(" & ");
+                  const words =
+                    shown.length === 0
+                      ? t({ message: "Showing no builds", comment: "Releases tab, filters hidden: every kind is hidden" })
+                      : kinds.latest
+                        ? shown.length === 3
+                          ? t({ message: "Showing only the latest of all 3 types of builds", comment: "Releases tab, filters hidden: Latest only on, every kind shown" })
+                          : t({ message: `Showing only the latest ${names} builds`, comment: "Releases tab, filters hidden: Latest only on, these kinds shown, e.g. stable & beta" })
+                        : shown.length === 3
+                          ? t({ message: "Showing all 3 types of builds", comment: "Releases tab, filters hidden: every kind (stable, beta, nightly) shown" })
+                          : t({ message: `Showing only ${names} builds`, comment: "Releases tab, filters hidden: only these kinds shown, e.g. stable & beta" });
+                  return (
+                    <span>
+                      <KindStable size={13} aria-hidden="true" />
+                      {words}
+                    </span>
+                  );
+                })()}
+                <span>
+                  <ShieldCheck size={13} aria-hidden="true" />
+                  {kinds.verified
+                    ? t({ message: "Verified only", comment: "Releases tab, filters hidden: only verified releases are shown" })
+                    : t({ message: "Unverified ones too", comment: "Releases tab, filters hidden: unverified releases are shown as well as verified ones" })}
+                </span>
+              </span>
+            )}
+            {/* At the far right, as Player feedback's: its filters' box shown or not, how many are on in a circle. */}
+            <button
+              type="button"
+              className={`tool icon-only review-filter-button${filtersOpen ? " on" : ""}`}
+              aria-label={t`Filters`}
+              data-tip={t`Filters`}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <Filter size={16} aria-hidden="true" />
+              {filtersOn > 0 && <span className="review-filter-count">{filtersOn}</span>}
+            </button>
+          </h3>
+          {filtersOpen && (
+          <div className="review-filters-box">
+          <div className="release-filters filter-pills" role="group" aria-label={t`Release filters`}>
+            {/* Verified only first, its tooltip saying how releases are offered; then a line, and the kinds. */}
+            <label
+              className="toggle release-toggle"
+              data-tip={t`Verified only`}
+              data-tip-icon="release-verified"
+              data-tip-marks={JSON.stringify(VERIFIED_MARKS())}
+              data-tip-desc={settings.appUpdates === "newest" ? t`Apps are set to update to the newest release right away (Settings, Updates), so Quiver Launcher offers an app's newest release as soon as it's out, without the 48-hour wait. A release marked Not offered or Blocked installs only if you choose it and confirm. Quiver Launcher checks that every download hasn't changed since its release came out.` : t`Quiver Launcher offers a release once each of its files has been out for 48 hours, so there was time for a bad upload to be spotted and withdrawn. A release marked Not offered or Blocked installs only if you choose it and confirm. Quiver Launcher checks that every download hasn't changed since its release came out. If a file is replaced after that, the new one waits its own 48 hours.`}
+            >
+              <input type="checkbox" checked={Boolean(kinds.verified)} onChange={(e) => setKinds({ ...kinds, verified: e.target.checked })} />
+              <span className="toggle-text">
+                <ShieldCheck size={14} aria-hidden="true" />
+                <Trans>Verified only</Trans>
+              </span>
+            </label>
+            <span className="release-filters-gap" aria-hidden="true" />
+            {RELEASE_PILLS().map(([key, name, Icon, tip, desc]) =>
+              key === "latest" || key === "group" || key === "groupLatest" || key === "platform" || key === "showInstalled" ? (
+                // Latest only and Group: toggles, after a line.
+                <Fragment key={key}>
+                  {key === "latest" && <span className="release-filters-gap" aria-hidden="true" />}
+                  <label className="toggle release-toggle" data-tip={name} data-tip-icon={`release-${key}`} data-tip-desc={desc}>
+                    <input type="checkbox" checked={Boolean(kinds[key])} onChange={(e) => setKinds({ ...kinds, [key]: e.target.checked })} />
+                    <span className="toggle-text">
+                      <Icon size={14} aria-hidden="true" />
+                      {tip}
+                    </span>
+                  </label>
+                </Fragment>
+              ) : (
+              <Fragment key={key}>
+                <button
+                  type="button"
+                  className={kinds[key] ? "pill release-pill on" : "pill release-pill"}
+                  data-kind={key}
+                  aria-pressed={Boolean(kinds[key])}
+                  data-tip={name}
+                  data-tip-icon={`release-${key}`}
+                  data-tip-desc={desc}
+                  onClick={() => setKinds({ ...kinds, [key]: !kinds[key] })}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {tip}
+                </button>
+              </Fragment>
+              ),
+            )}
+            {/* At the right: these filters for every app's page. */}
+            <button type="button" className="release-make-global" data-tip={t({ message: "Use these filters on every app's Releases tab", comment: "Tooltip on the Releases filters' Make global button" })} onClick={makeGlobal}>
+              <Globe size={14} aria-hidden="true" />
+              {madeGlobal ? t({ message: "Made global", comment: "Releases filters' Make global button, just pressed" }) : t({ message: "Make global", comment: "Button at the right of an app's Releases filters: they apply to every app" })}
+            </button>
+          </div>
+          </div>
+          )}
+          {withTimeline(withInstalled(shownReleases(releases, kinds).slice(0, shownCount))).map(({ item, when }) => (
+            <Fragment key={"group" in item ? `group-${item.group[0]?.releaseId}` : item.release.releaseId}>
+              <TimelineRow when={when}>{itemView(item)}</TimelineRow>
+            </Fragment>
+          ))}
+          {/* Six at first; Show more, six more each time; Show less, back to six. */}
+          {(shownReleases(releases, kinds).length > shownCount || shownCount > SHOWN_AT_FIRST) && (
+            <div className="release-more">
+              {shownReleases(releases, kinds).length > shownCount && (
+                <button className="button secondary" onClick={() => setShownCount(shownCount + SHOWN_AT_FIRST)}>
+                  <Trans>Show more</Trans>
+                </button>
+              )}
+              {shownCount > SHOWN_AT_FIRST && (
+                <button className="button secondary" onClick={() => setShownCount(SHOWN_AT_FIRST)}>
+                  <Trans>Show less</Trans>
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
       {chosen && <VersionsDialog entry={catalog[entry.id] ?? entry} start={chosen} onClose={() => setChosen(null)} />}
-      {history.more && (
+      {/* Older ones from the site, once all those here are shown. */}
+      {history.more && !(releases && shownReleases(releases, kinds).length > shownCount) && (
         <button className="button secondary" disabled={history.loading} onClick={history.loadMore}>
           <Trans>Show older releases</Trans>
         </button>
@@ -1175,13 +2304,12 @@ function SaidLine({ said }: { said: Said }) {
         other: "From the newest player feedback: # reports on this version",
       })}
     >
-      {parts
-        .filter(([key]) => said[key])
-        .map(([key, words, icon]) => (
-          <span key={key} className={`said-${key}`}>
-            {icon} {words}
-          </span>
-        ))}
+      {/* All four, each its icon and number (0 too), the words on hover. */}
+      {parts.map(([key, words, icon]) => (
+        <span key={key} className={`said-${key}`} data-none={said[key] ? undefined : true} data-tip={words}>
+          {icon} {said[key]}
+        </span>
+      ))}
     </span>
   );
 }
@@ -1292,8 +2420,95 @@ function DeveloperLink({ developer, name, own, badges }: { developer: { key: str
  * The app's facts at the top of its page's Overview: who made it, where it runs and its repository, its latest
  * release and its use of AI. It folds away to a line, and stays folded for every app once the player folds it.
  */
+/** The community and support sites an app links to, by what each address looks like. */
+const LINK_KINDS = {
+  discord: { name: "Discord", Icon: FaDiscord, match: /https?:\/\/(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/[\w-]+/gi },
+  kofi: { name: "Ko-fi", Icon: SiKofi, match: /https?:\/\/(?:www\.)?ko-fi\.com\/[\w-]+/gi },
+  patreon: { name: "Patreon", Icon: FaPatreon, match: /https?:\/\/(?:www\.)?patreon\.com\/(?:c\/)?[\w-]+/gi },
+  coffee: { name: "Buy Me a Coffee", Icon: SiBuymeacoffee, match: /https?:\/\/(?:www\.)?buymeacoffee\.com\/[\w-]+/gi },
+  sponsors: { name: "GitHub Sponsors", Icon: FaGithub, match: /https?:\/\/github\.com\/sponsors\/[\w-]+/gi },
+  paypal: { name: "PayPal", Icon: FaPaypal, match: /https?:\/\/(?:www\.)?paypal\.(?:me|com\/paypalme)\/[\w-]+/gi },
+  youtube: { name: "YouTube", Icon: FaYoutube, match: /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:@|c\/|channel\/)[\w.-]+|youtu\.be\/[\w-]+)/gi },
+  reddit: { name: "Reddit", Icon: FaReddit, match: /https?:\/\/(?:www\.|old\.)?reddit\.com\/r\/[\w-]+/gi },
+  x: { name: "X", Icon: FaXTwitter, match: /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/[\w-]+(?=[\s)"'\]]|$)/gi },
+  bluesky: { name: "Bluesky", Icon: FaBluesky, match: /https?:\/\/bsky\.app\/profile\/[\w.-]+/gi },
+  twitch: { name: "Twitch", Icon: FaTwitch, match: /https?:\/\/(?:www\.)?twitch\.tv\/[\w-]+/gi },
+  mastodon: { name: "Mastodon", Icon: FaMastodon, match: /(?!)/g },
+  // Known by the words the README links them with (its list of links), not their address.
+  website: { name: "Website", Icon: FaGlobe, match: /(?!)/g },
+  wiki: { name: "Wiki", Icon: FaBook, match: /(?!)/g },
+  docs: { name: "Docs", Icon: FaFileLines, match: /(?!)/g },
+  other: { name: "", Icon: FaLink, match: /(?!)/g },
+} as const;
+
+/** A link from a README's list of links, by its address where it's a known place, else by its words. */
+function linkKindOf(name: string, url: string): LinkKind {
+  for (const kind of Object.keys(LINK_KINDS) as LinkKind[]) {
+    const match = LINK_KINDS[kind].match;
+    match.lastIndex = 0;
+    if (match.test(url)) return kind;
+  }
+  if (/discord/i.test(url)) return "discord";
+  if (/mastodon|@\w+@/i.test(name)) return "mastodon";
+  if (/^(?:official\s+)?(?:web\s?site|home\s?page|site)$/i.test(name)) return "website";
+  if (/wiki/i.test(name)) return "wiki";
+  if (/^(?:docs?|documentation|manual|guide)$/i.test(name)) return "docs";
+  return "other";
+}
+
+/** A README's own links (linkListOf) as buttons, centred under its logo: each its icon and words. */
+function ReadmeLinkButtons({ links }: { links: { name: string; url: string }[] }) {
+  return (
+    <div className="readme-link-buttons">
+      {links.map(({ name, url }) => {
+        const kind = linkKindOf(name, url);
+        const { Icon } = LINK_KINDS[kind];
+        return (
+          <a key={url} className="readme-link-button" data-kind={kind} href={url} target="_blank" rel="noreferrer" data-tip={url.replace(/^https?:\/\//, "")}>
+            <Icon aria-hidden="true" />
+            {name}
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+type LinkKind = keyof typeof LINK_KINDS;
+
+/** Each link of LINK_KINDS in a text, once (a badge's address not counted: only its link). */
+function linksIn(text: string): { kind: LinkKind; url: string; name?: string }[] {
+  const out: { kind: LinkKind; url: string; name?: string }[] = [];
+  for (const kind of Object.keys(LINK_KINDS) as LinkKind[])
+    for (const found of text.matchAll(LINK_KINDS[kind].match)) {
+      const url = found[0].replace(/[).,]+$/, "");
+      if (!out.some((l) => l.url.toLowerCase() === url.toLowerCase())) out.push({ kind, url });
+    }
+  return out.slice(0, 6);
+}
+
 export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail: Detail | null | undefined; source: Source | null | undefined }) {
-  const { settings, setSettings } = useLauncher();
+  const { settings, setSettings, client, config } = useLauncher();
+  // Links: Discord, Ko-fi and the like, found in its README (asked as the README box asks it, shared) and its website.
+  const [readmeText, setReadmeText] = useState<string | undefined>(() => keptAnswer<ReadmeText | null>(appKey.readme(entry.slug))?.markdown);
+  useEffect(() => {
+    if (isLocal(entry.id) || isCustom(entry.id)) return;
+    let live = true;
+    answer(appKey.readme(entry.slug), () => client.readme(entry.slug)).then(
+      (r) => live && setReadmeText(r?.markdown),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Its website first, then the README's own list of links (Website, Wiki…), then the known places found anywhere in it.
+  const listed = (readmeText && linkListOf(readmeText)?.links) || [];
+  const found = [
+    ...(detail?.project.website ? [{ kind: "website" as LinkKind, url: detail.project.website }] : []),
+    ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url, name })),
+    ...linksIn([readmeText, detail?.project.description, entry.description].filter(Boolean).join("\n")),
+  ];
+  const links = found
+    .filter((l, i) => found.findIndex((o) => o.url.replace(/\/+$/, "").toLowerCase() === l.url.replace(/\/+$/, "").toLowerCase() || (o.kind === l.kind && l.kind !== "other")) === i)
+    .slice(0, 8);
   const open = !settings.projectDetailsClosed;
   const latest = entry.verified
     ? { version: entry.verified.version, at: entry.verified.releasedAt }
@@ -1307,26 +2522,72 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
   return (
     <section className="panel content-panel project-details" data-open={open || undefined} aria-label={t`App details`}>
       <button type="button" className="eyebrow project-details-toggle" aria-expanded={open} onClick={() => setSettings({ ...settings, projectDetailsClosed: open || undefined })}>
-        <Trans>APP DETAILS</Trans>
-        <ChevronDown size={16} aria-hidden="true" />
+        <span className="section-title">
+          <SectionInfo size={15} aria-hidden="true" />
+          <Trans>APP DETAILS</Trans>
+        </span>
+        <ChevronDown size={19} aria-hidden="true" />
       </button>
       {open && (
         <dl>
-          {developer && (
-            <div>
+          {/* Who made it and where its code is, as one: each its own link, a little apart. The source's there (…) while the
+              site's answer is on its way, so the list doesn't grow when it comes. */}
+          {(developer || source !== null) && (
+            <div data-cell="made">
               <dt>
-                <Trans>Made by</Trans>
+                {developer ? <Trans>Made by</Trans> : <Trans comment="Where an app's code is: a link to its repository">Source</Trans>}
               </dt>
-              <dd>
-                <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />
+              {/* Its repository as two lines, each its own link: who made it (their page on the host), then the app's code.
+                  The author's name apart is left out, the first line saying it; with no repository, it's that name. */}
+              <dd className="made-by">
+                {source ? <RepositoryLines source={source} badges={detail?.developerBadges} /> : source === undefined ? <span className="muted">…</span> : developer && <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />}
               </dd>
             </div>
           )}
-          <div>
+          {/* Its community and support links, each with its icon: between who made it and where it runs. */}
+          {links.length > 0 && (
+            <div data-cell="links">
+              <dt>
+                <Trans comment="App details: the app's community and support links, such as Discord or Ko-fi">Links</Trans>
+              </dt>
+              <dd className="app-links">
+                {links.map(({ kind, url, ...l }) => {
+                  const { Icon } = LINK_KINDS[kind];
+                  const name = kind === "other" ? (("name" in l && l.name) || url.replace(/^https?:\/\/(?:www\.)?/, "").split("/")[0]) : LINK_KINDS[kind].name;
+                  return (
+                    <a key={url} className="app-link" data-kind={kind} href={url} target="_blank" rel="noreferrer" data-tip={url.replace(/^https?:\/\//, "")}>
+                      <Icon aria-hidden="true" />
+                      {name}
+                    </a>
+                  );
+                })}
+              </dd>
+            </div>
+          )}
+          <div data-cell="platforms">
             <dt>
-              <Trans>Supported platforms</Trans>
+              <Trans comment="App details: short for Supported platforms, kept to one short line">Supp. platforms</Trans>
             </dt>
-            <dd>{platformList(entry.supportedOS)}</dd>
+            {/* Each with its icon, as Features' chips look. */}
+            <dd>
+              {/* In the usual order (Windows, macOS…); none known, as before: Not confirmed yet. */}
+              {!Object.keys(OS_NAMES).some((os) => entry.supportedOS.includes(os)) ? platformList(entry.supportedOS) : (
+              <ul className="feature-list platform-list platform-icons">
+                {/* Every system as its icon alone (its name on hover): the ones it isn't for greyed, the ones it is for
+                    brighter, this computer's white. */}
+                {Object.keys(OS_NAMES).map((os) => {
+                  const Icon = OS_ICONS[os];
+                  const on = entry.supportedOS.includes(os);
+                  const state = !on ? "off" : os === config.os ? "here" : "on";
+                  return (
+                    <li key={os} data-state={state} aria-label={OS_NAMES[os]} data-tip={on ? OS_NAMES[os] : t`${OS_NAMES[os]}: not available`}>
+                      {Icon ? <Icon size={18} aria-hidden="true" /> : OS_NAMES[os]}
+                    </li>
+                  );
+                })}
+              </ul>
+              )}
+            </dd>
             {/* Not a cell of its own, which would take a row more. Its title says what it means. */}
             {hasEasySetup(entry) && (
               <dd className="easy-setup">
@@ -1334,40 +2595,46 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
               </dd>
             )}
           </div>
-          {/* Its row there while the site's answer is on its way, as AI use's is, so the list doesn't grow when it comes. */}
-          {source !== null && (
-            <div>
-              <dt>
-                <Trans comment="Where an app's code is: a link to its repository">Source</Trans>
-              </dt>
-              <dd>{source ? <RepositoryLink source={source} /> : <span className="muted">…</span>}</dd>
-            </div>
-          )}
-          <div>
+
+          <div data-cell="release">
             <dt>
               <Trans>Latest release</Trans>
             </dt>
             <dd>
               {latest ? (
-                <span className={stale ? "release-age stale" : ""} title={fullDate(latest.at)}>
-                  {latest.version ? `${latest.version} · ` : ""}
-                  {relativeTime(latest.at)}
+                <span className="latest-release" title={fullDate(latest.at)}>
+                  {/* Before it, as the version box at the top right has: verified, or not. */}
+                  {entry.verified ? (
+                    <ShieldCheck size={14} className="verified" aria-label={t`Verified`} />
+                  ) : (
+                    <LatestUnverified size={14} className="unverified" aria-label={t`Not verified`} />
+                  )}
+                  {latest.version && <span>{latest.version}</span>}
+                  {/* How long ago, quieter than the version. */}
+                  <span className={stale ? "release-age stale" : "release-age"}>{relativeTime(latest.at)}</span>
                 </span>
               ) : (
                 t`No releases found`
               )}
             </dd>
           </div>
-          <div>
+          <div data-cell="ai">
             <dt>
               <Trans>AI use</Trans>
             </dt>
-            <dd>{detail === undefined ? <span className="muted">…</span> : <AiUseSummary ai={ai} evidence={evidence} onEvidence={() => setEvidence(!evidence)} />}</dd>
+            <dd>{detail === undefined ? <span className="muted">…</span> : <AiUseSummary ai={ai} evidence={evidence} onEvidence={() => setEvidence(!evidence)} />}
+            </dd>
           </div>
+          {/* A port's features, one more item of the group, as the others: its chips wrapping in a squarish block. */}
+          {entry.projectType === "port" && <Features entry={entry} />}
+          {/* AI use's evidence, opened: a row of its own under the rest, across the whole box. */}
+          {evidence && ai && (
+            <div data-cell="evidence">
+              <AiEvidence ai={ai} />
+            </div>
+          )}
         </dl>
       )}
-      {open && evidence && ai && <AiEvidence ai={ai} />}
-      {open && entry.projectType === "port" && <Features entry={entry} />}
     </section>
   );
 }
@@ -1380,38 +2647,86 @@ const FEATURES: [string, MessageDescriptor][] = [
   ["widescreen", msg`Widescreen`],
   ["ultrawide", msg`Ultrawide`],
   ["unlocked framerate", msg`Unlocked framerate`],
-  ["increased internal resolution", msg`Increased internal resolution`],
+  ["increased internal resolution", msg`Increased int. res.`],
   ["controller support", msg`Controller support`],
   ["keyboard and mouse", msg`Keyboard and mouse`],
   ["online co-op", msg`Online co-op`],
   ["split-screen co-op", msg`Split-screen co-op`],
   ["split screen", msg`Split screen`],
   ["online multiplayer", msg`Online multiplayer`],
+  ["vr", msg`VR`],
   ["mod support", msg`Mod support`],
 ];
 
 /** A port's feature (Widescreen, say): listed under Features in App details, so not among its tags. */
 export const isFeatureTag = (tag: string) => FEATURES.some(([feature]) => feature === tag);
 
+/** Each feature's icon, before its name. */
+const FEATURE_ICONS: Record<string, typeof FeatureMonitor> = {
+  "widescreen": FeatureMonitor,
+  "ultrawide": FeatureRectangleHorizontal,
+  "unlocked framerate": FeatureGauge,
+  "increased internal resolution": FeatureScaling,
+  "controller support": FeatureGamepad2,
+  "keyboard and mouse": FeatureKeyboard,
+  "online co-op": FeatureUsers,
+  "split-screen co-op": FeatureColumns2,
+  "split screen": FeatureSquareSplitHorizontal,
+  "online multiplayer": FeatureGlobe,
+  "vr": FeatureGlasses,
+  "mod support": FeaturePuzzle,
+};
+
 function Features({ entry }: { entry: Entry }) {
-  const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : [])]);
+  // VR also for any port with VR in its name (Half-Life VR, say), as a word on its own, whatever its tags.
+  const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : []), ...(/\bvr\b/i.test(entry.projectName) ? ["vr"] : [])]);
   const features = FEATURES.filter(([tag]) => has.has(tag));
+  // Every chip's width: the widest feature there is, as the unseen sizer below measures.
+  const sizer = useRef<HTMLLIElement>(null);
+  const [chip, setChip] = useState(0);
+  useLayoutEffect(() => {
+    const li = sizer.current;
+    if (!li) return;
+    const watch = new ResizeObserver(() => setChip(li.offsetWidth + 1));
+    watch.observe(li);
+    return () => watch.disconnect();
+  }, [features.length]);
   return (
-    <div className="features">
-      <h3 className="eyebrow">
-        <Trans comment="Heading over a port's features, as Widescreen or Controller support">FEATURES</Trans>
-      </h3>
+    <div className="features-detail">
+      <dt>
+        <Trans comment="Heading over a port's features, as Widescreen or Controller support">Features</Trans>
+      </dt>
+      <dd>
       {features.length ? (
-        <ul className="feature-list">
+        <ul className="feature-list platform-list" style={chip ? ({ "--chip": `${chip}px` } as CSSProperties) : undefined}>
           {features.map(([tag, name]) => (
-            <li key={tag}>{i18n._(name)}</li>
+            <li key={tag}>
+              {(() => {
+                const Icon = FEATURE_ICONS[tag];
+                return Icon && <Icon size={13} aria-hidden="true" />;
+              })()}
+              {i18n._(name)}
+            </li>
           ))}
+          {/* Unseen: every feature there is, to size the chips by. */}
+          <li ref={sizer} className="feature-sizer" aria-hidden="true">
+            {FEATURES.map(([tag, name]) => {
+              const Icon = FEATURE_ICONS[tag];
+              return (
+                <span key={tag}>
+                  {Icon && <Icon size={13} />}
+                  {i18n._(name)}
+                </span>
+              );
+            })}
+          </li>
         </ul>
       ) : (
         <p className="muted feature-empty">
           <Trans>No features listed yet.</Trans>
         </p>
       )}
+      </dd>
     </div>
   );
 }
@@ -1420,29 +2735,63 @@ function Features({ entry }: { entry: Entry }) {
 export const steamRunsUsNote = () => t`Steam is running Quiver, so it can't add games now. Close Steam and start Quiver on its own, then add it from there.`;
 
 /** A desktop shortcut through Quiver, and a Steam shortcut that launches through Quiver or bypasses it. */
+/** A screen with a shortcut's arrow in it. */
+const DesktopShortcutIcon = (props: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+    <rect x="2" y="3" width="20" height="14" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+    <path d="M9.5 12.5 14.5 7.5M10.5 7.5h4v4" />
+  </svg>
+);
+
+/** Quiver's crown, flat in one colour; `bypass`, smaller under an arrow going over it. */
+function QuiverFlat({ bypass, ...props }: { bypass?: boolean } & SVGProps<SVGSVGElement>) {
+  const crown = (
+    <>
+      <path d="M3.5 7.5 8 11 12 2.5 16 11 20.5 7.5 18.5 14.5H5.5Z" />
+      <path d="M5.5 16H18.5L15.8 21H8.2Z" />
+    </>
+  );
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" {...props}>
+      {bypass ? (
+        <>
+          <g transform="translate(5.4 8) scale(0.55)">{crown}</g>
+          <path d="M3 9.5C6 2.5 18 2.5 21 9.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M21.6 5.4 21 9.5 17.1 8.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : (
+        crown
+      )}
+    </svg>
+  );
+}
+
 export function Shortcuts({ entry }: { entry: Entry }) {
   const { installs, config, settings } = useLauncher();
   const install = installs[entry.id];
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  if (!install || !shortcutsOn(config.os)) return null;
-  const request = shortcutRequest(entry, install, settings);
+  if (!shortcutsOn(config.os)) return null;
+  // Not installed: the same buttons, greyed, saying why.
+  const missing = !install;
+  const request = install && shortcutRequest(entry, install, settings);
   const run = (action: Promise<string>) =>
     action.then(
       (text) => setMessage({ text }),
       (e) => setMessage({ text: String(e), error: true }),
     );
   return (
-    <div className="shortcuts">
-      <button className="panel-action" onClick={() => run(native.createShortcut(request))}>
-        <Monitor size={16} aria-hidden="true" /> <Trans>Desktop shortcut</Trans>
+    <div className="shortcuts" data-tip={missing ? t`Install the app first` : undefined}>
+      <button className="panel-action" disabled={missing} onClick={() => request && run(native.createShortcut(request))}>
+        <DesktopShortcutIcon aria-hidden="true" /> <Trans>Desktop shortcut</Trans>
       </button>
       <div className="steam-choices">
-        <p className="muted"><Trans>Add to Steam</Trans></p>
-        <button className="panel-action" disabled={config.steamRunsUs && config.os !== "linux"} onClick={() => run(native.addToSteam(request))}>
-          <FaSteam size={15} aria-hidden="true" /> <Trans>Launch through Quiver</Trans>
+        <p className="muted steam-choices-title"><FaSteam size={15} aria-hidden="true" /><Trans>Add to Steam</Trans></p>
+        <button className="panel-action" disabled={missing || (config.steamRunsUs && config.os !== "linux")} onClick={() => request && run(native.addToSteam(request))}>
+          <QuiverFlat aria-hidden="true" /> <Trans>Launch through Quiver</Trans>
         </button>
-        <button className="panel-action" disabled={config.steamRunsUs && config.os !== "linux"} onClick={() => run(native.addToSteam(request, true))}>
-          <FaSteam size={15} aria-hidden="true" /> <Trans>Bypass Quiver (no cloud saves)</Trans>
+        <button className="panel-action" disabled={missing || (config.steamRunsUs && config.os !== "linux")} onClick={() => request && run(native.addToSteam(request, true))}>
+          <QuiverFlat bypass aria-hidden="true" /> <Trans>Bypass Quiver (no cloud saves)</Trans>
         </button>
       </div>
       {config.steamRunsUs && config.os !== "linux" && <p className="muted">{steamRunsUsNote()}</p>}
@@ -1511,13 +2860,13 @@ export function scanText(scan: ReleaseScan) {
 
 /** Keeps the app on a version: pressed while it's pinned there. Its label expands on hover or focus, like Open folder and Uninstall. */
 function PinButton({ pressed, onClick }: { pressed: boolean; onClick: () => void }) {
-  const hint = pressed ? t`Pinned: click to unpin` : t`Always stay on this version`;
+  const hint = pressed ? t`Anchored: click to unanchor` : t`Always stay on this version`;
   const label = pressed
-    ? t({ message: "Unpin", comment: "Short label shown on hover/focus over a pinned version's pin button" })
-    : t({ message: "Pin version", comment: "Short label shown on hover/focus over a version's pin button" });
+    ? t({ message: "Unanchor", comment: "Short label shown on hover/focus over an anchored version's anchor button" })
+    : t({ message: "Anchor version", comment: "Short label shown on hover/focus over a version's anchor button (keeps the app on this version)" });
   return (
     <button type="button" className="pin-button" aria-pressed={pressed} aria-label={hint} title={hint} onClick={onClick}>
-      <Pin size={14} aria-hidden="true" />
+      <AnchorIcon size={14} aria-hidden="true" />
       <span className="pin-label" aria-hidden="true">
         {label}
       </span>
@@ -1928,14 +3277,19 @@ export function Versions({
                 </span>
               ) : (
                 <span className="version-actions">
-                  {canPickFiles && (
-                    <button type="button" className={state === "blocked" && !custom ? "quiet blocked version-files" : "quiet version-files"} title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
-                      <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
+                  {/* Install first, saying the file it installs (its name cut short, quieter); beside it, joined, a chevron
+                      choosing another file instead. */}
+                  <span className="version-install-split">
+                    <button className={state === "verified" || custom ? "version-primary" : `version-primary quiet ${state}`} title={installTitle} onClick={() => pick(version)}>
+                      <Trans comment="Button that installs this version">Install</Trans>
+                      {recFile && <span className="version-install-file" title={recFile}>{shortFileName(recFile, release.version)}</span>}
                     </button>
-                  )}
-                  <button className={state === "verified" || custom ? "version-primary" : `version-primary quiet ${state}`} title={installTitle} onClick={() => pick(version)}>
-                    <Trans comment="Button that installs this version">Install</Trans>
-                  </button>
+                    {canPickFiles && (
+                      <button type="button" className={`version-install-more${state === "verified" || custom ? "" : ` quiet ${state}`}`} aria-label={t`Choose a specific file from ${release.version} to install`} data-tip={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
+                        <ChevronDown size={15} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
                   <PinButton pressed={false} onClick={() => pick(version, true)} />
                 </span>
               )}
@@ -1953,6 +3307,20 @@ export function Versions({
  * versions show over it, and closing them goes back to it.
  */
 export const OverMenu = createContext(false);
+
+/**
+ * A file's name kept short for a button: its start up to its version number where it has it (else its first few
+ * letters), "…", then its end, the kind of file (".zip", ".tar.gz"). Short enough already, whole.
+ */
+export function shortFileName(name: string, version: string): string {
+  if (name.length <= 26) return name;
+  const kind = name.match(/(\.tar\.(?:gz|xz|bz2|zst)|\.[A-Za-z0-9]{1,6})$/)?.[0] ?? "";
+  const base = name.slice(0, name.length - kind.length);
+  const v = bare(version);
+  const at = v ? base.indexOf(v) : -1;
+  const head = at >= 0 && at + v.length <= 30 ? base.slice(0, at + v.length) : base.slice(0, 14);
+  return head.length >= base.length ? name : `${head}…${kind}`;
+}
 
 /**
  * The app's versions in a dialog of their own, from a library card's Install button or its menu's Change version;

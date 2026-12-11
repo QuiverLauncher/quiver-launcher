@@ -21,6 +21,8 @@ type State = {
   dismissed: boolean;
   installing: { done: number; total?: number | null } | null;
   error: string | null;
+  /** A pretend update (a right-click on Settings' version number), to see the banner and its notes: nothing installs. */
+  test?: boolean;
 };
 
 let state: State = { available: null, checking: false, upToDate: false, dismissed: false, installing: null, error: null };
@@ -39,7 +41,7 @@ async function check(preview: boolean, asked: boolean) {
   set({ checking: true, error: null, upToDate: false });
   try {
     const available = await native.checkUpdate(preview);
-    set({ available, upToDate: asked && !available, dismissed: asked ? false : state.dismissed });
+    set({ available, test: false, upToDate: asked && !available, dismissed: asked ? false : state.dismissed });
   } catch (e) {
     // A check that fails on its own is quiet; one the player asked for says why.
     if (asked) set({ error: String(e) });
@@ -50,6 +52,7 @@ async function check(preview: boolean, asked: boolean) {
 }
 
 async function install(version: string) {
+  if (state.test) return;
   set({ installing: { done: 0 }, error: null });
   const off = native.onUpdateProgress((p) => set({ installing: p }));
   track("launcher_update_started", { to: version });
@@ -172,6 +175,8 @@ const BURST = [0, 45, 90, 135, 180, 225, 270, 315];
 export function UpdateSettings() {
   const { config, settings, setSettings } = useLauncher();
   const { available, checking, upToDate, error, dismissed } = useUpdateState();
+  // The secret right-click below brings the Support Quiver banner back too, as an update does.
+  const showSupport = () => setSettings((s) => ({ ...s, supportBannerFor: config.version }));
   const version = config.version;
   const newer = available?.version;
   // Clicks on the version number, each within a moment of the last: the third starts the icons falling.
@@ -199,7 +204,24 @@ export function UpdateSettings() {
     <>
       <div className="version-row">
         {/* Not text to select, but to click: three times, and something falls (icon-rain.tsx). */}
-        <button ref={versionButton} type="button" className="version-number" onClick={clicked}>
+        <button
+          ref={versionButton}
+          type="button"
+          className="version-number"
+          onClick={clicked}
+          // A secret: a right-click pretends a new version is out, so the update banner and its notes show.
+          onContextMenu={(e) => {
+            e.preventDefault();
+            showSupport();
+            set({
+              test: true,
+              dismissed: false,
+              installing: null,
+              error: null,
+              available: { version: `${version}-test`, notes: "## Test update\n\nPretend notes, to see how What's new looks.\n\n- One change\n- Another change", url: "https://github.com/tgeorgiadis/quiver-launcher/releases", preview: false },
+            });
+          }}
+        >
           <Trans>Version {version}</Trans>
           {/* A burst of lines round it at each click, drawn again each time (a new key). */}
           {burstAt > 0 && (

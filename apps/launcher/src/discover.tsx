@@ -5,6 +5,7 @@
  * shows the same in the grid, its consoles on the console filter. The player can hide rows and put them in another
  * order (discover-rows.ts): a hidden shelf isn't asked for, unless the featured apps are picked from it.
  */
+import { Store as CatalogIcon } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -323,6 +324,10 @@ export function MoreLikeThis({ entry, onOpen, action, held }: { entry: Entry; on
   const inLibrary = new Set(library.map((i) => i.id));
   return (
     <div className={looks.look === "wide" ? "app-more wide-cards" : "app-more"}>
+      {/* A line with room over and under it before the shelf, and the catalog's icon before its title (the shared
+          shelf takes only words, so it's placed over the title's start, app.css). */}
+      <hr className="app-more-divider" />
+      <CatalogIcon className="app-more-icon" size={18} aria-hidden="true" />
       <Shelf title={i18n._(MORE_LIKE_THIS)} loading={!entries}>
         {entries?.map((e) => (
           <EntryCard

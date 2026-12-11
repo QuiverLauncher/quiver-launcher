@@ -11,7 +11,25 @@ const ICONS: Record<string, string> = {
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
   install: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  // A folder in My installation's path (lucide's folder-open).
+  folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  // An app's author on its info page: verified (lucide's badge-check), or not (its circle-help).
+  verified: '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
+  unverified: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
   // The library layouts', before "Grid layout" and the like: List's as its list icon, or as the top bar's panel.
+  // Releases' filter pills (detail.tsx): lucide's circle-check, flask-conical, moon, clock-arrow-up and layers.
+  "release-stable": '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',
+  "release-beta": '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
+  "release-nightly": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  "release-latest": '<path d="M13.228 21.925A10 10 0 1 1 21.994 12.338"/><path d="M12 6v6l1.562.781"/><path d="m14 18 4-4 4 4"/><path d="M18 22v-8"/>',
+  "release-group": '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  "release-platform": '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="m9 10 2 2 4-4"/><path d="M12 17v4"/><path d="M8 21h8"/>',
+  "release-verified": '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  // Words marked in a rich tooltip (data-tip-marks): lucide's clock, settings, ban and eye-off.
+  "mark-clock": '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  "mark-settings": '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  "mark-ban": '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  "mark-hidden": '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
   "layout-sidebar": '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
   "layout-panel": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   "layout-grid": '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
@@ -143,6 +161,47 @@ export function startTooltips() {
     const text = el.firstChild instanceof Text ? el.firstChild : el.appendChild(document.createTextNode(""));
     if (text.data !== words) text.data = words;
   };
+  // A rich description (data-tip-marks): a sentence a paragraph, an empty line between them; each phrase the marks
+  // name (a JSON list of [phrase, icon or ""]) bold where it's found, with its icon before it.
+  const sayRich = (el: HTMLElement, words: string, marks: string) => {
+    if (el.dataset.rich === words + marks) return;
+    el.dataset.rich = words + marks;
+    let list: [string, string][] = [];
+    try {
+      list = JSON.parse(marks) as [string, string][];
+    } catch {
+      /* None. */
+    }
+    const lines = words.split(/(?<=[.。！？!?])\s+/).filter(Boolean);
+    el.replaceChildren(
+      ...lines.map((line) => {
+        const p = Object.assign(document.createElement("p"), { className: "tip-desc-line" });
+        let rest = line;
+        while (rest) {
+          const found = list
+            .map(([phrase, mark]) => ({ phrase, mark, at: rest.toLowerCase().indexOf(phrase.toLowerCase()) }))
+            .filter((m) => m.phrase && m.at >= 0)
+            .sort((a, b) => a.at - b.at)[0];
+          if (!found) {
+            p.append(rest);
+            break;
+          }
+          p.append(rest.slice(0, found.at));
+          const strong = document.createElement("strong");
+          if (found.mark && ICONS[found.mark]) {
+            const holder = document.createElement("span");
+            holder.className = "tip-mark-icon";
+            holder.innerHTML = icon(found.mark);
+            strong.append(holder);
+          }
+          strong.append(rest.slice(found.at, found.at + found.phrase.length));
+          p.append(strong);
+          rest = rest.slice(found.at + found.phrase.length);
+        }
+        return p;
+      }),
+    );
+  };
   // Words in a markable(): `word` (any case) marked where it's in them.
   const sayMarked = (el: HTMLElement, words: string, word?: string) => {
     const [before, mark, rest] = el.childNodes as unknown as [Text, HTMLElement, Text];
@@ -177,14 +236,28 @@ export function startTooltips() {
     // A layout's custom settings (data-tip-custom): the word Custom in its words bright blue, with the dot after it.
     const custom = "tipCustom" in el.dataset ? t({ message: "Custom", comment: "Marked in tooltips about a library layout's own settings: the word as Custom settings and Toggle between Custom and Global have it" }) : undefined;
     sayMarked(parts.text, text, custom);
+    // Its colour (data-tip-tone): green for good news (an author verified), grey for none.
+    if ((box.dataset.tone ?? "") !== (el.dataset.tipTone ?? "")) el.dataset.tipTone ? (box.dataset.tone = el.dataset.tipTone) : delete box.dataset.tone;
     // An icon before its words (data-tip-icon): a card's Play, Install or App page.
     for (const [name, svg] of Object.entries(parts.icons)) shownIf(svg, el.dataset.tipIcon === name);
     // An icon in its words, with words after it (data-tip-inline, data-tip-after): "Grid layout uses: (globe) Global settings".
     for (const [name, svg] of Object.entries(parts.inline)) shownIf(svg, el.dataset.tipInline === name);
     sayMarked(parts.after, el.dataset.tipAfter ?? "", custom);
     shownIf(parts.after, Boolean(el.dataset.tipAfter));
-    say(parts.desc, el.dataset.tipDesc ?? "");
-    shownIf(parts.desc, Boolean(el.dataset.tipDesc));
+    // A folder's path (data-tip-path): the whole of it under the words, grey, its last folder light blue.
+    if (el.dataset.tipPath !== undefined) {
+      const path = el.dataset.tipPath;
+      const cut = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1;
+      parts.desc.replaceChildren(
+        Object.assign(document.createElement("span"), { className: "tip-path-head", textContent: path.slice(0, cut) }),
+        Object.assign(document.createElement("span"), { className: "tip-path-last", textContent: path.slice(cut) }),
+      );
+    } else if (el.dataset.tipMarks !== undefined) sayRich(parts.desc, el.dataset.tipDesc ?? "", el.dataset.tipMarks);
+    else {
+      if (parts.desc.firstElementChild) parts.desc.replaceChildren();
+      say(parts.desc, el.dataset.tipDesc ?? "");
+    }
+    shownIf(parts.desc, Boolean(el.dataset.tipDesc || el.dataset.tipPath));
     // A row for each layout listed, the ones it isn't for in red.
     const on = (el.dataset.tipLayouts ?? "").split(",");
     const off = (el.dataset.tipLayoutsOff ?? "").split(",");

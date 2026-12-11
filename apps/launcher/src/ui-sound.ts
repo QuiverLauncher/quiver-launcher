@@ -7,7 +7,7 @@
  * Off, Low or On, and its sound picked.
  */
 export type SoundName = "highClick" | "lowClick" | "whoosh" | "highWhoosh" | "lowWhoosh" | "whoom";
-export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "focusMove" | "settingsNav" | "globalCustom";
+export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "toggleOn" | "toggleOff" | "focusMove" | "settingsNav" | "globalCustom";
 export type SoundLevel = "off" | "low" | "on";
 export type SlotSetting = { level?: SoundLevel; sound?: SoundName };
 
@@ -24,6 +24,8 @@ export const SLOTS: [SoundSlot, SoundName][] = [
   ["rowSlide", "whoosh"],
   ["pageChange", "lowWhoosh"],
   ["tabSlider", "whoosh"],
+  ["toggleOn", "highClick"],
+  ["toggleOff", "lowClick"],
   ["focusMove", "lowClick"],
   ["settingsNav", "highClick"],
   ["globalCustom", "lowClick"],
@@ -36,7 +38,7 @@ export type GroupMode = "off" | "on" | "advanced";
 export const SOUND_GROUPS: [SoundGroup, SoundSlot[]][] = [
   ["cards", ["cardPick", "cardHover", "buttonHover", "cardLift"]],
   ["rows", ["rowStep", "rowSlide"]],
-  ["navigation", ["pageChange", "tabSlider", "focusMove", "settingsNav", "globalCustom"]],
+  ["navigation", ["pageChange", "tabSlider", "toggleOn", "toggleOff", "focusMove", "settingsNav", "globalCustom"]],
 ];
 const GROUP_OF = Object.fromEntries(SOUND_GROUPS.flatMap(([g, list]) => list.map((slot) => [slot, g]))) as Record<SoundSlot, SoundGroup>;
 
@@ -153,6 +155,15 @@ export function startSliderSounds() {
     (e) => {
       const button = (e.target as Element | null)?.closest?.(":is(.segmented, .layout-tabs) > button");
       if (button && button.getAttribute("aria-pressed") === "false" && !(button as HTMLButtonElement).disabled) sound("tabSlider");
+    },
+    true,
+  );
+  // A click as any switch (a toggle's tick box, anywhere) is turned on, and a lower one as it's turned off.
+  document.addEventListener(
+    "change",
+    (e) => {
+      const box = e.target as Element | null;
+      if (box instanceof HTMLInputElement && box.type === "checkbox" && box.closest(".toggle")) sound(box.checked ? "toggleOn" : "toggleOff");
     },
     true,
   );

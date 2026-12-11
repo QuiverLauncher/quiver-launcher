@@ -215,13 +215,17 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
   const exit = t`Exit full screen`;
   const size = maximized ? t({ message: "Restore", comment: "Window button: un-maximize" }) : t({ message: "Maximize", comment: "Window button" });
   const close = t({ message: "Close", comment: "Window button: close Quiver's window" });
+  // Settings → Top Bar's Hide window buttons: in full screen, no Minimize or Close, only Exit full screen.
+  const hidden = buttons === "fullscreen" && Boolean(settings.windowButtonsFullscreenOff);
   return (
     <div className="window-controls">
       {buttons !== "close" && (
         <>
-          <button aria-label={minimize} title={minimize} onClick={() => void native.minimize()}>
-            <Minus size={16} strokeWidth={1.5} />
-          </button>
+          {!hidden && (
+            <button aria-label={minimize} title={minimize} onClick={() => void native.minimize()}>
+              <Minus size={16} strokeWidth={1.5} />
+            </button>
+          )}
           {buttons === "fullscreen" ? (
             <button aria-label={exit} title={exit} onClick={exitFullscreen}>
               <Minimize2 size={15} strokeWidth={1.5} />
@@ -233,9 +237,11 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
           )}
         </>
       )}
-      <button className="close-window" aria-label={close} title={close} onClick={() => void native.closeWindow()}>
-        <X size={17} strokeWidth={1.5} />
-      </button>
+      {!hidden && (
+        <button className="close-window" aria-label={close} title={close} onClick={() => void native.closeWindow()}>
+          <X size={17} strokeWidth={1.5} />
+        </button>
+      )}
     </div>
   );
 }

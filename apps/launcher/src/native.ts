@@ -408,6 +408,24 @@ export type SavesLook = { reasons: ("big" | "many" | "media" | "tooBig")[]; byte
 /** What to tell the catalog about how an app's backups look; `key` marks it sent. */
 export type SavesWarning = SavesLook & { os: "windows" | "linux" | "macos"; source: "catalog" | "found" | "player"; fine: boolean; key: string };
 
+/** The window's least height the page last asked for (setMinHeight), set once the window isn't maximized or full screen. */
+let pendingMinHeight: number | null = null;
+let watchingMinHeight = false;
+async function applyMinHeight() {
+  const win = getCurrentWindow();
+  if (!watchingMinHeight) {
+    watchingMinHeight = true;
+    // Back to its own size (restored down, out of full screen): what was kept is set then.
+    void win.onResized(() => void applyMinHeight()).catch(() => {});
+  }
+  if (pendingMinHeight === null) return;
+  const [maximized, fullscreen] = await Promise.all([win.isMaximized().catch(() => false), win.isFullscreen().catch(() => false)]);
+  if (maximized || fullscreen || pendingMinHeight === null) return;
+  const least = pendingMinHeight;
+  pendingMinHeight = null;
+  await win.setMinSize(new LogicalSize(MIN_WINDOW.width, least)).catch(() => {});
+}
+
 export const native = {
   /** Whether holding these buttons together closes the game being played (unset: Start + Select). */
   closeCombo: (on: boolean, buttons?: string[]) => invoke<void>("close_combo", { on, buttons: buttons ?? null }),
@@ -593,9 +611,11 @@ export const native = {
   minimize: () => getCurrentWindow().minimize(),
   toggleMaximize: () => getCurrentWindow().toggleMaximize(),
   /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). */
+  // Not while the window's maximized or full screen: Windows then moves it out of its place a little (down and to the
+  // right, by its hidden frame) at every change. Kept, and set once it's back to its own size.
   setMinHeight: (height: number) => {
-    const least = Math.max(MIN_WINDOW.height, height);
-    void getCurrentWindow().setMinSize(new LogicalSize(MIN_WINDOW.width, least)).catch(() => {});
+    pendingMinHeight = Math.max(MIN_WINDOW.height, height);
+    void applyMinHeight();
   },
   closeWindow: () => getCurrentWindow().close(),
   /** The screen the window is on, in its own pixels, and the system's scale for it; null when it can't say. WebView2's `window.screen` is the window's size instead. */

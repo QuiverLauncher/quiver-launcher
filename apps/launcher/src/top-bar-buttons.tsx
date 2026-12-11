@@ -522,6 +522,12 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
           <OptionText name={<Trans comment="Setting: the system's title bar over the window, instead of Quiver's own window buttons">System title bar</Trans>} description={<Trans comment="Under the System title bar setting">Use your system's title bar instead of Quiver's window buttons.</Trans>} />
         </label>
       )}
+      {(config.os === "windows" || config.os === "linux") && (
+        <label className="toggle">
+          <input type="checkbox" checked={Boolean(settings.windowButtonsFullscreenOff)} onChange={(e) => setSettings({ ...settings, windowButtonsFullscreenOff: e.target.checked || undefined })} />
+          <OptionText name={<Trans comment="Setting: in full screen, the Minimize and Close window buttons are hidden">Hide window buttons</Trans>} description={<Trans comment="Under the Hide window buttons setting">In full screen, hide the Minimize and Close buttons.</Trans>} />
+        </label>
+      )}
       {dividerMenu &&<DividerMenu x={dividerMenu.x} y={dividerMenu.y} onRemove={() => removeDivider(dividerMenu.id)} onClose={closeDividerMenu} />}
     </section>
   );
