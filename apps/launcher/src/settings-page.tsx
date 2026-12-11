@@ -2011,6 +2011,9 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     <section className="settings-section apps-folder" aria-label={t`Apps folders`}>
       {!inSetup && desktop && (
         <div className="apps-folders-bar">
+          <p className="muted">
+            <Trans>Check your folders for moved or missing apps.</Trans>
+          </p>
           <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
             <RefreshCw size={14} aria-hidden="true" />
             <Trans>Scan folders</Trans>
@@ -2108,7 +2111,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                       if (confirming) setConfirmingDismiss(null);
                     }}
                   >
-                    <span className={notFound ? "apps-folder-missing-label muted" : "apps-folder-missing-label job-error"}>
+                    <span className={notFound ? "apps-folder-missing-label muted" : "apps-folder-missing-label warning"}>
                       {!notFound && <AlertTriangle size={14} aria-hidden="true" />}
                       {notFound
                         ? plural(missingCount, { one: "# app recorded in this folder", other: "# apps recorded in this folder" })
@@ -2121,13 +2124,15 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                   </button>
                   {expanded && (
                     <div className="apps-folder-missing-body">
-                      <ul className="apps-folder-missing-list">
-                        {missingList.map((app) => (
-                          <li key={app.id} title={app.dir ?? app.folder}>
-                            {appName(app)}
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="apps-folder-missing-scroll">
+                        <ul className="apps-folder-missing-list">
+                          {missingList.map((app) => (
+                            <li key={app.id} title={app.dir ?? app.folder}>
+                              {appName(app)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                       {idle && (
                         confirming ? (
                           <div className="apps-folder-missing-confirm">
@@ -2147,15 +2152,20 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                             </div>
                           </div>
                         ) : (
-                          <div className="apps-folder-missing-actions">
-                            {!notFound && !allMissing && (
-                              <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
-                                <Trans>Find in another folder…</Trans>
+                          <div className="apps-folder-missing-footer">
+                            <p className="muted">
+                              <Trans>Dismissing clears their installed state while keeping them in your library and keeping your saves.</Trans>
+                            </p>
+                            <div className="apps-folder-missing-actions">
+                              {!notFound && !allMissing && (
+                                <Button disabled={busy} title={waitTitle} onClick={() => void locate(f)}>
+                                  <Trans>Find in another folder…</Trans>
+                                </Button>
+                              )}
+                              <Button disabled={busy} title={waitTitle} onClick={() => setConfirmingDismiss(f.path)}>
+                                {plural(missingCount, { one: "Dismiss missing (#)", other: "Dismiss missing (#)" })}
                               </Button>
-                            )}
-                            <Button disabled={busy} title={waitTitle} onClick={() => setConfirmingDismiss(f.path)}>
-                              {plural(missingCount, { one: "Dismiss missing (#)", other: "Dismiss missing (#)" })}
-                            </Button>
+                            </div>
                           </div>
                         )
                       )}

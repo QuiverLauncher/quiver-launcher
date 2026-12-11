@@ -2494,6 +2494,10 @@ msgstr "檢查更新"
 msgid "Check now"
 msgstr "立即檢查"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Check your folders for moved or missing apps."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Check yours"
 msgstr "檢查你的副本"
@@ -3527,6 +3531,10 @@ msgstr "全部關閉"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Dismiss missing"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Dismissing clears their installed state while keeping them in your library and keeping your saves."
 msgstr ""
 
 #. Settings → Top Bar: a thin line between the top bar's buttons
