@@ -2275,11 +2275,13 @@ button.apps-folder-missing-toggle:hover { background: color-mix(in srgb, var(--f
  */
 /* What changes inside a card as it's focused (its names making room for Play, say) is laid out within it, not the whole grid again. */
 .library-tile { position: relative; overflow: hidden; contain: layout; container: library-tile / inline-size; }
-/* Offscreen grid cards and grouped sections skip layout, container queries, style and paint during resize and scroll (horizontal rows handle their own culling). overflow-clip-margin preserves card shadows and selection outlines. */
-:is(.library-panelled, .library-unpanelled) .library-grid > .entry-card { content-visibility: auto; contain-intrinsic-size: auto 240px; overflow-clip-margin: 40px; }
-:is(.library-panelled, .library-unpanelled) .library-grid.image-box > .entry-card { contain-intrinsic-size: auto 320px; }
-:is(.library-panelled, .library-unpanelled) .console-section { content-visibility: auto; contain-intrinsic-size: auto 340px; overflow-clip-margin: 40px; }
-.group-row > .library-grid > .entry-card { content-visibility: visible; }
+/* Offscreen grid cards and grouped sections skip layout, container queries, style and paint during resize and scroll (horizontal rows handle their own culling).
+   Use block-size only (never contain-intrinsic-size, which also sets inline-size and overrides flex card widths inside container-queried .library-tile). */
+:is(.library-panelled, .library-unpanelled) .library-grid > .entry-card { content-visibility: auto; contain-intrinsic-block-size: auto 240px; overflow-clip-margin: 40px; }
+:is(.library-panelled, .library-unpanelled) .library-grid.image-box > .entry-card { contain-intrinsic-block-size: auto 320px; }
+:is(.library-panelled, .library-unpanelled) .console-section { content-visibility: auto; contain-intrinsic-block-size: auto 340px; overflow-clip-margin: 40px; }
+.group-row > .library-grid > .entry-card,
+.group-row > .library-grid.image-box > .entry-card { content-visibility: visible; contain-intrinsic-block-size: none; overflow-clip-margin: 0px; }
 /*
  * Under a mouse, a library card lifts as Browse's do, eased up and back. Only the lift eases, which the compositor
  * moves alone, and not with the focus: a held d-pad's steps still lift at once (.entry-card above), without redrawing.

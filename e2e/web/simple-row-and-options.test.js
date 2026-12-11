@@ -51,6 +51,22 @@ test("Simple layout grows one card at a time, shifts following cards, hides Grou
   } finally {
     await s.close();
   }
+
+  // With box art at 1920x1080, un-grown cards keep their normal ~168px base width and the active card visibly grows over them.
+  const sBox = await openApp({ width: 1920, height: 1080, state: { library, installs, settings: { library: { layout: "row", image: "box" } } } });
+  try {
+    const row = sBox.page.locator(".group-row.bottom-row");
+    await row.locator(".library-grid > .entry-card").first().waitFor();
+    const cards = row.locator(".library-grid > .entry-card");
+    await sBox.until(async () => (await cards.nth(0).getAttribute("data-grown")) !== null);
+    await sBox.page.waitForTimeout(250);
+    const [grownBox, otherBox] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
+    assert.ok(grownBox && otherBox, "box-art Simple cards measured");
+    assert.ok(otherBox.width <= 200, `un-grown box card kept base width (${otherBox.width}px)`);
+    assert.ok(grownBox.width >= otherBox.width * 1.3, `grown box card (${grownBox.width}px) is visibly larger than un-grown (${otherBox.width}px)`);
+  } finally {
+    await sBox.close();
+  }
 });
 
 test("Group options: left-click toggles Console grouping with its word in the search bar, right-click opens options for single row groups, backgrounds and shadows", async () => {
