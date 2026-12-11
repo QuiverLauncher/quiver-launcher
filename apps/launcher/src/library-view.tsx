@@ -568,7 +568,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       {!inSettings && (
         <div className="view-row-title" data-row="general">
           <SettingsGroup icon={<LayoutGrid size={16} aria-hidden="true" />} title={t({ message: "General", comment: "Library look window: title over the buttons for the library's layout, banners, search, playlists and background" })} />
-          <LookLink group="general" />
+          {cards && <LookLink group="general" />}
         </div>
       )}
       {!inSettings && showCards && cards && (
@@ -577,24 +577,29 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
           <LookLink group="cards" />
         </div>
       )}
-      {/* First of all: Layout, Grid or List (where the sidebar doesn't fit, the grid is the only layout, and there's no choice to show). */}
-      {showLibrary && !tv && fits && (
+      {/* First of all: Layout, Grid or List (where the sidebar doesn't fit, the grid is the only layout, and there's no choice to show).
+          In the popover, List's switcher is already on the title bar and neither option below applies to List, so omit the section there. */}
+      {showLibrary && !tv && fits && (inSettings || cards) && (
         <ViewSection id="layout" icon={<LayoutGrid size={15} aria-hidden="true" />} title={t({ message: "Layout", comment: "Library View options: heading over Grid or List" })}>
           {inSettings && (<div className="view-choice layout-group" data-tip={t({ message: "Grid shows your apps as cards, List as names down the side with the app picked open beside them.", comment: "Tooltip in the library's View options: Layout" })}>
             <Choice bare label={t({ message: "Layout", comment: "Library view option" })} options={LAYOUTS} icons={LAYOUT_ICONS} value={layout} onChange={(layout) => (inSettings || keepViewOpen(), set({ layout }))} />
           </div>)}
-          {/* Not for the Single row layout, whose page fits the window its own way (group-row.tsx). */}
-          {/* Simple's own: greyed out in List and Grid. */}
-          <label className="toggle" data-tip={t({ message: "In Simple, resting the pointer on the arrow at either end of the row slides it on, every second, until the pointer leaves.", comment: "Tooltip in the library's View options: Scroll on arrow hover" })}>
-            <input type="checkbox" checked={view.arrowScroll} disabled={layout !== "row"} onChange={(e) => set({ arrowScroll: e.target.checked })} />
-            <span className="toggle-text">
-              <Repeat size={15} aria-hidden="true" />
-              <Trans comment="Library View options, Simple only: resting the pointer on the row's side arrow scrolls it every second">Scroll on arrow hover</Trans>
-            </span>
-          </label>
-          <fieldset className="view-fieldset" disabled={view.layout === "row"}>
-          <Choice labelIcon={<SquareDashed size={15} aria-hidden="true" />} label={t({ message: "Padding", comment: "Library view option: the room between the banners, the search bar's row and the games (Compact, Normal or Comfortable)" })} options={PADDINGS} value={String(view.padding) as "0" | "1" | "2"} onChange={(padding) => set({ padding: Number(padding) })} tip={t({ message: "The room between the banners, the search bar's row and the games below.", comment: "Tooltip in the library's View options: Padding" })} />
-          </fieldset>
+          {/* Not for the Single row layout, whose page fits the window its own way (group-row.tsx). Neither applies to List. */}
+          {cards && (
+            <>
+              {/* Simple's own: greyed out in Grid. */}
+              <label className="toggle" data-tip={t({ message: "In Simple, resting the pointer on the arrow at either end of the row slides it on, every second, until the pointer leaves.", comment: "Tooltip in the library's View options: Scroll on arrow hover" })}>
+                <input type="checkbox" checked={view.arrowScroll} disabled={layout !== "row"} onChange={(e) => set({ arrowScroll: e.target.checked })} />
+                <span className="toggle-text">
+                  <Repeat size={15} aria-hidden="true" />
+                  <Trans comment="Library View options, Simple only: resting the pointer on the row's side arrow scrolls it every second">Scroll on arrow hover</Trans>
+                </span>
+              </label>
+              <fieldset className="view-fieldset" disabled={view.layout === "row"}>
+                <Choice labelIcon={<SquareDashed size={15} aria-hidden="true" />} label={t({ message: "Padding", comment: "Library view option: the room between the banners, the search bar's row and the games (Compact, Normal or Comfortable)" })} options={PADDINGS} value={String(view.padding) as "0" | "1" | "2"} onChange={(padding) => set({ padding: Number(padding) })} tip={t({ message: "The room between the banners, the search bar's row and the games below.", comment: "Tooltip in the library's View options: Padding" })} />
+              </fieldset>
+            </>
+          )}
         </ViewSection>
       )}
       {/* Then the banners, off, on or tall, what they show and how many. The sidebar has none. */}
@@ -746,18 +751,30 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
           <LevelSlider label={t({ message: "Colour on hover", comment: "Library view option: how grey the cards but the one under the pointer are (4 steps; at 0 all in colour)" })} icon={<Palette size={14} aria-hidden="true" />} value={view.hoverColour} onChange={(hoverColour) => set({ hoverColour })} />
         </ViewSection>
       )}
-      {/* The same choice as a card's Large name, for the sidebar's names: the one shown, or the one on top of both. */}
-      {showCards && layout === "sidebar" && <Choice label={view.bothNames ? t`Name on top` : t({ message: "Name", comment: "Library view option: which name the sidebar shows, the game's or the app's" })} options={NAME_ORDERS} value={view.nameOrder} onChange={(nameOrder) => set({ nameOrder })} />}
-      {showCards && layout === "sidebar" && (
-        <label className="toggle">
-          <input type="checkbox" checked={view.bothNames} onChange={(e) => set({ bothNames: e.target.checked })} />
-          <Trans>Show both names</Trans>
-        </label>
-      )}
-      {showCards && layout === "sidebar" && <SidebarWidth />}
-      {showCards && !cards && sectionsPicker}
-      {/* What's behind the grid: a picture of the player's own, or something moving. Not on a phone, whose picker gives no path to read a picture by. */}
-      {showLibrary && config.os !== "android" && config.os !== "ios" && (
+      {/* The List layout's own options: in Settings under Cards – Library, and in the popover in a List section of their own. */}
+      {showCards && layout === "sidebar" && (() => {
+        const listControls = (
+          <>
+            {/* The same choice as a card's Large name, for the sidebar's names: the one shown, or the one on top of both. */}
+            <Choice label={view.bothNames ? t`Name on top` : t({ message: "Name", comment: "Library view option: which name the sidebar shows, the game's or the app's" })} options={NAME_ORDERS} value={view.nameOrder} onChange={(nameOrder) => set({ nameOrder })} />
+            <label className="toggle">
+              <input type="checkbox" checked={view.bothNames} onChange={(e) => set({ bothNames: e.target.checked })} />
+              <Trans>Show both names</Trans>
+            </label>
+            <SidebarWidth />
+            {sectionsPicker}
+          </>
+        );
+        return inSettings ? (
+          listControls
+        ) : (
+          <ViewSection id="list" icon={<List size={15} aria-hidden="true" />} title={i18n._(LAYOUTS.find(([v]) => v === "sidebar")![1])}>
+            {listControls}
+          </ViewSection>
+        );
+      })()}
+      {/* What's behind the grid: a picture of the player's own, or something moving. Not in List (which renders no library background) and not on a phone, whose picker gives no path to read a picture by. */}
+      {showLibrary && cards && config.os !== "android" && config.os !== "ios" && (
         <ViewSection id="background" icon={<ImageIcon size={15} aria-hidden="true" />} title={t({ message: "Background", comment: "Settings → Library look: heading over the picture shown behind the library's grid" })}>
           <Choice
             label={t({ message: "Style", comment: "Settings → Library look → Background: what's behind the library's grid, a picture or something moving" })}
@@ -1321,7 +1338,7 @@ function LibraryLookPreview() {
         <Trans comment="Above a sample card, showing how the options picked look">Preview</Trans>
       </span>
       <div className="look-preview" data-lit={lit ?? undefined} data-size={view.searchSize} data-padding={view.padding} data-side={view.playlists === "side" || undefined}>
-        <LookBackdrop />
+        {view.layout !== "sidebar" && <LookBackdrop />}
         {view.playlists === "side" && <span className="look-panel" />}
         <span className="look-page">
           {view.bannerPlace === "top" && banner}
