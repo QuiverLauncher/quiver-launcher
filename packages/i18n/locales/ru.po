@@ -2879,6 +2879,10 @@ msgstr "Проверить обновления"
 msgid "Check now"
 msgstr "Проверить сейчас"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Check your folders for moved or missing apps."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Check yours"
 msgstr "Проверить свою"
@@ -4042,6 +4046,10 @@ msgstr "Скрыть все"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Dismiss missing"
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Dismissing clears their installed state while keeping them in your library and keeping your saves."
 msgstr ""
 
 #. Settings → Top Bar: a thin line between the top bar's buttons

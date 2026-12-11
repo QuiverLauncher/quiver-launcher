@@ -429,3 +429,120 @@ test("Cross-folder auto-reconnect moves missing default apps into another listed
     await s.close();
   }
 });
+
+test("Large missing-apps list (40 apps) stays legible, scrolls without squishing rows, spaces toggle bar cleanly, and keeps disambiguated paths readable", async () => {
+  const DEFAULT_COPY = "C:\\Users\\Player\\Downloads\\QuiverLauncher-win-Portable - Copy\\Apps";
+  const OLD_V3 = "C:\\Users\\Player\\Downloads\\QuiverLauncher-win-Portable\\Apps";
+  const extraInstalls = {};
+  const extraLibrary = [];
+  for (let i = 1; i <= 40; i++) {
+    const id = `github:recomp/missing-game-${String(i).padStart(2, "0")}`;
+    const folder = `MissingGame${String(i).padStart(2, "0")}-Recompiled`;
+    extraLibrary.push({ id, addedAt: Date.now() - 86400_000, custom: { provider: "github", repository: `recomp/missing-game-${String(i).padStart(2, "0")}`, name: `Missing Game ${String(i).padStart(2, "0")} Recompiled` } });
+    extraInstalls[id] = { version: "1.0.0", folder, dir: `${OLD_V3}\\${folder}`, inApps: true, executables: [] };
+  }
+  const s = await openApp({
+    config: { appsDir: DEFAULT_COPY },
+    state: {
+      settings: { theme: "dark" },
+      appsFolderStates: {
+        [DEFAULT_COPY]: { exists: true, free: 500e9 },
+        [OLD_V3]: { exists: true, free: 500e9 },
+      },
+      missingDirs: Object.values(extraInstalls).map((i) => i.dir),
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: Date.now() - 86400_000 },
+        { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() - 86400_000 },
+        ...extraLibrary,
+      ],
+      installs: {
+        "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [] },
+        "entry_tampered-port": { version: "1.0.0", folder: "tampered-port", dir: `${OLD_V3}\\TamperedV3`, inApps: true, executables: [] },
+        ...extraInstalls,
+      },
+    },
+  });
+  const { page } = s;
+  try {
+    await openAppsSettings(page);
+    const defaultRow = page.locator(".apps-folder-row").first();
+    const oldRow = page.locator(".apps-folder-row").nth(1);
+    await oldRow.getByText("40 apps not found in this folder").waitFor();
+
+    // Disambiguated tail (`- Copy\Apps`) on Card 1 must remain intact and unclipped.
+    const defaultPathTail = await defaultRow.locator(".apps-folder-path > span:last-child").evaluate((el) => ({
+      text: el.textContent,
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    assert.match(defaultPathTail.text, /Portable - Copy\\Apps$/);
+    assert.ok(defaultPathTail.scrollWidth <= defaultPathTail.clientWidth + 1, `default path tail clipped: ${JSON.stringify(defaultPathTail)}`);
+
+    // Expand the 40-app missing drawer and check rendered geometry & legibility.
+    await oldRow.locator(".apps-folder-missing-toggle").click();
+    await oldRow.locator(".apps-folder-missing-list li").first().waitFor();
+
+    const layout = await oldRow.evaluate((row) => {
+      const toggle = row.querySelector(".apps-folder-missing-toggle");
+      const label = row.querySelector(".apps-folder-missing-label");
+      const hint = row.querySelector(".apps-folder-missing-hint");
+      const scroll = row.querySelector(".apps-folder-missing-scroll");
+      const items = [...row.querySelectorAll(".apps-folder-missing-list li")];
+      const itemMetrics = items.map((li) => {
+        const r = li.getBoundingClientRect();
+        return {
+          text: li.textContent,
+          top: r.top,
+          bottom: r.bottom,
+          left: Math.round(r.left),
+          height: r.height,
+          clientHeight: li.clientHeight,
+          scrollHeight: li.scrollHeight,
+        };
+      });
+      return {
+        toggleBg: getComputedStyle(toggle).backgroundColor,
+        toggleRect: toggle.getBoundingClientRect().toJSON(),
+        labelRect: label.getBoundingClientRect().toJSON(),
+        hintRect: hint.getBoundingClientRect().toJSON(),
+        scrollClientHeight: scroll.clientHeight,
+        scrollScrollHeight: scroll.scrollHeight,
+        itemCount: items.length,
+        itemMetrics,
+      };
+    });
+
+    assert.equal(layout.itemCount, 40);
+    // Toggle bar must be flush left-and-right (not centered like a regular button).
+    assert.ok(layout.hintRect.left > layout.labelRect.right + 40, `toggle label and hint cramped together: label=${JSON.stringify(layout.labelRect)} hint=${JSON.stringify(layout.hintRect)}`);
+    // Scroll container must actually scroll cleanly for 40 items instead of squashing rows.
+    assert.ok(layout.scrollScrollHeight > layout.scrollClientHeight + 40, `expected scrollable list, got scrollHeight=${layout.scrollScrollHeight} clientHeight=${layout.scrollClientHeight}`);
+    for (const m of layout.itemMetrics) {
+      assert.ok(m.height >= 17, `list item "${m.text}" squashed vertically: height=${m.height}`);
+      assert.ok(m.scrollHeight <= m.clientHeight + 2, `list item "${m.text}" vertically clipped: scrollHeight=${m.scrollHeight} clientHeight=${m.clientHeight}`);
+    }
+    // Rows in the same column must never overlap vertically.
+    const byCol = new Map();
+    for (const m of layout.itemMetrics) {
+      if (!byCol.has(m.left)) byCol.set(m.left, []);
+      byCol.get(m.left).push(m);
+    }
+    for (const col of byCol.values()) {
+      for (let i = 1; i < col.length; i++) {
+        assert.ok(col[i].top >= col[i - 1].bottom - 0.5, `items overlap vertically: ${JSON.stringify(col[i - 1])} vs ${JSON.stringify(col[i])}`);
+      }
+    }
+
+    // Dismissing clears the installed state of all 40 missing apps while keeping them in the library.
+    await oldRow.getByRole("button", { name: "Dismiss missing (40)" }).click();
+    await oldRow.getByRole("button", { name: "Dismiss missing", exact: true }).click();
+    await page.getByText("Dismissed 40 missing apps. Your library entries and saves were kept.").waitFor();
+    assert.equal(await oldRow.locator(".apps-folder-missing").count(), 0);
+    const { installs, library } = await page.evaluate(() => ({ installs: window.__files.installs, library: window.__files.library }));
+    assert.equal(Object.keys(installs).length, 2, "only the 2 live installs remain installed");
+    assert.equal(library.length, 42, "all 40 dismissed apps remain in the library");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
