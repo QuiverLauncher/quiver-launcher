@@ -2236,7 +2236,7 @@ export function Popover({
   const panel = useRef<HTMLDivElement>(null);
   // What had focus when it opened at a point.
   const back = useRef<HTMLElement | null>(null);
-  // Library look's window slides out to the right as it fades, then goes (app.css slides it in).
+  // Library look's window slides out to the right as it fades (down on phones, matching app.css's view-panel-in-phone), then goes.
   const leaving = useRef(false);
   const close = () => {
     const el = panel.current;
@@ -2244,7 +2244,8 @@ export function Popover({
     if (leaving.current) return;
     leaving.current = true;
     const done = () => ((leaving.current = false), reopen && (reopen.pin = null), setAt(null));
-    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "24px 0" }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
+    const out = matchMedia("(max-width: 600px)").matches ? "0 12px" : "24px 0";
+    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
   };
   const refocus = () => (at?.point ? (back.current ?? button.current) : (button.current ?? back.current))?.focus({ preventScroll: true });
   const done = () => {
