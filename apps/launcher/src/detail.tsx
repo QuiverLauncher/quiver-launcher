@@ -6,10 +6,11 @@
 import { CardArt } from "./library-view";
 import { Anchor as AnchorIcon } from "lucide-react";
 import { SettingRow } from "./settings-heading";
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type SVGProps, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type SVGProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Download, ExternalLink, GitBranch, Github, Gitlab, History, Monitor, Package, Pin, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X, BadgeHelp as UnverifiedBadge, ShieldQuestion as LatestUnverified } from "lucide-react";
 import { Info as SectionInfo, BookOpen as SectionBookOpen } from "lucide-react";
+import { Annoyed as FaceMixed, Frown as FaceSad, Meh as FaceMeh, Smile as FaceHappy } from "lucide-react";
 import { Monitor as FeatureMonitor, RectangleHorizontal as FeatureRectangleHorizontal, Gauge as FeatureGauge, Scaling as FeatureScaling, Gamepad2 as FeatureGamepad2, Keyboard as FeatureKeyboard, Users as FeatureUsers, Columns2 as FeatureColumns2, SquareSplitHorizontal as FeatureSquareSplitHorizontal, Globe as FeatureGlobe, Glasses as FeatureGlasses, Puzzle as FeaturePuzzle } from "lucide-react";
 import { FaSteam, FaDiscord, FaPatreon, FaGithub, FaPaypal, FaYoutube, FaReddit, FaXTwitter, FaBluesky, FaGlobe, FaBook, FaMastodon, FaTwitch, FaLink, FaFileLines } from "react-icons/fa6";
 import { SiKofi, SiBuymeacoffee } from "react-icons/si";
@@ -1048,9 +1049,7 @@ function ReleaseCard({
             {/* Its kind's icon, as on the filter pills: Stable, Beta or Nightly. */}
             <ReleaseKindIcon release={release} />
             {shortVersion(release)}
-            {release.prerelease && (
-              <PrereleaseTag />
-            )}
+            {/* No Pre-release tag: its kind (Beta or Nightly, just before) says so already. */}
           </strong>
         </span>
         {/* Everything right of the name, together: on a narrow screen it goes under the name as one. */}
@@ -1661,11 +1660,11 @@ export function PioneerMode({ entry, anchored }: { entry: Entry; anchored?: bool
       <div className="segmented" role="group" aria-label={t`Pioneer mode`}>
         <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified`} onClick={() => pioneer && setPioneerAsk("off")}>
           <ShieldCheck size={14} aria-hidden="true" />
-          {t({ message: "Verified", comment: "Pioneer mode choice: verified releases only" })}
+          <span className="seg-label">{t({ message: "Verified only", comment: "Pioneer mode choice: verified releases only" })}</span>
         </button>
-        <button type="button" disabled={anchored} aria-pressed={pioneer} data-tip={t`Unverified releases too, as soon as they're out`} onClick={() => !pioneer && setPioneerAsk("on")}>
+        <button type="button" disabled={anchored} aria-pressed={pioneer} data-warn data-tip={t`Unverified releases too, as soon as they're out`} onClick={() => !pioneer && setPioneerAsk("on")}>
           <LatestUnverified size={14} aria-hidden="true" />
-          {t({ message: "Unverified", comment: "Pioneer mode choice: unverified releases too" })}
+          <span className="seg-label">{t({ message: "Unverified", comment: "Pioneer mode choice: unverified releases too" })}</span>
         </button>
       </div>
     </SettingRow>
@@ -1691,7 +1690,7 @@ export function PioneerMode({ entry, anchored }: { entry: Entry; anchored?: bool
  * its newest as soon as it's out, shown as any other. Off: back to verified ones; one installed that isn't verified yet
  * can be uninstalled with it.
  */
-function PioneerDialog({ turning, everywhere, unverified, onClose, onConfirm }: { turning: "on" | "off"; everywhere: boolean; unverified?: string; onClose: () => void; onConfirm: (uninstall: boolean, all: boolean) => void }) {
+export function PioneerDialog({ turning, everywhere, unverified, onClose, onConfirm }: { turning: "on" | "off"; everywhere: boolean; unverified?: string; onClose: () => void; onConfirm: (uninstall: boolean, all: boolean) => void }) {
   // Every app's default as well: turning on, for all apps; turning off while that's on, back to verified only for all.
   const [all, setAll] = useState(false);
   const offersAll = turning === "on" ? !everywhere : everywhere;
@@ -1828,7 +1827,16 @@ export function ReleasesTab({
     return { stable: true, beta: true, nightly: true };
   });
   // The filters' box, open at first; how many filters differ from showing everything, on its button.
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  // Open at first; once closed by hand, it stays closed (every app's page) until opened again.
+  const [filtersOpen, setFiltersOpenState] = useState(() => localStorage.getItem("release-filters-open") !== "0");
+  const setFiltersOpen = (open: boolean) => {
+    setFiltersOpenState(open);
+    try {
+      localStorage.setItem("release-filters-open", open ? "1" : "0");
+    } catch {
+      /* Not kept: it still opens and closes. */
+    }
+  };
   const filtersOn = (["stable", "beta", "nightly"] as const).filter((k) => !kinds[k]).length + (["latest", "group", "groupLatest", "platform", "showInstalled", "verified"] as const).filter((k) => kinds[k]).length;
   // Make global: these filters for every app's Releases tab, each app's own forgotten.
   const [madeGlobal, setMadeGlobal] = useState(false);
@@ -2296,8 +2304,72 @@ function SaidLine({ said }: { said: Said }) {
     ["broken", plural(broken, { one: "# broken", other: "# broken" }), <CircleX size={13} aria-hidden="true" />],
   ];
   const total = runs + minor + major + broken;
+  // Too narrow for all four beside the row's other parts (they'd overlap): a face instead, the four on hover.
+  const self = useRef<HTMLSpanElement>(null);
+  const full = useRef(0);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const spot = self.current?.closest<HTMLElement>(".release-said-spot");
+    const row = spot?.closest<HTMLElement>(".release-summary") ?? spot?.parentElement;
+    if (!spot || !row) return;
+    const check = () => {
+      // The one shown now (the counts, or the face, each its own element): the counts' width kept while they show.
+      const el = self.current;
+      if (!el) return;
+      if (!el.dataset.compact) full.current = el.offsetWidth;
+      if (!full.current) return;
+      // Laid in line with the rest (a narrow row puts it under the name): nothing for it to overlap.
+      if (getComputedStyle(spot).position !== "absolute") return setCompact(false);
+      const s = spot.getBoundingClientRect();
+      const mid = s.left + s.width / 2;
+      // Room to spare before going back to the counts from the face (not the moment they'd just fit), so it never
+      // flips back and forth at the edge.
+      const pad = el.dataset.compact ? 48 : 8;
+      const left = mid - full.current / 2 - pad;
+      const right = mid + full.current / 2 + pad;
+      // What the row shows besides it, piece by piece (its words and icons: a part can stretch wider than they are).
+      const rects: DOMRect[] = [];
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (spot.contains(n)) continue;
+        if (n.nodeType === Node.TEXT_NODE) {
+          if (!n.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          rects.push(range.getBoundingClientRect());
+        } else if (!(n as Element).firstElementChild) rects.push((n as Element).getBoundingClientRect());
+      }
+      const hits = rects.some((r) => r.width > 0 && r.right > left && r.left < right && r.bottom > s.top && r.top < s.bottom);
+      setCompact(hits);
+    };
+    check();
+    // Again as anything in the row changes size (its name arriving, the window), and once things have settled.
+    const watch = new ResizeObserver(check);
+    watch.observe(row);
+    [...row.children].forEach((c) => watch.observe(c));
+    const later = setTimeout(check, 400);
+    return () => {
+      watch.disconnect();
+      clearTimeout(later);
+    };
+  }, []);
+  if (compact) {
+    // Happy, so-so or sad as most said (at least twice any other); mixed, a grey puzzled face.
+    const groups: [string, number][] = [["good", runs], ["meh", minor], ["bad", major + broken]];
+    const [top, next] = [...groups].sort((a, b) => b[1] - a[1]);
+    const mood = top[1] > 0 && top[1] >= 2 * next[1] ? top[0] : "mixed";
+    const Face = mood === "good" ? FaceHappy : mood === "meh" ? FaceMeh : mood === "bad" ? FaceSad : FaceMixed;
+    return (
+      <span ref={self} className="release-said release-said-face" data-compact="1" data-mood={mood} data-tip={parts.map(([, words]) => words).join(" · ")}>
+        <Face size={17} aria-label={parts.map(([, words]) => words).join(", ")} />
+        {/* How many reviews it is from, always beside it. */}
+        <span className="said-total">{total}</span>
+      </span>
+    );
+  }
   return (
     <span
+      ref={self}
       className="release-said"
       title={plural(total, {
         one: "From the newest player feedback: # report on this version",
@@ -2484,6 +2556,31 @@ function linksIn(text: string): { kind: LinkKind; url: string; name?: string }[]
       if (!out.some((l) => l.url.toLowerCase() === url.toLowerCase())) out.push({ kind, url });
     }
   return out.slice(0, 6);
+}
+
+/** An app's community and support links (Discord, Ko-fi…), as App details finds them: its website, its README's. */
+export function useAppLinks(entry: Entry, detail: Detail | null | undefined): { kind: string; name: string; url: string; Icon: ComponentType<{ size?: number }> }[] {
+  const { client } = useLauncher();
+  const [readmeText, setReadmeText] = useState<string | undefined>(() => keptAnswer<ReadmeText | null>(appKey.readme(entry.slug))?.markdown);
+  useEffect(() => {
+    if (isLocal(entry.id) || isCustom(entry.id)) return;
+    let live = true;
+    answer(appKey.readme(entry.slug), () => client.readme(entry.slug)).then(
+      (r) => live && setReadmeText(r?.markdown),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listed = (readmeText && linkListOf(readmeText)?.links) || [];
+  const found = [
+    ...(detail?.project.website ? [{ kind: "website" as LinkKind, url: detail.project.website }] : []),
+    ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url })),
+    ...linksIn([readmeText, detail?.project.description, entry.description].filter(Boolean).join("\n")),
+  ];
+  return found
+    .filter((l, i) => found.findIndex((o) => o.kind === l.kind) === i)
+    .filter((l) => l.kind !== "other")
+    .map((l) => ({ kind: l.kind, name: LINK_KINDS[l.kind].name, url: l.url, Icon: LINK_KINDS[l.kind].Icon }));
 }
 
 export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail: Detail | null | undefined; source: Source | null | undefined }) {
@@ -2677,6 +2774,19 @@ const FEATURE_ICONS: Record<string, typeof FeatureMonitor> = {
   "mod support": FeaturePuzzle,
 };
 
+/** How many features show before Show more. */
+const FEATURES_SHOWN = 4;
+
+/** An app's features' names, as App details lists them (the page's info box shows a few). */
+export function featureNames(entry: Entry): string[] {
+  return featureIcons(entry).map(([, name]) => name);
+}
+/** Its features, each its icon (where it has one) and its name. */
+export function featureIcons(entry: Entry): [typeof FeatureMonitor | undefined, string][] {
+  const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : []), ...(/\bvr\b/i.test(entry.projectName) ? ["vr"] : [])]);
+  return FEATURES.filter(([tag]) => has.has(tag)).map(([tag, name]) => [FEATURE_ICONS[tag], i18n._(name)]);
+}
+
 function Features({ entry }: { entry: Entry }) {
   // VR also for any port with VR in its name (Half-Life VR, say), as a word on its own, whatever its tags.
   const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : []), ...(/\bvr\b/i.test(entry.projectName) ? ["vr"] : [])]);
@@ -2684,6 +2794,8 @@ function Features({ entry }: { entry: Entry }) {
   // Every chip's width: the widest feature there is, as the unseen sizer below measures.
   const sizer = useRef<HTMLLIElement>(null);
   const [chip, setChip] = useState(0);
+  // Past the first four, the rest there when asked for.
+  const [all, setAll] = useState(false);
   useLayoutEffect(() => {
     const li = sizer.current;
     if (!li) return;
@@ -2699,7 +2811,7 @@ function Features({ entry }: { entry: Entry }) {
       <dd>
       {features.length ? (
         <ul className="feature-list platform-list" style={chip ? ({ "--chip": `${chip}px` } as CSSProperties) : undefined}>
-          {features.map(([tag, name]) => (
+          {(all ? features : features.slice(0, FEATURES_SHOWN)).map(([tag, name]) => (
             <li key={tag}>
               {(() => {
                 const Icon = FEATURE_ICONS[tag];
@@ -2725,6 +2837,12 @@ function Features({ entry }: { entry: Entry }) {
         <p className="muted feature-empty">
           <Trans>No features listed yet.</Trans>
         </p>
+      )}
+      {features.length > FEATURES_SHOWN && (
+        <button type="button" className="features-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          <ChevronDown size={14} aria-hidden="true" />
+          {all ? <Trans comment="Under an app's features list: show fewer">Show less</Trans> : <Trans comment="Under an app's features list: show them all">Show more</Trans>}
+        </button>
       )}
       </dd>
     </div>

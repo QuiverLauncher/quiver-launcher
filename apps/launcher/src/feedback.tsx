@@ -5,8 +5,9 @@
  */
 import { animalFor } from "./animal-avatar";
 import { kindOf, type ReleaseKind } from "./detail";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert } from "lucide-react";
+import { PenLine as SectionPenLine } from "lucide-react";
 import { Activity as SectionActivity, MessageSquareText as SectionMessageSquareText, Filter } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -314,7 +315,7 @@ function themesOf(body: string): Set<number> {
  * Recent reviews say: the themes several of the reviews loaded bring up ("Easy setup", "Crashes after start screen"),
  * as pills in their tone's colour, most mentioned first. Nothing when no theme comes up twice.
  */
-function RecentSay({ reviews, inline }: { reviews: Feedback[]; inline?: boolean }) {
+function RecentSay({ reviews, inline, face }: { reviews: Feedback[]; inline?: boolean; /** Inside Overall health, taking turns with it. */ face?: boolean }) {
   const least = Math.max(2, Math.ceil(reviews.length * 0.05));
   const each = reviews.map((r) => themesOf(r.body));
   const found = THEMES.map(([label, tone], i) => ({ label, tone, count: each.filter((themes) => themes.has(i)).length }))
@@ -339,8 +340,9 @@ function RecentSay({ reviews, inline }: { reviews: Feedback[]; inline?: boolean 
         </ul>
       </div>
     );
+  const Box = face ? "div" : "section";
   return (
-    <section className="panel content-panel recent-say" aria-labelledby="recent-say-title">
+    <Box className={face ? "health-recent" : "panel content-panel recent-say"} aria-labelledby="recent-say-title">
       <h2 id="recent-say-title" className="eyebrow section-title">
         <SectionMessageSquareText size={15} aria-hidden="true" />
         <Trans comment="Heading over the themes recent reviews of an app bring up">RECENT REVIEWS SAY</Trans>
@@ -355,8 +357,15 @@ function RecentSay({ reviews, inline }: { reviews: Feedback[]; inline?: boolean 
       </ul>
       {/* How it was worked out: the reviews read, and how far back they go. */}
       <p className="recent-say-note">{sayFrom(reviews)}</p>
-    </section>
+    </Box>
   );
+}
+
+/** Whether Recent reviews say has anything to show for these reviews (as RecentSay works it out). */
+function hasRecentSay(reviews: Feedback[]) {
+  const least = Math.max(2, Math.ceil(reviews.length * 0.05));
+  const each = reviews.map((r) => themesOf(r.body));
+  return THEMES.some((_, i) => each.filter((themes) => themes.has(i)).length >= least);
 }
 
 /** "From the latest 24 reviews, over the past 3 months": what Recent reviews say is read from. */
@@ -416,7 +425,8 @@ export function SpecsLine({ specs, specsPublic }: { specs?: FeedbackSpecs; specs
   ].filter(Boolean);
   if (!parts.length) return null;
   return (
-    <p className="review-specs">
+    // The whole line as its tooltip too: cut short with "…" where it doesn't fit.
+    <p className="review-specs" data-tip={parts.join(" · ")}>
       <Cpu size={13} aria-hidden />
       <span>
         <span className="sr-only">
@@ -509,7 +519,202 @@ export function ReportPrompt({ entry, count, own, onShare }: { entry: Entry; cou
  * Beside a wide page's tabs: what players said of how it runs, the four answers as one bar, and the way to all they
  * said (the Player feedback tab), or to be the first to say. On that tab (no `onOpen`), just what they said.
  */
-export function HowItRuns({ entry, onOpen }: { entry: Entry; onOpen?: () => void }) {
+/** How many reports before Overall health shows bubbles of what they said. */
+const BUBBLES_FROM = 5;
+/** A word or two of a review, its markup left out: "Runs perfectly…". */
+function excerpt(body: string) {
+  const words = body.replace(/[#>*_`~\[\]()!-]/g, " ").split(/\s+/).filter((w) => /\p{L}/u.test(w));
+  if (!words.length) return "";
+  const two = words.slice(0, 2).join(" ").replace(/[.,;:]+$/, "");
+  return words.length > 2 ? `${two}…` : two;
+}
+
+/** Words that say nothing on their own, left out of what reviews have in common. */
+const PLAIN = new Set("a an the and or but if so to of in on at by for with from as is are was were be been being it its it's this that these those i i'm i've me my we our you your he she they them their there here have has had do does did done not no yes very really just also too much more most some any all can could would should will get got go going one two still even only than then when what which who how about into over out up down like well lot lots bit game app thing things way time quite pretty works work worked working run runs running play played playing make made use used using need needs".split(" "));
+const WORD = /[\p{L}\p{N}'-]+/gu;
+const wordsOf = (body: string) => (body.toLowerCase().replace(/[#>*_`~\[\]()!]/g, " ").match(WORD) ?? []).map((w) => w.replace(/^['-]+|['-]+$/g, "")).filter(Boolean);
+/** A review's runs of one to three words, none starting or ending on a plain word. */
+function phrasesOf(body: string): string[] {
+  const w = wordsOf(body);
+  const out = new Set<string>();
+  for (let i = 0; i < w.length; i++)
+    for (let n = 1; n <= 3 && i + n <= w.length; n++) {
+      const run = w.slice(i, i + n);
+      if (PLAIN.has(run[0]) || PLAIN.has(run[n - 1]) || run.some((x) => x.length < 2 && !/\d/.test(x))) continue;
+      if (n === 1 && run[0].length < 4) continue;
+      out.add(run.join(" "));
+    }
+  return [...out];
+}
+/** A few of a review's own words, around what it has in common with others ("…the high frame rate is…"). */
+function quoteOf(body: string, phrase?: string) {
+  const plain = body.replace(/[#>*_`~\[\]()!]/g, " ").split(/\s+/).filter(Boolean);
+  const low = plain.map((w) => w.toLowerCase().replace(/^['-]+|[^\p{L}\p{N}]+$/gu, ""));
+  const key = phrase?.toLowerCase().split(" ") ?? [];
+  let at = key.length ? low.findIndex((_, i) => key.every((k, j) => low[i + j] === k)) : -1;
+  if (at < 0) at = 0;
+  const from = Math.max(0, at - 1);
+  const to = Math.min(plain.length, at + Math.max(key.length, 1) + 1);
+  const words = plain.slice(from, to).join(" ").replace(/[.,;:]+$/, "");
+  return `${from > 0 ? "…" : ""}${words}${to < plain.length ? "…" : ""}`;
+}
+
+/**
+ * Each review's say in a few words: of its own phrases, the one the most other reviews share too (a longer one
+ * winning a tie: "high frame rate" over "frame"), else its likeliest on its own.
+ */
+/** Each review's shared phrase (common), and its most its-own one (unique): words no other review uses. */
+function keyPhrasesBoth(reviews: Feedback[]): { common: Map<string, string>; unique: Map<string, string> } {
+  const cap = (ph: string) => ph.charAt(0).toUpperCase() + ph.slice(1);
+  const per0 = reviews.map((r) => [r.id, phrasesOf(r.body)] as const);
+  const shared0 = new Map<string, number>();
+  for (const [, ps] of per0) for (const ph of ps) shared0.set(ph, (shared0.get(ph) ?? 0) + 1);
+  const unique = new Map<string, string>();
+  for (const [id, ps] of per0) {
+    // Its own: used by it alone, the longest (two or three words saying something), else its longest word.
+    const own = ps.filter((ph) => shared0.get(ph) === 1).sort((a, b) => b.split(" ").length - a.split(" ").length || b.length - a.length)[0];
+    if (own) unique.set(id, cap(own));
+  }
+  return { common: keyPhrasesShared(per0, shared0, cap), unique };
+}
+function keyPhrasesShared(per: (readonly [string, string[]])[], shared: Map<string, number>, cap: (s: string) => string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [id, ps] of per) {
+    let best = "";
+    let score = 0;
+    for (const ph of ps) {
+      const n = ph.split(" ").length;
+      const sc = (shared.get(ph) ?? 1) * (1 + 0.35 * (n - 1)) + ph.length / 100;
+      if (sc > score) [best, score] = [ph, sc];
+    }
+    if (best) out.set(id, cap(best));
+  }
+  return out;
+}
+
+/**
+ * Enough reviews, mostly saying the same: a few of them rising behind a box as bubbles, each the player's animal, their
+ * result's mark and a word or two of what they said; most say what most said, but a few always say something else.
+ */
+export function HealthBubbles({ entry, reviews }: { entry: Entry; reviews?: Feedback[] }) {
+  const { client } = useLauncher();
+  // Not just the first few: up to a few pages of them, so the bubbles can go round many different players.
+  const many = `bubbles|${entry.slug}`;
+  const [own, setOwn] = useState<Feedback[] | undefined>(() => keptAnswer<Feedback[]>(many));
+  useEffect(() => {
+    let live = true;
+    answer(many, async () => {
+      const all: Feedback[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < 3; page++) {
+        const got: Page<Feedback> = await client.reviews(entry.slug, cursor, 50);
+        all.push(...got.items);
+        if (got.isDone || !got.nextCursor) break;
+        cursor = got.nextCursor;
+      }
+      return all;
+    }).then(
+      (all) => live && setOwn(all),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pool = own?.length ? own : reviews;
+  const issues = entry.reportIssues ?? 0;
+  const minor = entry.reportMinor ?? 0;
+  const said: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
+  const total = said.runs + issues + said.broken;
+  if (total < BUBBLES_FROM || !pool) return null;
+  const consensus = TIERS.reduce((best, r) => (said[r] > said[best] ? r : best), TIERS[0]);
+  // Most saying the same: at least half of them.
+  if (said[consensus] * 2 < total) return null;
+  const both = keyPhrasesBoth(pool);
+  const words = both.common;
+  const worded = pool.filter((r) => words.has(r.id));
+  const most = worded.filter((r) => tierOf(r) === consensus).slice(0, 8);
+  // Every other say there is, once at least (two of the commonest).
+  const others = TIERS.filter((r) => r !== consensus).flatMap((r) => worded.filter((x) => tierOf(x) === r).slice(0, 1));
+  const picked = [...most, ...others.slice(0, 4)];
+  if (!most.length || picked.length < 2) return null;
+  // The others spread among the rest, not all at the end.
+  const mixed = picked.map((r, i) => [r, (i * 7) % picked.length] as const).sort((x, y) => x[1] - y[1]).map(([r]) => r);
+  // Every worded review in turn, those first; each place takes the next one each time round, so they don't repeat.
+  const queue = [...mixed, ...worded.filter((r) => !mixed.includes(r))];
+  const depths: Depth[] = [..."nnnmmm".split("").map((d) => (d === "n" ? "near" : "mid") as Depth), ...Array<Depth>(4).fill("far")];
+  return (
+    <div className="health-bubbles" aria-hidden="true">
+      {depths.map((depth, i) => (
+        <Bubble key={i} queue={queue} start={i} step={depths.length} depth={depth} words={words} unique={both.unique} />
+      ))}
+    </div>
+  );
+}
+
+type Depth = "near" | "mid" | "far";
+
+/** One place a bubble rises from: each time round another review, said another way, from somewhere else along it. */
+function Bubble({ queue, start, step, depth, words, unique }: { queue: Feedback[]; start: number; step: number; depth: Depth; words: Map<string, string>; unique: Map<string, string> }) {
+  const [round, setRound] = useState(0);
+  const r = queue[(start + round * step) % queue.length];
+  const tier = tierOf(r);
+  const Mark = RESULTS[tier].Icon;
+  // A mix: some say how it ran (its mark and name), others in their own words, as speech or a thought.
+  const kind = (["result", "speech", "thought"] as const)[(start + round) % 3];
+  const left = 2 + ((start * 37 + round * 53) % 84);
+  return (
+    // Some nearer (bigger, clearer, quicker), some further off (smaller, fainter, slower); spread through their rise
+    // from the start, already on their way.
+    <span
+      className="health-bubble"
+      data-tone={RESULTS[tier].tone}
+      data-depth={depth}
+      data-kind={kind}
+      style={{ left: `${left}%`, animationDelay: `${-((start * 1.7) % (depth === "far" ? 11 : 8))}s` } as CSSProperties}
+      onAnimationIteration={() => setRound((n) => n + 1)}
+    >
+      <span className="health-bubble-animal">{animalFor(r.author)}</span>
+      {kind === "result" ? (
+        <>
+          <Mark size={12} />
+          {i18n._(RESULTS[tier].label)}
+        </>
+      ) : (
+        // Mostly around what it shares with others; every third time round, something only it said.
+        <span className="health-bubble-quote">“{quoteOf(r.body, ((start * 5 + round * 2) % 3 === 0 && unique.get(r.id)) || words.get(r.id))}”</span>
+      )}
+    </span>
+  );
+}
+
+/** At a glance's say of how it runs: its bubbles, its bar, and one plain line in the colour of what most said. */
+export function HealthGlance({ entry }: { entry: Entry }) {
+  const issues = entry.reportIssues ?? 0;
+  const minor = entry.reportMinor ?? 0;
+  const said: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
+  const total = said.runs + issues + said.broken;
+  if (!total) return null;
+  const top = TIERS.reduce((best, r) => (said[r] > said[best] ? r : best), TIERS[0]);
+  const n = said[top];
+  const share = n / total;
+  const how = { runs: t`runs great`, minor: t`runs with minor issues`, major: t`has major issues`, broken: t`doesn't run` }[top];
+  const line =
+    share >= 0.7 && n >= 3
+      ? plural(n, { one: `# player says it ${how}`, other: `# players say it ${how}` })
+      : share >= 0.5
+        ? t({ message: `Most players say it ${how}`, comment: "At a glance: what over half the players said of how an app runs" })
+        : t({ message: "Players are divided on how it runs", comment: "At a glance: no answer was given by over half the players" });
+  return (
+    <div className="health-glance" data-tone={share >= 0.5 ? RESULTS[top].tone : "mixed"}>
+      <HealthBubbles entry={entry} />
+      <p className="health-glance-line">{line}</p>
+      <div className="runs-bar" aria-hidden="true">
+        {TIERS.map((r) => said[r] > 0 && <span key={r} className={`runs-${RESULTS[r].tone}`} style={{ flexGrow: said[r] }} />)}
+      </div>
+    </div>
+  );
+}
+
+export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { entry: Entry; onOpen?: () => void; /** Its bubbles behind it (not where what holds it has its own). */ bubbles?: boolean; /** Player feedback's: Recent reviews say takes turns with it, in its place. */ recentReviews?: Feedback[] }) {
   // `reportIssues` counts minor and major issues; older sites don't tell them apart, so theirs read as major.
   const issues = entry.reportIssues ?? 0;
   const minor = entry.reportMinor ?? 0;
@@ -529,25 +734,57 @@ export function HowItRuns({ entry, onOpen }: { entry: Entry; onOpen?: () => void
     return () => void (live = false);
   }, [entry.slug, onOpen ? 1 : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // What most players said, tinting the box (app.css): the answer given most.
+  // With Recent reviews say to show: it and Overall health take turns, each fading in in the other's place, a few
+  // seconds each; a scroll of the wheel over the box turns to the other at once.
+  const turns = Boolean(recentReviews && hasRecentSay(recentReviews));
+  const [face, setFace] = useState<"health" | "recent">("health");
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!turns) return setFace("health");
+    const timer = window.setTimeout(() => setFace((f) => (f === "health" ? "recent" : "health")), face === "health" ? 7000 : 5000);
+    return () => window.clearTimeout(timer);
+  }, [turns, face, round]);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !turns) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      setFace((f) => (f === "health" ? "recent" : "health"));
+      setRound((r) => r + 1);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [turns]);
   const consensus = total > 0 ? TIERS.reduce((best, result) => (said[result] > said[best] ? result : best), TIERS[0]) : undefined;
   return (
-    <section className="panel content-panel how-it-runs" data-consensus={consensus ? RESULTS[consensus].tone : undefined} aria-labelledby="how-it-runs-title">
+    <section ref={box} className="panel content-panel how-it-runs" data-face={turns ? face : undefined} data-consensus={consensus ? RESULTS[consensus].tone : undefined} aria-labelledby="how-it-runs-title">
       {/* What most said, as a review's badge, at the top right (said once: not again under it). */}
       {consensus && <ResultBadge result={consensus} />}
+      {bubbles && <HealthBubbles entry={entry} reviews={recentReviews ?? recent} />}
       <h2 id="how-it-runs-title" className="eyebrow section-title">
         <SectionActivity size={15} aria-hidden="true" />
         <Trans comment="Heading beside an app's README: what players said of how it runs, overall">OVERALL HEALTH</Trans>
       </h2>
       <Score runs={said.runs} issues={issues} minor={minor} broken={said.broken} />
-      {/* Its counts each in their own colour, as the bar's parts (Score's own grey ones hidden here). */}
-      {total > 0 && (
+      {/* Its counts each in their own colour, as the bar's parts (Score's own grey ones hidden here); said in full where
+          the box is wide enough (app.css). */}
+      {total > 0 && (() => {
+        // One said by far the most (at least twice as many as any other): bigger and bolder.
+        const counts = { runs: said.runs, minor: said.minor, major: said.major, broken: said.broken };
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const lead = sorted[0][1] > 0 && sorted[0][1] >= 2 * sorted[1][1] ? sorted[0][0] : undefined;
+        const leads = (k: string) => (lead === k ? " runs-lead" : "");
+        return (
         <span className="runs-counts">
-          {said.runs > 0 && <span className="runs-positive">{plural(said.runs, { one: "# runs great", other: "# run great" })}</span>}
-          {said.minor > 0 && <span className="runs-minor">{plural(said.minor, { one: "# minor issues", other: "# minor issues" })}</span>}
-          {said.major > 0 && <span className="runs-caution">{plural(said.major, { one: "# major issues", other: "# major issues" })}</span>}
-          {said.broken > 0 && <span className="runs-negative">{plural(said.broken, { one: "# doesn't run", other: "# don't run" })}</span>}
+          {said.runs > 0 && <span className={`runs-positive${leads("runs")}`}><><span className="runs-short">{plural(said.runs, { one: "# runs great", other: "# run great" })}</span><span className="runs-long">{plural(said.runs, { one: "# person said it ran great", other: "# people said it ran great" })}</span></></span>}
+          {said.minor > 0 && <span className={`runs-minor${leads("minor")}`}><><span className="runs-short">{plural(said.minor, { one: "# minor issues", other: "# minor issues" })}</span><span className="runs-long">{plural(said.minor, { one: "# person had minor issues", other: "# people had minor issues" })}</span></></span>}
+          {said.major > 0 && <span className={`runs-caution${leads("major")}`}><><span className="runs-short">{plural(said.major, { one: "# major issues", other: "# major issues" })}</span><span className="runs-long">{plural(said.major, { one: "# person had major issues", other: "# people had major issues" })}</span></></span>}
+          {said.broken > 0 && <span className={`runs-negative${leads("broken")}`}><><span className="runs-short">{plural(said.broken, { one: "# doesn't run", other: "# don't run" })}</span><span className="runs-long">{plural(said.broken, { one: "# person said it doesn't run", other: "# people said it doesn't run" })}</span></></span>}
         </span>
-      )}
+        );
+      })()}
       {/* The split the words beside it give, drawn. */}
       {total > 0 && (
         <div className="runs-bar" aria-hidden="true">
@@ -555,6 +792,7 @@ export function HowItRuns({ entry, onOpen }: { entry: Entry; onOpen?: () => void
         </div>
       )}
       {onOpen && recent && recent.length > 5 && <RecentSay reviews={recent} inline />}
+      {turns && recentReviews && <RecentSay reviews={recentReviews} face />}
       {onOpen && (
         <button type="button" className="text-button" onClick={onOpen}>
           {total ? <Trans>See what players said</Trans> : <Trans>Be the first to say how it runs</Trans>}
@@ -632,8 +870,11 @@ export function FeedbackTab({
   intent,
   onIntentDone,
   onShare,
+  part,
 }: {
   entry: Entry;
+  /** Only one part of it, as its own box on a wide page: the player's review, the overall health, or the rest (the reviews). */
+  part?: "review" | "health" | "list";
   /** The releases loaded so far, to say which one was tested. */
   releases: Release[] | undefined;
   own: Feedback | null | undefined;
@@ -650,7 +891,16 @@ export function FeedbackTab({
   // The list's filters (ReviewFilters): as left for this app, while the page is open.
   const [filters, setFilters] = useState<ReviewFilterState>(NO_FILTERS);
   // The filters in their box under the title, opened by the filter button beside the order.
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  // As left last, on every app's page: closed by hand, it stays closed.
+  const [filtersOpen, setFiltersOpenState] = useState(() => localStorage.getItem("review-filters-open") === "1");
+  const setFiltersOpen = (open: boolean) => {
+    setFiltersOpenState(open);
+    try {
+      localStorage.setItem("review-filters-open", open ? "1" : "0");
+    } catch {
+      /* Not kept: it still opens and closes. */
+    }
+  };
   // How many filters are on (the order isn't one): on the filter button, so they show while their box is closed.
   const filtersOn =
     (["mySystem", "myVersion", "similarPc", "written", "replied", "hideFixed"] as const).filter((k) => filters[k]).length +
@@ -701,28 +951,27 @@ export function FeedbackTab({
   }, [client, entry.slug, round]); // eslint-disable-line react-hooks/exhaustive-deps
   // Asked for before signing in, or from elsewhere on the page: the form opens once signed in.
   useEffect(() => {
-    if (!user || !intent) return;
+    if (!user || !intent || part === "health" || part === "list") return;
     ask(intent === "edit" ? undefined : intent);
     onIntentDone();
   }, [user, intent]); // eslint-disable-line react-hooks/exhaustive-deps
   // Unsent feedback from before (another tab, or a restart) opens the form again, leaving the focus be.
   useEffect(() => {
-    if (user && readDraft(user.id, entry.id)) setForm((f) => f ?? { asked: 0 });
+    if (part !== "health" && part !== "list" && user && readDraft(user.id, entry.id)) setForm((f) => f ?? { asked: 0 });
   }, [user?.id, entry.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = list !== undefined && list.length === 0 && !next;
-  return (
-    <section className="feedback" aria-label={t`Player feedback`}>
-      {/* The first row: the prompt (or what you shared), How it runs, and what recent reviews say, side by side. */}
-      <div className="feedback-first-row">
+  const reviewEl = (
+    <>
       {/* Sharing happens in the Your experience box itself, page by page, in its place in the row. */}
-      {user && form ? (
+      {/* Signed in with nothing shared yet: the form, empty, straight away (as Change opens it). */}
+      {user && (form || (mine !== undefined && !own)) ? (
         <ReviewEditor
           userId={user.id}
           entry={entry}
           mine={mine}
-          picked={form.picked}
-          startPlatform={form.platform}
-          asked={form.asked}
+          picked={form?.picked}
+          startPlatform={form?.platform}
+          asked={form?.asked ?? 0}
           releases={releases ?? []}
           onCancel={() => setForm(null)}
           onSaved={() => {
@@ -765,10 +1014,35 @@ export function FeedbackTab({
           </div>
         </div>
       )}
-      {/* How it runs, under the prompt (no longer beside the page on this tab). */}
-      <HowItRuns entry={entry} />
-      {list && <RecentSay reviews={list} />}
-      </div>
+    </>
+  );
+  // One box of the page on its own (a wide page shows each where the player put it): the player's review, or the health.
+  if (part === "review" || part === "health")
+    return (
+      <section className="feedback feedback-part" aria-label={t`Player feedback`}>
+        <div className="feedback-first-row" data-part={part}>
+          {part === "review" ? (
+            // Its own box, as Overall health's: its title, and as tall; blue until shared, then the colour of what it says.
+            <div className="panel content-panel my-review-box" data-tone={user && own && mine && !form ? RESULTS[tierOf(own)]?.tone : undefined}>
+              <h2 className="eyebrow section-title my-review-title">
+                <SectionPenLine size={15} aria-hidden="true" />
+                <Trans comment="Title of the player's own review box on an app's page, in capitals">MY REVIEW</Trans>
+              </h2>
+              {reviewEl}
+            </div>
+          ) : (
+            <HowItRuns entry={entry} recentReviews={list} />
+          )}
+        </div>
+      </section>
+    );
+  return (
+    <section className="feedback" aria-label={t`Player feedback`}>
+      {/* The first row: the prompt (or what you shared), How it runs, and what recent reviews say, side by side. */}
+      {part !== "list" && <div className="feedback-first-row">
+      {reviewEl}
+      <HowItRuns entry={entry} recentReviews={list} />
+      </div>}
       {/* The reviews' own title, as the Releases tab's, then their filters. */}
       <h3 className="release-section-title feedback-list-title">
         <SectionMessageSquareText size={16} aria-hidden="true" />
@@ -987,7 +1261,8 @@ function ReviewEditor({
   const [platform, setPlatform] = useState<string>(draft?.platform ?? startOn());
   const existing = forPlatform(platform);
   const named = (mine ?? []).filter((r) => r.platform && r.platform !== "unknown");
-  const [result, setResult] = useState<Result>(picked ?? draft?.result ?? (existing ? tierOf(existing) : "runs"));
+  // Nothing picked on an empty form: its dropdown says to pick.
+  const [result, setResult] = useState<Result | "">(picked ?? draft?.result ?? (existing ? tierOf(existing) : ""));
   const [releaseId, setReleaseId] = useState(draft?.releaseId ?? (installed && releases.some((r) => r.id === installed) ? installed : ""));
   const [body, setBody] = useState(draft?.body ?? "");
   // Whether other players see the specs, once the player changed it; until then, what they chose before (shown by default).
@@ -1058,6 +1333,7 @@ function ReviewEditor({
       className="review-editor panel"
       onSubmit={(e) => {
         e.preventDefault();
+        if (!result) return setMessage(t({ message: "Choose how it ran.", comment: "Review form: the How it ran dropdown is still empty" }));
         const needs = missing({ result, platform, releaseId, body }, releases.length > 0);
         if (needs)
           return setMessage(
@@ -1125,12 +1401,14 @@ function ReviewEditor({
             </small>
           </div>
         </div>
-        <div ref={answers} className={`result-badge review-editor-result ${RESULTS[result].tone}`}>
-          {(() => {
-            const Icon = RESULTS[result].Icon;
-            return <Icon size={15} aria-hidden="true" />;
-          })()}
-          <select aria-label={t`How it ran`} value={result} onChange={(e) => edit(setResult)(e.target.value as Result)}>
+        <div ref={answers} className={`result-badge review-editor-result ${result ? RESULTS[result].tone : "empty"}`}>
+          {result &&
+            (() => {
+              const Icon = RESULTS[result].Icon;
+              return <Icon size={15} aria-hidden="true" />;
+            })()}
+          <select aria-label={t`How it ran`} required value={result} onChange={(e) => edit(setResult)(e.target.value as Result)}>
+            {!result && <option value="">{t({ message: "How did it run?", comment: "Review form: the How it ran dropdown before one is picked" })}</option>}
             {CHOICES.map(([value]) => (
               <option key={value} value={value}>
                 {i18n._(RESULTS[value].label)}
@@ -1144,11 +1422,11 @@ function ReviewEditor({
         className="review-editor-note"
         aria-label={t({ message: "Note", comment: "The player's note about how the app ran" })}
         maxLength={NOTE_LIMIT}
-        required={result !== "runs"}
+        required={Boolean(result) && result !== "runs"}
         rows={4}
         value={body}
         placeholder={
-          result === "runs"
+          result === "runs" || !result
             ? t`What worked well, and what didn't? Did you do anything to get it running or fix a problem?`
             : t`What went wrong, and when? What did you try to fix it?`
         }

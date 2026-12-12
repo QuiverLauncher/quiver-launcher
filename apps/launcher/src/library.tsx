@@ -2681,7 +2681,7 @@ function IconChoice({ entries, value, onChange }: { entries: Entry[]; value?: st
 }
 
 /** Shares a playlist so anyone with the link can see and follow it; sharing again updates it. */
-function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
+export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
   const { saveCollection, collections } = useLauncher();
   const { user, shareList, unshareList } = useAccount();
   const [description, setDescription] = useState("");
@@ -2797,7 +2797,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
 }
 
 /** Adds a playlist someone shared, from its link, as one that follows theirs. */
-function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
+export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   const { client, collections, saveCollection } = useLauncher();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);

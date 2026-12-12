@@ -215,8 +215,9 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
   const exit = t`Exit full screen`;
   const size = maximized ? t({ message: "Restore", comment: "Window button: un-maximize" }) : t({ message: "Maximize", comment: "Window button" });
   const close = t({ message: "Close", comment: "Window button: close Quiver's window" });
-  // Settings → Top Bar's Hide window buttons: in full screen, no Minimize or Close, only Exit full screen.
+  // Settings → Top Bar's Hide window buttons: in full screen, none of them, Exit full screen too.
   const hidden = buttons === "fullscreen" && Boolean(settings.windowButtonsFullscreenOff);
+  if (hidden) return <div className="window-controls-gap" aria-hidden="true" />;
   return (
     <div className="window-controls">
       {buttons !== "close" && (

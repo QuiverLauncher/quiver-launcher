@@ -70,8 +70,8 @@ export function useShelves(keys: readonly ShelfKey[]) {
 
 const shelfMemoryKey = (key: ShelfKey, os: Os) => `${os}|${key}`;
 
-/** A hero as wide as the launcher shows one: the window less its side bar. */
-export const launcherHero = (url: string) => heroSources(url, "calc(100vw - 120px)");
+/** A hero as the launcher shows one: a copy larger than the window is wide, as an app page's banner (reaching under the top bar and the tabs) is tall enough to stretch a copy just as wide. */
+export const launcherHero = (url: string) => heroSources(url, "160vw");
 
 /** A shelf's apps for this computer, kept for the next time Browse shows it. */
 async function fetchShelf(client: ApiClient, key: ShelfKey, os: Os): Promise<Entry[]> {

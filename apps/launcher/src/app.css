@@ -7649,7 +7649,7 @@ body { user-select: none; -webkit-user-select: none; }
 .review-filter-count { position: absolute; top: 0; right: -2px; display: grid; place-items: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
 .review-filter-count { min-width: 12px; height: 12px; padding: 0 3px; background: color-mix(in srgb, var(--accent) 55%, transparent); font-family: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, sans-serif; font-size: 9px; font-weight: 400; }
 /* My installation: the folder's box much wider, and as tall as its options beside it (Version down to Releases). */
-.manage-split:has(> .manage-options > .settings-group-title) { grid-template-columns: 320px minmax(0, 1fr); align-items: stretch; }
+.manage-split:has(> .manage-options > .settings-group-title) { grid-template-columns: 200px minmax(0, 1fr); align-items: stretch; }
 .manage-split:has(> .manage-options > .settings-group-title) > .manage-preview { position: static; align-content: center; }
 /* The folder's path a little bigger; its picture centred across the box. */
 .folder-preview .folder-path { font-size: 14px; }
@@ -7732,7 +7732,7 @@ body { user-select: none; -webkit-user-select: none; }
 .release-make-global { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: auto; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 0.15s, color 0.15s; }
 .release-make-global:hover { background: color-mix(in srgb, var(--strong) 14%, transparent); color: var(--strong); }
 /* Manage's Setup box: its folder exactly as My installation's (wide box, full height, the folder and version centred). */
-.manage-split.folder-look { grid-template-columns: 320px minmax(0, 1fr); align-items: stretch; }
+.manage-split.folder-look { grid-template-columns: 200px minmax(0, 1fr); align-items: stretch; }
 .manage-split.folder-look > .manage-preview { position: static; align-content: center; }
 /* The path's folders: the one hovered slides a little and brightens in its own colour; each icon on its name's first line. */
 .folder-path-part { align-items: flex-start; transition: transform 0.2s ease, filter 0.2s ease, opacity 0.2s ease, background-color 0.2s ease; }
@@ -7870,3 +7870,738 @@ body { user-select: none; -webkit-user-select: none; }
 .feedback .feedback-first-row > form.review-editor.panel > :is(.review-specs-choice, .review-editor-actions) { grid-row: 4; }
 .feedback-first-row > .review.own-review-card > .review-body { margin-top: auto; margin-bottom: auto; }
 .feedback-first-row > .review.own-review-card > .review-specs { margin-top: 0; }
+/* README pictures no taller than about 15 lines of its text, their shape kept. */
+.readme :is(.markdown, .readme-body, .info-box-body) img { max-height: 24em; width: auto; max-width: 100%; object-fit: contain; }
+/* Overall health and Recent reviews say taking turns in one box: one fades out as the other fades in. */
+.how-it-runs[data-face] > * { transition: opacity 0.45s ease; }
+.how-it-runs[data-face="recent"] > :not(.health-recent) { opacity: 0; pointer-events: none; }
+.how-it-runs > .health-recent { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 18px 22px 20px; opacity: 0; pointer-events: none; }
+.how-it-runs[data-face="recent"] > .health-recent { opacity: 1; pointer-events: auto; }
+.how-it-runs > .health-recent > h2 + * { margin-top: auto; padding-top: 14px; }
+.how-it-runs > .health-recent .recent-say-pills { justify-content: flex-start; }
+@media (prefers-reduced-motion: reduce) { .how-it-runs[data-face] > * { transition: none; } }
+/* Player feedback's first row: Overall health and the review box, half each. */
+.feedback-first-row > .how-it-runs, .feedback-first-row > :is(form.review-editor, .share-prompt, .review.own-review-card) { flex: 1 1 0; min-width: 0; }
+/* The review form's How it ran, before one is picked: a grey pill. */
+.review-editor-result.empty { background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); }
+
+/* My review and Overall health: 50/50 of the row, like the people's reviews under them. */
+.feedback-first-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+@media (max-width: 760px) { .feedback-first-row { grid-template-columns: 1fr; } }
+
+/* My installation, when its box is narrow: the folder above its options, everything lined up on the left. */
+:has(> .manage-split.folder-look) { container-type: inline-size; }
+@container (max-width: 720px) {
+  .manage-split.folder-look:has(> .manage-options) { grid-template-columns: minmax(0, 1fr); }
+  .manage-split.folder-look > .manage-preview { justify-items: start; text-align: left; }
+  .manage-split.folder-look > .manage-preview > * { justify-self: start; margin-inline: 0; }
+}
+
+/* My installation: a slim folder column, the version badge under the folder picture. */
+.manage-split.folder-look > .manage-preview > .folder-preview-art:has(.folder-preview-badge) { flex-direction: column; align-items: center; margin-inline: auto; }
+.manage-split.folder-look > .manage-preview .folder-preview-art > .folder-preview-badge { margin: 8px 0 0; }
+@container (max-width: 720px) {
+  .manage-split.folder-look:has(> .manage-options) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* My installation, narrow: the path on the left, the folder picture on its right, in a shorter box. */
+@container (max-width: 720px) {
+  .manage-split.folder-look > .manage-preview { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; }
+  .manage-split.folder-look > .manage-preview > .folder-preview-art { flex: none; margin: 0; }
+  .manage-split.folder-look > .manage-preview > .folder-path { flex: 1 1 auto; min-width: 0; }
+}
+
+/* Debug: all popups, one at a time, picked from a strip along the window's top as the setup's timeline. */
+.debug-gallery-bar { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 10000; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--strong) 9%, var(--raised))); box-shadow: 0 6px 24px var(--card-shadow); font-family: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, sans-serif; }
+.debug-gallery-bar > ol { display: flex; flex: 1; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.debug-gallery-bar > ol > li { flex: none; color: var(--muted); opacity: 0.7; }
+.debug-gallery-bar > ol > li > button { display: flex; flex-direction: column; align-items: center; gap: 2px; height: auto; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.debug-gallery-bar > ol > li > button > small { font-size: 10px; opacity: 0.7; }
+.debug-gallery-bar > ol > li:not([data-at]) > button:hover { background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--strong); }
+.debug-gallery-bar > ol > li[data-at] { color: var(--strong); opacity: 1; }
+.debug-gallery-bar > ol > li[data-at] > button { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.debug-gallery-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.debug-gallery-error { position: fixed; top: 50%; left: 50%; z-index: 9999; transform: translate(-50%, -50%); max-width: 420px; padding: 16px 20px; border-radius: 12px; background: var(--raised); color: var(--muted); text-align: center; }
+.debug-menu { position: fixed; z-index: 10001; display: grid; min-width: 180px; padding: 6px; border-radius: 10px; background: var(--raised); box-shadow: 0 8px 28px var(--card-shadow), inset 0 0 0 1px var(--line); }
+.debug-menu > button { justify-content: flex-start; padding: 8px 12px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
+.debug-menu > button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--strong); }
+.debug-unlocked { margin-left: 10px; color: var(--muted); font-size: 12px; }
+.debug-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Debug popups: groups in the first row, their popups in the second. */
+.debug-gallery-rows { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.debug-gallery-rows > ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.debug-gallery-rows > ol > li { color: var(--muted); }
+.debug-gallery-rows > ol > li > button { height: auto; padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.debug-gallery-rows > ol > li > button:hover { background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--strong); }
+.debug-gallery-rows > ol > li[data-at] { color: var(--strong); }
+.debug-gallery-rows > ol > li[data-at] > button { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.debug-gallery-rows > ol:first-child { padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+/* Debug unlocked: the top bar's Quiver button a bug, its debug buttons dropping down under it. */
+.debug-brand { position: relative; display: flex; align-items: center; }
+.debug-brand > .brand { color: var(--accent); }
+.debug-brand > .debug-tools { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; flex-direction: column; flex-wrap: nowrap; min-width: 180px; padding: 6px; border-radius: 10px; background: var(--raised); box-shadow: 0 8px 28px var(--card-shadow), inset 0 0 0 1px var(--line); }
+.debug-brand > .debug-tools > button { justify-content: flex-start; text-align: left; white-space: nowrap; }
+/* Debug popups: the strip under the popup, at the window's foot, centred. */
+.debug-gallery-bar { top: auto; bottom: 12px; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); }
+.debug-gallery-rows > ol { justify-content: center; }
+/* Debug popups: each group and popup a square, its icon over its name, as the setup's steps. */
+.debug-gallery-rows > ol > li > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 84px; min-height: 64px; padding: 8px 4px 6px; font-size: 11px; line-height: 1.2; text-align: center; white-space: normal; }
+.debug-gallery-rows > ol > li > button > svg { flex: none; }
+.debug-gallery-rows > ol > li[data-at] > button > svg { color: var(--accent); }
+.debug-gallery-bar { z-index: 2147483647; }
+/* Debug popups: two separate strips, the group's popups (small) above the groups (big). */
+.debug-gallery-bar { padding: 0; background: none; box-shadow: none; align-items: flex-end; }
+.debug-gallery-rows { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.debug-gallery-rows > ol { padding: 6px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--strong) 9%, var(--raised))); box-shadow: 0 6px 24px var(--card-shadow); }
+.debug-gallery-rows > ol:first-child { order: 2; padding-bottom: 6px; border-bottom: 0; }
+.debug-gallery-rows > ol:last-child { order: 1; }
+.debug-gallery-rows > ol:last-child > li > button { width: 68px; min-height: 52px; gap: 4px; padding: 6px 3px 5px; font-size: 10px; }
+.debug-gallery-rows > ol:last-child > li > button > svg { width: 15px; height: 15px; }
+.debug-gallery-rows > ol:first-child > li > button { width: 104px; min-height: 80px; gap: 7px; font-size: 12.5px; }
+.debug-gallery-rows > ol:first-child > li > button > svg { width: 24px; height: 24px; }
+.debug-gallery-close { background: var(--raised); box-shadow: 0 6px 24px var(--card-shadow); }
+/* Debug popups: the Fake / Real switch beside the strips. */
+.debug-gallery-real { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 80px; min-height: 80px; padding: 8px 4px; border: 0; border-radius: 12px; background: var(--raised); box-shadow: 0 6px 24px var(--card-shadow); color: var(--muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.debug-gallery-real[aria-pressed="true"] { background: color-mix(in srgb, var(--danger) 22%, var(--raised)); color: var(--strong); }
+.debug-gallery-real[aria-pressed="true"] > svg { color: var(--danger); }
+/* Sounds: the music's Volume lined up on the left, as the other options. */
+.settings-pane .ql-field.settings-dependent.sound-dependent > .ql-field-label { margin-left: 0; }
+/* Window buttons hidden in full screen: some room left at the top bar's right end. */
+.window-controls-gap { flex: none; width: 16px; }
+
+/* App details' links box, narrow: one column, so the GitHub links aren't squeezed thin and very tall. */
+.project-details.project-details.content-panel { container-type: inline-size; }
+@container (max-width: 960px) {
+  .project-details.project-details.content-panel dl { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .project-details.project-details.content-panel dl > * { grid-column: auto !important; grid-row: auto !important; }
+  .project-details.project-details.content-panel dl > :is(.features-detail, [data-cell="evidence"]) { grid-column: 1 / -1 !important; }
+}
+@container (max-width: 520px) {
+  .project-details.project-details.content-panel dl { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 960px) {
+  /* Two columns or one: nothing pushed further right, every part lined up on the left. */
+  .project-details.project-details.content-panel dl > :is([data-cell="ai"], .features-detail) { padding-left: 0; }
+}
+
+/* App pages: no fade to dark along the banner's foot. */
+.app-backdrop::after { content: none; }
+
+/* App pages: the tabs' bar acrylic, as the top bar's Acrylic colour, instead of flat. */
+.detail-bar { background: color-mix(in srgb, var(--panel) 55%, transparent); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); }
+
+/* Sounds: the music list, a box with Add group and Add along its top; groups on the left, files on the right, striped rows. */
+.music-manager { display: grid; margin: 4px 0 8px; overflow: hidden; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); background: color-mix(in srgb, var(--strong) 3%, transparent); }
+.music-manager-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.music-manager-title { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--strong); font-size: 14px; font-weight: 600; }
+.music-manager-bar > button { display: inline-flex; align-items: center; gap: 6px; }
+.music-manager-body { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2.4fr); }
+.music-manager-body > ul { margin: 0; padding: 0; list-style: none; }
+.music-manager-groups { border-right: 1px solid var(--line); }
+.music-manager-body li { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; color: var(--text-2); font-size: 13px; }
+.music-manager-body li:nth-child(even) { background: color-mix(in srgb, var(--strong) 4%, transparent); }
+.music-manager-files li[data-chosen] { color: var(--strong); font-weight: 600; }
+.music-manager-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-manager-remove { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.music-manager-remove:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+/* Music list: every row the same height in both columns, so their lines meet. */
+.music-manager-body li { box-sizing: border-box; height: 38px; min-height: 0; padding: 0 8px 0 6px; gap: 6px; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.music-manager-body li.empty { cursor: default; }
+.music-manager-on { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+button.music-manager-on:hover { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+/* On (in the queue): blue, its speaker blue, a little blue behind it. Off: grey. */
+.music-manager-body li[data-on] { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.music-manager-body li[data-on] .music-manager-on { color: var(--accent); }
+.music-manager-body li:not([data-on], .empty) { color: var(--muted); }
+.music-manager-files li[data-playing] .music-manager-name { font-weight: 700; }
+/* The open group: highlighted, with an arrow at its end, as Settings' sections. */
+.music-manager-groups li[data-open] { background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--strong); }
+.music-manager-groups li[data-open][data-on] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.music-manager-arrow { flex: none; opacity: 0.8; }
+.music-manager-body li:not(.empty):hover { background: color-mix(in srgb, var(--strong) 7%, transparent); }
+.music-manager-body li[data-on]:not(.empty):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+/* The column under the mouse lit; the other a little greyed out. */
+.music-manager-body > ul { transition: opacity 0.15s; }
+.music-manager-body:hover > ul:not(:hover) { opacity: 0.5; }
+/* Music list: Add's menu (Files, Folders), and the question asked of folders picked. */
+.music-manager-add { position: relative; display: inline-flex; }
+.music-manager-add > button { display: inline-flex; align-items: center; gap: 6px; }
+.music-manager-add-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; min-width: 150px; padding: 5px; border-radius: 10px; background: var(--raised); box-shadow: 0 8px 28px var(--card-shadow), inset 0 0 0 1px var(--line); }
+.music-manager-add-menu > button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
+.music-manager-add-menu > button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--strong); }
+.music-manager-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--strong); font-size: 13px; }
+.music-manager-ask > span { margin-right: auto; }
+/* Music list: the stripes kept, subtly, on rows that are on too. */
+.music-manager-body li[data-on]:nth-child(even) { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+/* The same blue speaker on groups as on tracks: none of a button's own look. */
+.music-manager-body .music-manager-on { background: none !important; box-shadow: none !important; color: var(--muted) !important; }
+.music-manager-body li[data-on] .music-manager-on { color: var(--accent) !important; }
+/* Remove: a trash can with nothing behind it; bright red with a shake when hovered. */
+.music-manager-body .music-manager-remove { background: none !important; box-shadow: none !important; color: var(--muted); transition: color 0.15s, transform 0.15s; }
+.music-manager-body .music-manager-remove:hover { color: #ff3b3b; transform: scale(1.2); animation: trash-shake 0.4s ease-in-out; filter: drop-shadow(0 0 6px rgb(255 59 59 / 0.6)); }
+@keyframes trash-shake { 0%, 100% { rotate: 0deg; } 25% { rotate: -12deg; } 50% { rotate: 10deg; } 75% { rotate: -6deg; } }
+@media (prefers-reduced-motion: reduce) { .music-manager-body .music-manager-remove:hover { animation: none; } }
+/* Music list's bar: its title (which folds the box) on the left, Off / In order / Shuffle in the middle, its buttons on
+   the right, all on one line. The title a little grey, not bold. */
+.music-manager-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.music-manager-bar > .segmented { justify-self: center; margin: 0; }
+.music-manager-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.music-manager-actions > button, .music-manager-actions .music-manager-add > button { display: inline-flex; align-items: center; gap: 6px; }
+button.music-manager-title { display: inline-flex; align-items: center; gap: 7px; justify-self: start; height: auto; padding: 4px 6px; border: 0; border-radius: 6px; background: none; box-shadow: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
+button.music-manager-title:hover { background: color-mix(in srgb, var(--strong) 6%, transparent); color: var(--strong); }
+.music-manager-fold { flex: none; transition: rotate 0.2s; }
+/* Folded: just the bar. */
+.music-manager[data-folded] .music-manager-fold { rotate: -90deg; }
+.music-manager[data-folded] > :not(.music-manager-bar) { display: none; }
+.music-manager[data-folded] > .music-manager-bar { border-bottom: 0; }
+/* Off: all but the choice greyed out a lot. */
+.music-manager[data-off] > :not(.music-manager-bar), .music-manager[data-off] .music-manager-bar > :not(.segmented) { opacity: 0.25; }
+.music-manager[data-off] > .music-manager-bar > .music-manager-title { opacity: 0.45; }
+/* Music list: the speaker and trash buttons their own size, whatever Settings' buttons get, so their icons show. */
+.music-manager-body li .music-manager-on, .music-manager-body li .music-manager-remove { flex: none !important; display: grid !important; place-items: center; width: 26px !important; min-width: 26px !important; height: 26px !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+.music-manager-body li .music-manager-on > svg, .music-manager-body li .music-manager-remove > svg { display: block !important; flex: none; }
+/* Music list: renaming a group in place, and a group's right-click menu (Rename, Delete group). */
+.music-manager-rename { flex: 1; min-width: 0; height: 26px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 5px; background: var(--field); color: var(--strong); font: inherit; font-size: 13px; }
+.music-group-menu { position: fixed; z-index: 1000; display: grid; min-width: 160px; padding: 5px; border-radius: 10px; background: var(--raised); box-shadow: 0 8px 28px var(--card-shadow), inset 0 0 0 1px var(--line); }
+.music-group-menu > button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; }
+.music-group-menu > button:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--strong); }
+.music-group-menu > button.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: #ff3b3b; }
+/* Music list: the track playing, blue if on as any, its name glowing white, pulsing. */
+.music-manager-files li[data-playing] .music-manager-name { color: #fff; animation: music-playing 1.8s ease-in-out infinite; }
+@keyframes music-playing { 0%, 100% { text-shadow: 0 0 2px rgb(255 255 255 / 0.25); opacity: 0.85; } 50% { text-shadow: 0 0 10px rgb(255 255 255 / 0.9), 0 0 18px rgb(255 255 255 / 0.45); opacity: 1; } }
+/* The speakers (on / off) a little brighter and bigger as they're hovered. */
+.music-manager-body li .music-manager-on > svg { transition: transform 0.18s ease, filter 0.18s ease; }
+.music-manager-body li:not(.empty):hover .music-manager-on > svg, .music-manager-body li .music-manager-on:hover > svg { transform: scale(1.18); filter: brightness(1.5); }
+/* Trash a little see-through until hovered. */
+.music-manager-body li .music-manager-remove:not(:hover) { opacity: 0.45; }
+/* Dragging a track: it can be picked up; a group it can drop on lit up. */
+.music-manager-files li[draggable="true"] { cursor: grab; }
+.music-manager-files li[draggable="true"]:active { cursor: grabbing; }
+.music-manager-groups li[data-drop] { background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: inset 0 0 0 2px var(--accent); color: var(--strong); }
+@media (prefers-reduced-motion: reduce) { .music-manager-files li[data-playing] .music-manager-name { animation: none; } }
+/* Music list's bar: all of it folds the box (not its buttons); lit a little as it's hovered. */
+.music-manager-bar { cursor: pointer; transition: background 0.15s; }
+.music-manager-bar:hover { background: color-mix(in srgb, var(--strong) 4%, transparent); }
+/* The column not hovered only a little greyed out. */
+.music-manager-body:hover > ul:not(:hover) { opacity: 0.75; }
+/* Off / In order / Shuffle: icons, nothing behind them but the one picked, whose icon is bright. */
+.music-manager-bar > .segmented { gap: 2px; padding: 0; border: 0; background: none !important; box-shadow: none !important; }
+.music-manager-bar > .segmented > button { display: grid; place-items: center; width: 36px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: none !important; box-shadow: none !important; color: var(--muted); }
+.music-manager-bar > .segmented > button:hover { color: var(--text-2); }
+.music-manager-bar > .segmented > button[aria-pressed="true"] { background: color-mix(in srgb, var(--strong) 12%, transparent) !important; color: var(--strong); }
+.music-manager-bar > .segmented > button[aria-pressed="true"] > svg { filter: brightness(1.3); }
+/* New group and Add: icons, blue, to tell them from the choice. */
+.music-manager-bar button.music-manager-icon-button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.music-manager-bar button.music-manager-icon-button:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--strong); }
+/* Music list: a track dragged by the pointer, its name following it; its row faded meanwhile. */
+.music-manager-files li:not(.empty) { cursor: grab; touch-action: none; user-select: none; }
+.music-manager-files li[data-dragging] { opacity: 0.4; }
+.music-drag-ghost { position: fixed; z-index: 2000; display: flex; align-items: center; gap: 6px; max-width: 280px; padding: 6px 10px; border-radius: 8px; background: var(--raised); box-shadow: 0 8px 24px var(--card-shadow), inset 0 0 0 1px var(--accent); color: var(--strong); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+body:has(.music-drag-ghost) { cursor: grabbing; }
+/* Music list: the open group much brighter than the others: its background, icon, name and arrow. */
+.music-manager-groups li[data-open] { background: color-mix(in srgb, var(--strong) 18%, transparent) !important; color: #fff !important; }
+.music-manager-groups li[data-open][data-on] { background: color-mix(in srgb, var(--accent) 38%, transparent) !important; }
+.music-manager-groups li[data-open] .music-manager-on, .music-manager-groups li[data-open] .music-manager-arrow { color: #fff !important; opacity: 1; filter: brightness(1.3); }
+.music-manager-groups li[data-open] .music-manager-name { font-weight: 600; }
+/* Music list: no column dimmed as the other is hovered. */
+.music-manager-body:hover > ul:not(:hover) { opacity: 1; }
+/* The tracks column as bright as the open group's background, joined to it. */
+.music-manager-body:has(.music-manager-groups li[data-open]) .music-manager-files { background: color-mix(in srgb, var(--strong) 18%, transparent); }
+.music-manager-body:has(.music-manager-groups li[data-open][data-on]) .music-manager-files { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+/* Music list: the open group and the tracks column beside it 20% less bright. */
+.music-manager-groups li[data-open] { background: color-mix(in srgb, var(--strong) 14%, transparent) !important; }
+.music-manager-groups li[data-open][data-on] { background: color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+.music-manager-body:has(.music-manager-groups li[data-open]) .music-manager-files { background: color-mix(in srgb, var(--strong) 14%, transparent); }
+.music-manager-body:has(.music-manager-groups li[data-open][data-on]) .music-manager-files { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Music list: a track's row plays it (its speaker switches it on or off). */
+.music-manager-files li:not(.empty) { cursor: pointer; }
+/* Music list: no blue behind rows that are on, only the grey stripes (on: a blue icon and name). The open group and
+   the tracks column a brighter grey, whether the group is on or off. */
+.music-manager-body li[data-on] { background: none; }
+.music-manager-body li[data-on]:nth-child(even) { background: color-mix(in srgb, var(--strong) 4%, transparent); }
+.music-manager-body li[data-on]:not(.empty):hover { background: color-mix(in srgb, var(--strong) 7%, transparent); }
+.music-manager-groups li[data-open], .music-manager-groups li[data-open][data-on] { background: color-mix(in srgb, var(--strong) 14%, transparent) !important; }
+.music-manager-body:has(.music-manager-groups li[data-open]) .music-manager-files, .music-manager-body:has(.music-manager-groups li[data-open][data-on]) .music-manager-files { background: color-mix(in srgb, var(--strong) 14%, transparent); }
+/* Music list: the track playing pulses: bright blue if it's on, a subtle grey a little brighter than usual if it's off. */
+.music-manager-files li[data-playing][data-on] .music-manager-name { color: var(--accent); animation: music-playing-on 1.8s ease-in-out infinite; }
+.music-manager-files li[data-playing]:not([data-on]) .music-manager-name { color: var(--muted); animation: music-playing-off 1.8s ease-in-out infinite; }
+@keyframes music-playing-on { 0%, 100% { filter: brightness(1); text-shadow: 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); } 50% { filter: brightness(1.45); text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 90%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); } }
+@keyframes music-playing-off { 0%, 100% { color: var(--muted); text-shadow: none; } 50% { color: var(--text-2); text-shadow: 0 0 6px rgb(255 255 255 / 0.2); } }
+@media (prefers-reduced-motion: reduce) { .music-manager-files li[data-playing] .music-manager-name { animation: none !important; } }
+/* Music list: a group that's on is blue (its speaker, name and arrow), open or not, whatever its tracks. */
+.music-manager-groups li[data-on], .music-manager-groups li[data-open][data-on] { color: var(--accent) !important; }
+.music-manager-groups li[data-on] .music-manager-on, .music-manager-groups li[data-on] .music-manager-arrow { color: var(--accent) !important; }
+/* Music list: a group whose track is playing pulses as the track does: blue if it's on, a subtle grey if off. */
+.music-manager-groups li[data-playing][data-on] .music-manager-name { animation: music-playing-on 1.8s ease-in-out infinite; }
+.music-manager-groups li[data-playing]:not([data-on]) .music-manager-name { animation: music-playing-off 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .music-manager-groups li[data-playing] .music-manager-name { animation: none !important; } }
+/* Music list: a speaker grows and brightens only as it's hovered itself, not its row. */
+.music-manager-body li:not(.empty):hover .music-manager-on:not(:hover) > svg { transform: none; filter: none; }
+/* Music list: hovering a track's row only brightens its name a little (a click plays it); its speaker reacts alone. */
+.music-manager-files li:not(.empty):hover { background: none !important; }
+.music-manager-files li:not(.empty):nth-child(even):hover { background: color-mix(in srgb, var(--strong) 4%, transparent) !important; }
+.music-manager-files li:not(.empty) .music-manager-name { transition: filter 0.15s; }
+.music-manager-files li:not(.empty):hover .music-manager-name { filter: brightness(1.35); }
+/* Music list: each group's number of tracks in a see-through circle, in its row's colour (blue on, grey off). */
+.music-manager-count { flex: none; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; font-size: 11px; font-weight: 600; line-height: 1; opacity: 0.75; }
+/* Music list: a group's icon, a folder with its speaker (on or off) inside. */
+.music-group-icon { position: relative; display: grid; place-items: center; width: 20px; height: 20px; }
+.music-group-icon > svg:first-child { position: absolute; inset: 0; }
+.music-group-icon > svg:last-child { position: relative; top: 1.5px; }
+/* Music list: the ? before its title, and the table of what everything does, shown as it's hovered or focused. */
+.music-manager-bar { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+.music-manager-bar > .music-manager-title { justify-self: start; }
+button.music-help { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--muted); cursor: help; }
+button.music-help:hover, button.music-help:focus-visible { color: var(--accent); }
+.music-help-card { position: absolute; top: calc(100% + 8px); left: -6px; z-index: 50; width: min(520px, 80vw); padding: 10px 12px; border-radius: 12px; background: var(--raised); box-shadow: 0 12px 36px var(--card-shadow), inset 0 0 0 1px var(--line); color: var(--text); text-align: left; cursor: default; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s; pointer-events: none; }
+button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; visibility: visible; transform: none; }
+.music-help-card table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.4; }
+.music-help-card tr:nth-child(even) { background: color-mix(in srgb, var(--strong) 4%, transparent); }
+.music-help-card :is(th, td) { padding: 6px 8px; vertical-align: top; }
+.music-help-card th { width: 38%; color: var(--strong); font-weight: 600; white-space: nowrap; }
+.music-help-card td { color: var(--text-2); }
+/* The help table can spill out of the box; the list's own corners stay rounded. */
+.music-manager { overflow: visible; }
+.music-manager-body { overflow: hidden; border-radius: 0 0 10px 10px; }
+
+/* App info page: the banner's picture enlarged down past the tabs, a little below them; the tabs with no background of
+   their own, over it. */
+.app-backdrop.has-art .backdrop-art, .app-backdrop.has-art::before { height: auto; bottom: -80px; }
+.detail-bar { position: relative; z-index: 3; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.app-columns { position: relative; z-index: 3; }
+/* App info page: no blur or acrylic anywhere on it. */
+.app-page, .app-page *, .app-page *::before, .app-page *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.app-page .backdrop-art { filter: none !important; }
+/* The side shading from top to bottom of the page: over the banner's picture (its own layer, reaching down with it),
+   then the page's own background under everything else. */
+:root:not([data-theme="light"]) .app-page { background: linear-gradient(90deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.6) 36%, rgb(0 0 0 / 0.2) 58%, transparent 75%, transparent 75%, rgb(0 0 0 / 0.22) 100%), var(--bg); }
+
+/* An app's info page under a see-through top bar: the bar laid over the page instead of above it, the page reaching to
+   the window's top, its banner's picture behind the bar, its content starting the bar's height down. */
+.shell[data-under-bar] > .topbar { position: absolute; top: 0; left: 0; right: 0; }
+.shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page > .app-backdrop { padding-top: var(--topbar-h, 64px); }
+.shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page > .info-look-tools { top: calc(var(--topbar-h, 64px) + 12px); }
+.shell[data-under-bar] > main.app-main { scroll-padding-top: var(--topbar-h, 64px); }
+
+/* App info page: one side shading for the whole page, top to bottom: above the banner's picture, below everything
+   else. The banner no longer a layer of its own, so its picture and colours sit under the page's shading. */
+:root .app-page { position: relative; isolation: isolate; z-index: 0; background: var(--bg); }
+.app-page > .app-backdrop { z-index: auto; isolation: auto; background: none; }
+.app-page > .app-backdrop::after { content: ""; position: absolute; inset: 0; bottom: -80px; z-index: -4; background: radial-gradient(120% 90% at 20% 0%, var(--backdrop-1) 0%, var(--backdrop-2) 55%, var(--bg) 100%); pointer-events: none; }
+.app-page > .app-backdrop:not(.has-art)::after { bottom: 0; }
+.app-page > .app-backdrop .backdrop-art { z-index: -3; }
+.app-page > .app-backdrop::before { content: none; }
+:root:not([data-theme="light"]) .app-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.6) 36%, rgb(0 0 0 / 0.2) 58%, transparent 75%, transparent 75%, rgb(0 0 0 / 0.22) 100%); pointer-events: none; }
+/* App info page: the banner's picture fading into the page at its foot: the page's colour at its very bottom (just under
+   the tabs), clear again a little above the tabs. Above the picture, under the side shading and everything else. */
+.app-page > .app-backdrop.has-art::before { content: ""; position: absolute; left: 0; right: 0; top: auto; bottom: -80px; height: 220px; z-index: -2; background: linear-gradient(to bottom, transparent 0%, var(--bg) 100%); pointer-events: none; }
+/* App info page: the fade at the banner picture's foot drawn by the picture itself: fully gone at its own bottom edge,
+   wherever that is, clear again a little above the tabs. */
+.app-page > .app-backdrop.has-art::before { content: none; }
+.app-page:not([data-tv]) > .app-backdrop.has-art .backdrop-art { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 300px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 300px), transparent 100%); }
+/* App info page under a see-through top bar: a very soft blur over the top of its picture, behind the bar, fading out
+   just below it, so the bar's buttons and their names read clearly over the picture. */
+.shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: calc(var(--topbar-h, 64px) + 40px); z-index: -1; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent 100%); pointer-events: none; }
+/* App info page: acrylic over the banner picture's foot, fading in as the picture fades out: the same box as the picture. */
+.app-page > .app-backdrop > .backdrop-art-acrylic { position: absolute; inset: 0; height: auto; bottom: -80px; z-index: -3; backdrop-filter: blur(24px) saturate(1.6) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6) !important; -webkit-mask-image: linear-gradient(to bottom, transparent calc(100% - 300px), #000 100%); mask-image: linear-gradient(to bottom, transparent calc(100% - 300px), #000 100%); pointer-events: none; }
+.app-page[data-tv] > .app-backdrop > .backdrop-art-acrylic { display: none; }
+
+/* App info page: the banner's picture as one layer of the page, not of any box: from the page's top to a little under
+   the tabs, fading out (and turning acrylic) over its last part. The banner box and the tabs are see-through over it. */
+.app-page > .app-backdrop::after { content: none; }
+.app-page > .page-art { position: absolute; top: 0; left: 0; right: 0; height: calc(var(--tabs-end, 420px) + 80px); z-index: -3; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 300px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 300px), transparent 100%); }
+.app-page > .page-art > .page-art-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; opacity: var(--backdrop-art); animation: app-cover-in 0.35s ease backwards; }
+.app-page > .page-art > .page-art-acrylic { position: absolute; inset: 0; backdrop-filter: blur(24px) saturate(1.6) !important; -webkit-backdrop-filter: blur(24px) saturate(1.6) !important; -webkit-mask-image: linear-gradient(to bottom, transparent calc(100% - 300px), #000 100%); mask-image: linear-gradient(to bottom, transparent calc(100% - 300px), #000 100%); }
+
+/* An app's Overview on a wide page: three columns (details, README, the rest), resizable, each box movable. */
+.app-content.app-split:has(> .ov-panel) { display: block; }
+.ov-columns { display: grid; align-items: start; gap: 0 10px; }
+.ov-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 120px; }
+.ov-col[data-col="0"] .project-details dl, .ov-col[data-col="2"] .project-details dl { display: block; }
+.ov-box { position: relative; min-width: 0; }
+.ov-box:not(:has(> :not(.ov-grip))) { display: none; }
+.ov-box[data-dragging] { opacity: 0.35; }
+.ov-grip { position: absolute; top: 8px; left: 4px; z-index: 2; display: grid; place-items: center; width: 20px !important; min-width: 20px !important; height: 24px !important; padding: 0 !important; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; opacity: 0; transition: opacity 0.15s ease; touch-action: none; }
+.ov-box:hover > .ov-grip, .ov-grip:focus-visible { opacity: 1; }
+.ov-grip:hover { color: var(--strong); background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.ov-columns[data-dragging], .ov-columns[data-dragging] * { cursor: grabbing !important; user-select: none; }
+.ov-drop { height: 4px; margin: -2px 0; border-radius: 2px; background: var(--accent); }
+.ov-ghost { position: fixed; z-index: 9999; border: 2px solid var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); pointer-events: none; }
+.ov-resize { position: relative; align-self: stretch; cursor: col-resize; touch-action: none; }
+.ov-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 1px; background: transparent; transition: background 0.15s ease; }
+.ov-resize:hover::after { background: var(--accent); }
+/* An app page's right-click: every box it has, by tab; ticked where shown in this tab. */
+.ov-menu { position: fixed; z-index: 10000; min-width: 220px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); }
+.ov-menu-group + .ov-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.ov-menu-title { padding: 6px 10px 4px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ov-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+.ov-menu-item:hover, .ov-menu-item:focus-visible { background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--strong); }
+.ov-menu-item[data-on] { color: var(--accent); }
+.ov-menu-check { display: grid; place-items: center; width: 14px; height: 14px; flex: none; }
+/* The player's review and the overall health, each its own box on a wide page. */
+.feedback-part > .feedback-first-row[data-part] { display: block; margin: 0; }
+.feedback-part > .feedback-first-row[data-part] > * { height: 100%; }
+.ov-menu-icon { display: grid; place-items: center; width: 16px; flex: none; color: var(--muted); }
+.ov-menu-item[data-on] .ov-menu-icon { color: var(--accent); }
+
+/* App details' features: one column where two chips don't fit; Show more / Show less under them. */
+.project-details.project-details.content-panel .features-detail .feature-list { min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(var(--chip, 140px), 100%), var(--chip, 140px))); }
+.features-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 2px 4px; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.features-more:hover, .features-more:focus-visible { color: var(--strong); }
+.features-more > svg { transition: transform 0.15s ease; }
+.features-more[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* App details stacked (one section under another): more room between a section's end and the next one's title. */
+.ov-col .project-details dl > div + div, .app-rail .project-details dl > div + div { margin-top: 22px; }
+.ov-col .project-details.project-details dl > :is([data-cell="ai"], .features-detail) { padding-left: 0; }
+@container (max-width: 520px) { .project-details dl > div + div { margin-top: 22px; } }
+
+/* Page columns: the grip and the half-row button stacked at a box's top left; two columns' middle split in half. */
+.ov-handles { position: absolute; top: 8px; left: 4px; z-index: 2; display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity 0.15s ease; }
+.ov-box:hover > .ov-handles, .ov-handles:focus-within { opacity: 1; }
+.ov-handles > .ov-grip { position: static; opacity: 1; }
+.ov-handles > .ov-half { cursor: pointer; }
+.ov-handles > .ov-half[aria-pressed="true"] { color: var(--accent); }
+.ov-columns[data-mode="2"] > .ov-col[data-col="1"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ov-columns[data-mode="2"] > .ov-col[data-col="1"] > :not([data-half]) { grid-column: 1 / -1; }
+/* (Every mode's sides resizable while editing; none otherwise.) */
+/* The right-click's Columns: three buttons side by side. */
+.ov-menu-modes { display: flex; gap: 4px; padding: 2px 4px 4px; }
+.ov-menu-mode { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--strong) 5%, transparent); color: var(--text); font-size: 11.5px; cursor: pointer; }
+.ov-menu-mode:hover, .ov-menu-mode:focus-visible { background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--strong); }
+.ov-menu-mode[data-on] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.ov-menu-exp { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--caution) 18%, transparent); color: var(--caution); font-size: 9.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+/* App info page in 1 column: its banner half as tall. */
+.app-page:has(.ov-columns[data-mode="1"]) .app-backdrop.has-art .backdrop-inner { min-height: 180px; }
+.ov-menu-item.ov-menu-remove, .ov-menu-item.ov-menu-remove .ov-menu-icon { color: var(--danger); }
+.ov-menu-item.ov-menu-remove:hover, .ov-menu-item.ov-menu-remove:focus-visible { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+
+/* App details in 1-column mode: still three columns down to a narrower box (tighter gaps, Features two chips wide). */
+.ov-columns[data-mode="1"] .project-details.project-details.content-panel .features-detail .feature-list { max-width: calc(2 * var(--chip, 140px) + 6px); }
+@container (min-width: 641px) {
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1.4fr); grid-template-rows: auto auto; gap: 24px 22px; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > * { margin-top: 0; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="made"] { grid-column: 1 !important; grid-row: 1 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="links"] { grid-column: 1 !important; grid-row: 2 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="platforms"] { grid-column: 2 !important; grid-row: 1 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="release"] { grid-column: 2 !important; grid-row: 2 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="ai"] { grid-column: 3 !important; grid-row: 1 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > .features-detail { grid-column: 3 !important; grid-row: 2 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > [data-cell="evidence"] { grid-column: 1 / -1 !important; grid-row: 3 !important; }
+  .ov-columns[data-mode="1"] .project-details.project-details.content-panel dl > :is([data-cell="ai"], .features-detail) { padding-left: 18px; }
+}
+.ov-columns:not(:has(.ov-handles)) > .ov-resize { cursor: default; pointer-events: none; }
+/* Info page as everyone sees it: the tab's columns as set, centred on the page. */
+.ov-columns[data-centred] { justify-content: center; }
+.ov-columns[data-centred][data-mode="1"], .ov-columns[data-centred][data-mode="2"] { column-gap: 0; }
+/* Editing: Make this the default, small, over the columns at their right. */
+.ov-columns { position: relative; }
+.ov-make-default { position: absolute; top: -30px; right: 0; z-index: 2; height: 24px !important; padding: 0 10px !important; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel); color: var(--muted); font-size: 11.5px; cursor: pointer; }
+.ov-make-default:hover, .ov-make-default:focus-visible { color: var(--strong); border-color: var(--accent); }
+.ov-columns[data-centred][data-mode="3"] { column-gap: 0; }
+/* Page columns: the same room between boxes as between columns (24px): a 10px resize strip with 7px either side. */
+.ov-columns { column-gap: 7px; }
+.ov-columns[data-centred] { column-gap: 0; }
+.ov-col { gap: 24px; }
+.ov-columns[data-mode="2"] > .ov-col[data-col="1"] { gap: 24px; }
+
+/* Overall health's counts: short ("7 run great") in a narrow box, in full ("7 people said it ran great") in a wide one. */
+.how-it-runs { container-type: inline-size; }
+.how-it-runs .runs-long { display: none; }
+@container (min-width: 520px) {
+  .how-it-runs .runs-short { display: none; }
+  .how-it-runs .runs-long { display: inline; }
+}
+/* Overall health: the answer said by far the most, bigger and bolder. */
+.how-it-runs .runs-counts > .runs-lead { font-size: 1.3em; font-weight: 700; }
+/* A release too narrow for its feedback's four counts: one face, in the colour of what most said (grey if mixed). */
+.release-said.release-said-face { gap: 0; padding: 3px; border-radius: 999px; }
+.release-said-face[data-mood="good"] { color: var(--green); }
+.release-said-face[data-mood="meh"] { color: var(--minor); }
+.release-said-face[data-mood="bad"] { color: var(--danger); }
+.release-said-face[data-mood="mixed"] { color: var(--muted); }
+
+/* App page banner as media: its slides one over another, the shown one faded in; a video covering it like a picture. */
+.app-page > .page-art { container-type: size; }
+.app-page > .page-art > .hero-slide { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.8s ease; }
+.app-page > .page-art > .hero-slide[data-current] { opacity: 1; }
+.app-page > .page-art > .hero-slide > .page-art-img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.hero-video { position: absolute; top: 50%; left: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); border: 0; transform: translate(-50%, -50%); pointer-events: none; }
+/* Its little tabs: flat along the banner's foot, just over the page's tabs, the shown one long and lit. */
+.hero-tabs { position: absolute; top: calc(var(--tabs-start, 360px) - 26px); left: 50%; z-index: 4; display: flex; gap: 6px; transform: translateX(-50%); }
+.hero-tab { width: 18px !important; min-width: 0 !important; height: 5px !important; padding: 0 !important; border: 0; border-radius: 3px; background: rgb(255 255 255 / 0.35); cursor: pointer; transition: width 0.25s ease, background 0.25s ease; }
+.hero-tab:hover, .hero-tab:focus-visible { background: rgb(255 255 255 / 0.7); }
+.hero-tab[aria-selected="true"] { width: 36px !important; background: #fff; }
+/* The cover box as media: its slides in a 460:215 frame, the little tabs along its flat foot. */
+.cover-media { position: relative; padding: 0 !important; overflow: hidden; }
+.cover-media-frame { position: relative; aspect-ratio: 460 / 215; container-type: size; overflow: hidden; }
+.cover-media-frame > .hero-slide { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 0.8s ease; }
+.cover-media-frame > .hero-slide[data-current] { opacity: 1; }
+.cover-media-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cover-media > .hero-tabs { position: static; display: flex; justify-content: center; gap: 5px; padding: 7px 0; transform: none; background: color-mix(in srgb, var(--strong) 4%, transparent); }
+.cover-media .hero-tab { width: 12px !important; height: 4px !important; background: color-mix(in srgb, var(--strong) 25%, transparent); }
+.cover-media .hero-tab[aria-selected="true"] { width: 26px !important; background: var(--accent); }
+
+/* The page banner's media tabs: up its right side, centred on the one showing, the farther ones fading away. */
+.hero-side-tabs.featured-controls { position: absolute; top: calc(var(--tabs-start, 360px) / 2); right: 14px; bottom: auto; z-index: 4; height: 0; gap: 0; transform: none; }
+.hero-side-tabs > .featured-dot { position: absolute; top: 0; right: 0; width: 24px; min-width: 24px; height: auto; min-height: 24px; margin: 0; padding: 4px 0; transform: translateY(calc(var(--y, 0px) - 50%)); transition: transform 0.3s ease, opacity 0.3s ease; }
+.hero-side-tabs > .featured-dot::before { transition: height 0.2s, background 0.2s, transform 0.2s; }
+.hero-side-tabs > .featured-dot[aria-current]::before { width: 8px; height: 22px; }
+.hero-side-tabs > .featured-dot[data-far="2"] { opacity: 0.35; }
+.hero-side-tabs > .featured-dot[data-far="3"] { opacity: 0; pointer-events: none; }
+/* A YouTube video's tab: red. */
+.hero-side-tabs > .featured-dot[data-kind="video"]::before { background: rgb(255 0 51 / 0.6); }
+.hero-side-tabs > .featured-dot[data-kind="video"][aria-current]::before { background: #ff0033; }
+.cover-media .hero-tab[data-kind="video"] { background: rgb(255 0 51 / 0.45); }
+.cover-media .hero-tab[data-kind="video"][aria-selected="true"] { background: #ff0033; }
+/* Banner and cover media fill their box edge to edge: pictures cropped to it, and videos enlarged a little past it so
+   neither a video's own black bars (one not filmed wide) nor the player's edges show. */
+.hero-slide > img { width: 100%; height: 100%; object-fit: cover; }
+.hero-video { width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw); transform: translate(-50%, -50%) scale(1.35); background: transparent; }
+
+/* My files' folder box: slightly blue, its heading big as Overall health's, at its top left. */
+.manage-split.folder-look > .folder-preview { background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.folder-preview > .folder-preview-title { align-self: stretch; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13.5px; }
+.folder-preview > .folder-preview-title > svg { width: 18px; height: 18px; color: var(--accent); }
+
+/* My files: Setup and Saves headings lined up with Updates (only what's under a heading indented). */
+.manage-options > .settings-group-title ~ .settings-group-title { margin-left: 0; }
+/* Saves' four parts there as Setup's options: each a compact row (a field's colour, 38px tall), opening in place. */
+.manage-options > .saves-panel { display: grid; gap: 8px; padding: 0; }
+.manage-options > .saves-panel > .info-box.sub { margin: 0; padding: 0; border: 0; border-radius: 8px; background: var(--field); box-shadow: none; }
+.manage-options > .saves-panel > .info-box.sub > h2 { margin: 0; }
+.manage-options > .saves-panel > .info-box.sub > h2 > .project-details-toggle { min-height: 38px; padding: 8px 12px; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); }
+.manage-options > .saves-panel > .info-box.sub > h2 > .project-details-toggle:hover { background: var(--field-hover); border-radius: 8px; }
+.manage-options > .saves-panel > .info-box.sub > h2 .section-title { gap: 10px; font-size: 14px; }
+.manage-options > .saves-panel > .info-box.sub > h2 .section-title > svg { color: var(--text-3); }
+.manage-options > .saves-panel > .info-box.sub > .info-box-body { padding: 4px 12px 12px; font-size: 13px; }
+/* My installation's heading: one line, at the box's top left, everything else under it (also where the box lays its
+   path and folder side by side). */
+.manage-split.folder-look > .folder-preview { flex-wrap: wrap; }
+.manage-split.folder-look > .folder-preview > .folder-preview-title { order: -1; flex: 1 0 100%; width: 100%; justify-self: start; justify-content: flex-start; text-align: left; white-space: nowrap; }
+/* My installation, narrow: the heading across the top, then the path on the left and the folder beside it, on its
+   right (never pushed under it); the box a brighter grey-blue. */
+.manage-split.folder-look > .folder-preview { flex-wrap: nowrap; background: color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, var(--strong) 12%, var(--panel))); }
+@container (max-width: 720px) {
+  .manage-split.folder-look > .manage-preview.folder-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 8px; }
+  .manage-split.folder-look > .folder-preview > .folder-preview-title { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+  .manage-split.folder-look > .folder-preview > :is(.folder-path, .folder-preview-path, .folder-preview-name) { grid-column: 1; grid-row: 2; min-width: 0; }
+  .manage-split.folder-look > .folder-preview > .folder-preview-art { grid-column: 2; grid-row: 2; }
+}
+/* My installation, side by side: the folder, its icon and its version one piece, centred up and down beside the
+   path, a little in from the box's right edge. */
+@container (max-width: 720px) {
+  .manage-split.folder-look > .folder-preview > .folder-preview-art,
+  .manage-split.folder-look > .folder-preview > .folder-preview-art:has(.folder-preview-badge) { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: center; justify-self: center; margin: 0 24px 0 0; }
+}
+@container (max-width: 720px) { .manage-split.folder-look > .manage-preview.folder-preview { padding-bottom: 22px; } }
+/* My installation heading: a dimmer, see-through blue, icon and name alike. */
+.folder-preview > .folder-preview-title, .folder-preview > .folder-preview-title > svg { color: color-mix(in srgb, var(--accent) 70%, var(--panel)); }
+.folder-preview > .folder-preview-title { opacity: 0.75; }
+
+/* My files' Update method, Pioneer mode and Releases: an unpicked choice its icon alone (its name on hover, as its
+   tooltip); the picked one its icon and name. The three rows lined up, none indented under another. */
+.manage-options .segmented > button:not([aria-pressed="true"]) > .seg-label { display: none; }
+.manage-options > .settings-group-title ~ .setting-row[data-sub], .manage-options > .settings-group-title ~ * .setting-row[data-sub] { margin-left: 24px; }
+/* Unverified (Pioneer mode) and Beta & nightlies (Releases): yellow, the icon always, the whole choice when picked. */
+.segmented > button[data-warn] > svg { color: var(--minor); }
+.segmented > button[data-warn][aria-pressed="true"] { background: color-mix(in srgb, var(--minor) 22%, transparent); color: var(--minor); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--minor) 45%, transparent); }
+/* (Their icons yellow over any other colour a choice's icon has.) */
+.segmented > button[data-warn] > svg, .segmented > button[data-warn][aria-pressed="true"] > svg { color: var(--minor) !important; }
+/* My files: Update method, Pioneer mode and Releases exactly in line: the latter two laid out as the first (same
+   spacing, no extra indent, same line between), icons one width. */
+.manage-options .setting-row[data-sub] { padding: 10px 0; border-left: 0; border-top: 1px solid var(--line) !important; }
+.manage-options .setting-row > .setting-row-icon { display: grid; place-items: center; width: 20px; }
+
+/* My review, its own box: titled as Overall health, as tall, blue until shared, then the colour of what it said. */
+.feedback-part > .feedback-first-row[data-part="review"] > .my-review-box { display: flex; flex-direction: column; min-height: 240px; padding: 18px 22px 20px; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--strong) 4%, var(--panel))); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.my-review-box[data-tone="positive"] { background: color-mix(in srgb, var(--green) 9%, color-mix(in srgb, var(--strong) 4%, var(--panel))) !important; border-color: color-mix(in srgb, var(--green) 22%, var(--line)) !important; }
+.my-review-box[data-tone="minor"] { background: color-mix(in srgb, var(--minor) 9%, color-mix(in srgb, var(--strong) 4%, var(--panel))) !important; border-color: color-mix(in srgb, var(--minor) 22%, var(--line)) !important; }
+.my-review-box[data-tone="caution"] { background: color-mix(in srgb, var(--caution) 9%, color-mix(in srgb, var(--strong) 4%, var(--panel))) !important; border-color: color-mix(in srgb, var(--caution) 22%, var(--line)) !important; }
+.my-review-box[data-tone="negative"] { background: color-mix(in srgb, var(--danger) 9%, color-mix(in srgb, var(--strong) 4%, var(--panel))) !important; border-color: color-mix(in srgb, var(--danger) 22%, var(--line)) !important; }
+.my-review-box > .my-review-title { font-size: 13.5px; gap: 8px; margin: 0 0 12px; }
+.my-review-box > .my-review-title > svg { width: 18px; height: 18px; }
+/* What's in it (the prompt, the form, or the shared review) fills it, with no box of its own. */
+.my-review-box > :not(.my-review-title) { flex: 1; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; contain: none !important; }
+
+/* My review, shared: its PC parts along the foot, from the bottom left, on the row of Published and Change; one line,
+   cut with "…" where too long, whole (over what's around it) under the pointer. */
+.review.own-review-card { position: relative; }
+.review.own-review-card > .review-specs { position: absolute; left: 16px; bottom: 14px; z-index: 1; max-width: calc(100% - 230px) !important; margin: 0 !important; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review.own-review-card > .review-specs > span { white-space: nowrap !important; }
+/* (Whole in its tooltip under the pointer, the box as it is.) */
+.review.own-review-card:has(> .review-specs) { padding-bottom: 48px; }
+/* Inside My review's own box (which has the padding): the PC parts and Published / Change on its very foot. */
+.my-review-box > .review.own-review-card > .review-specs { left: 0; bottom: 0; }
+.my-review-box > .review.own-review-card > .own-review-foot { right: 0; bottom: 0; }
+.my-review-box > .review.own-review-card:has(> .review-specs) { padding-bottom: 40px !important; }
+
+/* My files: Updates, Setup and Saves each a smaller box, collapsible by its top row; their options inside, in a column. */
+.manage-options:has(> .info-box.sub) { gap: 12px; }
+.manage-options > .info-box.sub { margin: 0 !important; }
+.files-box-options { display: grid; gap: 8px; min-width: 0; }
+.files-box-options:has(> .setting-row) { gap: 0; }
+.files-box-options > .saves-panel { display: grid; gap: 8px; padding: 0; }
+.files-box-options .setting-row[data-sub] { margin-left: 0 !important; padding: 10px 0; border-left: 0; border-top: 1px solid var(--line) !important; }
+.files-box-options .setting-row > .setting-row-icon { display: grid; place-items: center; width: 20px; }
+.files-box-options .segmented > button:not([aria-pressed="true"]) > .seg-label { display: none; }
+.files-box-options > .saves-panel > .info-box.sub { margin: 0; padding: 0; border: 0; border-radius: 8px; background: var(--field); box-shadow: none; }
+.files-box-options > .saves-panel > .info-box.sub > h2 { margin: 0; }
+.files-box-options > .saves-panel > .info-box.sub > h2 > .project-details-toggle { min-height: 38px; padding: 8px 12px; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text); }
+.files-box-options > .saves-panel > .info-box.sub > h2 .section-title { gap: 10px; font-size: 14px; }
+.files-box-options > .saves-panel > .info-box.sub > .info-box-body { padding: 4px 12px 12px; font-size: 13px; }
+.release-said.release-said-face { gap: 5px; padding: 3px 9px 3px 5px; }
+.release-said-face > .said-total { font-size: 13px; font-weight: 600; }
+/* My review's own box: the shared review filling it, Published and Change at its bottom right as before. */
+.my-review-box > .review.own-review-card { position: relative; display: flex; flex-direction: column; }
+.my-review-box > .review.own-review-card > .own-review-foot { position: absolute; right: 0; bottom: 0; margin: 0; padding: 0; }
+.my-review-box > .review.own-review-card > .review-body { margin-block: auto; }
+
+/* Overall health's bubbles: a few reviews rising behind it, faint, each its face, its result and a word or two. */
+.how-it-runs { position: relative; overflow: hidden; isolation: isolate; }
+.health-bubbles { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.health-bubble { position: absolute; bottom: -30px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 12px; font-weight: 600; white-space: nowrap; opacity: 0; animation: health-bubble-rise 10s ease-in-out infinite; }
+.health-bubbles[data-tone="positive"] { color: var(--green); }
+.health-bubbles[data-tone="minor"] { color: var(--minor); }
+.health-bubbles[data-tone="caution"] { color: var(--caution); }
+.health-bubbles[data-tone="negative"] { color: var(--danger); }
+@keyframes health-bubble-rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.32; }
+  50% { transform: translate(14px, -110px); }
+  85% { opacity: 0.32; }
+  100% { transform: translate(-6px, -230px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .health-bubble { animation: none; opacity: 0.2; bottom: 12px; } }
+
+/* An app page's info box (in place of its version and What players said): at the banner's bottom right, a row of
+   little tabs along its top, one slide under them. */
+.app-page .backdrop-inner .app-version { display: none; }
+.hero-info { position: absolute; right: var(--gutter); bottom: 32px; z-index: 2; width: 340px; max-width: calc(100% - 2 * var(--gutter)); border-radius: 12px; background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(14px) saturate(1.4) !important; -webkit-backdrop-filter: blur(14px) saturate(1.4) !important; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); overflow: hidden; text-align: left; }
+.hero-info-tabs { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); }
+.hero-info-tabs > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.hero-info-tabs > button:hover { color: var(--strong); background: color-mix(in srgb, var(--strong) 6%, transparent); }
+.hero-info-tabs > button[aria-selected="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.hero-info-tabs > button:not([aria-selected="true"]) > .hero-info-tab-name { display: none; }
+.hero-info-slide { min-height: 150px; padding: 12px 14px 14px; animation: app-cover-in 0.25s ease; }
+.hero-info-slide dl { display: grid; gap: 10px; margin: 0; }
+.hero-info-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; gap: 10px; }
+.hero-info-row > dt { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.hero-info-row > dd { margin: 0; min-width: 0; color: var(--strong); font-size: 13px; font-weight: 600; }
+.hero-info-path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.hero-info-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.hero-info-chip { padding: 2px 8px; border-radius: 5px; background: var(--field); font-size: 11.5px; font-weight: 500; }
+/* Its Health slide: Overall health as it is, without a box of its own. */
+.hero-info-slide > .how-it-runs { margin: -12px -14px -14px; padding: 12px 14px 14px; border: 0; border-radius: 0; box-shadow: none; }
+@media (max-width: 1099px) { .hero-info { position: static; width: auto; margin-top: 12px; } }
+
+/* At a glance: at the banner's top right, its name over it, its slides moving on by themselves (held under the
+   pointer), their tabs along its foot; folded, a small button in the corner. */
+.hero-info { top: 20px; bottom: auto; }
+.hero-info-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--strong); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.hero-info-head > svg:first-child { color: var(--accent); }
+.hero-info-head > span { flex: 1; }
+.hero-info-head > svg:last-child { color: var(--muted); }
+.hero-info-head:hover > svg:last-child { color: var(--strong); }
+.hero-info-tabs { border-bottom: 0; border-top: 1px solid var(--line); justify-content: center; }
+.hero-info-folded { position: absolute; top: 20px; right: var(--gutter); z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(14px) saturate(1.4) !important; color: var(--strong); font-size: 13px; font-weight: 700; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); cursor: pointer; }
+.hero-info-folded > svg { color: var(--accent); }
+.hero-info-folded:hover { background: color-mix(in srgb, var(--panel) 95%, transparent); }
+@media (max-width: 1099px) { .hero-info-folded { position: static; align-self: flex-start; margin-top: 12px; } }
+/* (Clear of the Info page look button in the page's very corner.) */
+.hero-info, .hero-info-folded { top: 56px; }
+
+/* At a glance, calmer: taller, roomier, set in from the window's edge; each fact an icon in a soft circle, the fact,
+   and a quiet word under it. */
+.hero-info, .hero-info-folded { right: calc(var(--gutter) + 24px); }
+.hero-info { width: 320px; border-radius: 16px; }
+.hero-info-head { padding: 14px 18px; }
+.hero-info-slide { min-height: 236px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; }
+.hero-info-tabs { padding: 8px; }
+.glance-list { display: grid; gap: 16px; }
+.glance-item { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.glance-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.glance-text { display: grid; min-width: 0; }
+.glance-value { overflow: hidden; color: var(--strong); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.glance-sub { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.glance-features { display: flex; flex-wrap: wrap; gap: 6px; }
+.glance-feature { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 7px; background: var(--field); color: var(--text-2); font-size: 11px; font-weight: 600; }
+.glance-path { font-weight: 600; }
+.hero-info-slide > .how-it-runs { margin: -18px -20px; padding: 18px 20px; background: none !important; }
+
+/* Overall health's bubbles: there through its turns with Recent reviews say; each in its own say's colour, the
+   player's animal first. At a glance has them too. */
+.how-it-runs[data-face] > .health-bubbles { opacity: 1 !important; transition: none; }
+.health-bubble[data-tone="positive"] { color: var(--green); }
+.health-bubble[data-tone="minor"] { color: var(--minor); }
+.health-bubble[data-tone="caution"] { color: var(--caution); }
+.health-bubble[data-tone="negative"] { color: var(--danger); }
+.health-bubble-animal { font-size: 15px; line-height: 1; }
+.hero-info { isolation: isolate; }
+.hero-info > .health-bubbles { z-index: -1; }
+
+/* Single column: one wide column (about two thirds of the window), a box under another; each box's arrows beside its
+   chevron move it up or down. */
+.ov-columns[data-single] { grid-template-columns: 0 0 minmax(0, 1fr) 0 0 !important; width: 65vw; max-width: 100%; margin-inline: auto; }
+.ov-columns[data-single] > .ov-resize { display: none; }
+.ov-columns[data-single] .ov-box { position: relative; }
+.ov-arrows { position: absolute; top: 12px; right: 52px; z-index: 3; display: flex; gap: 2px; }
+.ov-arrows > button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.ov-arrows > button:hover:not(:disabled) { color: var(--strong); background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.ov-arrows > button:disabled { opacity: 0.3; cursor: default; }
+
+/* The bubbles at three depths: near ones bigger and clearer (never solid), far ones smaller, fainter, a little soft. */
+.health-bubble { --o: 0.32; --s: 1; animation-name: health-bubble-depth; animation-duration: 10.5s; }
+.health-bubble[data-depth="near"] { --o: 0.62; --s: 1.12; z-index: 2; animation-duration: 9s; }
+.health-bubble[data-depth="mid"] { --o: 0.36; --s: 0.92; z-index: 1; }
+.health-bubble[data-depth="far"] { --o: 0.18; --s: 0.74; z-index: 0; filter: blur(0.6px); animation-duration: 13s; }
+@keyframes health-bubble-depth {
+  0% { transform: translate(0, 0) scale(var(--s)); opacity: 0; }
+  15% { opacity: var(--o); }
+  50% { transform: translate(14px, -110px) scale(var(--s)); }
+  85% { opacity: var(--o); }
+  100% { transform: translate(-6px, -230px) scale(var(--s)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .health-bubble { animation: none; opacity: var(--o); transform: scale(var(--s)); } }
+
+/* More bubbles, quicker: the near ones a little faster, the many far ones at the back fainter and smaller still. */
+.health-bubble[data-depth="near"] { animation-duration: 7.5s; }
+.health-bubble[data-depth="mid"] { animation-duration: 8.5s; }
+.health-bubble[data-depth="far"] { --o: 0.14; --s: 0.66; animation-duration: 11s; }
+
+/* At a glance, now one friendly thing at a time, fading into the next. */
+.hero-info-slide { animation: glance-fade 0.6s ease; min-height: 220px; }
+@keyframes glance-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.glance-say { display: grid; justify-items: start; gap: 8px; }
+.glance-say-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.glance-say-title { margin: 0; color: var(--strong); font-size: 17px; font-weight: 700; line-height: 1.3; }
+.glance-say-text { margin: 0; color: var(--text-2); font-size: 13.5px; line-height: 1.5; }
+.glance-say-actions { margin-top: 6px; }
+.glance-apps { display: flex; flex-wrap: wrap; gap: 6px; }
+.glance-link { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--strong); font-size: 13px; font-weight: 600; cursor: pointer; }
+.glance-link:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.hero-info-slide[data-card="health"] { padding: 0; }
+.hero-info-slide[data-card="health"] > .how-it-runs { margin: 0; min-height: 220px; }
+
+/* Bubbles in their own words: a speech bubble (a tail at its foot) or a thought (two little rounds under it). */
+.health-bubble:is([data-kind="speech"], [data-kind="thought"]) { border-radius: 14px; padding: 5px 11px 5px 7px; font-weight: 500; font-style: italic; }
+.health-bubble[data-kind="speech"] { border-bottom-left-radius: 4px; }
+.health-bubble[data-kind="speech"]::after { content: ""; position: absolute; left: 10px; bottom: -6px; border: 6px solid transparent; border-top-color: color-mix(in srgb, currentColor 14%, transparent); border-bottom: 0; border-left-width: 0; }
+.health-bubble[data-kind="thought"]::before, .health-bubble[data-kind="thought"]::after { content: ""; position: absolute; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); }
+.health-bubble[data-kind="thought"]::before { left: 12px; bottom: -7px; width: 7px; height: 7px; }
+.health-bubble[data-kind="thought"]::after { left: 6px; bottom: -12px; width: 4px; height: 4px; }
+.health-bubble-quote { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+/* Shorter quotes; the middle row a little clearer, readable too. */
+.health-bubble[data-depth="mid"] { --o: 0.5; --s: 0.96; }
+.health-bubble-quote { max-width: 180px; }
+.health-bubble-animal { font-size: 22px; margin-block: -4px; }
+.health-bubble .health-bubble-animal { font-size: 26px; font-style: normal; margin-block: -6px; }
+
+/* At a glance's health: the bubbles behind, one plain line in what most said's colour, the bar under it. */
+.hero-info-slide[data-card="health"] { padding: 18px 20px; }
+.health-glance { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 220px; margin: -18px -20px; padding: 18px 20px; overflow: hidden; }
+.health-glance-line { margin: 0; color: var(--strong); font-size: 18px; font-weight: 700; line-height: 1.3; }
+.health-glance[data-tone="positive"] .health-glance-line { color: var(--green); }
+.health-glance[data-tone="minor"] .health-glance-line { color: var(--minor); }
+.health-glance[data-tone="caution"] .health-glance-line { color: var(--caution); }
+.health-glance[data-tone="negative"] .health-glance-line { color: var(--danger); }
+.health-glance > .runs-bar { margin: 0; }

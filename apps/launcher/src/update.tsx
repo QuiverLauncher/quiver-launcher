@@ -12,6 +12,8 @@ import { useLauncher } from "./store";
 import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { versionLabel } from "./versions";
+import { OPEN_POPUP_GALLERY } from "./debug-popups";
+import { Bug } from "lucide-react";
 
 type State = {
   available: LauncherUpdate | null;
@@ -31,6 +33,95 @@ const set = (change: Partial<State>) => {
   state = { ...state, ...change };
   listeners.forEach((l) => l());
 };
+
+/** Settings' Debug section shows once the icons have fallen (three clicks on the version number): kept on this computer. */
+const DEBUG_KEY = "quiver-debug-unlocked";
+const DEBUG_UNLOCKED = "quiver-debug-unlocked-now";
+function unlockDebug(on = true) {
+  try {
+    if (on) localStorage.setItem(DEBUG_KEY, "1");
+    else localStorage.removeItem(DEBUG_KEY);
+  } catch {
+    /* Kept until the window closes. */
+  }
+  window.dispatchEvent(new CustomEvent(DEBUG_UNLOCKED, { detail: on }));
+}
+/** Whether Settings' Debug section shows. */
+export function useDebugUnlocked() {
+  const [unlocked, setUnlocked] = useState(() => localStorage.getItem(DEBUG_KEY) === "1");
+  useEffect(() => {
+    const now = (e: Event) => setUnlocked((e as CustomEvent<boolean>).detail !== false);
+    window.addEventListener(DEBUG_UNLOCKED, now);
+    return () => window.removeEventListener(DEBUG_UNLOCKED, now);
+  }, []);
+  return unlocked;
+}
+/** Allow info page editing (Debug): app pages' columns, moving boxes, and their right-click list; off, every player's
+ * pages are laid out the same, the default way. */
+const EDIT_KEY = "quiver-info-page-editing";
+const EDIT_CHANGED = "quiver-info-page-editing-now";
+function allowInfoEditing(on: boolean) {
+  try {
+    if (on) localStorage.setItem(EDIT_KEY, "1");
+    else localStorage.removeItem(EDIT_KEY);
+  } catch {
+    /* Kept until the window closes. */
+  }
+  window.dispatchEvent(new Event(EDIT_CHANGED));
+}
+/** Whether info pages can be edited: allowed in Debug, and Debug still unlocked. */
+export function useInfoPageEditing() {
+  const unlocked = useDebugUnlocked();
+  const [on, setOn] = useState(() => localStorage.getItem(EDIT_KEY) === "1");
+  useEffect(() => {
+    const now = () => setOn(localStorage.getItem(EDIT_KEY) === "1");
+    window.addEventListener(EDIT_CHANGED, now);
+    return () => window.removeEventListener(EDIT_CHANGED, now);
+  }, []);
+  return unlocked && on;
+}
+/** A pretend update, to see the banner and its notes: nothing installs. */
+function pretendUpdate(version: string) {
+  set({
+    test: true,
+    dismissed: false,
+    installing: null,
+    error: null,
+    available: { version: `${version}-test`, notes: "## Test update\n\nPretend notes, to see how What's new looks.\n\n- One change\n- Another change", url: "https://github.com/tgeorgiadis/quiver-launcher/releases", preview: false },
+  });
+}
+/** Settings → Quiver App → Debug: ways to see parts of Quiver that are hard to reach. */
+export function DebugSettings() {
+  const { config, setSettings } = useLauncher();
+  const editing = useInfoPageEditing();
+  return (
+    <div className="debug-tools">
+      <button type="button" aria-pressed={editing} onClick={() => allowInfoEditing(!editing)}>
+        {editing ? "Edit info page: on" : "Edit info page: off"}
+      </button>
+      {/* Every info page tab's columns, boxes and widths as set here, to make them everyone's defaults. */}
+      <button type="button" onClick={() => {
+        const all: Record<string, unknown> = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k?.startsWith("page-columns")) all[k] = JSON.parse(localStorage.getItem(k) ?? "null");
+        }
+        void navigator.clipboard.writeText(JSON.stringify(all, null, 2));
+      }}>
+        Copy info page layout
+      </button>
+      <button type="button" onClick={() => (setSettings((x) => ({ ...x, supportBannerFor: config.version })), pretendUpdate(config.version))}>
+        Pretend update
+      </button>
+      <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_POPUP_GALLERY))}>
+        See all popups
+      </button>
+      <button type="button" onClick={() => unlockDebug(false)}>
+        Exit debug mode
+      </button>
+    </div>
+  );
+}
 const useUpdateState = () =>
   useSyncExternalStore(
     (l) => (listeners.add(l), () => listeners.delete(l)),
@@ -175,13 +266,12 @@ const BURST = [0, 45, 90, 135, 180, 225, 270, 315];
 export function UpdateSettings() {
   const { config, settings, setSettings } = useLauncher();
   const { available, checking, upToDate, error, dismissed } = useUpdateState();
-  // The secret right-click below brings the Support Quiver banner back too, as an update does.
-  const showSupport = () => setSettings((s) => ({ ...s, supportBannerFor: config.version }));
   const version = config.version;
   const newer = available?.version;
   // Clicks on the version number, each within a moment of the last: the third starts the icons falling.
   const [clicks, setClicks] = useState({ count: 0, at: 0 });
   const [raining, setRaining] = useState(false);
+  const unlocked = useDebugUnlocked();
   // Its burst plays once by itself each time it comes into sight: Quiver updates opened, in two columns or three.
   const versionButton = useRef<HTMLButtonElement>(null);
   const [seenAt, setSeenAt] = useState(0);
@@ -198,7 +288,10 @@ export function UpdateSettings() {
     const now = Date.now();
     const count = now - clicks.at < 1500 ? clicks.count + 1 : 1;
     setClicks({ count: count >= 3 ? 0 : count, at: now });
-    if (count >= 3) setRaining(true);
+    if (count >= 3) {
+      setRaining(true);
+      unlockDebug();
+    }
   };
   return (
     <>
@@ -209,18 +302,6 @@ export function UpdateSettings() {
           type="button"
           className="version-number"
           onClick={clicked}
-          // A secret: a right-click pretends a new version is out, so the update banner and its notes show.
-          onContextMenu={(e) => {
-            e.preventDefault();
-            showSupport();
-            set({
-              test: true,
-              dismissed: false,
-              installing: null,
-              error: null,
-              available: { version: `${version}-test`, notes: "## Test update\n\nPretend notes, to see how What's new looks.\n\n- One change\n- Another change", url: "https://github.com/tgeorgiadis/quiver-launcher/releases", preview: false },
-            });
-          }}
         >
           <Trans>Version {version}</Trans>
           {/* A burst of lines round it at each click, drawn again each time (a new key). */}
@@ -232,6 +313,7 @@ export function UpdateSettings() {
             </span>
           )}
         </button>
+        {unlocked && <span className="debug-unlocked">Debug menu unlocked!</span>}
         {raining && <IconRain onDone={stopRain} />}
         <button disabled={checking} onClick={() => void check(Boolean(settings.previewUpdates), true)}>
           {checking ? t`Checking…` : t`Check for updates`}
@@ -261,5 +343,30 @@ export function UpdateSettings() {
         </p>
       )}
     </>
+  );
+}
+
+/** Once the debug menu is unlocked: the top bar's Quiver button, a bug that drops the debug buttons down under it. */
+export function DebugBrand() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  return (
+    <div ref={box} className="debug-brand" onClick={(e) => e.target instanceof HTMLButtonElement && e.target.closest(".debug-tools") && setOpen(false)}>
+      <button type="button" className="brand icon-only" tabIndex={-1} aria-label="Debug" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Bug size={26} aria-hidden="true" />
+      </button>
+      {open && <DebugSettings />}
+    </div>
   );
 }

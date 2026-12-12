@@ -29,7 +29,7 @@ export function FilePicker() {
   return <Browser key={ask.id} ask={ask} onDone={done} />;
 }
 
-function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) => void }) {
+export function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) => void }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);

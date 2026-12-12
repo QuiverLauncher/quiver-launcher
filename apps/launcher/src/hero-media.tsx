@@ -1,0 +1,246 @@
+import { t } from "@lingui/core/macro";
+import type { Entry, MediaVideo } from "@quiverlauncher/api";
+import { SourcedImage, cardSources, type ImageSource } from "@quiverlauncher/ui";
+import { readmeImages } from "@quiverlauncher/ui/markdown";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check, Image as ImageIcon, Images } from "lucide-react";
+import { answer, appKey } from "./app-memory";
+import { launcherHero } from "./discover";
+import { useLauncher } from "./store";
+
+/**
+ * An app's pictures and videos, one after another: its own picture first (the banner's, or the cover's), then its
+ * videos (playing, without sound), then pictures from its README, at most eight, each a few seconds, with little tabs
+ * along the foot to pick one. The page's banner shows it when picked (right-click the banner); the cover box always.
+ */
+
+type Slide = { kind: "image"; src: string; first?: boolean } | { kind: "video"; video: MediaVideo };
+
+const MAX = 8;
+/** Pictures first, up to five (its own, then the README's), then videos. */
+const PICTURES = 5;
+const PICTURE_FOR = 3000;
+const VIDEO_FOR = 7000;
+
+/** Whether the page's banner shows its media, or its still picture (as ever, and at first). */
+const BANNER_KEY = "app-banner-media";
+const BANNER_CHANGED = "app-banner-media-now";
+export function setBannerMedia(on: boolean) {
+  try {
+    if (on) localStorage.setItem(BANNER_KEY, "1");
+    else localStorage.removeItem(BANNER_KEY);
+  } catch {
+    /* Kept until the window closes. */
+  }
+  window.dispatchEvent(new Event(BANNER_CHANGED));
+}
+export function useBannerMedia() {
+  const [on, setOn] = useState(() => localStorage.getItem(BANNER_KEY) === "1");
+  useEffect(() => {
+    const now = () => setOn(localStorage.getItem(BANNER_KEY) === "1");
+    window.addEventListener(BANNER_CHANGED, now);
+    return () => window.removeEventListener(BANNER_CHANGED, now);
+  }, []);
+  return on;
+}
+
+/** A README picture worth showing big: not a badge, an icon or a drawing. */
+const bigPicture = (url: string) => !/\.svg(\?|$)|shields\.io|badge|badgen|\/icons?\//i.test(url);
+
+/**
+ * YouTube's own privacy-enhanced player (not the website's page for it, which leaves the sound on), starting at once,
+ * always muted, with nothing over it, over and over.
+ */
+const autoplayUrl = (video: MediaVideo) =>
+  `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${video.youtubeId}&modestbranding=1&playsinline=1&enablejsapi=1${video.start ? `&start=${video.start}` : ""}`;
+
+/** Muted again once loaded, and a moment after, through the player's own commands: never any sound from it. */
+const muteOnLoad = (e: { currentTarget: HTMLIFrameElement }) => {
+  const frame = e.currentTarget;
+  const mute = () => frame.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "mute", args: [] }), "*");
+  mute();
+  setTimeout(mute, 800);
+  setTimeout(mute, 2500);
+};
+
+/** Its slides, and which one shows, moving on by itself. `still`: its own picture alone. */
+function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boolean) {
+  const { client } = useLauncher();
+  const [pictures, setPictures] = useState<string[]>([]);
+  const [at, setAt] = useState(0);
+  // The README's pictures, from the same copy its box reads (asked once for both).
+  useEffect(() => {
+    if (still) return;
+    let live = true;
+    setPictures([]);
+    void answer(appKey.readme(entry.slug), () => client.readme(entry.slug))
+      .then((r) => live && r && setPictures(readmeImages(r.markdown, r).filter(bigPicture)))
+      .catch(() => {});
+    return () => void (live = false);
+  }, [client, entry.slug, still]);
+  const slides: Slide[] = still
+    ? [{ kind: "image", src: first, first: true }]
+    : [
+        ...[{ kind: "image" as const, src: first, first: true }, ...pictures.map((src) => ({ kind: "image" as const, src }))].slice(0, PICTURES),
+        ...videos.map((video) => ({ kind: "video" as const, video })),
+      ].slice(0, MAX);
+  const current = Math.min(at, slides.length - 1);
+  useEffect(() => setAt(0), [entry.slug, still]);
+  useEffect(() => {
+    if (slides.length < 2) return;
+    const wait = setTimeout(() => setAt((current + 1) % slides.length), slides[current].kind === "video" ? VIDEO_FOR : PICTURE_FOR);
+    return () => clearTimeout(wait);
+  }, [current, slides.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { slides, current, setAt };
+}
+
+function Slides({ slides, current, imgClass, firstSources }: { slides: Slide[]; current: number; imgClass: string; firstSources: ImageSource[] }) {
+  return slides.map((slide, i) => (
+    <div key={slide.kind === "video" ? `v${slide.video.youtubeId}` : slide.src} className="hero-slide" data-current={i === current || undefined}>
+      {slide.kind === "image" ? (
+        slide.first ? <SourcedImage className={imgClass} sources={firstSources} alt="" priority onFail={() => {}} /> : <img className={imgClass} src={slide.src} alt="" loading="lazy" />
+      ) : (
+        // Only the one shown plays; the others wait unloaded.
+        i === current && <iframe className="hero-video" src={autoplayUrl(slide.video)} title="" tabIndex={-1} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={muteOnLoad} />
+      )}
+    </div>
+  ));
+}
+
+function Tabs({ slides, current, setAt, side }: { slides: Slide[]; current: number; setAt: (i: number) => void; side?: boolean }) {
+  if (slides.length < 2) return null;
+  // The page's banner: up its side, as the library's banners have them: centred on the one showing, it and one either
+  // side in full, the next fainter, the rest faded away.
+  if (side)
+    return (
+      <div className="hero-side-tabs featured-controls" role="tablist" aria-label={t({ message: "Media", comment: "The little tabs under an app's banner or cover, each a picture or video shown in it" })}>
+        {slides.map((slide, i) => {
+          const off = i - current;
+          return (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              className="featured-dot"
+              data-kind={slide.kind}
+              aria-selected={i === current}
+              aria-current={i === current || undefined}
+              aria-label={slide.kind === "video" ? slide.video.title || t`Video` : t`Picture`}
+              data-far={Math.min(3, Math.abs(off))}
+              tabIndex={-1}
+              style={{ "--y": `${off * 16 + Math.sign(off) * 7}px` } as CSSProperties}
+              onClick={() => setAt(i)}
+            />
+          );
+        })}
+      </div>
+    );
+  return (
+    <div className="hero-tabs" role="tablist" aria-label={t({ message: "Media", comment: "The little tabs under an app's banner or cover, each a picture or video shown in it" })}>
+      {slides.map((slide, i) => (
+        <button key={i} type="button" role="tab" className="hero-tab" data-kind={slide.kind} aria-selected={i === current} aria-label={slide.kind === "video" ? slide.video.title || t`Video` : t`Picture`} onClick={() => setAt(i)} />
+      ))}
+    </div>
+  );
+}
+
+/** The app page's banner picture: its still picture, or (picked with a right-click) its media. */
+export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string; videos: MediaVideo[] }) {
+  const media = useBannerMedia();
+  const { slides, current, setAt } = useSlides(entry, hero, videos, !media);
+  // A right-click on the banner: still picture, or scrolling media.
+  const art = useRef<HTMLDivElement>(null);
+  const menuEl = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number }>();
+  useEffect(() => {
+    const banner = art.current?.parentElement?.querySelector(":scope > .app-backdrop");
+    if (!banner) return;
+    const on = (e: Event) => {
+      const ev = e as MouseEvent;
+      if (ev.defaultPrevented || (ev.target as Element).closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
+      ev.preventDefault();
+      setMenu({ x: ev.clientX, y: ev.clientY });
+    };
+    banner.addEventListener("contextmenu", on);
+    return () => banner.removeEventListener("contextmenu", on);
+  }, []);
+  useEffect(() => {
+    if (!menu) return;
+    const down = (e: PointerEvent) => !menuEl.current?.contains(e.target as Node) && setMenu(undefined);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setMenu(undefined);
+    addEventListener("pointerdown", down, true);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("pointerdown", down, true);
+      removeEventListener("keydown", key);
+    };
+  }, [menu]);
+  useLayoutEffect(() => {
+    const el = menuEl.current;
+    if (!el || !menu) return;
+    const b = el.getBoundingClientRect();
+    el.style.left = `${Math.max(8, Math.min(menu.x, innerWidth - b.width - 8))}px`;
+    el.style.top = `${Math.max(8, Math.min(menu.y, innerHeight - b.height - 8))}px`;
+  }, [menu]);
+  const choices: [boolean, ReactNode, string][] = [
+    [false, <ImageIcon size={15} />, t({ message: "Still image", comment: "Right-click on an app page's banner: show its one picture" })],
+    [true, <Images size={15} />, t({ message: "Scrolling media", comment: "Right-click on an app page's banner: show its pictures and videos one after another" })],
+  ];
+  return (
+    <>
+      {menu &&
+        createPortal(
+          <div ref={menuEl} className="ov-menu" role="menu" aria-label={t`Banner`} style={{ left: menu.x, top: menu.y }}>
+            <div className="ov-menu-group">
+              <div className="ov-menu-title">{t`Banner`}</div>
+              {choices.map(([on, icon, label]) => (
+                <button key={label} type="button" role="menuitemradio" aria-checked={media === on} className="ov-menu-item" data-on={media === on || undefined} onClick={() => (setBannerMedia(on), setMenu(undefined))}>
+                  <span className="ov-menu-check">{media === on && <Check size={14} aria-hidden="true" />}</span>
+                  <span className="ov-menu-icon" aria-hidden="true">{icon}</span>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
+      <div ref={art} className="page-art" aria-hidden="true">
+        <Slides slides={slides} current={current} imgClass="page-art-img" firstSources={launcherHero(hero)} />
+        <div className="page-art-acrylic" />
+      </div>
+    </>
+  );
+}
+
+/** The cover box: its cover, then its media, in the box, the little tabs along its flat foot. */
+export function CoverMedia({ entry, cover, videos }: { entry: Entry; cover: string; videos: MediaVideo[] }) {
+  const { slides, current, setAt } = useSlides(entry, cover, videos, false);
+  // The wheel over it: the one before or after (one step a turn of the wheel), the page not scrolling meanwhile.
+  const box = useRef<HTMLDivElement>(null);
+  const step = useRef({ current, count: slides.length, last: 0 });
+  step.current.current = current;
+  step.current.count = slides.length;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      const { current: now, count, last } = step.current;
+      if (count < 2 || !e.deltaY) return;
+      e.preventDefault();
+      if (e.timeStamp - last < 250) return;
+      step.current.last = e.timeStamp;
+      setAt((now + (e.deltaY > 0 ? 1 : -1) + count) % count);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [setAt]);
+  return (
+    <div ref={box} className="panel rail-cover cover-media">
+      <div className="cover-media-frame">
+        <Slides slides={slides} current={current} imgClass="cover-media-img" firstSources={cardSources(cover, "600px")} />
+      </div>
+      <Tabs slides={slides} current={current} setAt={setAt} />
+    </div>
+  );
+}

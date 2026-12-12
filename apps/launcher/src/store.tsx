@@ -1829,6 +1829,10 @@ export type Settings = {
   windowButtonsFullscreenOff?: boolean;
   /** Settings → Sounds: Background music turned off (its file kept for turning on again). */
   musicOff?: boolean;
+  /** Settings → Sounds: the music keeps playing while another window is in front. */
+  musicUnfocused?: boolean;
+  /** Settings → Sounds' music list: its groups of files, which of them play (on), and in order or shuffled. */
+  musicPlaylist?: MusicPlaylist;
   /** Settings → Sounds: all Interface sounds turned off (each group's choice kept). */
   uiSoundsOff?: boolean;
   /** Its volume, 0 to 1; unset, music.ts's default. */
@@ -4489,3 +4493,7 @@ export function pioneerOn(settings: Settings, id: string): boolean {
   if (settings.appUpdates === "newest") return !settings.pioneerOffApps?.includes(id);
   return Boolean(settings.pioneerApps?.includes(id));
 }
+
+/** A group in Settings → Sounds' music list: its files, whether it plays, and which of its files don't. */
+export type MusicGroup = { name: string; files: string[]; off?: boolean; offFiles?: string[] };
+export type MusicPlaylist = { groups: MusicGroup[]; shuffle?: boolean };

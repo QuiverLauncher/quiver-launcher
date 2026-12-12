@@ -2653,6 +2653,40 @@ async fn pick_music(app: tauri::AppHandle, window: tauri::WebviewWindow, title: 
     Some(path.to_string_lossy().into())
 }
 
+/// Asks for several music files, or several folders of them (`folders`), for Settings → Sounds' music list.
+#[tauri::command]
+async fn pick_music_many(app: tauri::AppHandle, window: tauri::WebviewWindow, title: String, folders: bool) -> Vec<String> {
+    let want = if folders { picker::Want::Folder } else { picker::Want::File };
+    let filter = if folders { None } else { Some(("Music", MUSIC_EXTENSIONS)) };
+    picker::choose_many(&app, &window, want, &title, filter).await.into_iter().map(|p| p.to_string_lossy().into()).collect()
+}
+
+/// The music files in a folder and the folders in it (a few levels down), sorted by path: a folder added to the music list.
+#[tauri::command]
+async fn music_in_folder(path: String) -> Vec<String> {
+    tokio::task::spawn_blocking(move || {
+        let mut found = Vec::new();
+        let mut todo = vec![(PathBuf::from(path), 0)];
+        while let Some((dir, depth)) = todo.pop() {
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if depth < 4 {
+                        todo.push((path, depth + 1));
+                    }
+                } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| MUSIC_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str())) {
+                    found.push(path.to_string_lossy().into_owned());
+                }
+            }
+        }
+        found.sort();
+        found
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// The launcher's music file, for the page to play: only a sound file, and not one too large to hold in memory.
 #[tauri::command]
 async fn read_music(path: String) -> Result<tauri::ipc::Response, String> {
@@ -4488,6 +4522,8 @@ pub fn run() {
             set_app_files,
             pick_program,
             pick_music,
+            pick_music_many,
+            music_in_folder,
             read_music,
             pick_background,
             read_background,

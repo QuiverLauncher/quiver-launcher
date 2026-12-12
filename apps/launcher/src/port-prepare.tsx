@@ -23,7 +23,7 @@ export function PortPreparePrompt() {
 
 const percentOf = (fraction: number | null | undefined) => (fraction == null ? null : Math.round(fraction * 100));
 
-function Running({ preparing }: { preparing: Preparing }) {
+export function Running({ preparing }: { preparing: Preparing }) {
   const { id, name, label } = preparing;
   const progress = usePrepareProgress(id);
   const percent = percentOf(progress?.fraction);
@@ -81,7 +81,7 @@ function Aside({ preparing }: { preparing: Preparing }) {
   );
 }
 
-function Failed({ preparing }: { preparing: Preparing }) {
+export function Failed({ preparing }: { preparing: Preparing }) {
   const { config, installs } = useLauncher();
   const [copied, setCopied] = useState(false);
   const [noLog, setNoLog] = useState(false);

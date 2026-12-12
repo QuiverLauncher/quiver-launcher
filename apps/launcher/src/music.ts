@@ -5,6 +5,7 @@
  * front again. By the page's own focus, not the window's, which Chromium's (CEF's) runtime on Linux never reports.
  */
 import { t } from "@lingui/core/macro";
+import type { MusicPlaylist } from "./store";
 import { native } from "./native";
 
 export const DEFAULT_MUSIC_VOLUME = 0.2;
@@ -53,13 +54,47 @@ export function watchMusicProblem(watch: () => void) {
 }
 
 /** The player's music and its volume (Settings); a new file loads, none stops it. */
-export function setMusic({ music: file, musicVolume, musicOff }: { music?: string; musicVolume?: number; musicOff?: boolean }) {
+/** The music list's files that play: those on, in groups that are on; the one chosen file before there was a list. */
+export function musicQueue(music: string | undefined, list: MusicPlaylist | undefined): string[] {
+  if (!list) return music ? [music] : [];
+  return list.groups.filter((g) => !g.off).flatMap((g) => g.files.filter((f) => !g.offFiles?.includes(f)));
+}
+
+let queue: string[] = [];
+let shuffle = false;
+/** The next file in the queue, once one ends: the one after it, or any other at random. */
+function next() {
+  if (queue.length < 2) return;
+  const at = path ? queue.indexOf(path) : -1;
+  let to = (at + 1) % queue.length;
+  if (shuffle) do to = Math.floor(Math.random() * queue.length); while (queue[to] === path);
+  path = queue[to];
+  playingChanged();
+  fadeAway();
+  report(null);
+  void load(path);
+}
+
+export function setMusic({ music: file, musicVolume, musicOff, musicUnfocused, musicPlaylist }: { music?: string; musicVolume?: number; musicOff?: boolean; musicUnfocused?: boolean; musicPlaylist?: MusicPlaylist }) {
+  // Settings → Sounds' Keep playing when app not in focus: no fading out while another window has it.
+  if (Boolean(musicUnfocused) !== keepUnfocused) {
+    keepUnfocused = Boolean(musicUnfocused);
+    follow();
+  }
   // Turned off in Settings: as if there were none, the file kept for turning on again.
-  const music = musicOff ? undefined : file;
+  queue = musicOff ? [] : musicQueue(file, musicPlaylist);
+  shuffle = Boolean(musicPlaylist?.shuffle);
   volume = Math.min(1, Math.max(0, musicVolume ?? DEFAULT_MUSIC_VOLUME));
-  if (audio) audio.volume = volume * level;
+  if (audio) {
+    audio.volume = volume * level;
+    audio.loop = queue.length < 2;
+  }
+  // Still in the queue: it plays on.
+  if (path && queue.includes(path)) return;
+  const music = shuffle ? queue[Math.floor(Math.random() * queue.length)] : queue[0];
   if (music === path) return;
   path = music;
+  playingChanged();
   // Another file (a layout with its own, say): the one playing fades out as the new one fades in.
   fadeAway();
   report(null);
@@ -88,7 +123,8 @@ async function load(from: string) {
 
 function start(src: string) {
   audio = new Audio(src);
-  audio.loop = true;
+  audio.loop = queue.length < 2;
+  audio.addEventListener("ended", next);
   audio.volume = 0;
   level = 0;
   audio.addEventListener("error", () => report(cantPlay()));
@@ -123,7 +159,8 @@ function fadeAway() {
 
 const cantPlay = () => t`Quiver can't play that file. Try an MP3 or OGG.`;
 
-const inFront = () => document.visibilityState === "visible" && document.hasFocus();
+let keepUnfocused = false;
+const inFront = () => keepUnfocused || (document.visibilityState === "visible" && document.hasFocus());
 
 /** Faded in or out, as the launcher is in front or not; at once when it's hidden, where timers are slowed to a crawl. */
 function follow() {
@@ -182,4 +219,26 @@ function listen() {
     follow();
   });
   document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" && (left = true), follow()));
+}
+
+/** The file playing now, if any. */
+export const musicPlaying = () => path;
+const playingWatchers = new Set<() => void>();
+function playingChanged() {
+  playingWatchers.forEach((w) => w());
+}
+/** For useSyncExternalStore: told each time another file starts playing. */
+export function watchMusicPlaying(watch: () => void) {
+  playingWatchers.add(watch);
+  return () => void playingWatchers.delete(watch);
+}
+
+/** Settings → Sounds' music list: a track clicked plays now, to hear it, whether it's in the queue or not. */
+export function playNow(file: string) {
+  if (file === path) return;
+  path = file;
+  playingChanged();
+  fadeAway();
+  report(null);
+  void load(file);
 }

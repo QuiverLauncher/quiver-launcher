@@ -70,7 +70,7 @@ export function ModsButton({ entry }: { entry: Entry }) {
   );
 }
 
-function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; slug: string; folder: string; dir?: string; mods: ModSettings; onClose: () => void }) {
+export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; slug: string; folder: string; dir?: string; mods: ModSettings; onClose: () => void }) {
   useEffect(() => trackScreen({ screen: "mods", slug }), [slug]);
   const [packages, setPackages] = useState<ModPackage[] | null>(null);
   const [failed, setFailed] = useState<string[]>([]);

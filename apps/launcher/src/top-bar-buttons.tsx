@@ -70,7 +70,7 @@ const ICONS: Record<TopBarButton, ReactNode> = {
 };
 
 /** The Layout switch's name, on its chip in Settings → Top Bar. */
-const switchLabel = () => t({ message: "Layout switch", comment: "Settings → Top Bar: the chip of the List, Grid and Simple switch, in the top bar's buttons" });
+const switchLabel = () => t({ message: "Group layout buttons", comment: "Settings → Top Bar: the chip of the List, Grid and Simple switch, in the top bar's buttons" });
 
 /** A button's name, as Settings → Top Bar and the menu list it, and the top bar shows it with Show button names. */
 export const topBarLabel = (b: TopBarButton) => label(b);

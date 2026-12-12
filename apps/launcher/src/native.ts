@@ -648,6 +648,8 @@ export const native = {
   findExistingInstall: (path: string) => invoke<{ version: string; program?: string | null } | null>("find_existing_install", { path }),
   /** Asks for a sound file to play behind the launcher (music.ts), opening in `dir` when given; null when the player cancels. */
   pickMusic: (title: string, dir?: string) => invoke<string | null>("pick_music", { title, dir }),
+  pickMusicMany: (title: string, folders: boolean) => invoke<string[]>("pick_music_many", { title, folders }),
+  musicInFolder: (path: string) => invoke<string[]>("music_in_folder", { path }),
   /** Whether another program is making sound now (Windows only; elsewhere never). */
   otherAudioPlaying: () => invoke<boolean>("other_audio_playing"),
   /** The music file's bytes, to play. */

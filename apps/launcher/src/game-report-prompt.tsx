@@ -24,7 +24,7 @@ export function GameFailedPrompt() {
   return <GameFailed key={`${failed.id} ${failed.at}`} failure={failed} entry={entry} onClose={closeFailed} />;
 }
 
-function GameFailed({ failure, entry, onClose }: { failure: GameFailure; entry: CatalogEntry; onClose: () => void }) {
+export function GameFailed({ failure, entry, onClose }: { failure: GameFailure; entry: CatalogEntry; onClose: () => void }) {
   const { config, installs } = useLauncher();
   const install = installs[entry.id];
   const [log, setLog] = useState<string | null>(null);
