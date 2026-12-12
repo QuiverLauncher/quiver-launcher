@@ -40,10 +40,11 @@ export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
 }
 
 /**
- * The buttons and dividers the player hid. Until they choose: Change layout, TV mode, Announcements, the account and
- * Community, all in the top bar's right-click menu instead (they can be shown again in Settings → Top Bar).
+ * The buttons and dividers the player hid. Until they choose: Change layout, TV mode, Announcements and Community,
+ * all in the top bar's right-click menu instead (they can be shown again in Settings → Top Bar). Account and Settings
+ * always stay visible in the header.
  */
-const DEFAULT_HIDDEN = ["layout", "grid", "tv", "announcements", "account", "community"];
+const DEFAULT_HIDDEN = ["layout", "grid", "tv", "announcements", "community"];
 export const topBarHidden = (saved: string[] | undefined, _os: string): string[] => saved ?? DEFAULT_HIDDEN;
 /** What to save as the hidden buttons: none hidden is kept as an empty list, so the default ones stay shown. */
 const savedHidden = (list: string[], _os: string) => list;
@@ -51,8 +52,8 @@ const savedHidden = (list: string[], _os: string) => list;
 /** Whether the Full screen button can do anything: not on a phone, nor in Steam's Game Mode, which is always full screen. */
 export const fullscreenToggles = (config: { os: string; gameMode?: boolean }) => config.os !== "android" && !config.gameMode;
 
-/** Whether a button or divider shows in the top bar. */
-export const topBarShows = (hidden: string[] | undefined, b: TopBarItem) => b === "settings" || !hidden?.includes(b);
+/** Whether a button or divider shows in the top bar. Account and Settings always show. */
+export const topBarShows = (hidden: string[] | undefined, b: TopBarItem) => b === "settings" || b === "account" || !hidden?.includes(b);
 
 const ICONS: Record<TopBarButton, ReactNode> = {
   account: <CircleUser size={16} aria-hidden="true" />,
@@ -200,15 +201,15 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
   const [draft, setDraft] = useState<TopBarItem[] | null>(null);
   const order = draft ?? saved;
   // The Layout switch on (below): Change layout's chip stands for the switch, and Simple's has none, kept where it was in
-  // the order so that, turned off again, it's back in its place.
+  // the order so that, turned off again, it's back in its place. Account is also always shown and not hideable.
   const tabsOn = Boolean(settings.topBarLayoutTabs);
   const tucked = (o: TopBarItem) => o === "grid" || o === "row";
-  const chipsOf = (list: TopBarItem[]) => list.filter((o) => o !== "settings" && !(tabsOn && tucked(o)));
+  const locked = (o: TopBarItem) => o === "account" || (tabsOn && tucked(o));
+  const chipsOf = (list: TopBarItem[]) => list.filter((o) => o !== "settings" && !locked(o));
   const keepRow = (list: TopBarItem[], next: TopBarItem[]) => {
-    if (!tabsOn) return next;
     const all = list.filter((o) => o !== "settings");
     const out = [...next];
-    for (const [i, o] of all.entries()) if (tucked(o)) out.splice(Math.min(i, out.length), 0, o);
+    for (const [i, o] of all.entries()) if (locked(o)) out.splice(Math.min(i, out.length), 0, o);
     return out;
   };
   const [held, setHeld] = useState<{ b: TopBarItem; by: "pointer" | "keys" } | null>(null);
@@ -227,6 +228,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
   // The button pressed last, which animates to its new look (app.css).
   const [toggled, setToggled] = useState<TopBarItem | null>(null);
   const toggle = (b: TopBarItem) => {
+    if (b === "account" || b === "settings") return;
     setToggled(b);
     const next = hidden.includes(b) ? hidden.filter((h) => h !== b) : [...hidden, b];
     setSettings({ ...settings, topBarHidden: savedHidden(next, config.os) });
@@ -416,7 +418,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
           })
         }
       >
-        {/* Settings always shows, so it has no button here. */}
+        {/* Account and Settings always show, so neither can be turned off here. */}
         {chipsOf(order)
           .map((b) => {
             const on = topBarShows(hidden, b);

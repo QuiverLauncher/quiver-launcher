@@ -451,15 +451,17 @@ export function LibraryPage({
     // (and Sort) and the tools. Less Add a playlist after them.
     const add = big ? 58 : 40;
     const searchLeft = bar.current.classList.contains("search-left");
-    const searchWidth = Math.min(720, Math.max(210, room * 0.6 - 120));
+    const simpleBar = bar.current.classList.contains("simple-bar");
+    const searchWidth = Math.min(720, Math.max(210, room * 0.5 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const left = big
+    const middleWidth = searchWidth + (sortWidth ? sortWidth + 10 : 0);
+    const left = big || simpleBar
       ? room - add
       : searchLeft
         ? room - Math.min(360, searchWidth) - sortWidth - across(tools) - 3 * 20 - add
-        : (room - searchWidth) / 2 - 20 - add;
-    // A tab and the gap after it (.playlists'); one not yet seen, about a playlist's.
-    const widths = tabKeys.current.map((key) => (tabWidths.current.get(look + key) ?? (big ? 180 : 140)) + gap);
+        : (room - middleWidth - 32) / 2 - add;
+    // A tab and the gap after it (.playlists'); one not yet seen, about a playlist's ("All" is much shorter).
+    const widths = tabKeys.current.map((key) => (tabWidths.current.get(look + key) ?? (key === "all" ? (big ? 80 : 54) : big ? 180 : 140)) + gap);
     // More is as wide as what it names: the open playlist, with its menu beside it, when that's among its tabs; else
     // "More…". Each is measured while it shows and kept, as the tabs' are. Going by the More on the screen alone had a
     // More that named a long playlist fold the tabs away (not even All fitted beside it), then, with no More left to
@@ -496,9 +498,19 @@ export function LibraryPage({
   useLayoutEffect(fitTabs);
   useEffect(() => {
     if (!bar.current || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => fitTabs());
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        fitTabs();
+      });
+    });
     observer.observe(bar.current);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hidden = new Set(settings.hidden);
   const collection = collections.find((c) => c.key === tab);
@@ -691,7 +703,16 @@ export function LibraryPage({
     const root = libraryBox.current;
     if (!fadeUnder || !box || !root) return;
     // Stuck, its top is 28px above the page's (app.css's .library-sticky): its bottom is that much less than its height down.
-    const measure = new ResizeObserver(() => root.style.setProperty("--under-bar", `${Math.max(0, box.offsetHeight - 28)}px`));
+    // Only write --under-bar when the height actually changes so horizontal resizes don't invalidate inherited styles across the whole library grid.
+    let last = "";
+    const update = () => {
+      const next = `${Math.max(0, box.offsetHeight - 28)}px`;
+      if (next === last) return;
+      last = next;
+      root.style.setProperty("--under-bar", next);
+    };
+    update();
+    const measure = new ResizeObserver(update);
     measure.observe(box);
     return () => {
       measure.disconnect();
@@ -2229,7 +2250,7 @@ export function Popover({
   const panel = useRef<HTMLDivElement>(null);
   // What had focus when it opened at a point.
   const back = useRef<HTMLElement | null>(null);
-  // Library look's window slides out to the right as it fades, then goes (app.css slides it in).
+  // Library look's window slides out to the right as it fades (down on phones, matching app.css's view-panel-in-phone), then goes.
   const leaving = useRef(false);
   const close = () => {
     const el = panel.current;
@@ -2237,7 +2258,8 @@ export function Popover({
     if (leaving.current) return;
     leaving.current = true;
     const done = () => ((leaving.current = false), reopen && (reopen.pin = null), setAt(null));
-    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "24px 0" }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
+    const out = matchMedia("(max-width: 600px)").matches ? "0 12px" : "24px 0";
+    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
   };
   const refocus = () => (at?.point ? (back.current ?? button.current) : (button.current ?? back.current))?.focus({ preventScroll: true });
   const done = () => {

@@ -5,7 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { CustomDot } from "./look-dot";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon, AlertTriangle, ChevronDown } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -74,13 +74,14 @@ function useSideBySide() {
   const { config, settings } = useLauncher();
   // The interface size zooms the page by its scale.
   const scale = settings.scale ?? 1;
-  const [width, setWidth] = useState(window.innerWidth);
+  const [wide, setWide] = useState(() => window.innerWidth / scale >= SIDE_BY_SIDE_WIDTH);
   useEffect(() => {
-    const resize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-  return width / scale >= SIDE_BY_SIDE_WIDTH && config.os !== "android" && config.os !== "ios";
+    const check = () => setWide(window.innerWidth / scale >= SIDE_BY_SIDE_WIDTH);
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
+  }, [scale]);
+  return wide && config.os !== "android" && config.os !== "ios";
 }
 
 /** `onRunSetup` opens the first start's setup (setup.tsx) again, from General. `start`: a section to open on. */

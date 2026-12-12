@@ -155,7 +155,7 @@ export const cardFontFamily = (font: CardFont) => CARD_FONTS.find(([f]) => f ===
 const hoverLevel = (saved: unknown, fallback: number) => (typeof saved === "number" && [0, 1, 2, 3].includes(saved) ? saved : typeof saved === "boolean" ? (saved ? 2 : 0) : fallback);
 /** How dark and how blurred each step is (app.css's --hover-shade and --hover-blur). */
 export const HOVER_SHADE = [0, 0.16, 0.32, 0.48];
-export const HOVER_BLUR = [0, 1.4, 2.8, 4.2];
+export const HOVER_BLUR = [0, 1, 2, 3.2];
 /** With Darken on hover, the cards' buttons are frosted white instead of dark: less white the darker the step (app.css's --light-alpha). */
 export const LIGHT_BUTTONS = [0, 0.82, 0.64, 0.46];
 /** A library grid's hover look, as its style. */
@@ -175,7 +175,7 @@ export const libraryGridStyle = (view: LibraryView) => ({
 
 export type RowOnPad = "off" | "connection" | "input";
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 1, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 /** TV mode's look (tvModeOn), over the player's own view, which stays saved for when it's left. */
 export const TV_VIEW: Pick<LibraryView, "layout" | "playlists" | "image" | "cardScale" | "size"> = { layout: "grid", playlists: "top", image: "box", cardScale: 1.3, size: "large" };
 

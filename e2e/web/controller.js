@@ -33,6 +33,8 @@ export function useSharedApp() {
   // it over (stand-in.js keeps them in the page), so this can't fail on its own and one failed test doesn't fail the rest.
   beforeEach(async () => {
     await page.reload();
+    // Discard any pageerrors caused by the reload itself aborting in-flight background prefetches from before().
+    s.errors.length = 0;
     await page.locator("article[data-slug]").first().waitFor();
     await reach.install(app);
   });

@@ -446,13 +446,13 @@ export function useSidebarFits() {
   const { config, settings } = useLauncher();
   // The interface size zooms the page by its scale.
   const scale = settings.scale ?? 1;
-  const [width, setWidth] = useState(window.innerWidth);
+  const [wide, setWide] = useState(() => window.innerWidth / scale >= SIDEBAR_MIN_WIDTH);
   useEffect(() => {
-    const resize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-  const wide = width / scale >= SIDEBAR_MIN_WIDTH;
+    const check = () => setWide(window.innerWidth / scale >= SIDEBAR_MIN_WIDTH);
+    check();
+    window.addEventListener("resize", check, { passive: true });
+    return () => window.removeEventListener("resize", check);
+  }, [scale]);
   return wide && config.os !== "android" && config.os !== "ios";
 }
 
@@ -994,8 +994,8 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
         </ViewSection>
       )}
       {!only && showCards && !cards && sectionsPicker}
-      {/* What's behind the grid: a picture of the player's own, or something moving. Not on a phone, whose picker gives no path to read a picture by. */}
-      {showLibrary && config.os !== "android" && config.os !== "ios" && (
+      {/* What's behind the grid: a picture of the player's own, or something moving. Not in List popover (List renders no library background) and not on a phone, whose picker gives no path to read a picture by. */}
+      {showLibrary && (inSettings || cards) && config.os !== "android" && config.os !== "ios" && (
         <ViewSection id="background" icon={<ImageIcon size={15} aria-hidden="true" />} title={t({ message: "Background", comment: "Settings → Library look: heading over the picture shown behind the library's grid" })}>
           <Choice
             label={t({ message: "Style", comment: "Settings → Library look → Background: what's behind the library's grid, a picture or something moving" })}
@@ -1670,7 +1670,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
   const preview = useContext(PreviewPick);
   const [ownOpen, setOwnOpen] = useState(inSettings);
   const open = one ? one.open === id : ownOpen;
-  const toggle = (e: ReactMouseEvent<HTMLButtonElement>) => {
+  const toggle = () => {
     if (!one) {
       setOwnOpen(!open);
       return;
@@ -1744,7 +1744,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
   }
   return (
     <div className="view-section" data-section={id} data-open={open || undefined}>
-      <button type="button" className="view-section-head" aria-expanded={open} onClick={toggle} onPointerEnter={one?.remember ? (e) => e.pointerType === "mouse" && toggle(e) : one?.setHover && (() => one.setHover?.(id))} onPointerLeave={one?.setHover && (() => one.setHover?.(null))}>
+      <button type="button" className="view-section-head" aria-expanded={open} onClick={toggle} onPointerEnter={one?.remember ? (e) => e.pointerType === "mouse" && toggle() : one?.setHover && (() => one.setHover?.(id))} onPointerLeave={one?.setHover && (() => one.setHover?.(null))}>
         {icon}
         <span className="view-section-title">{title}</span>
         <ChevronDown size={16} className="view-section-chevron" aria-hidden="true" />
@@ -1952,7 +1952,7 @@ export function LibraryLookPreview({ layout }: { layout: Layout }) {
   return (
     <div className="view-choice look-sample" aria-hidden="true">
       <div className="look-preview" data-lit={lit ?? undefined} data-keys={keys} data-size={view.searchSize} data-padding={view.padding} data-side={side || undefined} data-cards={view.size} data-names={view.names ? (view.namesInside ? "inside" : "under") : "none"}>
-        <LookBackdrop />
+        {!list && <LookBackdrop />}
         {side && <span className="look-panel" />}
         <span className="look-page">
           {(view.bannerPlace === "top" || list) && banner}

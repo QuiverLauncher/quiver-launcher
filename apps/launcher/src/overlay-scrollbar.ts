@@ -7,17 +7,16 @@
 export function overlayScrollbar(main: HTMLElement): () => void {
   const shell = main.parentElement;
   if (!shell) return () => {};
-  const bar = Object.assign(document.createElement("div"), { className: "page-scrollbar" });
+  const bar = Object.assign(document.createElement("div"), { className: "page-scrollbar page-scrollbar-off" });
   bar.setAttribute("aria-hidden", "true");
-  bar.hidden = true;
   shell.append(bar);
   let frame = 0;
   const place = () => {
     frame = 0;
     const { scrollHeight: total, clientHeight: shown, scrollTop: at } = main;
-    // Nothing to scroll, or a page that doesn't (Single row): none.
-    if (total <= shown + 1 || getComputedStyle(main).overflowY === "hidden") return void (bar.hidden = true);
-    bar.hidden = false;
+    // Nothing to scroll, or a page that doesn't (Single row): none (a class, not `hidden`, which triggers :has([hidden]) restyles).
+    if (total <= shown + 1 || getComputedStyle(main).overflowY === "hidden") return void bar.classList.add("page-scrollbar-off");
+    bar.classList.remove("page-scrollbar-off");
     const tall = Math.max(32, (shown * shown) / total);
     bar.style.height = `${tall}px`;
     bar.style.transform = `translateY(${main.offsetTop + (at / (total - shown)) * (shown - tall)}px)`;
