@@ -50,6 +50,8 @@ const open = (path, release = RELEASE, signIn = false) =>
       await s.page.locator(".account-button").waitFor();
     }
     await s.page.locator("article[data-slug]").first().click({ button: "right" });
+    // Its other items are under More (card-menu.tsx).
+    await s.page.locator('.game-menu-more[aria-expanded="false"]').first().click();
     await s.page.locator('[role="menu"] [role="menuitem"]').filter({ hasText: "Install" }).first().click();
     await s.page.locator(".choose").waitFor();
     if (path) await s.page.locator(".choose").screenshot({ path });
@@ -161,6 +163,8 @@ const onLinux = (releases, installs = {}) =>
   });
 const clickMenu = async (s, text) => {
   await s.page.locator("article[data-slug]").first().click({ button: "right" });
+  // Its other items are under More (card-menu.tsx).
+  await s.page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await s.page.locator('[role="menu"] [role="menuitem"]').filter({ hasText: text }).first().click();
 };
 
@@ -206,7 +210,7 @@ test("the Manage tab changes the format an installed app's updates take", async 
   const s = await onLinux([BOTH("1.0.0"), BOTH("0.9.0")], { [ID]: { version: "0.9.0", releasedAt: BOTH("0.9.0").releasedAt, folder: "test-port", executables: ["port"], format: "archive" } });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
     const format = s.page.getByLabel("Download format");
     assert.equal(await format.inputValue(), "archive");
@@ -378,7 +382,7 @@ test("Releases tab folds unoffered files, lets you switch files on the installed
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.locator('[aria-label="App sections"] button', { hasText: "Releases" }).click();
     const card = s.page.locator("article.release").first();
     await card.waitFor();
@@ -473,7 +477,7 @@ test("Not available for OS offers Choose a file anyway… on the app page", asyn
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.getByText("Not available for macOS").waitFor();
     await s.page.getByRole("button", { name: "Choose a file anyway…" }).click();
     const dialog = s.page.locator(".choose");
@@ -589,7 +593,7 @@ test("Cancelling Which download? returns to the Versions popup, blocked releases
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.locator(".app-actions .get-more").click();
     const versionsWin = s.page.locator(".versions-window");
     const v57 = versionsWin.locator(".versions li", { hasText: "v0.5.7" });

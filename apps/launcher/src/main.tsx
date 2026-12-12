@@ -1,3 +1,5 @@
+import { startCardTouch } from "./card-touch";
+import { startSliderSounds } from "./ui-sound";
 import "./polyfills";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -35,6 +37,8 @@ showTheme(systemTheme());
 // Every dropdown opens Quiver's own list (select-picker.ts), its keys before spatial navigation's.
 startSelectLists();
 startSpatialNavigation();
+startCardTouch();
+startSliderSounds();
 // Options' longer descriptions, on hover or focus (data-tip).
 startTooltips();
 startSegmented();

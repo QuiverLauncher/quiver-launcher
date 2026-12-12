@@ -2,6 +2,11 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+
+/** The window's least size, as tauri.conf.json sets it. */
+const MIN_WINDOW = { width: 760, height: 500 };
+let appliedMinHeight = MIN_WINDOW.height;
 import type { GitlabLimit, ModSettings, ModSource, Os, Readme, SetupFile } from "@quiverlauncher/api";
 import { noteFailure } from "./command-failures";
 import type { GameFailure } from "./game-report";
@@ -588,6 +593,19 @@ export const native = {
   /** The window's own buttons, for the top bar when the system's title bar is off. */
   minimize: () => getCurrentWindow().minimize(),
   toggleMaximize: () => getCurrentWindow().toggleMaximize(),
+  /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). Never called while maximized/fullscreen so Windows doesn't un-maximize or shrink the window. */
+  setMinHeight: (height: number) => {
+    const least = Math.max(MIN_WINDOW.height, height);
+    if (least === appliedMinHeight) return;
+    const win = getCurrentWindow();
+    void Promise.all([win.isMaximized(), win.isFullscreen()])
+      .then(([maximized, fullscreen]) => {
+        if (maximized || fullscreen) return;
+        appliedMinHeight = least;
+        return win.setMinSize(new LogicalSize(MIN_WINDOW.width, least));
+      })
+      .catch(() => {});
+  },
   closeWindow: () => getCurrentWindow().close(),
   /** The screen the window is on, in its own pixels, and the system's scale for it; null when it can't say. WebView2's `window.screen` is the window's size instead. */
   screen: () =>

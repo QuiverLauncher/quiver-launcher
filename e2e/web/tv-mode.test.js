@@ -57,8 +57,8 @@ test("Game Mode has Close with TV mode off too, and a controller can reach it", 
     await s2.page.locator(".shell:not(.tv-mode) .topbar").waitFor();
     assert.equal(await s2.page.locator(".window-controls button").count(), 1);
     await reach.install(s2.app);
-    await reach.pressOn(s2.app, ".topbar button[aria-label='Settings']", "DPadRight");
-    await s2.until(() => s2.app.execute(() => document.activeElement?.matches(".close-window")));
+    // Up from the page, then along the top bar's buttons beside its pages (which the shoulder buttons go between).
+    assert.doesNotMatch(await reach.pressOn(s2.app, ".close-window", "DPadUp"), /^not reached/);
   } finally {
     await s2.close();
   }
@@ -88,8 +88,8 @@ test("a player who kept TV mode's old screen gets the one TV mode, and Settings 
     await tv.page.locator(".shell.tv-mode .topbar").waitFor();
     await tv.page.locator(".library-grid").waitFor();
     await tv.page.locator(".topbar button[aria-label='Settings']").click();
-    await tv.page.locator(".settings-nav button", { hasText: "General" }).first().click();
-    await tv.page.locator(".settings-pane label", { hasText: "TV mode" }).first().waitFor();
+    await tv.page.locator(".settings-nav button", { hasText: "UI" }).first().click();
+    await tv.page.locator(".settings-pane :is(label, .view-label)", { hasText: "TV mode" }).first().waitFor();
     assert.equal(await tv.page.getByText("TV mode's look").count(), 0);
   } finally {
     await tv.close();
@@ -107,14 +107,14 @@ test("TV mode's library has Group by and View options, for what TV mode leaves t
     const rows = await tools.evaluate((t) => new Set([...t.children].map((c) => Math.round(c.getBoundingClientRect().y))).size);
     assert.equal(rows, 1, "the tools on one row, at a Deck's size");
 
-    assert.doesNotMatch(await reach.pressOn(a, 'button[aria-label="View options"]', "South"), /^not reached/);
+    assert.doesNotMatch(await reach.pressOn(a, 'button[aria-label="Library look"]', "South"), /^not reached/);
     const panel = p.locator(".view-panel");
     await panel.waitFor();
     // Its sections open folded, and one at a time: opening one folds the one before.
     const section = (name) => panel.locator(".view-section-head", { hasText: name }).click();
-    for (const name of ["Banners", "Card names", "Card details", "Card options"]) await panel.locator(".view-section-head", { hasText: name }).waitFor();
+    for (const name of ["Banners", "Card names", "Card details", "Card shape"]) await panel.locator(".view-section-head", { hasText: name }).waitFor();
     for (const name of ["Layout", "Card image", "Card size"]) assert.equal(await panel.getByText(name, { exact: true }).count(), 0, `${name} is TV mode's`);
-    await section("Card options");
+    await section("Card shape");
     await panel.getByText("Combine same game").waitFor();
 
     // How a card looks: Card names and Card details, sections of the menu.
