@@ -1206,8 +1206,9 @@ function BrowsePage({
           <label className="search browse-search">
             <Search size={17} />
             <input
-              // Not on a phone, where the focus brings up the keyboard over the page each time Browse opens.
-              autoFocus={config.os !== "android" && config.os !== "ios"}
+              // Not on a phone, where the focus brings up the keyboard over the page each time Browse opens,
+              // nor behind the first-start Setup dialog, where focus belongs on Setup's Next button.
+              autoFocus={config.os !== "android" && config.os !== "ios" && !showsSetup(settings)}
               aria-label={t`Search the catalog`}
               placeholder={t`Search ports, games and tools`}
               value={search}

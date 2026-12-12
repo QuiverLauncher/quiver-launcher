@@ -260,7 +260,7 @@ test("the welcome's new features are slides: arrows and dots pick one, and they 
   try {
     const { page } = first;
     const tour = page.getByRole("region", { name: "New in Quiver Launcher 4" });
-    const shown = () => tour.locator(".tour-slide[data-shown] h3").innerText();
+    const shown = () => page.locator(".tour .tour-slide[data-shown] h3").innerText();
     await tour.waitFor();
     assert.equal(await shown(), "Cloud saves");
     assert.equal(await tour.locator(".tour-slide").count(), 8);
