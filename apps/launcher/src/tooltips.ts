@@ -120,18 +120,33 @@ export function startTooltips() {
     box.setAttribute("role", "tooltip");
     box.style.visibility = "hidden";
     const main = Object.assign(document.createElement("div"), { className: "tip-main" });
-    const icons = Object.fromEntries(Object.keys(ICONS).map((name) => [name, svg(icon(name))]));
+    const icons = Object.fromEntries(
+      Object.keys(ICONS).map((name) => {
+        const el = svg(icon(name));
+        el.style.display = "none";
+        return [name, el];
+      }),
+    );
     const text = markable();
-    const inline = Object.fromEntries(Object.keys(INLINE_ICONS).map((name) => [name, svg(icon(name))]));
+    const inline = Object.fromEntries(
+      Object.keys(INLINE_ICONS).map((name) => {
+        const el = svg(icon(name));
+        el.style.display = "none";
+        return [name, el];
+      }),
+    );
     const after = markable();
+    after.style.display = "none";
     main.append(...Object.values(icons), text, ...Object.values(inline), after);
     // A sentence under it, saying more (data-tip-desc).
     const desc = Object.assign(document.createElement("div"), { className: "tip-desc" });
+    desc.style.display = "none";
     desc.append("");
     box.append(main, desc);
     // The library layouts, a row each, with their icons (data-tip-layouts, data-tip-layouts-off): Global's, which it's for.
     const layouts = (["sidebar", "grid", "row"] as const).map((name) => {
       const el = Object.assign(document.createElement("div"), { className: "tip-layout" });
+      el.style.display = "none";
       const words = Object.assign(document.createElement("span"), { className: "tip-layout-name" });
       words.append("");
       el.append(svg(icon(`plain-${name}`)), words);
@@ -140,6 +155,7 @@ export function startTooltips() {
     });
     const lines = [0, 1].map(() => {
       const el = Object.assign(document.createElement("div"), { className: "tip-hint" });
+      el.style.display = "none";
       const mouse = svg(MOUSE);
       const left = svg(MOUSE_LEFT);
       const key = Object.assign(document.createElement("span"), { className: "tip-key" });

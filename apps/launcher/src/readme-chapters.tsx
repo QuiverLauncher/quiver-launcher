@@ -147,6 +147,7 @@ export function ReadmeChapters({
   numbered,
   marks,
   remember,
+  unfolded,
   ...rest
 }: Omit<ComponentProps<typeof Markdown>, "text"> & {
   /** A search: only the chapters that feature it (in their title, or more than once in them). */
@@ -157,6 +158,8 @@ export function ReadmeChapters({
   marks?: string;
   /** Where each long text's Show all is remembered: the app's id (each game its own). Unset: not remembered. */
   remember?: string;
+  /** Opened straight at the README ("Read the README"): show its intro whole, not folded. */
+  unfolded?: boolean;
   /** Inside a chapter: its own smaller headings are folded chapters too. */
   nested?: boolean;
   markdown: string;
@@ -234,7 +237,7 @@ export function ReadmeChapters({
         </>
       )}
       {intro && !searching && (
-        <LongText remember={numbered === "-" ? undefined : remember && `${remember}:${numbered ?? "intro"}`}>
+        <LongText remember={numbered === "-" ? undefined : remember && `${remember}:${numbered ?? "intro"}`} unfolded={unfolded}>
           <Markdown text={intro} listIcon={listIcon} {...rest} />
         </LongText>
       )}
@@ -370,11 +373,13 @@ const FOLD_PAST = 20;
  * A chapter's own text, at most ten lines till Show all is clicked (faded at the foot); Show less folds it again. Each
  * one's choice is remembered, for each game (`remember`).
  */
-function LongText({ remember, children }: { remember?: string; children: ReactNode }) {
+function LongText({ remember, unfolded, children }: { remember?: string; unfolded?: boolean; children: ReactNode }) {
   const key = remember && `readme-long:${remember}`;
-  const [all, setAll] = useState(() => Boolean(key && localStorage.getItem(key)));
+  const [all, setAll] = useState(() => Boolean(unfolded || (key && localStorage.getItem(key))));
   const [long, setLong] = useState(false);
+  const [foldTop, setFoldTop] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const fold = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -393,13 +398,32 @@ function LongText({ remember, children }: { remember?: string; children: ReactNo
     setAll(on);
     if (key) (on ? localStorage.setItem(key, "1") : localStorage.removeItem(key));
   };
+  const folded = long && !all && !unfolded;
   return (
-    <div className="readme-long" data-folded={long && !all ? "" : undefined} style={{ "--long-lines": LONG_LINES } as CSSProperties}>
-      <div ref={box} className="readme-long-text">
+    <div className="readme-long" data-folded={folded ? "" : undefined} style={{ "--long-lines": LONG_LINES } as CSSProperties}>
+      <div
+        ref={box}
+        className={folded ? "readme-long-text clipped" : "readme-long-text"}
+        onFocus={(e) => folded && e.target.getBoundingClientRect().bottom > e.currentTarget.getBoundingClientRect().bottom && choose(true)}
+      >
         {children}
+        {long && !folded && <span ref={fold} className="clip-fold" tabIndex={-1} style={{ top: foldTop }} />}
       </div>
-      {long && (
-        <button type="button" className="readme-long-toggle" onClick={() => choose(!all)}>
+      {long && !unfolded && (
+        <button
+          type="button"
+          className="readme-long-toggle"
+          aria-expanded={all}
+          onClick={(e) => {
+            const button = e.currentTarget;
+            const keyed = e.detail === 0;
+            if (!all && box.current) setFoldTop(box.current.clientHeight);
+            choose(!all);
+            requestAnimationFrame(() =>
+              all ? button.scrollIntoView({ block: "nearest" }) : keyed && fold.current?.focus({ preventScroll: true }),
+            );
+          }}
+        >
           <ChevronDown size={14} aria-hidden="true" style={all ? { transform: "rotate(180deg)" } : undefined} />
           {all ? <Trans>Show less</Trans> : <Trans>Show all</Trans>}
         </button>

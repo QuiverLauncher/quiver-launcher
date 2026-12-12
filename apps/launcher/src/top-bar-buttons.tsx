@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Gamepad, PanelLeft, Droplets, GalleryHorizontal, EyeOff, Square, RectangleHorizontal, SunMoon, Home, Expand, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, Check, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv, Volume2, Pipette } from "lucide-react";
+import { Gamepad, PanelLeft, Droplets, EyeOff, Square, RectangleHorizontal, SunMoon, Expand, ArrowLeftRight, Palette, SquareDashed, Blend, CaseSensitive, AppWindow, CircleUser, Download, LayoutGrid, Megaphone, MessagesSquare, PanelTop, Plus, Settings as SettingsIcon, Trash2, Tv, Volume2 } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { zoom } from "./zoom";
 import { t } from "@lingui/core/macro";

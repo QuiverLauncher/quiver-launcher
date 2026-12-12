@@ -4054,6 +4054,7 @@ body:has(.topbar .account.icon-only) .account-menu-name { display: flex; align-i
 }
 /* Compacted furthest (a narrow window, a long language): the player's dividers go, and every button is its tightest. */
 .topbar[data-compact="3"] .topbar-divider { display: none; }
+.topbar[data-compact="3"]:not([data-pad-look]) { gap: 6px; }
 .topbar[data-compact="3"] button.icon.named { padding: 6px; }
 .topbar[data-compact="3"] button.icon.page-button { min-width: 32px; padding: 0 6px; }
 
@@ -5980,7 +5981,7 @@ body { user-select: none; -webkit-user-select: none; }
    transparent; the pointer over their area, 40%; clicked (open, or in use), whole. */
 .library-tools > :is(.view-options-button, .add-app), .search-row > .search-sort > .library-sort { opacity: 0; }
 .library-tools:hover > :is(.view-options-button, .add-app), .search-row > .search-sort:hover > .library-sort { opacity: 0.4; transition-delay: 0s; }
-.library-tools:has(> [aria-expanded="true"]) > :is(.view-options-button, .add-app), .library-tools:has(:focus-visible) > :is(.view-options-button, .add-app), .search-row > .search-sort:focus-within > .library-sort { opacity: 1; transition-delay: 0s; }
+.library-tools:has(> [aria-expanded="true"]) > :is(.view-options-button, .add-app), .library-tools:focus-within > :is(.view-options-button, .add-app), .search-row > .search-sort:focus-within > .library-sort { opacity: 1; transition-delay: 0s; }
 /* App details over the README: its facts side by side in one row (each name with its content right below), wrapping only where there's no room. */
 .app-split-main .project-details dl, .app-content .project-details dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; gap: 24px 40px; margin-top: 16px; }
 /* In the grid, each name sits at its cell's top: the space between rows is the grid's. */
@@ -6635,7 +6636,7 @@ body { user-select: none; -webkit-user-select: none; }
 /* The at-a-glance title's topic as the same pill. */
 .readme-summary-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, #fcd34d 22%, transparent); color: #fde68a; font-weight: 700; line-height: 1; }
 /* A README chapter's long text: ten lines, faded at the foot, till Show all. */
-.readme-long-text { line-height: 1.7; }
+.readme-long-text { position: relative; line-height: 1.7; }
 .readme-long[data-folded] > .readme-long-text { max-height: calc(var(--long-lines) * 1.7em); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.4em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 3.4em), transparent); }
 .readme-long-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .readme-long-toggle:hover { background: color-mix(in srgb, var(--strong) 12%, transparent); color: var(--strong); }
@@ -6989,6 +6990,13 @@ body { user-select: none; -webkit-user-select: none; }
 .version-install-split > .version-primary:only-child { border-radius: 8px; }
 .version-install-split > .version-primary { max-width: none; }
 .version-install-file { max-width: none; overflow: visible; text-overflow: clip; }
+.versions-window .panel-form-head { margin-right: 0; }
+@container versions (max-width: 440px) {
+  .versions li > .version-actions { max-width: 100%; min-width: 0; flex-wrap: nowrap; }
+  .version-install-split { min-width: 0; max-width: 100%; flex: 0 1 auto; }
+  .version-install-split > .version-primary { min-width: 0; overflow: hidden; }
+  .version-install-file { overflow: hidden; text-overflow: ellipsis; }
+}
 /* After sharing, the Your experience box stays as it was: its place, size and blue in the first row; only what's in it
    changes (the tick and what you shared over the buttons, centred). */
 .feedback-first-row > .share-prompt.compact { order: 0; flex: 1 1 240px; flex-basis: 240px; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 12px; min-height: 190px; margin: 0; padding: 18px 24px; text-align: center; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--strong) 7%, var(--panel))); }
@@ -7286,7 +7294,7 @@ body { user-select: none; -webkit-user-select: none; }
 .setup .setup-timeline > li > button { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; min-width: 0; height: auto; padding: 8px 4px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .setup .setup-timeline > li > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setup .setup-timeline > li:not([data-at]) > button:hover { background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--strong); }
-.setup .setup-timeline > li:not([data-at]):has(> button:hover) { opacity: 1; }
+.setup .setup-timeline > li:not([data-at]):hover { opacity: 1; }
 .setup .setup-timeline > li > button:disabled { cursor: default; opacity: 1; }
 /* The setup in a modern font; each page's title big and bold with its step's icon before it, room under it; its scrolling
    parts with the library's scrollbar. */
@@ -7886,3 +7894,32 @@ body { user-select: none; -webkit-user-select: none; }
 .feedback .feedback-first-row > form.review-editor.panel > :is(.review-specs-choice, .review-editor-actions) { grid-row: 4; }
 .feedback-first-row > .review.own-review-card > .review-body { margin-top: auto; margin-bottom: auto; }
 .feedback-first-row > .review.own-review-card > .review-specs { margin-top: 0; }
+/* On narrow screens / phones, stack App details into one column, stack My installation's folder box and setting rows, and wrap the README header so nothing overflows or overlaps. */
+@media (max-width: 720px) {
+  .project-details.project-details.content-panel dl { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 18px; }
+  .project-details.project-details dl > [data-cell="made"],
+  .project-details.project-details dl > [data-cell="links"],
+  .project-details.project-details dl > [data-cell="platforms"],
+  .project-details.project-details dl > [data-cell="release"],
+  .project-details.project-details dl > [data-cell="ai"],
+  .project-details.project-details dl > .features-detail,
+  .project-details.project-details dl > [data-cell="evidence"] { grid-area: auto; }
+  .project-details.project-details dl > :is([data-cell="ai"], .features-detail) { padding-left: 0; }
+  .project-details.project-details.content-panel dl > div[data-cell="platforms"] .platform-list.platform-icons { flex-wrap: wrap; }
+  .project-details.project-details.content-panel .features-detail .feature-list { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); min-width: 0; max-width: 100%; }
+  .readme-head { flex-wrap: wrap; gap: 10px; }
+  .readme-head > .project-details-toggle { flex: 1 1 auto; }
+  .readme-head > .readme-search-row { order: 3; flex: 1 0 100%; justify-content: stretch; }
+  .readme-search-row > .readme-search { flex: 1 1 auto; width: 100%; }
+  .manage-split.folder-look,
+  .manage-split:has(> .manage-options > .settings-group-title) { grid-template-columns: minmax(0, 1fr); }
+  .manage-options > .settings-group-title ~ * { margin-left: 0; }
+  .manage-options > .settings-group-title ~ .setting-row[data-sub],
+  .manage-options > .settings-group-title ~ * .setting-row[data-sub] { margin-left: 16px; }
+  .setting-row { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .setting-row-control { grid-column: 1 / -1; justify-content: flex-start; }
+  .setting-row-control .segmented { flex-wrap: wrap; max-width: 100%; }
+  .info-box > h2 > .project-details-toggle { flex-wrap: wrap; gap: 6px 10px; }
+  .info-box-end { flex-wrap: wrap; gap: 4px 8px; margin-right: 0; max-width: 100%; }
+  .info-box-end .installed-version-said { flex-wrap: wrap; gap: 4px 8px; }
+}

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, LayoutGrid, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X, HardDriveDownload, Palette } from "lucide-react";
+import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { SCROLL_SETTINGS } from "./card-menu";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -151,7 +151,10 @@ export function LibraryPage({
   // that show later included. Grouped another way, the library starts with every section folded, so the player opens
   // the one they want rather than scrolling past the rest.
   const [folds, setFolds] = useState({ by: groupBy, all: false, names: new Set<string>() });
-  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy), names: new Set() });
+  const setupDone = useRef(Boolean(settings.setupDone));
+  const fromSetup = !setupDone.current && Boolean(settings.setupDone);
+  if (fromSetup) setupDone.current = true;
+  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy) && !fromSetup, names: new Set() });
   // Not the list without a heading, which would have no way to open again.
   const folded = { has: (name: string) => name !== "" && folds.all !== folds.names.has(name) };
   const fold = (name: string) => setFolds((f) => ({ ...f, names: new Set(f.names.has(name) ? [...f.names].filter((n) => n !== name) : [...f.names, name]) }));
@@ -449,12 +452,14 @@ export function LibraryPage({
     // The tabs have their row to themselves (the tools are on the search's, app.css), less Add a playlist after them.
     // On the search's row (app.css): in the middle, the room at the search's left; at the left, between the search
     // (and Sort) and the tools. Less Add a playlist after them.
-    const add = big ? 58 : 40;
+    const addEl = row?.querySelector<HTMLElement>(".playlist-add");
+    const add = (addEl?.offsetWidth ?? (big ? 58 : 40)) + gap;
     const searchLeft = bar.current.classList.contains("search-left");
     const simpleBar = bar.current.classList.contains("simple-bar");
     const searchWidth = Math.min(720, Math.max(210, room * 0.5 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const middleWidth = searchWidth + (sortWidth ? sortWidth + 10 : 0);
+    const rowWidth = !bar.current.classList.contains("stacked") && !bar.current.classList.contains("with-panel") ? (bar.current.querySelector<HTMLElement>(".search-row")?.offsetWidth ?? 0) : 0;
+    const middleWidth = Math.max(searchWidth + (sortWidth ? sortWidth + 10 : 0), rowWidth);
     const left = big || simpleBar
       ? room - add
       : searchLeft
@@ -2550,12 +2555,13 @@ export function Dialog({ label, className, onClose, over, children }: { label: s
       if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
     };
   }, [over]);
-  return (
+  return createPortal(
     <div className={over ? "overlay over-menu" : "overlay"} data-over-menu={over ? "" : undefined} {...closesOutside(onClose)}>
       <section className={className ? `detail choose ${className}` : "detail choose"} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

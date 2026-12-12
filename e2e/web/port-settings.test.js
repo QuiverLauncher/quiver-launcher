@@ -76,7 +76,7 @@ test("a port's settings show in groups, greyed out where they don't apply, with 
   await page.getByRole("tab", { name: "Settings" }).click();
   const panel = page.locator(".port-settings");
   await panel.waitFor();
-  assert.deepEqual(await panel.locator(".port-settings-group").allInnerTexts(), ["Video", "Controls"]);
+  assert.deepEqual(await panel.locator(".section-title").allInnerTexts(), ["VIDEO", "CONTROLS"]);
   assert.equal(await panel.getByLabel("Fullscreen").inputValue(), "1");
   await panel.getByText("Fill the screen.").waitFor();
   const size = panel.getByLabel("Window size");
@@ -88,7 +88,7 @@ test("a port's settings show in groups, greyed out where they don't apply, with 
   await panel.getByRole("button", { name: "Show advanced options" }).click();
   await panel.getByLabel("Logging").waitFor();
   await panel.getByText("Used when you press Play.").waitFor();
-  assert.deepEqual(await panel.locator(".port-settings-group").allInnerTexts(), ["Video", "Controls", "Debug"]);
+  assert.deepEqual(await panel.locator(".section-title").allInnerTexts(), ["VIDEO", "CONTROLS", "DEBUG"]);
   const asked = await calls("port_settings");
   assert.deepEqual({ folder: asked[0].folder, wine: asked[0].wine }, { folder: "test-port", wine: false });
   assert.deepEqual(s.errors, []);

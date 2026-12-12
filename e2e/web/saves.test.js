@@ -42,7 +42,7 @@ const calls = (cmd) => page.evaluate((cmd) => window.__calls.filter((c) => c.cmd
 async function openSaves() {
   await page.locator("article[data-slug]").first().hover();
   await page.locator("article[data-slug] .card-open").first().click();
-  await page.getByRole("tab", { name: "Saves" }).click();
+  await page.getByRole("tab", { name: "Manage" }).click();
   const panel = page.locator(".saves-panel");
   await panel.waitFor();
   return panel;

@@ -14,7 +14,7 @@ import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
 import { SettingRow, SettingsGroup } from "./settings-heading";
 import { RefreshCw as RowUpdatesIcon, Bell as RowOfferIcon, Download as RowAutoIcon, Anchor as RowStayIcon, Settings2 as RowDefaultIcon, Tag as RowReleasesIcon, Package as RowMainIcon, FlaskConical as RowPreIcon, Moon as RowNightlyIcon, Check as RowInstalledIcon, HardDrive as RowDriveIcon, Folder as FolderIcon, FolderCheck, FilePlus } from "lucide-react";
-import { Volume2, VolumeX, Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
+import { Volume2, VolumeX, Gamepad, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
 import { Package as SectionReleases, History as SectionVersions, Link2 as SectionLink2, Wrench as SectionWrench, Library as SectionLibrary } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -411,8 +411,10 @@ export function App() {
   // How long other apps must be quiet before Quiver's sounds come back (Settings → Sounds).
   const resumeAfter = (settings.quietOthersResume ?? 2) * 1000;
   useEffect(() => {
+    let live = true;
     let lastHeard = 0;
     const set = (heard: boolean) => {
+      if (!live) return;
       // Still muted till they've been quiet long enough.
       if (heard) lastHeard = Date.now();
       const on = heard || (lastHeard > 0 && Date.now() - lastHeard < resumeAfter);
@@ -429,9 +431,11 @@ export function App() {
     ask();
     const timer = setInterval(ask, 1000);
     return () => {
+      live = false;
       clearInterval(timer);
       lastHeard = 0;
-      set(false);
+      setOthersPlaying(soundMuted);
+      musicForOthers(soundMuted);
     };
   }, [quietForOthers, soundMuted, othersMusic, othersSounds, resumeAfter]);
   // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
@@ -2694,7 +2698,7 @@ function UpdatesChoice({ id }: { id: string }) {
       : t({ message: "Use my default (offer them)", comment: "How an app updates: whatever Settings, Updates says, which is to offer new releases to install" });
   const value = install.updates === "auto" && !auto ? "ask" : (install.updates ?? "default");
   // Every choice at once, each its icon and a short name, the longer one on hover.
-  const choices: ["default" | "ask" | "auto" | "pinned", ReactNode, string, string][] = [
+  const choices: (readonly ["default" | "ask" | "auto" | "pinned", ReactNode, string, string])[] = [
     ["default", <RowDefaultIcon size={14} aria-hidden="true" />, t({ message: "Default", comment: "My installation, Updates: whatever Settings says" }), byDefault],
     ...(auto ? [["auto", <RowAutoIcon size={14} aria-hidden="true" />, t({ message: "Automatic", comment: "My installation, Updates: install new releases by itself" }), t`Install automatically`] as const] : []),
     ["ask", <RowOfferIcon size={14} aria-hidden="true" />, t({ message: "Offer", comment: "My installation, Updates: offer new releases to install" }), t({ message: "Offer them on the updates banner: you accept each one yourself", comment: "Tooltip on My installation, Updates, Offer: new releases are offered on the banner over the library and installed only when the player accepts" })],

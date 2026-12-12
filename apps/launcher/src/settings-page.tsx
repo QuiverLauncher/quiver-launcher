@@ -6,7 +6,7 @@
  */
 import { CustomDot } from "./look-dot";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
-import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, Wrench, X, Rows3, PanelTop, Image as ImageIcon, AlertTriangle, ChevronDown } from "lucide-react";
+import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, X, Rows3, AlertTriangle, ChevronDown } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
@@ -20,10 +20,8 @@ import { appsFolderRows, appsFolders as listAppsFolders, consoleHome, folderClas
 import { WHEEL_SPEEDS, pageArea } from "./spatial";
 import { native, type AppsMoving, type MovingApp, type WebviewCacheStatus } from "./native";
 import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicProblem, watchMusicProblem } from "./music";
-import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions, customTip, layoutTip, useBannerScroll, useBannerScrollCustom } from "./library-view";
 import { sizeLabel } from "./downloads";
-import { DEFAULT_BACKGROUND_OPACITY, useBackgroundImage } from "./library-background";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
 import { FindOldLibrary } from "./old-library";
@@ -468,6 +466,8 @@ function partSettings(part: OwnPart): [string, (s: Settings) => unknown][] {
     rowSlide: t({ message: "Row slides", comment: "Settings → Sounds, Advanced: the sound as a row of cards slides along" }),
     pageChange: t({ message: "Page changes", comment: "Settings → Sounds, Advanced: the sound as the launcher changes page" }),
     tabSlider: t({ message: "Tab slider changes", comment: "Settings → Sounds, Advanced: the sound as a tab slider (a choice of buttons side by side) changes" }),
+    toggleOn: t({ message: "Switch turned on", comment: "Settings → Sounds, Advanced: the sound as a switch is turned on" }),
+    toggleOff: t({ message: "Switch turned off", comment: "Settings → Sounds, Advanced: the sound as a switch is turned off" }),
     focusMove: t({ message: "Controller or keys move", comment: "Settings → Sounds, Advanced: the sound as a controller or the keys move the selection" }),
     settingsNav: t({ message: "Settings pages and parts", comment: "Settings → Sounds, Advanced: the sound as a Settings page is picked or a part opens or folds" }),
     globalCustom: t({ message: "Global or custom settings", comment: "Settings → Sounds, Advanced: the sound as a layout's settings are switched between Global and Custom (Library look, Settings' layout picker)" }),

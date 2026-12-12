@@ -374,8 +374,6 @@ function sayFrom(reviews: Feedback[]): string {
   return plural(count, { one: `From the latest review, over ${span}`, other: `From the latest # reviews, over ${span}` });
 }
 
-const testedOn = (version: string) => t({ message: `tested on ${version}`, comment: "Under a player's name on their feedback, after the date and platform" });
-
 /**
  * The computer a piece of feedback was tried on, in one line: system, processor, graphics card, memory. Specs its
  * author kept from other players (only they, the developer and Quiver staff get them) say so.

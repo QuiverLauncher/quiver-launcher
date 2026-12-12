@@ -95,11 +95,11 @@ export const everything = async (name, ignore) => {
   assert.deepEqual(missed, [], `${name}: the d-pad doesn't get to these (of ${reached + missed.length})`);
   assert.deepEqual(cut, [], `${name}: these focus rings are cut off`);
 };
-/** An installed app's page: Y on its library card, then App page, its menu's second item. */
+/** An installed app's page: X on its library card, then App page, its menu's second item. */
 export const appPage = async () => {
   await home();
   await open(".topbar nav button", { text: "Library" });
-  assert.equal(await open(".library-tile .card-open", { key: "North" }), "main");
+  assert.equal(await open(".library-tile .card-open", { key: "West" }), "main");
   // Down from the first item (its Play): App page, next under it.
   await reach.press(app, "DPadDown");
   assert.match(await reach.focused(app), /App page/);
@@ -108,9 +108,9 @@ export const appPage = async () => {
 };
 export const section = (name) => open('[aria-label="App sections"] button', { text: name });
 
-/** From the card, Y and the d-pad: the menu's item named `text`; `manage` and `steam` step into those submenus. */
+/** From the card, X and the d-pad: the menu's item named `text`; `manage` and `steam` step into those submenus. */
 export const toMenuItem = async (a, text, { manage = false, steam = false } = {}) => {
-  await reach.pressOn(a, ".library-tile .card-open", "North");
+  await reach.pressOn(a, ".library-tile .card-open", "West");
   const move = (name) => a.execute((name) => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.innerText.trim() === name)?.focus(), name);
   // Not among its first items: under More (card-menu.tsx).
   await a.execute((name) => {

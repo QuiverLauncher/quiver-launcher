@@ -121,7 +121,7 @@ test("Per-layout settings in Settings → Navigation let Simple override Mouse h
     await picker.waitFor();
 
     // Pick Simple in the per-layout picker and set Card by card.
-    const simpleBtn = picker.locator('button[aria-label*="Simple"]');
+    const simpleBtn = picker.locator('button[data-tip-inline$="row"]');
     await simpleBtn.click();
     assert.equal(await simpleBtn.getAttribute("aria-pressed"), "true");
 
@@ -132,7 +132,7 @@ test("Per-layout settings in Settings → Navigation let Simple override Mouse h
     await page.locator(".settings-pane .custom-dot").first().waitFor();
 
     // Switching back to Global leaves Global on Entire row.
-    const globalBtn = picker.locator('button[aria-label*="Global"]');
+    const globalBtn = picker.locator('button[aria-label^="Global"]');
     await globalBtn.click();
     assert.equal(await entireRow.getAttribute("aria-pressed"), "true");
     assert.equal(await cardByCard.getAttribute("aria-pressed"), "false");

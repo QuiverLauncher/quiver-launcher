@@ -9,14 +9,14 @@ import { GameTile, LibraryTile } from "./library-tile";
 import { Popover } from "./library";
 import { OptionText, SettingsGroup } from "./settings-heading";
 import { BackgroundOptions } from "./library-background-setting";
-import { Library as LibraryIcon, ArrowUpRight, Eye, Filter, Gamepad, WrapText, Heading, AlignLeft, Tag, ThumbsUp, CalendarClock, RefreshCw, Monitor, Bot, CircleCheck, CircleArrowUp, Globe, SlidersHorizontal, Image as ImageIcon, Blend, AppWindow, Play, CircleOff, Sparkles, Circle, Waves, Palette, MousePointer2, Droplets, SunDim, Hash, Search, Pin, ListChecks, Type, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, ListVideo, ArrowDownToLine, PanelBottom, SquareDashed, Folder, CaseSensitive, Check, Group, ChevronDown, EyeOff, Gamepad2, Ghost, Layers, Grid2x2, Grid3x3, LayoutGrid, List, PanelLeft, PanelTop, RectangleHorizontal, RectangleVertical, Square, MousePointerClick, PaintBucket, Layers2, Gauge, Repeat, MoveHorizontal, ArrowLeftRight, StepForward, Maximize2, ArrowUpFromLine, AlignCenter, AlignJustify, AlignVerticalSpaceAround, ArrowUpToLine, ChevronRight, ChevronsRight, Contrast, Disc3, Droplet, Equal, Expand, FastForward, Minus, Package, PanelLeftClose, PanelLeftOpen, Shrink } from "lucide-react";
+import { Library as LibraryIcon, ArrowUpRight, Eye, Filter, Gamepad, WrapText, Heading, AlignLeft, Tag, ThumbsUp, CalendarClock, RefreshCw, Monitor, Bot, CircleCheck, CircleArrowUp, Globe, SlidersHorizontal, Image as ImageIcon, Blend, AppWindow, Play, CircleOff, Sparkles, Circle, Waves, Palette, MousePointer2, Droplets, SunDim, Hash, Search, Pin, ListChecks, Type, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, ListVideo, ArrowDownToLine, PanelBottom, SquareDashed, Folder, CaseSensitive, Check, Group, ChevronDown, EyeOff, Gamepad2, Ghost, Layers, Grid2x2, Grid3x3, LayoutGrid, List, PanelLeft, PanelTop, RectangleHorizontal, RectangleVertical, Square, MousePointerClick, PaintBucket, Layers2, Gauge, Repeat, MoveHorizontal, ArrowLeftRight, Maximize2, ArrowUpFromLine, AlignCenter, AlignJustify, AlignVerticalSpaceAround, ArrowUpToLine, ChevronRight, ChevronsRight, Contrast, Disc3, Droplet, Equal, Expand, FastForward, Minus, Package, PanelLeftClose, PanelLeftOpen, Shrink } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { CARD_DETAILS, EntryCardContent, OS_ICONS, OS_NAMES, blurSource, boxOf, cardSources, coverOf, imageLoading, type CardDetail, type CardLook } from "@quiverlauncher/ui";
-import { forLayout, hasOwn, readsChanged, savePart } from "./layout-settings";
+import { forLayout, readsChanged, savePart } from "./layout-settings";
 import { sound } from "./ui-sound";
 import { LauncherOverride, catalogOs, tvModeOn, useLauncher, type CatalogEntry, type Settings, type Install } from "./store";
 import { PICTURE_OPACITY, backgroundFollows, backgroundLevel, backgroundMode, backgroundSpeed, backgroundTint, useBackgroundImage } from "./library-background";
@@ -27,7 +27,7 @@ import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type G
 import { LookDiffers, LookDot, CustomDot, LookPromote, LookScope, LookSingle } from "./look-dot";
 import { easeWheel } from "./spatial";
 import { LOOK_SECTIONS, SECTION_KEYS, dropLookKey, dropLookOwn, hasLookOwn, keepsLookOwn, lookChangedAll, lookChangedIn, lookSettingsFor, lookViewFor, saveLook, toggleLookOwn, type LookSection } from "./look-own";
-import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, TV_VIEW, artFor, savedView, viewOf, DEFAULT_VIEW, type BannerScroll, type Layout, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
+import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, TV_VIEW, artFor, savedView, viewOf, type BannerScroll, type Layout, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
 import { padUsed, setPadUsed, watchPadUsed } from "./pad-used";
 import { enterLibrary } from "./library-entrance";
@@ -110,7 +110,8 @@ export function useLibraryView() {
   // The layout showing's own sections (New library look, look-own.ts) over the global ones.
   const shown = lookViewFor(settings, layoutNow, layoutNow === saved.layout ? saved : { ...saved, layout: layoutNow });
   // TV mode keeps the player's None for the playlists: it shows none there either.
-  const view = tv ? { ...saved, ...TV_VIEW, ...(saved.playlists === "none" ? { playlists: "none" as const } : {}) } : shown;
+  // Use `shown` (which includes the Grid layout's per-layout overrides) so TV mode's Library look menu changes take effect.
+  const view = tv ? { ...shown, ...TV_VIEW, ...(shown.playlists === "none" ? { playlists: "none" as const } : {}) } : shown;
   return {
     view,
     /** The layout picked, at once: `view`'s follows it after the page's fade. */
