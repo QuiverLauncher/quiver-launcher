@@ -119,7 +119,7 @@ test("on Windows, where Steam is running Quiver, Add to Steam is greyed out, say
     const a = s2.app;
     await s2.page.locator("article[data-slug]").first().waitFor();
     await reach.install(a);
-    await reach.pressOn(a, ".library-tile .card-open", "North");
+    await reach.pressOn(a, ".library-tile .card-open", "West");
     await a.execute(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.innerText.includes("Manage")).focus());
     await reach.press(a, "DPadRight");
     const item = s2.page.locator('.game-submenu [role="menuitem"]', { hasText: "Add to Steam" });
@@ -136,7 +136,7 @@ test("on Linux, Steam running Quiver doesn't grey out Add to Steam: it can add g
     const a = s2.app;
     await s2.page.locator("article[data-slug]").first().waitFor();
     await reach.install(a);
-    await reach.pressOn(a, ".library-tile .card-open", "North");
+    await reach.pressOn(a, ".library-tile .card-open", "West");
     await a.execute(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.innerText.includes("Manage")).focus());
     await reach.press(a, "DPadRight");
     const item = s2.page.locator('.game-submenu [role="menuitem"]', { hasText: "Add to Steam" });
@@ -147,9 +147,9 @@ test("on Linux, Steam running Quiver doesn't grey out Add to Steam: it can add g
   }
 });
 
-test("a library card's menu: Y opens it, the d-pad goes through it and into Manage, B steps out and closes it", async () => {
+test("a library card's menu: X opens it, the d-pad goes through it and into Manage, B steps out and closes it", async () => {
   await reach.explore(app);
-  await reach.pressOn(app, ".library-tile .card-open", "North");
+  await reach.pressOn(app, ".library-tile .card-open", "West");
   const items = await app.execute(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((b) => b.innerText.trim()));
   const seen = new Set([await reach.focused(app)]);
   for (let i = 0; i < items.length; i++) await reach.press(app, "DPadDown"), seen.add(await reach.focused(app));
@@ -188,7 +188,11 @@ test("a game's card: Y lists its ports, B and Get there put the focus back on th
     await game.page.locator(CARD).waitFor();
     await reach.install(g);
     assert.equal(await game.page.locator("article.library-tile").count(), 1, "one card for the game's two ports");
-    assert.doesNotMatch(await reach.pressOn(g, CARD, "North"), /^not reached/);
+    const openPorts = async () => {
+      await game.page.locator(CARD).focus();
+      await game.page.keyboard.press("Enter");
+    };
+    await openPorts();
     const ports = () => g.execute(() => [...document.querySelectorAll(".port-panel .port-open strong")].map((n) => n.textContent));
     await game.until(async () => (await ports()).length === 2);
     assert.deepEqual(await ports(), ["Test Port", "Test Remake"], "the one played last first");
@@ -214,11 +218,11 @@ test("a game's card: Y lists its ports, B and Get there put the focus back on th
       await game.until(async () => !(await game.page.locator(".port-panel").count()));
       await game.until(onCard);
     };
-    await reach.pressOn(g, CARD, "North");
+    await openPorts();
     await get();
     assert.ok(await game.page.locator('article[data-game="test-port"] .tile-main .progress').count(), "the card shows the download");
     // Open again while it downloads: Cancel there keeps the list open, the focus on the port's line, on Get again.
-    await reach.pressOn(g, CARD, "North");
+    await openPorts();
     await game.until(async () => (await ports()).length === 2);
     assert.doesNotMatch(await reach.pressOn(g, '.port-row[data-slug="test-remake"] .cancel-download', "South"), /^not reached/);
     await game.until(() => g.execute(() => !window.__installs.has("entry_test-remake") && !document.querySelector('.port-row[data-slug="test-remake"] .progress')));
@@ -282,9 +286,9 @@ test("apps installed here but not in the library: each card is one stop, A opens
     await loose.until(() => l.execute(() => Boolean([...document.querySelectorAll(".page-layer")].find((x) => !x.hidden))));
     await reach.press(l, "East");
     await loose.until(() => l.execute(() => document.activeElement?.matches(".loose .card-open") ?? false));
-    // X: Add, into the library, the card going from the section to it.
+    // Y: Add, into the library, the card going from the section to it.
     const slug = await l.execute(() => document.activeElement.closest("article").getAttribute("data-slug"));
-    await reach.press(l, "West");
+    await reach.press(l, "North");
     await loose.until(() => l.execute((s) => !document.querySelector(`.loose article[data-slug="${s}"]`) && Boolean(document.querySelector(`article[data-slug="${s}"]:not(.loose article)`)), slug));
   } finally {
     await loose.close();

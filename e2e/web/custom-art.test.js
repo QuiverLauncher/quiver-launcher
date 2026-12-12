@@ -58,7 +58,7 @@ const toPanel = async () => {
   const tab = page.getByRole("tab", { name: /Manage/ });
   await page.locator(".app-page h1").waitFor();
   if (await tab.count()) await tab.click();
-  await page.locator(".app-panel").waitFor();
+  await page.locator('.app-panel[aria-label="Manage"]').waitFor();
 };
 const openPage = async (name) => {
   await card(name).hover();
@@ -124,11 +124,11 @@ test("an app the player added keeps its README and Manage as tabs of their own",
   await tabs.first().waitFor();
   assert.deepEqual(await tabs.allInnerTexts(), ["Overview", "Manage"]);
   // Opened at its README; its setup waits on the other tab.
-  await page.locator(".readme").waitFor();
-  assert.equal(await page.locator(".computer-panel").count(), 0);
+  await page.locator(".readme:not(.info-box)").waitFor();
+  assert.equal(await page.locator('.computer-panel[aria-label="Manage"]').count(), 0);
   await page.getByRole("tab", { name: "Manage" }).click();
-  await page.locator(".computer-panel").waitFor();
-  assert.equal(await page.locator(".readme").count(), 0);
+  await page.locator('.computer-panel[aria-label="Manage"]').waitFor();
+  assert.equal(await page.locator(".readme:not(.info-box)").count(), 0);
 });
 
 test("a repository with several catalog apps asks which, rather than offering the last", async () => {

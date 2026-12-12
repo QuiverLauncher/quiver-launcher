@@ -212,7 +212,7 @@ const FOCUSABLE = ":is(button, input, select, textarea):not(:disabled), a[href],
  * (details) but its summary: WebView2 still gives what's folded away a box, and the d-pad stopped at it, its focus refused.
  */
 const shown = (el: Element) =>
-  el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("details:not([open]) > :not(summary)");
+  el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("details:not([open]) > :not(summary)") && !el.closest("[inert]");
 
 /**
  * What Confirm presses on a library card (TV mode's library's too), in place of
@@ -886,7 +886,7 @@ export function buttonsNow(): [Action, string][] {
     else if (focused.closest("article")?.querySelector(".card-open")) now.push(["options", t({ message: "Details", comment: "Controller hint: what Options does on an app card, opening its page" })]);
     // On a library card, whose Play Confirm presses: its page.
     const get = quickButton(focused);
-    if (play || focused.matches(".library-tile .card-open")) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
+    if (play || (focused.matches(".library-tile .card-open") && !focused.closest(".loose"))) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
     else if (get) now.push(["quick", get.innerText.trim() || t({ message: "Install", comment: "Controller hint: what Quick action does on a catalog card or an app's page, installing the app" })]);
   }
   if (backGoes()) now.push(["back",t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" })]);
@@ -1451,7 +1451,7 @@ function act(action: Action) {
   // A card's or an app page's Get (or Play).
   // On a library card, whose Play Confirm presses: its page.
   // On a library card: its app's page, or the chosen way to play's, on a game's card of several (its App page button).
-  else if (action === "quick") (focused?.matches(".library-tile .card-open") ? (focused.closest("article")?.querySelector<HTMLElement>(".tile-info") ?? (playOf(focused) ? focused : null)) : quickButton(focused))?.click();
+  else if (action === "quick") (focused?.matches(".library-tile .card-open") && !focused.closest(".loose") ? (focused.closest("article")?.querySelector<HTMLElement>(".tile-info") ?? (playOf(focused) ? focused : null)) : quickButton(focused))?.click();
   else if (action === "top") toTop(focused);
   else if (action === "prevTab" || action === "nextTab") nextTab(action === "prevTab" ? -1 : 1);
   else if (action === "prevLetter" || action === "nextLetter") jump(action === "prevLetter" ? -1 : 1);

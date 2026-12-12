@@ -27,11 +27,11 @@ test("resting on a card asks for its details and README, and the page opens with
   const s = await openApp({ state: library, prepare: (api) => api.setDetail("test-port", { developerBadges: { trusted: true, verified: false }, discussionCount: 3 }) });
   try {
     await openPage(s);
-    // Who made it, linked to their profile, with the badge the details gave: no profile asked for.
-    await s.page.locator(".developer-link").first().waitFor();
-    assert.equal(await s.page.locator(".trusted-badge").first().innerText().then((text) => text.trim()), "Trusted creator");
-    assert.equal(await s.page.locator(".verified-developer-badge").count(), 0);
-    // The Discussions tab's count, with no live site to ask.
+    // Who made it, with the badge the details gave: no profile asked for.
+    await s.page.locator(".made-by .repo-link").first().waitFor();
+    assert.equal(await s.page.locator(".made-by .trusted-badge-icon").count(), 1);
+    assert.equal(await s.page.locator(".made-by .verified-badge-icon").count(), 0);
+    // The Player feedback & Discussions tab's count, with no live site to ask.
     assert.match(await s.page.getByRole("tab", { name: /Discussions/ }).innerText(), /3/);
     assert.ok(asked(s).includes("/api/v1/apps/test-port"), "its details were asked for");
     assert.ok(!asked(s).includes("/api/v1/apps/test-port/release-history?limit=100"), "release history waits for the Releases tab");

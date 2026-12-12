@@ -8,7 +8,7 @@ import { Anchor as AnchorIcon } from "lucide-react";
 import { SettingRow } from "./settings-heading";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type SVGProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Download, ExternalLink, GitBranch, Github, Gitlab, History, Monitor, Package, Pin, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X, BadgeHelp as UnverifiedBadge, ShieldQuestion as LatestUnverified } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, Download, ExternalLink, GitBranch, Github, Gitlab, History, Package, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X, BadgeHelp as UnverifiedBadge, ShieldQuestion as LatestUnverified } from "lucide-react";
 import { Info as SectionInfo, BookOpen as SectionBookOpen } from "lucide-react";
 import { Annoyed as FaceMixed, Frown as FaceSad, Meh as FaceMeh, Smile as FaceHappy } from "lucide-react";
 import { Monitor as FeatureMonitor, RectangleHorizontal as FeatureRectangleHorizontal, Gauge as FeatureGauge, Scaling as FeatureScaling, Gamepad2 as FeatureGamepad2, Keyboard as FeatureKeyboard, Users as FeatureUsers, Columns2 as FeatureColumns2, SquareSplitHorizontal as FeatureSquareSplitHorizontal, Globe as FeatureGlobe, Glasses as FeatureGlasses, Puzzle as FeaturePuzzle } from "lucide-react";
@@ -245,7 +245,20 @@ function HostMark({ source }: { source: Source }) {
   return <Mark size={14} aria-hidden="true" />;
 }
 
-function RepositoryLines({ source, badges }: { source: Source; badges?: Detail["developerBadges"] }) {
+function RepositoryLines({ source, developer, own, badges }: { source: Source; developer?: { key: string; name: string }; own?: boolean; badges?: Detail["developerBadges"] }) {
+  const { client } = useLauncher();
+  const ask = Boolean(developer && !own && !badges);
+  const [asked, setAsked] = useState<DeveloperProfile | null | undefined>(() => (ask && developer ? keptAnswer<DeveloperProfile | null>(appKey.developer(developer.key)) : undefined));
+  useEffect(() => {
+    if (!ask || !developer) return;
+    let live = true;
+    answer(appKey.developer(developer.key), () => client.developer(developer.key)).then(
+      (p) => live && setAsked(p),
+      () => live && setAsked(null),
+    );
+    return () => void (live = false);
+  }, [client, developer, ask]);
+  const resolved = badges ?? (asked ? { trusted: asked.trusted, verified: asked.verified } : undefined);
   const host = providerName(source.provider, source.host);
   const Mark = source.provider === "github" ? Github : source.provider === "gitlab" ? Gitlab : GitBranch;
   const parts = source.repository.split("/");
@@ -260,22 +273,22 @@ function RepositoryLines({ source, badges }: { source: Source; badges?: Detail["
           href={ownerUrl}
           aria-label={`${host}: ${owner}`}
           // The modern tooltip: green and verified, or grey and not (data-tip-tone, tooltips.ts).
-          data-tip={badges?.trusted ? t`Trusted creator` : badges?.verified ? t`Verified creator` : t`Unverified creator`}
-          data-tip-icon={badges?.trusted || badges?.verified ? "verified" : "unverified"}
-          data-tip-tone={badges?.trusted || badges?.verified ? "good" : "muted"}
+          data-tip={resolved?.trusted ? t`Trusted creator` : resolved?.verified ? t`Verified creator` : t`Unverified creator`}
+          data-tip-icon={resolved?.trusted || resolved?.verified ? "verified" : "unverified"}
+          data-tip-tone={resolved?.trusted || resolved?.verified ? "good" : "muted"}
           // Under it, what that means.
           data-tip-desc={
-            badges?.trusted
+            resolved?.trusted
               ? t({ message: "Quiver's maintainers know and trust this creator.", comment: "Tooltip on an app's author, under Trusted creator" })
-              : badges?.verified
+              : resolved?.verified
                 ? t({ message: "The developer proved to Quiver that they make this app.", comment: "Tooltip on an app's author, under Verified creator" })
                 : t({ message: "The developer hasn't proved to Quiver that they make this app yet.", comment: "Tooltip on an app's author, under Unverified creator" })
           }
         >
           {/* Before the author, their badge when Quiver trusts them or they proved they make it. */}
-          {badges?.trusted ? (
+          {resolved?.trusted ? (
             <ShieldCheck size={14} className="trusted-badge-icon" aria-label={t`Quiver's maintainers trust this creator`} />
-          ) : badges?.verified ? (
+          ) : resolved?.verified ? (
             <BadgeCheck size={14} className="verified-badge-icon" aria-label={t`The developer proved they make this app`} />
           ) : (
             <UnverifiedBadge size={14} className="unverified-badge-icon" aria-label={t`The developer hasn't proved they make this app yet`} />
@@ -380,24 +393,11 @@ function KeptReadmeNote({ at }: { at: number }) {
   );
 }
 
-/** The window's height, kept current as it's resized. */
-function useWindowHeight() {
-  const [height, setHeight] = useState(() => window.innerHeight);
-  useEffect(() => {
-    const resized = () => setHeight(window.innerHeight);
-    window.addEventListener("resize", resized);
-    return () => window.removeEventListener("resize", resized);
-  }, []);
-  return height;
-}
-
 /**
  * The project's README: the site's copy, else straight from its host. Asked for (`asked`), it's shown whole, scrolled to, with the focus to read on
- * from. `onArrived` hears once it came, or that there's none: what's under it waits for that, so it isn't pushed down. `tall`, with the
- * app's facts and More like this beside it rather than under it: more of it shows before Read more, most of the window's height.
+ * from. `onArrived` hears once it came, or that there's none: what's under it waits for that, so it isn't pushed down.
  */
-export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry; source: Source | null | undefined; asked?: boolean; tall?: boolean; onArrived?: () => void }) {
-  const windowHeight = useWindowHeight();
+export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry: Entry; source: Source | null | undefined; asked?: boolean; tall?: boolean; onArrived?: () => void }) {
   const { client, providers, settings, setSettings, config, installs } = useLauncher();
   // A kept copy, while quiverlauncher.com can't be reached: its pictures, and when it was kept. The site's copy, when
   // one asked ahead came (app-memory.ts), is drawn with the page.
@@ -438,7 +438,8 @@ export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry
     return () => void (live = false);
   }, [client, providers, entry.id, entry.slug, source]); // eslint-disable-line react-hooks/exhaustive-deps
   // As App details: a collapsible panel, its title the same (an icon, small capitals), kept open or closed as left.
-  const open = !settings.readmeClosed;
+  // Asked for ("Read the README"), always open so the player lands straight in it.
+  const open = asked || !settings.readmeClosed;
   const [query, setQuery] = useState("");
   // The searched words in the README, picked out in yellow (app.css's ::highlight) wherever they show, chapters opening
   // and closing included: marked over the text, so the README's own drawing is left as it is.
@@ -529,6 +530,7 @@ export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry
       markdown={readme.markdown}
     />
   );
+  const headLogo = head ? resolveUrl(head.logo, "src", readme) : "";
   return (
     <section className="panel content-panel readme" data-open={open || undefined}>
       {top}
@@ -542,7 +544,7 @@ export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry
                 <SectionBookOpen size={15} aria-hidden="true" />
                 README
               </span>
-              <ReadmeAppName logo={resolveUrl(head.logo, "src", readme)} name={head.name} />
+              <ReadmeAppName logo={readme.images?.[headLogo] ?? headLogo} name={head.name} />
             </span>
           ) : (
             // No logo of its own at its top: the app's icon before README, where the logo would be.
@@ -588,7 +590,7 @@ export function Readme({ entry, source, asked, tall, onArrived }: { entry: Entry
       {open && (
       <div ref={readmeBody} className="readme-body">
         {/* In chapters, each folded (readme-chapters.tsx): no Read more, the chapters keep it short. */}
-        <ReadmeChapters remember={entry.id} markdown={markdown} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
+        <ReadmeChapters remember={entry.id} markdown={markdown} unfolded={asked} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
       </div>
       )}
     </section>
@@ -644,8 +646,9 @@ function logoHeadOf(markdown: string): { logo: string; name: string; rest: strin
       if (name) break;
     } else break;
   }
-  if (!logo || !name || name.length > 60) return null;
-  return { logo, name, rest: blocks.slice(used).join("\n\n") };
+  const rest = blocks.slice(used).join("\n\n");
+  if (!logo || !name || name.length > 60 || !rest.trim()) return null;
+  return { logo, name, rest };
 }
 
 /** What the README search's placeholder shows in turn, each for two seconds, fading from one to the next. */
@@ -2637,7 +2640,7 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
               {/* Its repository as two lines, each its own link: who made it (their page on the host), then the app's code.
                   The author's name apart is left out, the first line saying it; with no repository, it's that name. */}
               <dd className="made-by">
-                {source ? <RepositoryLines source={source} badges={detail?.developerBadges} /> : source === undefined ? <span className="muted">…</span> : developer && <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />}
+                {source ? <RepositoryLines source={source} developer={developer} own={!detail} badges={detail?.developerBadges} /> : source === undefined ? <span className="muted">…</span> : developer && <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />}
               </dd>
             </div>
           )}
@@ -2668,11 +2671,11 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
             {/* Each with its icon, as Features' chips look. */}
             <dd>
               {/* In the usual order (Windows, macOS…); none known, as before: Not confirmed yet. */}
-              {!Object.keys(OS_NAMES).some((os) => entry.supportedOS.includes(os)) ? platformList(entry.supportedOS) : (
+              {!(Object.keys(OS_NAMES) as Os[]).some((os) => entry.supportedOS.includes(os)) ? platformList(entry.supportedOS) : (
               <ul className="feature-list platform-list platform-icons">
                 {/* Every system as its icon alone (its name on hover): the ones it isn't for greyed, the ones it is for
                     brighter, this computer's white. */}
-                {Object.keys(OS_NAMES).map((os) => {
+                {(Object.keys(OS_NAMES) as Os[]).map((os) => {
                   const Icon = OS_ICONS[os];
                   const on = entry.supportedOS.includes(os);
                   const state = !on ? "off" : os === config.os ? "here" : "on";

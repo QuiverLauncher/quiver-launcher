@@ -487,7 +487,7 @@ export const SCROLL_SETTINGS = "quiver-scroll-settings";
 
 /** `card`: a library card's, ending with Customise cards. `inCard`: in the card itself (InCardMenu), each submenu in the menu's place. */
 function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean; inCard?: boolean }) {
-  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, play, reinstall, cancel, dismiss, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
+  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // In the card: once into a submenu, its items come back from the right, not down it as when it opened.
   const went = useRef(false);

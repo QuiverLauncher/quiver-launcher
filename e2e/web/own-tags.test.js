@@ -75,6 +75,6 @@ test("deletes a tag from every app, after asking, and the catalog tab is a press
   await tagWindow().locator(".catalog-tag").first().waitFor();
   await page.keyboard.press("Escape");
   await tagWindow().waitFor({ state: "detached" });
-  assert.match(await page.getByRole("region", { name: "Tags", exact: true }).locator(".tags-summary").innerText(), /3\s+of your tags/);
+  assert.match(await page.locator('section[aria-label="Library + Discover"] span[role="status"]').innerText(), /3 of your tags/);
   assert.deepEqual(s.errors, []);
 });

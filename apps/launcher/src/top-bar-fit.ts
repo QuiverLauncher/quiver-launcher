@@ -33,7 +33,18 @@ export function useTopBarFit(bar: RefObject<HTMLElement | null>) {
     if (!el || !shell) return;
     const refit = () => fit(el);
     refit();
-    const sized = new ResizeObserver(refit);
+    let frame = 0;
+    let lastRoom = shell.clientWidth;
+    const sized = new ResizeObserver(() => {
+      const room = shell.clientWidth;
+      if (!room || room === lastRoom) return;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        lastRoom = shell.clientWidth;
+        refit();
+      });
+    });
     sized.observe(shell);
     // Not attributes: fitting sets them, and a download's progress changes them all the time.
     const changed = new MutationObserver(() => fit(el, el.hasAttribute("data-pad-look")));
@@ -42,6 +53,7 @@ export function useTopBarFit(bar: RefObject<HTMLElement | null>) {
     void document.fonts.ready.then(() => gone || refit());
     return () => {
       gone = true;
+      cancelAnimationFrame(frame);
       sized.disconnect();
       changed.disconnect();
     };

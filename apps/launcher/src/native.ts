@@ -6,6 +6,7 @@ import { LogicalSize } from "@tauri-apps/api/dpi";
 
 /** The window's least size, as tauri.conf.json sets it. */
 const MIN_WINDOW = { width: 760, height: 500 };
+let appliedMinHeight = MIN_WINDOW.height;
 import type { GitlabLimit, ModSettings, ModSource, Os, Readme, SetupFile } from "@quiverlauncher/api";
 import { noteFailure } from "./command-failures";
 import type { GameFailure } from "./game-report";
@@ -423,6 +424,8 @@ async function applyMinHeight() {
   if (maximized || fullscreen || pendingMinHeight === null) return;
   const least = pendingMinHeight;
   pendingMinHeight = null;
+  if (least === appliedMinHeight) return;
+  appliedMinHeight = least;
   await win.setMinSize(new LogicalSize(MIN_WINDOW.width, least)).catch(() => {});
 }
 
@@ -610,11 +613,11 @@ export const native = {
   /** The window's own buttons, for the top bar when the system's title bar is off. */
   minimize: () => getCurrentWindow().minimize(),
   toggleMaximize: () => getCurrentWindow().toggleMaximize(),
-  /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). */
-  // Not while the window's maximized or full screen: Windows then moves it out of its place a little (down and to the
-  // right, by its hidden frame) at every change. Kept, and set once it's back to its own size.
+  /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). Never called while maximized/fullscreen so Windows doesn't un-maximize or shrink the window; applied once restored. */
   setMinHeight: (height: number) => {
-    pendingMinHeight = Math.max(MIN_WINDOW.height, height);
+    const least = Math.max(MIN_WINDOW.height, height);
+    if (least === appliedMinHeight && pendingMinHeight === null) return;
+    pendingMinHeight = least;
     void applyMinHeight();
   },
   closeWindow: () => getCurrentWindow().close(),

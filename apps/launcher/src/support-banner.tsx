@@ -3,6 +3,7 @@
  * asking for a small donation on Patreon. Quiver's logo on waves of its own.
  */
 import { useEffect } from "react";
+import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { Heart, X } from "lucide-react";
 import { FaPatreon } from "react-icons/fa6";
@@ -30,7 +31,7 @@ export function useSupportBannerShown() {
 export function SupportBanner({ tall }: { tall?: boolean }) {
   const { setSettings } = useLauncher();
   return (
-    <section className={`support-banner${tall ? " tall" : ""}`} aria-label="Support Quiver">
+    <section className={`support-banner${tall ? " tall" : ""}`} aria-label={t`Support Quiver`}>
       <span className="support-banner-waves" aria-hidden="true">
         {[0, 1, 2].map((n) => (
           <svg key={n} viewBox="0 0 400 60" preserveAspectRatio="none">

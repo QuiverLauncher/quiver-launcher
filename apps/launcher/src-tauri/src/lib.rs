@@ -2,7 +2,6 @@
 mod android;
 mod apps_folder;
 mod browser;
-mod other_audio;
 mod cache;
 mod custom_art;
 mod device;
@@ -21,6 +20,7 @@ mod mods;
 mod move_journal;
 mod msi;
 mod net;
+mod other_audio;
 mod own_copy;
 mod picker;
 mod port_config;

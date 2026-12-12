@@ -298,10 +298,6 @@ export function App() {
   }, [goForward]);
   const top = stack.at(-1);
   // A whoosh as the page changes, however it was changed: a top bar page, an app's page opened, back (ui-sound.ts).
-  // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
-  // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
-  // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
-  // doesn't look picked too; with Ignore hover the mouse doesn't pick it either ([data-hover-pick-off]).
   const pageAt = useRef("");
   useEffect(() => {
     const now = `${tab} ${stack.length}`;
@@ -403,7 +399,6 @@ export function App() {
   };
   // The Sidebar layout's foot says how downloads are going, in place of the strip.
   const { view: libraryView, set: setLibraryView, picked: pickedLayout } = useLibraryView();
-  const sidebar = libraryView.layout === "sidebar";
   const sidebarFits = useSidebarFits();
   // The settings the layout showing has: its own Background music, Interface sounds and Mouse and rows, or the global
   // ones (layout-settings.ts).
@@ -422,8 +417,10 @@ export function App() {
   // How long other apps must be quiet before Quiver's sounds come back (Settings → Sounds).
   const resumeAfter = (settings.quietOthersResume ?? 2) * 1000;
   useEffect(() => {
+    let live = true;
     let lastHeard = 0;
     const set = (heard: boolean) => {
+      if (!live) return;
       // Still muted till they've been quiet long enough.
       if (heard) lastHeard = Date.now();
       const on = heard || (lastHeard > 0 && Date.now() - lastHeard < resumeAfter);
@@ -440,9 +437,11 @@ export function App() {
     ask();
     const timer = setInterval(ask, 1000);
     return () => {
+      live = false;
       clearInterval(timer);
       lastHeard = 0;
-      set(false);
+      setOthersPlaying(soundMuted);
+      musicForOthers(soundMuted);
     };
   }, [quietForOthers, soundMuted, othersMusic, othersSounds, resumeAfter]);
   // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
@@ -1230,8 +1229,9 @@ function BrowsePage({
           <label className="search browse-search">
             <Search size={17} />
             <input
-              // Not on a phone, where the focus brings up the keyboard over the page each time Browse opens.
-              autoFocus={config.os !== "android" && config.os !== "ios"}
+              // Not on a phone, where the focus brings up the keyboard over the page each time Browse opens,
+              // nor behind the first-start Setup dialog, where focus belongs on Setup's Next button.
+              autoFocus={config.os !== "android" && config.os !== "ios" && !showsSetup(settings)}
               aria-label={t`Search the catalog`}
               placeholder={t`Search ports, games and tools`}
               value={search}
@@ -2828,7 +2828,7 @@ function UpdatesChoice({ id }: { id: string }) {
       : t({ message: "Use my default (offer them)", comment: "How an app updates: whatever Settings, Updates says, which is to offer new releases to install" });
   const value = install.updates === "auto" && !auto ? "ask" : (install.updates ?? "default");
   // Every choice at once, each its icon and a short name, the longer one on hover.
-  const choices: ["default" | "ask" | "auto" | "pinned", ReactNode, string, string][] = [
+  const choices: (readonly ["default" | "ask" | "auto" | "pinned", ReactNode, string, string])[] = [
     ["default", <RowDefaultIcon size={14} aria-hidden="true" />, t({ message: "Default", comment: "My installation, Updates: whatever Settings says" }), byDefault],
     ...(auto ? [["auto", <RowAutoIcon size={14} aria-hidden="true" />, t({ message: "Automatic", comment: "My installation, Updates: install new releases by itself" }), t`Install automatically`] as const] : []),
     ["ask", <RowOfferIcon size={14} aria-hidden="true" />, t({ message: "Offer", comment: "My installation, Updates: offer new releases to install" }), t({ message: "Offer them on the updates banner: you accept each one yourself", comment: "Tooltip on My installation, Updates, Offer: new releases are offered on the banner over the library and installed only when the player accepts" })],

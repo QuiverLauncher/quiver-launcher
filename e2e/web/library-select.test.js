@@ -257,11 +257,11 @@ test("in the List layout, rows select the same way, and a controller's A selects
     await page.keyboard.press("Escape");
     await bar(page).waitFor({ state: "detached" });
 
-    // A controller: Select from the menu (Y), then A on another row, B to stop.
+    // A controller: Select from the menu (X), then A on another row, B to stop.
     await s.emit("pads", ["Xbox Controller"]);
     await row("tampered-port").focus();
-    await s.pad("North", true);
-    await s.pad("North", false);
+    await s.pad("West", true);
+    await s.pad("West", false);
     // Select is under More (card-menu.tsx).
     await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
     await page.getByRole("menuitem", { name: "Select", exact: true }).waitFor();

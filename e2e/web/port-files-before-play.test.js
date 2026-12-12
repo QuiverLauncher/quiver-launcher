@@ -37,7 +37,7 @@ test("recomplauncher.json wins over unlinked catalog setupFiles by default so on
   try {
     const { page } = own;
     await page.locator('article[data-slug="test-port"]').first().hover();
-    await page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
     await page.locator(".app-actions").first().waitFor();
     await page.locator(".own-copy-chip", { hasText: "Needs your copy of the game" }).waitFor();
     assert.equal(await page.locator(".own-copy-chip").count(), 1);
@@ -55,7 +55,7 @@ test("setupSource='catalog' shows only the catalog setupFile and skips recomplau
   try {
     const { page } = own;
     await page.locator('article[data-slug="test-port"]').first().hover();
-    await page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
     await page.locator(".app-actions").first().waitFor();
     await page.locator(".own-copy-chip", { hasText: "Needs your Extracted game folder" }).waitFor();
     assert.equal(await page.locator(".own-copy-chip").count(), 1);

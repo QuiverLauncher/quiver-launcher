@@ -29,6 +29,7 @@ const schema = {
 type HastNode = {
   type: string;
   tagName?: string;
+  value?: string;
   properties?: { className?: unknown; [key: string]: unknown };
   children?: HastNode[];
 };
@@ -356,21 +357,24 @@ function MarkdownParagraph({ node, children, ...props }: ComponentProps<"p"> & E
   );
 }
 
-const textOf = (node: any): string => (node.type === "text" ? node.value : (node.children ?? []).map(textOf).join(""));
-const addClass = (node: any, name: string) => {
-  node.properties = { ...node.properties, className: [...[node.properties?.className ?? []].flat(), name] };
+const textOf = (node: HastNode): string => (node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join(""));
+const addClass = (node: HastNode, name: string) => {
+  const existing = node.properties?.className;
+  const list = Array.isArray(existing) ? existing : existing ? [existing] : [];
+  node.properties = { ...node.properties, className: [...list, name] };
 };
 
 type Mark = { title: string; lead: boolean; apply: () => void };
 
 /** A title without its closing colon, wherever in it that is (inside bold words, say). */
-function dropColon(nodes: any[]): boolean {
+function dropColon(nodes: HastNode[]): boolean {
   for (let i = nodes.length - 1; i >= 0; i--) {
     const node = nodes[i];
+    if (!node) continue;
     if (node.type !== "text") {
       if (dropColon(node.children ?? [])) return true;
-    } else if (node.value.trim()) {
-      node.value = node.value.replace(/\s*:\s*$/, "");
+    } else if ((node.value ?? "").trim()) {
+      node.value = (node.value ?? "").replace(/\s*:\s*$/, "");
       return true;
     }
   }
@@ -378,40 +382,44 @@ function dropColon(nodes: any[]): boolean {
 }
 
 /** An item's title, its words up to its colon ("Widescreen: …"): what it says, and how to put them in a span of their own. */
-function leadOf(item: any): Mark | undefined {
-  const first = item.children.find((c: any) => c.type !== "text" || c.value.trim());
+function leadOf(item: HastNode): Mark | undefined {
+  const itemChildren = item.children ?? [];
+  const first = itemChildren.find((c) => c.type !== "text" || (c.value ?? "").trim());
   const holder = first?.tagName === "p" ? first : item;
+  const holderChildren = holder.children ?? [];
   const colon = /:(?=\s|$)/;
   let length = 0;
-  for (let i = 0; i < holder.children.length; i++) {
-    const child = holder.children[i];
-    if (["ul", "ol", "p", "pre", "table", "br"].includes(child.tagName)) return;
+  for (let i = 0; i < holderChildren.length; i++) {
+    const child = holderChildren[i];
+    if (!child) continue;
+    if (child.tagName && ["ul", "ol", "p", "pre", "table", "br"].includes(child.tagName)) return;
     const text = textOf(child);
     const at = text.search(colon);
     length += at < 0 ? text.length : at;
     if (length > 60) return;
     if (at < 0) continue;
-    const title = holder.children.slice(0, i).map(textOf).join("") + text.slice(0, at);
+    const title = holderChildren.slice(0, i).map(textOf).join("") + text.slice(0, at);
     const apply = () => {
-    const lead = holder.children.slice(0, i);
-    const rest = holder.children.slice(i + 1);
-    if (child.type === "text") {
-      lead.push({ type: "text", value: text.slice(0, at + 1) });
-      rest.unshift({ type: "text", value: text.slice(at + 1) });
-    } else lead.push(child);
-    dropColon(lead);
-    holder.children = [{ type: "element", tagName: "span", properties: { className: ["md-lead"] }, children: lead }, ...rest];
+      const lead = holderChildren.slice(0, i);
+      const rest = holderChildren.slice(i + 1);
+      if (child.type === "text") {
+        lead.push({ type: "text", value: text.slice(0, at + 1) });
+        rest.unshift({ type: "text", value: text.slice(at + 1) });
+      } else lead.push(child);
+      dropColon(lead);
+      holder.children = [{ type: "element", tagName: "span", properties: { className: ["md-lead"] }, children: lead }, ...rest];
     };
     return { title, lead: true, apply };
   }
 }
 
 /** A short item with no title of its own ("Windows"): all of it as one, so it can have an icon too. */
-function termOf(item: any): Mark | undefined {
+function termOf(item: HastNode): Mark | undefined {
   const text = textOf(item).trim();
-  const plain = item.children.every((c: any) => !["ul", "ol", "p", "pre", "table", "span", "input"].includes(c.tagName));
+  const children = item.children ?? [];
+  const plain = children.every((c) => !c.tagName || !["ul", "ol", "p", "pre", "table", "span", "input"].includes(c.tagName));
   if (!plain || !text || text.length > 40) return;
-  return { title: text, lead: false, apply: () => (item.children = [{ type: "element", tagName: "span", properties: { className: ["md-term"] }, children: item.children }]) };
+  return { title: text, lead: false, apply: () => (item.children = [{ type: "element", tagName: "span", properties: { className: ["md-term"] }, children }]) };
 }
 
 /**
@@ -420,22 +428,22 @@ function termOf(item: any): Mark | undefined {
  * in a numbered one, with a title).
  */
 function rehypeListTitles(icon: (title: string) => ReactNode) {
-  const walk = (node: any) => {
-    let before: any;
+  const walk = (node: HastNode) => {
+    let before: HastNode | undefined;
     for (const child of node.children ?? []) {
       if (child.type !== "element") continue;
       walk(child);
       if (child.tagName === "ul" || child.tagName === "ol") {
-        const items = child.children.filter((c: any) => c.tagName === "li");
-        const marks: (Mark | undefined)[] = items.map((item: any) => {
+        const items = (child.children ?? []).filter((c) => c.tagName === "li");
+        const marks: (Mark | undefined)[] = items.map((item) => {
           const mark = leadOf(item) ?? termOf(item);
           return mark && (child.tagName === "ol" ? mark.lead : icon(mark.title)) ? mark : undefined;
         });
         const all = marks.every(Boolean);
-        if (all) for (const mark of marks) mark!.apply();
+        if (all) for (const mark of marks) mark?.apply();
         if ((all || !marks.some(Boolean)) && before && /:\s*$/.test(textOf(before))) {
           addClass(before, "md-list-title");
-          dropColon(before.children);
+          dropColon(before.children ?? []);
         }
       }
       before = child;
@@ -499,7 +507,7 @@ export function Markdown({
             p: MarkdownParagraph,
             span: ({ node, children, className, ...props }) => (
               <span className={className} {...props}>
-                {/\bmd-(lead|term)\b/.test(className ?? "") && listIcon?.(textOf(node))}
+                {/\bmd-(lead|term)\b/.test(className ?? "") && node && listIcon?.(textOf(node as HastNode))}
                 {children}
               </span>
             ),

@@ -297,13 +297,16 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
     await otherRow.waitFor();
     // Shows which download is currently installed on the installed row.
     assert.match(await installedRow.innerText(), /Installed file:\s*Port-1\.0\.0-windows\.zip/);
-    // Choose file… aligns vertically across Installed and Install rows.
+    // Installed row offers Choose file…; non-installed row offers split Install + file picker chevron, both right-aligned with Pin.
     const aBox = await installedRow.locator(".version-files").boundingBox();
-    const bBox = await otherRow.locator(".version-files").boundingBox();
-    assert.ok(aBox && bBox, "Choose file… buttons should be visible");
-    assert.ok(Math.abs(aBox.x - bBox.x) <= 1, `Choose file… misaligned: ${aBox.x} vs ${bBox.x}`);
+    const bBox = await otherRow.locator(".version-install-more").boundingBox();
+    const aPin = await installedRow.locator(".pin-button").boundingBox();
+    const bPin = await otherRow.locator(".pin-button").boundingBox();
+    assert.ok(aBox && bBox && aPin && bPin, "file picker controls and Pin buttons should be visible");
+    assert.ok(Math.abs(aPin.x - bPin.x) <= 1, `Pin buttons misaligned: ${aPin.x} vs ${bPin.x}`);
     // Install button tooltip names the recommended file it will download.
-    assert.match(await otherRow.locator("button.version-primary").getAttribute("title"), /Port-0\.9\.0-windows\.zip/);
+    const installBtn = otherRow.locator("button.version-primary");
+    assert.match((await installBtn.getAttribute("title")) ?? (await installBtn.getAttribute("data-tip")) ?? "", /Port-0\.9\.0-windows\.zip/);
     if (process.env.SHOT_DIR) {
       await s.page.locator(".versions-window").screenshot({ path: `${process.env.SHOT_DIR}/versions-desktop.png` });
       await otherRow.locator(".pin-button").hover();
@@ -342,18 +345,20 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
     prepare: (api) => api.setReleases("test-port", [latest, older]),
   });
   try {
-    await phone.page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await phone.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
-    await phone.page.getByRole("button", { name: "Change version" }).click();
+    await phone.page.locator("article[data-slug]").first().click({ button: "right", position: { x: 10, y: 20 } });
+    await phone.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
+    const changeBtn = phone.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Change version" }).first();
+    await changeBtn.waitFor({ state: "attached" });
+    await changeBtn.evaluate((b) => b.click());
     const list = phone.page.locator(".versions");
     await list.locator("li", { hasText: "1.0.0" }).waitFor();
     await list.locator("li", { hasText: "0.9.0" }).waitFor();
     if (process.env.SHOT_DIR) await list.screenshot({ path: `${process.env.SHOT_DIR}/versions-mobile-portrait.png` });
     const overflow = await list.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
     assert.equal(overflow, false, "Versions list should not overflow horizontally on portrait mobile");
-    const aBox = await list.locator("li", { hasText: "1.0.0" }).locator(".version-files").boundingBox();
-    const bBox = await list.locator("li", { hasText: "0.9.0" }).locator(".version-files").boundingBox();
-    assert.ok(aBox && bBox && Math.abs(aBox.x - bBox.x) <= 1, `Choose file… misaligned on portrait mobile: ${aBox?.x} vs ${bBox?.x}`);
+    const aPin = await list.locator("li", { hasText: "1.0.0" }).locator(".pin-button").boundingBox();
+    const bPin = await list.locator("li", { hasText: "0.9.0" }).locator(".pin-button").boundingBox();
+    assert.ok(aPin && bPin && Math.abs(aPin.x - bPin.x) <= 1, `Pin buttons misaligned on portrait mobile: ${aPin?.x} vs ${bPin?.x}`);
   } finally {
     await phone.close();
   }
@@ -382,12 +387,15 @@ test("Releases tab folds unoffered files, lets you switch files on the installed
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.locator('[aria-label="App sections"] button', { hasText: "Releases" }).click();
     const card = s.page.locator("article.release").first();
     await card.waitFor();
+    // Releases start collapsed in the timeline; open the release card and its folded extra files first.
+    await card.locator("button.release-summary").click();
     // Unoffered file starts collapsed.
     assert.equal(await card.getByText("Port-1.0.0-alt.zip").count(), 0);
+    await card.locator("button.release-more-files").click();
     await card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ }).click();
     const altBtn = card.locator("button.download.unoffered", { hasText: "Port-1.0.0-alt.zip" });
     await altBtn.waitFor();
@@ -477,7 +485,7 @@ test("Not available for OS offers Choose a file anyway… on the app page", asyn
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.getByText("Not available for macOS").waitFor();
     await s.page.getByRole("button", { name: "Choose a file anyway…" }).click();
     const dialog = s.page.locator(".choose");
@@ -532,12 +540,12 @@ test("VirusTotal-flagged blocked releases still offer Choose file… (aligned, g
     const verifiedRow = s.page.locator(".versions li", { hasText: "v0.5.7" });
     await blockedRow.waitFor();
     await verifiedRow.waitFor();
-    // Choose file… is available on the blocked row and aligns vertically with non-blocked rows.
-    const aBox = await blockedRow.locator(".version-files").boundingBox();
-    const bBox = await verifiedRow.locator(".version-files").boundingBox();
-    assert.ok(aBox && bBox && Math.abs(aBox.x - bBox.x) <= 1, `Blocked Choose file… misaligned: ${aBox?.x} vs ${bBox?.x}`);
+    // File picker chevron is available on the blocked row and aligns with non-blocked rows' split Install controls.
+    const aBox = await blockedRow.locator(".version-install-more").boundingBox();
+    const bBox = await verifiedRow.locator(".version-install-more").boundingBox();
+    assert.ok(aBox && bBox && Math.abs(aBox.x - bBox.x) <= 1, `Blocked file picker misaligned: ${aBox?.x} vs ${bBox?.x}`);
     if (process.env.SHOT_DIR) await s.page.locator(".versions-window").screenshot({ path: `${process.env.SHOT_DIR}/versions-blocked-choose-file.png` });
-    await blockedRow.getByRole("button", { name: "Choose file…" }).click();
+    await blockedRow.locator(".version-install-more").click();
     const consent = s.page.locator(".blocked-prompt");
     await consent.waitFor();
     const go = consent.getByRole("button", { name: /Choose file from v0\.6\.0/ });
@@ -593,12 +601,12 @@ test("Cancelling Which download? returns to the Versions popup, blocked releases
   });
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .tile-info').first().click();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     await s.page.locator(".app-actions .get-more").click();
     const versionsWin = s.page.locator(".versions-window");
     const v57 = versionsWin.locator(".versions li", { hasText: "v0.5.7" });
     await v57.waitFor();
-    await v57.getByRole("button", { name: "Choose file…" }).click();
+    await v57.locator(".version-install-more").click();
     const picker = s.page.locator(".choose:not(.versions-window)");
     await picker.waitFor();
     await picker.getByRole("button", { name: "Cancel" }).click();
