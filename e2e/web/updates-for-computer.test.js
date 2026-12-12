@@ -90,7 +90,7 @@ test("Install's own choices name the release it installs on this computer", asyn
     const row = (version) => s.page.locator(".versions li", { hasText: version });
     assert.equal(await row("0.5.0").locator(".other-system-tag").count(), 0);
     assert.equal(await row("1.0.0").locator(".other-system-tag").innerText(), "Linux only");
-    await row("1.0.0").getByRole("button", { name: "Install" }).waitFor();
+    await row("1.0.0").locator("button.version-primary").waitFor();
     await get.click();
     assert.equal(await installedFile(s), "Port-0.5.0-Windows.zip");
   } finally {

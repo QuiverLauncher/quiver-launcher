@@ -95,6 +95,30 @@ pub async fn choose(
     rx.await.ok().flatten()
 }
 
+/// Asks for several files or several folders at once (files only of `filter`'s extensions, when given); none when the
+/// player cancels. The page's own browser picks one.
+pub async fn choose_many(app: &tauri::AppHandle, window: &tauri::WebviewWindow, want: Want, title: &str, filter: Option<(&str, &[&str])>) -> Vec<PathBuf> {
+    if own() {
+        return choose(app, window, want, title, None, filter).await.into_iter().collect();
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel::<Vec<PathBuf>>();
+    let mut dialog = file_dialog(app, window).set_title(title);
+    if let Some((name, extensions)) = filter {
+        dialog = dialog.add_filter(name, extensions);
+    }
+    let send = move |paths: Option<Vec<tauri_plugin_dialog::FilePath>>| {
+        let _ = tx.send(paths.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).collect());
+    };
+    match want {
+        Want::File => dialog.pick_files(send),
+        #[cfg(desktop)]
+        Want::Folder => dialog.pick_folders(send),
+        #[cfg(mobile)]
+        Want::Folder => drop(send),
+    }
+    rx.await.unwrap_or_default()
+}
+
 /// The page's browser's answer to "pick" `id`: the path chosen, or None for Cancel.
 #[tauri::command]
 pub fn picked(picks: tauri::State<Picks>, id: u64, path: Option<String>) {

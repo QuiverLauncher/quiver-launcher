@@ -9,7 +9,8 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { SCROLL_SETTINGS } from "./card-menu";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -39,6 +40,7 @@ import { GroupRow } from "./group-row";
 const ROW_MORE = 24;
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
+import { SupportBanner, useSupportBannerShown } from "./support-banner";
 import { byWhen } from "./sidebar";
 import { GameTile, LibraryTile } from "./library-tile";
 import { closesOutside } from "./overlay";
@@ -149,7 +151,10 @@ export function LibraryPage({
   // that show later included. Grouped another way, the library starts with every section folded, so the player opens
   // the one they want rather than scrolling past the rest.
   const [folds, setFolds] = useState({ by: groupBy, all: false, names: new Set<string>() });
-  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy), names: new Set() });
+  const setupDone = useRef(Boolean(settings.setupDone));
+  const fromSetup = !setupDone.current && Boolean(settings.setupDone);
+  if (fromSetup) setupDone.current = true;
+  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy) && !fromSetup, names: new Set() });
   // Not the list without a heading, which would have no way to open again.
   const folded = { has: (name: string) => name !== "" && folds.all !== folds.names.has(name) };
   const fold = (name: string) => setFolds((f) => ({ ...f, names: new Set(f.names.has(name) ? [...f.names].filter((n) => n !== name) : [...f.names, name]) }));
@@ -182,6 +187,8 @@ export function LibraryPage({
   const colorMenu = useRef<((x: number, y: number) => void) | null>(null);
   // A right-click on the banners: Customise banners, which opens View options at its Banners section.
   const bannerMenu = useRef<((x: number, y: number) => void) | null>(null);
+  // After an update, the Support Quiver banner in the banners' place, until it's dismissed.
+  const supportShown = useSupportBannerShown();
   const viewOpener = useRef<((x: number, y: number) => void) | null>(null);
   const customiseBanners = () => (openViewSection("banners"), viewOpener.current?.(0, 0));
   // The same on the search bar: Customise search bar.
@@ -445,12 +452,14 @@ export function LibraryPage({
     // The tabs have their row to themselves (the tools are on the search's, app.css), less Add a playlist after them.
     // On the search's row (app.css): in the middle, the room at the search's left; at the left, between the search
     // (and Sort) and the tools. Less Add a playlist after them.
-    const add = big ? 58 : 40;
+    const addEl = row?.querySelector<HTMLElement>(".playlist-add");
+    const add = (addEl?.offsetWidth ?? (big ? 58 : 40)) + gap;
     const searchLeft = bar.current.classList.contains("search-left");
     const simpleBar = bar.current.classList.contains("simple-bar");
     const searchWidth = Math.min(720, Math.max(210, room * 0.5 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const middleWidth = searchWidth + (sortWidth ? sortWidth + 10 : 0);
+    const rowWidth = !bar.current.classList.contains("stacked") && !bar.current.classList.contains("with-panel") ? (bar.current.querySelector<HTMLElement>(".search-row")?.offsetWidth ?? 0) : 0;
+    const middleWidth = Math.max(searchWidth + (sortWidth ? sortWidth + 10 : 0), rowWidth);
     const left = big || simpleBar
       ? room - add
       : searchLeft
@@ -859,6 +868,19 @@ export function LibraryPage({
     </span>
   );
   const empty = hiddenNote ? hiddenNote : collection && !search && !filtering ? (collection.follows ? t`Nothing in this playlist.` : t`No apps in this playlist yet. Add some from each app's menu, or edit its filters.`) : t`Nothing here.`;
+  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
+  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
+  // search or filters, so the page doesn't jump as they change. None when turned off.
+  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
+  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
+  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
+  const updatedApps = bannerPool
+    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
+    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
+  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
+  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
+  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
+  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   if (sidebar && page) {
     // Under headings by console, or by when they were played or added; else one list.
     const groups: [string, Entry[]][] = groupBy
@@ -876,6 +898,12 @@ export function LibraryPage({
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
+      {/* The banners over the List layout too, pushing the list and the page beside it down. */}
+      {view.continuePlaying && (supportShown || banners.length > 0) && (
+        <div className="sidebar-banners">
+          {supportShown ? <SupportBanner tall={view.tallBanner} /> : <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        </div>
+      )}
       <SidebarLayout
         side={
           <>
@@ -894,7 +922,7 @@ export function LibraryPage({
                 {playlistMenu}
                 {addPlaylist}
                 {/* The way back to a grid or a list. */}
-                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetBeside=".library-sidebar" sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
+                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
                   {() => <ViewOptions />}
                 </Popover>
               </div>
@@ -936,7 +964,7 @@ export function LibraryPage({
                   aria-controls="library-filters"
                   onClick={() => setFiltersOpen(!filtersOpen)}
                 >
-                  <SlidersHorizontal size={16} />
+                  <Filter size={16} />
                 </button>
               </div>
               {/* The filters on, each removable, while the panel is away. */}
@@ -1015,19 +1043,6 @@ export function LibraryPage({
   const isPinned = (name: string) => pinnedNow.has(`${shelvesBy}:${name}`);
   const shelves = shelvesBy ? sections(items, shelvesBy, { names: consoleNames, makers, status: statusOf }) : [];
   if (shelvesBy && pinnedNow.size) shelves.sort((a, b) => Number(isPinned(b[0])) - Number(isPinned(a[0])));
-  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
-  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
-  // search or filters, so the page doesn't jump as they change. None when turned off.
-  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
-  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
-  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
-  const updatedApps = bannerPool
-    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
-    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
-  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
-  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
-  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
-  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   // By name or by game, and not in sections: the letters the apps file under, for the triggers and the index.
   const byLetter = !shelvesBy && (order === "name" || order === "game");
   const letterFor = (e: Entry) => letterOf(order === "game" ? (e.games[0]?.title ?? e.projectName) : e.projectName);
@@ -1121,7 +1136,7 @@ export function LibraryPage({
   const body = (
     <>
       <PlaylistsTip panel={panel} fits={fits && !tv && !sidebar} onPanel={() => setView({ playlists: "side" })} />
-        {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "top" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
@@ -1289,7 +1304,7 @@ export function LibraryPage({
         </>,
         )}
         {/* Banners: Middle, under the search and its filters, over the library, as Browse has its featured apps. */}
-        {banners.length > 0 && view.bannerPlace === "middle" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "middle" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {notes}
         {/* Empty but for other platforms' apps: the way to them under it. */}
         {nothing && (
@@ -1351,12 +1366,12 @@ export function LibraryPage({
                     <Pin size={16} fill={isPinned(name) ? "currentColor" : "none"} aria-hidden="true" />
                   </button>
                 </h2>
-                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards}>{grid(entries)}</GroupRow> : grid(entries))}
+                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical}>{grid(entries)}</GroupRow> : grid(entries))}
               </section>
               );
             })
           : view.layout === "row"
-            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
+            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap">
@@ -1510,6 +1525,10 @@ export function LibraryPage({
           <button role="menuitem" onClick={() => (close(), customiseBanners())}>
             <SlidersHorizontal size={15} aria-hidden="true" />
             {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
+          </button>
+          <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
+            <MoveHorizontal size={15} aria-hidden="true" />
+            {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
           </button>
           </>
         )}
@@ -2372,6 +2391,9 @@ export function Popover({
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // Library look's window, its Grid, List or Single row picked: kept where it was (library-view.tsx's keepViewOpen).
   const pin = sheet && reopen?.pin ? reopen.pin : null;
+  // Library look's window reaches up to the top bar: its top just under the bar, the rest of the window's height below.
+  const underBar = sheet ? ((document.querySelector(".shell > .topbar")?.getBoundingClientRect().bottom ?? 0) / zoom()) + 12 : 0;
+  const tallToBottom = `calc(${window.innerHeight / zoom()}px - ${underBar + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`;
   return (
     <>
       {!bare && (
@@ -2404,13 +2426,14 @@ export function Popover({
             role={role}
             aria-label={panelLabel ?? label}
             style={
-              pin
-                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
-                : sheet && at.beside
-                ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+              // Beside List's list where it has room, even kept open from Grid or Simple (pin); else where it was kept.
+              sheet && at.beside
+                ? { left: at.beside.left, top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: tallToBottom, overflowY: "auto" }
+                : pin
+                ? { left: pin.left, top: underBar, right: "auto", transform: "none", maxHeight: tallToBottom, overflowY: "auto" }
                 : sheet
                 ? // No wider than the window (a phone's is narrower than the panel would be) and clear of its system bars: Android's navigation bar is at a side in landscape.
-                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: "50%", transform: "translateY(-50%)", maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: `calc(${window.innerHeight / zoom()}px - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`, overflowY: "auto" }
+                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: tallToBottom, overflowY: "auto" }
                 : at.point
                 ? { left: Math.max(8, Math.min(at.left, at.left + at.right - 230)), top: Math.max(8, Math.min(at.top, at.top + at.bottom - 380)) }
                 : up
@@ -2532,12 +2555,13 @@ export function Dialog({ label, className, onClose, over, children }: { label: s
       if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
     };
   }, [over]);
-  return (
+  return createPortal(
     <div className={over ? "overlay over-menu" : "overlay"} data-over-menu={over ? "" : undefined} {...closesOutside(onClose)}>
       <section className={className ? `detail choose ${className}` : "detail choose"} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -2685,7 +2709,7 @@ function IconChoice({ entries, value, onChange }: { entries: Entry[]; value?: st
 }
 
 /** Shares a playlist so anyone with the link can see and follow it; sharing again updates it. */
-function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
+export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
   const { saveCollection, collections } = useLauncher();
   const { user, shareList, unshareList } = useAccount();
   const [description, setDescription] = useState("");
@@ -2801,7 +2825,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
 }
 
 /** Adds a playlist someone shared, from its link, as one that follows theirs. */
-function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
+export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   const { client, collections, saveCollection } = useLauncher();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);

@@ -1,9 +1,10 @@
+import { FileImage } from "lucide-react";
 /**
  * A picture behind the library's grid (library-background.tsx), as Quiver Launcher 3 had: a file to choose, its opacity
  * as it'll look over the page's background, and none. In Settings' Library look, as its Background section (library-view.tsx).
  * Not on a phone, whose picker gives a file without a path to read it by.
  */
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { Button } from "@quiverlauncher/ui/controls";
@@ -11,10 +12,13 @@ import { useLauncher } from "./store";
 import { native } from "./native";
 import { PICTURE_OPACITY, useBackgroundImage } from "./library-background";
 import { OptionText } from "./settings-heading";
+import { LookDot, LookScope } from "./look-dot";
 
 /** Greyed out (`disabled`) unless the Background section's Picture is picked. */
 export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
-  const { settings, setSettings } = useLauncher();
+  const launcher = useLauncher();
+  // Library look's: the layout showing's own (LookScope); else the global ones.
+  const { settings, setSettings } = useContext(LookScope) ?? launcher;
   const picture = settings.libraryBackground;
   const name = picture?.split(/[\\/]/).pop();
   const url = useBackgroundImage(picture);
@@ -27,12 +31,12 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
     if (picked) setSettings({ ...settings, libraryBackground: picked });
   };
   return (
-    <fieldset className="view-fieldset" disabled={disabled}>
+    <fieldset className="view-fieldset view-sub" disabled={disabled}>
       {/* One row as a setting's, as Sounds' Music file: its short name and the file (or none) under it, the buttons on the right. */}
       <div className="steam-row-line">
         <OptionText
-          name={<Trans comment="Setting: the picture shown behind the library's grid">Picture file</Trans>}
-          description={name ?? <Trans comment="Under the Picture file setting, while no picture is chosen">None chosen. The List layout doesn't show it.</Trans>}
+          name={<><FileImage size={15} aria-hidden="true" className="setting-name-icon" /><Trans comment="Setting: the picture shown behind the library's grid">Picture file</Trans><LookDot keys={["libraryBackground"]} /></>}
+          description={name ?? <Trans comment="Under the Picture file setting, while no picture is chosen">None chosen: the picked game's picture, from its page. The List layout doesn't show it.</Trans>}
         />
         <div className="music-buttons">
           <Button onClick={() => void choose()}>{picture ? <Trans>Change…</Trans> : <Trans>Choose a picture…</Trans>}</Button>
@@ -43,6 +47,27 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
           )}
         </div>
       </div>
+      {/* How dark and how blurred the picture is, the game's or the player's. */}
+      {(
+        [
+          ["libraryBackgroundDarken", t({ message: "Darken", comment: "Setting under the library's background Picture: how dark it's made" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
+          ["libraryBackgroundBlur", t({ message: "Blur", comment: "Setting under the library's background Picture: how blurred it is" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
+        ] as const
+      ).map(([key, label, steps]) => (
+        <div key={key} className="view-choice">
+          <span className="view-label">
+            {label}
+            <LookDot keys={[key]} />
+          </span>
+          <div className="segmented" role="group" aria-label={label}>
+            {steps.map((says, i) => (
+              <button key={says} type="button" aria-pressed={(settings[key] ?? 2) === i} onClick={() => setSettings({ ...settings, [key]: i })}>
+                {says}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
       {url && broken !== url && (
         <div className="background-preview">
           {/* At full strength: the Opacity slider above sets how strongly it shows in the library. */}

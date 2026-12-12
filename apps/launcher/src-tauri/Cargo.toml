@@ -93,6 +93,8 @@ winreg = "0.55"
 # WebView2's own menu for selected text, without the item that copies a link to the launcher's page (lib.rs).
 webview2-com = "0.39"
 windows-core = "0.62"
+# Whether another program is making sound (other_audio.rs).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Diagnostics_ToolHelp"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The system's proxy (net.rs). Windows asks WinHTTP for its own instead: this feature reads it from the registry there.

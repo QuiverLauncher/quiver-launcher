@@ -409,6 +409,26 @@ export type SavesLook = { reasons: ("big" | "many" | "media" | "tooBig")[]; byte
 /** What to tell the catalog about how an app's backups look; `key` marks it sent. */
 export type SavesWarning = SavesLook & { os: "windows" | "linux" | "macos"; source: "catalog" | "found" | "player"; fine: boolean; key: string };
 
+/** The window's least height the page last asked for (setMinHeight), set once the window isn't maximized or full screen. */
+let pendingMinHeight: number | null = null;
+let watchingMinHeight = false;
+async function applyMinHeight() {
+  const win = getCurrentWindow();
+  if (!watchingMinHeight) {
+    watchingMinHeight = true;
+    // Back to its own size (restored down, out of full screen): what was kept is set then.
+    void win.onResized(() => void applyMinHeight()).catch(() => {});
+  }
+  if (pendingMinHeight === null) return;
+  const [maximized, fullscreen] = await Promise.all([win.isMaximized().catch(() => false), win.isFullscreen().catch(() => false)]);
+  if (maximized || fullscreen || pendingMinHeight === null) return;
+  const least = pendingMinHeight;
+  pendingMinHeight = null;
+  if (least === appliedMinHeight) return;
+  appliedMinHeight = least;
+  await win.setMinSize(new LogicalSize(MIN_WINDOW.width, least)).catch(() => {});
+}
+
 export const native = {
   /** Whether holding these buttons together closes the game being played (unset: Start + Select). */
   closeCombo: (on: boolean, buttons?: string[]) => invoke<void>("close_combo", { on, buttons: buttons ?? null }),
@@ -593,18 +613,12 @@ export const native = {
   /** The window's own buttons, for the top bar when the system's title bar is off. */
   minimize: () => getCurrentWindow().minimize(),
   toggleMaximize: () => getCurrentWindow().toggleMaximize(),
-  /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). Never called while maximized/fullscreen so Windows doesn't un-maximize or shrink the window. */
+  /** The window's least height, from the page (the Single row layout's, group-row.tsx); 0 for its own again (tauri.conf.json's). Never called while maximized/fullscreen so Windows doesn't un-maximize or shrink the window; applied once restored. */
   setMinHeight: (height: number) => {
     const least = Math.max(MIN_WINDOW.height, height);
-    if (least === appliedMinHeight) return;
-    const win = getCurrentWindow();
-    void Promise.all([win.isMaximized(), win.isFullscreen()])
-      .then(([maximized, fullscreen]) => {
-        if (maximized || fullscreen) return;
-        appliedMinHeight = least;
-        return win.setMinSize(new LogicalSize(MIN_WINDOW.width, least));
-      })
-      .catch(() => {});
+    if (least === appliedMinHeight && pendingMinHeight === null) return;
+    pendingMinHeight = least;
+    void applyMinHeight();
   },
   closeWindow: () => getCurrentWindow().close(),
   /** The screen the window is on, in its own pixels, and the system's scale for it; null when it can't say. WebView2's `window.screen` is the window's size instead. */
@@ -637,6 +651,10 @@ export const native = {
   findExistingInstall: (path: string) => invoke<{ version: string; program?: string | null } | null>("find_existing_install", { path }),
   /** Asks for a sound file to play behind the launcher (music.ts), opening in `dir` when given; null when the player cancels. */
   pickMusic: (title: string, dir?: string) => invoke<string | null>("pick_music", { title, dir }),
+  pickMusicMany: (title: string, folders: boolean) => invoke<string[]>("pick_music_many", { title, folders }),
+  musicInFolder: (path: string) => invoke<string[]>("music_in_folder", { path }),
+  /** Whether another program is making sound now (Windows only; elsewhere never). */
+  otherAudioPlaying: () => invoke<boolean>("other_audio_playing"),
   /** The music file's bytes, to play. */
   readMusic: (path: string) => invoke<ArrayBuffer>("read_music", { path }),
   /** Asks for a picture to show behind the library's grid (library-background.tsx), opening in `dir` when given; null when the player cancels. */

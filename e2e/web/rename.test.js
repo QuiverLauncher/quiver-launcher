@@ -75,7 +75,7 @@ test("an app's name on its page renames it: the pencil beside it, or a double cl
 
 test("All options…, last under Manage, opens the app's page at its Manage tab", async () => {
   await manage("All options…");
-  await page.locator(".app-page .computer-panel").waitFor();
+  await page.locator('.app-page .computer-panel[aria-label="Manage"]').waitFor();
   assert.equal(await page.getByRole("tab", { name: "Manage" }).getAttribute("aria-selected"), "true");
   assert.deepEqual(s.errors, []);
 });

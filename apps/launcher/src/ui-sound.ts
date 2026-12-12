@@ -7,7 +7,7 @@
  * Off, Low or On, and its sound picked.
  */
 export type SoundName = "highClick" | "lowClick" | "whoosh" | "highWhoosh" | "lowWhoosh" | "whoom";
-export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "focusMove" | "settingsNav";
+export type SoundSlot = "cardPick" | "rowStep" | "cardLift" | "cardHover" | "buttonHover" | "rowSlide" | "pageChange" | "tabSlider" | "toggleOn" | "toggleOff" | "focusMove" | "settingsNav" | "globalCustom";
 export type SoundLevel = "off" | "low" | "on";
 export type SlotSetting = { level?: SoundLevel; sound?: SoundName };
 
@@ -24,8 +24,11 @@ export const SLOTS: [SoundSlot, SoundName][] = [
   ["rowSlide", "whoosh"],
   ["pageChange", "lowWhoosh"],
   ["tabSlider", "whoosh"],
+  ["toggleOn", "highClick"],
+  ["toggleOff", "lowClick"],
   ["focusMove", "lowClick"],
   ["settingsNav", "highClick"],
+  ["globalCustom", "lowClick"],
 ];
 const DEFAULTS = Object.fromEntries(SLOTS) as Record<SoundSlot, SoundName>;
 
@@ -35,11 +38,11 @@ export type GroupMode = "off" | "on" | "advanced";
 export const SOUND_GROUPS: [SoundGroup, SoundSlot[]][] = [
   ["cards", ["cardPick", "cardHover", "buttonHover", "cardLift"]],
   ["rows", ["rowStep", "rowSlide"]],
-  ["navigation", ["pageChange", "tabSlider", "focusMove", "settingsNav"]],
+  ["navigation", ["pageChange", "tabSlider", "toggleOn", "toggleOff", "focusMove", "settingsNav", "globalCustom"]],
 ];
 const GROUP_OF = Object.fromEntries(SOUND_GROUPS.flatMap(([g, list]) => list.map((slot) => [slot, g]))) as Record<SoundSlot, SoundGroup>;
 
-type SoundSettings = { selectionSoundOff?: boolean; uiSounds?: "off" | "advanced"; uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>; uiSoundSlots?: Partial<Record<SoundSlot, SlotSetting>> };
+type SoundSettings = { uiSoundsOff?: boolean; selectionSoundOff?: boolean; uiSounds?: "off" | "advanced"; uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>; uiSoundSlots?: Partial<Record<SoundSlot, SlotSetting>> };
 /**
  * A group's Off or On: its own, else as the one choice for all there was before. Advanced (once saved) is On: it only
  * shows the group's sounds in Settings, each always as set there.
@@ -50,18 +53,23 @@ let audio: AudioContext | null = null;
 let modes: Record<SoundGroup, GroupMode> = { cards: "on", rows: "on", navigation: "on" };
 let slots: Partial<Record<SoundSlot, SlotSetting>> = {};
 export const setUiSounds = (s: SoundSettings) => {
-  modes = { cards: groupMode(s, "cards"), rows: groupMode(s, "rows"), navigation: groupMode(s, "navigation") };
+  // Interface sounds turned off as a whole: every group quiet, each one's own choice kept.
+  modes = s.uiSoundsOff ? { cards: "off", rows: "off", navigation: "off" } : { cards: groupMode(s, "cards"), rows: groupMode(s, "rows"), navigation: groupMode(s, "navigation") };
   slots = s.uiSoundSlots ?? {};
 };
 
 /** Till when no click plays: a page changing by the shoulder buttons, whose own sound is enough (spatial.ts). */
 let hushed = 0;
+/** Another app is making sound, and Settings has the launcher go quiet for it (App.tsx). */
+let othersPlaying = false;
+export const setOthersPlaying = (on: boolean) => void (othersPlaying = on);
 export const hush = (ms: number) => void (hushed = performance.now() + ms);
 
 const LOW = 0.4;
 
 /** A slot's sound, as Settings has it. */
 export function sound(slot: SoundSlot) {
+  if (othersPlaying) return;
   const mode = modes[GROUP_OF[slot]];
   if (mode === "off") return;
   const own = slots[slot];
@@ -147,6 +155,15 @@ export function startSliderSounds() {
     (e) => {
       const button = (e.target as Element | null)?.closest?.(":is(.segmented, .layout-tabs) > button");
       if (button && button.getAttribute("aria-pressed") === "false" && !(button as HTMLButtonElement).disabled) sound("tabSlider");
+    },
+    true,
+  );
+  // A click as any switch (a toggle's tick box, anywhere) is turned on, and a lower one as it's turned off.
+  document.addEventListener(
+    "change",
+    (e) => {
+      const box = e.target as Element | null;
+      if (box instanceof HTMLInputElement && box.type === "checkbox" && box.closest(".toggle")) sound(box.checked ? "toggleOn" : "toggleOff");
     },
     true,
   );

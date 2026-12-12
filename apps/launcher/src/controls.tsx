@@ -1,6 +1,6 @@
 /** Settings: the controllers connected now, and keyboard and controller bindings. */
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine, Check, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, Ellipsis, Gamepad2, Keyboard, Play, Redo2, SkipBack, SkipForward, Undo2, Zap } from "lucide-react";
+import { CircleOff, Plug, Shapes, FlaskConical, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpToLine, Check, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, Ellipsis, Gamepad2, Keyboard, Play, Redo2, SkipBack, SkipForward, Undo2, Zap } from "lucide-react";
 import { PadGlyph } from "./pad-glyph";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -58,12 +58,13 @@ export function ControlSettings() {
           <div className="segmented" role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
             {(
               [
-                ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" })],
-                ["connection", t({ message: "Connection", comment: "Controller activates Simple mode: as soon as a controller is connected" })],
-                ["input", t({ message: "Input", comment: "Controller activates Simple mode: once a connected controller is pressed" })],
+                ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" }), <CircleOff size={15} aria-hidden="true" />],
+                ["connection", t({ message: "Connection", comment: "Controller activates Simple mode: as soon as a controller is connected" }), <Plug size={15} aria-hidden="true" />],
+                ["input", t({ message: "Input", comment: "Controller activates Simple mode: once a connected controller is pressed" }), <Gamepad2 size={15} aria-hidden="true" />],
               ] as const
-            ).map(([v, says]) => (
+            ).map(([v, says, icon]) => (
               <button key={v} type="button" aria-pressed={view.rowOnPad === v} disabled={settings.padOff} onClick={() => set({ rowOnPad: v })}>
+                {icon}
                 {says}
               </button>
             ))}
@@ -88,17 +89,28 @@ export function ControlSettings() {
           <div className="segmented" role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
             {(
               [
-                [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" })],
-                ["generic", t({ message: "Generic", comment: "Button prompts: drawn by the buttons' places, the same for every controller" })],
+                [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" }), <Gamepad2 size={15} aria-hidden="true" />],
+                ["generic", t({ message: "Generic", comment: "Button prompts: drawn by the buttons' places, the same for every controller" }), <Shapes size={15} aria-hidden="true" />],
+                ["icons", t({ message: "Icons (experimental)", comment: "Button prompts: drawn by the buttons' places, the one meant drawn as an icon for what it does" }), <FlaskConical size={15} aria-hidden="true" />],
               ] as const
-            ).map(([v, says]) => (
+            ).map(([v, says, icon]) => (
               <button key={says} type="button" aria-pressed={settings.padPrompts === v} disabled={settings.padOff} onClick={() => setSettings({ ...settings, padPrompts: v })}>
+                {icon}
                 {says}
               </button>
             ))}
           </div>
         </div>
       </div>
+      <label className="toggle settings-dependent">
+        <input
+          type="checkbox"
+          checked={!settings.padHintIconsOff}
+          disabled={settings.padOff || settings.padHintsOff}
+          onChange={(e) => setSettings({ ...settings, padHintIconsOff: !e.target.checked })}
+        />
+        <OptionText name={<Trans comment="Setting in Settings → Controllers: an icon in each button hint for what it does">Action icons</Trans>} description={<Trans comment="Under the Action icons setting">Show an icon for what each button does, between the button and its words</Trans>} />
+      </label>
       <label className="toggle settings-dependent">
         <input
           type="checkbox"
@@ -183,7 +195,7 @@ export function BindingSettings() {
               ? bindings.pad[action].map((b, i) => (
                   <span key={b} className="pad-binds">
                     {i > 0 && <span className="pad-or">/</span>}
-                    <PadGlyph binding={b} labels={labels} generic={settings.padPrompts === "generic"} />
+                    <PadGlyph binding={b} labels={labels} generic={Boolean(settings.padPrompts)} />
                   </span>
                 ))
               : "—"

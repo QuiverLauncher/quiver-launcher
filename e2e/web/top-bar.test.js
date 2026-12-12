@@ -108,7 +108,7 @@ test("a long name leaves the bar when it doesn't fit, and is in the account's me
     await page.locator(".account-menu-name").getByText(name).waitFor();
     await page.keyboard.press("Escape");
 
-    await page.setViewportSize({ width: 1600, height: 700 });
+    await page.setViewportSize({ width: 1850, height: 700 });
     await opened.until(async () => (await measure(page)).level === 0);
     await account.getByText(name).waitFor();
   } finally {

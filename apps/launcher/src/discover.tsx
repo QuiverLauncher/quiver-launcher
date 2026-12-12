@@ -5,6 +5,7 @@
  * shows the same in the grid, its consoles on the console filter. The player can hide rows and put them in another
  * order (discover-rows.ts): a hidden shelf isn't asked for, unless the featured apps are picked from it.
  */
+import { Store as CatalogIcon } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -69,8 +70,8 @@ export function useShelves(keys: readonly ShelfKey[]) {
 
 const shelfMemoryKey = (key: ShelfKey, os: Os) => `${os}|${key}`;
 
-/** A hero as wide as the launcher shows one: the window less its side bar. */
-export const launcherHero = (url: string) => heroSources(url, "calc(100vw - 120px)");
+/** A hero as the launcher shows one: a copy larger than the window is wide, as an app page's banner (reaching under the top bar and the tabs) is tall enough to stretch a copy just as wide. */
+export const launcherHero = (url: string) => heroSources(url, "160vw");
 
 /** A shelf's apps for this computer, kept for the next time Browse shows it. */
 async function fetchShelf(client: ApiClient, key: ShelfKey, os: Os): Promise<Entry[]> {
@@ -323,6 +324,10 @@ export function MoreLikeThis({ entry, onOpen, action, held }: { entry: Entry; on
   const inLibrary = new Set(library.map((i) => i.id));
   return (
     <div className={looks.look === "wide" ? "app-more wide-cards" : "app-more"}>
+      {/* A line with room over and under it before the shelf, and the catalog's icon before its title (the shared
+          shelf takes only words, so it's placed over the title's start, app.css). */}
+      <hr className="app-more-divider" />
+      <CatalogIcon className="app-more-icon" size={18} aria-hidden="true" />
       <Shelf title={i18n._(MORE_LIKE_THIS)} loading={!entries}>
         {entries?.map((e) => (
           <EntryCard

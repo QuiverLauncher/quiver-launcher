@@ -5,11 +5,13 @@
  * site's backend live, through the same signed-in Convex client as the
  * library sync (account.tsx).
  */
+import { animalFor } from "./animal-avatar";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useConvex, useMutation, usePaginatedQuery, useQuery, type ConvexReactClient } from "convex/react";
 import { getFunctionName, makeFunctionReference, type FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import { ArrowLeft, Bell, ChevronRight, BellOff, Eye, EyeOff, Flag, Lock, LockOpen, MessageSquare, MessagesSquare, Pencil, Pin, PinOff, Search, X } from "lucide-react";
+import { MessagesSquare as SectionMessagesSquare } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -210,7 +212,7 @@ export function Linkified({ text }: { text: string }) {
 }
 
 function Avatar({ author }: { author: Author }) {
-  return author.avatar ? <img className="avatar" src={author.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{author.author.slice(0, 1).toUpperCase()}</span>;
+  return author.avatar ? <img className="avatar" src={author.avatar} alt="" /> : <span className="avatar animal" aria-hidden="true">{animalFor(author.author)}</span>;
 }
 
 function Name({ author }: { author: Author }) {
@@ -412,7 +414,8 @@ function Details({ id }: { id: string }) {
   if (!thread) return null;
   return (
     <section className="panel content-panel thread-details" aria-label={t`About this discussion`}>
-      <h2 className="eyebrow">
+      <h2 className="eyebrow section-title">
+        <SectionMessagesSquare size={15} aria-hidden="true" />
         <Trans comment="Heading over a discussion's facts, in the column beside it">DISCUSSION</Trans>
       </h2>
       <dl>

@@ -18,8 +18,8 @@ test("a long README: the d-pad reads through it, the right stick and Page Down s
   // Down a press at a time: a step at most, through the text rather than past it, to the link at its end.
   let steps = 0;
   for (let i = 0; i < 40 && !(await reach.focused(app)).includes("the notes"); i++) {
-    // At the fold, Read more: A opens the rest, and the d-pad reads on from there.
-    if ((await reach.focused(app)).startsWith('button "Read more"')) await reach.press(app, "South");
+    // At the fold, Show all: A opens the rest, and the d-pad reads on from there.
+    if ((await reach.focused(app)).startsWith('button "Show all"')) await reach.press(app, "South");
     const before = await y();
     await reach.press(app, "DPadDown");
     const by = (await y()) - before;

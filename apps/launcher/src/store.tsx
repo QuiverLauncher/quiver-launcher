@@ -1808,6 +1808,8 @@ export type Settings = {
   smoothScrollOff?: boolean;
   /** The Single row layout's wheel: each notch picks the next card along (grows it), rather than sliding the row 3 or 4 cards. */
   rowWheelCards?: boolean;
+  /** The wheel over the library's rows (Simple's, or Grid's rows) scrolls up and down as anywhere else: On Row Hover's Vertical Default. */
+  rowWheelVertical?: boolean;
   /** With Card by card: the mouse over the library's rows (Simple's, or Grid's rows) only says which row the wheel moves along; it picks no game. */
   rowHoverOff?: boolean;
   /** Settings' parts start folded away when a section opens (settings-page.tsx's useFolding); unset, open. */
@@ -1819,8 +1821,27 @@ export type Settings = {
   settingsFolds?: Record<string, boolean>;
   /** A sound file played behind the launcher, looped (music.ts), as in Quiver Launcher 3. */
   music?: string;
+  /** An app's info page: its README section closed (detail.tsx), as projectDetailsClosed is App details'. */
+  readmeClosed?: boolean;
+  /** The top bar's Sound button: all of Quiver's sounds and music muted. */
+  soundMuted?: boolean;
+  /** Settings → Top Bar: in full screen, no Minimize or Close window buttons (window-bar.tsx). */
+  windowButtonsFullscreenOff?: boolean;
+  /** Settings → Sounds: Background music turned off (its file kept for turning on again). */
+  musicOff?: boolean;
+  /** Settings → Sounds: the music keeps playing while another window is in front. */
+  musicUnfocused?: boolean;
+  /** Settings → Sounds' music list: its groups of files, which of them play (on), and in order or shuffled. */
+  musicPlaylist?: MusicPlaylist;
+  /** Settings → Sounds: all Interface sounds turned off (each group's choice kept). */
+  uiSoundsOff?: boolean;
   /** Its volume, 0 to 1; unset, music.ts's default. */
   musicVolume?: number;
+  /** Its Music and UI sounds buttons: which of them go quiet while another app makes sound (Windows); neither, it's off. */
+  quietOthersMusic?: boolean;
+  quietOthersSounds?: boolean;
+  /** Seconds of quiet from other apps before Quiver's sounds and music come back; unset, 2. */
+  quietOthersResume?: number;
   /** Settings → Sounds: no tick as a card's picked (ui-sound.ts). */
   selectionSoundOff?: boolean;
   /** Settings → Sounds' UI sounds: none, or each set on its own (Advanced); unset, all on (ui-sound.ts). */
@@ -1831,10 +1852,18 @@ export type Settings = {
   uiSoundGroups?: Partial<Record<SoundGroup, "off" | "advanced">>;
   /** Each library layout's own Background music, Interface sounds or Mouse and rows; unset, the global ones (layout-settings.ts). */
   layoutOwn?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", Partial<Settings>>>>>;
+  /** A layout's own of a part turned off: kept in layoutOwn for turning on again, the global ones used meanwhile. */
+  layoutOwnOff?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", true>>>>;
+  /** The settings each layout changed in its own parts, by hand, as paths (layout-settings.ts's changedOf). */
+  layoutOwnSet?: Partial<Record<"sidebar" | "grid" | "row", Partial<Record<"music" | "sounds" | "rows", string[]>>>>;
   /** Library look's General and Cards: the layouts (List, Grid, Simple) whose are their own (custom), not the ones they share (library-view.tsx). */
   lookCustom?: Partial<Record<"grid" | "sidebar" | "row", { general?: true; cards?: true }>>;
   /** The shared General and Cards settings, and each custom layout's own: whichever the library isn't showing now, put back as it goes into a layout. */
   lookByLayout?: Partial<Record<"shared" | "grid" | "sidebar" | "row", { general?: Record<string, unknown>; cards?: Record<string, unknown> }>>;
+  /** Library look options each layout changed by hand while custom, by key (details by each: details.icon): their dots. */
+  lookChanged?: Partial<Record<"grid" | "sidebar" | "row", string[]>>;
+  /** New library look's sections each layout has its own of (look-own.ts): their values, what it changed by hand, off. */
+  lookOwn?: Partial<Record<"grid" | "sidebar" | "row", Partial<Record<string, { values: Record<string, unknown>; changed: string[]; off?: true }>>>>;
   /** A picture behind the library's grid (library-background.tsx), as in Quiver Launcher 3. */
   libraryBackground?: string;
   /** Its opacity, 0 to 1; unset, library-background.tsx's default. */
@@ -1849,6 +1878,10 @@ export type Settings = {
   libraryBackgroundGames?: "hover" | "auto" | "banner";
   /** What's behind the library's grid (library-background.tsx): the picture, something moving, or nothing; unset, the picture if there is one. */
   libraryBackgroundEffect?: "off" | "picture" | "bubbles" | "waves" | "game";
+  /** Picture: how dark it's made, 0 to 3 (none, a little, half, a lot); unset, 2. */
+  libraryBackgroundDarken?: number;
+  /** Picture: how blurred, 0 to 3 (none, a little, more, a lot); unset, 2. */
+  libraryBackgroundBlur?: number;
   /** Light or dark; unset follows the system. */
   theme?: Theme;
   /** The language Quiver shows in (@quiverlauncher/i18n); unset follows the system. */
@@ -1899,8 +1932,11 @@ export type Settings = {
   padOff?: boolean;
   /** No hints along the bottom for what a controller's buttons do. */
   padHintsOff?: boolean;
+  /** The button hints without an icon for what each does, between the button and its words (on by default). */
+  padHintIconsOff?: boolean;
   /** Controller prompts drawn by the buttons' places, the same for every controller, not as the one used last names them (pad-glyph.tsx). */
-  padPrompts?: "generic";
+  /** Generic: the face buttons drawn by their place. Icons (experimental): the same, the one meant drawn as an icon for what it does. */
+  padPrompts?: "generic" | "icons";
   /** Holding buttons together doesn't close the game being played (src-tauri/src/session.rs). */
   closeComboOff?: boolean;
   /** The buttons that close it, as gamepad.rs names them; unset is Start + Select (CLOSE_COMBOS in controls.tsx). */
@@ -1951,6 +1987,10 @@ export type Settings = {
   syncFolder?: string;
   /** Quiver Launcher has started here before. */
   launched?: boolean;
+  /** The Quiver version that ran last: another one at start is an update (support-banner.tsx). */
+  lastRunVersion?: string;
+  /** The version the Support Quiver banner shows for, until it's dismissed. */
+  supportBannerFor?: string;
   /** The first-run notice offering to bring over a Quiver Launcher 3 library was answered. */
   oldLibraryNoticeSeen?: boolean;
   /** A Quiver Launcher 3 library was brought over here (importOld). */
@@ -1966,6 +2006,10 @@ export type Settings = {
    * hasn't blocked, as soon as it's out, without asking.
    */
   appUpdates?: "newest";
+  /** Apps in Pioneer mode (their Releases tab): each gets its newest release right away, as Newest right away does for all. */
+  pioneerApps?: string[];
+  /** Apps turned out of Pioneer mode while it's every app's default (appUpdates "newest"). */
+  pioneerOffApps?: string[];
   /** Asked once which: in the setup, or by the banner for a player set up before it. */
   appUpdatesAsked?: boolean;
   /** Apps install their updates by themselves, unless an app says otherwise (`Install.updates`). Unset: they offer them. */
@@ -2799,16 +2843,18 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // Which release still in its 48-hour wait each install could update to, asked once for each newest release
   // upstream. With Newest right away it's the app's update (`now`); otherwise only what the player can ask for.
   const newestRightAway = settings.appUpdates === "newest";
+  // Newest right away for every app, or this one in Pioneer mode.
+  const rightAwayFor = (id: string) => pioneerOn(settings, id);
   const lookingEarly = useRef(new Set<string>());
   useEffect(() => {
     // The setting changed: what was looked up stays, and is the update or isn't.
-    if (Object.values(catalog).some((e) => e.early && Boolean(e.early.now) !== newestRightAway))
+    if (Object.entries(catalog).some(([id, e]) => e.early && Boolean(e.early.now) !== rightAwayFor(id)))
       setCatalog((c) =>
         Object.fromEntries(
           Object.entries(c).map(([id, e]) => {
             if (!e.early) return [id, e];
             const { now: _, ...early } = e.early;
-            return [id, { ...e, early: newestRightAway ? { ...early, now: true as const } : early }];
+            return [id, { ...e, early: rightAwayFor(id) ? { ...early, now: true as const } : early }];
           }),
         ),
       );
@@ -2828,7 +2874,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         .then(({ items }) => {
           const found = earlyHere(entry, items, install);
           const release = found && { version: found.version, releasedAt: found.releasedAt };
-          const early = { of, ...(release ? { release } : {}), ...(newestRightAway ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
+          const early = { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
           setCatalog((c) => (c[item.id] ? { ...c, [item.id]: { ...c[item.id], early } } : c));
         })
         // Offline, or a site without the history: only verified updates show, and it's asked again when something next changes.
@@ -2836,7 +2882,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         .catch(() => {})
         .finally(() => lookingEarly.current.delete(asked));
     }
-  }, [catalog, installs, library, client, newestRightAway]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [catalog, installs, library, client, newestRightAway, settings.pioneerApps, settings.pioneerOffApps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An app installed unverified turns verified once the site verifies that
   // version, if it's the same file; otherwise the player hears it differs. A
@@ -3060,7 +3106,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // it's newer than the verified one and than what's installed. Read from the site again here, so one blocked
       // since is never taken. No answer, or a site without the history: the verified one, as ever.
       let early: HistoryRelease | undefined;
-      if ((newestRightAway || options.early) && !chosen && !custom) {
+      if ((rightAwayFor(entry.id) || options.early) && !chosen && !custom) {
         const history = await client.releaseHistory(entry.slug, 100).then((page) => page.items, () => undefined);
         const found = history && earlyHere(entry, history, was, options.platform);
         if (found && (!here || found.releasedAt > here.releasedAt) && (!was || newerThan(found, was))) early = found;
@@ -3070,7 +3116,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         if (of) {
           const release = found && { version: found.version, releasedAt: found.releasedAt };
           const pre = prereleasesFor(entry.id);
-          const saved = { of, ...(release ? { release } : {}), ...(newestRightAway ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
+          const saved = { of, ...(release ? { release } : {}), ...(rightAwayFor(entry.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
           setCatalog((c) => (c[entry.id] ? { ...c, [entry.id]: { ...c[entry.id], early: saved } } : c));
         }
       }
@@ -3078,7 +3124,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // to wait, and when the player asks for it, unless VirusTotal warned of or flagged it (not while it's still
       // scanning). Waiting 48 hours, the player who asked for it is always asked, as for any unverified release. An
       // automatic update takes the verified one meanwhile, or waits when there's none newer.
-      if (early && (!newestRightAway || (!auto && scanAsks(early.scan)))) {
+      if (early && (!rightAwayFor(entry.id) || (!auto && scanAsks(early.scan)))) {
         if (auto) {
           if (!here || !was || !newerThan(here, was)) {
             waiting.current.set(`${entry.id}@${bare(early.version)}`, early.checkEndsAt ?? Infinity);
@@ -3086,7 +3132,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             return;
           }
           early = undefined;
-        } else if (!(await ask({ entry, version: early.version, reasons: early.reasons, scan: early.scan, checkEndsAt: early.checkEndsAt, early: newestRightAway ? "scan" : "asked" }))) return stop("unverified_prompt");
+        } else if (!(await ask({ entry, version: early.version, reasons: early.reasons, scan: early.scan, checkEndsAt: early.checkEndsAt, early: rightAwayFor(entry.id) ? "scan" : "asked" }))) return stop("unverified_prompt");
       }
       if (early) unverified = true;
       let release = chosen ?? (early ? fromSite(early) : here) ?? (custom ? latestOf(listed!) : listed![0]);
@@ -3241,7 +3287,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // again.
       const chose = asset;
       const why = unapproved.some((a) => a.id === chose.id) ? "unapproved" : !custom && !unverified ? unverifiedFile(asset, release) : undefined;
-      if (why === "changed" && auto && newestRightAway) unverified = true;
+      if (why === "changed" && auto && rightAwayFor(entry.id)) unverified = true;
       else if (why) {
         if (auto) return waitForPlayer(asset.checkEndsAt ?? Infinity);
         // One a maintainer didn't tick with its own scan: the scan, as it may not have finished.
@@ -4447,3 +4493,13 @@ function usePersist(name: "library" | "installs" | "catalog" | "settings" | "col
     else native.writeState(name, value);
   }, [name, value]);
 }
+
+/** Whether an app is in Pioneer mode: its own choice, else every app's default (Newest right away). */
+export function pioneerOn(settings: Settings, id: string): boolean {
+  if (settings.appUpdates === "newest") return !settings.pioneerOffApps?.includes(id);
+  return Boolean(settings.pioneerApps?.includes(id));
+}
+
+/** A group in Settings → Sounds' music list: its files, whether it plays, and which of its files don't. */
+export type MusicGroup = { name: string; files: string[]; off?: boolean; offFiles?: string[] };
+export type MusicPlaylist = { groups: MusicGroup[]; shuffle?: boolean };

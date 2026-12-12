@@ -3,13 +3,14 @@
  * the focused control (spatial.ts's buttonsNow), labelled as on the controller
  * used last, by the player's bindings. Settings can hide it.
  */
+import { ArrowLeft, ArrowUpDown, ArrowUpToLine, ChevronsLeftRight, CircleCheck, Download, Info, Layers, MoreHorizontal, Play, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@lingui/core/macro";
 import { native, type PadLabels } from "./native";
 import { useLauncher } from "./store";
 import { DEFAULT_PAD, buttonsNow, confirmButton, haloMoved, label, pageArea, quickButton, takesText, withDefaults, type Action, type Bindings } from "./spatial";
 import { boxZoom } from "./zoom";
-import { PadGlyph } from "./pad-glyph";
+import { PadGlyph, isFace } from "./pad-glyph";
 
 /**
  * Something the launcher's told of and can ask for (the controllers, what they call their buttons), kept once for
@@ -53,8 +54,8 @@ export function TabPrompt({ step }: { step: "prevTab" | "nextTab" | "back" }) {
   const binding = withDefaults(settings.pad, DEFAULT_PAD)[step][0];
   if (!pads.length || settings.padOff || settings.padHintsOff || labels?.desktop || !binding) return null;
   return (
-    <span className="tab-prompt" data-step={step} data-generic={settings.padPrompts === "generic" || undefined} aria-hidden="true">
-      {settings.padPrompts === "generic" ? <PadGlyph binding={binding} labels={labels} generic /> : label("pad", binding, labels)}
+    <span className="tab-prompt" data-step={step} data-generic={Boolean(settings.padPrompts) || undefined} aria-hidden="true">
+      {settings.padPrompts ? <PadGlyph binding={binding} labels={labels} generic /> : label("pad", binding, labels)}
     </span>
   );
 }
@@ -112,7 +113,9 @@ export function PadHints() {
   const quickGlyph = shown && !labels?.desktop && bound.quick[0] ? label("pad", bound.quick[0], labels) : "";
   const confirmGlyph = shown && bound.confirm[0] ? label("pad", bound.confirm[0], labels) : "";
   // Generic prompts: the face button by its place, drawn as four circles (app.css), in place of its name.
-  const generic = settings.padPrompts === "generic";
+  const generic = Boolean(settings.padPrompts);
+  // Icons (experimental): a face button drawn as what it does, in place of the icon beside it.
+  const iconFaces = settings.padPrompts === "icons";
   const quickFace = generic && bound.quick[0] ? (FACE_PLACE[bound.quick[0]] ?? "") : "";
   const confirmFace = generic && bound.confirm[0] ? (FACE_PLACE[bound.confirm[0]] ?? "") : "";
   const glyphs = useRef({ quickGlyph, confirmGlyph, quickFace, confirmFace });
@@ -236,17 +239,20 @@ export function PadHints() {
         const bindings = action === "scrollDown" ? scrollBindings(bound) : bound[action].slice(0, 1);
         return bindings.length ? [{ action: action as string, bindings, does }] : [];
       });
+  // An icon for what each does, between the button and its words (Action icons, on by default).
+  const icons = !settings.padHintIconsOff;
   const hint = ({ action, bindings, does }: (typeof hints)[number]) => (
     <span key={action} data-action={action} data-minor={MAIN.includes(action) ? undefined : ""}>
       {generic ? (
         <span className="pad-glyph pad-glyph-drawn">
           {bindings.map((b) => (
-            <PadGlyph key={b} binding={b} labels={labels} generic />
+            <PadGlyph key={b} binding={b} labels={labels} generic icon={iconFaces && isFace(b) ? <HintIcon action={action} does={does} /> : undefined} />
           ))}
         </span>
       ) : (
         <span className="pad-glyph">{bindings.map((b) => nameOf(b, labels)).join(" ")}</span>
       )}
+      {icons && !(iconFaces && bindings.some(isFace)) && <HintIcon action={action} does={does} />}
       {does}
     </span>
   );
@@ -261,4 +267,23 @@ export function PadHints() {
       {main.map(hint)}
     </footer>
   );
+}
+
+/** What a button does, as an icon: by its action, and for Confirm, Quick action and Back, by what they say they do there. */
+function HintIcon({ action, does }: { action: string; does: string }) {
+  const Icon: LucideIcon =
+    action === "options"
+      ? MoreHorizontal
+      : action === "back"
+        ? does === t`Ways to play` ? Layers : ArrowLeft
+        : action === "quick"
+          ? does === t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" }) ? Info : Download
+          : action === "confirm"
+            ? does === t({ message: "Play", comment: "Controller hint: what Confirm does on a library card" }) ? Play : CircleCheck
+            : action === "top"
+              ? ArrowUpToLine
+              : action === "prevTab" || action === "nextTab"
+                ? ChevronsLeftRight
+                : ArrowUpDown;
+  return <Icon className="pad-hint-icon" size={15} aria-hidden="true" />;
 }

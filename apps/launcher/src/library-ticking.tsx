@@ -493,7 +493,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
  * or the player's own files, only that), or with Keep files they only leave it, every folder left where it is. Says
  * which, and that saves kept in their folders go with them.
  */
-function UninstallTicked({ ids, remove, onClose, onDone }: { ids: string[]; remove: boolean; onClose: () => void; onDone: () => void }) {
+export function UninstallTicked({ ids, remove, onClose, onDone }: { ids: string[]; remove: boolean; onClose: () => void; onDone: () => void }) {
   const { installs, catalog, library, uninstall, remove: removeApp, setNotice } = useLauncher();
   const installed = ids.filter((id) => installs[id] && !installs[id].local);
   const going = remove ? ids : installed;

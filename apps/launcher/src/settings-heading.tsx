@@ -3,7 +3,7 @@
  * folded, a fuller one while it's open, both above the line under the heading (app.css). The folding is
  * settings-page.tsx's useFolding.
  */
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 /**
  * A setting's text: its short name (three words or so), and under it, smaller and softer, a line saying more. For a
@@ -18,10 +18,25 @@ export function OptionText({ name, description }: { name: ReactNode; description
   );
 }
 
-/** A group's title within a part: its icon, its name, and a line on to the part's edge, over the settings in it (app.css). */
-export function SettingsGroup({ icon, title, extra }: { icon: ReactNode; title: ReactNode; extra?: ReactNode }) {
+/**
+ * A setting as Settings lays one out, outside Settings (an app's My installation): its icon, its name and a line under
+ * it at the left, its control (a switch, choices, a button) at the right.
+ */
+export function SettingRow({ icon, name, description, children, tip, sub, off }: { icon: ReactNode; name: ReactNode; description?: ReactNode; children: ReactNode; tip?: string; sub?: boolean; off?: boolean }) {
+  // `sub`: part of the setting over it, indented under it; `off`: greyed, not doing anything now.
   return (
-    <div className="settings-group-title">
+    <div className="setting-row" data-tip={tip} data-sub={sub || undefined} data-off={off || undefined}>
+      <span className="setting-row-icon">{icon}</span>
+      <OptionText name={name} description={description} />
+      <div className="setting-row-control">{children}</div>
+    </div>
+  );
+}
+
+/** A group's title within a part: its icon, its name, and a line on to the part's edge, over the settings in it (app.css). */
+export function SettingsGroup({ icon, title, extra, ref }: { icon: ReactNode; title: ReactNode; extra?: ReactNode; ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div ref={ref} className="settings-group-title">
       {icon}
       <span>{title}</span>
       {/* Past the line, at its end (app.css). */}

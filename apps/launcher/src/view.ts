@@ -204,8 +204,8 @@ export const BANNER_PLACES: [BannerPlace, MessageDescriptor][] = [
 ];
 export type BannerScroll = "page" | "slides";
 export const BANNER_SCROLLS: [BannerScroll, MessageDescriptor][] = [
-  ["page", msg({ message: "Scroll down", comment: "Library view option, Banners: the mouse wheel over them scrolls the page, as anywhere else" })],
-  ["slides", msg({ message: "Scroll tabs", comment: "Library view option, Banners: the mouse wheel over them goes to the next or previous slide" })],
+  ["page", msg({ message: "Ignore", comment: "Library view option, Banners: the mouse wheel over them scrolls the page, as anywhere else" })],
+  ["slides", msg({ message: "Banner tabs", comment: "Library view option, Banners: the mouse wheel over them goes to the next or previous slide" })],
 ];
 export type SearchLook = "classic" | "clear" | "acrylic";
 export const SEARCH_LOOKS: [SearchLook, MessageDescriptor][] = [

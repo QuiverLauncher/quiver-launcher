@@ -14,7 +14,7 @@
  * has it; a controller's Options button lists the ports instead.
  */
 import { memo, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { ArrowRight, Check, ChevronDown, CloudDownload, Info, Download, EyeOff, FolderOpen, History, Layers, Pin, Play, Plus, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, CloudDownload, Info, Download, EyeOff, FolderOpen, History, Layers, Pin, Play, Plus, ShieldCheck, TriangleAlert } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
@@ -25,7 +25,8 @@ import { OverMenu, VersionsDialog, foldersOn } from "./detail";
 import { native, type Config } from "./native";
 import { CardArt, artSizes } from "./library-view";
 import { CopyStatus, Popover } from "./library";
-import { CardMenu, GameMenu } from "./card-menu";
+import { CardMenu, GameMenu, InCardPanel } from "./card-menu";
+import { createPortal } from "react-dom";
 import { gameVersionLabel } from "./game";
 import { openGamePage, useGameApps } from "./ways-to-play";
 import type { Stack } from "./group";
@@ -197,10 +198,11 @@ type TileProps = {
  * A card's name, with the app's own icon before it when the player shows icons (Browse's card detail), so apps for the
  * same game, with the same box art, tell apart. Not on a card whose picture is that icon already.
  */
-function TileTitle({ text, entry, details, image }: { text: string; entry?: Entry; details: readonly LibraryDetail[]; image: CardImage }) {
+/** `fade`: a name put in another's place, fading in (a way to play picked in the card's list, Simple layout). */
+function TileTitle({ text, entry, details, image, fade }: { text: string; entry?: Entry; details: readonly LibraryDetail[]; image: CardImage; fade?: boolean }) {
   const icon = entry && image !== "icon" && details.includes("icon") ? ownIcon(entry) : undefined;
   return (
-    <span className={icon ? "card-title with-icon" : "card-title"}>
+    <span className={`${icon ? "card-title with-icon" : "card-title"}${fade ? " title-fade" : ""}`}>
       {icon && <TitleIcon key={icon} src={icon} />}
       <ScrollingText text={text} />
     </span>
@@ -322,6 +324,7 @@ const Tile = memo(function Tile({
       ref={card}
       className="entry-card library-tile"
       data-slug={entry.slug}
+      data-hero={latest.libraryArt?.hero || latest.libraryArt?.header || undefined}
       data-letter={letter}
       data-copy={copy}
       data-installed={Boolean(install)}
@@ -623,7 +626,7 @@ function PortChoice({ game, ports, chosen, onPick, onOpen, close }: { game: { sl
         const on = port.id === chosen?.id;
         const have = copyFor(catalog[port.id] ?? port, installs[port.id], jobs[port.id]);
         return (
-          <div key={port.id} className="port-choice-row">
+          <div key={port.id} className="port-choice-row" data-name={port.projectName}>
             <button type="button" role="menuitemradio" aria-checked={on} className="port-choice" title={t({ message: "The selected game will take over the card's buttons", comment: "Tooltip on a game in a library card's list of its installed ports" })} onClick={() => onPick(port)}>
               <span className="port-choice-on">{on && <Check size={15} aria-hidden="true" />}</span>
               <CardArt entry={port} image="icon" sizes="32px" />
@@ -737,6 +740,23 @@ const Game = memo(
       setSettings({ ...settings, gamePorts: { ...settings.gamePorts, [game.id]: port.id } });
     };
     const article = useRef<HTMLElement>(null);
+    // The Simple layout: its ways to play in the card itself (InCardPanel), not a list over it.
+    const [portsInCard, setPortsInCard] = useState(false);
+    // The way to play under the pointer or the focus in that list: its name in the card's, fading in, till the list closes.
+    const [peek, setPeek] = useState<string | null>(null);
+    const peeked = useRef(false);
+    if (peek) peeked.current = true;
+    const peekAt = (e: { target: EventTarget }) => {
+      const name = (e.target as Element).closest?.<HTMLElement>(".port-choice-row")?.dataset.name;
+      if (name) setPeek(name);
+    };
+    const portsHere = (e: ReactMouseEvent) => {
+      if (!(e.target as Element).closest(".tile-ports, .tile-choose") || !article.current?.closest(".bottom-row")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPortsInCard(true);
+    };
+    const overlay = portsInCard ? article.current?.querySelector(".tile-overlay") : null;
     const first = ports[0];
     const coverArt = coverOf(first);
     const wide = Boolean(first.libraryArt?.header || first.libraryArt?.capsule);
@@ -770,9 +790,9 @@ const Game = memo(
       onOpen(chosen ?? mine);
     };
     return (
-      <article ref={article} className="entry-card library-tile game-tile" data-game={game.slug} data-letter={letter} data-copy={copy} data-installed={installed} data-busy={busy ? "" : undefined} data-round={(!busy && (apps > 1 || Boolean(ready))) || undefined} data-tick={tick || undefined} data-ticked={ticked || undefined} onClickCapture={clickGame}>
+      <article ref={article} className="entry-card library-tile game-tile" data-game={game.slug} data-hero={(chosen ?? mine).libraryArt?.hero || (chosen ?? mine).libraryArt?.header || undefined} data-letter={letter} data-copy={copy} data-installed={installed} data-busy={busy ? "" : undefined} data-round={(!busy && (apps > 1 || Boolean(ready))) || undefined} data-tick={tick || undefined} data-ticked={ticked || undefined} onClickCapture={clickGame}>
         {/* TV mode's has no ⋯ button (a mouse's), and its menu, closed, gives the focus back to the card. */}
-        {tv && menu && <GameMenu entry={mine} onOpen={openMine} target={() => article.current} bare where="card" heading={heading} pad={false} />}
+        {tv && menu && <GameMenu entry={mine} onOpen={openMine} target={() => article.current} bare where="card" heading={heading} />}
         <Popover
           label={title}
           panelLabel={t`Ways to play ${title}`}
@@ -791,7 +811,7 @@ const Game = memo(
                   <>
                     <TileTags entry={one} ports={ports} details={details} consoleNames={consoleNames} />
                     <span className="tile-name">
-                      <TileTitle text={nameOrder === "app" && chosen ? chosen.projectName : title} entry={one ?? chosen ?? first} details={details} image={image} />
+                      <TileTitle key={peek ?? ""} text={peek ?? (nameOrder === "app" && chosen ? chosen.projectName : title)} entry={one ?? chosen ?? first} details={details} image={image} fade={peeked.current} />
                       <Mark copy={copy} marks={marks} installed={installedMarks} gettable={gettable} />
                     </span>
                     {details.includes("subtitle") && (
@@ -815,7 +835,24 @@ const Game = memo(
             </OverMenu.Provider>
           )}
         </Popover>
-        <div className={`tile-overlay${!busy && apps > 1 && chosen ? " has-ports" : ""}${!tv && menu && folders && (chosen ? chosenReady : ready) ? " has-folder" : ""}`}>
+        {overlay &&
+          createPortal(
+            <InCardPanel label={t`Choose another way to play ${title}`} close={() => (setPortsInCard(false), setPeek(null))} className="ports-inmenu">
+              {(done) => (
+                <div className="card-inmenu-ports" onPointerOver={peekAt} onFocus={peekAt}>
+                  {/* Back out of it, at the top, as the card's menu has. */}
+                  <button type="button" className="game-menu-back" onClick={done}>
+                    <ChevronLeft size={15} aria-hidden="true" />
+                    {t({ message: "Ways to play", comment: "Back, at the top of a library card's list of a game's ways to play" })}
+                  </button>
+                  <hr className="ways-divider" />
+                  <PortChoice game={game} ports={ports} chosen={chosen} onPick={(port) => (done(), choose(port))} onOpen={(port) => (done(), onOpen(port))} close={done} />
+                </div>
+              )}
+            </InCardPanel>,
+            overlay,
+          )}
+        <div className={`tile-overlay${!busy && apps > 1 && chosen ? " has-ports" : ""}${!tv && menu && folders && (chosen ? chosenReady : ready) ? " has-folder" : ""}`} onClickCapture={portsHere}>
           {!tv && menu && (
             <div className="tile-icons">
               <button type="button" className="tile-icon tile-info" title={t`App page`} onClick={openMine}>
@@ -838,7 +875,7 @@ const Game = memo(
                   </span>
                 </button>
               )}
-              <CardMenu entry={mine} onOpen={openMine} heading={heading} pad={false} />
+              <CardMenu entry={mine} onOpen={openMine} heading={heading} />
             </div>
           )}
           {/* Its ports: a small button at the top left, the stack and how many, to choose one; shown hovered or not (app.css). */}

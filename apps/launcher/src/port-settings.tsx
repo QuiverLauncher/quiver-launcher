@@ -4,6 +4,8 @@
  * to the port's settings file at once, or kept for Play's command line. What the game itself changed shows when it
  * closes.
  */
+import { InfoBox } from "./info-box";
+import { Settings2 as GroupIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -70,11 +72,13 @@ export function PortSettingsTab({ entry, state }: { entry: Entry; state: PortSet
       <p className="muted">
         <Trans>These are the game's own settings, as its developer lists them. Changes go into its settings file straight away, and changes you make in the game show here once it closes.</Trans>
       </p>
-      {shown.map((s, i) => (
-        <div key={s.id}>
-          {s.group && s.group !== shown[i - 1]?.group && <h4 className="port-settings-group">{s.group}</h4>}
-          <Row setting={s} onChange={(pick) => void change(s.id, pick)} />
-        </div>
+      {/* Each of its groups a folding box, as the info page's; settings in none, one box of their own first. */}
+      {groupsOf(shown).map(({ group, settings }) => (
+        <InfoBox key={group ?? ""} id={`port-settings:${group ?? ""}`} icon={<GroupIcon size={15} aria-hidden="true" />} title={group ?? t({ message: "General", comment: "Box of a game's own settings that its setup file puts in no group" })}>
+          {settings.map((s) => (
+            <Row key={s.id} setting={s} onChange={(pick) => void change(s.id, pick)} />
+          ))}
+        </InfoBox>
       ))}
       {hidden > 0 && (
         <Button className="port-settings-advanced" onClick={toggle}>
@@ -93,6 +97,17 @@ export function PortSettingsTab({ entry, state }: { entry: Entry; state: PortSet
       )}
     </section>
   );
+}
+
+/** The settings by their group, in order: one run each, a group named twice apart kept as two. */
+function groupsOf(settings: PortSetting[]): { group: string | undefined; settings: PortSetting[] }[] {
+  const out: { group: string | undefined; settings: PortSetting[] }[] = [];
+  for (const s of settings) {
+    const last = out.at(-1);
+    if (last && last.group === (s.group || undefined)) last.settings.push(s);
+    else out.push({ group: s.group || undefined, settings: [s] });
+  }
+  return out;
 }
 
 function Row({ setting: s, onChange }: { setting: PortSetting; onChange: (pick: PortPick) => void }) {
