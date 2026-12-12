@@ -2916,12 +2916,7 @@ async fn pick_executable(
         None => app_dir(&data, &folder, dir)?,
     };
     // Open where the executable already chosen is, when it's there; else in the app's folder.
-    let start = current
-        .as_deref()
-        .map(|c| root.join(c))
-        .and_then(|c| c.parent().map(Path::to_path_buf))
-        .filter(|d| d.is_dir())
-        .unwrap_or_else(|| root.clone());
+    let start = current.as_deref().map(|c| root.join(c)).and_then(|c| c.parent().map(Path::to_path_buf)).filter(|d| d.is_dir()).unwrap_or_else(|| root.clone());
     let picked = match std::env::var_os("QUIVER_PICK") {
         Some(path) => Some(PathBuf::from(path)),
         None => picker::choose(&app, &window, picker::Want::File, "Choose the executable that starts the app", Some(&start), None).await,
@@ -3307,7 +3302,13 @@ fn copy_in_place(data: State<'_, Data>, folder: String, dir: Option<String>, win
 /// one; null if they cancel. `QUIVER_PICK_FOLDER` answers instead in
 /// end-to-end tests.
 #[tauri::command]
-async fn pick_folder(app: tauri::AppHandle, window: tauri::WebviewWindow, title: String, dir: Option<String>, app_folder: Option<(String, Option<String>)>) -> Option<String> {
+async fn pick_folder(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    title: String,
+    dir: Option<String>,
+    app_folder: Option<(String, Option<String>)>,
+) -> Option<String> {
     if let Some(path) = std::env::var_os("QUIVER_PICK_FOLDER") {
         return Some(path.to_string_lossy().into());
     }
