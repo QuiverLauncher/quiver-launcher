@@ -2,7 +2,7 @@ import { Say as Sentences } from "./popup-text";
 import { plural, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Detail, Entry } from "@quiverlauncher/api";
-import { Fish, Snail, Worm, Origami, Ghost, Dog, Cat, Rabbit, Bird, Squirrel, Turtle, Rat, PawPrint, ListChecks, Compass, Anchor, Atom, Award, Bookmark, Brush, Clover, Crown, Dices, Ellipsis, Feather, Flag, Flame, FolderOpen, Gem, Gift, Globe, Hammer, HeartHandshake, Key, Leaf, Lightbulb, Medal, Magnet, Orbit, Shapes, Star, Radio, RefreshCw, Share2, Accessibility, Bug, Camera, Captions, Contrast, Cpu, Crosshair, FastForward, Focus, Gamepad, HardDrive, Headphones, Image, Joystick, Languages, Layers, Map, Maximize, Mic, Mountain, Mouse, Move3d, Music, Palette, Pause, Rewind, ScanLine, Shuffle, Skull, SlidersHorizontal, Smartphone, Sun, Swords, Timer, Tv, Vibrate, Wrench, ZoomIn, Check, Gauge, Keyboard, LayoutGrid, RectangleHorizontal, Save, Trophy, Type, Volume2, Cake, ChevronDown, CircleCheck, Clock, Cloud, CloudOff, Disc3, Download, Gamepad2, Heart, LoaderCircle, MessageCircle, MessagesSquare, Monitor, Package, PartyPopper, Pin, Puzzle, Rocket, Sparkles, Telescope, Users, Zap } from "lucide-react";
+import { Fish, Snail, Worm, Origami, Ghost, Dog, Cat, Rabbit, Bird, Squirrel, Turtle, Rat, PawPrint, ListChecks, Compass, Anchor, Atom, Award, Bookmark, Brush, Clover, Crown, Dices, Ellipsis, Feather, Flag, Flame, FolderOpen, Gem, Gift, Globe, Hammer, HeartHandshake, Key, Leaf, Lightbulb, Medal, Magnet, Orbit, Shapes, Star, Radio, RefreshCw, Share2, Accessibility, Bug, Camera, Captions, Contrast, Cpu, Crosshair, FastForward, Focus, Gamepad, HardDrive, Headphones, Image, Joystick, Languages, Layers, Map, Maximize, Mic, Mountain, Mouse, Move3d, Music, Palette, Pause, Rewind, ScanLine, Shuffle, Skull, SlidersHorizontal, Smartphone, Sun, Swords, Timer, Tv, Vibrate, Wrench, ZoomIn, Check, Gauge, Keyboard, LayoutGrid, RectangleHorizontal, Save, Trophy, Type, Volume2, Cake, ChevronDown, CircleCheck, Clock, Cloud, CloudOff, Disc3, Download, Gamepad2, Heart, LoaderCircle, MessageCircle, MessagesSquare, Monitor, Package, PartyPopper, Pin, Play, Puzzle, Rocket, Sparkles, Telescope, Users, Zap } from "lucide-react";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { FaAndroid, FaApple, FaChrome, FaDiscord, FaGithub, FaLinux, FaPlaystation, FaReddit, FaSteam, FaTwitch, FaVrCardboard, FaWindows, FaXbox, FaYoutube } from "react-icons/fa6";
 import { savesOn } from "./saves";
@@ -11,6 +11,7 @@ import { shortTitle } from "./feature-words";
 import { Popover } from "./library";
 import { describe } from "./describe";
 import { earlyOffer, hasUpdate, updateFor, useLauncher } from "./store";
+import { sound } from "./ui-sound";
 import { versionLabel } from "./versions";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, createElement, type ReactNode } from "react";
 import { native } from "./native";
@@ -26,6 +27,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /** How long each shows: what players think, longer. */
 const EVERY = 4000;
 const HEALTH_EVERY = 7000;
+/** A list's card (its features, what changed): long enough for its first pills, not every one. */
+const LIST_FOR = 5500;
 const FOLD_KEY = "app-hero-info-folded";
 /** Where the kinds of card turned off for an app are kept, by its id. */
 const OFF_KEY = "app-hero-info-off:";
@@ -72,14 +75,27 @@ function ago(ms: number) {
   return fmt.format(Math.round(days / 365), "year");
 }
 
-type Card = { id: string; /** How long it stays, where not the usual. */ ms?: number; long?: boolean; /** Shown more often: an update, one on its way. */ spot?: boolean; key?: string; node: ReactNode };
+type Card = { id: string; /** How long it stays, where not the usual. */ ms?: number; long?: boolean; /** Shown more often: an update, one on its way. */ spot?: boolean; /** First of all, and shown more often: an update to play or get, a big one, one after a long quiet spell. */ top?: boolean; key?: string; node: ReactNode };
 
 /** One of them: its icon in a soft circle, a line or two, and what to do about it. */
-function Say({ icon, title, children, action, keys }: { icon: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; /** Its key words (a version, a time, a count), highlighted. */ keys?: (string | number | undefined)[] }) {
+function Say({ icon, title, children, action, keys, onTitle, fallback }: { icon: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; /** Its key words (a version, a time, a count), highlighted. */ keys?: (string | number | undefined)[]; /** A click on its title (and its +N). */ onTitle?: () => void; /** Its title when the first doesn't fit whole (cut off with "…"): "What changed". */ fallback?: ReactNode }) {
+  // A title that doesn't fit whole: its shorter one (fallback); still too long, or none, on two lines. Never cut off.
+  const head = useRef<HTMLParagraphElement>(null);
+  const [fit, setFit] = useState<0 | 1 | 2>(0);
+  useLayoutEffect(() => setFit(0), [title]);
+  useLayoutEffect(() => {
+    const p = head.current;
+    if (!p || fit === 2) return;
+    const words = p.querySelector<HTMLElement>(".glance-title-words") ?? p;
+    if (words.scrollWidth > words.clientWidth + 1) setFit(fit === 0 && fallback ? 1 : 2);
+  });
+  const cut = fit > 0;
   return (
     <div className="glance-say">
       <span className="glance-say-icon">{icon}</span>
-      <p className="glance-say-title">{title}</p>
+      <p ref={head} className="glance-say-title" data-wrap={fit === 2 || undefined} data-link={onTitle ? "" : undefined} role={onTitle ? "button" : undefined} tabIndex={onTitle ? 0 : undefined} onClick={onTitle} onKeyDown={onTitle ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onTitle()) : undefined}>
+        {cut && fallback ? fallback : title}
+      </p>
       {children && <p className="glance-say-text">{typeof children === "string" ? <Sentences lines join={false} keys={keys}>{children}</Sentences> : children}</p>}
       {action && <div className="glance-say-actions">{action}</div>}
     </div>
@@ -236,10 +252,9 @@ const MAX_SCROLL = 4;
 /** How long a pill stays lit: its words' scroll (after a pause), and a moment to read the end. */
 const litTime = (over: number) => (over > 1 ? Math.max(PILL_EVERY, 350 + (over / SCROLL_SPEED) * 1000 + 1300) : PILL_EVERY);
 /** Before it's measured: about how far a pill's words run past it. */
-const guessOver = (item: string) => Math.min(Math.max(0, item.length * 7 - 135), SCROLL_SPEED * MAX_SCROLL);
 
 /** Changes as pills with a short name over what it says: "Crash on load" over "Fixed a crash when loading a save". */
-function GlanceDetails({ items }: { items: string[] }) {
+function GlanceDetails({ items, rows }: { items: string[]; /** Where its card is cramped: this many at a time, scrolling up one by one (the top one fading away). */ rows?: number }) {
   const shown = items.slice(0, 3);
   const [lit, setLit] = useState(0);
   useEffect(() => {
@@ -247,8 +262,21 @@ function GlanceDetails({ items }: { items: string[] }) {
     const turn = setInterval(() => setLit((i) => (i + 1) % shown.length), 2600);
     return () => clearInterval(turn);
   }, [shown.length]);
-  return (
-    <ul className="glance-pills glance-details">
+  // A few at a time: the list moved up so the one lit is at the top, its box as tall as those it shows.
+  const list = useRef<HTMLUListElement>(null);
+  const [view, setView] = useState<{ y: number; h: number } | null>(null);
+  const windowed = Boolean(rows && shown.length > rows);
+  const top = windowed ? Math.min(lit, shown.length - rows!) : 0;
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el || !windowed) return setView(null);
+    const kids = [...el.children] as HTMLElement[];
+    const first = kids[top];
+    const last = kids[top + rows! - 1];
+    if (first && last) setView({ y: first.offsetTop - kids[0].offsetTop, h: last.offsetTop + last.offsetHeight - first.offsetTop });
+  }, [top, windowed, rows, items]);
+  const ul = (
+    <ul ref={list} className="glance-pills glance-details" style={windowed && view ? { transform: `translateY(${-view.y}px)` } : undefined}>
       {shown.map((item, i) => {
         // A short name of two or three words, over all it says.
         const name = shortTitle(item);
@@ -256,7 +284,7 @@ function GlanceDetails({ items }: { items: string[] }) {
         const words = item.replace(/\s*:\s*$/, "");
         const Icon = featureIcon(item);
         return (
-          <li key={i} data-lit={lit === i || undefined} style={{ "--i": i } as CSSProperties}>
+          <li key={i} data-lit={lit === i || undefined} data-out={(windowed && (i < top || i >= top + rows!)) || undefined} style={{ "--i": i } as CSSProperties}>
             <Icon size={18} />
             <span className="glance-detail-words">
               <b>{name}</b>
@@ -266,6 +294,13 @@ function GlanceDetails({ items }: { items: string[] }) {
         );
       })}
     </ul>
+  );
+  return windowed ? (
+    <div className="glance-details-window" style={view ? { height: view.h } : undefined}>
+      {ul}
+    </div>
+  ) : (
+    ul
   );
 }
 
@@ -400,9 +435,73 @@ function changeLines(notes: string) {
       .replace(/\s+(?:by|in) @?[\w-]+(?: in \S+)?$/i, "")
       .replace(/https?:\/\/\S+/g, "")
       .trim();
-  const items = [...notes.matchAll(/^\s*[-*+]\s+(.+)$/gm)].map((m) => plain(m[1]));
-  const lines = items.length ? items : notes.split(/\n+/).flatMap((p) => (/^#/.test(p) ? [] : plain(p).split(/(?<=[.!])\s+/)));
-  return lines.filter((l) => l.length > 3 && l.length <= 120 && !/^(?:full changelog|what's changed|new contributors|contributors|thanks|download|sha|checksum)/i.test(l));
+  // What a player would call a change: not notices, code, downloads or credits (below), each said plainly.
+  const body = keptChangeText(notes);
+  const items = [...body.matchAll(/^ {0,3}[-*+]\s+(.+)$/gm)].map((m) => plain(m[1]));
+  const lines = items.length ? items : body.split(/\n+/).flatMap((p) => (/^#/.test(p) ? [] : plain(p).split(/(?<=[.!])\s+/)));
+  const seen = new Set<string>();
+  return lines
+    .map(tidyChange)
+    .filter((l): l is string => {
+      if (!l || l.length <= 3 || l.length > 120 || !/\p{L}{3}/u.test(l) || NOT_A_CHANGE.test(l)) return false;
+      const key = l.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** Chapters of release notes that aren't changes: how to get it, what's known broken, who helped, its files. */
+const NOT_CHANGES = /download|install|how to|getting started|setup|asset|checksum|sha|hash|known issues|known bugs|contributors|thanks|credits|notes?$|requirements|full changelog|support|sponsor/i;
+/** Lines that aren't changes: notices about the build, pointers elsewhere, housekeeping. */
+const NOT_A_CHANGE = new RegExp(
+  [
+    "^(?:full changelog|what'?s changed|new contributors|contributors|thanks|thank you|download|sha|checksum|changelog|release notes|assets)\\b",
+    "\\b(?:test|testing|nightly|pre-?release|dev(?:elopment)?|in-development|experimental|unstable|automated|ci|beta|alpha) (?:build|release|version)\\b",
+    "\\bnot (?:meant|intended|recommended|ready) for\\b|\\bat your own risk\\b|\\bback ?up your\\b|\\bplease (?:report|read|note)\\b",
+    "\\bbuilt (?:from|on|at) (?:commit|branch)\\b|\\bthis (?:release|build|version) (?:is|was|contains|includes)\\b",
+    "\\bsee (?:below|above|the readme|the wiki|the docs)\\b|\\b(?:read|check) the (?:readme|wiki|docs)\\b",
+    "^merge (?:pull request|branch|remote)\\b|^bump(?:ed)? (?:version|to)\\b|^(?:release|version) v?\\d|^v?\\d+(?:\\.\\d+)+$",
+    "^[0-9a-f]{7,40}\\b",
+  ].join("|"),
+  "i",
+);
+
+/** Release notes without what isn't a change: comments, code, quoted notices ("> [!WARNING]…"), and chapters (NOT_CHANGES). */
+function keptChangeText(notes: string) {
+  const out: string[] = [];
+  let fence = false;
+  let skipLevel = 0;
+  for (const raw of notes.replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      fence = !fence;
+      continue;
+    }
+    if (fence || /^\s*>/.test(raw) || /^\s*\[!\w+\]/.test(raw)) continue;
+    const heading = raw.match(/^(#{1,6})\s+(.*)$/) ?? raw.match(/^\s*(?:\*\*|__)()([^*_]{2,40})(?:\*\*|__):?\s*$/);
+    if (heading) {
+      const level = heading[1].length || 6;
+      if (skipLevel && level > skipLevel) continue;
+      skipLevel = NOT_CHANGES.test(heading[2]) ? level : 0;
+      out.push(raw);
+      continue;
+    }
+    if (!skipLevel) out.push(raw);
+  }
+  return out.join("\n");
+}
+
+/** A change said plainly: no "feat:"/"fix(ui):" tags (housekeeping ones dropped), no marks before it, a capital first. */
+function tidyChange(line: string) {
+  let l = line.replace(/^[\s>\-*+•·:|[\]()]+/, "").trim();
+  const tag = l.match(/^(feat|feature|fix|perf|chore|ci|docs?|test|tests|refactor|style|build|deps|bump|release|meta|wip)(?:\([^)]*\))?!?:\s+/i);
+  if (tag) {
+    if (/^(?:chore|ci|docs?|test|tests|refactor|style|build|deps|bump|release|meta|wip)$/i.test(tag[1])) return "";
+    // A fix stays one ("fix: crash on load" as "Fixed crash on load"), so it's still counted with the fixes.
+    l = (/^fix$/i.test(tag[1]) && !/^fix/i.test(l.slice(tag[0].length)) ? "Fixed " : "") + l.slice(tag[0].length);
+  }
+  l = l.replace(/[\s.;,]+$/, "");
+  return l.charAt(0).toUpperCase() + l.slice(1);
 }
 
 /** A controller's buttons and sticks, as the backdrop of the cards about playing. */
@@ -553,6 +652,7 @@ export function HeroInfo({
   releases,
   others,
   onOpenApp,
+  onOpenRelease,
 }: {
   entry: Entry;
   detail: Detail | null | undefined;
@@ -560,6 +660,8 @@ export function HeroInfo({
   /** Other apps by the same developer, in the catalog. */
   others: Entry[];
   onOpenApp: (entry: Entry) => void;
+  /** Releases, with this version open. */
+  onOpenRelease?: (version: string) => void;
 }) {
   const links = useAppLinks(entry, detail);
   const dev = entry.developer?.name;
@@ -567,76 +669,150 @@ export function HeroInfo({
   const lately = releases?.filter((r) => Date.now() - r.releasedAt < 90 * DAY).length ?? 0;
 
   const cards: Card[] = [];
-  // How the player's own install is doing, said as a friend would: every one that's true (up to three), one after another.
-  const { installs, jobs, catalog } = useLauncher();
+  const { installs, jobs, catalog, client } = useLauncher();
   const install = installs[entry.id];
+  const listed = catalog[entry.id];
+  const have = install ? versionLabel(install.version) : "";
+  const ready = install && listed && hasUpdate(listed, install) ? updateFor(listed, install) : undefined;
+  const coming = install && listed ? earlyOffer(listed, install) : undefined;
+  // The changelog: what an update waiting brings, what the one just installed changed, else what the newest release did.
+  const notesOf = (version?: string) => (version ? releases?.find((r) => r.version === version) : undefined);
+  const waiting = notesOf(ready?.version ?? coming?.version);
+  const justGot = install && install.updatedAt && Date.now() - install.updatedAt < 14 * DAY ? notesOf(install.version) : undefined;
+  const about = waiting ?? justGot ?? releases?.[0];
+  const lines = about?.notes ? changeLines(about.notes) : [];
+  const label = about ? versionLabel(about.version) : "";
+  // A version name too long for the title (it would be cut off, "…"): the title is just "What changed" (Say's fallback).
+  const tooLong = label.length > 24;
+  const plain = t({ message: "What changed", comment: "At a glance: the changes in a release, when its version name is too long to show" });
+  const toRelease = about && onOpenRelease ? () => onOpenRelease(about.version) : undefined;
+  const fixes = lines.filter((l) => FIX.test(l));
+  const news = lines.filter((l) => !FIX.test(l));
+  // Updated, and not played since.
+  const unplayed = Boolean(install?.updatedAt && (install.lastPlayed ?? 0) < install.updatedAt && !jobs[entry.id]);
+  // The one just installed and not played yet, with what it changed: one card says both ("Ready to play!" and its list).
+  const merged = unplayed && Boolean(justGot) && about === justGot;
+  // A new release (this last month) after a long quiet spell (three months or more since the one before).
+  const back =
+    releases && releases.length > 1 && Date.now() - releases[0].releasedAt < 30 * DAY && releases[0].releasedAt - releases[1].releasedAt >= 90 * DAY
+      ? { version: releases[0].version, months: Math.round((releases[0].releasedAt - releases[1].releasedAt) / (30 * DAY)) }
+      : undefined;
+  const backSaid = back && plural(back.months, { one: "First update in # month!", other: "First update in # months!" });
+  // Behind by more than one: the versions since theirs.
+  const mineAt = install && releases ? releases.findIndex((r) => r.version === install.version) : -1;
+  const since = mineAt > 0 && releases ? releases.slice(0, mineAt) : [];
+
+  // How the player's own install is doing, said as a friend would: what's true (up to three), in one card, the most
+  // pressing first (an update to play or to get: the first card of all).
   if (install) {
-    const listed = catalog[entry.id];
-    const have = versionLabel(install.version);
-    const ready = hasUpdate(listed, install) ? updateFor(listed, install) : undefined;
-    const coming = earlyOffer(listed, install);
     const recent = (at?: number) => (at && Date.now() - at < 7 * DAY ? at : undefined);
     const hours = coming ? Math.max(1, Math.ceil((coming.releasedAt + 2 * DAY - Date.now()) / (60 * 60 * 1000))) : 0;
-    const keys = [have, entry.projectName, ready && versionLabel(ready.version), coming && versionLabel(coming.version), coming && `${hours}`];
-    const facts: [ReactNode, string, string, boolean?][] = [];
-    if (jobs[entry.id]) facts.push([<LoaderCircle key="i" size={20} className="spinning" />, t({ message: "Hang tight, almost there!", comment: "At a glance: the app is installing or updating right now" }), t`Getting it ready for you.`, true]);
-    if (ready) facts.push([<Download key="i" size={20} />, t({ message: `Psst, ${versionLabel(ready.version)} is out!`, comment: "At a glance: an update can be installed" }), install.updates === "auto" ? t`It installs by itself.` : t`Press Update to get it.`, true]);
-    if (coming) facts.push([<Clock key="i" size={20} />, t({ message: `${versionLabel(coming.version)} is almost here`, comment: "At a glance: a newer release is waiting to be verified" }), t`Verified in about ${hours} hours.`, true]);
-    if (install.updates === "pinned") facts.push([<Pin key="i" size={20} />, t({ message: `Sticking with ${have}`, comment: "At a glance: the player pinned the app to its version" }), t`Unpin it to get updates.`]);
-    if (recent(install.updatedAt)) facts.push([<Sparkles key="i" size={20} />, t({ message: "Fresh off an update!", comment: "At a glance: the app updated lately" }), t`Updated ${ago(install.updatedAt!)}.`]);
-    else if (recent(install.installedAt)) facts.push([<Sparkles key="i" size={20} />, t({ message: "Welcome aboard!", comment: "At a glance: the app was installed lately" }), t`Installed ${ago(install.installedAt!)}.`]);
-    if (!ready && !coming && !jobs[entry.id]) facts.push([<CircleCheck key="i" size={20} />, t({ message: "You're all set!", comment: "At a glance: the installed app needs nothing" }), t`${have} is the newest.`]);
-    facts.slice(0, 3).forEach(([icon, title, text, spot], i) => cards.push({ id: `install-${i}`, spot, node: <Say icon={icon} title={title} keys={[...keys, ago(install.updatedAt ?? 0), ago(install.installedAt ?? 0)]}>{text}</Say> }));
+    const keys = [have, entry.projectName, ready && versionLabel(ready.version), coming && versionLabel(coming.version), coming && `${hours}`, ago(install.updatedAt ?? 0), ago(install.installedAt ?? 0), since.length > 1 ? `${since.length}` : undefined];
+    // Each: its icon and title (a shorter one where that doesn't fit), its words, and its words said under another's.
+    type Fact = { icon: ReactNode; title: string; fallback?: string; text: string; line: string; spot?: boolean };
+    const facts: Fact[] = [];
+    if (jobs[entry.id]) facts.push({ icon: <LoaderCircle key="i" size={20} className="spinning" />, title: t({ message: "Hang tight, almost there!", comment: "At a glance: the app is installing or updating right now" }), text: t`Getting it ready for you.`, line: t`It's being installed now.`, spot: true });
+    if (unplayed) {
+      const tried = t`Updated ${ago(install.updatedAt!)} and not played yet. Try it out!`;
+      const first = back && back.version === install.version ? `${backSaid} ` : "";
+      facts.push({ icon: <Play key="i" size={20} />, title: t({ message: `${have} is ready to play!`, comment: "At a glance: an update installed that the player hasn't played yet" }), fallback: t({ message: "Ready to play!", comment: "At a glance: an update installed that the player hasn't played yet, short" }), text: first + tried, line: first + tried, spot: true });
+    }
+    if (ready) {
+      const behind = since.length > 1 ? ` ${plural(since.length, { one: "That's # update since yours.", other: "That's # updates since yours." })}` : "";
+      const how = install.updates === "auto" ? t`It installs by itself.` : t`Press Update to get it.`;
+      facts.push({ icon: <Download key="i" size={20} />, title: t({ message: `Psst, ${versionLabel(ready.version)} is out!`, comment: "At a glance: an update can be installed" }), fallback: t({ message: "An update is out!", comment: "At a glance: an update can be installed, short" }), text: how + behind, line: t`${versionLabel(ready.version)} is out. ${how}` + behind, spot: true });
+    }
+    if (coming) facts.push({ icon: <Clock key="i" size={20} />, title: t({ message: `${versionLabel(coming.version)} is almost here`, comment: "At a glance: a newer release is waiting to be verified" }), fallback: t({ message: "An update is almost here", comment: "At a glance: a newer release is waiting to be verified, short" }), text: t`Verified in about ${hours} hours.`, line: t`${versionLabel(coming.version)} is verified in about ${hours} hours.`, spot: true });
+    if (install.updates === "pinned") facts.push({ icon: <Pin key="i" size={20} />, title: t({ message: `Sticking with ${have}`, comment: "At a glance: the player pinned the app to its version" }), fallback: t({ message: "Version pinned", comment: "At a glance: the player pinned the app to its version, short" }), text: t`Unpin it to get updates.`, line: t`It's pinned to ${have}: unpin it to get updates.` });
+    const allSet = !ready && !coming && !jobs[entry.id];
+    if (!unplayed && recent(install.updatedAt)) facts.push({ icon: <Sparkles key="i" size={20} />, title: t({ message: "Fresh off an update!", comment: "At a glance: the app updated lately" }), text: allSet ? t`Updated ${ago(install.updatedAt!)}. ${have} is the newest.` : t`Updated ${ago(install.updatedAt!)}.`, line: t`Updated ${ago(install.updatedAt!)}.` });
+    else if (!unplayed && recent(install.installedAt)) facts.push({ icon: <Sparkles key="i" size={20} />, title: t({ message: "Welcome aboard!", comment: "At a glance: the app was installed lately" }), text: t`Installed ${ago(install.installedAt!)}.`, line: t`Installed ${ago(install.installedAt!)}.` });
+    if (allSet && !recent(install.updatedAt) && !unplayed) facts.push({ icon: <CircleCheck key="i" size={20} />, title: t({ message: "You're all set!", comment: "At a glance: the installed app needs nothing" }), text: t`${have} is the newest.`, line: t`${have} is the newest.` });
+    const [first, ...more] = facts;
+    if (first) {
+      // "Ready to play!" (first: nothing's installing) with what that version changed.
+      const withNews = merged && news.length > 0;
+      cards.push({
+        id: "install-0",
+        spot: facts.some((f) => f.spot),
+        top: unplayed || Boolean(ready),
+        ms: withNews ? LIST_FOR : undefined,
+        node: (
+          <Say icon={first.icon} title={withNews ? withMore(first.title, news.length - 3) : first.title} fallback={first.fallback && (withNews ? withMore(first.fallback, news.length - 3) : first.fallback)} keys={keys} onTitle={withNews ? toRelease : undefined} action={withNews ? <GlanceDetails items={news} rows={2} /> : undefined}>
+            {[first.text, ...more.slice(0, 2).map((f) => f.line)].join(" ")}
+          </Say>
+        ),
+      });
+    }
   }
-  // The changelog, high in the spotlight: what an update waiting brings (and how far behind the player is), what the one
-  // just installed changed, else what the newest release did.
+  // The changelog's cards: high in the spotlight when it's about the player's own update; first of all when it brings a
+  // lot (five things new or more). Its new things are in the install card when that says "Ready to play!".
   {
-    const listed = catalog[entry.id];
-    const mine = install?.version;
-    const ready = install && listed && hasUpdate(listed, install) ? updateFor(listed, install) : undefined;
-    const coming = install && listed ? earlyOffer(listed, install) : undefined;
-    const notesOf = (version?: string) => (version ? releases?.find((r) => r.version === version) : undefined);
-    const waiting = notesOf(ready?.version ?? coming?.version);
-    const justGot = install && install.updatedAt && Date.now() - install.updatedAt < 14 * DAY ? notesOf(mine) : undefined;
-    const newest = releases?.[0];
-    const about = waiting ?? justGot ?? newest;
-    const lines = about?.notes ? changeLines(about.notes) : [];
-    const label = about && versionLabel(about.version);
-    const fixes = lines.filter((l) => FIX.test(l));
-    const news = lines.filter((l) => !FIX.test(l));
     const spot = Boolean(waiting || justGot);
-    const tone = waiting
+    const tone = tooLong
+      ? plain
+      : waiting
       ? t({ message: `What's new in ${label}`, comment: "At a glance: the changes an update waiting for the player brings" })
       : justGot
         ? t({ message: `What ${label} changed`, comment: "At a glance: the changes in the update the player just installed" })
         : t({ message: `Latest in ${label}`, comment: "At a glance: the changes in the app's newest release" });
     const pills = (items: string[]) => <GlancePills items={items} />;
-    const time = (n: number) => Math.min(9000, 900 + Math.min(n, 5) * PILL_EVERY);
-    if (about && news.length)
-      cards.push({ id: "changes-new", spot, ms: Math.min(9000, 900 + Math.min(news.length, 3) * 2600), node: <Say icon={<Sparkles size={20} />} title={withMore(tone, news.length - 3)} action={<GlanceDetails items={news} />} /> });
+    if (about && news.length && !merged)
+      cards.push({ id: "changes-new", spot, top: spot && news.length >= 5, ms: LIST_FOR, node: <Say icon={<Sparkles size={20} />} title={withMore(tone, news.length - 3)} fallback={withMore(plain, news.length - 3)} onTitle={toRelease} action={<GlanceDetails items={news} />} /> });
     if (about && fixes.length)
       cards.push({
         id: "changes-fixes",
         spot,
-        ms: Math.min(9000, 900 + Math.min(fixes.length, 3) * 2600),
-        node: <Say icon={<Wrench size={20} />} title={withMore(news.length ? t({ message: `Fixed in ${label}`, comment: "At a glance: the fixes in a release" }) : tone, fixes.length - 3)} action={<GlanceDetails items={fixes} />} />,
+        ms: LIST_FOR,
+        node: <Say icon={<Wrench size={20} />} title={withMore(news.length && !tooLong ? t({ message: `Fixed in ${label}`, comment: "At a glance: the fixes in a release" }) : tone, fixes.length - 3)} fallback={withMore(plain, fixes.length - 3)} onTitle={toRelease} action={<GlanceDetails items={fixes} />} />,
       });
-    // Behind by more than one: the versions since theirs.
-    if (install && mine && releases && (ready || coming)) {
-      const at = releases.findIndex((r) => r.version === mine);
-      const since = at > 0 ? releases.slice(0, at) : [];
-      if (since.length > 1)
-        cards.push({
-          id: "changes-behind",
-          spot: true,
-          node: (
-            <Say icon={<Rocket size={20} />} keys={[`${since.length}`]} title={t({ message: "You're missing out!", comment: "At a glance: the player's copy is several updates behind" })} action={pills(since.slice(0, 5).map((r) => versionLabel(r.version)))}>
-              {plural(since.length, { one: "# update since yours.", other: "# updates since yours." })}
-            </Say>
-          ),
-        });
+    // After a long quiet spell: first of all, so it's noticed (said in the install card instead, when that's this one to play).
+    if (back && !(unplayed && install?.version === back.version)) {
+      const latest = versionLabel(back.version);
+      cards.push({
+        id: "changes-back",
+        spot: true,
+        top: true,
+        node: (
+          <Say icon={<PartyPopper size={20} />} keys={[latest, `${back.months}`]} title={backSaid!} fallback={t({ message: "Back with an update!", comment: "At a glance: the first update after a long quiet spell, short" })} onTitle={onOpenRelease ? () => onOpenRelease(back.version) : undefined}>
+            {t`${latest} came out ${ago(releases![0].releasedAt)}, after a long quiet spell.`}
+          </Say>
+        ),
+      });
     }
+    // Behind by more than one, with an update only on its way (one ready says how many in the install card).
+    if (!ready && coming && since.length > 1)
+      cards.push({
+        id: "changes-behind",
+        spot: true,
+        node: (
+          <Say icon={<Rocket size={20} />} keys={[`${since.length}`]} title={t({ message: "You're missing out!", comment: "At a glance: the player's copy is several updates behind" })} action={pills(since.slice(0, 5).map((r) => versionLabel(r.version)))}>
+            {plural(since.length, { one: "# update since yours.", other: "# updates since yours." })}
+          </Say>
+        ),
+      });
   }
+  // Lots of players saying how it runs lately: five or more this last week.
+  const [lately7, setLately7] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setLately7(0);
+    client.reviews(entry.slug, null, 30).then(
+      (page) => live && setLately7(page.items.filter((r) => Date.now() - r.createdAt < 7 * DAY).length),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [client, entry.slug]);
+  if (lately7 >= 5)
+    cards.push({
+      id: "health-buzz",
+      spot: true,
+      node: (
+        <Say icon={<MessagesSquare size={20} />} keys={[`${lately7}`]} title={t({ message: "People are talking!", comment: "At a glance: many players reviewed the app this last week" })}>
+          {lately7 >= 30 ? t`Over 30 players said how it runs this week.` : t`${lately7} players said how it runs this week.`}
+        </Say>
+      ),
+    });
   // What players think, as Overall health says it (its bubbles too); with few or no reviews yet, it says so.
   cards.push({ id: "health", long: (entry.recommended ?? 0) + (entry.reportIssues ?? 0) + (entry.reportBroken ?? 0) >= 5, node: <HealthGlance entry={entry} /> });
   // Who made it: where to say hello, their site, and tips, each that there is, one after another.
@@ -653,7 +829,7 @@ export function HeroInfo({
       id: "meet-community",
       spot: true,
       node: (
-        <Say icon={<Users size={20} />} keys={[dev]} title={t({ message: "Join the community!", comment: "At a glance: the app's developer has a Discord or the like" })} action={button(meet, t`Say hi on their ${meet.name}`)}>
+        <Say icon={<Users size={20} />} keys={[dev]} title={t({ message: "Join the community!", comment: "At a glance: the app's developer has a Discord or the like" })} action={<span className="glance-community" data-community={meet.kind}>{button(meet, t`Say hi on their ${meet.name}`)}</span>}>
           {t`Tips, help and good company.`}
         </Say>
       ),
@@ -795,9 +971,7 @@ export function HeroInfo({
     cards.push({
       // A list about controls says so in its id: its backdrop is a controller's buttons.
       id: `list-${i}${/control|input|keyboard|gamepad|controller|gyro/i.test(section.title) ? "-controls" : ""}`,
-      // Long enough for each of its pills to be lit up once.
-      // 9 seconds at most, then on to the next card.
-      ms: Math.min(9000, 900 + section.items.slice(0, 5).reduce((sum, item) => sum + litTime(guessOver(item.match(/^([^:]{2,30}):\s+.+$/)?.[1] ?? item)), 0)),
+      ms: LIST_FOR,
       node: (
         <Say icon={createElement(categoryIcon(section.title, section.items), { size: 20 })} title={listTitle(section.title)} action={<GlancePills items={section.items} />} />
       ),
@@ -845,10 +1019,12 @@ export function HeroInfo({
   if (kinds.some((k) => !off.includes(k))) cards.splice(0, cards.length, ...cards.filter((c) => !off.includes(kindOf(c.id))));
 
   // The spotlight: an update or one on its way, and what players think, come round between every other card.
-  const isSpot = (c: Card) => c.id === "health" || c.spot;
-  const spots = cards.filter(isSpot);
+  // The top ones (an update to play or get, a big one…) first of all, and in the spotlight too.
+  const isSpot = (c: Card) => c.id === "health" || c.spot || c.top;
+  const tops = cards.filter((c) => c.top);
+  const spots = [...tops, ...cards.filter((c) => !c.top && isSpot(c))];
   const rest = cards.filter((c) => !isSpot(c));
-  const order: Card[] = spots.length && rest.length ? rest.flatMap((c, i) => [spots[i % spots.length], c]) : cards;
+  const order: Card[] = [...tops, ...(spots.length && rest.length ? rest.flatMap((c, i) => [spots[i % spots.length], c]) : cards.filter((c) => !c.top))];
   cards.length = 0;
   cards.push(...order.map((c, i) => ({ ...c, id: c.id, key: `${c.id}-${i}` })));
 
@@ -912,6 +1088,7 @@ export function HeroInfo({
       const now = Date.now();
       if (now - last < 350) return;
       last = now;
+      sound("rowSlide");
       setAt((i) => (i + (e.deltaY > 0 ? 1 : count - 1)) % count);
     };
     el.addEventListener("wheel", onWheel, { passive: false });

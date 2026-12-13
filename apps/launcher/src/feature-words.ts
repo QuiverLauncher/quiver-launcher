@@ -1,3 +1,4 @@
+import { keyFeatureIn } from "./readme-features";
 /** A feature's (or a change's) words split into a short name and what it says (features-box.tsx, hero-info.tsx). */
 
 /** Small words a short name doesn't end on. */
@@ -48,10 +49,42 @@ function nameFrom(item: string) {
  * A feature's name and what it says: "Name: words", "Name — words", a short one as it is; a long one with no name of
  * its own, a short name made from it and all of it under.
  */
+/** Names too general to say anything ("Saves", "Settings"): a more particular feature from its words instead. */
+const GENERIC = /^(?:saves?|save data|settings|options|config(?:uration)?|mods?|modding|graphics|video|display|audio|sound|controls?|input|gameplay|general|misc(?:ellaneous)?|other|extras?|features?|menus?|ui|interface|versions?|updates?|profiles?|profile menu|launcher|library)$/i;
+/** Particular features, each for a general name (its area), by the words that say it: "Saves" with profiles, "Save profiles". */
+const PARTICULAR: [RegExp, string, RegExp][] = [
+  [/save/i, "Save profiles", /\bprofiles?\b/i],
+  [/save/i, "Cloud saves", /\bcloud\b/i],
+  [/save/i, "Save import & export", /\bimport\b[^.]*\bexport\b|\bexport\b[^.]*\bimport\b/i],
+  [/save/i, "Save backups", /\bback-? ?ups?\b/i],
+  [/save/i, "Save slots", /\bslots?\b/i],
+  [/mod/i, "Mod catalog", /\bcatalog(?:ue)?\b/i],
+  [/mod/i, "Mod manager", /\bmod manager\b/i],
+  [/mod/i, "Mod repositories", /\brepositor(?:y|ies)\b/i],
+  [/mod/i, "Mod loader", /\bmod loader\b|\bloads? mods\b/i],
+  [/mod/i, "Drag-and-drop mods", /\bdrop\b/i],
+  [/profile/i, "Player profiles", /\bprofiles?\b|\bplayers?\b/i],
+  [/version|update/i, "Multiple installations", /\bseparate installation|\bmultiple (?:installs|installations|versions)\b|\bside by side\b/i],
+  [/version|update/i, "Automatic updates", /\bauto(?:matic(?:ally)?)?[- ]?updat/i],
+  [/version|update/i, "Version switching", /\b(?:switch|change|roll ?back|downgrade)\b[^.]*\bversions?\b/i],
+  [/setting|option|config|launcher|general/i, "Custom data locations", /\b(?:data|cache|save|install)\b[^.]{0,20}\blocations?\b|\bchoose (?:the |a |your )?folders?\b/i],
+  [/control|input/i, "Remappable controls", /\b(?:re-?map|rebind)/i],
+  [/graphic|video|display/i, "Graphics options", /\b(?:quality|presets?)\b/i],
+];
+
+/** A general name (GENERIC) made particular from what it says: a key feature in it (DLSS…), else one for its area. */
+function particular(name: string, words: string) {
+  if (!GENERIC.test(name.trim())) return name;
+  return keyFeatureIn(words) ?? PARTICULAR.find(([area, , says]) => area.test(name) && says.test(words))?.[1] ?? name;
+}
+
 export function split(item: string): [string, string] {
   const named = item.match(/^(.{2,40}?)(?::\s+|\s+[—–-]\s+)(.+)$/);
-  if (named) return [named[1].trim(), named[2].trim()];
+  if (named) return [particular(named[1].trim(), named[2]), named[2].trim()];
   if (item.length <= 32) return [item, ""];
+  // A key feature it names (FSR, gyro, frame generation…): that's its title.
+  const key = keyFeatureIn(item);
+  if (key) return [key, item];
   const name = nameFrom(item);
   return name.length >= 3 && name.length < item.length ? [name, item] : [item, ""];
 }

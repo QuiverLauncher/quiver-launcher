@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
-import { ChevronDown, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ListChecks } from "lucide-react";
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { Entry } from "@quiverlauncher/api";
 import { answer, appKey, keptAnswer } from "./app-memory";
 import { describe, type DescSection } from "./describe";
 import { categoryIcon, featureIcon } from "./hero-info";
 import { Accessibility, Gamepad2, Gift, HeartHandshake, Monitor, Package, Save, Users, Volume2, Wrench } from "lucide-react";
-import { isFeature, readmeFeatures, readmeIntroFeatures } from "./readme-features";
+import { isFeature, readmeFeatures, readmeIntroFeatures, readmeKeyFeatures } from "./readme-features";
 import { split } from "./feature-words";
 import { useLauncher } from "./store";
 import { createPortal } from "react-dom";
@@ -92,11 +92,34 @@ const STANDARD: { id: string; words: RegExp; icon: Icon; title: () => string }[]
   { id: "audio", words: /audio|sound|music|voice|volume|surround|soundtrack/i, icon: Volume2, title: () => t({ message: "Sound", comment: "Features list category" }) },
   { id: "access", words: /accessib|subtitle|caption|colou?r.?blind|language|translat|locali[sz]|font/i, icon: Accessibility, title: () => t({ message: "Accessibility & languages", comment: "Features list category" }) },
   { id: "saves", words: /\bsaves?\b|save state|checkpoint|cloud|backup/i, icon: Save, title: () => t({ message: "Saves", comment: "Features list category" }) },
-  { id: "graphics", words: /fps|frame|performance|smooth|interpolat|uncapped|load(ing)? time|latency|\blag\b|native|compil|recomp|machine code|quality|preset|camera|widescreen|ultrawide|aspect|resolution|\b[48]k\b|\bhd\b|graphic|visual|texture|shader|lighting|shadow|anti.?alias|\baa\b|\baf\b|render|crt|filter|hdr|colou?r|\bfov\b|draw distance|display|screen/i, icon: Monitor, title: () => t({ message: "Graphics", comment: "Features list category" }) },
+  { id: "graphics", words: /dlss|\bfsr\b|fidelityfx|xess|upscal|ray.?trac|path.?trac|v-?sync|anisotropic|scaling|vulkan|directx|\bmetal\b|fps|frame|performance|smooth|interpolat|uncapped|load(ing)? time|latency|\blag\b|native (?:pc|port|code|performance)|\bcompil(?:ed|ation)\b|\brecompil|machine code|quality|preset|camera|widescreen|ultrawide|aspect|resolution|\b[48]k\b|\bhd\b|graphic|visual|texture|shader|lighting|shadow|anti.?alias|\baa\b|\baf\b|render|crt|filter|hdr|colou?r|\bfov\b|draw distance|display|screen/i, icon: Monitor, title: () => t({ message: "Graphics", comment: "Features list category" }) },
   { id: "setup", words: /install|setup|launcher|portable|update|\brom\b|decrypt|extract|version|dump|platform|windows|linux|mac/i, icon: Package, title: () => t({ message: "Setup", comment: "Features list category" }) },
   { id: "qol", words: /quality of life|\bqol\b|skip|fast.?forward|rewind|pause|menu|\bhud\b|\bui\b|convenien|shortcut/i, icon: HeartHandshake, title: () => t({ message: "Quality of life", comment: "Features list category" }) },
   { id: "extras", words: /achiev|cheat|debug|bonus|extra|secret|randomi[sz]|challenge|difficult/i, icon: Gift, title: () => t({ message: "Extras", comment: "Features list category" }) },
 ];
+/**
+ * Words that say a category for certain, tried before the looser ones above: "RecompLauncher" is about the launcher
+ * (Setup), not a recompilation (Graphics).
+ */
+const CERTAIN: [string, RegExp][] = [
+  ["setup", /launcher|quiver|installer|\binstall(?:s|ation|ations)?\b|portable|auto.?updat|\bupdater\b|\brom\b|decrypt|\bdump/i],
+  // Add-ons too: packs (voices, textures), an undub, cheats, new fonts.
+  ["mods", /\bmods?\b|modding|mod (?:manager|loader|catalog|support)|\bpacks?\b|\bundub|\bcheats?\b|(?:hd|vector|custom|new) fonts?/i],
+  ["graphics", /dlss|\bfsr\b|fidelityfx|xess|upscal|ray.?trac|path.?trac|widescreen|ultrawide|resolution|\bfps\b|frame ?rate|framerate|frame gen|anti.?alias|anisotropic|\bhdr\b|v-?sync|graphics/i],
+  ["controls", /gyro|gamepad|controller|keyboard|mouse|rumble|haptic|remap|rebind|dualsense|adaptive trigger/i],
+  ["audio", /audio|sound|music|surround|soundtrack/i],
+  ["online", /online|multiplayer|netplay|co-?op|split.?screen|rich presence/i],
+  ["saves", /\bsaves?\b|save (?:state|profile|slot|backup)|cloud save/i],
+  ["access", /accessib|subtitle|colou?r.?blind|translat|locali[sz]/i],
+];
+
+/** A feature's category: by a certain word in its name, else the looser words in its name, then its words, then its list's. */
+function categoryOf(name: string, item: string, listTitle: string) {
+  const certain = CERTAIN.find(([, words]) => words.test(name))?.[0];
+  if (certain) return STANDARD.find((s) => s.id === certain);
+  return STANDARD.find((s) => s.words.test(name)) ?? CERTAIN.map(([id, words]) => (words.test(item) ? STANDARD.find((s) => s.id === id) : undefined)).find(Boolean) ?? STANDARD.find((s) => s.words.test(item)) ?? STANDARD.find((s) => s.words.test(listTitle));
+}
+
 /** The order they're shown in. */
 const SHOWN_ORDER = ["graphics", "controls", "audio", "online", "mods", "saves", "access", "qol", "setup", "extras"];
 
@@ -138,7 +161,7 @@ function standardise(all: DescSection[]): Category[] {
   for (const list of lists)
     for (const item of list.items) {
       const name = split(item)[0];
-      const fit = STANDARD.find((s) => s.words.test(name)) ?? STANDARD.find((s) => s.words.test(item)) ?? STANDARD.find((s) => s.words.test(list.title));
+      const fit = categoryOf(name, item, list.title);
       if (fit) into.set(fit.id, [...(into.get(fit.id) ?? []), item]);
       else {
         const mine = own.find((o) => o.title === list.title);
@@ -310,6 +333,29 @@ function simpler(words: string) {
   return text;
 }
 
+/**
+ * A feature's words for its hover card: a few short points, not all of it. No asides in brackets, links or file
+ * paths; each sentence cut at its first pause (";", ":") or near 90 letters; its first three that say something.
+ */
+function tipPoints(words: string) {
+  const text = words
+    .replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "")
+    .replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const points: string[] = [];
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    let point = sentence.split(/;\s|:\s/)[0].replace(/[.;:,]+$/, "").trim();
+    if (point.length > 90) {
+      const pause = Math.max(point.lastIndexOf(", ", 90), point.lastIndexOf(" / ", 90));
+      point = pause > 35 ? point.slice(0, pause) : `${point.slice(0, point.lastIndexOf(" ", 88))}…`;
+    }
+    if (point.split(/\s+/).length >= 3) points.push(point.charAt(0).toUpperCase() + point.slice(1));
+    if (points.length === 3) break;
+  }
+  return points;
+}
+
 /** Features as boxes, two rows across: each its icon and name, big, and what it says under, smaller and fainter. */
 function FeatureGrid({ items }: { items: string[] }) {
   // Each feature its own icon, none the same as another's (while there are enough).
@@ -370,7 +416,17 @@ function FeatureGrid({ items }: { items: string[] }) {
             {createElement(icons[tip.i], { size: 18 })}
             {tipped[0]}
           </span>
-          {tipped[1] && <p>{tipped[1]}</p>}
+          {tipped[1] &&
+            ((points) =>
+              points.length > 1 ? (
+                <ul className="feature-tip-points">
+                  {points.map((p, k) => (
+                    <li key={k}>{p}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{points[0] ?? simpler(tipped[1])}</p>
+              ))(tipPoints(tipped[1]))}
         </div>,
         document.body,
       )}
@@ -406,6 +462,9 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
       seen.add(key);
       return true;
     });
+    // Key features (FSR, gyro…) the README only names in passing, in a sentence or a chapter's name: those not listed yet.
+    const key = markdown ? readmeKeyFeatures(markdown, lists.flatMap((s) => s.items)) : [];
+    if (key.length) lists.push({ title: unnamed, items: key });
     return mergeAlike(lists);
   }, [entry.description, markdown]);
   const grouped = useMemo(() => {
@@ -413,9 +472,11 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
     const lists = standardise(sections);
     // Small categories (fewer than 4) together in one, More, at the end.
     if (lists.length < 2) return lists;
-    const small = lists.filter((s) => !(s as Category).icon && s.items.length < 4);
+    // A category with only one feature goes there too, even one of the standard ones (Graphics, Controls…).
+    const isSmall = (s: Category) => s.items.length === 1 || (!s.icon && s.items.length < 4);
+    const small = lists.filter(isSmall);
     if (!small.length) return lists;
-    const big = lists.filter((s) => (s as Category).icon || s.items.length >= 4);
+    const big = lists.filter((s) => !isSmall(s));
     const more = { title: t({ message: "More", comment: "Features list: the category the small categories of features are put together in" }), items: small.flatMap((s) => s.items) };
     return big.length ? [...big, more] : [{ ...more, title: unnamed }];
   }, [sections]);
@@ -425,19 +486,38 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
   const open = !settings.featuresClosed;
   return (
     <section className="panel content-panel features-box" data-open={open || undefined} aria-label={t`Features list`}>
-      <button type="button" className="eyebrow project-details-toggle" aria-expanded={open} onClick={() => setSettings({ ...settings, featuresClosed: open || undefined })}>
-        <span className="section-title">
-          <ListChecks size={15} aria-hidden="true" />
-          {t({ message: "FEATURES LIST", comment: "Title of an app page's box of its features, in capitals like the other boxes' titles" })}
-        </span>
-        <ChevronDown size={19} aria-hidden="true" />
-      </button>
+      {/* Its title row: opened, its categories as tabs in it, between the title and the arrow; closed, no tabs. */}
+      <div className="features-box-head" data-tabs={(open && grouped.length > 1) || undefined}>
+        <button type="button" className="eyebrow project-details-toggle" aria-expanded={open} onClick={() => setSettings({ ...settings, featuresClosed: open || undefined })}>
+          <span className="section-title">
+            <ListChecks size={15} aria-hidden="true" />
+            {t({ message: "FEATURES LIST", comment: "Title of an app page's box of its features, in capitals like the other boxes' titles" })}
+            {/* How its features are found, and where: on pointing. */}
+            <span
+              className="features-box-help"
+              data-tip={t({ message: "How features are found", comment: "Tooltip title of the ? beside an app page's Features list title" })}
+              data-tip-desc={t({
+                message: "Collected automatically from the app's description and its README (its project page), both written by its developer. It may miss some features or include a few that aren't quite right.",
+                comment: "Tooltip text of the ? beside an app page's Features list title",
+              })}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <CircleHelp size={14} aria-hidden="true" />
+            </span>
+          </span>
+          {!(open && grouped.length > 1) && <ChevronDown size={19} aria-hidden="true" />}
+        </button>
+        {open && grouped.length > 1 && (
+          <>
+            <FeatureTabs sections={grouped} at={Math.min(tab, grouped.length - 1)} choose={setTab} />
+            <button type="button" className="eyebrow project-details-toggle features-box-chevron" aria-expanded={open} aria-label={t`Close the features list`} onClick={() => setSettings({ ...settings, featuresClosed: true })}>
+              <ChevronDown size={19} aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
       {open && (
         <div className="features-box-body">
-          {/* Its categories as tabs along the top, each its icon and name; more than fit, arrows at the sides. */}
-          {grouped.length > 1 && (
-            <FeatureTabs sections={grouped} at={Math.min(tab, grouped.length - 1)} choose={setTab} />
-          )}
           <FeatureGrid key={tab} items={shown.items} />
         </div>
       )}

@@ -521,7 +521,7 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
   // Its own list of links (Website, Discord…), taken out and shown as buttons under its logo.
   const listed = linkListOf(head ? head.rest : readme.markdown);
   // Its long feature lists near its start kept short: a few items, the rest folded (readme-features.ts).
-  const markdown = foldFeatureLists(listed ? listed.rest : head ? head.rest : readme.markdown, (n) => plural(n, { one: "# more feature", other: "# more features" }));
+  const markdown = foldFeatureLists(listed ? listed.rest : head ? head.rest : readme.markdown, (n, of) => t({ message: `Show full ${of} list (${n})`, comment: "Button over a README's folded feature list; 'of' is what the list is of, by its heading (feature, mods…)" }));
   // Search in README, in the middle of its title row (while it's open); the end of the row (View full README) as wide
   // as the title's, so it sits centred.
   // Shown folded too: searching opens it, to show what it finds.
@@ -1038,7 +1038,7 @@ function ReleaseCard({
     ? t({ message: "Switch", comment: "Button on the currently installed release that switches to a different download file of the same version" })
     : t({ message: "Install", comment: "Button that installs this version" });
   return (
-    <article className={`panel release release-${state}${open ? " open" : ""}`} data-installed={installed || undefined}>
+    <article className={`panel release release-${state}${open ? " open" : ""}`} data-installed={installed || undefined} data-version={bare(release.version)}>
       {/* A quick second click (a double-click) mustn't select the words it opened. */}
       <button type="button" className="release-summary" aria-expanded={open} onMouseDown={(e) => e.detail > 1 && e.preventDefault()} onClick={onToggle}>
         <span>
@@ -1795,6 +1795,7 @@ export function ReleasesTab({
   history,
   checking,
   openVersion,
+  openAsk,
 }: {
   entry: Entry;
   detail: Detail | null | undefined;
@@ -1803,6 +1804,8 @@ export function ReleasesTab({
   checking?: Checking;
   /** A version whose notes start open too, as the one just installed (Downloads' See changelog). */
   openVersion?: string;
+  /** Changes each time the version above is asked for again (At a glance's changelog cards): it opens and comes into view. */
+  openAsk?: number;
 }) {
   // Every release folded at first, but the ones the player left open on this app's page today (kept with the day; a
   // new day, all folded again). The same for groups.
@@ -1903,6 +1906,40 @@ export function ReleasesTab({
   const host = custom ? providerName(custom.provider, custom.host) : providerName(detail?.project.provider ?? "github", detail?.project.host);
   // A withdrawn release is blocked, whatever the site still says of it.
   const releases = items && withdrawnAsBlocked<HistoryRelease & { withdrawn?: Withdrawn }>(items, (r) => r.version, detail?.withdrawn);
+  // Asked for from At a glance: that release open (not folded by an earlier click), and scrolled to once it's listed.
+  const scrolledFor = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (openAsk === undefined || openVersion === undefined) return;
+    const mine = releases?.find((r) => bare(r.version) === bare(openVersion));
+    if (!mine) return;
+    if (scrolledFor.current === openAsk) return;
+    scrolledFor.current = openAsk;
+    setToggled((t) => {
+      if (!t.has(mine.releaseId)) return t;
+      const next = new Set(t);
+      next.delete(mine.releaseId);
+      return next;
+    });
+    // In a folded group (nightlies, say): the group opened too, so its box is on the page.
+    const group = shownReleases(releases!, kinds).find((item) => "group" in item && item.group.some((r) => r.releaseId === mine.releaseId));
+    const groupId = group && "group" in group ? group.group[0]?.releaseId : undefined;
+    if (groupId) setOpenGroups((s) => (s.has(groupId) ? s : new Set(s).add(groupId)));
+    // Scrolled to once it's drawn (the tab and the box may take a moment to come).
+    let tries = 0;
+    const find = () => {
+      const el = document.querySelector(`.release[data-version="${CSS.escape(bare(openVersion))}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        // Lit up in yellow for a moment, so it's clear which one.
+        el.removeAttribute("data-asked");
+        void (el as HTMLElement).offsetWidth;
+        el.setAttribute("data-asked", "");
+        setTimeout(() => el.removeAttribute("data-asked"), 3000);
+      }
+      else if (tries++ < 30) setTimeout(find, 50);
+    };
+    setTimeout(find, 120);
+  }, [openAsk, openVersion, releases]); // eslint-disable-line react-hooks/exhaustive-deps
   // Put in the sentence by name, as it was on the page's top.
   const checkingVersion = checking?.version;
   // With Newest right away, the release that's this install's update though its wait isn't over.

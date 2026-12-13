@@ -158,6 +158,25 @@ export function startSliderSounds() {
     },
     true,
   );
+  // An app's info page: a whoosh as another of its tabs is picked (the page's, the Features list's, the media's
+  // little tabs), and a click as a box opens, a lower one as it closes (its title, a release, Show all, a folded list).
+  document.addEventListener(
+    "click",
+    (e) => {
+      const at = e.target as Element | null;
+      if (!at?.closest?.(".app-page")) return;
+      const tab = at.closest("[role=tab]");
+      if (tab) {
+        if (tab.getAttribute("aria-selected") !== "true" && !(tab as HTMLButtonElement).disabled) sound("tabSlider");
+        return;
+      }
+      const fold = at.closest(".project-details-toggle, .readme-head, .release-summary, .readme-long-toggle, details > summary");
+      if (!fold) return;
+      const open = fold.matches("summary") ? Boolean((fold.parentElement as HTMLDetailsElement | null)?.open) : (fold.getAttribute("aria-expanded") ?? fold.querySelector("[aria-expanded]")?.getAttribute("aria-expanded")) === "true";
+      sound(open ? "toggleOff" : "toggleOn");
+    },
+    true,
+  );
   // A click as any switch (a toggle's tick box, anywhere) is turned on, and a lower one as it's turned off.
   document.addEventListener(
     "change",

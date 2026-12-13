@@ -891,11 +891,18 @@ function BackToTop() {
 /** An app's description on its page: its words, a few lines that a click opens (and folds). Its lists are At a glance cards. */
 function Tagline({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const { intro } = useMemo(() => describe(text), [text]);
+  // Up to 8 lines show whole; only a longer one is cut (faded) and opens on a click.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [intro, open]);
   if (!intro) return null;
   return (
     <div className="app-tagline app-description">
-      <div className="app-description-intro" data-open={open || undefined} onClick={(e) => !(e.target as Element).closest("a") && setOpen(!open)}>
+      <div ref={box} className="app-description-intro" data-long={long || undefined} data-open={open || undefined} onClick={(e) => long && !(e.target as Element).closest("a") && setOpen(!open)}>
         <DescriptionMarkdown text={intro} />
       </div>
     </div>
@@ -1863,6 +1870,12 @@ function AppPage({
   const [tab, setTab] = useState<"overview" | "media" | "releases" | "feedback" | "discussions" | "computer" | "saves" | "settings">(
     at && "releases" in at ? "releases" : at && "feedback" in at ? "feedback" : at && "discussions" in at ? "discussions" : "overview",
   );
+  // A release asked for from At a glance's changelog cards: Releases, with it open.
+  const [askedRelease, setAskedRelease] = useState<{ version: string; n: number } | null>(null);
+  const openRelease = (version: string) => {
+    setAskedRelease((a) => ({ version, n: (a?.n ?? 0) + 1 }));
+    setTab("releases");
+  };
   // Another tab: its content keeps the last one's height until it has come (nothing loading in it, and no longer
   // changing size), so More like this, under it, doesn't come up into sight for a moment and go down again.
   const content = useRef<HTMLDivElement>(null);
@@ -1922,22 +1935,9 @@ function AppPage({
     watch.observe(bar);
     return () => watch.disconnect();
   });
-  // Info page look: its button's window, and a right-click anywhere on the page that has no menu of its own, as the
-  // library's Library look has (library.tsx).
+  // Info page look: its button's window (a right-click on the page no longer opens a menu for it).
   const infoLookOpener = useRef<((x: number, y: number) => void) | null>(null);
   const infoMenu = useRef<((x: number, y: number) => void) | null>(null);
-  useEffect(() => {
-    // On the window, so it comes after the page's own menus, which have taken the right-click if it was theirs.
-    const on = (e: MouseEvent) => {
-      const el = e.target as Element | null;
-      if (e.defaultPrevented || !el?.closest || !page.current?.contains(el)) return;
-      if (el.closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
-      e.preventDefault();
-      infoMenu.current?.(e.clientX, e.clientY);
-    };
-    addEventListener("contextmenu", on);
-    return () => removeEventListener("contextmenu", on);
-  }, []);
   const wide = useWiderThan(page, RAIL_FROM);
   // The small second column: only on the Overview and Releases tabs.
   const rail = site && !tv && wide && (["overview", "releases"] as string[]).includes(tab);
@@ -2252,7 +2252,7 @@ function AppPage({
   );
   const releasesBox = (
         <InfoBox id="releases-list" icon={<SectionReleases size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's Releases tab holding its filters and list of releases">Filters</Trans>}>
-          <ReleasesTab entry={entry} detail={detail} history={history} checking={checking} openVersion={at && "releases" in at ? at.releases : undefined} />
+          <ReleasesTab entry={entry} detail={detail} history={history} checking={checking} openVersion={askedRelease?.version ?? (at && "releases" in at ? at.releases : undefined)} openAsk={askedRelease?.n} />
         </InfoBox>
   );
   const feedbackBoxOf = (part?: "list") => (
@@ -2654,6 +2654,7 @@ function AppPage({
               releases={history.items}
               others={entry.developer ? Object.values(catalog).filter((o) => o.id !== entry.id && o.developer?.key === entry.developer?.key) : []}
               onOpenApp={(o) => onOpenApp?.(o)}
+              onOpenRelease={openRelease}
             />
           )}
           {/* What players said, at the foot of the art across from the buttons; opened, the player's own say (now in the info box). */}

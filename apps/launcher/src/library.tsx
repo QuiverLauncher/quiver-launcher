@@ -214,6 +214,8 @@ export function LibraryPage({
       if (e.defaultPrevented || !el?.closest || !libraryBox.current) return;
       // In the page's area that has the library in it (its box takes no room of its own, so the area is what's clicked).
       if (!el.closest(".shell > main")?.contains(libraryBox.current) || el.closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
+      // Never on an app's info page (open over the library or beside it).
+      if (el.closest(".app-page, .page-layer")) return;
       e.preventDefault();
       libraryMenu.current?.(e.clientX, e.clientY);
     };

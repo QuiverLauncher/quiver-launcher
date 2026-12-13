@@ -20,6 +20,8 @@ type Slide = { kind: "image"; src: string; first?: boolean } | { kind: "video"; 
 const MAX = 8;
 /** Pictures first, up to five (its own, then the README's), then videos. */
 const PICTURES = 5;
+/** The fewest pictures and videos it shows, topped up with other artwork when it has fewer. */
+const MIN = 5;
 const PICTURE_FOR = 3000;
 const VIDEO_FOR = 7000;
 
@@ -64,10 +66,44 @@ const muteOnLoad = (e: { currentTarget: HTMLIFrameElement }) => {
   setTimeout(mute, 2500);
 };
 
+/**
+ * README pictures without square ones (about as wide as tall): those are its icon or logo, which the page already
+ * shows elsewhere. Each is loaded to learn its shape; one that doesn't load is left out too.
+ */
+function withoutSquares(urls: string[]) {
+  return Promise.all(
+    urls.map(
+      (src) =>
+        new Promise<string | null>((done) => {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+            done(ratio > 0.8 && ratio < 1.25 ? null : src);
+          };
+          img.onerror = () => done(null);
+          img.src = src;
+        }),
+    ),
+  ).then((kept) => kept.filter((src): src is string => src !== null));
+}
+
 /** Its slides, and which one shows, moving on by itself. `still`: its own picture alone. */
 function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boolean) {
-  const { client } = useLauncher();
+  const { client, catalog } = useLauncher();
   const [pictures, setPictures] = useState<string[]>([]);
+  // Too few to show (under MIN): its own other artwork, then other ports' of the same game, without square ones.
+  const [extra, setExtra] = useState<string[]>([]);
+  useEffect(() => {
+    if (still) return;
+    let live = true;
+    setExtra([]);
+    const games = new Set(entry.games.map((g) => g.id));
+    const art = (o: Entry) => [o.libraryArt?.hero, o.libraryArt?.header, o.libraryArt?.capsule];
+    const others = Object.values(catalog).filter((o) => o.id !== entry.id && o.games.some((g) => games.has(g.id)));
+    const urls = [...new Set([...art(entry), ...others.flatMap(art)].filter((u): u is string => Boolean(u) && u !== first))].slice(0, 10);
+    void withoutSquares(urls).then((kept) => live && setExtra(kept));
+    return () => void (live = false);
+  }, [entry, catalog, first, still]);
   const [at, setAt] = useState(0);
   // The README's pictures, from the same copy its box reads (asked once for both).
   useEffect(() => {
@@ -75,7 +111,8 @@ function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boo
     let live = true;
     setPictures([]);
     void answer(appKey.readme(entry.slug), () => client.readme(entry.slug))
-      .then((r) => live && r && setPictures(readmeImages(r.markdown, r).filter(bigPicture)))
+      .then((r) => (r ? withoutSquares(readmeImages(r.markdown, r).filter(bigPicture).slice(0, 10)) : []))
+      .then((kept) => live && setPictures(kept))
       .catch(() => {});
     return () => void (live = false);
   }, [client, entry.slug, still]);
@@ -85,6 +122,12 @@ function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boo
         ...[{ kind: "image" as const, src: first, first: true }, ...pictures.map((src) => ({ kind: "image" as const, src }))].slice(0, PICTURES),
         ...videos.map((video) => ({ kind: "video" as const, video })),
       ].slice(0, MAX);
+  // At least MIN in all, where there's enough to add (the README's pictures past five first, then other artwork).
+  if (!still && slides.length < MIN)
+    for (const src of [...pictures.slice(PICTURES - 1), ...extra]) {
+      if (slides.length >= MIN) break;
+      if (!slides.some((s) => s.kind === "image" && s.src === src)) slides.push({ kind: "image", src });
+    }
   const current = Math.min(at, slides.length - 1);
   useEffect(() => setAt(0), [entry.slug, still]);
   useEffect(() => {

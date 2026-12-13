@@ -1220,6 +1220,13 @@ main.app-main { padding: 0 0 40px; }
 .release-section { display: flex; flex-direction: column; }
 .release-section > .button { align-self: center; }
 .release { margin-bottom: 15px; overflow: hidden; }
+/* The release asked for from At a glance's What changed: lit up in yellow for a moment. */
+.release[data-asked] { animation: release-asked 3.5s ease-out; }
+/* Its background yellow, fading back to its own; the yellow ring with it. */
+@keyframes release-asked {
+  0%, 45% { background-color: color-mix(in srgb, #f5c451 30%, var(--panel, #1b1f27)); box-shadow: 0 0 0 2px #f5c451, 0 0 22px color-mix(in srgb, #f5c451 45%, transparent); }
+  100% { box-shadow: 0 0 0 2px transparent, 0 0 22px transparent; }
+}
 .release:not(.open) { margin-bottom: 8px; }
 /* Each release's title bar: a tinted bar across its top, lighter under the pointer, with a round chevron to open it. */
 .release-summary {
@@ -6638,8 +6645,8 @@ body { user-select: none; -webkit-user-select: none; }
 /* A README chapter's long text: ten lines, faded at the foot, till Show all. */
 .readme-long-text { position: relative; line-height: 1.7; }
 .readme-long[data-folded] > .readme-long-text { max-height: calc(var(--long-lines) * 1.7em); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.4em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 3.4em), transparent); }
-.readme-long-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--text-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.readme-long-toggle:hover { background: color-mix(in srgb, var(--strong) 12%, transparent); color: var(--strong); }
+.readme-long-toggle { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 6px auto 0; padding: 4px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: color-mix(in srgb, var(--accent) 75%, var(--strong)); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.readme-long-toggle:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); color: var(--strong); }
 /* Two open chapters in a row: more room between their boxes. */
 .readme-chapter[data-open] + .readme-chapter[data-open] { margin-top: 16px; }
 .readme-chapters > .readme-chapter[data-open] + .readme-chapter[data-open]::after { top: -16px; }
@@ -8330,10 +8337,16 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 
 /* Overall health's counts: short ("7 run great") in a narrow box, in full ("7 people said it ran great") in a wide one. */
 .how-it-runs { container-type: inline-size; }
-.how-it-runs .runs-long { display: none; }
+.how-it-runs .runs-long, .how-it-runs .runs-mid { display: none; }
+/* Lined up along their foot (the one said most is bigger). */
+.how-it-runs .runs-counts { align-items: flex-end; }
 @container (min-width: 520px) {
   .how-it-runs .runs-short { display: none; }
   .how-it-runs .runs-long { display: inline; }
+  /* Too long for one row in full (feedback.tsx): some without "people" ("7 said it ran great"), or short ("7 run great"). */
+  .how-it-runs .runs-counts > [data-say] .runs-long { display: none; }
+  .how-it-runs .runs-counts > [data-say="mid"] .runs-mid { display: inline; }
+  .how-it-runs .runs-counts > [data-say="short"] .runs-short { display: inline; }
 }
 /* Overall health: the answer said by far the most, bigger and bolder. */
 .how-it-runs .runs-counts > .runs-lead { font-size: 1.3em; font-weight: 700; }
@@ -8916,6 +8929,20 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .hero-info[data-card^="install"] { --glance-tint: #4f9dff; }
 .hero-info[data-card^="meet"] { --glance-tint: #8a7dff; }
 .hero-info[data-card="meet-tips"] { --glance-tint: #ff6b8a; }
+/* The community card: the colour of where the community is (YouTube red, Discord blurple…). */
+.glance-community { display: contents; }
+/* Its button: bigger, in the community's colour, further down from the words. */
+.hero-info[data-card="meet-community"] .glance-say-actions { margin-top: 18px; }
+.glance-community .glance-link { height: 42px; padding: 0 22px; gap: 9px; font-size: 15px; background: var(--glance-tint, var(--accent)); color: #fff; box-shadow: 0 4px 16px color-mix(in srgb, var(--glance-tint, var(--accent)) 40%, transparent); }
+.glance-community .glance-link:hover { background: color-mix(in srgb, var(--glance-tint, var(--accent)) 85%, #fff); }
+.glance-community .glance-link > svg { width: 17px; height: 17px; }
+.hero-info[data-card="meet-community"]:has([data-community="discord"]) { --glance-tint: #5865f2; }
+.hero-info[data-card="meet-community"]:has([data-community="youtube"]) { --glance-tint: #ff0033; }
+.hero-info[data-card="meet-community"]:has([data-community="reddit"]) { --glance-tint: #ff4500; }
+.hero-info[data-card="meet-community"]:has([data-community="twitch"]) { --glance-tint: #9146ff; }
+.hero-info[data-card="meet-community"]:has([data-community="bluesky"]) { --glance-tint: #1185fe; }
+.hero-info[data-card="meet-community"]:has([data-community="mastodon"]) { --glance-tint: #6364ff; }
+.hero-info[data-card="meet-community"]:has([data-community="x"]) { --glance-tint: #8b98a5; }
 .hero-info[data-card="health"]:has([data-tone="few"]) { --glance-tint: var(--muted); }
 .health-glance[data-tone="few"] .health-glance-line { color: var(--strong); }
 .health-glance-sub { margin: 6px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.5; }
@@ -8982,7 +9009,8 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .hero-info .health-bubbles { -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 25%, #000 65%, transparent 100%); mask-image: linear-gradient(to top, transparent 0%, #000 25%, #000 65%, transparent 100%); }
 /* An app's description: its words (a few lines, a click opens the rest), then its lists as tabs of pills. */
 .app-tagline.app-description { display: block; -webkit-line-clamp: unset; max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; cursor: default; }
-.app-description-intro { max-height: 4.8em; overflow: hidden; cursor: pointer; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.app-description-intro { max-height: 12.4em; overflow: hidden; }
+.app-description-intro[data-long] { cursor: pointer; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
 .app-description-intro[data-open] { max-height: none; -webkit-mask-image: none; mask-image: none; }
 .app-description-intro .markdown > :first-child { margin-top: 0; }
 .app-description-intro .markdown > :last-child { margin-bottom: 0; }
@@ -9179,7 +9207,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .features-box-list b { color: var(--strong); font-weight: 600; }
 /* README: a long features list's folded rest. */
 .markdown details.md-more { margin: 0.2em 0 1em; }
-.markdown details.md-more > summary { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--strong); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.markdown details.md-more > summary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--strong); font-size: 15px; font-weight: 650; cursor: pointer; list-style: none; }
 .markdown details.md-more > summary::-webkit-details-marker { display: none; }
 .markdown details.md-more > summary::before { content: "+"; color: var(--accent); }
 .markdown details.md-more[open] > summary::before { content: "−"; }
@@ -9249,10 +9277,10 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .features-box-tabs > button[aria-selected="true"] { color: var(--strong); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .features-box-grid { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(200px, calc((100% - 16px) / 3)); gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 2px 0 4px; }
 .features-box-grid::-webkit-scrollbar { display: none; }
-.features-box-item { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border-radius: 10px; background: color-mix(in srgb, var(--strong) 5%, transparent); scroll-snap-align: start; transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; animation: glance-pill-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 25ms); }
+.features-box-item { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border-radius: 10px; background: color-mix(in srgb, var(--strong) 8%, transparent); scroll-snap-align: start; transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; animation: glance-pill-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 25ms); }
 .features-box-item small { color: var(--muted); opacity: 0.8; font-size: 12.5px; line-height: 1.4; padding-left: 27px; }
-.features-box-item:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.features-box-grid:has(> .features-box-item:hover) > .features-box-item:not(:hover) { opacity: 0.45; filter: grayscale(0.6); }
+.features-box-item:hover { background: color-mix(in srgb, var(--accent) 11%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+.features-box-grid:has(> .features-box-item:hover) > .features-box-item:not(:hover) { opacity: 0.75; filter: grayscale(0.25); }
 .features-box-scroller:not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
 .features-box-scroller:not([data-start]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px); mask-image: linear-gradient(to right, transparent, #000 90px); }
 .features-box-scroller:not([data-start]):not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); }
@@ -9289,11 +9317,24 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .feature-tip-title { display: flex; align-items: flex-start; gap: 9px; color: var(--strong); font-size: 14.5px; font-weight: 650; line-height: 1.3; }
 .feature-tip-title > svg { flex: none; margin-top: 1px; color: color-mix(in srgb, var(--accent) 70%, white); }
 .feature-tip > p { margin: 6px 0 0 27px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.feature-tip-points { display: grid; gap: 5px; margin: 8px 0 0 27px; padding: 0 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.feature-tip-points > li::marker { color: color-mix(in srgb, var(--accent) 70%, white); }
 @keyframes feature-tip-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .feature-tip { animation: none; } }
 /* Features list: more room between its title and its tabs. */
 .features-box-body { padding-top: 14px; }
-/* At a glance's right-click menu: each kind of card, its blue tick at the right when it's shown. */
+/* The ? beside its title: how its features are found (a tooltip). */
+.features-box-help { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); cursor: help; transition: color 0.15s ease; }
+.features-box-help:hover { color: var(--strong); }
+.app-page .content-panel .project-details-toggle .section-title > .features-box-help > svg { color: inherit; width: 14px; height: 14px; }
+/* Its title row: opened, the tabs in it, between the title and the arrow. */
+.features-box-head { display: flex; align-items: center; gap: 14px; }
+.features-box-head > .project-details-toggle { flex: 1 1 auto; min-width: 0; }
+.features-box-head[data-tabs] > .project-details-toggle:first-child { flex: 0 0 auto; width: auto; }
+.features-box-head > .features-box-tabs { flex: 1 1 0; min-width: 0; padding: 2px 2px 6px; border-bottom: 0; }
+/* Centred between the title and the arrow; with too little room, their icons only (FeatureTabs), spread across it. */
+.features-box-head > .features-box-tabs:not([data-icons]) { justify-content: safe center; }
+.features-box-head > .features-box-chevron { flex: 0 0 auto; width: auto; }/* At a glance's right-click menu: each kind of card, its blue tick at the right when it's shown. */
 .glance-menu [role="menuitemcheckbox"] { display: flex; align-items: center; gap: 9px; }
 .glance-menu [role="menuitemcheckbox"][aria-checked="false"] { opacity: 0.55; }
 .glance-menu-check { margin-left: auto; width: 16px; color: var(--accent); }
@@ -9343,6 +9384,11 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .glance-detail-words > b { color: var(--strong); font-size: 14px; font-weight: 650; line-height: 1.3; }
 .glance-detail-words > small { color: var(--muted); opacity: 0.85; font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .glance-details > li[data-lit] { transform: scale(1.03); }
+/* A cramped card's list (hero-info.tsx): a few at a time, scrolling up, the ones going and coming fading at the edges. */
+.glance-details-window { position: relative; overflow: hidden; padding-block: 4px; transition: height 0.5s cubic-bezier(0.22, 1, 0.36, 1); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 10px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.glance-details-window > .glance-details { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.glance-details-window > .glance-details > li { transition: opacity 0.5s ease, transform 0.3s ease; }
+@media (prefers-reduced-motion: reduce) { .glance-details-window, .glance-details-window > .glance-details { transition: none; } }
 /* At a glance fixes: their words brighter, easy to read. */
 .glance-detail-words > small { color: color-mix(in srgb, var(--strong) 78%, var(--muted)); opacity: 1; }
 /* At a glance: its titles on one row (cut with … at worst). */
@@ -9350,6 +9396,13 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .glance-say { grid-template-columns: auto minmax(0, auto); }
 /* At a glance: how many more than a card shows, a round bubble beside its title. */
 .glance-say-title:has(.glance-more) { display: flex; align-items: center; gap: 10px; }
+.glance-say-title[data-link] { cursor: pointer; }
+.glance-say-title[data-link] { transition: filter 0.15s ease, text-shadow 0.15s ease; }
+.glance-say-title[data-link]:hover { filter: brightness(1.35); text-shadow: 0 0 14px color-mix(in srgb, var(--glance-tint, var(--accent)) 70%, transparent); }
+.glance-say-title[data-link] .glance-more { transition: background-color 0.15s ease; }
+.glance-say-title[data-link]:hover .glance-more { background: color-mix(in srgb, var(--glance-tint, var(--accent)) 45%, transparent); }
+/* A title too long for one line, even short (hero-info.tsx's Say): on two, never cut off. */
+.glance-say-title[data-wrap]:not(:has(.glance-more)), .glance-say-title[data-wrap] .glance-title-words { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: clip; }
 .glance-title-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .glance-more { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--glance-tint, var(--accent)) 26%, transparent); color: var(--strong); font-size: 13px; font-weight: 700; }
 /* At a glance card: laid out as a row that wraps, not a grid (whose columns the wide pills under it were stretching,
@@ -9401,3 +9454,4 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
   100% { opacity: 0.22; transform: scale(1); }
 }
 .glance-pad-button[data-word] { color: color-mix(in srgb, var(--glance-tint, var(--accent)) 55%, transparent); }
+.glance-details-window > .glance-details > li[data-out] { opacity: 0; }

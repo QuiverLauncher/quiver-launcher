@@ -5,7 +5,7 @@
  */
 import { animalFor } from "./animal-avatar";
 import { kindOf, type ReleaseKind } from "./detail";
-import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert } from "lucide-react";
 import { PenLine as SectionPenLine } from "lucide-react";
 import { Activity as SectionActivity, MessageSquareText as SectionMessageSquareText, Filter } from "lucide-react";
@@ -791,6 +791,32 @@ export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { en
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, [turns]);
+  // Its counts in full ("7 people said it ran great") that don't fit on one row: without "people" ("7 said it ran
+  // great"), marked tight (app.css). Measured in full each time the box changes size.
+  const countsRow = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = countsRow.current;
+    const outer = box.current;
+    if (!el || !outer) return;
+    // Always one row: each in full at first; too long, the small ones shortened first (without "person/people", then
+    // short: "7 run great"), the big one (said most) last, only if still needed.
+    const check = () => {
+      const kids = [...el.children] as HTMLElement[];
+      const bottom = (k: HTMLElement) => k.offsetTop + k.offsetHeight;
+      const wraps = () => el.scrollWidth > el.clientWidth + 1 || kids.some((k) => Math.abs(bottom(k) - bottom(kids[0])) > 2);
+      for (const k of kids) delete k.dataset.say;
+      const small = kids.filter((k) => !k.classList.contains("runs-lead"));
+      const big = kids.filter((k) => k.classList.contains("runs-lead"));
+      for (const [which, say] of [[small, "mid"], [small, "short"], [big, "mid"], [big, "short"]] as const) {
+        if (!wraps()) return;
+        for (const k of which) k.dataset.say = say;
+      }
+    };
+    check();
+    const sized = new ResizeObserver(check);
+    sized.observe(outer);
+    return () => sized.disconnect();
+  }, [total, said.runs, said.minor, said.major, said.broken]);
   const consensus = total > 0 ? TIERS.reduce((best, result) => (said[result] > said[best] ? result : best), TIERS[0]) : undefined;
   return (
     <section ref={box} className="panel content-panel how-it-runs" data-face={turns ? face : undefined} data-consensus={consensus ? RESULTS[consensus].tone : undefined} aria-labelledby="how-it-runs-title">
@@ -811,11 +837,11 @@ export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { en
         const lead = sorted[0][1] > 0 && sorted[0][1] >= 2 * sorted[1][1] ? sorted[0][0] : undefined;
         const leads = (k: string) => (lead === k ? " runs-lead" : "");
         return (
-        <span className="runs-counts">
-          {said.runs > 0 && <span className={`runs-positive${leads("runs")}`}><><span className="runs-short">{plural(said.runs, { one: "# runs great", other: "# run great" })}</span><span className="runs-long">{plural(said.runs, { one: "# person said it ran great", other: "# people said it ran great" })}</span></></span>}
-          {said.minor > 0 && <span className={`runs-minor${leads("minor")}`}><><span className="runs-short">{plural(said.minor, { one: "# minor issues", other: "# minor issues" })}</span><span className="runs-long">{plural(said.minor, { one: "# person had minor issues", other: "# people had minor issues" })}</span></></span>}
-          {said.major > 0 && <span className={`runs-caution${leads("major")}`}><><span className="runs-short">{plural(said.major, { one: "# major issues", other: "# major issues" })}</span><span className="runs-long">{plural(said.major, { one: "# person had major issues", other: "# people had major issues" })}</span></></span>}
-          {said.broken > 0 && <span className={`runs-negative${leads("broken")}`}><><span className="runs-short">{plural(said.broken, { one: "# doesn't run", other: "# don't run" })}</span><span className="runs-long">{plural(said.broken, { one: "# person said it doesn't run", other: "# people said it doesn't run" })}</span></></span>}
+        <span ref={countsRow} className="runs-counts">
+          {said.runs > 0 && <span className={`runs-positive${leads("runs")}`}><><span className="runs-short">{plural(said.runs, { one: "# runs great", other: "# run great" })}</span><span className="runs-long">{plural(said.runs, { one: "# person said it ran great", other: "# people said it ran great" })}</span><span className="runs-mid">{plural(said.runs, { one: "# said it ran great", other: "# said it ran great" })}</span></></span>}
+          {said.minor > 0 && <span className={`runs-minor${leads("minor")}`}><><span className="runs-short">{plural(said.minor, { one: "# minor issues", other: "# minor issues" })}</span><span className="runs-long">{plural(said.minor, { one: "# person had minor issues", other: "# people had minor issues" })}</span><span className="runs-mid">{plural(said.minor, { one: "# had minor issues", other: "# had minor issues" })}</span></></span>}
+          {said.major > 0 && <span className={`runs-caution${leads("major")}`}><><span className="runs-short">{plural(said.major, { one: "# major issues", other: "# major issues" })}</span><span className="runs-long">{plural(said.major, { one: "# person had major issues", other: "# people had major issues" })}</span><span className="runs-mid">{plural(said.major, { one: "# had major issues", other: "# had major issues" })}</span></></span>}
+          {said.broken > 0 && <span className={`runs-negative${leads("broken")}`}><><span className="runs-short">{plural(said.broken, { one: "# doesn't run", other: "# don't run" })}</span><span className="runs-long">{plural(said.broken, { one: "# person said it doesn't run", other: "# people said it doesn't run" })}</span><span className="runs-mid">{plural(said.broken, { one: "# said it doesn't run", other: "# said it doesn't run" })}</span></></span>}
         </span>
         );
       })()}

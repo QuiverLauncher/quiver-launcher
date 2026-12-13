@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowUp, Check, Columns2, Columns3, GripVertical, RectangleHorizontal, RectangleVertical, Square } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Columns2, Columns3, GripVertical, RectangleHorizontal, Square } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -94,7 +94,8 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   const [allWidths, setAllWidths] = useState(() => ({ 1: loadWidths(1), 2: loadWidths(2), 3: loadWidths(3) }) as Record<Mode, Widths>);
   const [drag, setDrag] = useState<Drag>();
   const [menu, setMenu] = useState<Menu>();
-  const [single, setSingle] = useState(() => localStorage.getItem(SINGLE_KEY) === "1");
+  // Single column: no longer offered (its right-click item is gone), so only one picked before still has it.
+  const [single] = useState(() => localStorage.getItem(SINGLE_KEY) === "1");
   const [order, setOrder] = useState<string[]>(() => read<string[]>(ORDER_KEY(tab)) ?? []);
   const grid = useRef<HTMLDivElement>(null);
   const menuEl = useRef<HTMLDivElement>(null);
@@ -125,10 +126,6 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   // Single column: in its own order (its arrows'), any box it hasn't placed yet after.
   const list = [...order.filter((id) => all.includes(id)), ...all.filter((id) => !order.includes(id))];
   const shown: Cols = single ? [[], list, []] : mode === 3 ? fixed : [[], all, []];
-  const pickSingle = (on: boolean) => {
-    setSingle(on);
-    localStorage.setItem(SINGLE_KEY, on ? "1" : "0");
-  };
   const step = (id: string, by: -1 | 1) => {
     const next = [...list];
     const i = next.indexOf(id);
@@ -229,8 +226,8 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   // The right-click on the page: this tab's columns and boxes, instead of the Info page look's.
   useEffect(() => {
     const page = grid.current?.closest(".app-page");
-    // Not editing: only on the tab's own part (under its tabs), the rest keeping Info page look's.
-    const area = editable ? page : grid.current?.parentElement;
+    // Only while editing: its menu has nothing else (Single column is no longer in it).
+    const area = editable ? page : undefined;
     if (!area) return;
     const on = (e: Event) => {
       const ev = e as MouseEvent;
@@ -395,16 +392,6 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
       {menu &&
         createPortal(
           <div ref={menuEl} className="ov-menu" role="menu" aria-label={t`This tab's layout`} style={{ left: menu.x, top: menu.y }}>
-            <div className="ov-menu-group">
-              <button type="button" role="menuitemcheckbox" aria-checked={single} className="ov-menu-item" data-on={single || undefined} onClick={() => {
-                pickSingle(!single);
-                setMenu(undefined);
-              }}>
-                <span className="ov-menu-check">{single && <Check size={14} aria-hidden="true" />}</span>
-                <span className="ov-menu-icon" aria-hidden="true"><RectangleVertical size={15} /></span>
-                {t({ message: "Single column", comment: "In an app page's right-click: every box in one wide column, one under another" })}
-              </button>
-            </div>
             {editable && !single && menu.box && byId.get(menu.box) && (
               <div className="ov-menu-group">
                 <button type="button" role="menuitem" className="ov-menu-item ov-menu-remove" onClick={() => {
