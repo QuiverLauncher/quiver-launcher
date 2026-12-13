@@ -28,7 +28,7 @@ test("a filter picked while the next page is on its way asks for the new list, n
   const asked = [];
   const filterOf = (url) => {
     const p = new URL(url).searchParams;
-    return JSON.stringify(["console", "consoles", "maker", "makers", "search", "sort", "projectTypes", "platforms", "ai", "setup"].map((n) => p.get(n)));
+    return JSON.stringify(["console", "consoles", "maker", "makers", "search", "sort", "projectTypes", "platforms", "ai", "setup"].map((n) => p.getAll(n)));
   };
   await page.route(/\/api\/v1\/apps\?/, async (route) => {
     const url = route.request().url();
