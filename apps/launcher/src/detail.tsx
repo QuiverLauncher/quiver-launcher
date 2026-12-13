@@ -8,6 +8,7 @@ import { Say } from "./popup-text";
 import { Zap as BtnZap, ZapOff as BtnZapOff, Trash2 as BtnTrash2 } from "lucide-react";
 import { CardArt } from "./library-view";
 import { Anchor as AnchorIcon } from "lucide-react";
+import { ListMusic as GroupPlaylists, Tag as GroupTag, Tags as GroupCatalogTags, Gamepad2 as GroupConsoles } from "lucide-react";
 import { SettingRow } from "./settings-heading";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type SVGProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -549,7 +550,6 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
                 <SectionBookOpen size={15} aria-hidden="true" />
                 README
               </span>
-              <ReadmeAppName logo={readme.images?.[headLogo] ?? headLogo} name={head.name} />
             </span>
           ) : (
             // No logo of its own at its top: the app's icon before README, where the logo would be.
@@ -557,9 +557,6 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
               <span className="readme-title-word">
                 <SectionBookOpen size={15} aria-hidden="true" />
                 README
-              </span>
-              <span className="readme-app-name readme-app-icon">
-                <CardArt entry={entry} image="icon" />
               </span>
             </span>
           ),
@@ -594,8 +591,17 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
       </h2>
       {open && (
       <div ref={readmeBody} className="readme-body">
+        {/* Its first row: its logo and name (its own, else the app's icon and name), not in the title row. */}
+        <div className="readme-first-row">
+          {head ? <ReadmeAppName logo={readme.images?.[headLogo] ?? headLogo} name={head.name} /> : (
+            <span className="readme-app-name readme-app-icon">
+              <CardArt entry={entry} image="icon" />
+              <span className="readme-app-name-text">{entry.projectName}</span>
+            </span>
+          )}
+        </div>
         {/* In chapters, each folded (readme-chapters.tsx): no Read more, the chapters keep it short. */}
-        <ReadmeChapters remember={entry.id} markdown={markdown} unfolded={asked} imageStrip={{ previous: t`Previous pictures`, next: t`Next pictures` }} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
+        <ReadmeChapters remember={entry.id} markdown={withoutName(markdown, head?.name ?? entry.projectName)} unfolded={asked} imageStrip={{ previous: t`Previous pictures`, next: t`Next pictures` }} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
       </div>
       )}
     </section>
@@ -606,6 +612,13 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
  * Under README in its title row: the README's own logo and the app's name. A long, wide logo is taken for one with the
  * name in it already: alone, no name repeated.
  */
+/** A README without its first heading when that only says the name its first row shows already. */
+function withoutName(markdown: string, name: string) {
+  const flat = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const first = markdown.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*(?:\r?\n|$)/);
+  return first && flat(first[1]) === flat(name) ? markdown.slice(first[0].length) : markdown;
+}
+
 function ReadmeAppName({ logo, name }: { logo: string; name: string }) {
   const [wide, setWide] = useState(false);
   return (
@@ -2080,7 +2093,7 @@ export function ReleasesTab({
         <>
           <h3 className="release-section-title release-list-title">
             <ReleasesIcon size={16} aria-hidden="true" />
-            <Trans comment="Title over the list of an app's releases, on its Releases tab">Releases</Trans>
+            <Trans comment="Title over the filters and list of an app's releases, on its Releases tab">Filters</Trans>
             {/* With the filters' box away: what the list shows, in words, quietly on the title's line left of its button.
                 Group and My platform aren't said: they only change how it's shown. */}
             {!filtersOpen && (
@@ -2828,6 +2841,12 @@ const FEATURES_SHOWN = 4;
 export function featureNames(entry: Entry): string[] {
   return featureIcons(entry).map(([, name]) => name);
 }
+/** Its features as App details lists them, each its tag (widescreen, vr…) and its name. */
+export function featureTags(entry: Entry): [string, string][] {
+  if (entry.projectType !== "port") return [];
+  const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : []), ...(/\bvr\b/i.test(entry.projectName) ? ["vr"] : [])]);
+  return FEATURES.filter(([tag]) => has.has(tag)).map(([tag, name]) => [tag, i18n._(name)]);
+}
 /** Its features, each its icon (where it has one) and its name. */
 export function featureIcons(entry: Entry): [typeof FeatureMonitor | undefined, string][] {
   const has = new Set([...(entry.tags ?? []), ...(entry.launcher?.mods ? ["mod support"] : []), ...(/\bvr\b/i.test(entry.projectName) ? ["vr"] : [])]);
@@ -3529,19 +3548,11 @@ export function Consoles({ id }: { id: string }) {
   return (
     <section className="tags" aria-label={t`Consoles`}>
       <div className="tag-field">
-        <span className="field-label">
-          <Trans>Consoles</Trans>
-        </span>
-        <div className="chips">
-          {chosen.map((c) => {
-            const name = consoleNames[c] ?? c.toUpperCase();
-            return (
-              <button type="button" key={c} className="chip on" aria-label={t`Remove console ${name}`} onClick={() => toggle(c)}>
-                {name} ×
-              </button>
-            );
-          })}
-          {/* Picking one adds it; the choice goes back to the prompt. */}
+        <div className="consoles-head">
+          <span className="field-label">
+            <GroupConsoles size={16} aria-hidden="true" /> <Trans>Consoles</Trans>
+          </span>
+          {/* Beside its title: picking one adds it, the choice going back to the prompt. */}
           <select className="add-console" aria-label={t`Add a console`} value="" onChange={(e) => e.target.value && toggle(e.target.value)}>
             <option value="">{t`Add a console…`}</option>
             {brands.map(({ brand, label, consoles }) => (
@@ -3556,6 +3567,16 @@ export function Consoles({ id }: { id: string }) {
               </optgroup>
             ))}
           </select>
+        </div>
+        <div className="chips">
+          {chosen.map((c) => {
+            const name = consoleNames[c] ?? c.toUpperCase();
+            return (
+              <button type="button" key={c} className="chip on" aria-label={t`Remove console ${name}`} onClick={() => toggle(c)}>
+                {name} ×
+              </button>
+            );
+          })}
         </div>
         {own && (
           <button type="button" className="link-button" onClick={reset}>
@@ -3574,21 +3595,34 @@ export const withTag = (tags: string[], input: string) => {
 };
 
 /** The player's playlists the app is on (or a new one), and their own tags on it. */
-export function Tags({ id }: { id: string }) {
+/** Its playlists and tags; `part` "catalog" only the catalog's tags, "mine" all but those. */
+export function Tags({ id, part }: { id: string; part?: "catalog" | "mine" }) {
   const { library, collections, setTags, catalog, settings, setSettings, consoleNames } = useLauncher();
   const tags = library.find((i) => i.id === id)?.overrides?.tags ?? [];
   const theirs = hideableTags(catalog[id], settings.hiddenTags, consoleNames);
   const [input, setInput] = useState("");
+  // Under the card: the catalog's first few tags, the rest behind Show more.
+  const [allTheirs, setAllTheirs] = useState(false);
+  const FEW = 6;
+  const cut = part === "catalog" && !allTheirs && theirs.length > FEW;
   const has = (tag: string) => tags.some((t) => t.toLowerCase() === tag.toLowerCase());
   const toggle = (tag: string) => setTags(id, has(tag) ? tags.filter((t) => t.toLowerCase() !== tag.toLowerCase()) : [...tags, tag]);
   return (
-    <section className="tags" aria-label={t`Playlists and tags`}>
+    <section className="tags" data-part={part} aria-label={t`Playlists and tags`}>
+      {part !== "catalog" && (
+      <>
       <div className="tag-field">
-        <span className="field-label">
-          <Trans>Playlists</Trans>
-        </span>
+        {/* Beside its title: the box to make a new one. */}
+        <div className="consoles-head">
+          <span className="field-label">
+            <GroupPlaylists size={16} aria-hidden="true" /> <Trans>Playlists</Trans>
+          </span>
+          <PlaylistChoices id={id} playlists={[]} part="new" />
+        </div>
         <div className="chips">
-          <PlaylistChoices id={id} playlists={collections.filter((c) => !c.follows)} />
+          {/* On none: said, in grey. */}
+          {!collections.some((c) => !c.follows && c.apps?.includes(id)) && <span className="tags-none">{t`Isn't in any playlist`}</span>}
+          <PlaylistChoices id={id} playlists={collections.filter((c) => !c.follows)} part="list" />
         </div>
       </div>
       <form
@@ -3600,25 +3634,31 @@ export function Tags({ id }: { id: string }) {
           setInput("");
         }}
       >
-        <span className="field-label">
-          <Trans>Your tags</Trans>
-        </span>
+        {/* Beside its title: the box to add one. */}
+        <div className="consoles-head">
+          <span className="field-label">
+            <GroupTag size={16} aria-hidden="true" /> <Trans>Your tags</Trans>
+          </span>
+          <input className="add-tag" aria-label={t`Add a tag`} placeholder={t`Add a tag…`} value={input} onChange={(e) => setInput(e.target.value)} />
+        </div>
         <div className="chips">
+          {tags.length === 0 && <span className="tags-none">{t`Isn't assigned any of your tags`}</span>}
           {tags.map((tag) => (
             <button type="button" key={tag} className="chip on" aria-label={t`Remove tag ${tag}`} onClick={() => toggle(tag)}>
               {tag} ×
             </button>
           ))}
-          <input aria-label={t`Add a tag`} placeholder={t`Add a tag…`} value={input} onChange={(e) => setInput(e.target.value)} />
         </div>
       </form>
-      {theirs.length > 0 && (
+      </>
+      )}
+      {part !== "mine" && theirs.length > 0 && (
         <div className="tag-field">
           <span className="field-label">
-            <Trans comment="Label on an app's page, over the tags the catalog gave it">From the catalog</Trans>
+            <GroupCatalogTags size={16} aria-hidden="true" /> <Trans comment="Label on an app's page, over the tags the catalog gave it">From the catalog</Trans>
           </span>
-          <div className="chips">
-            {theirs.map((tag) => {
+          <div className="chips" data-cut={cut || undefined}>
+            {(cut ? theirs.slice(0, FEW) : theirs).map((tag) => {
               const off = hiddenOnApp(settings.hiddenTags, id, tag);
               const name = tagLabel(tag);
               return (
@@ -3636,6 +3676,11 @@ export function Tags({ id }: { id: string }) {
               );
             })}
           </div>
+          {part === "catalog" && theirs.length > FEW && (
+            <button type="button" className="tags-more" onClick={() => setAllTheirs(!allTheirs)}>
+              {allTheirs ? t`Show less` : t`Show ${theirs.length - FEW} more`}
+            </button>
+          )}
         </div>
       )}
     </section>

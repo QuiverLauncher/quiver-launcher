@@ -153,7 +153,7 @@ export function useLibraryView() {
  */
 const LOOK_GROUPS = {
   general: [
-    ["padding", "continuePlaying", "tallBanner", "bannerShows", "bannerSlides", "bannerPlace", "bannerScroll", "searchSize", "searchAlign", "searchLook", "searchShadow", "stickySearch", "playlists", "arrowScroll"],
+    ["padding", "continuePlaying", "tallBanner", "bannerShows", "bannerSlides", "bannerPlace", "bannerScroll", "bannerGlance", "searchSize", "searchAlign", "searchLook", "searchShadow", "stickySearch", "playlists", "arrowScroll"],
     ["libraryBackground", "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundSpeed", "libraryBackgroundColor", "libraryBackgroundGames", "libraryBackgroundEffect"],
   ],
   cards: [
@@ -873,6 +873,15 @@ export function ViewOptions({ groups, inSettings, part, only, sub, target = "glo
               onChange={(bannerScroll) => set({ bannerScroll })} look={["bannerScroll"]}
               tip={t({ message: "Ignore: the mouse wheel over the banners scrolls the page down, as anywhere else. Banner tabs: it goes to the next or previous banner. It needs Banners.", comment: "Tooltip in the library's View options: Banners scroll" })}
             />
+            <label className="toggle" data-tip={t({ message: "Each banner shows its app's At a glance cards, as its page does: what changed, updates and more. It needs Banners.", comment: "Tooltip in the library's View options: At a glance on banners" })}>
+              <input type="checkbox" checked={view.bannerGlance} onChange={(e) => set({ bannerGlance: e.target.checked })} />
+              <span className="toggle-text">
+                <Sparkles size={15} aria-hidden="true" />
+                <Trans comment="Library View options: the banners show each app's At a glance cards">At a glance</Trans>
+                <small className="look-exp">{t({ message: "Experimental", comment: "Beside Library look's At a glance on banners option: still being tried out" })}</small>
+                <LookDot keys={["bannerGlance"]} />
+              </span>
+            </label>
           </fieldset>
         </ViewSection>
       )}

@@ -13,7 +13,8 @@ import { describe } from "./describe";
 import { earlyOffer, hasUpdate, updateFor, useLauncher } from "./store";
 import { sound } from "./ui-sound";
 import { versionLabel } from "./versions";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, createElement, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, createElement, type ReactNode } from "react";
 import { native } from "./native";
 import { useAppLinks } from "./detail";
 import { HealthGlance } from "./feedback";
@@ -254,7 +255,12 @@ const litTime = (over: number) => (over > 1 ? Math.max(PILL_EVERY, 350 + (over /
 /** Before it's measured: about how far a pill's words run past it. */
 
 /** Changes as pills with a short name over what it says: "Crash on load" over "Fixed a crash when loading a save". */
-function GlanceDetails({ items, rows }: { items: string[]; /** Where its card is cramped: this many at a time, scrolling up one by one (the top one fading away). */ rows?: number }) {
+/** Where At a glance is small (a library banner's): at most this many of a card's items shown at a time. */
+export const GlanceRows = createContext<number | undefined>(undefined);
+
+function GlanceDetails({ items, rows: asked }: { items: string[]; /** Where its card is cramped: this many at a time, scrolling up one by one (the top one fading away). */ rows?: number }) {
+  const few = useContext(GlanceRows);
+  const rows = few ? Math.min(asked ?? few, few) : asked;
   const shown = items.slice(0, 3);
   const [lit, setLit] = useState(0);
   useEffect(() => {
@@ -310,7 +316,7 @@ const withMore = (title: string, more: number) => (more > 0 ? <><span className=
 /** A list's items as pills, each with its icon, coming in one after another from the left (and leaving to the right). */
 function GlancePills({ items }: { items: string[] }) {
   // One at a time, each in turn: lit up and bigger, then back, and the next.
-  const shownCount = Math.min(items.length, 5);
+  const shownCount = Math.min(items.length, useContext(GlanceRows) ?? 5);
   const [turn, setLit] = useState(-1);
   // The one under the pointer lit instead, for as long as it's there.
   const [hovered, setHovered] = useState<number | null>(null);
@@ -424,7 +430,7 @@ function sentenceCase(text: string) {
 /** A fix in a changelog, by its words. */
 const FIX = /\bfix|bug|crash|issue|resolv|correct|patch|no longer|regression/i;
 /** A changelog's lines worth saying: its list items (else its sentences), plain, short, not links or credits. */
-function changeLines(notes: string) {
+export function changeLines(notes: string) {
   const plain = (s: string) =>
     s
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
@@ -653,6 +659,7 @@ export function HeroInfo({
   others,
   onOpenApp,
   onOpenRelease,
+  icon,
 }: {
   entry: Entry;
   detail: Detail | null | undefined;
@@ -662,6 +669,8 @@ export function HeroInfo({
   onOpenApp: (entry: Entry) => void;
   /** Releases, with this version open. */
   onOpenRelease?: (version: string) => void;
+  /** Beside its title, after the telescope: the app's icon (on a library banner). */
+  icon?: ReactNode;
 }) {
   const links = useAppLinks(entry, detail);
   const dev = entry.developer?.name;
@@ -669,6 +678,8 @@ export function HeroInfo({
   const lately = releases?.filter((r) => Date.now() - r.releasedAt < 90 * DAY).length ?? 0;
 
   const cards: Card[] = [];
+  // On a library banner (its items cut short there).
+  const onBanner = useContext(GlanceRows) !== undefined;
   const { installs, jobs, catalog, client } = useLauncher();
   const install = installs[entry.id];
   const listed = catalog[entry.id];
@@ -967,7 +978,8 @@ export function HeroInfo({
     });
   }
   // The description's lists (its features, its controls…): a card each, a few of its items as pills.
-  for (const [i, section] of (entry.description ? describe(entry.description).sections : []).entries())
+  // Not on a library banner, where its pills don't show: there it would be a title alone ("Make it yours").
+  for (const [i, section] of (entry.description && !onBanner ? describe(entry.description).sections : []).entries())
     cards.push({
       // A list about controls says so in its id: its backdrop is a controller's buttons.
       id: `list-${i}${/control|input|keyboard|gamepad|controller|gyro/i.test(section.title) ? "-controls" : ""}`,
@@ -1053,6 +1065,57 @@ export function HeroInfo({
 
   // From the top of the path above the app's name down to the bottom of its buttons, wherever the banner puts them.
   const box = useRef<HTMLElement>(null);
+  // Pinned (its pin, beside the fold arrow): as the page scrolls down past it, it stays on screen at the top right.
+  const [pinned, setPinned] = useState(() => localStorage.getItem("glance-pinned") === "1");
+  const pin = () => {
+    const next = !pinned;
+    setPinned(next);
+    try {
+      localStorage.setItem("glance-pinned", next ? "1" : "0");
+    } catch {
+      /* Not kept. */
+    }
+  };
+  // Its spot in the page: a dot at its parent's corner, and where it sits from there (measured while in the page).
+  const anchor = useRef<HTMLSpanElement>(null);
+  const spot = useRef<{ dx: number; dy: number; w: number; h: number } | null>(null);
+  // Scrolled past while pinned: shown from a layer over the page, which doesn't scroll (as the top bar doesn't), at the
+  // same size and across from the same spot, 12px under the top of what scrolls.
+  const [float, setFloat] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!pinned || onBanner) return setFloat(null);
+    // Where it is on screen as the page opens (or as it's pinned): held right there, not moving, once the page scrolls.
+    let held: { left: number; top: number; width: number; height: number } | null = null;
+    const place = () => {
+      const a = anchor.current;
+      if (!a) return;
+      const origin = a.getBoundingClientRect();
+      const el = box.current;
+      if (el && !el.closest(".hero-info-float")) {
+        const r = el.getBoundingClientRect();
+        spot.current = { dx: r.left - origin.left, dy: r.top - origin.top, w: r.width, h: r.height };
+        if (!held) held = { left: Math.round(r.left), top: Math.round(r.top), width: r.width, height: r.height };
+      }
+      const s = spot.current;
+      if (!s || !held) return;
+      const next = Math.round(origin.top + s.dy) < held.top ? held : null;
+      setFloat((was) => (was === next ? was : next));
+    };
+    // The window resized: measured again, from where it is then.
+    const resized = () => {
+      held = null;
+      setFloat(null);
+      requestAnimationFrame(place);
+    };
+    place();
+    document.addEventListener("scroll", place, { capture: true, passive: true });
+    window.addEventListener("resize", resized);
+    return () => {
+      document.removeEventListener("scroll", place, { capture: true });
+      window.removeEventListener("resize", resized);
+      setFloat(null);
+    };
+  }, [pinned, onBanner]);
   useLayoutEffect(() => {
     const el = box.current;
     const page = el?.closest(".app-page");
@@ -1093,7 +1156,7 @@ export function HeroInfo({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [count, folded]);
+  }, [count, folded, float !== null]);
   if (!shown) return null;
   const name = t({ message: "At a glance", comment: "Info box at the top right of an app's page: a few friendly facts about it" });
   if (folded)
@@ -1103,7 +1166,7 @@ export function HeroInfo({
         {name}
       </button>
     );
-  return (
+  const node = (
     <aside
       ref={box}
       className="hero-info"
@@ -1141,9 +1204,26 @@ export function HeroInfo({
       </Popover>
       <button type="button" className="hero-info-head" aria-expanded onClick={() => fold(true)} title={t`Fold`}>
         <Telescope size={15} aria-hidden="true" />
+        {icon}
         <span>{name}</span>
         {/* A hint: the mouse wheel goes through its cards. */}
         {cards.length > 1 && <small className="hero-info-hint">{t({ message: "Scroll to check", comment: "At a glance: small hint beside its title that scrolling the mouse wheel over it goes through its cards" })}</small>}
+        {/* Its pin: not on a library banner. A part of the title bar, its click its own (not folding it). */}
+        {!onBanner && (
+          <span
+            role="button"
+            tabIndex={0}
+            className="hero-info-pin"
+            data-on={pinned || undefined}
+            aria-pressed={pinned}
+            aria-label={pinned ? t`Unpin: scroll away with the page` : t`Pin: stay on screen as you scroll`}
+            data-tip={pinned ? t`Unpin` : t`Pin: stays on screen as you scroll down`}
+            onClick={(e) => (e.stopPropagation(), pin())}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), pin())}
+          >
+            <Pin size={14} aria-hidden="true" />
+          </span>
+        )}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <div className="hero-info-slide" key={shown.id} data-card={shown.id} data-leaving={leaving || undefined}>
@@ -1173,5 +1253,18 @@ export function HeroInfo({
         </div>
       )}
     </aside>
+  );
+  return (
+    <>
+      <span ref={anchor} className="hero-info-anchor" aria-hidden="true" />
+      {float
+        ? createPortal(
+            <div className="app-page hero-info-float" style={{ left: float.left, top: float.top, width: float.width, height: float.height }}>
+              {node}
+            </div>,
+            document.body,
+          )
+        : node}
+    </>
   );
 }

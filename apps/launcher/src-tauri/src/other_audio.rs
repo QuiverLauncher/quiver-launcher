@@ -33,15 +33,18 @@ fn playing() -> bool {
         }
     }
 
-    // Each process's parent, to know Quiver's own: its web view's processes sit under it.
-    let parents = || -> HashMap<u32, u32> {
+    // Each process's parent and whether it's a web view's, to know Quiver's own: its web view's processes sit under it.
+    // Not a game Quiver started, under it too, whose sound is another app's.
+    let parents = || -> HashMap<u32, (u32, bool)> {
         let mut map = HashMap::new();
         unsafe {
             let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return map };
             let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
             let mut ok = Process32FirstW(snap, &mut entry).is_ok();
             while ok {
-                map.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+                let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+                let web = String::from_utf16_lossy(&entry.szExeFile[..len]).eq_ignore_ascii_case("msedgewebview2.exe");
+                map.insert(entry.th32ProcessID, (entry.th32ParentProcessID, web));
                 ok = Process32NextW(snap, &mut entry).is_ok();
             }
             let _ = windows::Win32::Foundation::CloseHandle(snap);
@@ -49,16 +52,22 @@ fn playing() -> bool {
         map
     };
     let me = std::process::id();
-    let mut family: Option<HashMap<u32, u32>> = None;
+    let mut family: Option<HashMap<u32, (u32, bool)>> = None;
     let mut ours = |pid: u32| {
+        if pid == me {
+            return true;
+        }
         let map = family.get_or_insert_with(parents);
+        // A web view's process, up through web view processes to Quiver.
         let mut p = pid;
         for _ in 0..6 {
-            if p == me {
-                return true;
-            }
             match map.get(&p) {
-                Some(&up) if up != 0 && up != p => p = up,
+                Some(&(up, true)) if up != 0 && up != p => {
+                    if up == me {
+                        return true;
+                    }
+                    p = up;
+                }
                 _ => return false,
             }
         }

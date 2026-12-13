@@ -33,6 +33,8 @@ import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
 import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, compareApps, isLibrarySort, type LibrarySort } from "./sort";
+import { GlanceRows, HeroInfo } from "./hero-info";
+import { Info as BannerInfo } from "lucide-react";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
 import { native } from "./native";
@@ -1844,8 +1846,30 @@ function BannerIcon({ src, name }: { src?: string | null; name: string }) {
   );
 }
 
+/** A banner's At a glance (View options' At a glance): its app's cards, as its page has them, its releases fetched. */
+function BannerGlance({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
+  const { client } = useLauncher();
+  const [releases, setReleases] = useState<{ version: string; releasedAt: number; notes?: string }[]>();
+  useEffect(() => {
+    let live = true;
+    client.releases(entry.slug, 10, null, true).then(
+      (page) => live && setReleases(page.items),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [client, entry.slug]);
+  return (
+    <div className="continue-glance">
+      <GlanceRows.Provider value={2}>
+        <HeroInfo entry={entry} detail={undefined} releases={releases} others={[]} onOpenApp={onOpen} onOpenRelease={onOpen} icon={<BannerIcon src={entry.artwork ?? entry.libraryArt?.logo} name={entry.projectName} />} />
+      </GlanceRows.Provider>
+    </div>
+  );
+}
+
 function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry; played?: number; onOpen: () => void; action: ReactNode; tall?: boolean }) {
   const { installs, jobs, catalog, play, get } = useLauncher();
+  const { view } = useLibraryView();
   const art = entry.libraryArt?.hero || entry.libraryArt?.header;
   const install = installs[entry.id];
   const latest = catalog[entry.id] ?? entry;
@@ -1899,10 +1923,11 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
             action
           )}
           <button type="button" className="continue-page" title={t`See it in the catalog`} aria-label={t`See ${name} in the catalog`} onClick={onOpen}>
-            <Compass size={18} aria-hidden="true" />
+            <BannerInfo size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
+      {view.bannerGlance && <BannerGlance entry={entry} onOpen={onOpen} />}
     </section>
   );
 }
@@ -2509,13 +2534,14 @@ function OwnPlaylistChoices({ id }: { id: string }) {
 }
 
 /** Puts an app on the player's playlists, or takes it off; a new playlist starts with it. Also on the app's page. */
-export function PlaylistChoices({ id, playlists }: { id: string; playlists: Collection[] }) {
+/** Its playlists to tick, and a box to make a new one; `part` only one of the two ("list", "new"). */
+export function PlaylistChoices({ id, playlists, part }: { id: string; playlists: Collection[]; part?: "list" | "new" }) {
   const { saveCollection, collections } = useLauncher();
   const [name, setName] = useState("");
   const on = (c: Collection) => Boolean(c.apps?.includes(id));
   return (
     <>
-      {playlists.map((c) => (
+      {part !== "new" && playlists.map((c) => (
         <button
           key={c.key}
           type="button"
@@ -2526,6 +2552,7 @@ export function PlaylistChoices({ id, playlists }: { id: string; playlists: Coll
           {c.name}
         </button>
       ))}
+      {part !== "list" && (
       <form
         className="new-playlist"
         onSubmit={(e) => {
@@ -2537,6 +2564,7 @@ export function PlaylistChoices({ id, playlists }: { id: string; playlists: Coll
       >
         <input aria-label={t`New playlist`} placeholder={t`New playlist…`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
       </form>
+      )}
     </>
   );
 }

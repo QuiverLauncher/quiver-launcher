@@ -134,7 +134,13 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
         banner.classList.add("fit-banner");
       }
       const free = Math.max(0, room + shorter - tall * grow);
-      if (bar) bar.style.marginTop = `${ghost - (banner ? 0 : shorter) + free / 2}px`;
+      // A tall banner takes the room over the search bar too, down to it (its usual gap kept), not left empty.
+      const taken = banner && banner.matches(".tall, :has(> .banner-slide > .continue.tall)") && bar ? free / 2 : 0;
+      if (taken > 0) {
+        banner!.style.setProperty("--fit-h", `${high - shorter + taken}px`);
+        banner!.classList.add("fit-banner");
+      }
+      if (bar) bar.style.marginTop = `${ghost - (banner ? 0 : shorter) + free / 2 - taken}px`;
       row.style.marginTop = `${bar ? free / 2 : free}px`;
       scroller.style.setProperty("--grow", String(grow));
       // Its arrows halfway up a card not grown (app.css).

@@ -5853,6 +5853,7 @@ body { user-select: none; -webkit-user-select: none; }
 .card-inmenu .game-menu[data-sub-open] > :not(.game-submenu, .game-menu-folded), .card-inmenu .game-menu[data-sub-open] > .game-menu-folded > :not(.game-submenu), .card-inmenu .game-submenu[data-sub-open] > :not(.game-submenu) { display: none; }
 .card-inmenu .game-submenu.in-card { position: static; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: inmenu-left var(--duration-slow) var(--ease-enter) both; }
 .card-inmenu .game-menu-back { color: var(--muted); font-weight: 600; }
+.game-menu-back + hr { display: none; }
 @keyframes inmenu-fade { from { opacity: 0; } }
 @keyframes inmenu-down { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes inmenu-left { from { opacity: 0; transform: translateX(-16px); } }
@@ -5892,6 +5893,8 @@ body { user-select: none; -webkit-user-select: none; }
 .library-tile .card-inmenu .card-inmenu-scroll[data-off] { visibility: hidden; }
 .card-inmenu-ports > .game-menu-back { display: flex; align-items: center; gap: 10px; padding: 7px 8px; font-size: 11px; font-weight: 600; }
 .card-inmenu-ports > .game-menu-back > svg { flex: none; width: 20px; height: 20px; }
+.library-tile .card-inmenu .game-menu-back { opacity: 0.4; font-weight: 400; gap: 4px; padding: 3px 4px; margin: -6px 0 8px; transition: opacity var(--duration-fast); }
+.library-tile .card-inmenu .game-menu-back:is(:hover, :focus-visible) { opacity: 1; }
 /* More's items, in the menu itself: display: contents, so they sit in its list. */
 .game-menu-folded { display: contents; }
 /* In the card: down it only as it opens. More's unfolding in from the left; back from a submenu, in from the right. */
@@ -5928,9 +5931,14 @@ body { user-select: none; -webkit-user-select: none; }
 .library-tile .tile-overlay[data-inmenu] > :not(.card-inmenu) { visibility: hidden !important; }
 /* Simple layout: a game card's ways to play in it, each row shorter, its name in the card's name instead (title-fade, fading in). */
 .library-tile :is(.card-inmenu, #in-card) .card-inmenu-ports .port-choice-row .port-choice { padding-block: 3px; }
-.card-inmenu-ports .port-choice-names { display: none; }
-.card-inmenu-ports .port-choice-row { justify-content: space-between; }
-.card-inmenu-ports .port-choice-row .port-choice { flex: 0 1 auto; }
+.card-inmenu-ports .port-choice-row .port-choice { flex: 1 1 auto; }
+.card-inmenu-ports > .port-choice-head { display: none; }
+.library-tile :is(.card-inmenu, #in-card) .card-inmenu-ports > .port-choice-row { margin-inline-end: 4px; }
+.card-inmenu-ports .port-choice > .port-choice-on + * { flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; }
+.card-inmenu-ports .port-choice-names strong { font-size: 14px; }
+.card-inmenu-ports .port-choice-on[data-tick] { flex: none; display: grid; place-items: center; width: 18px; height: 18px; color: var(--strong); }
+.card-inmenu-ports .port-choice-on[data-tick="chosen"] { color: var(--link); }
+.card-inmenu-ports .port-choice-on[data-tick="missing"] { color: var(--muted); opacity: 0.45; }
 .card-title.title-fade { animation: inmenu-fade var(--duration-slow) var(--ease-enter) both; }
 @media (prefers-reduced-motion: reduce) { .card-title.title-fade { animation: none; } }
 /* A button hint's icon for what it does, between the button and its words (pad-hints.tsx). */
@@ -9211,6 +9219,9 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .markdown details.md-more > summary::-webkit-details-marker { display: none; }
 .markdown details.md-more > summary::before { content: "+"; color: var(--accent); }
 .markdown details.md-more[open] > summary::before { content: "−"; }
+/* Open: the whole list on a soft blue-grey panel of its own, the pill at its top. */
+.markdown details.md-more[open] { padding: 10px 16px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--strong) 4%, transparent)); }
+.markdown details.md-more[open] > summary { margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) { .features-box-list > li { animation: none; } }
 /* README alerts: their words in their line's colour (a softer shade of it; bold ones full), links and code keeping their
    own; and the blue Note alert a greenish blue instead. */
@@ -9272,7 +9283,10 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .features-box-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
 .features-box-tabs::-webkit-scrollbar { display: none; }
 .features-box-tabs > button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 8px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14.5px; font-weight: 650; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
-.features-box-tabs > button > svg { flex: none; color: color-mix(in srgb, var(--accent) 70%, white); }
+.features-box-tabs > button > svg { flex: none; color: var(--muted); transition: color 0.15s ease; }
+.features-box-tabs > button[aria-selected="true"] > svg { color: color-mix(in srgb, var(--accent) 70%, white); }
+.features-box-tabs > button:not([aria-selected="true"]) { opacity: 0.7; }
+.features-box-tabs > button:not([aria-selected="true"]):hover { opacity: 1; }
 .features-box-tabs > button:hover { color: var(--strong); background: color-mix(in srgb, var(--strong) 5%, transparent); }
 .features-box-tabs > button[aria-selected="true"] { color: var(--strong); background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .features-box-grid { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(200px, calc((100% - 16px) / 3)); gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 2px 0 4px; }
@@ -9455,3 +9469,291 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 }
 .glance-pad-button[data-word] { color: color-mix(in srgb, var(--glance-tint, var(--accent)) 55%, transparent); }
 .glance-details-window > .glance-details > li[data-out] { opacity: 0; }
+/* A feature added in the last 30 days: a small yellow sparkle on its icon's corner (features-box.tsx). */
+.features-box-item-icon { position: relative; display: inline-grid; place-items: center; flex: none; }
+.features-box-new { position: absolute; top: -5px; right: -6px; color: #f5c451; filter: drop-shadow(0 0 3px color-mix(in srgb, #f5c451 70%, transparent)); animation: feature-twinkle 2.4s ease-in-out infinite; }
+.features-box-item[data-new] .features-box-item-icon > svg:first-child { color: #f5c451; }
+@keyframes feature-twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); } 50% { opacity: 0.55; transform: scale(0.75) rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) { .features-box-new { animation: none; } }
+/* The Features list as high as its tallest tab: every tab's grid in one place, only the chosen one seen, in the middle. */
+.features-box-stack { display: grid; }
+.features-box-stack > * { grid-area: 1 / 1; align-self: center; min-width: 0; }
+.features-box-sizer { visibility: hidden; pointer-events: none; }
+.features-box-sizer * { animation: none !important; }
+/* Each category its own colour (features-box.tsx): its tab when chosen, the line under it, a tint on its features. */
+.features-box-tabs > button[aria-selected="true"] { background: color-mix(in srgb, var(--cat) 20%, transparent); }
+.features-box-tabs > button[aria-selected="true"] > svg { color: color-mix(in srgb, var(--cat) 80%, white); }
+.features-box-tabs .features-box-tab-line { background: var(--cat); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease; }
+.features-box-body .features-box-item { background: color-mix(in srgb, var(--cat) 7%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+.features-box-body .features-box-item:hover { background: color-mix(in srgb, var(--cat) 16%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+.features-box-body .features-box-item:not([data-new]) .features-box-item-title svg { color: color-mix(in srgb, var(--cat) 75%, white); }
+/* Titles only: a feature's words show when it's pointed at (its little card), so each box is short. */
+.features-box-item { height: auto; min-height: 0; justify-content: center; padding-block: 12px; }
+/* Every box alike: its icon then its name, centred; one with words to show has a small grey (i) at its name's top right. */
+.features-box-item { justify-content: center; align-items: center; text-align: center; }
+.features-box-item .features-box-item-title { justify-content: center; max-width: 100%; }
+.features-box-item .features-box-item-title > .features-box-item-icon > svg:first-child { align-self: center; margin-top: 0; }
+.features-box-body .features-box-item .features-box-item-title > svg.features-box-info { align-self: flex-start; margin: -2px 0 0 -5px; color: var(--muted); opacity: 0.7; }
+/* A feature's name not pure white: a soft off-white, a touch of its category's colour in it. */
+.features-box-body .features-box-item .features-box-item-title { color: color-mix(in srgb, var(--strong) 72%, transparent); font-weight: 400; }
+/* Narrower boxes: four across rather than three. */
+.features-box-grid { grid-auto-columns: minmax(160px, calc((100% - 24px) / 4)); }
+/* An app's page: every box's chevron faint, on every tab, till the pointer is right on it (or its button has the keys' focus). */
+.app-page .panel :is(.project-details-toggle > svg:last-child, .readme-chevron) { opacity: 0.35; transition: opacity 0.2s ease, transform 0.2s ease; }
+.app-page .panel :is(.project-details-toggle > svg:last-child, .readme-chevron):hover, .app-page .panel .project-details-toggle:focus-visible > svg:last-child { opacity: 1; }
+/* Icons only: close together in the middle, the row no wider than they need, rather than spread across it. */
+.features-box-tabs[data-icons] { justify-content: safe center; gap: 4px; }
+.features-box-tabs[data-icons] > button { flex: none; width: 44px; padding: 8px 0; }
+/* One page of every feature: plain till a tab is pointed at; then its features lit in its colour, the rest faded. */
+.features-box-body .features-box-item { background: color-mix(in srgb, var(--strong) 8%, transparent); transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; }
+.features-box-body .features-box-item:not([data-new]) .features-box-item-title svg:not(.features-box-info) { color: color-mix(in srgb, var(--strong) 55%, transparent); transition: color 0.2s ease; }
+.features-box-page[data-lit] .features-box-item[data-on] { background: color-mix(in srgb, var(--cat) 20%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+.features-box-page[data-lit] .features-box-item[data-on]:not([data-new]) .features-box-item-title svg:not(.features-box-info) { color: color-mix(in srgb, var(--cat) 80%, white); }
+.features-box-page[data-lit] .features-box-item:not([data-on]) { opacity: 0.4; filter: grayscale(0.4); }
+.features-box-body .features-box-item:hover { background: color-mix(in srgb, var(--strong) 12%, transparent); }
+.features-box-page[data-lit] .features-box-item[data-on]:hover { background: color-mix(in srgb, var(--cat) 26%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+/* No tab pointed at: none looks chosen, and the line under them hides. */
+.features-box-tabs[data-none] .features-box-tab-line { opacity: 0; }
+.features-box-tab-line { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, opacity 0.2s ease; }
+/* The features kept in from the box's sides, clear of its arrows and their fade; a tab's slide stops at that edge. */
+.features-box-body .features-box-grid { padding-inline: 44px; scroll-padding-inline: 44px; }
+/* No tab pointed at: each feature still a faint touch of its category's colour. */
+.features-box-page:not([data-lit]) .features-box-item { background: color-mix(in srgb, var(--cat) 5%, color-mix(in srgb, var(--strong) 8%, transparent)); }
+.features-box-page:not([data-lit]) .features-box-item:not([data-new]) .features-box-item-title svg:not(.features-box-info) { color: color-mix(in srgb, var(--cat) 30%, color-mix(in srgb, var(--strong) 55%, transparent)); }
+.features-box-page:not([data-lit]) .features-box-item:hover { background: color-mix(in srgb, var(--cat) 10%, color-mix(in srgb, var(--strong) 10%, transparent)); }
+/* Icons only: the pointed-at tab widens, its name sliding out and fading in beside its icon; and back as it's left. */
+.features-box-tabs[data-icons] > button { width: auto; min-width: 44px; padding-inline: 12px; gap: 0; }
+.features-box-tabs .features-box-tab-name { display: inline-block; overflow: hidden; white-space: nowrap; max-width: 180px; margin-left: 8px; opacity: 1; transition: max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+.features-box-tabs .features-box-tab-name[data-shut] { max-width: 0; margin-left: 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .features-box-tabs .features-box-tab-name { transition: none; } }
+/* Each box: a bigger icon, then its name, the two kept together and left-aligned, the pair centred in the box. */
+.features-box-body .features-box-item { align-items: center; text-align: left; padding-inline: 10px; }
+.features-box-body .features-box-item .features-box-item-title { display: inline-flex; justify-content: flex-start; align-items: center; gap: 10px; max-width: 100%; text-align: left; font-size: 13.5px; line-height: 1.25; }
+.features-box-body .features-box-item .features-box-item-icon { width: 22px; height: 22px; }
+/* Narrower boxes: five across. */
+.features-box-body .features-box-grid { grid-auto-columns: minmax(140px, calc((100% - 32px) / 5)); }
+
+/* Every box the same width, whatever its name. */
+.features-box-body .features-box-grid { grid-auto-columns: 150px; }
+/* Features slide by the pointer near either end, or a finger: no arrows, no fade at the ends. */
+.features-box-body .features-box-scroller > .features-box-grid { touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+/* Small arrows at the row's ends, in the room beside the features. */
+.features-box-arrow.features-box-nudge { width: 28px; height: 28px; opacity: 0.6; background: color-mix(in srgb, var(--strong) 10%, transparent); transition: opacity 0.15s ease, background-color 0.15s ease, scale 0.15s ease; }
+.features-box-arrow.features-box-nudge:hover { opacity: 1; }
+.features-box-arrow.features-box-nudge[data-way="previous"] { left: 8px; }
+.features-box-arrow.features-box-nudge[data-way="next"] { right: 8px; }
+/* Names shown in full (not icons only): never cut, so the row knows when they no longer fit and turns to icons. */
+.features-box-tabs:not([data-icons]) .features-box-tab-name { max-width: none; overflow: visible; transition: none; }
+/* A feature's name in full, never cut short with abbreviations: over as many lines as it needs (up to three). */
+.features-box-item-name { max-width: 84px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+/* README's logo and name: the first row inside it, not in its title row. */
+.readme-first-row { display: flex; align-items: center; margin: 4px 0 14px; }
+.readme-first-row > .readme-app-name { margin: 0; padding: 0; border: 0; gap: 14px; font-size: 24px; font-weight: 750; white-space: normal; }
+.readme-first-row > .readme-app-name > img { height: 44px; max-width: 120px; }
+.readme-first-row > .readme-app-name[data-wide] > img { height: 52px; max-width: 320px; border-radius: 0; }
+.readme-first-row > .readme-app-icon > :first-child { flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
+/* README's search: narrow till it's used (clicked into, or holding words), then as wide as before. */
+.readme-search-row > .readme-search { flex: 0 1 200px; width: 200px; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 540px; width: 540px; }
+@media (prefers-reduced-motion: reduce) { .readme-search-row > .readme-search { transition: none; } }
+/* README's logo and name centred in its box. */
+.readme-first-row { justify-content: center; text-align: center; }
+/* The small arrows only slide the row while pointed at: no click, so no pointer hand. */
+.features-box-arrow.features-box-nudge { cursor: default; }
+/* A feature pointed at: its words fade in where the tabs are, the tabs fading out under them; back as it's left. */
+.features-box-tabs-place { position: relative; flex: 1; min-width: 0; display: flex; }
+.features-box-tabs-place > .features-box-tabs { flex: 1; transition: opacity 0.2s ease; }
+.features-box-tabs-place[data-told] > .features-box-tabs { opacity: 0; pointer-events: none; }
+.features-box-told { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 0 12px; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
+.features-box-tabs-place[data-told] > .features-box-told { opacity: 1; }
+.features-box-told > strong { color: color-mix(in srgb, var(--cat, var(--accent)) 60%, white); font-size: 13.5px; font-weight: 650; }
+.features-box-told > span { max-width: 100%; color: var(--muted); font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@keyframes features-told-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .features-box-told { transition: none; } .features-box-tabs-place > .features-box-tabs { transition: none; } }
+/* Told: the feature's icon, then its words, on one line in the middle. */
+.features-box-told { flex-direction: row; gap: 10px; }
+.features-box-told > svg { flex: none; color: color-mix(in srgb, var(--cat, var(--accent)) 70%, white); }
+.features-box-told > span { text-align: left; }
+/* A box's own icon (by its name) never turns as the box opens or closes: only its chevron does. */
+.app-page .section-title svg, .app-page .section-title > svg { transform: none !important; rotate: none !important; }
+/* Smaller boxes: narrower and shorter, the box around them tighter too. */
+.features-box-body .features-box-grid { grid-auto-columns: 128px; grid-template-rows: repeat(2, minmax(56px, auto)); gap: 6px; }
+.features-box-body .features-box-item { min-height: 56px; padding: 8px 9px; }
+.features-box-body .features-box-item .features-box-item-title { gap: 8px; font-size: 13px; }
+.features-box-body .features-box-item .features-box-item-icon { width: 20px; height: 20px; }
+.features-box-item-name { max-width: 76px; }
+.features-box.content-panel { padding-block: 12px 14px; }
+/* Feature names smaller; their less important words (and, for, support…) fainter. */
+.features-box-body .features-box-item .features-box-item-title { font-size: 12px; }
+.features-box-filler { opacity: 0.5; }
+/* A feature's name breaks between words only, never inside one ("Translation / s"): a long word widens it instead. */
+.features-box-item-name { overflow-wrap: normal; word-break: normal; min-width: min-content; hyphens: manual; }
+/* A feature's name on two lines at most, its lines evened out so the icon and name sit centred together in the box. */
+.features-box-item-name { -webkit-line-clamp: 2; max-width: 86px; text-wrap: balance; }
+.features-box-body .features-box-item { align-items: center; }
+.features-box-body .features-box-item .features-box-item-title { width: max-content; max-width: 100%; margin-inline: auto; }
+/* A long name (many words): its box wider, so it still fits in two lines. */
+.features-box-body .features-box-grid { grid-auto-columns: minmax(128px, auto); }
+.features-box-item[data-long] .features-box-item-name { max-width: 150px; }
+/* Library entry: on the left its card in a grey panel (the cover centred, its name under it, bigger), the catalog's
+   tags under that; its options to the right. */
+.manage-side { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.manage-side > .manage-preview { position: static; justify-items: center; align-content: center; gap: 10px; padding: 18px 16px 16px; }
+.manage-side > .manage-preview .card-preview-art { justify-self: center; }
+.manage-side > .manage-preview .card-preview-name { margin-top: 2px; font-size: 17px; font-weight: 750; line-height: 1.25; text-align: center; }
+.manage-side > .tags[data-part="catalog"] .tag-field { display: grid; gap: 6px; }
+/* Its name under the cover, never beside it (the card preview's own two-column layout undone here). */
+.manage-side > .manage-preview.card-preview { grid-template-columns: minmax(0, 1fr); }
+/* Library entry's card: pointed at, its cover says "Change artwork" over it, its name a pencil beside it; both open the form. */
+.card-preview[data-editable] > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.card-preview[data-editable] > .card-preview-art { position: relative; display: block; }
+.card-preview-edit { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 10px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 12.5px; font-weight: 650; text-align: center; opacity: 0; transition: opacity 0.18s ease; }
+.card-preview-art:is(:hover, :focus-visible) > .card-preview-edit { opacity: 1; }
+.card-preview[data-editable] > .card-preview-name { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 8px; transition: background-color 0.15s ease; }
+.card-preview[data-editable] > .card-preview-name:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.card-preview-name-edit { flex: none; color: var(--muted); opacity: 0; transition: opacity 0.15s ease; }
+.card-preview-name:is(:hover, :focus-visible) > .card-preview-name-edit { opacity: 1; }
+/* Under the card: the catalog's first few tags, the last of them fading, Show more under them. */
+.tags[data-part="catalog"] .chips[data-cut] { -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.tags-more { justify-self: center; padding: 4px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--strong); font-size: 12px; font-weight: 600; cursor: pointer; }
+.tags-more:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+/* Consoles: its "Add a console" picker on its title's line, beside it. */
+.consoles-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.consoles-head > .add-console { width: auto; min-width: 0; }
+/* Library entry, laid out as Settings is: each part under a group title (small, grey, a line on to the edge), its
+   options in Settings' font, its tags and consoles as pills. */
+.manage-split:has(> .manage-side) .manage-options { display: grid; gap: 14px; }
+.manage-split:has(> .manage-side) .tags { display: grid; gap: 14px; }
+.manage-split:has(> .manage-side) .tag-field { display: grid; gap: 8px; }
+.manage-split:has(> .manage-side) .field-label { display: flex; flex: 1; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.manage-split:has(> .manage-side) .field-label::after { content: ""; flex: 1; border-top: 1px solid var(--line); opacity: 0.55; }
+.manage-split:has(> .manage-side) .consoles-head { flex-wrap: nowrap; }
+.manage-split:has(> .manage-side) .panel-action { font-size: 14px; font-weight: 500; }
+.manage-split:has(> .manage-side) .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.manage-split:has(> .manage-side) .chip,
+.manage-split:has(> .manage-side) .chips input,
+.manage-split:has(> .manage-side) .add-console { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; font-size: 13px; font-weight: 500; }
+.manage-split:has(> .manage-side) .chips input,
+.manage-split:has(> .manage-side) .add-console { background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); }
+/* Library entry: show/hide and remove on one row, each half of it. */
+.manage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.manage-row > * { min-width: 0; margin: 0; }
+/* Library entry's card panel: blue, as My files' is. */
+.manage-side > .manage-preview { background: color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, var(--strong) 12%, var(--panel))); }
+/* Show/hide and remove: one over the other, under the card. */
+.manage-side > .manage-row { grid-template-columns: minmax(0, 1fr); }
+/* Its name: smaller, starting at the cover's left edge (as wide as the cover, its text to the left). */
+.manage-side > .manage-preview .card-preview-name { justify-self: center; justify-content: flex-start; width: 140px; padding-inline: 0; font-size: 14px; font-weight: 700; text-align: left; }
+/* "Add a tag…" beside Your tags' title, a pill as Consoles' picker is. */
+.manage-split:has(> .manage-side) .consoles-head > .add-tag { flex: none; width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
+.manage-split:has(> .manage-side) .tag-field > .chips:empty { display: none; }
+/* "New playlist…" beside Playlists' title, a pill as "Add a tag…" is. */
+.manage-split:has(> .manage-side) .consoles-head > .new-playlist { flex: none; margin: 0; }
+.manage-split:has(> .manage-side) .consoles-head > .new-playlist > input { width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
+/* Library entry's parts as Settings' groups: an icon by each title, a divider between parts, Settings' spacing. */
+.manage-split:has(> .manage-side) .manage-options { gap: 0; }
+.manage-split:has(> .manage-side) .manage-options > .tags { gap: 0; }
+.manage-split:has(> .manage-side) .manage-options .tag-field { gap: 10px; padding: 16px 0; }
+.manage-split:has(> .manage-side) .manage-options > .tags:first-of-type > .tag-field:first-child { padding-top: 4px; }
+.manage-split:has(> .manage-side) .manage-options .tag-field + .tag-field,
+.manage-split:has(> .manage-side) .manage-options > .tags + .tags > .tag-field:first-child { border-top: 1px solid var(--line); }
+.manage-split:has(> .manage-side) .field-label > svg { flex: none; color: var(--muted); }
+.manage-split:has(> .manage-side) .manage-options .chips { padding-left: 24px; }
+/* Library entry: in no playlist, or with none of the player's tags: said in grey. */
+.tags-none { display: inline-flex; align-items: center; height: 28px; color: var(--muted); font-size: 13px; }
+/* The panel pointed at (not its cover): its name lights up, as pointed at itself; a click there opens the form too. */
+.card-preview[data-editable]:not(:has(.card-preview-art:hover)) { cursor: pointer; }
+.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name > .card-preview-name-edit { opacity: 1; }
+/* Library entry's card: the whole panel one thing to click; pointed at, all of it (cover, name, panel) darkened, saying
+   "Edit name and media" over it. */
+.card-preview[data-editable] { position: relative; overflow: hidden; cursor: pointer; }
+.card-preview[data-editable] > .card-preview-edit { position: absolute; inset: 0; border-radius: inherit; }
+.card-preview[data-editable]:is(:hover, :focus-within) > .card-preview-edit { opacity: 1; }
+.card-preview[data-editable] > .card-preview-name,
+.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name,
+.card-preview[data-editable] > .card-preview-name:is(:hover, :focus-visible) { background: none; }
+/* More room between the card's panel and Show/Hide under it. */
+.manage-side > .manage-row { margin-top: 10px; }
+/* Pointed at: lightened, not darkened. */
+.card-preview[data-editable] > .card-preview-edit { background: rgb(255 255 255 / 0.1); color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+/* Pointed at: the cover and name under "Edit name and media" faded, so it stands out. */
+.card-preview[data-editable] > :is(.card-preview-art, .card-preview-name) { transition: opacity 0.18s ease; }
+.card-preview[data-editable]:is(:hover, :focus-within) > :is(.card-preview-art, .card-preview-name) { opacity: 0.35; }
+/* Library banners' At a glance (View options): its app's cards at the banner's right, clear of its slide dots. */
+.continue { position: relative; }
+.continue-glance { position: absolute; top: 16px; right: 56px; bottom: 16px; z-index: 2; display: flex; align-items: stretch; width: min(380px, 40%); }
+.continue-glance > * { width: 100%; }
+/* Its At a glance centred top to bottom in the banner, never past its edges. */
+.continue-glance { top: 0; bottom: 0; align-items: center; }
+.continue-glance > * { max-height: calc(100% - 24px); margin: 0; }
+/* On a banner: in its centred spot, not placed as on the app page (at its top right). */
+.continue-glance > :is(.hero-info, .hero-info-folded) { position: static; inset: auto; width: 100%; max-height: calc(100% - 24px); margin: 0; }
+/* On a banner: its cards alone, without its title bar at the top or its slide dots at the bottom. */
+.continue-glance .hero-info-head,
+.continue-glance .hero-info-hint,
+.continue-glance .glance-dots { display: none; }
+/* Its bars gone, the box as tall as it was with them: the banner's height less a margin, its card centred in it. */
+.continue-glance > .hero-info { height: calc(100% - 24px); display: flex; flex-direction: column; }
+.continue-glance > .hero-info > .hero-info-slide { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+/* On a banner: its title and icon back (without the hint or the fold arrow, and not folding it). */
+.continue-glance .hero-info-head { display: flex; pointer-events: none; }
+.continue-glance .hero-info-head > svg:last-child { display: none; }
+/* On a banner: its card's content (icon, title, words, list) smaller. */
+.continue-glance .hero-info-slide > * { zoom: 0.82; }
+/* On a banner, simpler: each card its icon, title and two lines of words, no moving backdrop, buttons or lists. */
+.continue-glance .glance-bg,
+.continue-glance .glance-say-actions { display: none; }
+.continue-glance .glance-say-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* On a banner: the app's icon in At a glance's title, between the telescope and the words. */
+.continue-glance .hero-info-head > .continue-icon { flex: none; width: 18px; height: 18px; margin: 0; }
+.continue-glance .hero-info-head > .continue-icon img { width: 100%; height: 100%; }
+/* On a banner: no box behind At a glance, its words straight on the banner's art (a shadow under them to read). */
+.continue-glance > .hero-info { background: none !important; box-shadow: none; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+.continue-glance .hero-info-slide { background: none !important; }
+/* Library look: an option still being tried out, marked as the info page's layout choices are. */
+.look-exp { flex: none; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--caution) 18%, transparent); color: var(--caution); font-size: 9.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; }
+/* Wider where the banner is long enough: up to 560px, never more than 42% of the banner. */
+.continue-glance { width: min(560px, 42%); }
+/* On a banner: a drop shadow under everything in At a glance (icons, words, the app's icon), to stand off the art. */
+.continue-glance > .hero-info > * { filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6)); }
+/* On a banner: At a glance's title row (telescope, app icon, name) centred, as its card is. */
+.continue-glance .hero-info-head { justify-content: center; }
+/* On a banner: a card's list of changes or fixes shown after all (2 at a time), its buttons still left out. */
+.continue-glance .glance-say-actions:has(.glance-details) { display: block; }
+.continue-glance .glance-say-actions:has(.glance-details) > :not(.glance-details-window, .glance-details) { display: none; }
+/* On a banner: At a glance's slide dots back, right under its title. */
+.continue-glance .glance-dots { display: flex; order: 1; position: static; justify-content: center; margin: 2px 0 0; }
+.continue-glance .hero-info-head { order: 0; }
+.continue-glance .hero-info-slide { order: 2; }
+/* On a banner: its box back, but mostly see-through. */
+.continue-glance > .hero-info { background: color-mix(in srgb, var(--panel) 25%, transparent) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; }
+/* At a glance's pin, beside its fold arrow: faint till pointed at, accent when on. Pinned and scrolled past, it's held
+   at the top right (hero-info.tsx), over the page. */
+.hero-info-pin { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: auto; border-radius: 6px; color: var(--muted); opacity: 0.6; cursor: pointer; transition: opacity 0.15s ease, background-color 0.15s ease; }
+.hero-info-pin:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--strong) 10%, transparent); }
+.hero-info-pin[data-on] { color: var(--accent); opacity: 1; }
+.hero-info-pin[data-on] > svg { fill: currentColor; }
+.hero-info-pin + svg { margin-left: 4px; }
+.hero-info[data-stuck] { z-index: 40; }
+/* On a banner: At a glance as an acrylic panel the banner's full height, flush with its right edge; the banner's own
+   slide dots hidden then. */
+.continue-glance { top: 0; right: 0; bottom: 0; }
+.continue-glance > .hero-info { height: 100%; max-height: none; border-radius: 0; background: color-mix(in srgb, var(--panel) 40%, transparent) !important; backdrop-filter: blur(20px) saturate(1.5) !important; -webkit-backdrop-filter: blur(20px) saturate(1.5) !important; box-shadow: -8px 0 24px rgb(0 0 0 / 0.25); }
+.banner-slides:has(.continue-glance) > .featured-controls { display: none; }
+/* At a glance pinned and scrolled past: over the page in a layer that doesn't scroll, looking as it did in its spot. */
+.hero-info-anchor { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
+.hero-info-float { position: fixed; z-index: 40; margin: 0; padding: 0; }
+.hero-info-float > .hero-info { position: static; inset: auto; width: 100%; height: 100%; min-height: 0; margin: 0; }
+/* On a banner: At a glance its panel's full width, flush with the banner's right edge (the app page's width cap off). */
+.continue-glance { justify-content: flex-end; }
+.continue-glance > .hero-info { max-width: none; }
+/* Play pressed: the whole launcher fades out behind the game, its icon in the middle, pulsing; back, it fades in again. */
+.game-curtain { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: var(--bg); animation: game-curtain-in 0.6s ease both; cursor: pointer; }
+.game-curtain[data-leaving] { animation: game-curtain-out 0.6s ease both; }
+.game-curtain-icon { display: grid; place-items: center; width: 112px; height: 112px; overflow: hidden; border-radius: 24px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--strong); font-size: 48px; animation: game-curtain-pulse 1.8s ease-in-out infinite; }
+.game-curtain-icon > img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes game-curtain-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes game-curtain-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes game-curtain-pulse { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .game-curtain-icon { animation: none; } }

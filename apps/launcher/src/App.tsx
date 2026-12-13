@@ -124,6 +124,54 @@ const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimE
 /** The website, where accounts are created and passwords reset. */
 const SITE = "https://quiverlauncher.com";
 
+/**
+ * A game started from Play: the whole launcher fades out behind it, the game's icon in the middle, pulsing. Coming back
+ * to the launcher (its window in front again, or the game closed) fades the launcher back in.
+ */
+function GameCurtain() {
+  const { catalog, library } = useLauncher();
+  const [id, setId] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => {
+      setLeaving(false);
+      setId((e as CustomEvent<string>).detail);
+    };
+    window.addEventListener("quiver-playing", on);
+    return () => window.removeEventListener("quiver-playing", on);
+  }, []);
+  useEffect(() => {
+    if (!id) return;
+    let away = false;
+    let gone = 0;
+    const back = () => {
+      setLeaving(true);
+      window.clearTimeout(gone);
+      gone = window.setTimeout(() => setId(null), 600);
+    };
+    const blur = () => void (away = true);
+    const focus = () => away && back();
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", focus);
+    const closed = native.onAppClosed((p) => p.id === id && back());
+    return () => {
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", focus);
+      window.clearTimeout(gone);
+      void closed.then((stop) => stop());
+    };
+  }, [id]);
+  if (!id) return null;
+  const entry = catalog[id];
+  const name = library.find((i) => i.id === id)?.overrides?.name ?? entry?.projectName ?? "";
+  const src = entry?.artwork ?? entry?.libraryArt?.logo;
+  return (
+    <div className="game-curtain" data-leaving={leaving || undefined} aria-hidden="true" onClick={() => (setLeaving(true), window.setTimeout(() => setId(null), 600))}>
+      <span className="game-curtain-icon">{src ? <img src={src} alt="" /> : <b>{name.slice(0, 1)}</b>}</span>
+    </div>
+  );
+}
+
 export function App() {
   useTelemetrySetup();
   // The debug menu unlocked (Settings, the version number's easter egg): the top bar's Quiver button becomes a bug.
@@ -486,6 +534,12 @@ export function App() {
   // opened over them, the tab switched), which made every card of theirs again (kept-screen.tsx).
   const switchTabNow = useRef(switchTab);
   useLayoutEffect(() => void (switchTabNow.current = switchTab));
+  // Any Play: behind the game's curtain (GameCurtain), back to the library, where the player comes back to.
+  useEffect(() => {
+    const played = () => switchTabNow.current("library");
+    window.addEventListener("quiver-playing", played);
+    return () => window.removeEventListener("quiver-playing", played);
+  }, []);
   const toBrowse = useCallback(() => switchTabNow.current("browse"), []);
   const addApp = useCallback(() => setAdding(true), []);
   const signIn = useCallback(() => setSigningIn(true), []);
@@ -797,6 +851,7 @@ export function App() {
             the usage-data notice, the launcher's update, updates for apps, bringing over Quiver Launcher 3, then the
             newest announcement. Dealing with one shows the next.
           */}
+          <GameCurtain />
           <div className="banner-stack">
             <TelemetryNotice />
             <UpdateBanner />
@@ -2060,26 +2115,32 @@ function AppPage({
         <InfoBox id="manage-library" icon={<SectionLibrary size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's page: its card in the library, its tags, hiding and removing it">Library entry</Trans>}>
           {/* What Library changes, on the left: the app's card as the library shows it; its options to the right. */}
           <div className="manage-split">
-          <CardPreview entry={entry} />
+          {/* Left: the card, its cover centred and its name under it. */}
+          <div className="manage-side">
+            <CardPreview entry={entry} editable />
+            {/* Show/hide and remove: under the card, one over the other. */}
+            <div className="manage-row">
+            <HideButton id={item.id} />
+            <button
+              className="panel-action danger"
+              onClick={() => {
+                // Deleting its files asks first; taking it out of the library alone doesn't.
+                if (install && !install.local) return confirmUninstall({ entry, remove: true, then: onClose });
+                remove(entry.id);
+                onClose?.();
+              }}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {install && !install.local ? t`Remove from library…` : t`Remove from library`}
+            </button>
+            </div>
+          </div>
           <div className="manage-options">
-          <Customize id={item.id} />
+          <Customize id={item.id} hidden />
           {isOwn(item.id) && <ChangeGame id={item.id} />}
           {isLocal(item.id) && <LinkToCatalog id={item.id} />}
-          <HideButton id={item.id} />
           <Consoles id={item.id} />
           <Tags id={item.id} />
-          <button
-            className="panel-action danger"
-            onClick={() => {
-              // Deleting its files asks first; taking it out of the library alone doesn't.
-              if (install && !install.local) return confirmUninstall({ entry, remove: true, then: onClose });
-              remove(entry.id);
-              onClose?.();
-            }}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-            {install && !install.local ? t`Remove from library…` : t`Remove from library`}
-          </button>
           {install?.local && (
             <p className="muted small">
               <Trans>Removing it from your library leaves its files where they are.</Trans>
@@ -2251,7 +2312,7 @@ function AppPage({
         </InfoBox>
   );
   const releasesBox = (
-        <InfoBox id="releases-list" icon={<SectionReleases size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's Releases tab holding its filters and list of releases">Filters</Trans>}>
+        <InfoBox id="releases-list" icon={<SectionReleases size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's Releases tab holding its filters and list of releases">Releases</Trans>}>
           <ReleasesTab entry={entry} detail={detail} history={history} checking={checking} openVersion={askedRelease?.version ?? (at && "releases" in at ? at.releases : undefined)} openAsk={askedRelease?.n} />
         </InfoBox>
   );
@@ -3067,25 +3128,52 @@ function FolderPath({ id, dir }: { id: string; dir: string }) {
 }
 
 /** Library's preview: the app's card, its art and name, as the library shows it. */
-function CardPreview({ entry }: { entry: Entry }) {
+/** Opens Change name or artwork (Customize, beside it) from the card: its cover or its name pointed at and clicked. */
+const CUSTOMIZE = "quiver-customize";
+const askCustomize = (id: string) => window.dispatchEvent(new CustomEvent(CUSTOMIZE, { detail: id }));
+
+function CardPreview({ entry, editable }: { entry: Entry; editable?: boolean }) {
+  if (!editable)
+    return (
+      <aside className="manage-preview card-preview" aria-label={t`Card`}>
+        <span className="card-preview-art">
+          <CardArt entry={entry} image="box" />
+        </span>
+        <span className="card-preview-name">{entry.projectName}</span>
+      </aside>
+    );
+  // Pointed at, the cover says it can be changed over it, and the name beside it; a click opens the form.
   return (
-    <aside className="manage-preview card-preview" aria-label={t`Card`}>
-      <span className="card-preview-art">
+    <aside className="manage-preview card-preview" data-editable="" aria-label={t`Card`} onClick={() => askCustomize(entry.id)}>
+      <button type="button" className="card-preview-art" onClick={() => askCustomize(entry.id)}>
         <CardArt entry={entry} image="box" />
+      </button>
+      <button type="button" className="card-preview-name" onClick={() => askCustomize(entry.id)}>
+        {entry.projectName}
+      </button>
+      {/* The whole panel pointed at: darkened, saying what a click does. */}
+      <span className="card-preview-edit" aria-hidden="true">
+        <Pencil size={18} />
+        <Trans comment="Over an app's card on its page, pointed at: click to change its name or pictures">Edit name and media</Trans>
       </span>
-      <span className="card-preview-name">{entry.projectName}</span>
     </aside>
   );
 }
 
-function Customize({ id }: { id: string }) {
+function Customize({ id, hidden }: { id: string; hidden?: boolean }) {
   const { config, library, catalog, customize } = useLauncher();
   const current = library.find((i) => i.id === id)?.overrides ?? {};
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(current.name ?? "");
   const [art, setArt] = useState(artValues(current));
-  if (!open)
-    return (
+  // Opened from the card too (its cover or name clicked).
+  useEffect(() => {
+    const ask = (e: Event) => (e as CustomEvent<string>).detail === id && setOpen(true);
+    window.addEventListener(CUSTOMIZE, ask);
+    return () => window.removeEventListener(CUSTOMIZE, ask);
+  }, [id]);
+  // Its button only where there's no card to click: the card does it.
+  if (!open) return hidden ? null : (
       <button className="panel-action opens" onClick={() => setOpen(true)}>
         <Pencil size={16} aria-hidden="true" /> <Trans>Change name or artwork</Trans>
       </button>
@@ -3775,9 +3863,9 @@ export function UninstallPrompt() {
               <BtnMinusCircle size={16} aria-hidden="true" />
               <span>
                 <strong>
-                  <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
+                  <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Only remove entry</Trans>
                 </strong>
-                <small>{t`Its files stay in place. Locate existing install can add them back later.`}</small>
+                <small>{t`Keep installation folder and files. Locate existing install can add them back later.`}</small>
               </span>
             </button>
           </div>

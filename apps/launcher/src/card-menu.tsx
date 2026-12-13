@@ -772,7 +772,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
               {label}
             </button>
           )}
-          {inCard && <hr />}
           {children}
         </div>
       )
@@ -817,35 +816,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
   const moreItems = (
     <>
       {top.map((i) => item(i))}
-      {programsOn && opens("programs", t`Play with`, <AppWindow size={15} aria-hidden="true" />)}
-      {submenu(
-        "programs",
-        t`Play with`,
-        <>
-          {/* Ticked, Play starts it; with more than one ticked, Play asks which. */}
-          {found === null ? (
-            <button type="button" role="menuitem" data-item disabled>
-              <Trans>Looking for programs…</Trans>
-            </button>
-          ) : (
-            [...found, ...picked.filter((p) => !found.includes(p))].map((p) => (
-              <button key={p} type="button" role="menuitemcheckbox" data-item aria-checked={picked.includes(p)} title={p} onClick={() => togglePlay(p)}>
-                <span className="game-menu-check">{picked.includes(p) && <Check size={14} />}</span>
-                {fileName(p)}
-                {p !== fileName(p) && <span className="game-menu-path">{p.slice(0, -fileName(p).length - 1)}</span>}
-              </button>
-            ))
-          )}
-          {found?.length === 0 && picked.length === 0 && (
-            <p className="game-menu-note">
-              <Trans>No programs found in its folder.</Trans>
-            </p>
-          )}
-          <hr />
-          {item({ glyph: <FileSearch size={15} aria-hidden="true" />, text: t`Choose another…`, act: () => void chooseAnother() }, true)}
-          {picked.length > 0 && item({ glyph: <Sparkles size={15} aria-hidden="true" />, text: t`Let Quiver choose`, act: () => pick([]) }, true)}
-        </>,
-      )}
       {opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
       {submenu(
         "add",
@@ -914,6 +884,8 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
         )}
       {/* In the library: the first of several apps to change at once (library-ticking.tsx). */}
       {tickToggle && inLibrary && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
+      <hr />
+      {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "More options in app page…", comment: "Menu item, last under Manage and More: opens the app's page for its other options" }), act: onOpen }, true)}
     </>
   );
 
@@ -926,7 +898,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
             <ChevronLeft size={15} aria-hidden="true" />
             {t({ message: "More options", comment: "Controller hint: what Options does on a card, opening its menu" })}
           </button>
-          <hr />
         </>
       )}
       {/* In the card, not what the card has on it already: its main action, App page and Open folder. */}
@@ -940,7 +911,7 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
         "manage",
         t({ message: "Manage", comment: "Menu item opening an app's folder, shortcuts and uninstalling" }),
         <>
-          {manage.map((i) => (
+          {manage.filter((i) => [t`Desktop shortcut`, t`Add to Steam`, t`Show in library`, t`Hide from library`].includes(i.text)).map((i) => (
             <Fragment key={i.text}>
               {item(i, true)}
               {i.sub === "steam" && steamChoices}
@@ -948,16 +919,11 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
           ))}
           <hr />
           {leave.map((i) => item(i, true))}
-          {/* The rest of what the app's page has under Manage: its mods, launch options, updates and artwork. */}
-          {(inLibrary || install) && (
-            <>
-              <hr />
-              {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, true)}
-            </>
-          )}
+          <hr />
+          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "More options in app page…", comment: "Menu item, last under Manage and More: opens the app's page for its other options" }), act: () => (askManage(entry.id), onOpen()) }, true)}
         </>,
       )}
-      <hr />
+      {!inCard && <hr />}
       {/* The rest, folded under More till it's opened, in the menu itself. */}
       {inCard ? (
         // In the card: a submenu in the menu's place, as Manage is.

@@ -29,7 +29,7 @@ export const SECTION_KEYS: Record<LookSection, { view: (keyof LibraryView)[]; ow
   "layout-list-grid": { view: ["padding"], own: [] },
   "layout-simple": { view: ["arrowScroll"], own: [] },
   "layout-list": { view: [], own: ["sidebarWidth"] },
-  banners: { view: ["continuePlaying", "tallBanner", "bannerPlace", "bannerShows", "bannerSlides", "bannerScroll"], own: [] },
+  banners: { view: ["continuePlaying", "tallBanner", "bannerPlace", "bannerShows", "bannerSlides", "bannerScroll", "bannerGlance"], own: [] },
   "search-bar": { view: ["searchAlign", "searchSize", "searchShadow", "searchLook"], own: [] },
   "search-bar-grid": { view: ["stickySearch"], own: [] },
   playlists: { view: ["playlists"], own: [] },

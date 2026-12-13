@@ -4037,6 +4037,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       await started.then(
         () => {
           musicForGame();
+          // The launcher fades away behind it (App.tsx's GameCurtain).
+          window.dispatchEvent(new CustomEvent("quiver-playing", { detail: id }));
           track("app_launched", played);
           // None of them is in its folder: which programs are, for the catalog to learn the right one. Only from players
           // who share usage data, only for the catalog's own apps, and never in the way of playing.

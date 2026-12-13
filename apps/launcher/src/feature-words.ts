@@ -75,15 +75,23 @@ const PARTICULAR: [RegExp, string, RegExp][] = [
 /** A general name (GENERIC) made particular from what it says: a key feature in it (DLSS…), else one for its area. */
 function particular(name: string, words: string) {
   if (!GENERIC.test(name.trim())) return name;
-  return keyFeatureIn(words) ?? PARTICULAR.find(([area, , says]) => area.test(name) && says.test(words))?.[1] ?? name;
+  // Only from its first sentence: one named further on (Steam Deck, after the multiplayer it's about) isn't its subject.
+  const first = words.split(/(?<=[.!?])\s+/)[0];
+  return keyFeatureIn(first) ?? PARTICULAR.find(([area, , says]) => area.test(name) && says.test(words))?.[1] ?? name;
 }
 
 export function split(item: string): [string, string] {
-  const named = item.match(/^(.{2,40}?)(?::\s+|\s+[—–-]\s+)(.+)$/);
-  if (named) return [particular(named[1].trim(), named[2]), named[2].trim()];
+  // Its words may run over more than one line (a table's cell, a long list item): all of them.
+  const named = item.match(/^([^\n]{2,40}?)(?::\s+|\s+[—–-]\s+)([\s\S]+)$/);
+  if (named) {
+    // A general name over one of its own ("Features: Online & Local Multiplayer: Play…"): that one's.
+    if (GENERIC.test(named[1].trim()) && /^.{2,40}?(?::\s+|\s+[—–-]\s+)./.test(named[2])) return split(named[2]);
+    return [particular(named[1].trim(), named[2]), named[2].trim()];
+  }
   if (item.length <= 32) return [item, ""];
-  // A key feature it names (FSR, gyro, frame generation…): that's its title.
-  const key = keyFeatureIn(item);
+  // A key feature it names (FSR, gyro, frame generation…) in its first words: that's its title. One named further on
+  // (Steam Deck, at the end of a line about multiplayer) isn't what it's about.
+  const key = keyFeatureIn(item.split(/(?<=[.!?:])\s+/)[0]);
   if (key) return [key, item];
   const name = nameFrom(item);
   return name.length >= 3 && name.length < item.length ? [name, item] : [item, ""];

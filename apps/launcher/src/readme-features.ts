@@ -243,6 +243,8 @@ const KEY_FEATURES: [string, RegExp][] = [
   ["Rewind", /\brewind\b/i],
   ["Fast forward", /\bfast[- ]forward\b|\bturbo mode\b/i],
   ["Achievements", /\bachievements?\b|\btroph(?:y|ies)\b/i],
+  // Both at once: one name for both, not one of them.
+  ["Online & local multiplayer", /\b(?:online|internet)\s*(?:&|and|\/|\+|or)\s*local\b|\blocal\s*(?:&|and|\/|\+|or)\s*(?:online|internet)\b/i],
   ["Online multiplayer", /\bnetplay\b|\bonline (?:multiplayer|co-?op|play|backend|servers?)\b|\bseamless co-?op\b|\bco-?op server\b/i],
   ["In-game menu", /\bin-?game (?:menu|overlay|settings)\b|\bdear imgui\b/i],
   ["Local co-op", /\blocal (?:co-?op|multiplayer)\b|\bsplit[- ]?screen\b/i],

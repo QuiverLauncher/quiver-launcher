@@ -275,7 +275,7 @@ function candidates(near?: (el: HTMLElement) => boolean) {
   const scope = pickerPanel() ?? everywhere(DIALOGS).at(-1);
   // Not a mouse's helper either, kept out of the keys' order (tabindex -1): a shelf's arrows, the letters beside a
   // library, a download's name; the d-pad has its own way to each.
-  return (scope ? [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)] : everywhere(FOCUSABLE)).filter(
+  const found = (scope ? [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)] : everywhere(FOCUSABLE)).filter(
     (el) =>
       (!near || near(el)) &&
       !hiddenOnCard(el) &&
@@ -285,6 +285,49 @@ function candidates(near?: (el: HTMLElement) => boolean) {
       !el.matches(PAD_PAGES) &&
       (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge") && !pressedByCard(el))),
   );
+  return scope ? found : asBoxes(found);
+}
+
+/**
+ * The boxes of an app's page, every tab's, its media box one too: the d-pad goes box to box, the whole box lit, and
+ * Confirm goes into one, to its controls; Back is the only way out. A box in a box is
+ * part of the outer one.
+ */
+const PAD_BOXES = ".app-content :is(.content-panel, .cover-media)";
+function boxOf(el: Element) {
+  let box = el.closest<HTMLElement>(PAD_BOXES);
+  for (let up = box?.parentElement?.closest<HTMLElement>(PAD_BOXES); up; up = up.parentElement?.closest<HTMLElement>(PAD_BOXES)) box = up;
+  return box;
+}
+
+/** Controls in a box the focus isn't in, as that box: once each. The box the focus is in keeps its own. */
+function asBoxes(found: HTMLElement[]) {
+  if (!document.querySelector(PAD_BOXES)) return found;
+  const current = document.activeElement;
+  const inside = current && !current.matches(PAD_BOXES) ? boxOf(current) : null;
+  // Inside a box: only its own, whichever way. Back is the way out.
+  if (inside) return found.filter((el) => inside.contains(el));
+  const seen = new Set<HTMLElement>();
+  const out: HTMLElement[] = [];
+  for (const el of found) {
+    const box = boxOf(el);
+    if (!box || box === inside) out.push(el);
+    else if (!seen.has(box)) {
+      seen.add(box);
+      // Focusable by the d-pad, not by Tab.
+      if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
+      out.push(box);
+    }
+  }
+  return out;
+}
+
+/** Confirm on a box: into it, its first control. */
+function enterBox(box: HTMLElement) {
+  const first = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].find((el) => el.getAttribute("tabindex") !== "-1" && shown(el) && !foldedAway(el));
+  if (!first) return;
+  reveal(first);
+  show(first, true);
 }
 
 /** Under a long text's fold (Clipped, detail.tsx): out of sight until Read more, which the d-pad gets to, shows it. */
@@ -1429,6 +1472,8 @@ function act(action: Action) {
     else if (takesText(focused)) edit(focused);
     // A click never opens a dropdown's own list: its options in a menu instead.
     else if (focused instanceof HTMLSelectElement && !focused.multiple) openPicker(focused);
+    // A box of an app's info tab: into it.
+    else if (focused?.matches(PAD_BOXES)) enterBox(focused);
     else {
       // On a library card, Confirm plays it (or gets it), as in Quiver Launcher 3; its page is in its menu.
       (playOf(focused) ?? focused)?.click();
@@ -1438,6 +1483,13 @@ function act(action: Action) {
   else if (action === "back" && pickerPanel()) closePicker();
   // On a game's card of several ways to play, with nothing to close: those ways (in the card, Simple layout).
   else if (action === "back" && !backGoes() && waysButton(focused)) waysButton(focused)!.click();
+  // Inside a box of an app's page, with nothing over it to close: out to the box.
+  else if (action === "back" && focused && !focused.matches(PAD_BOXES) && boxOf(focused) && !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], .menu.floating')) {
+    const box = boxOf(focused)!;
+    if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
+    show(box, true);
+    reveal(box);
+  }
   else if (action === "back") pressEscape();
   // The pages are App.tsx's: it reopens the one Back last left.
   else if (action === "forward") window.dispatchEvent(new Event(FORWARD));

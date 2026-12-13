@@ -1,13 +1,16 @@
 import { t } from "@lingui/core/macro";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ListChecks } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Info, ListChecks } from "lucide-react";
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { Entry } from "@quiverlauncher/api";
 import { answer, appKey, keptAnswer } from "./app-memory";
 import { describe, type DescSection } from "./describe";
 import { categoryIcon, featureIcon } from "./hero-info";
 import { Accessibility, Gamepad2, Gift, HeartHandshake, Monitor, Package, Save, Users, Volume2, Wrench } from "lucide-react";
-import { isFeature, readmeFeatures, readmeIntroFeatures, readmeKeyFeatures } from "./readme-features";
+import { isFeature, keyFeatureIn, readmeFeatures, readmeIntroFeatures, readmeKeyFeatures } from "./readme-features";
+import { changeLines } from "./hero-info";
+import { sound } from "./ui-sound";
 import { split } from "./feature-words";
+import { featureTags } from "./detail";
 import { useLauncher } from "./store";
 import { createPortal } from "react-dom";
 
@@ -32,46 +35,39 @@ function SideScroller({ className, label, children, again }: { className: string
       sized.disconnect();
     };
   }, [again]);
-  const by = (way: number) => track.current?.scrollBy({ left: way * track.current.clientWidth * 0.8, behavior: "smooth" });
-  const glide = useRef<{ wait?: number; frame?: number }>({});
-  const stopGlide = () => {
-    clearTimeout(glide.current.wait);
-    cancelAnimationFrame(glide.current.frame ?? 0);
-    glide.current = {};
+  // Only its arrows move it (and a finger, the row scrolling by itself).
+  // On an arrow: one step that way at once, then another every 0.3 seconds while it stays there.
+  const pulse = useRef(0);
+  // One step: one column of features (a box and the gap after it), as simple mode's cards move one at a time.
+  const jump = (way: number) => {
+    const el = track.current;
+    // A whoosh with each step, as a row's; none once it's at that end.
+    if (!el || (way < 0 ? el.scrollLeft < 4 : el.scrollLeft + el.clientWidth > el.scrollWidth - 4)) return;
+    sound("rowSlide");
+    el.scrollBy({ left: way * ((el.querySelector<HTMLElement>(".features-box-item")?.offsetWidth ?? 150) + parseFloat(getComputedStyle(el).columnGap || "8")), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
-  const startGlide = (way: number) => {
-    stopGlide();
-    glide.current.wait = window.setTimeout(() => {
-      let last = performance.now();
-      const step = (now: number) => {
-        const el = track.current;
-        if (!el) return;
-        el.scrollLeft += way * (now - last) * 0.32;
-        last = now;
-        glide.current.frame = requestAnimationFrame(step);
-      };
-      glide.current.frame = requestAnimationFrame(step);
-    }, 1000);
+  const glide = (way: number) => {
+    clearInterval(pulse.current);
+    jump(way);
+    pulse.current = window.setInterval(() => jump(way), 300);
   };
-  useEffect(() => stopGlide, []);
-  // At the end, its arrow goes, and the glide with it.
-  useEffect(() => {
-    if (ends.start || ends.end) stopGlide();
-  }, [ends.start, ends.end]);
+  const stop = () => clearInterval(pulse.current);
+  useEffect(() => stop, []);
   return (
     <div className="features-box-scroller" data-start={ends.start || undefined} data-end={ends.end || undefined}>
       <div ref={track} className={className}>
         {children}
       </div>
+      {/* Small arrows at its ends, while there's more that way: pointed at, the row steps that way, again every 0.3 s. */}
       {!ends.start && (
-        <button type="button" className="features-box-arrow" data-way="previous" aria-label={label.previous} onClick={() => by(-1)} onPointerEnter={() => startGlide(-1)} onPointerLeave={stopGlide}>
-          <ChevronLeft size={22} aria-hidden="true" />
-        </button>
+        <span className="features-box-arrow features-box-nudge" data-way="previous" aria-hidden="true" onPointerEnter={() => glide(-1)} onPointerLeave={stop}>
+          <ChevronLeft size={16} />
+        </span>
       )}
       {!ends.end && (
-        <button type="button" className="features-box-arrow" data-way="next" aria-label={label.next} onClick={() => by(1)} onPointerEnter={() => startGlide(1)} onPointerLeave={stopGlide}>
-          <ChevronRight size={22} aria-hidden="true" />
-        </button>
+        <span className="features-box-arrow features-box-nudge" data-way="next" aria-hidden="true" onPointerEnter={() => glide(1)} onPointerLeave={stop}>
+          <ChevronRight size={16} />
+        </span>
       )}
     </div>
   );
@@ -79,7 +75,23 @@ function SideScroller({ className, label, children, again }: { className: string
 
 type Icon = ComponentType<{ size?: number }>;
 /** A category of features, and its own icon where it's one of the usual ones. */
-type Category = DescSection & { icon?: Icon };
+type Category = DescSection & { icon?: Icon; id?: string };
+
+/** Each category's colour, the same in every app: its tab when chosen, and a tint on its features. */
+const CATEGORY_COLOURS: Record<string, string> = {
+  graphics: "#4f9dff",
+  controls: "#a678ff",
+  online: "#3ccf8e",
+  audio: "#ff9f43",
+  saves: "#f5c451",
+  mods: "#ff6fae",
+  setup: "#5fc8d8",
+  qol: "#9be15d",
+  access: "#2ec4b6",
+  extras: "#ff6b6b",
+};
+/** A category's colour; one of its own or More, a quiet grey. */
+const colourOf = (c?: Category) => (c?.id && CATEGORY_COLOURS[c.id]) || "#9aa4b2";
 
 /**
  * The usual categories every game's features are sorted into, each its plain icon: in the order a feature is tried
@@ -102,11 +114,13 @@ const STANDARD: { id: string; words: RegExp; icon: Icon; title: () => string }[]
  * (Setup), not a recompilation (Graphics).
  */
 const CERTAIN: [string, RegExp][] = [
-  ["setup", /launcher|quiver|installer|\binstall(?:s|ation|ations)?\b|portable|auto.?updat|\bupdater\b|\brom\b|decrypt|\bdump/i],
+  // The launcher's own tools too: moving saves in or out, a changelog to read in it.
+  ["setup", /launcher|quiver|installer|\binstall(?:s|ation|ations)?\b|portable|auto.?updat|\bupdater\b|\brom\b|decrypt|\bdump|\bimport|\bexport|changelog|release notes|patch notes|in-app/i],
   // Add-ons too: packs (voices, textures), an undub, cheats, new fonts.
   ["mods", /\bmods?\b|modding|mod (?:manager|loader|catalog|support)|\bpacks?\b|\bundub|\bcheats?\b|(?:hd|vector|custom|new) fonts?/i],
   ["graphics", /dlss|\bfsr\b|fidelityfx|xess|upscal|ray.?trac|path.?trac|widescreen|ultrawide|resolution|\bfps\b|frame ?rate|framerate|frame gen|anti.?alias|anisotropic|\bhdr\b|v-?sync|graphics/i],
-  ["controls", /gyro|gamepad|controller|keyboard|mouse|rumble|haptic|remap|rebind|dualsense|adaptive trigger/i],
+  // Moves too: what the player does with them (a barrel roll, a dodge, flying by hand).
+  ["controls", /gyro|gamepad|controller|keyboard|mouse|rumble|haptic|remap|rebind|dualsense|adaptive trigger|\bmoves?\b|barrel roll|\bdodg|\bdash\b|\bjump|strafe|lock.?on|manoeuv|maneuv|\bcombos?\b|\bparry|\bmanual(?! save)/i],
   ["audio", /audio|sound|music|surround|soundtrack/i],
   ["online", /online|multiplayer|netplay|co-?op|split.?screen|rich presence/i],
   ["saves", /\bsaves?\b|save (?:state|profile|slot|backup)|cloud save/i],
@@ -172,7 +186,7 @@ function standardise(all: DescSection[]): Category[] {
   const standard = SHOWN_ORDER.flatMap((id) => {
     const s = STANDARD.find((x) => x.id === id)!;
     const items = into.get(id);
-    return items ? [{ title: s.title(), items, icon: s.icon }] : [];
+    return items ? [{ title: s.title(), items, icon: s.icon, id: s.id }] : [];
   });
   return [...standard, ...own];
 }
@@ -181,19 +195,22 @@ function standardise(all: DescSection[]): Category[] {
  * A Features list's categories as tabs along the top, pointing at one shows it. More than fit with their names: their
  * icons only, spread evenly across (each named on pointing).
  */
-function FeatureTabs({ sections, at, choose }: { sections: DescSection[]; at: number; choose: (i: number) => void }) {
+function FeatureTabs({ sections, at, choose }: { sections: Category[]; at: number | null; choose: (i: number | null) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const full = useRef(0);
-  const [icons, setIcons] = useState(false);
+  const [icons, setIcons] = useState(true);
+  // Icons only: the room left beside them, for the pointed-at one's name.
+  const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = row.current;
     if (!el) return;
     // How wide they are with their names (measured while they show them), against the room there is.
     const check = () => {
       if (!el.dataset.icons) full.current = el.scrollWidth;
-      setIcons(full.current > el.clientWidth + 1);
+      // Always icons only: the pointed-at one shows its name.
+      setIcons(true);
+      setRoom(el.clientWidth - sections.length * 48);
     };
-    delete el.dataset.icons;
     full.current = 0;
     check();
     const sized = new ResizeObserver(check);
@@ -209,15 +226,21 @@ function FeatureTabs({ sections, at, choose }: { sections: DescSection[]; at: nu
       return own ?? categoryIcon(s.title, s.items, taken);
     });
   }, [sections]);
+  // Another tab, by pointing, a click or the keys: a whoosh as it changes.
+  const go = (i: number | null) => {
+    if (i !== null && i !== at) sound("tabSlider");
+    choose(i);
+  };
   return (
-    <div ref={row} className="features-box-tabs" role="tablist" data-icons={icons || undefined}>
+    <div ref={row} className="features-box-tabs" role="tablist" data-icons={icons || undefined} data-none={at === null || undefined} style={{ "--cat": colourOf(at === null ? undefined : sections[at]) } as CSSProperties} onPointerLeave={() => go(null)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && go(null)}>
       {sections.map((s, i) => (
-        <button key={s.title + i} type="button" role="tab" aria-selected={i === at} aria-label={icons ? s.title : undefined} title={icons ? s.title : undefined} onPointerEnter={() => choose(i)} onFocus={() => choose(i)} onClick={() => choose(i)}>
+        <button key={s.title + i} type="button" role="tab" style={{ "--cat": colourOf(s) } as CSSProperties} aria-selected={i === at} aria-label={icons ? s.title : undefined} onPointerEnter={() => go(i)} onFocus={() => go(i)} onClick={() => go(i)}>
           {createElement(icons_[i], { size: icons ? 20 : 17 })}
-          {!icons && s.title}
+          {/* Icons only: the pointed-at one shows its name too, where there's room for it. */}
+          <span className="features-box-tab-name" data-shut={(icons && !(i === at && s.title.length * 8.5 + 14 <= room)) || undefined}>{s.title}</span>
         </button>
       ))}
-      <TabSlider at={at} again={icons} />
+
     </div>
   );
 }
@@ -230,14 +253,20 @@ function TabSlider({ at, again }: { at: number; again?: unknown }) {
     const row = el?.parentElement;
     if (!el || !row) return;
     const place = () => {
+      // Right under the chosen tab's icon, a little wider than it: the icon stays put as the tab widens for its name.
       const tab = row.querySelectorAll<HTMLElement>("[role=tab]")[at];
-      if (!tab) return;
-      el.style.width = `${tab.offsetWidth - 20}px`;
-      el.style.transform = `translateX(${tab.offsetLeft + 10}px)`;
+      const icon = tab?.querySelector("svg");
+      if (!tab || !icon) return;
+      const box = icon.getBoundingClientRect();
+      const left = box.left - row.getBoundingClientRect().left + row.scrollLeft - 6;
+      el.style.width = `${box.width + 12}px`;
+      el.style.transform = `translateX(${left}px)`;
     };
     place();
     const sized = new ResizeObserver(place);
     sized.observe(row);
+    // As a tab widens or narrows (its name in or out), the icons shift in the centred row: the line follows each frame.
+    row.querySelectorAll("[role=tab]").forEach((tab) => sized.observe(tab));
     return () => sized.disconnect();
   }, [at, again]);
   return <span ref={line} className="features-box-tab-line" aria-hidden="true" />;
@@ -259,6 +288,22 @@ const alike = (a: Set<string>, b: Set<string>) => {
   return both / Math.min(a.size, b.size) >= 0.6;
 };
 const nameKey = (item: string) => split(item)[0].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** What a feature from App details is called in a README or description: its tag's other names. */
+const DETAIL_LIKE: Record<string, RegExp> = {
+  "widescreen": /widescreen|16:9|aspect ratio/i,
+  "ultrawide": /ultra-?wide|21:9|32:9/i,
+  "unlocked framerate": /\bfps\b|frame ?rate|refresh rate|uncapped/i,
+  "increased internal resolution": /resolution|\b[48]k\b|upscal/i,
+  "controller support": /controller|gamepad|joypad/i,
+  "keyboard and mouse": /keyboard|mouse/i,
+  "online co-op": /co-?op/i,
+  "split-screen co-op": /split-?screen/i,
+  "split screen": /split-?screen/i,
+  "online multiplayer": /multiplayer|netplay|online play/i,
+  "vr": /\bvr\b|virtual reality/i,
+  "mod support": /\bmods?\b|modding/i,
+};
 
 /**
  * Categories saying the same thing as one: ones named alike, or sharing most of their features. A feature that only
@@ -357,80 +402,166 @@ function tipPoints(words: string) {
 }
 
 /** Features as boxes, two rows across: each its icon and name, big, and what it says under, smaller and fainter. */
-function FeatureGrid({ items }: { items: string[] }) {
+/**
+ * A feature whose words are only a list of others, three or more short ones by commas ("Native mouse & keyboard,
+ * gyro, Z-targeting"): those, each a feature of its own; any other as it is.
+ */
+/** A name that only gathers others: Modern controls, Quality of life, Enhancements, Controls, Extras… */
+const UMBRELLA = /^(?:modern|new|improved|enhanced|better|extra|more|various|other|misc\w*|general)\b|\b(?:improvements?|enhancements?|quality[- ]of[- ]life|qol|extras|additions|tweaks|features?|options|controls?|settings|graphics|audio|gameplay)$/i;
+
+function apart(item: string, about: (part: string) => string = () => "", fewest = 3): string[] {
+  const [title, words] = split(item);
+  if (!words) return [item];
+  // Its parts: by commas, semicolons or full stops, asides in brackets left out (they hold commas of their own).
+  const parts = words
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/[.;]+$/, "")
+    .split(/\s*(?:[,;]|\.\s+)\s*(?:and\s+|&\s+)?/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    // A part that goes on from the one before ("…, or 60 fps in the overworld", "…, but not online"): one with it.
+    .reduce<string[]>((all, p) => (all.length && /^(?:or|but|nor|then|which|so|except|though|although)\b/i.test(p) ? [...all.slice(0, -1), `${all[all.length - 1]}, ${p}`] : [...all, p]), []);
+  // Under a gathering name, two are enough; else three. Each short, a thing's name rather than a sentence.
+  if (parts.length < (UMBRELLA.test(title) ? 2 : fewest) || parts.some((p) => p.length > 60 || p.split(/\s+/).length > 9 || /[:!?]/.test(p))) return [item];
+  return parts.map((p) => {
+    const name = p.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+    const said = about(p);
+    return said ? `${name}: ${said}` : name;
+  });
+}
+
+/**
+ * A feature's name and words, the words not saying the name again. Words that start with it lose it; then a few words
+ * left ("Optional Manual Air Battle" over "Optional Manual Air Battle Barrel Roll") are the name, whole, its key words
+ * kept and a leading "Optional" dropped; words that are only the name, none.
+ */
+function unrepeated(item: string): [string, string] {
+  const [name, words] = split(item);
+  if (!words) return [name, words];
+  const flat = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (flat(words) === flat(name)) return [name, ""];
+  if (!flat(words).startsWith(flat(name) + " ")) return [name, words];
+  // What follows the name in the words, by as many words as the name has.
+  const rest = words.split(/\s+/).slice(name.split(/\s+/).length).join(" ").replace(/^[\s:,.;—–-]+/, "");
+  if (rest.split(/\s+/).length <= 3) return [words.replace(/^optional\s+/i, "").replace(/[.;]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase()), ""];
+  return [name, rest.replace(/^\p{Ll}/u, (c) => c.toUpperCase())];
+}
+
+/** Kinds of play that make one feature each when named together: "Online & local multiplayer". */
+const KINDS = /^(?:online|local|offline|lan|couch|split-?screen|single-?player|solo|competitive|cooperative|co-?op|versus|ranked|casual)$/i;
+
+/** A feature that's two in one, each its own: "Online & local multiplayer" as Online and Local multiplayer; else a short list in its words. */
+function fill(item: string, about: (part: string) => string): string[] {
+  const [name] = split(item);
+  const both = name.match(/^([\w-]+)\s*(?:&|and|\/|\+|or)\s*([\w-]+)\s+(.{3,30})$/i);
+  if (both && KINDS.test(both[1]) && KINDS.test(both[2]))
+    return [both[1], both[2]].map((kind) => {
+      const one = `${kind.charAt(0).toUpperCase()}${kind.slice(1).toLowerCase()} ${both[3].toLowerCase()}`;
+      const said = about(one);
+      return said ? `${one}: ${said}` : one;
+    });
+  return apart(item, about, 2);
+}
+
+/** A feature's key in the list of new ones: its name. */
+const newKey = (item: string) => split(item)[0].toLowerCase();
+/** A change that adds something: Added…, New…, Support for…. */
+const ADDED = /^(?:added|adds?|new|implemented|introduced|now supports?|support for)\b/i;
+
+/**
+ * A feature's words cut down to the gist: no asides in brackets or after a dash, its first sentence, then its first
+ * clause once that says enough (past ~30 letters), and at most ~70 letters, ended at a whole word.
+ */
+function brief(text: string) {
+  let out = text.replace(/\s*\([^)]*\)/g, "").replace(/\s+[—–]\s+.*$/, "").split(/(?<=[.!?])\s+/)[0].trim();
+  const pause = out.slice(30).search(/[,;:]\s/);
+  if (pause >= 0) out = out.slice(0, 30 + pause);
+  if (out.length > 70) out = out.slice(0, 70).replace(/\s+\S*$/, "") + "…";
+  return out.replace(/[.,;:]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+}
+
+/** Words in a feature's name that say little (and, for, support, mode…): never its key words. */
+const FILLER = /^(?:a|an|the|and|&|or|of|for|to|in|on|with|w\/|by|at|from|via|per|as|into|support(?:ed|s)?|option(?:s|al)?|mode|setting(?:s)?|feature(?:s)?|ability|able|can|be|is|full|native|built-in|improved|better|new|custom|extended|increased|enhanced|added|more)$/i;
+/** A feature's name with only its key words (one or two) standing out: names (FSR, 4K) first, then the longest. */
+function keyWords(name: string) {
+  const parts = name.split(/(\s+)/);
+  const ranked = parts
+    .map((w, k) => ({ w: w.replace(/[^\p{L}\p{N}+-]/gu, ""), k }))
+    .filter(({ w }) => w && !FILLER.test(w))
+    .sort((x, y) => Number(/^[\p{Lu}\p{N}]{2,}$/u.test(y.w)) - Number(/^[\p{Lu}\p{N}]{2,}$/u.test(x.w)) || y.w.length - x.w.length);
+  // Usually one or two: names in capitals (FSR, 4K) alone when it has them, else its two longest words.
+  const names = ranked.filter(({ w }) => /^[\p{Lu}\p{N}]{2,}$/u.test(w));
+  const keys = new Set((names.length ? names : ranked).slice(0, 2).map(({ k }) => k));
+  return parts.map((w, k) => (keys.has(k) || !w.trim() ? w : <span key={k} className="features-box-filler">{w}</span>));
+}
+
+/** A feature pointed at, told in the title row: its name, what it says, its category's colour. */
+type Told = { name: string; text: string; colour?: string; icon: ComponentType<{ size?: number }> };
+
+function FeatureGrid({ items, fresh, groups = [], colours = [], lit = null, onTell }: { items: string[]; fresh: Set<string>; groups?: number[]; colours?: string[]; lit?: number | null; onTell?: (told: Told | null) => void }) {
+  // A tab pointed at: the row slides to its first feature.
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = grid.current?.querySelector<HTMLElement>(".features-box-grid");
+    const group = lit === null || !row ? [] : [...row.querySelectorAll<HTMLElement>(`[data-group="${lit}"]`)];
+    if (!row || !group.length) return;
+    // Its features in the middle of the row, as far as there are others either side to let them (the row stops at its ends).
+    const at = row.getBoundingClientRect();
+    const from = Math.min(...group.map((g) => g.getBoundingClientRect().left));
+    const to = Math.max(...group.map((g) => g.getBoundingClientRect().right));
+    // The first tab's from the very start, its first feature first.
+    row.scrollTo({ left: lit === 0 ? 0 : row.scrollLeft + (from + to) / 2 - (at.left + at.width / 2), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [lit]);
   // Each feature its own icon, none the same as another's (while there are enough).
   const icons = useMemo(() => {
     const taken = new Set<ComponentType<{ size?: number }>>();
     return items.map((item) => featureIcon(item, taken));
   }, [items]);
-  // A feature cut short: pointing at it a moment shows it whole, in a little card of its own by it.
-  const [tip, setTip] = useState<{ i: number; box: DOMRect } | null>(null);
+  // A feature pointed at: what it says, told where the tabs are (the box's title row), in their place a moment.
   const wait = useRef(0);
   useEffect(() => () => clearTimeout(wait.current), []);
-  const point = (i: number, el: HTMLElement) => {
+  const point = (i: number) => {
     clearTimeout(wait.current);
-    wait.current = window.setTimeout(() => setTip({ i, box: el.getBoundingClientRect() }), 350);
+    wait.current = window.setTimeout(() => {
+      const [name, words] = unrepeated(items[i]);
+      const points = tipPoints(words);
+      onTell?.({ name, text: brief(points[0] ?? simpler(words)), colour: colours[i], icon: icons[i] });
+    }, 60);
   };
   const leave = () => {
     clearTimeout(wait.current);
-    setTip(null);
+    onTell?.(null);
   };
-  const tipped = tip && split(items[tip.i]);
   return (
-    <>
+    <div ref={grid} className="features-box-page" data-lit={lit === null ? undefined : ""}>
     <SideScroller className="features-box-grid" again={items} label={{ previous: t`Previous features`, next: t`More features` }}>
       {items.map((item, i) => {
-        const [name, words] = split(item);
+        const [name, words] = unrepeated(item);
         return (
           <div
             key={i}
             role="listitem"
             className="features-box-item"
             data-plain={!words || undefined}
-            style={{ "--i": i } as CSSProperties}
-            onPointerEnter={(e) => (shorterName(name) !== name || (words && simpler(words) !== words)) && point(i, e.currentTarget)}
+            data-long={name.length > 22 || undefined}
+            data-group={groups[i]}
+            data-on={(lit !== null && groups[i] === lit) || undefined}
+            style={{ "--i": i, "--cat": colours[i] } as CSSProperties}
+            onPointerEnter={() => (words ? point(i) : leave())}
             onPointerLeave={leave}
           >
             <span className="features-box-item-title">
-              {createElement(icons[i], { size: 18 })}
-              <span>{shorterName(name)}</span>
+              <span className="features-box-item-icon">
+                {createElement(icons[i], { size: 20 })}
+              </span>
+              <span className="features-box-item-name">{keyWords(name.length > 30 ? shorterName(name) : name)}</span>
+              {words && <Info className="features-box-info" size={12} aria-hidden="true" />}
             </span>
-            {words && <small>{simpler(words)}</small>}
           </div>
         );
       })}
     </SideScroller>
-    {tip &&
-      tipped &&
-      createPortal(
-        <div
-          className="feature-tip"
-          role="tooltip"
-          style={{
-            left: Math.max(8, Math.min(tip.box.left, window.innerWidth - 328)),
-            top: tip.box.bottom + 8 + 160 > window.innerHeight ? undefined : tip.box.bottom + 8,
-            bottom: tip.box.bottom + 8 + 160 > window.innerHeight ? window.innerHeight - tip.box.top + 8 : undefined,
-          }}
-        >
-          <span className="feature-tip-title">
-            {createElement(icons[tip.i], { size: 18 })}
-            {tipped[0]}
-          </span>
-          {tipped[1] &&
-            ((points) =>
-              points.length > 1 ? (
-                <ul className="feature-tip-points">
-                  {points.map((p, k) => (
-                    <li key={k}>{p}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{points[0] ?? simpler(tipped[1])}</p>
-              ))(tipPoints(tipped[1]))}
-        </div>,
-        document.body,
-      )}
-    </>
+    </div>
   );
 }
 
@@ -449,11 +580,38 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
     );
     return () => void (live = false);
   }, [client, entry.slug]);
-  const sections = useMemo(() => {
+  // What its releases of the last 30 days added, for the features that are new.
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    client.releases(entry.slug, 10, null, true).then(
+      (page) => live && setRecent(page.items.filter((r) => Date.now() - r.releasedAt < 30 * 24 * 3600 * 1000).flatMap((r) => (r.notes ? changeLines(r.notes) : []))),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [client, entry.slug]);
+  // A sentence of the README naming a feature, to say more of it: not a list again, nor the name it starts with.
+  const about = useMemo(() => {
+    const sentences = (markdown ?? "")
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[*_`#>|]+/g, " ")
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((l) => l.replace(/^\s*[-+]\s+/, "").replace(/\s+/g, " ").trim());
+    return (part: string) => {
+      const name = part.toLowerCase();
+      const line = sentences.find((l) => l.length >= 25 && l.length <= 160 && l.toLowerCase().includes(name) && l.split(",").length < 3) ?? "";
+      return line.replace(/^[^:]{2,40}:\s+/, "");
+    };
+  }, [markdown]);
+  const { sections, fresh } = useMemo(() => {
     const unnamed = t({ message: "Features", comment: "Name of a features list taken from an app's description or README, when it had none" });
     // The description's lists too, without what's a button or link set out as one.
     const fromDescription = (entry.description ? describe(entry.description).sections : []).map((s) => ({ ...s, items: s.items.filter((item) => isFeature(item)) })).filter((s) => s.items.length >= 3);
     const all: DescSection[] = [...fromDescription, ...(markdown ? readmeFeatures(markdown, unnamed) : []), ...(markdown ? readmeIntroFeatures(markdown, unnamed) : [])];
+    // A feature that only sums up others (Modern controls: mouse & keyboard, gyro, Z-targeting): each its own.
+    // Each with its own words where the README says more of it: a sentence naming it, not that list again.
+    for (const list of all) list.items = list.items.flatMap((item) => apart(item, about));
     // The same list twice (in both): once.
     const seen = new Set<string>();
     const lists = all.filter((s) => {
@@ -462,27 +620,124 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
       seen.add(key);
       return true;
     });
+    // App details' features (chosen for the app, so the surer): one the lists name too takes its name, the lists' words
+    // its description; the rest added as they are, first.
+    const fromDetails: string[] = [];
+    for (const [tag, name] of featureTags(entry)) {
+      const like = DETAIL_LIKE[tag];
+      let hit = false;
+      for (const list of lists) {
+        list.items = list.items.map((item) => {
+          const [title, words] = split(item);
+          if (hit || !like?.test(title)) return item;
+          hit = true;
+          return `${name}: ${words || title}`;
+        });
+        if (hit) break;
+      }
+      if (!hit) fromDetails.push(name);
+    }
+    if (fromDetails.length) lists.unshift({ title: unnamed, items: fromDetails });
     // Key features (FSR, gyro…) the README only names in passing, in a sentence or a chapter's name: those not listed yet.
     const key = markdown ? readmeKeyFeatures(markdown, lists.flatMap((s) => s.items)) : [];
     if (key.length) lists.push({ title: unnamed, items: key });
-    return mergeAlike(lists);
-  }, [entry.description, markdown]);
+    // New in the last 30 days: what a release added that's a feature. One the lists have is marked; the rest added.
+    const fresh = new Set<string>();
+    const added: string[] = [];
+    for (const line of recent) {
+      if (!ADDED.test(line) || !isFeature(line) || line.length > 80) continue;
+      const text = line.replace(/^(?:added|adds?|new|implemented|introduced|now supports?)\s+(?:support for\s+)?|^support for\s+/i, "").replace(/[.!]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+      if (text.length < 3) continue;
+      const key = keyFeatureIn(text);
+      const words = wordsOf(text);
+      const hit = lists.flatMap((l) => l.items).find((item) => (key && keyFeatureIn(item) === key) || alike(wordsOf(split(item)[0]), words));
+      if (hit) fresh.add(newKey(hit));
+      else if (!added.some((a) => alike(wordsOf(a), words))) (added.push(text), fresh.add(newKey(text)));
+    }
+    if (added.length) lists.push({ title: unnamed, items: added });
+    return { sections: mergeAlike(lists), fresh };
+  }, [entry, markdown, recent, about]);
   const grouped = useMemo(() => {
     const unnamed = t({ message: "Features", comment: "Name of a features list taken from an app's description or README, when it had none" });
-    const lists = standardise(sections);
-    // Small categories (fewer than 4) together in one, More, at the end.
+    // A tab with few features (under 3): any that are two or more in one, each its own (Online & local multiplayer as
+    // Online and Local multiplayer; a short list in its words), so it has 3 to 5 if it fairly can; nothing made up.
+    const lists = standardise(sections).map((c) => {
+      if (c.items.length >= 3) return c;
+      const items: string[] = [];
+      for (const item of c.items) for (const one of fill(item, about)) if (!items.some((i) => newKey(i) === newKey(one))) items.push(one);
+      return { ...c, items: items.slice(0, Math.max(5, c.items.length)) };
+    });
+    // Every standard category with a feature has its tab, even one; small ones of their own (under 4) together in More.
     if (lists.length < 2) return lists;
-    // A category with only one feature goes there too, even one of the standard ones (Graphics, Controls…).
-    const isSmall = (s: Category) => s.items.length === 1 || (!s.icon && s.items.length < 4);
+    const isSmall = (s: Category) => !s.icon && s.items.length < 4;
     const small = lists.filter(isSmall);
     if (!small.length) return lists;
     const big = lists.filter((s) => !isSmall(s));
     const more = { title: t({ message: "More", comment: "Features list: the category the small categories of features are put together in" }), items: small.flatMap((s) => s.items) };
     return big.length ? [...big, more] : [{ ...more, title: unnamed }];
-  }, [sections]);
-  const [tab, setTab] = useState(0);
+  }, [sections, about]);
+  // The feature pointed at, its words told where the tabs are.
+  const [told, setTellNow] = useState<Told | null>(null);
+  // The last one told, kept as it fades out (state, so what's shown is always the one pointed at now).
+  const [lastTold, setLastTold] = useState<Told | null>(null);
+  const setTold = (next: Told | null) => {
+    setTellNow(next);
+    if (next) setLastTold(next);
+  };
+  // The tab pointed at, whose features light up: none till one is.
+  const [tab, setTab] = useState<number | null>(null);
+  // Its features lit for a moment (0.7 seconds) as a tab is pointed at, then plain again, the tab still chosen.
+  const [lit, setLit] = useState<number | null>(null);
+  useEffect(() => {
+    setLit(tab);
+    if (tab === null) return;
+    const done = window.setTimeout(() => setLit(null), 700);
+    return () => clearTimeout(done);
+  }, [tab]);
+  // Every feature on one page, in the tabs' order, each knowing its category and colour.
+  // The same feature twice ("Translations" and "Translation", "Fan translations" after "Translations"): once, the first.
+  const page = useMemo(() => {
+    const stems = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !FILLER.test(w)).map((w) => w.replace(/(?:es|s)$/, "")));
+    // A name that says nothing of what it is ("Several at once", "Many fixes"): its words tell it instead.
+    const VAGUE = /^(?:several|many|various|multiple|all|other|others|things?|stuff|once|lots?|more|misc|general|extras?|fixes|changes|tweaks|faster|better)$/;
+    const vague = (words: Set<string>) => [...words].every((w) => VAGUE.test(w));
+    const kept: { words: Set<string>; text: Set<string>; k: number }[] = [];
+    const items: string[] = [];
+    const groups: number[] = [];
+    const colours: string[] = [];
+    grouped.forEach((g, k) =>
+      g.items.forEach((item) => {
+        const [name, words] = split(item);
+        const mine = { words: stems(name), text: stems(`${name} ${words}`), k };
+        const within = (a: Set<string>, b: Set<string>) => a.size > 0 && [...a].every((w) => b.has(w));
+        const at = kept.findIndex((other) => {
+          if (!mine.words.size || !other.words.size) return false;
+          // The same words; or, in one category, one word that the other has too (Translations, Fan translations).
+          if (within(mine.words, other.words) && within(other.words, mine.words)) return true;
+          if (other.k === k && ((within(mine.words, other.words) && mine.words.size === 1) || (within(other.words, mine.words) && other.words.size === 1))) return true;
+          // A vague one whose words name the other ("Several at once: fan translations…" and Translations).
+          return (vague(other.words) && within(mine.words, other.text) && mine.words.size <= 2) || (vague(mine.words) && within(other.words, mine.text) && other.words.size <= 2);
+        });
+        if (at < 0) {
+          kept.push(mine);
+          items.push(item);
+          groups.push(k);
+          colours.push(colourOf(g));
+        } else if (vague(kept[at].words) && !vague(mine.words)) {
+          // The one kept was the vague one: this, with the clearer name, in its place.
+          kept[at] = mine;
+          items[at] = item;
+          groups[at] = k;
+          colours[at] = colourOf(g);
+        }
+      }),
+    );
+    // In each category, features of a like length side by side: the two in a column (one over the other) alike, so a
+    // long name's wider column holds another long one rather than a short one left with room to spare.
+    const order = items.map((_, i) => i).sort((x, y) => groups[x] - groups[y] || split(items[y])[0].length - split(items[x])[0].length);
+    return { items: order.map((i) => items[i]), groups: order.map((i) => groups[i]), colours: order.map((i) => colours[i]) };
+  }, [grouped]);
   if (!grouped.length) return null;
-  const shown = grouped[Math.min(tab, grouped.length - 1)];
   const open = !settings.featuresClosed;
   return (
     <section className="panel content-panel features-box" data-open={open || undefined} aria-label={t`Features list`}>
@@ -509,7 +764,16 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
         </button>
         {open && grouped.length > 1 && (
           <>
-            <FeatureTabs sections={grouped} at={Math.min(tab, grouped.length - 1)} choose={setTab} />
+            {/* A feature pointed at: its words fade in here, over the tabs, which fade out a moment. */}
+            <div className="features-box-tabs-place" data-told={told ? "" : undefined}>
+              <FeatureTabs sections={grouped} at={tab === null ? null : Math.min(tab, grouped.length - 1)} choose={setTab} />
+              {lastTold && (
+                <div className="features-box-told" style={{ "--cat": lastTold.colour } as CSSProperties} aria-live="polite">
+                  {createElement(lastTold.icon, { size: 18 })}
+                  <span>{lastTold.text}</span>
+                </div>
+              )}
+            </div>
             <button type="button" className="eyebrow project-details-toggle features-box-chevron" aria-expanded={open} aria-label={t`Close the features list`} onClick={() => setSettings({ ...settings, featuresClosed: true })}>
               <ChevronDown size={19} aria-hidden="true" />
             </button>
@@ -518,7 +782,7 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
       </div>
       {open && (
         <div className="features-box-body">
-          <FeatureGrid key={tab} items={shown.items} />
+          <FeatureGrid items={page.items} fresh={fresh} groups={page.groups} colours={page.colours} lit={lit} onTell={setTold} />
         </div>
       )}
     </section>
