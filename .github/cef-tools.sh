@@ -28,6 +28,7 @@ fi
 # Ubuntu 24.04 and later keep them in <triple>/ already, with no nss/.
 if [ -d "$lib/nss" ]; then
   for f in "$lib"/nss/*.so; do
+    [ -e "$f" ] || continue
     t=$lib/${f##*/}
     [ -L "$t" ] && sudo rm "$t"
     [ -e "$t" ] || sudo cp "$f" "$t"
