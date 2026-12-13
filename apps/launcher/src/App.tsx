@@ -881,6 +881,9 @@ function BrowsePage({
     setFilters(next);
   };
   const [pages, setPages] = useState<Page<Entry>[]>(() => remembered?.pages ?? []);
+  // The search and filters `pages` came with (gridKey). Their cursors go with those alone: the site refuses one with
+  // others (400), so the moment between a new filter and its first page, the last list's Show more asks for nothing.
+  const [pagesFor, setPagesFor] = useState(() => (remembered ? gridKey(filters, search) : null));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!remembered);
   // Refresh's own first page on its way: its icon turns meanwhile.
@@ -889,6 +892,9 @@ function BrowsePage({
   // The search whose games are in.
   const [gamesFor, setGamesFor] = useState<string | null>(null);
   const query = useDebounced(search, 450);
+  // This drawing's: a Show more already gone that still answers its observer asks for nothing.
+  const listNow = useRef<string | null>(null);
+  listNow.current = gridKey(filters, query);
   const searching = Boolean(query.trim());
   // Only the newest request's answer is shown: an older one can arrive after it.
   const latest = useRef(0);
@@ -901,6 +907,9 @@ function BrowsePage({
   const platforms = askedOs?.some((p) => !p) ? undefined : [...new Set(askedOs as Os[])];
   /** The catalog's first page, or the one after `cursor`; `fresh` (Refresh) asks the site again rather than the webview's cache. */
   function load(cursor?: string | null, fresh = false) {
+    const key = gridKey(filters, query);
+    // The next page of the list showing, while it's still the one for this search and these filters.
+    if (cursor && (pagesFor !== key || listNow.current !== key)) return;
     // A page already on its way isn't asked for again, while its spinner is still to show.
     if (cursor && asking.current === cursor) return;
     asking.current = cursor ?? null;
@@ -932,6 +941,7 @@ function BrowsePage({
         startTransition(() => {
           setOwned((o) => new Set([...(cursor ? o : []), ...left]));
           setPages((p) => (cursor ? [...p, page] : [page]));
+          if (!cursor) setPagesFor(key);
           setLoading(false);
           setRefreshing(false);
         });
@@ -955,7 +965,7 @@ function BrowsePage({
   }, [query, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
   // Kept for the next time Browse opens, once a page is in.
   useEffect(() => {
-    if (!loading && !error && pages.length) keepGrid(gridKey(filters, query), pages, owned);
+    if (!loading && !error && pages.length && pagesFor) keepGrid(pagesFor, pages, owned);
   }, [pages, owned, loading, error]); // eslint-disable-line react-hooks/exhaustive-deps
   // As on the website: games whose titles match the search, above the apps, whatever the filters.
   useEffect(() => {
@@ -1067,7 +1077,8 @@ function BrowsePage({
   const hiddenLeft = hiddenView === "hide" ? shown({ view: "show" }).length - entries.length : 0;
   // Only hidden apps has those in the library whichever way this is, so it offers nothing there.
   const mine = showOwned && hiddenView !== "only" ? entries.filter((e) => inLibrary.has(e.id)).length : 0;
-  const last = only ? undefined : pages.at(-1);
+  // Another search or filters' list has no next page here: its first is on its way.
+  const last = only || pagesFor !== gridKey(filters, query) ? undefined : pages.at(-1);
   const waiting = only ? !hiddenApps && !error : loading;
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
   const refresh = () => (only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));
