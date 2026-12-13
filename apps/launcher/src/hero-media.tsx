@@ -158,7 +158,7 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
     if (!banner) return;
     const on = (e: Event) => {
       const ev = e as MouseEvent;
-      if (ev.defaultPrevented || (ev.target as Element).closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
+      if (ev.defaultPrevented || (ev.target as Element).closest("input, textarea, [contenteditable], [role=menu], [role=dialog], .hero-info")) return;
       ev.preventDefault();
       setMenu({ x: ev.clientX, y: ev.clientY });
     };

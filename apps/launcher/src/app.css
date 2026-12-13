@@ -8658,3 +8658,746 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
   .info-box-end { flex-wrap: wrap; gap: 4px 8px; margin-right: 0; max-width: 100%; }
   .info-box-end .installed-version-said { flex-wrap: wrap; gap: 4px 8px; }
 }
+
+/* Every popup takes the Setup window's look: its background, fonts, title size and icon, text, padding and buttons. */
+.detail.choose:not(.setup) { border: 0; background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--strong) 9%, var(--raised))); font-family: "Segoe UI Variable Text", "SF Pro Text", "Inter", system-ui, sans-serif; }
+.detail.choose:not(.setup) > .detail-body { gap: 18px; padding: 28px 36px; }
+.detail.choose:not(.setup) .detail-body > h2 { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; color: var(--strong); font-family: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+.detail.choose:not(.setup) .detail-body > h2 > svg { flex: none; width: 26px; height: 26px; }
+:where(.detail.choose:not(.setup)) .detail-body > h2 > svg { color: var(--accent); }
+.detail.choose:not(.setup) .detail-body > p { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.6; }
+.detail.choose:not(.setup) .detail-body > p strong { color: var(--strong); font-weight: 700; }
+.detail.choose:not(.setup) .detail-body > .row { justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.detail.choose:not(.setup) .detail-body > .row > button { flex: none; gap: 7px; font-family: inherit; }
+.detail.choose:not(.setup) .detail-body > .row > button > svg { flex: none; width: 16px; height: 16px; }
+.detail.choose:not(.setup) .detail-body > .row > button:not(.primary, .danger) { padding-inline: 14px; background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--muted); font-weight: 500; box-shadow: none; }
+.detail.choose:not(.setup) .detail-body > .row > button:not(.primary, .danger):hover { background: color-mix(in srgb, var(--strong) 11%, transparent); color: var(--text-2); }
+.detail.choose:not(.setup) .detail-body > .row > button.primary { font-weight: 700; }
+/* Popups' choice buttons take the Setup Music step's look: borderless cards, dim until hovered or focused, then lit on a dark backing. */
+.detail.choose:not(.setup) :is(.choices > button, .add-choice) { gap: 16px; min-height: 0; padding: 18px 22px; border: 0; border-radius: 10px; background: none; box-shadow: none; text-align: left; font-family: inherit; opacity: 0.6; transition: opacity 0.15s, background-color 0.15s; }
+.detail.choose:not(.setup) :is(.choices > button, .add-choice):is(:hover, :focus-visible):not(:disabled) { opacity: 1; background: color-mix(in srgb, #000 30%, transparent); }
+.detail.choose:not(.setup) :is(.choices > button, .add-choice) strong { color: var(--strong); font-size: 16px; font-weight: 700; }
+.detail.choose:not(.setup) :is(.choices > button, .add-choice) small { color: var(--text-2); font-size: 13.5px; line-height: 1.45; }
+.detail.choose:not(.setup) :is(.choices > button, .add-choice) > svg { flex: none; width: 28px; height: 28px; color: var(--accent); }
+.detail.choose:not(.setup) .choices > button:is(.current, .highlighted, .flagged) { opacity: 1; background: color-mix(in srgb, #000 30%, transparent); }
+/* As Music's: no backing at rest; a faint one on hover; the dark one only while pressed. */
+.detail.choose:not(.setup) :is(.choices > button, .add-choice):is(:hover, :focus-visible):not(:disabled) { opacity: 0.85; background: color-mix(in srgb, var(--strong) 5%, transparent); }
+.detail.choose:not(.setup) :is(.choices > button, .add-choice):active:not(:disabled) { opacity: 1; background: color-mix(in srgb, #000 30%, transparent); }
+/* Popups' plain buttons on their own (Create an account, Forgot your password?, Continue with…): Music's look too. */
+.detail.choose:not(.setup) .detail-body > button:not(.primary, .danger) { border: 0; background: none; box-shadow: none; color: var(--strong); font-family: inherit; text-decoration: none; opacity: 0.6; transition: opacity 0.15s, background-color 0.15s; }
+.detail.choose:not(.setup) .detail-body > button:not(.primary, .danger):is(:hover, :focus-visible):not(:disabled) { opacity: 0.85; background: color-mix(in srgb, var(--strong) 5%, transparent); }
+.detail.choose:not(.setup) .detail-body > button:not(.primary, .danger):active:not(:disabled) { opacity: 1; background: color-mix(in srgb, #000 30%, transparent); }
+/* Popups: titles on one line (the window widening to fit, on a window wide enough), key words coloured, each sentence on its row. */
+@media (min-width: 900px) {
+  .detail.choose:not(.setup) .detail-body > h2 { white-space: nowrap; }
+  .detail.choose:not(.setup) { min-width: min-content; }
+}
+.detail.choose:not(.setup) b.key { color: var(--accent); font-weight: 700; }
+.detail.choose:not(.setup) h2 b.key { font-weight: inherit; }
+.detail.choose:not(.setup) .detail-body p > .line { display: block; }
+.detail.choose:not(.setup) .detail-body p > .line + .line { margin-top: 6px; }
+.detail.choose:not(.setup) .detail-body > p + p { margin-top: -4px; }
+/* More room: title to words, words to buttons, and between buttons. */
+.detail.choose:not(.setup) .detail-body > h2 { margin-bottom: 8px; }
+.detail.choose:not(.setup) .detail-body > .row { gap: 12px; margin-top: 20px; }
+.detail.choose:not(.setup) .choices { gap: 12px; }
+.detail.choose:not(.setup) .detail-body > button + button { margin-top: 4px; }
+/* Popups whose title sits in a head row (Manage tags, Mods): the same title look. */
+.detail.choose:not(.setup) :is(.tags-head, .mods-head) > h2 { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; color: var(--strong); font-family: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; white-space: nowrap; }
+.detail.choose:not(.setup) :is(.tags-head, .mods-head) > h2 > svg { flex: none; width: 26px; height: 26px; color: var(--accent); }
+/* Key words: a softer, less saturated colour, and not as bold. */
+.detail.choose:not(.setup) b.key { color: color-mix(in srgb, var(--accent) 45%, var(--strong)); font-weight: 600; }
+.detail.choose:not(.setup) h2 b.key { font-weight: inherit; }
+.detail.choose:not(.setup) b.key { color: color-mix(in srgb, var(--accent) 80%, var(--strong)); }
+/* Descriptions start where the title's words do, past its icon. */
+.detail.choose:not(.setup) .detail-body > p { padding-left: 38px; }
+/* Everything under the title starts where the title's words do, past its icon. */
+.detail.choose:not(.setup) .detail-body > p { padding-left: 0; }
+.detail.choose:not(.setup) .detail-body > :not(h2, .tags-head, .mods-head) { margin-left: 38px; }
+/* Blue (main) buttons on the right, as in Setup. */
+.detail.choose:not(.setup) .row > button.primary { order: 1; }
+.detail.choose:not(.setup) .detail-body > button.primary { align-self: flex-end; }
+/* Lists of things to pick (programs, files): small rows, as the file browser's, not big cards. */
+.detail.choose:not(.setup) .choices:has(> button:not(:has(small))) { gap: 4px; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { gap: 10px; min-height: 0; padding: 9px 12px; border-radius: 8px; background: var(--field); opacity: 1; font-weight: 400; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)):is(:hover, :focus-visible):not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--strong) 10%, var(--field)); }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) strong { font-size: 14px; font-weight: 500; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) > svg { width: 16px; height: 16px; }
+/* Pick rows only as wide as their words. */
+.detail.choose:not(.setup) .choices:has(> button:not(:has(small))) { align-items: flex-start; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { width: auto; max-width: 100%; }
+/* Popups fade in: the dim behind, and the popup rising slightly as it does. */
+@keyframes overlay-fade-in { from { background-color: transparent; } }
+@keyframes popup-fade-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.overlay { animation: overlay-fade-in 0.2s ease-out; }
+.overlay > .detail { animation: popup-fade-in 0.22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .overlay, .overlay > .detail { animation: none; } }
+/* The popup viewer: its own dim stays while popups change in front of it. */
+.debug-gallery-dim { position: fixed; inset: 0; z-index: 9; background: var(--overlay); animation: debug-dim-in 0.2s ease-out; pointer-events: none; }
+@keyframes debug-dim-in { from { opacity: 0; } }
+.debug-gallery-open .overlay { background: transparent; animation: none; }
+/* A closing popup's fading copy: the dim and the popup both fade away, the popup sinking slightly. */
+@keyframes overlay-fade-out { to { background-color: transparent; } }
+@keyframes popup-fade-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+.overlay.popup-leaving { z-index: 30; pointer-events: none; animation: overlay-fade-out 0.18s ease-in forwards; }
+.overlay.popup-leaving > .detail { animation: popup-fade-out 0.18s ease-in forwards; }
+/* What's new: the Setup look too. Title with its icon, notes and buttons on the popup's own background, no lines. */
+.detail.choose.changelog { scroll-padding-block: 84px 84px; }
+.detail.choose.changelog :is(.changelog-head, .changelog-foot) { padding-inline: 36px; border: 0; background: inherit; }
+.detail.choose.changelog .changelog-head { display: flex; align-items: center; gap: 12px; margin: 0; padding-block: 28px 14px; color: var(--strong); font-family: "Segoe UI Variable Display", "SF Pro Display", "Inter", system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; white-space: nowrap; }
+.detail.choose.changelog .changelog-head > svg { flex: none; width: 26px; height: 26px; color: var(--accent); }
+.detail.choose.changelog .changelog-notes { gap: 28px; padding: 4px 36px 20px 74px; color: var(--text-2); font-size: 15px; line-height: 1.6; }
+.detail.choose.changelog .changelog-notes article > h3 { gap: 12px; margin: 0; color: color-mix(in srgb, var(--accent) 80%, var(--strong)); font-size: 18px; font-weight: 600; }
+.detail.choose.changelog .changelog-notes article > h3 small { color: var(--muted); font-size: 13px; }
+.detail.choose.changelog .changelog-notes .release-notes { margin-top: 10px; }
+.detail.choose.changelog .changelog-foot { gap: 12px; padding-block: 16px 28px; }
+.detail.choose.changelog .changelog-foot > button { gap: 7px; font-family: inherit; }
+.detail.choose.changelog .changelog-foot > button > svg { width: 16px; height: 16px; }
+.detail.choose.changelog .changelog-foot > button:not(.primary, .danger, .changelog-other) { padding-inline: 14px; background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--muted); font-weight: 500; box-shadow: none; }
+.detail.choose.changelog .changelog-foot > button:not(.primary, .danger, .changelog-other):hover { background: color-mix(in srgb, var(--strong) 11%, transparent); color: var(--text-2); }
+.detail.choose.changelog .changelog-foot > button.primary { order: 1; font-weight: 700; }
+/* Pick rows: narrow, small, one line (icon, name, then where it is, dimmer). */
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { flex-direction: row; align-items: center; align-self: flex-start; gap: 8px; padding: 6px 12px; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) > .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail.choose:not(.setup) :is(.program-prompt, .own-copy-prompt) .choices { gap: 4px; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { align-self: center; justify-content: center; padding: 9px 18px; }
+.detail.choose:not(.setup) :is(.program-prompt, .own-copy-prompt) .choices { gap: 6px; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { padding: 12px 24px; }
+.detail.choose:not(.setup) :is(.program-prompt, .own-copy-prompt) .choices { gap: 8px; }
+/* Pick rows: the earlier inner padding, more room around them instead. */
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { padding: 9px 18px; }
+.detail.choose:not(.setup) :is(.program-prompt, .own-copy-prompt) .choices { gap: 10px; margin-block: 16px; }
+.detail.choose:not(.setup) .choices > button:not(:has(small)) { align-self: flex-start; justify-content: flex-start; }
+/* Sign in: GitHub and Discord show a light backing even unhovered, with more room above them. */
+.detail.choose:not(.setup) .detail-body > button.sign-in-provider { opacity: 1; background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.detail.choose:not(.setup) .detail-body > button.sign-in-provider:is(:hover, :focus-visible):not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--strong) 13%, transparent); }
+.detail.choose:not(.setup) .detail-body > :not(.sign-in-provider) + button.sign-in-provider { margin-top: 14px; }
+/* Everything under the title lines up with the title's icon, on the left: no indent. */
+.detail.choose:not(.setup) .detail-body > :not(h2, .tags-head, .mods-head) { margin-left: 0; }
+.detail.choose.changelog .changelog-notes { padding-left: 36px; }
+.detail.choose:not(.setup) .detail-body > :not(h2, .tags-head, .mods-head) { margin-left: 8px; }
+.detail.choose.changelog .changelog-notes { padding-left: 44px; }
+/* Bigger titles and icons, with more room around them. */
+.detail.choose:not(.setup) > .detail-body { padding: 40px 44px 32px; }
+.detail.choose:not(.setup) .detail-body > h2, .detail.choose:not(.setup) :is(.tags-head, .mods-head) > h2, .detail.choose.changelog .changelog-head { gap: 14px; font-size: 30px; }
+.detail.choose:not(.setup) .detail-body > h2 { margin: 0 0 16px; }
+.detail.choose:not(.setup) .detail-body > h2 > svg, .detail.choose:not(.setup) :is(.tags-head, .mods-head) > h2 > svg, .detail.choose.changelog .changelog-head > svg { width: 32px; height: 32px; }
+.detail.choose.changelog :is(.changelog-head, .changelog-foot) { padding-inline: 44px; }
+.detail.choose.changelog .changelog-head { padding-block: 40px 20px; }
+.detail.choose.changelog .changelog-notes { padding-left: 52px; padding-right: 44px; }
+.detail.choose.changelog .changelog-foot { padding-bottom: 32px; }
+/* A choice that deletes: its icon red. */
+.detail.choose:not(.setup) .choices > button.danger-choice > svg { color: var(--danger); }
+/* Sign in: the page shown slides out to the right, fading; the next fades in from the left. The title stays. */
+@keyframes sign-in-out { to { opacity: 0; transform: translateX(40px); } }
+@keyframes sign-in-in { from { opacity: 0; transform: translateX(-40px); } }
+.sign-in[data-leaving] > :not(h2) { animation: sign-in-out 0.18s ease-in forwards; }
+.sign-in[data-page="email"]:not([data-leaving]) > :not(h2), .sign-in[data-page="start"]:not([data-leaving]) > :not(h2) { animation: sign-in-in 0.22s ease-out; }
+.detail.choose:not(.setup) .sign-in > .back-link { align-self: flex-start; }
+@media (prefers-reduced-motion: reduce) { .sign-in > * { animation: none !important; } }
+/* A closing popup's fading copy shows it as it was: nothing inside it plays its opening motion again. */
+.overlay.popup-leaving > .detail * { animation: none !important; transition: none !important; }
+/* App info page: more room at the top; the tabs, and everything under them, a tenth of the window lower. */
+.app-page .detail-bar { margin-top: 10vh; }
+/* App info page: bigger tab names and icons. */
+.app-page .detail-tabs > button { gap: 11px; font-size: 19px; }
+.app-page .detail-tabs > button .tab-icon { width: 23px; height: 23px; }
+/* App info page: the tabs centred in the window; the app's links, if any, at the right. */
+.app-page .detail-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
+.app-page .detail-bar > .tab-scroller { grid-column: 2; min-width: 0; }
+.app-page .detail-bar > .app-links { grid-column: 3; justify-self: end; }
+/* App info page: no blurred fade along the top of the banner, under the top bar. */
+.shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page::after { content: none; }
+/* Top bar over the banner (transparent): its icons, words and buttons get a slight drop shadow, to stand off the art. */
+.shell[data-under-bar] > .topbar { text-shadow: 0 1px 3px rgb(0 0 0 / 0.45); }
+.shell[data-under-bar] > .topbar svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
+/* Top bar over the banner: unselected items a little brighter too. */
+.shell[data-under-bar] > .topbar :is(nav button, button.icon.page-button):not(.active, :hover) { color: color-mix(in srgb, var(--strong) 45%, var(--text-3)); }
+.shell[data-under-bar] > .topbar { text-shadow: 0 1px 6px rgb(0 0 0 / 0.7), 0 0 2px rgb(0 0 0 / 0.5); }
+.shell[data-under-bar] > .topbar svg { filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.7)); }
+/* App info page: the extra room at the top now above the whole banner's content (name, art, buttons, At a glance),
+   not only above the tabs, so everything in the banner moves down together. */
+.app-page .detail-bar { margin-top: 0; }
+.app-page > .app-backdrop { padding-top: 10vh; }
+.shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page > .app-backdrop { padding-top: calc(var(--topbar-h, 64px) + 10vh); }
+.app-page .hero-info, .app-page .hero-info-folded { top: calc(56px + 10vh); }
+/* App info page: a bigger name, growing upwards (the path above it moving up with it), so nothing under it moves. */
+@media (min-width: 900px) {
+  .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero h1, .library-pane .app-page:not(.game-page) .app-hero h1, .app-page:not([data-tv]) .app-hero h1 { font-size: 50px; line-height: 1.1; margin: -10px 0 6px; }
+}
+/* App info page: the path above the name sits higher, with more room between them. */
+@media (min-width: 900px) { .app-page:not([data-tv]) .app-path { transform: translateY(-40px); } }
+/* App info page: a much bigger icon and name, the two moved up (the path above them too), and bigger description and buttons. */
+@media (min-width: 900px) {
+  .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero > .artwork, .library-pane .app-page:not(.game-page) .app-hero > .artwork, .app-page:not([data-tv]) .app-hero > .artwork { width: 104px; height: 104px; padding: 13px; border-radius: 22px; }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero h1, .library-pane .app-page:not(.game-page) .app-hero h1, .app-page:not([data-tv]) .app-hero h1 { font-size: 64px; line-height: 1.05; }
+  .app-page:not([data-tv]) .app-hero { margin-top: -56px; }
+  .app-page:not([data-tv]) .app-path { transform: translateY(-96px); }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .app-tagline, .library-pane .app-page:not(.game-page) .backdrop-inner > .app-tagline, .app-page:not([data-tv]) .app-tagline { max-width: 680px; font-size: 17px; line-height: 1.55; }
+  .app-page:not([data-tv]) .app-actions button, .app-page:not([data-tv]) .app-actions .row > button { min-height: 54px; padding: 0 28px; font-size: 18px; gap: 10px; }
+  .app-page:not([data-tv]) .app-actions > button.more-actions { width: 54px; }
+  .app-page:not([data-tv]) .app-actions button > svg { width: 20px; height: 20px; }
+}
+/* At a glance: taller. */
+@media (min-width: 1100px) { .app-page .hero-info { min-height: 300px; display: flex; flex-direction: column; } .app-page .hero-info > .hero-info-slide { flex: 1; display: flex; flex-direction: column; justify-content: center; } }
+/* At a glance: a tint of its own for each card, easing from one to the next. */
+.hero-info { --glance-tint: var(--accent); background: color-mix(in srgb, var(--glance-tint) 16%, color-mix(in srgb, var(--panel) 82%, transparent)); transition: background-color 0.6s ease; }
+.hero-info[data-card="install"] { --glance-tint: #4f9dff; }
+.hero-info[data-card="health"] { --glance-tint: var(--green); }
+.hero-info[data-card="health"]:has([data-tone="minor"], [data-tone="caution"], [data-tone="mixed"]) { --glance-tint: #e0a73a; }
+.hero-info[data-card="health"]:has([data-tone="negative"]) { --glance-tint: var(--danger); }
+.hero-info[data-card="meet"] { --glance-tint: #8a7dff; }
+.hero-info[data-card="support"] { --glance-tint: #ff6b8a; }
+.hero-info[data-card="others"] { --glance-tint: #36c7b8; }
+.hero-info[data-card="alive"] { --glance-tint: #f08a3c; }
+/* At a glance's title as Overall health's: small capitals, spaced out, in a soft grey-white (its icon too). */
+.hero-info-head, .hero-info-folded { color: color-mix(in srgb, var(--strong) 72%, var(--muted)); font-size: 12px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
+.hero-info-head > svg:first-child, .hero-info-folded > svg { color: color-mix(in srgb, var(--strong) 72%, var(--muted)); }
+/* Front row's speech and thought bubbles: more opaque and brighter, to read easily. */
+.health-bubble[data-depth="near"]:is([data-kind="speech"], [data-kind="thought"]) { --o: 0.95; background: color-mix(in srgb, currentColor 26%, rgb(0 0 0 / 0.35)); filter: brightness(1.25); }
+.health-bubble[data-depth="near"][data-kind="speech"]::after { border-top-color: color-mix(in srgb, currentColor 26%, rgb(0 0 0 / 0.35)); }
+.health-bubble[data-depth="near"][data-kind="thought"]::before, .health-bubble[data-depth="near"][data-kind="thought"]::after { background: color-mix(in srgb, currentColor 26%, rgb(0 0 0 / 0.35)); }
+/* Front row speech/thought bubbles: toned back, between the old look and the last. */
+.health-bubble[data-depth="near"]:is([data-kind="speech"], [data-kind="thought"]) { --o: 0.78; background: color-mix(in srgb, currentColor 19%, rgb(0 0 0 / 0.15)); filter: brightness(1.1); }
+.health-bubble[data-depth="near"][data-kind="speech"]::after { border-top-color: color-mix(in srgb, currentColor 19%, rgb(0 0 0 / 0.15)); }
+.health-bubble[data-depth="near"][data-kind="thought"]::before, .health-bubble[data-depth="near"][data-kind="thought"]::after { background: color-mix(in srgb, currentColor 19%, rgb(0 0 0 / 0.15)); }
+/* Player feedback box's title row: its icon and number circle centred on the words, in blue. */
+.app-page .discussions-box .project-details-toggle .section-title { display: inline-flex; align-items: center; }
+.app-page .discussions-box .project-details-toggle .section-title > svg { align-self: center; color: var(--accent); }
+.app-page .discussions-box .project-details-toggle .section-title > .tab-count { display: inline-grid; place-items: center; align-self: center; margin-block: 0; line-height: 1; vertical-align: middle; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+/* At a glance: each card's own moving backdrop, quiet behind its words. */
+.hero-info-slide { position: relative; isolation: isolate; overflow: hidden; }
+.hero-info-slide > :not(.glance-bg) { position: relative; z-index: 1; }
+.glance-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; color: var(--glance-tint, var(--accent)); opacity: 0.22; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); }
+/* Your copy: its versions, a cascading list scrolling up. */
+.glance-bg-list { display: flex; justify-content: flex-end; padding-right: 16px; }
+.glance-bg-scroll { display: flex; flex-direction: column; gap: 8px; animation: glance-bg-up linear infinite; }
+.glance-bg-row { display: flex; align-items: center; gap: 8px; width: 170px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 22%, transparent); color: var(--strong); font-size: 12px; }
+.glance-bg-row > svg { color: var(--glance-tint, var(--accent)); }
+.glance-bg-row > small { margin-left: auto; opacity: 0.7; }
+.glance-bg-row[data-have] { background: color-mix(in srgb, currentColor 45%, transparent); }
+@keyframes glance-bg-up { to { transform: translateY(-50%); } }
+/* Who made it, tips: chat bubbles or hearts rising. */
+.glance-bg-float > svg { position: absolute; bottom: -24px; animation: glance-bg-rise ease-in-out infinite; }
+@keyframes glance-bg-rise { 0% { transform: translateY(0) rotate(-8deg); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(-340px) rotate(8deg); opacity: 0; } }
+/* More from them: their projects' names drifting by in lanes. */
+.glance-bg-lanes { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.glance-bg-lane { display: flex; gap: 10px; width: max-content; animation: glance-bg-drift linear infinite; }
+.glance-bg-lane > span { padding: 5px 12px; border-radius: 999px; background: color-mix(in srgb, currentColor 30%, transparent); color: var(--strong); font-size: 12px; font-weight: 600; white-space: nowrap; }
+@keyframes glance-bg-drift { to { transform: translateX(-50%); } }
+/* How alive: a year of releases, bars swaying up and down. */
+.glance-bg-bars { display: flex; align-items: flex-end; gap: 6px; padding: 0 16px; -webkit-mask-image: linear-gradient(to top, #000 40%, transparent); mask-image: linear-gradient(to top, #000 40%, transparent); }
+.glance-bg-bars > span { flex: 1; border-radius: 4px 4px 0 0; background: currentColor; transform-origin: bottom; animation: glance-bg-sway 3.2s ease-in-out infinite alternate; }
+@keyframes glance-bg-sway { from { transform: scaleY(0.75); } to { transform: scaleY(1.05); } }
+@media (prefers-reduced-motion: reduce) { .glance-bg * { animation: none !important; } }
+/* At a glance: as tall as it's placed (path to buttons), its card filling it. */
+@media (min-width: 1100px) { .app-page .hero-info { min-height: 0; } }
+/* At a glance cards: the icon beside the title, lined up with it; the words under the title in line with it; bigger. */
+.glance-say { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-items: center; }
+.glance-say-icon { grid-row: 1; grid-column: 1; width: 48px; height: 48px; margin: 0; }
+.glance-say-icon > svg { width: 22px; height: 22px; }
+.glance-say-title { grid-row: 1; grid-column: 2; font-size: 21px; line-height: 1.25; }
+.glance-say-text { grid-column: 2; font-size: 15.5px; }
+.glance-say-actions { grid-column: 2; }
+/* At a glance: each sentence on a row of its own. */
+.glance-say-text > .line { display: block; }
+.glance-say-text > .line + .line { margin-top: 4px; }
+/* Overall health's bubbles: faster. */
+.health-bubble[data-depth="near"] { animation-duration: 5.2s; }
+.health-bubble[data-depth="mid"] { animation-duration: 6s; }
+.health-bubble[data-depth="far"] { animation-duration: 7.8s; }
+/* At a glance: a deeper drop shadow. */
+.hero-info { box-shadow: 0 24px 60px rgb(0 0 0 / 0.55), 0 8px 20px rgb(0 0 0 / 0.35); }
+/* At a glance: key words in its sentences (versions, times, counts) highlighted, softly. */
+.glance-say-text b.key { color: color-mix(in srgb, var(--glance-tint, var(--accent)) 75%, var(--strong)); font-weight: 600; }
+/* App info page: no Info page look button at the top right; a right-click on the page still opens it. */
+.app-page > .info-look-tools > .view-options-button, .app-page > .info-look-tools > * > .view-options-button { visibility: hidden; pointer-events: none; }
+/* At a glance: Your copy's cards, Made by's cards (tips in pink), and few reviews' grey. */
+.hero-info[data-card^="install"] { --glance-tint: #4f9dff; }
+.hero-info[data-card^="meet"] { --glance-tint: #8a7dff; }
+.hero-info[data-card="meet-tips"] { --glance-tint: #ff6b8a; }
+.hero-info[data-card="health"]:has([data-tone="few"]) { --glance-tint: var(--muted); }
+.health-glance[data-tone="few"] .health-glance-line { color: var(--strong); }
+.health-glance-sub { margin: 6px 0 0; color: var(--text-2); font-size: 15.5px; line-height: 1.5; }
+/* At a glance: its little carousel of dots, along the bottom. */
+.hero-info { position: absolute; }
+.glance-dots { position: relative; flex: none; height: 26px; margin-top: auto; }
+.glance-dot { position: absolute; left: calc(50% - 4px); top: 9px; width: 8px; height: 8px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--strong) 55%, transparent); cursor: pointer; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, background-color 0.35s ease; animation: glance-dot-in 0.35s ease backwards; }
+.glance-dot[data-at] { background: var(--glance-tint, var(--accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--glance-tint, var(--accent)) 35%, transparent); }
+@keyframes glance-dot-in { from { opacity: 0; } }
+@media (max-width: 1099px) { .hero-info { position: static; } }
+@media (prefers-reduced-motion: reduce) { .glance-dot { transition: none; animation: none; } }
+.glance-dots { margin-bottom: 14px; }
+/* At a glance: the moving backdrop fills the whole box; its title, card and dots over it. */
+.hero-info { isolation: isolate; }
+.hero-info > .glance-bg { animation: glance-fade 0.6s ease; }
+.hero-info > :not(.glance-bg) { position: relative; z-index: 1; }
+/* App info page: the boxes under the tabs faded, fading to black down the page, until it's scrolled; then fully there. */
+.app-page .app-columns { transition: opacity 0.45s ease; }
+.app-page:not([data-scrolled]) .app-columns { opacity: 0.55; -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 70%); mask-image: linear-gradient(to bottom, #000 0%, transparent 70%); }
+.app-page[data-scrolled] .app-columns { opacity: 1; -webkit-mask-image: none; mask-image: none; }
+@media (prefers-reduced-motion: reduce) { .app-page .app-columns { transition: none; } }
+/* An app's description, README-like: its lists with a little room, folded to a few lines with a soft fade until opened. */
+.app-tagline.app-tagline-md { display: block; -webkit-line-clamp: unset; max-height: 4.8em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.app-tagline.app-tagline-md[data-open] { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.app-tagline-md .markdown > :first-child { margin-top: 0; }
+.app-tagline-md .markdown > :last-child { margin-bottom: 0; }
+.app-tagline-md .markdown :is(p, ul, ol) { margin: 0 0 0.5em; }
+.app-tagline-md .markdown :is(ul, ol) { padding-left: 1.3em; }
+.app-tagline-md .markdown li { margin: 0.15em 0; }
+.app-tagline-md .markdown li::marker { color: var(--accent); }
+.app-tagline-md .markdown strong { color: var(--strong); }
+/* At a glance backdrops: each fades in to its own faintness as its card comes, not past it. */
+@keyframes glance-bg-in { from { opacity: 0; } }
+.hero-info > .glance-bg { animation: glance-bg-in 0.6s ease; }
+/* App info page: more room between the tabs and the boxes under them. */
+.app-page .app-columns { margin-top: 28px; }
+/* At a glance, wherever it sits (over the banner, or in the flow on narrow windows): its backdrop kept inside it. */
+.hero-info { position: relative; }
+@media (min-width: 1100px) { .hero-info { position: absolute; } }
+/* At a glance backdrop: back inside its card (so it comes and goes with it), reaching behind the title and the dots. */
+.hero-info > .glance-bg { animation: none; }
+.hero-info { overflow: hidden; }
+.hero-info .hero-info-slide { overflow: visible; isolation: auto; }
+.hero-info .hero-info-slide > .glance-bg { inset: -80px 0 -60px; z-index: 0; }
+.hero-info > :is(.hero-info-head, .glance-dots) { position: relative; z-index: 2; }
+/* At a glance: the card fills the whole box (the title and dots laid over its top and bottom), so its backdrop stays
+   inside it, the card's own, and goes with it. Nothing drawn outside the card. */
+@media (min-width: 1100px) {
+  .app-page .hero-info { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .app-page .hero-info > * { grid-area: 1 / 1; }
+  .app-page .hero-info > .hero-info-head { align-self: start; }
+  .app-page .hero-info > .glance-dots { align-self: end; margin: 0 0 14px; }
+  .app-page .hero-info > .hero-info-slide { overflow: hidden; isolation: isolate; padding-top: 64px; padding-bottom: 56px; }
+}
+.hero-info .hero-info-slide { overflow: hidden; isolation: isolate; }
+.hero-info .hero-info-slide > .glance-bg { inset: 0; }
+/* At a glance, what players think: its bubbles rise through the whole card (the whole box), not only its words' part. */
+.hero-info-slide[data-card="health"] > .health-glance { position: static; overflow: visible; isolation: auto; }
+.hero-info-slide[data-card="health"] > .health-glance > .health-bubbles { z-index: 0; }
+.hero-info-slide[data-card="health"] > .health-glance > :not(.health-bubbles) { position: relative; z-index: 1; }
+/* At a glance's review bubbles: starting at heights all over (not only from below), and fading out at the bottom and the top,
+   clear through the middle. */
+.hero-info .health-bubble { bottom: var(--from, -30px); }
+.hero-info .health-bubbles { -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 25%, #000 65%, transparent 100%); mask-image: linear-gradient(to top, transparent 0%, #000 25%, #000 65%, transparent 100%); }
+/* An app's description: its words (a few lines, a click opens the rest), then its lists as tabs of pills. */
+.app-tagline.app-description { display: block; -webkit-line-clamp: unset; max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; cursor: default; }
+.app-description-intro { max-height: 4.8em; overflow: hidden; cursor: pointer; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.app-description-intro[data-open] { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.app-description-intro .markdown > :first-child { margin-top: 0; }
+.app-description-intro .markdown > :last-child { margin-bottom: 0; }
+.app-description-intro .markdown p { margin: 0 0 0.5em; }
+.app-description-lists { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.app-description-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.app-description-tabs > button { min-height: 0; padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.app-description-tabs > button:hover { color: var(--strong); background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.app-description-tabs > button[aria-selected="true"] { color: var(--strong); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.app-description-title { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.app-description-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; animation: glance-bg-in 0.3s ease; }
+.app-description-pills > li { padding: 5px 11px; border-radius: 8px; background: color-mix(in srgb, var(--strong) 8%, transparent); border: 1px solid color-mix(in srgb, var(--strong) 10%, transparent); color: var(--text); font-size: 13px; line-height: 1.35; }
+.app-description-pills b { color: var(--strong); font-weight: 600; }
+/* At a glance, a list from the description: its items as pills. */
+.glance-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.glance-pills > li { max-width: 100%; padding: 4px 10px; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--glance-tint, var(--accent)) 16%, transparent); border: 1px solid color-mix(in srgb, var(--glance-tint, var(--accent)) 28%, transparent); color: var(--strong); font-size: 13px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.glance-pills > .glance-pills-more { color: var(--muted); background: transparent; }
+.hero-info[data-card^="list"] { --glance-tint: #8fb4ff; }
+/* At a glance list pills: fitting (wrapping, never cut), each with its icon; coming in one by one from the left, leaving to the right. */
+.glance-pills > li { display: inline-flex; align-items: center; gap: 6px; white-space: normal; text-overflow: clip; overflow: visible; padding: 5px 10px; animation: glance-pill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 60ms + 120ms); }
+.glance-pills > li > svg { flex: none; color: var(--glance-tint, var(--accent)); }
+.hero-info-slide[data-leaving] .glance-pills > li { animation: glance-pill-out 0.2s ease-in forwards; animation-delay: calc(var(--i) * 25ms); }
+.hero-info-slide[data-leaving] > :not(.glance-bg) { transition: opacity 0.2s ease; opacity: 0.6; }
+@keyframes glance-pill-in { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes glance-pill-out { to { opacity: 0; transform: translateX(22px); } }
+@media (prefers-reduced-motion: reduce) { .glance-pills > li, .hero-info-slide[data-leaving] .glance-pills > li { animation: none; } }
+/* At a glance list pills: one at a time lit up and bigger, then back. */
+.glance-pills > li { transform-origin: left center; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
+.glance-pills > li[data-lit] { position: relative; z-index: 1; transform: scale(1.12); background: color-mix(in srgb, var(--glance-tint, var(--accent)) 38%, transparent); border-color: color-mix(in srgb, var(--glance-tint, var(--accent)) 70%, transparent); box-shadow: 0 4px 14px color-mix(in srgb, var(--glance-tint, var(--accent)) 30%, transparent); }
+@media (prefers-reduced-motion: reduce) { .glance-pills > li { transition: background-color 0.3s ease; } .glance-pills > li[data-lit] { transform: none; } }
+/* At a glance list pills: each wobbling gently, out of step with the others; the ones not lit up fainter. */
+.glance-pills > li { animation: glance-pill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards, glance-pill-wobble 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms + 120ms), calc(var(--i) * -0.7s); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
+.glance-pills:has(> [data-lit]) > li:not([data-lit]) { opacity: 0.45; }
+@keyframes glance-pill-wobble {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  25% { translate: 1.5px -2px; rotate: -1.6deg; }
+  50% { translate: -1px 1px; rotate: 1.2deg; }
+  75% { translate: 1px 1.5px; rotate: -0.8deg; }
+}
+@media (prefers-reduced-motion: reduce) { .glance-pills > li { animation: none; } }
+/* At a glance list pills: a quick jiggle, as icons do when being rearranged on a phone; each a touch out of step. */
+.glance-pills > li { animation: glance-pill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards, glance-pill-jiggle 0.28s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 60ms + 120ms), calc(var(--i) * -0.11s); }
+.glance-pills > li:nth-child(even) { animation-direction: normal, alternate-reverse; animation-duration: 0.42s, 0.31s; }
+
+@keyframes glance-pill-jiggle {
+  from { rotate: -1.6deg; translate: 0 0.4px; }
+  to { rotate: 1.6deg; translate: 0 -0.4px; }
+}
+@media (prefers-reduced-motion: reduce) { .glance-pills > li { animation: none; } }
+/* The jiggle, slower. */
+.glance-pills > li { animation-duration: 0.42s, 0.55s; animation-delay: calc(var(--i) * 60ms + 120ms), calc(var(--i) * -0.2s); }
+.glance-pills > li:nth-child(even) { animation-duration: 0.42s, 0.62s; }
+/* The jiggle, slower but without pauses at each end: an even tilt back and forth, the lit one too. */
+.glance-pills > li { animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), linear; }
+@keyframes glance-pill-jiggle {
+  from { rotate: -1.6deg; }
+  to { rotate: 1.6deg; }
+}
+/* At a glance list pills: centred in the card, floating gently up and down in a slow wave from one to the next (no jiggle). */
+.glance-pills { justify-content: center; }
+.glance-pills > li { transform-origin: center; animation: glance-pill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards, glance-pill-float 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms + 120ms), calc(var(--i) * -0.4s); rotate: none; }
+.glance-pills > li:nth-child(even) { animation-direction: normal, normal; animation-duration: 0.42s, 2.4s; }
+@keyframes glance-pill-float {
+  0%, 100% { translate: 0 2px; }
+  50% { translate: 0 -2px; }
+}
+@media (prefers-reduced-motion: reduce) { .glance-pills > li { animation: none; } }
+/* A list card's pills: across the whole card, under its icon and title, with room above. */
+.hero-info-slide[data-card^="list"] .glance-say-actions { grid-column: 1 / -1; margin-top: 16px; }
+/* The float, slower and out of order: each pill its own speed, start and path. */
+.glance-pills > li { animation-duration: 0.42s, 4.2s; animation-delay: calc(var(--i) * 60ms + 120ms), -1.3s; }
+.glance-pills > li:nth-child(2) { animation-duration: 0.42s, 5.1s; animation-delay: calc(var(--i) * 60ms + 120ms), -3.7s; animation-name: glance-pill-in, glance-pill-float-b; }
+.glance-pills > li:nth-child(3) { animation-duration: 0.42s, 3.8s; animation-delay: calc(var(--i) * 60ms + 120ms), -0.4s; animation-name: glance-pill-in, glance-pill-float-c; }
+.glance-pills > li:nth-child(4) { animation-duration: 0.42s, 4.7s; animation-delay: calc(var(--i) * 60ms + 120ms), -2.6s; }
+.glance-pills > li:nth-child(5) { animation-duration: 0.42s, 5.6s; animation-delay: calc(var(--i) * 60ms + 120ms), -4.4s; animation-name: glance-pill-in, glance-pill-float-b; }
+.glance-pills > li:nth-child(6) { animation-duration: 0.42s, 4.4s; animation-delay: calc(var(--i) * 60ms + 120ms), -1.9s; animation-name: glance-pill-in, glance-pill-float-c; }
+@keyframes glance-pill-float {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 1px -3px; }
+  65% { translate: -1px 2px; }
+}
+@keyframes glance-pill-float-b {
+  0%, 100% { translate: 0 1px; }
+  40% { translate: -1.5px -2px; }
+  75% { translate: 1px 2.5px; }
+}
+@keyframes glance-pill-float-c {
+  0%, 100% { translate: 0 -1px; }
+  25% { translate: 1px 2px; }
+  55% { translate: -1px -3px; }
+}
+@media (prefers-reduced-motion: reduce) { .glance-pills > li { animation: none; } }
+/* At a glance list pills: scattered loosely about the card, not in neat rows. */
+.hero-info-slide[data-card^="list"] .glance-pills { gap: 14px 18px; padding: 6px 4px; }
+.glance-pills > li { position: relative; }
+.glance-pills > li:nth-child(1) { top: -4px; left: -10px; }
+.glance-pills > li:nth-child(2) { top: 8px; left: 6px; }
+.glance-pills > li:nth-child(3) { top: -2px; left: 14px; }
+.glance-pills > li:nth-child(4) { top: 6px; left: -16px; }
+.glance-pills > li:nth-child(5) { top: -6px; left: 8px; }
+.glance-pills > li:nth-child(6) { top: 4px; left: -4px; }
+/* More scattered side to side. */
+.glance-pills > li:nth-child(1) { left: -34px; }
+.glance-pills > li:nth-child(2) { left: 26px; }
+.glance-pills > li:nth-child(3) { left: 40px; }
+.glance-pills > li:nth-child(4) { left: -42px; }
+.glance-pills > li:nth-child(5) { left: 22px; }
+.glance-pills > li:nth-child(6) { left: -18px; }
+/* At a glance list pills: kept short; longer words cut with a soft fade, and scrolling through while the pill is lit. */
+.glance-pill-text { display: block; max-width: 150px; overflow: hidden; white-space: nowrap; }
+.glance-pill-text > span { display: inline-block; transition: transform 0.45s ease; }
+.glance-pill-text[data-over] { -webkit-mask-image: linear-gradient(to right, #000 80%, transparent); mask-image: linear-gradient(to right, #000 80%, transparent); }
+.glance-pills > li[data-lit] .glance-pill-text[data-over] { -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); }
+.glance-pills > li[data-lit] .glance-pill-text > span { transform: translateX(calc(-1 * var(--over, 0px))); transition: transform var(--scroll-time, 1s) linear 0.35s; }
+@media (prefers-reduced-motion: reduce) { .glance-pills > li[data-lit] .glance-pill-text > span { transform: none; } .glance-pill-text { white-space: normal; max-width: none; -webkit-mask-image: none; mask-image: none; } }
+/* At a glance list pills: hovering one lights it; a lit one's icon and words drift about inside it, each its own way. */
+.glance-pills > li { cursor: default; }
+.glance-pills > li[data-lit] > svg { animation: glance-pill-inner-a 2.3s ease-in-out infinite; }
+.glance-pills > li[data-lit] > .glance-pill-text { animation: glance-pill-inner-b 3.1s ease-in-out infinite; }
+@keyframes glance-pill-inner-a {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  20% { translate: -1px -1.5px; rotate: -8deg; }
+  45% { translate: 1px 1px; rotate: 6deg; }
+  70% { translate: 0.5px -1px; rotate: -3deg; }
+}
+@keyframes glance-pill-inner-b {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 1px 1px; }
+  60% { translate: -1px -1.2px; }
+  80% { translate: 0.6px 0.4px; }
+}
+@media (prefers-reduced-motion: reduce) { .glance-pills > li[data-lit] > :is(svg, .glance-pill-text) { animation: none; } }
+/* At a glance list pills: bigger, brighter icons; a lit one's icon and words drifting further, a little past its edges. */
+.glance-pills > li > svg { color: color-mix(in srgb, var(--glance-tint, var(--accent)) 55%, white); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--glance-tint, var(--accent)) 60%, transparent)); }
+.glance-pills > li { overflow: visible; }
+@keyframes glance-pill-inner-a {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  20% { translate: -5px -6px; rotate: -12deg; }
+  45% { translate: 3px 5px; rotate: 9deg; }
+  70% { translate: -2px -4px; rotate: -5deg; }
+}
+@keyframes glance-pill-inner-b {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 4px 5px; }
+  60% { translate: -3px -6px; }
+  80% { translate: 2px 3px; }
+}
+/* A lit pill's drift, toned down: only just past its edges. */
+@keyframes glance-pill-inner-a {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  20% { translate: -2.5px -3px; rotate: -9deg; }
+  45% { translate: 1.5px 2.5px; rotate: 6deg; }
+  70% { translate: -1px -2px; rotate: -3deg; }
+}
+@keyframes glance-pill-inner-b {
+  0%, 100% { translate: 0 0; }
+  30% { translate: 2px 2.5px; }
+  60% { translate: -1.5px -3px; }
+  80% { translate: 1px 1.5px; }
+}
+/* A lit pill's icon and words: moved by code now (a wander, never repeating), not a set animation; easing back when it unlights. */
+.glance-pills > li[data-lit] > :is(svg, .glance-pill-text) { animation: none; }
+.glance-pills > li:not([data-lit]) > :is(svg, .glance-pill-text) { transition: translate 0.5s ease, rotate 0.5s ease; }
+/* At a glance: wider, and wider still (growing out to the left) while the pointer is on it. */
+@media (min-width: 1100px) {
+  .app-page .hero-info { width: 380px; transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .app-page .hero-info:hover { width: 412px; }
+}
+@media (prefers-reduced-motion: reduce) { .app-page .hero-info { transition: none; } }
+/* At a glance, the community card: scattered chat messages (a round face, a line or two), each now and then pulsing
+   brighter and a touch bigger, as if just sent. */
+.glance-bg-chat { opacity: 0.5; }
+.glance-chat-msg { position: absolute; display: flex; align-items: flex-start; gap: 6px; opacity: 0.35; transform-origin: left center; animation: glance-chat-pulse ease-out infinite; }
+.glance-chat-msg > i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.glance-chat-msg > span { display: flex; flex-direction: column; gap: 4px; padding-top: 1px; }
+.glance-chat-msg b { display: block; height: 5px; border-radius: 3px; background: currentColor; }
+@keyframes glance-chat-pulse {
+  0%, 82%, 100% { opacity: 0.35; transform: scale(1); filter: none; }
+  87% { opacity: 1; transform: scale(1.12); filter: brightness(1.6) drop-shadow(0 0 6px currentColor); }
+  94% { opacity: 0.6; transform: scale(1.02); }
+}
+@media (prefers-reduced-motion: reduce) { .glance-chat-msg { animation: none; } }
+/* At a glance list pills: room at each side for their scatter, so none is pushed past the box's edge. */
+.hero-info-slide[data-card^="list"] .glance-pills { padding-inline: 46px; }
+.hero-info-slide[data-card^="list"] .glance-pills > li { max-width: 100%; }
+/* The community card's chat: over the whole box, only softly faded at the very top and bottom. */
+.glance-bg.glance-bg-chat { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent); }
+/* App page: the Features list box: its lists as tabs, each item a row with its icon. */
+.features-box-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 6px; }
+.features-box .app-description-tabs > button { display: inline-flex; align-items: center; gap: 6px; }
+.features-box-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
+.features-box-list > li { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--strong) 5%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.4; animation: glance-pill-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 30ms); }
+.features-box-list > li > svg { flex: none; margin-top: 1px; color: color-mix(in srgb, var(--accent) 70%, white); }
+.features-box-list b { color: var(--strong); font-weight: 600; }
+/* README: a long features list's folded rest. */
+.markdown details.md-more { margin: 0.2em 0 1em; }
+.markdown details.md-more > summary { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--strong); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
+.markdown details.md-more > summary::-webkit-details-marker { display: none; }
+.markdown details.md-more > summary::before { content: "+"; color: var(--accent); }
+.markdown details.md-more[open] > summary::before { content: "−"; }
+@media (prefers-reduced-motion: reduce) { .features-box-list > li { animation: none; } }
+/* README alerts: their words in their line's colour (a softer shade of it; bold ones full), links and code keeping their
+   own; and the blue Note alert a greenish blue instead. */
+.markdown .md-alert-note { --md-alert: #3fc6bd; }
+.markdown .md-alert { color: color-mix(in srgb, var(--md-alert) 45%, var(--text)); }
+.markdown .md-alert :is(strong, b) { color: color-mix(in srgb, var(--md-alert) 75%, var(--strong)); }
+/* README alerts: all their plain words in a greyer shade of their line's colour. */
+.markdown .md-alert { color: color-mix(in srgb, var(--md-alert) 50%, var(--muted)); }
+/* README: pictures one under another, side by side in a strip that scrolls across, arrows at its sides. */
+.markdown .md-image-strip-wrap { position: relative; margin: 0 0 1em; }
+.markdown .md-image-strip { display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 2px; }
+.markdown .md-image-strip::-webkit-scrollbar { display: none; }
+.markdown .md-image-strip > :is(img, a) { flex: 0 0 auto; scroll-snap-align: start; }
+.markdown .md-image-strip img { display: block; width: auto; max-width: min(48%, 560px); max-height: 340px; min-width: 0; object-fit: contain; border-radius: 8px; }
+.markdown .md-image-strip > a { max-width: min(48%, 560px); }
+.markdown .md-image-strip > a > img { max-width: 100%; }
+.md-image-strip-arrow { position: absolute; top: 50%; z-index: 1; display: grid; place-items: center; width: 38px; height: 38px; min-height: 0; padding: 0; translate: 0 -50%; border: 0; border-radius: 50%; background: color-mix(in srgb, #000 55%, transparent); color: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / 0.4); cursor: pointer; backdrop-filter: blur(6px); transition: background-color 0.15s ease, scale 0.15s ease; }
+.md-image-strip-arrow:hover { background: color-mix(in srgb, var(--accent) 70%, #000); scale: 1.08; }
+.md-image-strip-arrow[data-way="previous"] { left: 8px; }
+.md-image-strip-arrow[data-way="next"] { right: 8px; }
+/* A tall picture on its own: kept to a sensible height. */
+.readme-body .markdown .md-lone-image img { max-height: 560px; width: auto; object-fit: contain; }
+/* Features list: in categories, as Settings is (categories down the left, a big title and small faint words; the one
+   pointed at lit, a bar at its left), its features beside; with none, its features as boxes, two rows across. */
+.features-box-split { display: grid; grid-template-columns: minmax(170px, 34%) minmax(0, 1fr); gap: 14px; padding: 4px 0 8px; }
+.features-box-nav { display: flex; flex-direction: column; gap: 4px; }
+.features-box-nav > button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 0; padding: 10px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--strong); text-align: left; cursor: pointer; transition: background-color 0.15s ease; }
+.features-box-nav > button:hover { background: color-mix(in srgb, var(--strong) 5%, transparent); }
+.features-box-nav > button[aria-selected="true"] { background: color-mix(in srgb, var(--strong) 8%, transparent); }
+.features-box-nav > button[aria-selected="true"]::before { content: ""; position: absolute; left: 4px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--accent); }
+.features-box-nav-title { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 650; }
+.features-box-nav small, .features-box-grid small { color: var(--muted); opacity: 0.8; font-size: 12.5px; line-height: 1.4; }
+.features-box-nav small { padding-left: 27px; }
+.features-box-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; margin: 0; padding: 0; list-style: none; }
+.features-box-grid[data-rows] { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); overflow-x: auto; padding: 4px 0 8px; scroll-snap-type: x proximity; }
+.features-box-grid > li { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border-radius: 10px; background: color-mix(in srgb, var(--strong) 5%, transparent); scroll-snap-align: start; animation: glance-pill-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 25ms); }
+.features-box-item-title { display: flex; align-items: center; gap: 9px; color: var(--strong); font-size: 15px; font-weight: 650; line-height: 1.3; }
+.features-box-item-title > svg, .features-box-nav-title > svg { flex: none; color: color-mix(in srgb, var(--accent) 70%, white); }
+.features-box-grid small { padding-left: 27px; }
+@media (max-width: 700px) { .features-box-split { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .features-box-grid > li { animation: none; } }
+/* Features list, two rows across: no scrollbar; arrows at its sides, the boxes fading out under them. */
+.features-box-scroller { position: relative; }
+.features-box-grid[data-rows] { scrollbar-width: none; }
+.features-box-grid[data-rows]::-webkit-scrollbar { display: none; }
+.features-box-scroller:not([data-end]) > .features-box-grid { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
+.features-box-scroller:not([data-start]) > .features-box-grid { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px); mask-image: linear-gradient(to right, transparent, #000 90px); }
+.features-box-scroller:not([data-start]):not([data-end]) > .features-box-grid { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); }
+.features-box-arrow { position: absolute; top: 50%; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; translate: 0 -50%; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--strong) 12%, transparent); color: var(--strong); cursor: pointer; backdrop-filter: blur(6px); transition: background-color 0.15s ease, scale 0.15s ease; }
+.features-box-arrow:hover { background: color-mix(in srgb, var(--accent) 45%, transparent); scale: 1.08; }
+.features-box-arrow[data-way="previous"] { left: 4px; }
+.features-box-arrow[data-way="next"] { right: 4px; }
+/* Features list: the box pointed at lit up, the others greyed back. */
+.features-box-grid > li { transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; }
+.features-box-grid > li:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.features-box-grid:has(> li:hover) > li:not(:hover) { opacity: 0.45; filter: grayscale(0.6); }
+/* Features list: its categories as tabs along the top (icon and name), its features as boxes in two rows under. */
+.features-box-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
+.features-box-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.features-box-tabs::-webkit-scrollbar { display: none; }
+.features-box-tabs > button { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 8px 14px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14.5px; font-weight: 650; white-space: nowrap; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.features-box-tabs > button > svg { flex: none; color: color-mix(in srgb, var(--accent) 70%, white); }
+.features-box-tabs > button:hover { color: var(--strong); background: color-mix(in srgb, var(--strong) 5%, transparent); }
+.features-box-tabs > button[aria-selected="true"] { color: var(--strong); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.features-box-grid { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: minmax(200px, calc((100% - 16px) / 3)); gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 2px 0 4px; }
+.features-box-grid::-webkit-scrollbar { display: none; }
+.features-box-item { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border-radius: 10px; background: color-mix(in srgb, var(--strong) 5%, transparent); scroll-snap-align: start; transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; animation: glance-pill-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 25ms); }
+.features-box-item small { color: var(--muted); opacity: 0.8; font-size: 12.5px; line-height: 1.4; padding-left: 27px; }
+.features-box-item:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.features-box-grid:has(> .features-box-item:hover) > .features-box-item:not(:hover) { opacity: 0.45; filter: grayscale(0.6); }
+.features-box-scroller:not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
+.features-box-scroller:not([data-start]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px); mask-image: linear-gradient(to right, transparent, #000 90px); }
+.features-box-scroller:not([data-start]):not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); }
+.features-box-scroller:has(> .features-box-tabs) .features-box-arrow { width: 32px; height: 32px; }
+@media (prefers-reduced-motion: reduce) { .features-box-item { animation: none; } }
+/* Features list tabs: as tabs are, a line under the chosen one sliding over to the next; no filled background. */
+.features-box-tabs { position: relative; gap: 2px; padding: 2px 2px 8px; border-bottom: 1px solid color-mix(in srgb, var(--strong) 8%, transparent); }
+.features-box-tabs > button, .features-box-tabs > button[aria-selected="true"], .features-box-tabs > button:hover { background: transparent; border-radius: 8px; }
+.features-box-tabs > button:hover { color: var(--strong); }
+.features-box-tab-line { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .features-box-tab-line { transition: none; } }
+/* Features list tabs, too many for their names: icons only, spread evenly across. */
+.features-box-tabs { overflow: hidden; }
+.features-box-tabs[data-icons] { justify-content: space-between; }
+.features-box-tabs[data-icons] > button { flex: 1 1 0; justify-content: center; padding: 8px 4px; }
+/* Features list: every feature box the same height (a line for its name, two for its words), the two rows always the
+   same height too, so changing category never changes the box's height. */
+.features-box-grid { grid-template-rows: repeat(2, 84px); }
+.features-box-item { height: 84px; box-sizing: border-box; overflow: hidden; }
+.features-box-item-title { min-width: 0; }
+.features-box-item-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; }
+.features-box-item small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* Features list: a feature with no words under its name, its icon and name in the middle of its box; with words, at its left. */
+.features-box-item[data-plain] { justify-content: center; align-items: center; text-align: center; }
+.features-box-item[data-plain] .features-box-item-title { justify-content: center; max-width: 100%; }
+/* Features list: a feature's whole name always shown (wrapping), its box taller where a category needs it. */
+.features-box-grid { grid-template-rows: repeat(2, minmax(84px, auto)); }
+.features-box-item { height: auto; min-height: 84px; }
+.features-box-item-title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.features-box-item-title > svg { align-self: flex-start; margin-top: 1px; }
+.features-box-item[data-plain] .features-box-item-title > svg { align-self: center; margin-top: 0; }
+/* Features list: a feature cut short, shown whole in a little card by it: its icon and name, then all its words. */
+.feature-tip { position: fixed; z-index: 1000; width: max-content; max-width: 320px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--panel, #1b1f27) 92%, #000); border: 1px solid color-mix(in srgb, var(--strong) 10%, transparent); box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); pointer-events: none; animation: feature-tip-in 0.18s ease-out; }
+.feature-tip-title { display: flex; align-items: flex-start; gap: 9px; color: var(--strong); font-size: 14.5px; font-weight: 650; line-height: 1.3; }
+.feature-tip-title > svg { flex: none; margin-top: 1px; color: color-mix(in srgb, var(--accent) 70%, white); }
+.feature-tip > p { margin: 6px 0 0 27px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+@keyframes feature-tip-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .feature-tip { animation: none; } }
+/* Features list: more room between its title and its tabs. */
+.features-box-body { padding-top: 14px; }
+/* At a glance's right-click menu: each kind of card, its blue tick at the right when it's shown. */
+.glance-menu [role="menuitemcheckbox"] { display: flex; align-items: center; gap: 9px; }
+.glance-menu [role="menuitemcheckbox"][aria-checked="false"] { opacity: 0.55; }
+.glance-menu-check { margin-left: auto; width: 16px; color: var(--accent); }
+/* At a glance list pills, when there are only a few: bigger, each its own row across the card, its words wrapping (up to
+   three lines) instead of scrolling. */
+.glance-pills[data-few] { flex-direction: column; align-items: stretch; gap: 10px; padding-inline: 12px; }
+.glance-pills[data-few] > li { left: 0 !important; top: 0 !important; padding: 10px 14px; gap: 10px; font-size: 15px; line-height: 1.35; border-radius: 12px; transform-origin: center; }
+.glance-pills[data-few] > li > svg { width: 22px; height: 22px; }
+.glance-pills[data-few] .glance-pill-text { max-width: none; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; -webkit-mask-image: none; mask-image: none; }
+.glance-pills[data-few] .glance-pill-text > span { display: inline; transform: none !important; }
+.glance-pills[data-few] > li[data-lit] { transform: scale(1.04); }
+/* At a glance: the small faint hint after its title. */
+.hero-info-hint { margin-right: auto; color: var(--muted); opacity: 0.55; font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.hero-info-head > span { flex: none; }
+.hero-info-head > .hero-info-hint { flex: 1; margin-right: 0; }
+/* At a glance: no line under its title. */
+.hero-info-head { border-bottom: 0; }
+/* At a glance: the card's icon in its colour, no circle behind, beside its title and words together (in the middle of them). */
+.glance-say-icon { grid-row: 1 / span 2; align-self: center; width: auto; height: auto; background: none; color: var(--glance-tint, var(--accent)); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--glance-tint, var(--accent)) 45%, transparent)); }
+.glance-say-icon > svg { width: 30px; height: 30px; }
+/* At a glance: all in the middle of its card. Its icon and title side by side (more room between), then its words and
+   buttons centred under the two together. */
+.glance-say { grid-template-columns: auto auto; justify-content: center; justify-items: center; column-gap: 18px; row-gap: 10px; text-align: center; }
+.glance-say-icon { grid-row: 1; grid-column: 1; align-self: center; }
+.glance-say-title { grid-row: 1; grid-column: 2; justify-self: start; text-align: left; }
+.glance-say-text, .glance-say-actions { grid-column: 1 / -1; justify-self: center; text-align: center; }
+.glance-say-text .line { text-align: center; }
+.glance-say-actions { display: flex; justify-content: center; flex-wrap: wrap; }
+.hero-info-slide { display: flex; flex-direction: column; justify-content: center; }
+/* Community chat backdrop: a one-line message level with its face; some faces animals (filled in, like the round ones). */
+.glance-chat-msg[data-one] { align-items: center; }
+.glance-chat-msg[data-one] > span { padding-top: 0; }
+.glance-chat-face { flex: none; width: 15px; height: 15px; color: currentColor; stroke-width: 2.6; }
+/* At a glance list pills: the lit one's words bold and a little bigger, back to normal as the next lights up. */
+.glance-pill-text { transition: font-size 0.3s ease, font-weight 0.3s ease; }
+.glance-pills > li[data-lit] .glance-pill-text { font-size: 14.5px; font-weight: 700; }
+.glance-pills[data-few] > li[data-lit] .glance-pill-text { font-size: 16px; }
+/* Community chat backdrop, closer up: everything bigger. */
+.glance-chat-msg { scale: 1.7; transform-origin: left center; }
+/* At a glance, the changelog cards: a warm gold. */
+.hero-info[data-card^="changes"] { --glance-tint: #f5c451; }
+/* At a glance, the fixes: each a pill with its short name, bold, over what it says (smaller, fainter), one under another. */
+.glance-details { flex-direction: column; align-items: stretch; gap: 8px; padding-inline: 10px; }
+.glance-details > li { left: 0 !important; top: 0 !important; align-items: flex-start; gap: 10px; padding: 9px 13px; border-radius: 12px; text-align: left; transform-origin: center; }
+.glance-details > li > svg { margin-top: 2px; }
+.glance-detail-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.glance-detail-words > b { color: var(--strong); font-size: 14px; font-weight: 650; line-height: 1.3; }
+.glance-detail-words > small { color: var(--muted); opacity: 0.85; font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.glance-details > li[data-lit] { transform: scale(1.03); }
+/* At a glance fixes: their words brighter, easy to read. */
+.glance-detail-words > small { color: color-mix(in srgb, var(--strong) 78%, var(--muted)); opacity: 1; }
+/* At a glance: its titles on one row (cut with … at worst). */
+.glance-say-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; }
+.glance-say { grid-template-columns: auto minmax(0, auto); }
+/* At a glance: how many more than a card shows, a round bubble beside its title. */
+.glance-say-title:has(.glance-more) { display: flex; align-items: center; gap: 10px; }
+.glance-title-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.glance-more { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--glance-tint, var(--accent)) 26%, transparent); color: var(--strong); font-size: 13px; font-weight: 700; }
+/* At a glance card: laid out as a row that wraps, not a grid (whose columns the wide pills under it were stretching,
+   pushing the icon away and squeezing the title): icon and title side by side in the middle, the rest each a full row. */
+.glance-say { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 18px; row-gap: 10px; }
+.glance-say-icon { flex: none; }
+.glance-say-title { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 64px); }
+.glance-say-text, .glance-say-actions { flex: 1 0 100%; }
+/* Community chat backdrop: a message lit up brighter, then dimming slowly back down. */
+.glance-bg-chat { opacity: 0.75; }
+@keyframes glance-chat-pulse {
+  0%, 78% { opacity: 0.24; transform: scale(1); filter: none; }
+  82% { opacity: 1; transform: scale(1.14); filter: brightness(2) drop-shadow(0 0 10px currentColor); }
+  88% { opacity: 0.85; transform: scale(1.08); filter: brightness(1.7) drop-shadow(0 0 7px currentColor); }
+  100% { opacity: 0.24; transform: scale(1); filter: none; }
+}
+/* Community chat backdrop: each lights up, then takes its time dimming (about half its turn); behind the card's words,
+   it lights up less, not to get in their way. */
+@keyframes glance-chat-pulse {
+  0%, 46% { opacity: 0.24; transform: scale(1); filter: none; }
+  50% { opacity: 1; transform: scale(1.14); filter: brightness(2) drop-shadow(0 0 10px currentColor); }
+  62% { opacity: 0.85; transform: scale(1.09); filter: brightness(1.7) drop-shadow(0 0 7px currentColor); }
+  100% { opacity: 0.24; transform: scale(1); filter: none; }
+}
+@keyframes glance-chat-pulse-soft {
+  0%, 46% { opacity: 0.2; transform: scale(1); filter: none; }
+  50% { opacity: 0.5; transform: scale(1.06); filter: brightness(1.3); }
+  62% { opacity: 0.42; transform: scale(1.04); filter: brightness(1.2); }
+  100% { opacity: 0.2; transform: scale(1); filter: none; }
+}
+.glance-chat-msg[data-behind] { animation-name: glance-chat-pulse-soft; }
+/* The cards about playing: a controller's buttons, round (letters) or bare (icons), lighting up as if pressed. */
+.glance-pad-button { display: grid; place-items: center; }
+.glance-pad-button[data-word] { min-width: 18px; height: 18px; padding: 0 4px; border: 2px solid currentColor; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1; }
+.glance-pad-button > svg { stroke-width: 2.4; }
+/* Controller-button backdrop: much softer when lit, and the lettered buttons fainter still. */
+.glance-bg-pad { opacity: 0.45; }
+.glance-pad-button { animation-name: glance-pad-pulse; }
+.glance-pad-button[data-behind] { animation-name: glance-pad-pulse-soft; }
+@keyframes glance-pad-pulse {
+  0%, 46% { opacity: 0.3; transform: scale(1); filter: none; }
+  50% { opacity: 0.85; transform: scale(1.08); filter: brightness(1.25) drop-shadow(0 0 4px currentColor); }
+  62% { opacity: 0.7; transform: scale(1.05); filter: brightness(1.15); }
+  100% { opacity: 0.3; transform: scale(1); filter: none; }
+}
+@keyframes glance-pad-pulse-soft {
+  0%, 46% { opacity: 0.22; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.04); }
+  100% { opacity: 0.22; transform: scale(1); }
+}
+.glance-pad-button[data-word] { color: color-mix(in srgb, var(--glance-tint, var(--accent)) 55%, transparent); }

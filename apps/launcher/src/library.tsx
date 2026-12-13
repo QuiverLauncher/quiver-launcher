@@ -7,6 +7,9 @@
  * layout (saved as "sidebar") shows the same library as a list down the left,
  * with the app picked in it open beside it.
  */
+import { ListPlus as TitleListPlus, ListVideo as TitleListVideo, Share2 as TitleShare } from "lucide-react";
+import { Say } from "./popup-text";
+import { Search as BtnSearch, ListPlus as BtnListPlus, LogIn as BtnLogIn, Link as BtnLink, RefreshCw as BtnRefreshCw, Link2Off as BtnLink2Off, Share2 as BtnShare2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
@@ -2753,28 +2756,30 @@ export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: 
   return (
     <Dialog label={t`Share a playlist`} onClose={onClose}>
       <div className="detail-body share">
-        <h2>{slug ? t`${name} is shared` : t`Share ${name}`}</h2>
+        <h2>
+          <TitleShare size={26} aria-hidden="true" /> <Say keys={[name]}>{slug ? t`${name} is shared` : t`Share ${name}`}</Say>
+        </h2>
         {!user ? (
           <>
             <p className="muted">
               <Trans>Sign in to share a playlist others can add to their library.</Trans>
             </p>
-            <button className="primary" onClick={() => (onClose(), onSignIn())}>
+            <button className="primary" onClick={() => (onClose(), onSignIn())}><BtnLogIn size={16} aria-hidden="true" />
               <Trans>Sign in</Trans>
             </button>
           </>
         ) : slug ? (
           <>
             <p className="muted">
-              <Trans>Anyone with the link can see it on quiverlauncher.com and add it to their library. Changes you make here reach them when you update it.</Trans>
+              <Say lines keys={["quiverlauncher.com"]}>{t`Anyone with the link can see it on quiverlauncher.com and add it to their library. Your changes reach them when you update it.`}</Say>
             </p>
             <input readOnly aria-label={t`Shared playlist link`} value={listUrl(slug)} onFocus={(e) => e.target.select()} />
             {describe}
             <div className="row">
-              <button className="primary" onClick={() => void navigator.clipboard?.writeText(listUrl(slug)).then(() => setMessage(t`Link copied.`))}>
+              <button className="primary" onClick={() => void navigator.clipboard?.writeText(listUrl(slug)).then(() => setMessage(t`Link copied.`))}><BtnLink size={16} aria-hidden="true" />
                 <Trans>Copy link</Trans>
               </button>
-              <button disabled={busy} onClick={share}>
+              <button disabled={busy} onClick={share}><BtnRefreshCw size={16} aria-hidden="true" />
                 <Trans>Update shared playlist</Trans>
               </button>
               <button
@@ -2787,7 +2792,7 @@ export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: 
                     () => (setMessage(t`Couldn't stop sharing it. Try again.`), setBusy(false)),
                   );
                 }}
-              >
+              ><BtnLink2Off size={16} aria-hidden="true" />
                 <Trans>Stop sharing</Trans>
               </button>
             </div>
@@ -2797,8 +2802,8 @@ export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: 
             <p className="muted">
               <Plural
                 value={count}
-                one="Puts its # app on a page anyone with the link can see, and add to their library."
-                other="Puts its # apps on a page anyone with the link can see, and add to their library."
+                one="Anyone with the link can see its # app and add it to their library."
+                other="Anyone with the link can see its # apps and add them to their library."
               />
               {left ? (
                 <>
@@ -2810,7 +2815,7 @@ export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: 
               )}
             </p>
             {describe}
-            <button className="primary" disabled={busy || !shareable.length} onClick={share}>
+            <button className="primary" disabled={busy || !shareable.length} onClick={share}><BtnShare2 size={16} aria-hidden="true" />
               <Trans comment="Shares a playlist">Share</Trans>
             </button>
           </>
@@ -2849,14 +2854,14 @@ export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
           }}
         >
           <h2>
-            <Trans>Add a shared playlist</Trans>
+            <TitleListPlus size={26} aria-hidden="true" /> <Trans>Add a shared playlist</Trans>
           </h2>
           <p className="muted">
-            <Trans>Someone shared a playlist? Paste its link to add it to your library. It stays up to date with theirs.</Trans>
+            <Say lines>{t`Someone shared a playlist? Paste its link to add it to your library. It stays up to date with theirs.`}</Say>
           </p>
           <input autoFocus aria-label={t`Shared playlist link`} placeholder="https://quiverlauncher.com/lists/…" value={input} onChange={(e) => setInput(e.target.value)} />
           {error && <p className="job-error">{error}</p>}
-          <button className="primary" disabled={busy || !input.trim()}>
+          <button className="primary" disabled={busy || !input.trim()}><BtnSearch size={16} aria-hidden="true" />
             {busy ? t`Looking it up…` : t`Look it up`}
           </button>
         </form>
@@ -2870,8 +2875,10 @@ export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   return (
     <Dialog label={t`Add a shared playlist`} onClose={() => onClose()}>
       <div className="detail-body">
-        <h2>{list.name}</h2>
-        <p className="muted">{t`A playlist by ${owner} · ${plural(count, { one: "# app", other: "# apps" })}`}</p>
+        <h2>
+          <TitleListVideo size={26} aria-hidden="true" /> <Say keys={[list.name]}>{list.name}</Say>
+        </h2>
+        <p className="muted"><Say keys={[owner]}>{t`A playlist by ${owner} · ${plural(count, { one: "# app", other: "# apps" })}`}</Say></p>
         {list.description && <p>{list.description}</p>}
         <ul className="list-preview">
           {apps.slice(0, 8).map((e) => (
@@ -2884,7 +2891,7 @@ export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
           )}
         </ul>
         <p className="muted">
-          <Trans comment="Get is the label of the button that installs an app">Apps you don't have yet show with Get; nothing downloads until you press it.</Trans>
+          <Say lines keys={[t`Get`]}>{t`Apps you don't have yet show Get. Nothing downloads until you press it.`}</Say>
         </p>
         <button
           className="primary"
@@ -2894,7 +2901,7 @@ export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
             saveCollection(playlist);
             onClose(playlist.key);
           }}
-        >
+        ><BtnListPlus size={16} aria-hidden="true" />
           {existing ? t`Open it` : t`Add to my library`}
         </button>
       </div>

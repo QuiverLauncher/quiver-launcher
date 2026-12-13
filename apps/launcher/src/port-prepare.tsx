@@ -5,6 +5,7 @@
  * While it runs the player can put it aside and go on using the launcher: a strip in the corner shows how far it has
  * got and brings it back, and the game still starts once it's done.
  */
+import { Say } from "./popup-text";
 import { useState } from "react";
 import { Check, Copy, FileText, Minimize2, Play, RotateCcw, Square, TriangleAlert, Wrench } from "lucide-react";
 import { t } from "@lingui/core/macro";
@@ -33,14 +34,10 @@ export function Running({ preparing }: { preparing: Preparing }) {
     <Dialog label={title} className="port-prepare" onClose={preparing.hide}>
       <div className="detail-body port-prepare-body">
         <h2>
-          <Wrench size={18} aria-hidden="true" /> {title}
+          <Wrench size={18} aria-hidden="true" /> <Say keys={[name]}>{title}</Say>
         </h2>
         <p className="muted">
-          {label ? (
-            <Trans>Its own setup step is making what it needs before it can start: {label}. It runs again after each update, and the game starts once it&apos;s done.</Trans>
-          ) : (
-            <Trans>Its own setup step is making what it needs before it can start. It runs again after each update, and the game starts once it&apos;s done.</Trans>
-          )}
+          <Say lines keys={[name, label]}>{label ? t`Its setup step is making what it needs first: ${label}. This runs again after each update. The game starts when it's done.` : t`Its setup step is making what it needs first. This runs again after each update. The game starts when it's done.`}</Say>
         </p>
         <div className={percent === null ? "progress waiting" : "progress"} role="status" aria-label={t`Setting up`}>
           <div className="bar" style={{ width: `${percent ?? 100}%` }} />
@@ -110,7 +107,7 @@ export function Failed({ preparing }: { preparing: Preparing }) {
     <Dialog label={title} className="port-prepare" onClose={preparing.close}>
       <div className="detail-body port-prepare-body">
         <h2>
-          <TriangleAlert size={18} aria-hidden="true" /> {title}
+          <TriangleAlert size={18} aria-hidden="true" /> <Say keys={[name]}>{title}</Say>
         </h2>
         <p>{why}</p>
         {failed.lines.length > 0 && (
@@ -125,7 +122,7 @@ export function Failed({ preparing }: { preparing: Preparing }) {
           </p>
         )}
         <p className="muted">
-          <Trans>Play anyway starts {name} as opening it from its folder would, so its own window can take you through setting it up.</Trans>
+          <Say lines keys={[name, t`Play anyway`]}>{t`Play anyway opens ${name} straight from its folder. Its own window can then walk you through setup.`}</Say>
         </p>
         {noLog && (
           <p className="job-error" role="status">

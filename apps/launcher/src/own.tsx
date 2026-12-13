@@ -3,6 +3,7 @@
  * program already on this computer, or a folder to fill. Each can take the
  * artwork and consoles of the game it plays, matched by its name.
  */
+import { Plus as TitlePlus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, FolderPlus, Gamepad2, GitBranch, Link2, MonitorPlay } from "lucide-react";
 import { msg, t } from "@lingui/core/macro";
@@ -57,7 +58,7 @@ function Choose({ onPick }: { onPick: (step: Step) => void }) {
   return (
     <>
       <h2>
-        <Trans>Add an app</Trans>
+        <TitlePlus size={26} aria-hidden="true" /> <Trans>Add an app</Trans>
       </h2>
       <p className="muted">
         <Trans>For an app the catalog doesn't have. It's yours alone; to add one for everyone, suggest it on quiverlauncher.com.</Trans>
@@ -75,7 +76,9 @@ function Heading({ title, onBack }: { title: string; onBack: () => void }) {
       <button type="button" className="back-link" onClick={onBack}>
         <ArrowLeft size={15} /> <Trans>Other ways to add</Trans>
       </button>
-      <h2>{title}</h2>
+      <h2>
+        <TitlePlus size={26} aria-hidden="true" /> {title}
+      </h2>
     </>
   );
 }

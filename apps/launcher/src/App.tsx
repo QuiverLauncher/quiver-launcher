@@ -1,3 +1,12 @@
+import { Markdown as DescriptionMarkdown } from "@quiverlauncher/ui/markdown";
+import { describe } from "./describe";
+import { FeaturesBox } from "./features-box";
+import { ListChecks, Mail as BtnMail, ArrowLeft as BtnArrowLeft } from "lucide-react";
+import { Info as TitleInfo } from "lucide-react";
+import { LogIn as TitleLogIn, UserPlus as TitleUserPlus, Download as TitleDownload } from "lucide-react";
+import { Say } from "./popup-text";
+import { Play as BtnPlay, List as BtnList, FolderOpen as BtnFolderOpen, FolderInput as BtnFolderInput, Download as BtnDownload, Pencil as BtnPencil, RotateCcw as BtnRotateCcw, ArrowUpCircle as BtnArrowUpCircle, Cloud as BtnCloud, HardDrive as BtnHardDrive, Clock as BtnClock, Trash2 as BtnTrash2, CloudOff as BtnCloudOff, ArchiveRestore as BtnArchiveRestore, Wrench as BtnWrench, UserPlus as BtnUserPlus, LogIn as BtnLogIn, KeyRound as BtnKeyRound, MinusCircle as BtnMinusCircle } from "lucide-react";
+import { FaGithub as BtnFaGithub, FaDiscord as BtnFaDiscord } from "react-icons/fa6";
 import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { InfoBox } from "./info-box";
 import { enterLibrary, leaveLibrary, librarySpot, type LibrarySpot } from "./library-entrance";
@@ -879,13 +888,17 @@ function BackToTop() {
   );
 }
 
-/** An app's description on its page: two lines, and a click opens the rest of it downward (and folds it again). */
+/** An app's description on its page: its words, a few lines that a click opens (and folds). Its lists are At a glance cards. */
 function Tagline({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const { intro } = useMemo(() => describe(text), [text]);
+  if (!intro) return null;
   return (
-    <p className="app-tagline" data-open={open || undefined} onClick={() => setOpen(!open)}>
-      {text}
-    </p>
+    <div className="app-tagline app-description">
+      <div className="app-description-intro" data-open={open || undefined} onClick={(e) => !(e.target as Element).closest("a") && setOpen(!open)}>
+        <DescriptionMarkdown text={intro} />
+      </div>
+    </div>
   );
 }
 
@@ -2238,7 +2251,7 @@ function AppPage({
         </InfoBox>
   );
   const releasesBox = (
-        <InfoBox id="releases-list" icon={<SectionReleases size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's Releases tab holding its filters and list of releases">Releases</Trans>}>
+        <InfoBox id="releases-list" icon={<SectionReleases size={15} aria-hidden="true" />} title={<Trans comment="Box on an app's Releases tab holding its filters and list of releases">Filters</Trans>}>
           <ReleasesTab entry={entry} detail={detail} history={history} checking={checking} openVersion={at && "releases" in at ? at.releases : undefined} />
         </InfoBox>
   );
@@ -2285,6 +2298,7 @@ function AppPage({
     ? []
     : [
         { id: "details", icon: <Info size={15} />, category: overviewName, label: t`App details`, node: <><LinuxBuildNotice entry={entry} /><ProjectDetails entry={entry} detail={detail} source={source} /></> },
+        { id: "features", icon: <ListChecks size={15} />, category: overviewName, label: t`Features list`, node: <FeaturesBox entry={entry} /> },
         { id: "readme", icon: <BookOpen size={15} />, category: overviewName, label: t`README`, node: <Readme entry={entry} source={source} asked={readmeAsked} tall onArrived={() => setReadmeIn(entry.slug)} /> },
         {
           id: "cover",
@@ -2315,6 +2329,7 @@ function AppPage({
           {site && <LinuxBuildNotice entry={entry} />}
           {/* Short, general facts first, over the README, which can run long: a collapsible section, its facts side by side. */}
           {site && <ProjectDetails entry={entry} detail={detail} source={source} />}
+          {site && <FeaturesBox entry={entry} />}
           {/* Under its facts, as on the website: something there wrong or missing, for maintainers to fix. */}
           {site && !rail && <CorrectionStatusPanel entry={entry} />}
           {site && !rail && <ShareSetupPrompt entry={entry} install={install} onSignIn={onSignIn} />}
@@ -2740,7 +2755,7 @@ function AppPage({
 /** Which boxes each tab of a wide app page shows until the player changes it: left, middle (the widest), right. */
 const SIDE = ["cover", "correction", "share", "health"];
 const COLUMN_DEFAULTS: Record<string, [string[], string[], string[]]> = {
-  overview: [["details"], ["readme"], SIDE],
+  overview: [["details", "features"], ["readme"], SIDE],
   media: [[], ["media"], SIDE],
   releases: [[], ["install", "releases", "library"], ["shortcuts", ...SIDE]],
   feedback: [[], ["my-review", "overall-health", "feedback", "discussions"], ["cover", "correction", "share"]],
@@ -3203,6 +3218,15 @@ export function SignIn({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openedSite, setOpenedSite] = useState(false);
+  // GitHub, Discord and Email first; Email's fields on a page of their own. Going between them, the one shown slides out
+  // to the right, fading, and the other fades in from the left.
+  const [page, setPage] = useState<"start" | "email">("start");
+  const [leaving, setLeaving] = useState(false);
+  const goTo = (to: "start" | "email") => {
+    setLeaving(true);
+    setError(null);
+    setTimeout(() => (setPage(to), setLeaving(false)), 180);
+  };
   // The GitHub or Discord sign-in started last. Another started, or the dialog closing, lets go of it, and its result is ignored.
   const attempt = useRef(0);
   useEffect(() => () => void native.browserSignInCancel(), []);
@@ -3215,7 +3239,9 @@ export function SignIn({ onClose }: { onClose: () => void }) {
     <div className="overlay" {...closesOutside(onClose)}>
       <section className="detail choose" role="dialog" aria-label={t`Sign in`} onClick={(e) => e.stopPropagation()}>
         <form
-          className="detail-body"
+          className="detail-body sign-in"
+          data-page={page}
+          data-leaving={leaving || undefined}
           onSubmit={(e) => {
             e.preventDefault();
             setBusy(true);
@@ -3224,15 +3250,20 @@ export function SignIn({ onClose }: { onClose: () => void }) {
               .finally(() => setBusy(false));
           }}
         >
-          <h2>{create ? t`Create your Quiver account` : t`Sign in to Quiver`}</h2>
+          <h2>
+            {create ? <TitleUserPlus size={26} aria-hidden="true" /> : <TitleLogIn size={26} aria-hidden="true" />} {create ? t`Create your Quiver account` : t`Sign in to Quiver`}
+          </h2>
+          {page === "start" && (
+          <>
           <p className="muted">
-            <Trans>Your library syncs across your devices, and you can review apps. Everything works without an account too.</Trans>
+            <Say lines>{t`Sync your library across your devices, and review apps. Everything works without an account too.`}</Say>
           </p>
           {(["github", "discord"] as const).map((provider) => {
             const service = provider === "github" ? "GitHub" : "Discord";
             return (
               <button
                 key={provider}
+                className="sign-in-provider"
                 type="button"
                 disabled={busy}
                 // Pressed again, or the other pressed, while one waits: that one starts over (its page opening again), as a
@@ -3248,7 +3279,7 @@ export function SignIn({ onClose }: { onClose: () => void }) {
                     else (track("signed_in", { method: provider }), onClose());
                   });
                 }}
-              >
+              >{provider === "github" ? <BtnFaGithub size={16} aria-hidden="true" /> : <BtnFaDiscord size={16} aria-hidden="true" />}
                 <Trans>Continue with {service}</Trans>
               </button>
             );
@@ -3258,9 +3289,17 @@ export function SignIn({ onClose }: { onClose: () => void }) {
               <Trans>Finish signing in in your browser.</Trans>
             </p>
           )}
-          <p className="muted or">
-            <Trans comment="Between the ways to sign in: with GitHub or Discord, or with a username">or</Trans>
-          </p>
+          <button type="button" className="sign-in-provider" disabled={busy} onClick={() => goTo("email")}>
+            <BtnMail size={16} aria-hidden="true" />
+            {emailLogin ? t`Continue with email` : t`Continue with a username`}
+          </button>
+          </>
+          )}
+          {page === "email" && (
+          <>
+          <button type="button" className="back-link" onClick={() => goTo("start")}>
+            <BtnArrowLeft size={15} aria-hidden="true" /> <Trans>Other ways to sign in</Trans>
+          </button>
           <input
             autoFocus
             required
@@ -3286,16 +3325,16 @@ export function SignIn({ onClose }: { onClose: () => void }) {
             </button>
           </span>
           {error && <p className="job-error">{error}</p>}
-          <button className="primary" disabled={busy}>
+          <button className="primary" disabled={busy}>{create ? <BtnUserPlus size={16} aria-hidden="true" /> : <BtnLogIn size={16} aria-hidden="true" />}
             {create ? t`Create account` : t`Sign in`}
           </button>
           {emailLogin ? (
             // The site emails a link to confirm the address, which only works in the browser that asked for it.
             <>
-              <button type="button" onClick={() => (setOpenedSite(true), void native.openUrl(`${SITE}/signup`))}>
+              <button type="button" onClick={() => (setOpenedSite(true), void native.openUrl(`${SITE}/signup`))}><BtnUserPlus size={16} aria-hidden="true" />
                 <Trans>Create an account</Trans>
               </button>
-              <button type="button" className="link-button" onClick={() => (setOpenedSite(true), void native.openUrl(`${SITE}/forgot-password`))}>
+              <button type="button" className="link-button" onClick={() => (setOpenedSite(true), void native.openUrl(`${SITE}/forgot-password`))}><BtnKeyRound size={16} aria-hidden="true" />
                 <Trans>Forgot your password?</Trans>
               </button>
               {openedSite && (
@@ -3305,9 +3344,11 @@ export function SignIn({ onClose }: { onClose: () => void }) {
               )}
             </>
           ) : (
-            <button type="button" onClick={() => (setCreate(!create), setError(null))}>
+            <button type="button" onClick={() => (setCreate(!create), setError(null))}>{create ? <BtnLogIn size={16} aria-hidden="true" /> : <BtnUserPlus size={16} aria-hidden="true" />}
               {create ? t`I already have an account` : t`Create an account`}
             </button>
+          )}
+          </>
           )}
         </form>
       </section>
@@ -3353,7 +3394,12 @@ export function Notice() {
   return (
     <Dialog label={t({ message: "Notice", comment: "Name, for a screen reader, of the dialog saying something failed or must be read" })} onClose={close}>
       <div className="detail-body notice-prompt">
-        <p>{notice.text}</p>
+        <h2>
+          <TitleInfo size={26} aria-hidden="true" /> {t({ message: "Notice", comment: "Name, for a screen reader, of the dialog saying something failed or must be read" })}
+        </h2>
+        <p>
+          <Say lines>{notice.text}</Say>
+        </p>
         <div className="row">
           <button className="primary" autoFocus onClick={close}>
             <Trans>OK</Trans>
@@ -3413,10 +3459,10 @@ export function SavesFullPrompt({ onFreeUp }: { onFreeUp: () => void }) {
           <Cloud size={18} aria-hidden="true" /> <Trans>Your cloud saves are full</Trans>
         </h2>
         <p className="muted">
-          {usage ? t`${used} of ${limit} used.` : null} {(android ? t`The newest backup of ${name} is on this device only, and so is each one after it until there's room. Quiver sends it by itself then.` : t`The newest backup of ${name} is on this computer only, and so is each one after it until there's room. Quiver sends it by itself then.`)}
+          <Say lines keys={[name, used, limit]}>{`${usage ? `${t`${used} of ${limit} used.`} ` : ""}${android ? t`The newest backup of ${name} is only on this device. Quiver uploads it once there's room.` : t`The newest backup of ${name} is only on this computer. Quiver uploads it once there's room.`}`}</Say>
         </p>
         <div className="choices">
-          <button autoFocus disabled={busy} onClick={() => (close(), onFreeUp())}>
+          <button autoFocus disabled={busy} onClick={() => (close(), onFreeUp())}><BtnTrash2 size={16} aria-hidden="true" />
             <span>
               <strong>
                 <Trans>Free up space</Trans>
@@ -3427,18 +3473,18 @@ export function SavesFullPrompt({ onFreeUp }: { onFreeUp: () => void }) {
             </span>
           </button>
           {largest && largestInstall && (
-            <button disabled={busy} onClick={turnOff}>
+            <button disabled={busy} onClick={turnOff}><BtnCloudOff size={16} aria-hidden="true" />
               <span>
                 <strong>{t`Turn off cloud saves for ${largestName}`}</strong>
                 <small>
                   {android
                     ? plural(count, {
-                        one: `It keeps the most. Its # copy (${largestSize}) is removed from your account. Its saves and backups on this device stay.`,
-                        other: `It keeps the most. Its # copies (${largestSize}) are removed from your account. Its saves and backups on this device stay.`,
+                        one: `It uses the most space. Its # copy (${largestSize}) leaves your account. Its saves and backups on this device stay.`,
+                        other: `It uses the most space. Its # copies (${largestSize}) leave your account. Its saves and backups on this device stay.`,
                       })
                     : plural(count, {
-                        one: `It keeps the most. Its # copy (${largestSize}) is removed from your account. Its saves and backups on this computer stay.`,
-                        other: `It keeps the most. Its # copies (${largestSize}) are removed from your account. Its saves and backups on this computer stay.`,
+                        one: `It uses the most space. Its # copy (${largestSize}) leaves your account. Its saves and backups on this computer stay.`,
+                        other: `It uses the most space. Its # copies (${largestSize}) leave your account. Its saves and backups on this computer stay.`,
                       })}
                 </small>
               </span>
@@ -3477,18 +3523,18 @@ export function SavesConflictPrompt() {
     <Dialog label={t`Which saves of ${name}?`} onClose={() => conflict.answer(null)}>
       <div className="detail-body program-prompt saves-conflict">
         <h2>
-          {folder ? <FolderSync size={18} aria-hidden="true" /> : <Cloud size={18} aria-hidden="true" />} {t`Which saves of ${name} do you want to keep?`}
+          {folder ? <FolderSync size={18} aria-hidden="true" /> : <Cloud size={18} aria-hidden="true" />} <Say keys={[name]}>{t`Which saves of ${name} to keep?`}</Say>
         </h2>
         {conflict.places?.length ? (
           <>
             <p className="muted">
               {folder ? (
-                <Trans>The saves in your sync folder would go in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this computer. Only use them if this is where the app saves:</Trans>
+                <Say lines>{t`Your sync folder's saves would go somewhere new on this computer. Only use them if the app saves here:`}</Say>
               ) : (
                 android ? (
-                  <Trans>Your cloud saves would go in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this device. Only use them if this is where the app saves:</Trans>
+                  <Say lines>{t`Your cloud saves would go somewhere new on this device. Only use them if the app saves here:`}</Say>
                 ) : (
-                  <Trans>Your cloud saves would go in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this computer. Only use them if this is where the app saves:</Trans>
+                  <Say lines>{t`Your cloud saves would go somewhere new on this computer. Only use them if the app saves here:`}</Say>
                 )
               )}
             </p>
@@ -3497,16 +3543,16 @@ export function SavesConflictPrompt() {
         ) : conflict.newer ? (
           <p className="muted">
             {folder
-              ? update
-                ? t`The saves in your sync folder were made with ${madeWith} of this app, and this computer has ${have}. An older version may not be able to load them. Update first, then play.`
-                : t`The saves in your sync folder were made with ${madeWith} of this app, and this computer has ${have}. An older version may not be able to load them. The ones you don't pick are kept as a backup on the app's Saves tab.`
-              : update
-                ? (android ? t`Your cloud saves were made with ${madeWith} of this app, and this device has ${have}. An older version may not be able to load them. Update first, then play.` : t`Your cloud saves were made with ${madeWith} of this app, and this computer has ${have}. An older version may not be able to load them. Update first, then play.`)
-                : (android ? t`Your cloud saves were made with ${madeWith} of this app, and this device has ${have}. An older version may not be able to load them. The ones you don't pick are kept as a backup on the app's Saves tab.` : t`Your cloud saves were made with ${madeWith} of this app, and this computer has ${have}. An older version may not be able to load them. The ones you don't pick are kept as a backup on the app's Saves tab.`)}
+              ? <Say lines keys={[madeWith, have]}>{update
+                ? t`Your sync folder's saves were made with ${madeWith}. This computer has ${have}, which may not load them. Update first, then play.`
+                : t`Your sync folder's saves were made with ${madeWith}. This computer has ${have}, which may not load them. The ones you don't pick are kept as a backup on the Saves tab.`}</Say>
+              : <Say lines keys={[madeWith, have]}>{update
+                ? (android ? t`Your cloud saves were made with ${madeWith}. This device has ${have}, which may not load them. Update first, then play.` : t`Your cloud saves were made with ${madeWith}. This computer has ${have}, which may not load them. Update first, then play.`)
+                : (android ? t`Your cloud saves were made with ${madeWith}. This device has ${have}, which may not load them. The ones you don't pick are kept as a backup on the Saves tab.` : t`Your cloud saves were made with ${madeWith}. This computer has ${have}, which may not load them. The ones you don't pick are kept as a backup on the Saves tab.`)}</Say>}
           </p>
         ) : (
           <p className="muted">
-            {(android ? t`${name} was played on this device and on another one since your saves last synced, so there are two different sets of saves now. Choose which to continue from. The other set is kept as a backup on the app's Saves tab.` : t`${name} was played on this computer and on another one since your saves last synced, so there are two different sets of saves now. Choose which to continue from. The other set is kept as a backup on the app's Saves tab.`)}
+            <Say lines keys={[name]}>{android ? t`${name} was played on this device and another one since your saves last synced. There are now two sets of saves. Choose which to continue from. The other is kept as a backup on the Saves tab.` : t`${name} was played on this computer and another one since your saves last synced. There are now two sets of saves. Choose which to continue from. The other is kept as a backup on the Saves tab.`}</Say>
           </p>
         )}
         <div className="choices">
@@ -3519,7 +3565,7 @@ export function SavesConflictPrompt() {
                 conflict.answer(null);
                 void get(latest);
               }}
-            >
+            ><BtnArrowUpCircle size={16} aria-hidden="true" />
               <span>
                 <strong>{t`Update to ${updateTo}`}</strong>
                 <small>
@@ -3528,7 +3574,7 @@ export function SavesConflictPrompt() {
               </span>
             </button>
           )}
-          <button autoFocus={!update} onClick={() => conflict.answer("cloud")}>
+          <button autoFocus={!update} onClick={() => conflict.answer("cloud")}><BtnCloud size={16} aria-hidden="true" />
             <span>
               <strong>
                 {folder ? (
@@ -3546,7 +3592,7 @@ export function SavesConflictPrompt() {
               <small>{conflict.newer ? t`From ${device}, ${cloudWhen}. The saves here are backed up first.` : t`From ${device}, ${cloudWhen}`}</small>
             </span>
           </button>
-          <button onClick={() => conflict.answer("here")}>
+          <button onClick={() => conflict.answer("here")}><BtnHardDrive size={16} aria-hidden="true" />
             <span>
               <strong>
                 {android ? <Trans>Play with the saves on this device</Trans> : <Trans>Play with the saves on this computer</Trans>}
@@ -3568,7 +3614,7 @@ export function SavesConflictPrompt() {
           </button>
         </div>
         <div className="row">
-          <button onClick={() => conflict.answer(null)}>
+          <button onClick={() => conflict.answer(null)}><BtnClock size={16} aria-hidden="true" />
             <Trans>Don&apos;t play yet</Trans>
           </button>
         </div>
@@ -3598,17 +3644,17 @@ export function SavesPlacesPrompt() {
     <Dialog label={t`Restore to this folder?`} onClose={() => asked.answer(false)}>
       <div className="detail-body program-prompt saves-conflict">
         <h2>
-          <Cloud size={18} aria-hidden="true" /> {t`Restore ${name}'s saves to this folder?`}
+          <Cloud size={18} aria-hidden="true" /> <Say keys={[name]}>{t`Restore ${name}'s saves to this folder?`}</Say>
         </h2>
         <p className="muted">
-          {android ? <Trans>This backup&apos;s saves were in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this device. Only restore it if this is where the app saves:</Trans> : <Trans>This backup&apos;s saves were in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this computer. Only restore it if this is where the app saves:</Trans>}
+          <Say lines>{android ? t`This backup's saves were somewhere new on this device. Only restore it if the app saves here:` : t`This backup's saves were somewhere new on this computer. Only restore it if the app saves here:`}</Say>
         </p>
         <SavePlaces places={asked.places} />
         <div className="row">
           <button onClick={() => asked.answer(false)}>
             <Trans>Cancel</Trans>
           </button>
-          <button className="primary" onClick={() => asked.answer(true)}>
+          <button className="primary" onClick={() => asked.answer(true)}><BtnArchiveRestore size={16} aria-hidden="true" />
             <Trans>Restore</Trans>
           </button>
         </div>
@@ -3629,18 +3675,19 @@ export function ProgramPrompt() {
     <Dialog label={name ? t`Play ${name}` : t({ message: "Play", comment: "Button that starts an app" })} onClose={close}>
       <div className="detail-body program-prompt">
         <h2>
-          <Play size={18} aria-hidden="true" /> {name ? t`Start which of ${name}'s programs?` : t`Start which program?`}
+          <Play size={18} aria-hidden="true" /> {name ? <Say keys={[name]}>{t`Start which of ${name}'s programs?`}</Say> : t`Start which program?`}
         </h2>
         <div className="choices">
           {programs.map((p, i) => (
             <button key={p} autoFocus={i === 0} onClick={() => (close(), void play(id, p))}>
+              <BtnPlay size={16} aria-hidden="true" />
               <strong>{fileName(p)}</strong>
               {p !== fileName(p) && <span className="muted">{p}</span>}
             </button>
           ))}
         </div>
         <p className="muted small">
-          <Trans>The programs Play offers are under Play with in the app&apos;s menu.</Trans>
+          <Say keys={[t`Play with`]}>{t`These are also under Play with in the app's menu.`}</Say>
         </p>
       </div>
     </Dialog>
@@ -3685,23 +3732,23 @@ export function UninstallPrompt() {
     <Dialog label={keepable ? t`Remove ${name}` : t`Uninstall ${name}`} onClose={close}>
       <div className="detail-body uninstall-prompt">
         <h2>
-          <Trash2 size={18} /> {keepable ? t`Remove ${name} from your library?` : leaves ? t`Uninstall ${name} and remove it from your library?` : t`Uninstall ${name}?`}
+          <Trash2 size={18} /> <Say keys={[name]}>{keepable ? t`Remove ${name} from your library?` : leaves ? t`Uninstall and remove ${name}?` : t`Uninstall ${name}?`}</Say>
         </h2>
         <p>
-          {keepable
-            ? t`Uninstall and remove sends its files to the trash. Keep files leaves them where they are, and Locate existing install can add them back later.`
+          <Say lines keys={[name]}>{keepable
+            ? t`Choose what happens to its files.`
             : leaves
               ? t`Its files go to the trash, and it leaves your library.`
               : confirming.remove
                 ? t`Its files go to the trash.`
-                : t`Its files go to the trash. ${name} stays in your library, so you can get it again.`}
+                : t`Its files go to the trash. ${name} stays in your library, so you can get it again.`}</Say>
         </p>
         {portable && (
           <p>
             {keepable ? (
-              <Trans>This app may keep your saves in its folder. Uninstalling sends them to the trash too.</Trans>
+              <Say lines>{t`This app may keep your saves in its folder. Uninstalling sends them to the trash too.`}</Say>
             ) : (
-              <Trans>This app may keep your saves in its folder. They&apos;ll go to the trash too.</Trans>
+              <Say lines>{t`This app may keep your saves in its folder. They'll go to the trash too.`}</Say>
             )}
           </p>
         )}
@@ -3709,23 +3756,40 @@ export function UninstallPrompt() {
         {executable && (
           <p>
             <Trans>
-              It starts <code>{executable}</code>. That file is outside the app&apos;s folder, so it won&apos;t be deleted. You can delete it yourself if you
-              don&apos;t need it.
+              It starts <code>{executable}</code>, which is outside the app&apos;s folder, so it stays. Delete it yourself if you don&apos;t need it.
             </Trans>
           </p>
+        )}
+        {/* Kept or not: two big choices, each saying what it does. */}
+        {keepable && (
+          <div className="choices">
+            <button className="danger-choice" onClick={() => go(false)}>
+              <BtnTrash2 size={16} aria-hidden="true" />
+              <span>
+                <strong>{t`Uninstall and remove`}</strong>
+                <small>{t`Its files go to the trash.`}</small>
+              </span>
+            </button>
+            <button onClick={() => go(true)}>
+              <BtnMinusCircle size={16} aria-hidden="true" />
+              <span>
+                <strong>
+                  <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
+                </strong>
+                <small>{t`Its files stay in place. Locate existing install can add them back later.`}</small>
+              </span>
+            </button>
+          </div>
         )}
         <div className="row">
           <button className="primary" autoFocus onClick={close}>
             <Trans>Cancel</Trans>
           </button>
-          {keepable && (
-            <button onClick={() => go(true)}>
-              <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
+          {!keepable && (
+            <button className="danger" onClick={() => go(false)}><BtnTrash2 size={16} aria-hidden="true" />
+              {leaves ? t`Uninstall and remove` : t`Uninstall`}
             </button>
           )}
-          <button className="danger" onClick={() => go(false)}>
-            {leaves ? t`Uninstall and remove` : t`Uninstall`}
-          </button>
         </div>
       </div>
     </Dialog>
@@ -3777,11 +3841,11 @@ export function RenameFolderPrompt() {
         }}
       >
         <h2>
-          <FolderPen size={18} /> <Trans>Rename {app}&apos;s folder</Trans>
+          <FolderPen size={18} /> <Say keys={[app]}>{t`Rename ${app}'s folder`}</Say>
         </h2>
         <input autoFocus required aria-label={t`Folder name`} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         <p className="muted">
-          <Trans>Updates keep installing into it. Desktop and Steam shortcuts you made before point at the old name, so make them again.</Trans>
+          <Say lines>{t`Updates keep installing into it. Desktop and Steam shortcuts you made still point at the old name. Make them again.`}</Say>
         </p>
         {error && (
           <p className="job-error" role="status">
@@ -3789,7 +3853,7 @@ export function RenameFolderPrompt() {
           </p>
         )}
         <div className="row">
-          <button className="primary" disabled={busy}>
+          <button className="primary" disabled={busy}><BtnPencil size={16} aria-hidden="true" />
             <Trans comment="Renames an app's folder">Rename</Trans>
           </button>
           <button type="button" onClick={close}>
@@ -3827,11 +3891,11 @@ export function RenamePrompt() {
     <Dialog label={t`Rename ${app}`} onClose={close}>
       <form className="detail-body rename-folder" onSubmit={(e) => (e.preventDefault(), save(name))}>
         <h2>
-          <Pencil size={18} /> <Trans>Rename {app}</Trans>
+          <Pencil size={18} /> <Say keys={[app]}>{t`Rename ${app}`}</Say>
         </h2>
         <input autoFocus aria-label={t`Name`} maxLength={200} placeholder={original} value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
         <p className="muted">
-          <Trans>Only your library shows this name. Its folder keeps the name it has.</Trans>
+          <Say lines>{t`Only your library shows this name. Its folder keeps its name.`}</Say>
         </p>
         <div className="row">
           <button className="primary">
@@ -3841,7 +3905,7 @@ export function RenamePrompt() {
             <Trans>Cancel</Trans>
           </button>
           {original && item.overrides?.name && (
-            <button type="button" className="link-button" onClick={() => save("")}>
+            <button type="button" className="link-button" onClick={() => save("")}><BtnRotateCcw size={16} aria-hidden="true" />
               <Trans>Use the catalog&apos;s name</Trans>
             </button>
           )}
@@ -3924,7 +3988,7 @@ export function PlaceAppPrompt() {
     <Dialog label={install ? t`Move ${app}` : also.length ? plural(count, { one: "Install # app to", other: "Install # apps to" }) : version ? t`Install ${app} ${version} to` : t`Install ${app} to`} onClose={close}>
       <div className="detail-body place-app">
         <h2>
-          <FolderOpen size={18} /> {install ? <Trans>Move {app}</Trans> : also.length ? <Plural value={count} one="Install # app to" other="Install # apps to" /> : version ? <Trans>Install {app} {version} to</Trans> : <Trans>Install {app} to</Trans>}
+          <FolderOpen size={18} /> {install ? <Say keys={[app]}>{t`Move ${app}`}</Say> : also.length ? <Plural value={count} one="Install # app to" other="Install # apps to" /> : version ? <Say keys={[app, version]}>{t`Install ${app} ${version} to`}</Say> : <Say keys={[app]}>{t`Install ${app} to`}</Say>}
         </h2>
         <div className="move-choice" role="radiogroup" aria-label={t`Folder`}>
           {options.map((path) => {
@@ -3951,15 +4015,15 @@ export function PlaceAppPrompt() {
           })}
         </div>
         <div className="row place-app-choose">
-          <button type="button" disabled={Boolean(moving)} onClick={() => void choose()}>
+          <button type="button" disabled={Boolean(moving)} onClick={() => void choose()}><BtnFolderOpen size={16} aria-hidden="true" />
             <Trans>Choose a folder…</Trans>
           </button>
         </div>
         <p className="muted">
           {install ? (
-            <Trans>It gets a folder of its own in there, with its saves and settings. Desktop and Steam shortcuts you made before point at the old place, so make them again.</Trans>
+            <Say lines>{t`It gets its own folder there, with its saves and settings. Desktop and Steam shortcuts you made still point at the old place. Make them again.`}</Say>
           ) : (
-            also.length ? <Trans>Each gets a folder of its own in there, and updates keep installing into it.</Trans> : <Trans>It gets a folder of its own in there, and updates keep installing into it.</Trans>
+            <Say lines>{also.length ? t`Each gets its own folder there. Updates keep installing into it.` : t`It gets its own folder there. Updates keep installing into it.`}</Say>
           )}
         </p>
         {moving && <MovingBar moving={moving} />}
@@ -3969,7 +4033,7 @@ export function PlaceAppPrompt() {
           </p>
         )}
         <div className="row">
-          <button className="primary" disabled={!to || Boolean(moving)} onClick={go}>
+          <button className="primary" disabled={!to || Boolean(moving)} onClick={go}>{install ? <BtnFolderInput size={16} aria-hidden="true" /> : <BtnDownload size={16} aria-hidden="true" />}
             {install ? <Trans comment="Moves an app's folder">Move</Trans> : <Trans comment="Installs an app">Install</Trans>}
           </button>
           <button type="button" onClick={close}>
@@ -4070,17 +4134,17 @@ export function ChooseFileDialog({ choice }: { choice: Choice }) {
   const missingFormat = formatName(choice.installedFormat);
   const intro =
     choice.reason === "format_mismatch"
-      ? t`${name} ${version} doesn't offer ${missingFormat} (what you currently have installed). You can switch to the offered download, or pick another file below.`
+      ? t`${name} ${version} doesn't offer ${missingFormat}, the kind you have now. Switch to the offered download, or pick a file below.`
       : choice.reason === "pick"
         ? choice.unmatched
           ? device
-            ? t`None of ${name} ${version}'s offered files are marked for your device. Pick a file below to install.`
-            : t`None of ${name} ${version}'s offered files are marked for your computer. Pick a file below to install.`
+            ? t`None of ${name} ${version}'s files are marked for your device. Pick one below.`
+            : t`None of ${name} ${version}'s files are marked for your computer. Pick one below.`
           : t`Choose which file of ${name} ${version} to install.`
         : choice.unmatched
           ? device
-            ? t`None of ${name} ${version}'s files are marked for your device. If you know which one runs on it, pick it.`
-            : t`None of ${name} ${version}'s files are marked for your computer. If you know which one runs on it, pick it.`
+            ? t`None of ${name} ${version}'s files are marked for your device. Only pick one you know runs on it.`
+            : t`None of ${name} ${version}'s files are marked for your computer. Only pick one you know runs on it.`
           : device
             ? t`${name} ${version} has more than one file for your device.`
             : t`${name} ${version} has more than one file for your computer.`;
@@ -4089,9 +4153,9 @@ export function ChooseFileDialog({ choice }: { choice: Choice }) {
       <section className="detail choose" role="dialog" aria-label={t`Choose a download`}>
         <div className="detail-body">
           <h2>
-            <Trans>Which download?</Trans>
+            <TitleDownload size={26} aria-hidden="true" /> <Trans>Which download?</Trans>
           </h2>
-          <p className="muted">{intro}</p>
+          <p className="muted">{typeof intro === "string" ? <Say lines keys={[name, version, missingFormat]}>{intro}</Say> : intro}</p>
           {choice.assets.length > 0 && (
             <div className="choices">
               {choice.assets.map((a) => (
@@ -4134,7 +4198,7 @@ export function ChooseFileDialog({ choice }: { choice: Choice }) {
                 </div>
               </>
             ) : (
-              <button type="button" className="show-all" aria-expanded={false} onClick={() => setShowAll(true)}>
+              <button type="button" className="show-all" aria-expanded={false} onClick={() => setShowAll(true)}><BtnList size={16} aria-hidden="true" />
                 <Trans>Show all files</Trans>
               </button>
             ))}
@@ -4209,25 +4273,25 @@ export function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnT
     <Dialog label={unchecked || unapproved || scanned ? title : t`Install a release before Quiver offers it`} onClose={() => resolve(false)}>
       <div className={`detail-body unverified-prompt${flaggedUnapproved ? " blocked-prompt" : ""}`}>
         <h2>
-          {flaggedUnapproved ? <ShieldX size={18} /> : <ShieldAlert size={18} />} {title}
+          {flaggedUnapproved ? <ShieldX size={18} /> : <ShieldAlert size={18} />} <Say keys={[app, release, name]}>{title}</Say>
         </h2>
         <p>
-          {!file
+          <Say lines keys={[app, release, name]}>{!file
             ? early === "asked" && waits
               ? // They chose to wait for updates: what that wait is for, and that this skips it.
-                t`${release} is less than 48 hours old. You've chosen to wait 48 hours for updates, so that if a release turns out to be malicious, Quiver has time to withdraw it before it reaches you. Installing it now skips that wait.`
+                t`${release} is less than 48 hours old. You chose to wait 48 hours for updates, so Quiver can pull a bad release before it reaches you. Installing now skips that wait.`
               : scanned
-                ? t`Apps are set to update to the newest release right away, and ${release} is the newest. Quiver Launcher is asking in this case because of its virus scan.`
-                : `${early ? "" : `${t`Quiver doesn't offer a release of ${app} yet.`} `}${t`Quiver Launcher isn't offering this release as an update yet.`}`
+                ? t`Apps update to the newest release right away, and ${release} is the newest. Quiver is asking because of its virus scan.`
+                : `${early ? "" : `${t`Quiver doesn't offer a release of ${app} yet.`} `}${t`Quiver isn't offering this release as an update yet.`}`
             : flaggedUnapproved
-              ? t`Quiver doesn't offer ${name} for ${app}, and VirusTotal flagged it. Install it only if you know why you need this exact file and accept the risk.`
+              ? t`Quiver doesn't offer ${name} for ${app}, and VirusTotal flagged it. Only install it if you know you need this exact file, and accept the risk.`
               : unapproved
                 ? scan?.verdict === "pending"
                   ? t`Quiver doesn't offer ${name} for ${app}, and its virus scan hasn't finished.`
-                  : t`Quiver doesn't offer ${name} for ${app}: it may be for another system, or missed when the downloads were picked.`
+                  : t`Quiver doesn't offer ${name} for ${app}. It may be for another system, or was missed.`
                 : unchecked
                   ? t`Quiver checked ${release}'s other files, not ${name}. It downloads as the developer published it.`
-                  : t`${name} changed after ${release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since.`}
+                  : t`${name} changed after ${release} passed its 48-hour wait. The new file isn't 48 hours old yet. Quiver installs the file it checked, and refuses any later change.`}</Say>
         </p>
         {/* Asked because of its scan: the scan first, as what the sentence above leads to. */}
         {scanned && scanLine}
@@ -4255,7 +4319,7 @@ export function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnT
           <button className="primary" autoFocus onClick={() => resolve(false)}>
             {waits ? t({ message: "Wait", comment: "Button: waits for the release to be verified instead of installing it now" }) : t`Cancel`}
           </button>
-          <button className={flaggedUnapproved ? "danger" : undefined} disabled={flaggedUnapproved && !understood} onClick={() => resolve(true)}>
+          <button className={flaggedUnapproved ? "danger" : undefined} disabled={flaggedUnapproved && !understood} onClick={() => resolve(true)}><BtnDownload size={16} aria-hidden="true" />
             <Trans>Install anyway</Trans>
           </button>
         </div>
@@ -4286,22 +4350,22 @@ export function SetupPromptDialog({ question }: { question: SetupAsking }) {
     <Dialog label={title} onClose={() => resolve(false)}>
       <div className="detail-body setup-prompt">
         <h2>
-          <Package size={18} /> {title}
+          <Package size={18} /> <Say keys={[name]}>{title}</Say>
         </h2>
         <p>
-          {count > 1
+          <Say lines keys={[name, ...entries.map((e) => e.projectName)]}>{count > 1
             ? update
-              ? t`These apps update with their own setup programs: ${names}. Quiver opens them one at a time, and you finish each one there.`
-              : t`These apps install with their own setup programs: ${names}. Quiver opens them one at a time, and you finish each one there.`
+              ? t`These apps update with their own setup programs: ${names}. Quiver opens them one by one, and you finish each one there.`
+              : t`These apps install with their own setup programs: ${names}. Quiver opens them one by one, and you finish each one there.`
             : update
               ? t`${name} updates with its own setup program. Quiver opens it, and you finish it there.`
-              : t`${name} installs with its own setup program. Quiver opens it, and you finish it there.`}
+              : t`${name} installs with its own setup program. Quiver opens it, and you finish it there.`}</Say>
         </p>
         <p className="muted">
-          <Trans>To have Quiver run setup programs without asking, turn on Run setup programs for me in Settings › Apps.</Trans>
+          <Say keys={[t`Run setup programs for me`, t`Settings › Apps`]}>{t`To skip this question, turn on ${t`Run setup programs for me`} in ${t`Settings › Apps`}.`}</Say>
         </p>
         <div className="row">
-          <button className="primary" autoFocus onClick={() => resolve(true)}>
+          <button className="primary" autoFocus onClick={() => resolve(true)}><BtnWrench size={16} aria-hidden="true" />
             {count > 1 ? t`Run their setups` : t`Run its setup`}
           </button>
           <button onClick={() => resolve(false)}>{count > 1 ? t`Skip them` : t`Cancel`}</button>

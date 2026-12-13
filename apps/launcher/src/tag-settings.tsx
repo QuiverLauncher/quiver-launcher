@@ -4,6 +4,7 @@
  * to rename or delete across the library; and the catalog's, which aren't the player's and can't be changed, only
  * hidden on this computer (catalog-tags.ts).
  */
+import { Tags as TitleTags } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@lingui/core/macro";
 import { OptionText, SettingsGroup } from "./settings-heading";
@@ -143,7 +144,7 @@ export function TagsDialog({ tab: first, onClose }: { tab: TagsTab; onClose: () 
     <Dialog label={t`Manage tags`} className="tags-window" onClose={onClose}>
       <div className="tags-head">
         <h2>
-          <Trans>Manage tags</Trans>
+          <TitleTags size={26} aria-hidden="true" /> <Trans>Manage tags</Trans>
         </h2>
         <Button onClick={onClose}>
           <Trans>Close</Trans>

@@ -1778,6 +1778,8 @@ export type Settings = {
   copyFoldersAsked?: boolean;
   /** An app's page's Project details folded away, for every app. */
   projectDetailsClosed?: boolean;
+  /** An app's info page: its Features list box closed (features-box.tsx). */
+  featuresClosed?: boolean;
   /** TV mode: on, off, or unset, on by itself in Steam's Game Mode. */
   tvMode?: "on" | "off";
   fullscreen?: boolean;

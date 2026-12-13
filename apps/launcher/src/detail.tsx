@@ -3,6 +3,9 @@
  * releases, the project's details, shortcuts, picking another version, and
  * the player's tags.
  */
+import { Sparkles as TitleSparkles } from "lucide-react";
+import { Say } from "./popup-text";
+import { Zap as BtnZap, ZapOff as BtnZapOff, Trash2 as BtnTrash2 } from "lucide-react";
 import { CardArt } from "./library-view";
 import { Anchor as AnchorIcon } from "lucide-react";
 import { SettingRow } from "./settings-heading";
@@ -26,6 +29,7 @@ import { Markdown, readmeImages, resolveUrl } from "@quiverlauncher/ui/markdown"
 import { chaptersOf, features, gameTagsOf, iconFor, linkListOf, ReadmeChapters, searchWords, suggestionsFor } from "./readme-chapters";
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
+import { foldFeatureLists } from "./readme-features";
 import { i18n } from "@quiverlauncher/i18n";
 import { earlyHereFor, pioneerOn, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
@@ -516,7 +520,8 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
   const head = logoHeadOf(readme.markdown);
   // Its own list of links (Website, Discord…), taken out and shown as buttons under its logo.
   const listed = linkListOf(head ? head.rest : readme.markdown);
-  const markdown = listed ? listed.rest : head ? head.rest : readme.markdown;
+  // Its long feature lists near its start kept short: a few items, the rest folded (readme-features.ts).
+  const markdown = foldFeatureLists(listed ? listed.rest : head ? head.rest : readme.markdown, (n) => plural(n, { one: "# more feature", other: "# more features" }));
   // Search in README, in the middle of its title row (while it's open); the end of the row (View full README) as wide
   // as the title's, so it sits centred.
   // Shown folded too: searching opens it, to show what it finds.
@@ -590,7 +595,7 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
       {open && (
       <div ref={readmeBody} className="readme-body">
         {/* In chapters, each folded (readme-chapters.tsx): no Read more, the chapters keep it short. */}
-        <ReadmeChapters remember={entry.id} markdown={markdown} unfolded={asked} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
+        <ReadmeChapters remember={entry.id} markdown={markdown} unfolded={asked} imageStrip={{ previous: t`Previous pictures`, next: t`Next pictures` }} links={listed && <ReadmeLinkButtons links={listed.links} />} note={readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} query={query} />
       </div>
       )}
     </section>
@@ -1711,7 +1716,7 @@ export function PioneerDialog({ turning, everywhere, unverified, onClose, onConf
               <Trans comment="Pioneer mode dialog: heading for releases Quiver has verified">Verified</Trans>
             </span>
             <p>
-              <Trans>Each of their files has been out for 48 hours, time for a bad upload to be spotted and withdrawn. Quiver Launcher offers and installs only these by default.</Trans>
+              <Say lines>{t`Each of their files has been out for 48 hours. That's time for a bad upload to be spotted and pulled. Quiver only offers these by default.`}</Say>
             </p>
           </div>
           <div className="pioneer-kind unverified">
@@ -1720,13 +1725,13 @@ export function PioneerDialog({ turning, everywhere, unverified, onClose, onConf
               <Trans comment="Pioneer mode dialog: heading for releases not verified yet">Unverified</Trans>
             </span>
             <p>
-              <Trans>Still in that wait. Usually fine, but nobody has had time to catch a problem yet.</Trans>
+              <Say lines>{t`Still in that wait. Usually fine, but nobody has had time to catch a problem yet.`}</Say>
             </p>
           </div>
         </div>
         {turning === "on" ? (
           <p>
-            <Trans>With Pioneer mode on, this app gets its newest release as soon as it&apos;s out, and its unverified releases show like any other. Quiver Launcher still checks every download hasn&apos;t changed since its release came out.</Trans>
+            <Say lines>{t`With Pioneer mode on, this app gets each release as soon as it's out. Unverified releases show like any other. Quiver still checks no download changed after its release.`}</Say>
           </p>
         ) : (
           <p>
@@ -1749,7 +1754,7 @@ export function PioneerDialog({ turning, everywhere, unverified, onClose, onConf
         <div className="row">
           {turning === "on" ? (
             <>
-              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}><BtnZap size={16} aria-hidden="true" />
                 <Trans>Turn on Pioneer mode</Trans>
               </button>
               <button onClick={onClose}>
@@ -1758,10 +1763,10 @@ export function PioneerDialog({ turning, everywhere, unverified, onClose, onConf
             </>
           ) : unverified ? (
             <>
-              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}><BtnZapOff size={16} aria-hidden="true" />
                 <Trans>Turn off and keep it</Trans>
               </button>
-              <button className="danger" onClick={() => onConfirm(true, all)}>
+              <button className="danger" onClick={() => onConfirm(true, all)}><BtnTrash2 size={16} aria-hidden="true" />
                 <Trans>Turn off and uninstall it</Trans>
               </button>
               <button onClick={onClose}>
@@ -1770,7 +1775,7 @@ export function PioneerDialog({ turning, everywhere, unverified, onClose, onConf
             </>
           ) : (
             <>
-              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}>
+              <button className="primary" autoFocus onClick={() => onConfirm(false, all)}><BtnZapOff size={16} aria-hidden="true" />
                 <Trans>Turn off Pioneer mode</Trans>
               </button>
               <button onClick={onClose}>
@@ -2201,7 +2206,9 @@ export function NotesDialog({
   // Over the page, as Change version's dialog is.
   return createPortal(
     <Dialog label={title} className="changelog" onClose={onClose}>
-      <h2 className="changelog-head">{title}</h2>
+      <h2 className="changelog-head">
+        <TitleSparkles size={26} aria-hidden="true" /> {title}
+      </h2>
       <div className="changelog-notes">
         {releases === undefined ? (
           <div className="more" role="status" aria-label={t`Loading releases`}>

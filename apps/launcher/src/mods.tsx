@@ -5,6 +5,8 @@
  * put in the mods folder is recorded beside the app, so nothing else there
  * is touched.
  */
+import { Say } from "./popup-text";
+import { ExternalLink as BtnExternalLink, Download as BtnDownload, ArrowUpCircle as BtnArrowUpCircle, Trash2 as BtnTrash2, RefreshCw as BtnRefreshCw, ChevronDown as BtnChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Puzzle } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -255,7 +257,7 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
           </p>
           {pkg?.description && <p className="mod-description">{pkg.description}</p>}
           {pkg?.url && (
-            <button type="button" className="link-button" onClick={() => void native.openUrl(pkg.url)}>
+            <button type="button" className="link-button" onClick={() => void native.openUrl(pkg.url)}><BtnExternalLink size={16} aria-hidden="true" />
               {site ? <Trans>Open on {site}</Trans> : <Trans>Open on its site</Trans>}
             </button>
           )}
@@ -273,17 +275,17 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
           ) : (
             <>
               {pkg && !record && (
-                <button className="primary" onClick={() => askOrInstall(pkg)}>
+                <button className="primary" onClick={() => askOrInstall(pkg)}><BtnDownload size={16} aria-hidden="true" />
                   <Trans comment="Button that installs a mod">Install</Trans>
                 </button>
               )}
               {pkg && record && outdated(pkg) && (
-                <button className="primary" onClick={() => void update(pkg)}>
+                <button className="primary" onClick={() => void update(pkg)}><BtnArrowUpCircle size={16} aria-hidden="true" />
                   <Trans comment="Button that updates a mod">Update</Trans>
                 </button>
               )}
               {record && (
-                <button onClick={() => void uninstall(key)}>
+                <button onClick={() => void uninstall(key)}><BtnTrash2 size={16} aria-hidden="true" />
                   <Trans>Uninstall</Trans>
                 </button>
               )}
@@ -307,10 +309,10 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
         <div className="detail-body">
           <div className="mods-head">
             <h2>
-              <Trans>Mods for {name}</Trans>
+              <Puzzle size={26} aria-hidden="true" /> <Say keys={[name]}>{t`Mods for ${name}`}</Say>
             </h2>
             <div className="row">
-              <button onClick={() => setLoads((n) => n + 1)} disabled={!packages}>
+              <button onClick={() => setLoads((n) => n + 1)} disabled={!packages}><BtnRefreshCw size={16} aria-hidden="true" />
                 <Trans>Refresh</Trans>
               </button>
               <button onClick={onClose}>
@@ -342,10 +344,10 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
                 })}
               </p>
               <div className="row">
-                <button className="primary" onClick={() => (setAsking(null), void install(asking.pkg, asking.missing))}>
+                <button className="primary" onClick={() => (setAsking(null), void install(asking.pkg, asking.missing))}><BtnDownload size={16} aria-hidden="true" />
                   {plural(missing, { one: "Install both", other: "Install all" })}
                 </button>
-                <button onClick={() => (setAsking(null), void install(asking.pkg))}>
+                <button onClick={() => (setAsking(null), void install(asking.pkg))}><BtnDownload size={16} aria-hidden="true" />
                   <Trans comment="Installs the mod alone, without the ones it needs">Just {mod}</Trans>
                 </button>
                 <button onClick={() => setAsking(null)}>
@@ -417,7 +419,7 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
                     {sorted.slice(0, shown).map((p) => row(p.key, p, mine.get(p.key)))}
                   </ul>
                   {sorted.length > shown && (
-                    <button onClick={() => setShown((n) => n + PAGE)}>
+                    <button onClick={() => setShown((n) => n + PAGE)}><BtnChevronDown size={16} aria-hidden="true" />
                       <Trans>Show more</Trans>
                     </button>
                   )}
@@ -433,7 +435,7 @@ export function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: s
                   <span className="muted">
                     {plural(updateCount, { one: "# mod has an update.", other: "# mods have updates." })}
                   </span>
-                  <button className="primary" disabled={Object.keys(busy).length > 0} onClick={() => void updateAll()}>
+                  <button className="primary" disabled={Object.keys(busy).length > 0} onClick={() => void updateAll()}><BtnArrowUpCircle size={16} aria-hidden="true" />
                     <Trans>Update all</Trans>
                   </button>
                 </div>

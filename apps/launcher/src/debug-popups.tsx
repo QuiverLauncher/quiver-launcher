@@ -173,9 +173,16 @@ function Gallery({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("keydown", key, true);
   }, [list.length, onClose]);
   const shown = list[at];
+  // One dim of its own behind every popup, so moving between them only changes the popup, not the dim.
+  useEffect(() => {
+    document.body.classList.add("debug-gallery-open");
+    return () => document.body.classList.remove("debug-gallery-open");
+  }, []);
   return (
     <>
-      <Catch key={at}>{shown?.[2]()}</Catch>
+      {createPortal(<div className="debug-gallery-dim" aria-hidden="true" />, document.body)}
+      {/* In the window's top layer, as the dim is, so every popup draws above the dim. */}
+      {createPortal(<Catch key={at}>{shown?.[2]()}</Catch>, document.body)}
       {createPortal(
       <nav className="debug-gallery-bar" aria-label="All popups">
         <div className="debug-gallery-rows">

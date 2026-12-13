@@ -7,6 +7,7 @@ import { t } from "@lingui/core/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { sound } from "./ui-sound";
 import { native } from "./native";
+import { glideBy } from "./row-glide";
 
 /** Below the cards, to the window's edge; and how short the banner may get to fit the Single row layout's page. */
 const GAP = 24;
@@ -381,7 +382,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     const left = next.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
     const right = left + wide;
     const by = left < edge ? left - edge : right > scroller.clientWidth - edge ? right - (scroller.clientWidth - edge) : 0;
-    if (by) scroller.scrollBy({ left: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (by) glideBy(scroller, by);
   };
   // Grid's rows, Card by card: ignore hover: a click on a card not picked only picks it (gives it the focus, its look
   // as the mouse over it once had); once picked, a click does as ever.
@@ -533,7 +534,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     if (room) sound("rowSlide");
     const step = card.offsetWidth + (parseFloat(getComputedStyle(scroller).columnGap) || 0);
     const shown = Math.floor(scroller.clientWidth / step);
-    scroller.scrollBy({ left: way * step * (shown >= 5 ? 4 : 3), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    glideBy(scroller, way * step * (shown >= 5 ? 4 : 3));
   };
   slideRef.current = slide;
   return (

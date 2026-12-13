@@ -5,6 +5,7 @@
  * An app that closed after asking for a key had a message for the player (game-report.ts's ownMessage): that's
  * shown as the app's own words, with no report to send. So is what the app's setup file says about the code it closed with.
  */
+import { Say } from "./popup-text";
 import { useEffect, useMemo, useState } from "react";
 import { Check, CircleCheck, Copy, Send, TriangleAlert } from "lucide-react";
 import { t } from "@lingui/core/macro";
@@ -92,7 +93,7 @@ export function GameFailed({ failure, entry, onClose }: { failure: GameFailure; 
     <Dialog label={title} className="game-failed" onClose={onClose}>
       <div className="detail-body game-failed-body">
         <h2>
-          <TriangleAlert size={18} aria-hidden="true" /> {title}
+          <TriangleAlert size={18} aria-hidden="true" /> <Say keys={[app]}>{title}</Say>
         </h2>
         {message ? (
           <>
@@ -141,7 +142,7 @@ export function GameFailed({ failure, entry, onClose }: { failure: GameFailure; 
         )}
         {toQuiver && (
           <p className="muted">
-            <Trans>A report has the app and its version, your system, and the text above. Folder and user names are taken out.</Trans>
+            <Say lines>{t`A report includes the app, its version, your system and the text above. Folder and user names are removed.`}</Say>
           </p>
         )}
         {sent === "sent" && (

@@ -3,6 +3,8 @@
  * whether it's set up, and the dialog that finds the copy where players keep them (or lets them choose
  * it), checks it and puts it where the game reads it. Play opens the dialog when the game still needs a copy.
  */
+import { Say } from "./popup-text";
+import { ChevronDown as BtnChevronDown, RotateCcw as BtnRotateCcw, Play as BtnPlay } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, Disc3, FolderOpen, FolderPlus, LoaderCircle, Play, ShieldCheck, TriangleAlert } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
@@ -384,7 +386,7 @@ export function OwnCopyPrompt() {
         ) : (
           <>
             <h2>
-              <Disc3 size={18} aria-hidden="true" /> {t`Your copy: ${file.label}`}
+              <Disc3 size={18} aria-hidden="true" /> <Say keys={[file.label]}>{t`Your copy: ${file.label}`}</Say>
             </h2>
             <p>{file.prompt ?? intro(file, name)}</p>
             {copy?.wrong !== undefined && phase.kind !== "problem" && (
@@ -402,7 +404,7 @@ export function OwnCopyPrompt() {
               </p>
             )}
             <p className="muted small">
-              <Trans>Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files.</Trans>
+              <Say lines>{t`Quiver checks your copy and puts it where the game reads it. It never downloads game files.`}</Say>
             </p>
             {phase.kind === "looking" && (
               <p className="muted own-copy-looking" role="status">
@@ -430,7 +432,7 @@ export function OwnCopyPrompt() {
                       </div>
                     )}
                     {!folders.length ? (
-                      <p className="muted">{consoleName ? t`Tell Quiver where you keep your ${consoleName} games, and it finds this copy and the next ones for you.` : t`Tell Quiver where you keep your game copies, and it finds this one and the next ones for you.`}</p>
+                      <p className="muted">{consoleName ? t`Tell Quiver where your ${consoleName} games are. It finds this copy, and later ones, for you.` : t`Tell Quiver where your game copies are. It finds this one, and later ones, for you.`}</p>
                     ) : (
                       !phase.found.length && <p className="muted">{t`Quiver didn't find one in your game folders.`}</p>
                     )}
@@ -441,7 +443,7 @@ export function OwnCopyPrompt() {
                     )}
                     {phase.found.length > 0 && !likely.length && <p className="muted">{t`None of the files Quiver found look like ${game}.`}</p>}
                     {others.length > 0 && (
-                      <button className="link-button own-copy-others" onClick={() => setShowOthers(!showOthers)}>
+                      <button className="link-button own-copy-others" onClick={() => setShowOthers(!showOthers)}><BtnChevronDown size={16} aria-hidden="true" />
                         {showOthers ? t`Hide the other files` : plural(others.length, { one: "Show # other file", other: "Show # other files" })}
                       </button>
                     )}
@@ -488,7 +490,7 @@ export function OwnCopyPrompt() {
             {copy?.yours && (
               <p className="muted own-copy-yours">
                 <CircleCheck size={14} aria-hidden="true" /> {t`You set it up yourself, so Quiver doesn't ask for it when you play.`}{" "}
-                <button className="link-button" disabled={busy} onClick={askAgain}>
+                <button className="link-button" disabled={busy} onClick={askAgain}><BtnRotateCcw size={16} aria-hidden="true" />
                   {t({ message: "Ask me again", comment: "Button: have Quiver ask for the player's copy of the game at Play again" })}
                 </button>
               </p>
@@ -505,7 +507,7 @@ export function OwnCopyPrompt() {
               )}
               {asking.fileId && queue.length > 1 && !busy && <button onClick={skip}>{t({ message: "Skip", comment: "Button: don't set up this copy of the game now, go on to the next one" })}</button>}
               {asking.play && !busy && (
-                <button onClick={() => (close(), void play(entry.id, undefined, true, asking.shortcut))}>{t`Play without it`}</button>
+                <button onClick={() => (close(), void play(entry.id, undefined, true, asking.shortcut))}><BtnPlay size={16} aria-hidden="true" />{t`Play without it`}</button>
               )}
               <button disabled={busy} onClick={cancel}>
                 {t`Cancel`}

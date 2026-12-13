@@ -618,6 +618,8 @@ export function HealthBubbles({ entry, reviews }: { entry: Entry; reviews?: Feed
     return () => void (live = false);
   }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const pool = own?.length ? own : reviews;
+  // Shared by every place: the next review in turn, and which each place shows now, so no two show the same at once.
+  const shared = useRef({ next: 0, showing: new Map<number, string>() });
   const issues = entry.reportIssues ?? 0;
   const minor = entry.reportMinor ?? 0;
   const said: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
@@ -638,11 +640,11 @@ export function HealthBubbles({ entry, reviews }: { entry: Entry; reviews?: Feed
   const mixed = picked.map((r, i) => [r, (i * 7) % picked.length] as const).sort((x, y) => x[1] - y[1]).map(([r]) => r);
   // Every worded review in turn, those first; each place takes the next one each time round, so they don't repeat.
   const queue = [...mixed, ...worded.filter((r) => !mixed.includes(r))];
-  const depths: Depth[] = [..."nnnmmm".split("").map((d) => (d === "n" ? "near" : "mid") as Depth), ...Array<Depth>(4).fill("far")];
+  const depths: Depth[] = [..."nm".split("").map((d) => (d === "n" ? "near" : "mid") as Depth), ...Array<Depth>(4).fill("far")];
   return (
     <div className="health-bubbles" aria-hidden="true">
       {depths.map((depth, i) => (
-        <Bubble key={i} queue={queue} start={i} step={depths.length} depth={depth} words={words} unique={both.unique} />
+        <Bubble key={i} queue={queue} start={i} shared={shared.current} depth={depth} words={words} unique={both.unique} />
       ))}
     </div>
   );
@@ -651,9 +653,20 @@ export function HealthBubbles({ entry, reviews }: { entry: Entry; reviews?: Feed
 type Depth = "near" | "mid" | "far";
 
 /** One place a bubble rises from: each time round another review, said another way, from somewhere else along it. */
-function Bubble({ queue, start, step, depth, words, unique }: { queue: Feedback[]; start: number; step: number; depth: Depth; words: Map<string, string>; unique: Map<string, string> }) {
+function Bubble({ queue, start, shared, depth, words, unique }: { queue: Feedback[]; start: number; shared: { next: number; showing: Map<number, string> }; depth: Depth; words: Map<string, string>; unique: Map<string, string> }) {
   const [round, setRound] = useState(0);
-  const r = queue[(start + round * step) % queue.length];
+  // The next review in turn not shown by another place right now (when there are enough to choose from).
+  const take = () => {
+    const others = new Set([...shared.showing].filter(([at]) => at !== start).map(([, id]) => id));
+    for (let tries = 0; tries < queue.length; tries++) {
+      const i = shared.next++ % queue.length;
+      if (!others.has(queue[i].id)) return i;
+    }
+    return shared.next++ % queue.length;
+  };
+  const [at, setAt] = useState(take);
+  const r = queue[at % queue.length];
+  shared.showing.set(start, r.id);
   const tier = tierOf(r);
   const Mark = RESULTS[tier].Icon;
   // A mix: some say how it ran (its mark and name), others in their own words, as speech or a thought.
@@ -667,8 +680,12 @@ function Bubble({ queue, start, step, depth, words, unique }: { queue: Feedback[
       data-tone={RESULTS[tier].tone}
       data-depth={depth}
       data-kind={kind}
-      style={{ left: `${left}%`, animationDelay: `${-((start * 1.7) % (depth === "far" ? 11 : 8))}s` } as CSSProperties}
-      onAnimationIteration={() => setRound((n) => n + 1)}
+      style={{ left: `${left}%`, "--from": `${(start * 23 + round * 37) % 55}%`, animationDelay: `${-((start * 1.7) % (depth === "far" ? 11 : 8))}s` } as CSSProperties}
+      onAnimationIteration={() => {
+        shared.showing.delete(start);
+        setAt(take());
+        setRound((n) => n + 1);
+      }}
     >
       <span className="health-bubble-animal">{animalFor(r.author)}</span>
       {kind === "result" ? (
@@ -690,17 +707,36 @@ export function HealthGlance({ entry }: { entry: Entry }) {
   const minor = entry.reportMinor ?? 0;
   const said: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
   const total = said.runs + issues + said.broken;
-  if (!total) return null;
+  // Too few to say what most think: it says so, and asks.
+  if (total < BUBBLES_FROM)
+    return (
+      <div className="health-glance" data-tone="few">
+        <p className="health-glance-line">{t({ message: "Not many reviews yet", comment: "At a glance: an app with fewer than 5 reviews" })}</p>
+        <p className="health-glance-sub">{t`Played it? Share how it runs.`}</p>
+      </div>
+    );
   const top = TIERS.reduce((best, r) => (said[r] > said[best] ? r : best), TIERS[0]);
-  const n = said[top];
-  const share = n / total;
-  const how = { runs: t`runs great`, minor: t`runs with minor issues`, major: t`has major issues`, broken: t`doesn't run` }[top];
+  const share = said[top] / total;
+  // The general tone of the reviews, in a few words: no numbers.
+  const strong = share >= 0.7;
   const line =
-    share >= 0.7 && n >= 3
-      ? plural(n, { one: `# player says it ${how}`, other: `# players say it ${how}` })
-      : share >= 0.5
-        ? t({ message: `Most players say it ${how}`, comment: "At a glance: what over half the players said of how an app runs" })
-        : t({ message: "Players are divided on how it runs", comment: "At a glance: no answer was given by over half the players" });
+    share < 0.5
+      ? t({ message: "Reviews are mixed", comment: "At a glance: no one answer from over half the reviews" })
+      : top === "runs"
+        ? strong
+          ? t({ message: "Reviews are glowing!", comment: "At a glance: nearly all reviews say it runs great" })
+          : t({ message: "Reviews are looking good!", comment: "At a glance: most reviews say it runs great" })
+        : top === "minor"
+          ? strong
+            ? t({ message: "Reviews are mostly positive", comment: "At a glance: nearly all reviews say it runs with minor issues" })
+            : t({ message: "Reviews are fairly positive", comment: "At a glance: most reviews say it runs with minor issues" })
+          : top === "major"
+            ? strong
+              ? t({ message: "Reviews are mostly negative", comment: "At a glance: nearly all reviews say it has major issues" })
+              : t({ message: "Reviews are lukewarm", comment: "At a glance: most reviews say it has major issues" })
+            : strong
+              ? t({ message: "Reviews are negative", comment: "At a glance: nearly all reviews say it doesn't run" })
+              : t({ message: "Reviews are mostly negative", comment: "At a glance: most reviews say it doesn't run" });
   return (
     <div className="health-glance" data-tone={share >= 0.5 ? RESULTS[top].tone : "mixed"}>
       <HealthBubbles entry={entry} />
