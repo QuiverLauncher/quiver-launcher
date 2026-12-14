@@ -4,8 +4,8 @@
  * actions. Styles are in `@quiverlauncher/ui/catalog.css`; README rendering is
  * `@quiverlauncher/ui/markdown`, kept apart because it's large.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Clock, Gamepad2, PackageX, ShieldAlert, ShieldCheck, ShieldX, WandSparkles, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, Clock, Gamepad2, PackageX, ShieldAlert, ShieldCheck, ShieldX, type LucideIcon } from "lucide-react";
 import type { IconType } from "react-icons";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa6";
 import { SiIos } from "react-icons/si";
@@ -420,17 +420,61 @@ export function AiChip({ level }: { level?: Entry["aiLevel"] }) {
 }
 
 /**
- * Easy setup: the app lists the game files it needs, so Quiver Launcher finds the player's copy of the game and puts it
+ * EZ setup: the app lists the game files it needs, so Quiver Launcher finds the player's copy of the game and puts it
  * where the app needs it, in place of following the project's README.
  */
 export const hasEasySetup = (entry: { launcher?: { setupFiles?: readonly unknown[] } }) => Boolean(entry.launcher?.setupFiles?.length);
 
-/** A small chip saying an app has Easy setup. */
+/**
+ * Quiver's EZ setup icon: a disc with a sparkle at its lower right, the disc cut away around the sparkle so the two
+ * never touch. Drawn as lucide's icons are (24 by 24, its stroke the text's colour).
+ */
+export function EzSetupIcon({ size = 16, className }: { size?: number; className?: string }) {
+  const gap = useId();
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <mask id={gap}>
+        <rect width="24" height="24" fill="white" />
+        <circle cx="17.5" cy="17.5" r="8" fill="black" />
+      </mask>
+      <g mask={`url(#${gap})`}>
+        <circle cx="10.5" cy="10.5" r="8.5" />
+        <circle cx="10.5" cy="10.5" r="1.9" />
+        <path d="M5.4 10.5a5.1 5.1 0 0 1 5.1-5.1" />
+      </g>
+      <path d="M17.5 13c.5 2.4 1.6 3.5 4 4-2.4.5-3.5 1.6-4 4-.5-2.4-1.6-3.5-4-4 2.4-.5 3.5-1.6 4-4z" />
+    </svg>
+  );
+}
+
+/** Helping create or improve EZ setup: EZ setup's disc, with a share mark where its sparkle is. */
+export function EzShareIcon({ size = 16, className }: { size?: number; className?: string }) {
+  const gap = useId();
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <mask id={gap}>
+        <rect width="24" height="24" fill="white" />
+        <circle cx="17.5" cy="17.5" r="8" fill="black" />
+      </mask>
+      <g mask={`url(#${gap})`}>
+        <circle cx="10.5" cy="10.5" r="8.5" />
+        <circle cx="10.5" cy="10.5" r="1.9" />
+        <path d="M5.4 10.5a5.1 5.1 0 0 1 5.1-5.1" />
+      </g>
+      <circle cx="20.5" cy="13.8" r="1.6" />
+      <circle cx="14.3" cy="17.5" r="1.6" />
+      <circle cx="20.5" cy="21.2" r="1.6" />
+      <path d="M15.7 16.7l3.4-2.1M15.7 18.3l3.4 2.1" />
+    </svg>
+  );
+}
+
+/** A small chip saying an app has EZ setup. */
 export function EasySetupChip() {
   return (
-    <span className="ai-chip easy-chip" title={t`Easy setup: Quiver Launcher finds your copy of the game and puts it where the app needs it.`}>
-      <WandSparkles size={10} aria-hidden="true" />
-      {t({ message: "Easy setup", comment: "Chip on apps whose game files Quiver Launcher finds and puts in place for the player" })}
+    <span className="ai-chip easy-chip" title={t`Quiver's EZ setup: all through Quiver. No need to set it up in the app's own launcher or any other way.`}>
+      <EzSetupIcon size={10} />
+      {t({ message: "EZ setup", comment: "Chip on apps whose game files Quiver Launcher finds and puts in place for the player" })}
     </span>
   );
 }
@@ -441,7 +485,7 @@ export type CardEntry = {
   tags: readonly string[];
   supportedOS: readonly string[];
   aiLevel?: Entry["aiLevel"];
-  /** Its launcher setup: the game files it lists make it Easy setup. */
+  /** Its launcher setup: the game files it lists make it EZ setup. */
   launcher?: { setupFiles?: readonly unknown[] };
   games: readonly { id: string; title: string }[];
   recommended: number;
@@ -566,7 +610,7 @@ export type CardLook = "box" | "wide";
 
 /**
  * A card's details, each shown or not (the launcher's Settings): its games, its kinds (its tags, as Quiver Launcher 3's
- * cards had over the name), what players said, when it was last updated, the platforms, the AI label, Easy setup, and New
+ * cards had over the name), what players said, when it was last updated, the platforms, the AI label, EZ setup, and New
  * on an app added lately. And the app's own icon beside its name (`ownIcon`).
  */
 export type CardDetail = "icon" | "subtitle" | "kinds" | "rating" | "updated" | "platforms" | "ai" | "setup" | "new";

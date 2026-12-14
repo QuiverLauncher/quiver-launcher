@@ -13,7 +13,7 @@ import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { versionLabel } from "./versions";
 import { OPEN_POPUP_GALLERY } from "./debug-popups";
-import { Bug } from "lucide-react";
+import { Bug, BugOff } from "lucide-react";
 
 type State = {
   available: LauncherUpdate | null;
@@ -80,6 +80,28 @@ export function useInfoPageEditing() {
   }, []);
   return unlocked && on;
 }
+/** Show all setup pills (Debug): every kind of blue "needs your..." pill on app pages, while info pages can be edited. */
+const PILLS_KEY = "quiver-debug-setup-pills";
+const PILLS_CHANGED = "quiver-debug-setup-pills-now";
+function showSetupPills(on: boolean) {
+  try {
+    if (on) localStorage.setItem(PILLS_KEY, "1");
+    else localStorage.removeItem(PILLS_KEY);
+  } catch {
+    /* Kept until the window closes. */
+  }
+  window.dispatchEvent(new Event(PILLS_CHANGED));
+}
+export function useAllSetupPills() {
+  const editing = useInfoPageEditing();
+  const [on, setOn] = useState(() => localStorage.getItem(PILLS_KEY) === "1");
+  useEffect(() => {
+    const now = () => setOn(localStorage.getItem(PILLS_KEY) === "1");
+    window.addEventListener(PILLS_CHANGED, now);
+    return () => window.removeEventListener(PILLS_CHANGED, now);
+  }, []);
+  return editing && on;
+}
 /** A pretend update, to see the banner and its notes: nothing installs. */
 function pretendUpdate(version: string) {
   set({
@@ -94,11 +116,17 @@ function pretendUpdate(version: string) {
 export function DebugSettings() {
   const { config, setSettings } = useLauncher();
   const editing = useInfoPageEditing();
+  const pills = useAllSetupPills();
   return (
     <div className="debug-tools">
       <button type="button" aria-pressed={editing} onClick={() => allowInfoEditing(!editing)}>
         {editing ? "Edit info page: on" : "Edit info page: off"}
       </button>
+      {editing && (
+        <button type="button" aria-pressed={pills} onClick={() => showSetupPills(!pills)}>
+          {pills ? "All setup pills: on" : "All setup pills: off"}
+        </button>
+      )}
       {/* Every info page tab's columns, boxes and widths as set here, to make them everyone's defaults. */}
       <button type="button" onClick={() => {
         const all: Record<string, unknown> = {};
@@ -116,7 +144,8 @@ export function DebugSettings() {
       <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_POPUP_GALLERY))}>
         See all popups
       </button>
-      <button type="button" onClick={() => unlockDebug(false)}>
+      <button type="button" className="debug-exit" onClick={() => unlockDebug(false)}>
+        <BugOff size={15} aria-hidden="true" />
         Exit debug mode
       </button>
     </div>

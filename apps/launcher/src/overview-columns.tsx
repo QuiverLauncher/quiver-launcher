@@ -24,6 +24,8 @@ const WIDTHS_KEY = (mode: Mode) => `page-columns-widths:${mode}`;
 /** Single column (every page, every player): one wide column, a box under another, each moved by its arrows. */
 const SINGLE_KEY = "page-columns-single";
 const ORDER_KEY = (tab: string) => `page-columns-order:${tab}`;
+/** A player's own order of a tab's boxes (a box header's Move up / Move down), over the tab's default, outside editing. */
+const MINE_KEY = (tab: string) => `page-columns-mine:${tab}`;
 const MIN = 200;
 const MAX = 640;
 
@@ -43,7 +45,15 @@ const KNOWN_KEY = (tab: string) => `page-columns-known:${tab}`;
  * hand stay away: they were known). */
 function withNew(cols: Cols, defaults: Cols, known: Set<string>): Cols {
   const next = cols.map((c) => [...c]) as Cols;
-  defaults.forEach((c, i) => c.forEach((id) => !known.has(id) && !next.some((n) => n.includes(id)) && next[i].push(id)));
+  defaults.forEach((c, i) =>
+    c.forEach((id, j) => {
+      if (known.has(id) || next.some((n) => n.includes(id))) return;
+      // After the box before it in the defaults, wherever the player put that one; else at its column's end.
+      const before = c.slice(0, j).reverse().find((b) => next.some((n) => n.includes(b)));
+      const col = before ? next.find((n) => n.includes(before))! : next[i];
+      col.splice(before ? col.indexOf(before) + 1 : col.length, 0, id);
+    }),
+  );
   return next;
 }
 
@@ -53,6 +63,8 @@ function loadCols(tab: string, defaults: Cols, ids: string[]): Cols {
   const known = new Set(read<string[]>(KNOWN_KEY(tab)) ?? (valid ? saved.flat() : defaults.flat()));
   const cols = valid ? withNew(saved, defaults, known) : defaults;
   try {
+    // A new box placed is kept placed: saved with the layout, as it's marked known, so it isn't lost.
+    if (valid) localStorage.setItem(COLS_KEY(tab), JSON.stringify(cols));
     localStorage.setItem(KNOWN_KEY(tab), JSON.stringify([...new Set([...known, ...defaults.flat()])]));
   } catch {
     /* Nothing kept. */
@@ -97,6 +109,7 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   // Single column: no longer offered (its right-click item is gone), so only one picked before still has it.
   const [single] = useState(() => localStorage.getItem(SINGLE_KEY) === "1");
   const [order, setOrder] = useState<string[]>(() => read<string[]>(ORDER_KEY(tab)) ?? []);
+  const [mine, setMine] = useState(() => read<Cols>(MINE_KEY(tab)));
   const grid = useRef<HTMLDivElement>(null);
   const menuEl = useRef<HTMLDivElement>(null);
 
@@ -108,6 +121,7 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     setMode(loadMode(tab));
     setHalf(loadHalf(tab));
     setOrder(read<string[]>(ORDER_KEY(tab)) ?? []);
+    setMine(read<Cols>(MINE_KEY(tab)));
   }
 
   // Not editable (Debug's Edit info page off): every player's the same: the tab's default, made while editing, else
@@ -117,7 +131,9 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     made && Array.isArray(made.cols)
       ? { ...made, cols: withNew(made.cols, defaults, new Set(made.known ?? made.cols.flat())) }
       : { mode: 1, cols: defaults, half: [], left: 300, right: 300 };
-  const fixed = editable ? cols : (base.cols.map((c) => c.filter((id) => ids.includes(id))) as Cols);
+  // Outside editing: the tab's default, in the player's own order where they moved boxes (new boxes as the default has them).
+  const own = mine && Array.isArray(mine) && mine.length === 3 ? withNew(mine, base.cols, new Set(mine.flat())) : base.cols;
+  const fixed = editable ? cols : (own.map((c) => c.filter((id) => ids.includes(id))) as Cols);
   const mode: Mode = single ? 1 : editable ? savedMode : base.mode;
   const halves = editable ? half : new Set(base.half);
   const used = editable ? allWidths[mode] : { left: base.left, right: base.right };
@@ -137,6 +153,12 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   };
 
   const save = (next: Cols) => {
+    // Outside editing, the player's own order; editing, the layout itself.
+    if (!editable) {
+      setMine(next);
+      localStorage.setItem(MINE_KEY(tab), JSON.stringify(next));
+      return;
+    }
     setCols(next);
     localStorage.setItem(COLS_KEY(tab), JSON.stringify(next));
   };
@@ -227,12 +249,14 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   useEffect(() => {
     const page = grid.current?.closest(".app-page");
     // Only while editing: its menu has nothing else (Single column is no longer in it).
-    const area = editable ? page : undefined;
-    if (!area) return;
+    const area = page;
+    if (!area || single) return;
     const on = (e: Event) => {
       const ev = e as MouseEvent;
       const el = ev.target as Element | null;
-      if (ev.defaultPrevented || el?.closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
+      if (ev.defaultPrevented || el?.closest("input, textarea, [contenteditable], [role=menu], [role=dialog], .own-copy-chip")) return;
+      // Not editing: anywhere in a box in these columns, unless something there has its own right-click (links, images, own menus).
+      if (!editable && !(el?.closest(".ov-box") && grid.current?.contains(el) && !el.closest("a[href], img, video, [data-own-menu]"))) return;
       ev.preventDefault();
       // On a box: it can be taken away first thing.
       const box = el?.closest<HTMLElement>(".ov-box")?.dataset.box;
@@ -401,6 +425,30 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
                   <span className="ov-menu-icon" aria-hidden="true">{byId.get(menu.box)?.icon}</span>
                   {t({ message: `Remove ${byId.get(menu.box)?.label}`, comment: "First in an app page's right-click on one of its boxes: take that box away" })}
                 </button>
+              </div>
+            )}
+            {!single && menu.box && byId.get(menu.box) && (
+              <div className="ov-menu-group">
+            {/* Above or below the box beside it in its column. */}
+            {(() => {
+              const id = menu.box!;
+              const col = shown.findIndex((c) => c.includes(id)) as 0 | 1 | 2;
+              if (col < 0) return null;
+              const at = shown[col].indexOf(id);
+              const label = byId.get(id)?.label;
+              return (
+                <>
+                  <button type="button" role="menuitem" className="ov-menu-item" disabled={at === 0} onClick={() => (place(id, col, at - 1), setMenu(undefined))}>
+                    <ArrowUp size={15} className="ov-menu-icon" aria-hidden="true" />
+                    {t({ message: `Move ${label} up`, comment: "An app page's right-click on one of its boxes: put it above the box before it" })}
+                  </button>
+                  <button type="button" role="menuitem" className="ov-menu-item" disabled={at === shown[col].length - 1} onClick={() => (place(id, col, at + 1), setMenu(undefined))}>
+                    <ArrowDown size={15} className="ov-menu-icon" aria-hidden="true" />
+                    {t({ message: `Move ${label} down`, comment: "An app page's right-click on one of its boxes: put it below the box after it" })}
+                  </button>
+                </>
+              );
+            })()}
               </div>
             )}
             {editable && !single && <div className="ov-menu-group">

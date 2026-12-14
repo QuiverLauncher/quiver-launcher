@@ -31,7 +31,7 @@ import { followTheme, type Theme } from "./theme";
 import type { LibraryView } from "./view";
 import { nearestInterfaceSize, pageZoom } from "./zoom";
 import { setupFileText } from "./port-setup";
-import { copiesNeeded, launchCopies, portFilesFor, withWrongInput } from "./own-copy";
+import { copiesNeeded, ezSetupOff, launchCopies, portFilesFor, withWrongInput } from "./own-copy";
 import { reportSaveLocations, reportSaveWarning, savesChanged, savesOf, savesOn, savesOnComputer } from "./saves";
 import { reportMissedPrograms, startPatterns } from "./start-programs";
 import { folderBeforePlay } from "./sync-folder";
@@ -1993,6 +1993,17 @@ export type Settings = {
   lastRunVersion?: string;
   /** The version the Support Quiver banner shows for, until it's dismissed. */
   supportBannerFor?: string;
+  /** Apps whose setup pills aren't shown beside Play (My files → Setup → Easy setup). */
+  setupPillsHidden?: string[];
+  /** Apps Easy setup isn't offered for (its popup's Don't offer Easy setup). */
+  easySetupOff?: string[];
+  /** Pills of files a game doesn't strictly need that the player dismissed: "app id/file id". */
+  pillsDismissed?: string[];
+  /** Settings → EZ setup, for every game: never offered, and its pills not shown above Play. */
+  ezSetupNever?: boolean;
+  ezPillsHidden?: boolean;
+  /** At a glance not shown on app info pages (their banner's right-click menu, or its own). */
+  infoGlanceOff?: boolean;
   /** The first-run notice offering to bring over a Quiver Launcher 3 library was answered. */
   oldLibraryNoticeSeen?: boolean;
   /** A Quiver Launcher 3 library was brought over here (importOld). */
@@ -3906,7 +3917,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // The game needs the player's own copy, which Quiver gets to it: asked for first.
       // From a shortcut too, which waits meanwhile: a Quiver it started shows its window for the question, and
       // whatever the player chooses that plays (the copy, Play without it, already set up) starts it through the shortcut.
-      if (!withoutCopy && copiesNeeded(catalog[id], install, config.os).length) {
+      if (!withoutCopy && !ezSetupOff(settings, id) && copiesNeeded(catalog[id], install, config.os).length) {
         if (shortcut?.hidden) await native.shortcutWindow(true).catch(() => {});
         return setUpCopy({ id, play: true, ...(shortcut ? { shortcut } : {}) });
       }

@@ -12,7 +12,7 @@ import { Say } from "./popup-text";
 import { Search as BtnSearch, ListPlus as BtnListPlus, LogIn as BtnLogIn, Link as BtnLink, RefreshCw as BtnRefreshCw, Link2Off as BtnLink2Off, Share2 as BtnShare2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Circle, CircleCheck, ListChecks, MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { SCROLL_SETTINGS } from "./card-menu";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -33,7 +33,7 @@ import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
 import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, compareApps, isLibrarySort, type LibrarySort } from "./sort";
-import { GlanceRows, HeroInfo } from "./hero-info";
+import { GLANCE_KINDS, GlanceRows, HeroInfo, glanceOffEverywhere, toggleGlanceEverywhere } from "./hero-info";
 import { Info as BannerInfo } from "lucide-react";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
@@ -192,6 +192,7 @@ export function LibraryPage({
   const colorMenu = useRef<((x: number, y: number) => void) | null>(null);
   // A right-click on the banners: Customise banners, which opens View options at its Banners section.
   const bannerMenu = useRef<((x: number, y: number) => void) | null>(null);
+  const [glanceSlides, setGlanceSlides] = useState(false);
   // After an update, the Support Quiver banner in the banners' place, until it's dismissed.
   const supportShown = useSupportBannerShown();
   const viewOpener = useRef<((x: number, y: number) => void) | null>(null);
@@ -1533,6 +1534,18 @@ export function LibraryPage({
             <SlidersHorizontal size={15} aria-hidden="true" />
             {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
           </button>
+          {/* At a glance on the banner: on or off, as View options' switch. The menu stays open. */}
+          <button role="menuitemcheckbox" aria-checked={view.bannerGlance} onClick={() => setView({ bannerGlance: !view.bannerGlance })}>
+            {view.bannerGlance ? <CircleCheck size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
+            {t({ message: "At a glance", comment: "Menu item on the library banners' right-click menu: shows or hides the At a glance box on the banner" })}
+          </button>
+          {/* Its slides, for every app: a list that opens in the menu, each on or off, the menu staying open. */}
+          <button role="menuitem" aria-expanded={glanceSlides} onClick={() => setGlanceSlides(!glanceSlides)}>
+            <ListChecks size={15} aria-hidden="true" />
+            {t({ message: "At a glance slides", comment: "Menu item on the library banners' right-click menu: opens a list of At a glance's kinds of slide to turn on or off" })}
+            <ChevronDown size={14} aria-hidden="true" className={glanceSlides ? "flipped" : undefined} />
+          </button>
+          {glanceSlides && <GlanceSlides />}
           <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
             <MoveHorizontal size={15} aria-hidden="true" />
             {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
@@ -1847,6 +1860,25 @@ function BannerIcon({ src, name }: { src?: string | null; name: string }) {
 }
 
 /** A banner's At a glance (View options' At a glance): its app's cards, as its page has them, its releases fetched. */
+/** The banners' menu's list of At a glance's slides, each turned on or off for every app. */
+export function GlanceSlides() {
+  const [off, setOff] = useState(glanceOffEverywhere);
+  return (
+    <div className="glance-slides" role="group">
+      {GLANCE_KINDS().map(([kind, icon, label]) => {
+        const on = !off.includes(kind);
+        return (
+          <button key={kind} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => (toggleGlanceEverywhere(kind), setOff(glanceOffEverywhere()))}>
+            {icon}
+            {label}
+            <span className="game-menu-check glance-menu-check">{on && <Check size={15} />}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function BannerGlance({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   const { client } = useLauncher();
   const [releases, setReleases] = useState<{ version: string; releasedAt: number; notes?: string }[]>();

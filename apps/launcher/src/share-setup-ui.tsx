@@ -4,14 +4,16 @@
  * In the page's More menu, and asked for under the app's details once they've played a port the catalog has no easy
  * setup for. Signed in only, as the site counts each account once.
  */
+import { EzShareIcon } from "@quiverlauncher/ui";
 import { useEffect, useRef, useState } from "react";
-import { CircleCheck, File, Folder, FolderPlus, FilePlus, Share2, X } from "lucide-react";
+import { ezOffered } from "./own-copy";
+import { InfoBox } from "./info-box";
+import { CircleCheck, File, Folder, FolderPlus, FilePlus, X, ShieldCheck, Send } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { fullDate } from "@quiverlauncher/ui";
 import { useAccount } from "./account";
-import { PanelFormHead } from "./detail";
 import { CharacterCount } from "./feedback";
 import { Dialog } from "./library";
 import { native, type CopyProgress } from "./native";
@@ -73,9 +75,11 @@ export function useShareSetup({ entry, install, onSignIn, focusBack }: { entry: 
   };
   const dialog =
     open && user && install && canShareSetup(entry, install, os) ? (
-      <Dialog label={t`Share your setup`} className="correction-dialog share-setup-dialog" onClose={close}>
+      <Dialog label={ezOffered(entry, os, install) ? t`Help improve EZ setup` : t`Help create EZ setup`} className="share-setup-dialog" onClose={close}>
         {sent ? (
-          <Thanks known={sent === "known"} onDone={close} />
+          <div className="detail-body">
+            <Thanks known={sent === "known"} onDone={close} />
+          </div>
         ) : (
           <ShareSetupForm
             entry={entry}
@@ -177,8 +181,8 @@ function ShareSetupForm({
   return (
     <form
       ref={form}
-      className="panel-form correction-form share-setup-form"
-      aria-label={t`Share your setup`}
+      className="detail-body share-setup-form"
+      aria-label={ezOffered(entry, os, install) ? t`Help improve EZ setup` : t`Help create EZ setup`}
       onSubmit={(e) => {
         e.preventDefault();
         if (!rows.length) return setMessage(t`Add the file the app needed first.`);
@@ -205,12 +209,14 @@ function ShareSetupForm({
         );
       }}
     >
-      <PanelFormHead title={t`Share your setup`} onClose={onClose} />
+      <h2>
+        <EzShareIcon size={18} /> {ezOffered(entry, os, install) ? t`Help improve EZ setup` : t`Help create EZ setup`}
+      </h2>
       <p className="share-setup-intro">
         <Trans>Got {name} running with your own copy of the game? Add the files it needed and say where they went. Once it&apos;s approved, Quiver sets the next player up the same way.</Trans>
       </p>
-      <p className="muted correction-note">
-        <Trans>Only each file&apos;s name, size and hash are sent. The file never leaves your computer.</Trans>
+      <p className="muted small share-setup-privacy">
+        <ShieldCheck size={14} aria-hidden="true" /> <Trans>Only each file&apos;s name, size and hash are sent. The file never leaves your computer.</Trans>
       </p>
       {rows.length > 0 && (
         <ul className="share-setup-files">
@@ -225,12 +231,20 @@ function ShareSetupForm({
         </p>
       )}
       {!full && (
-        <div className="share-setup-adds">
-          <button type="button" className="button secondary share-setup-add" disabled={busy || Boolean(reading)} onClick={() => void add(false)}>
-            <FilePlus size={16} aria-hidden="true" /> {rows.length ? <Trans>Add another file</Trans> : <Trans>Add a file</Trans>}
+        <div className="update-choices share-setup-adds">
+          <button type="button" className="add-choice update-choice" disabled={busy || Boolean(reading)} onClick={() => void add(false)}>
+            <FilePlus size={22} aria-hidden="true" />
+            <span>
+              <strong>{rows.length ? <Trans>Add another file</Trans> : <Trans>Add a file</Trans>}</strong>
+              <small><Trans>A ROM, disc image or other file it needed</Trans></small>
+            </span>
           </button>
-          <button type="button" className="button secondary" disabled={busy || Boolean(reading)} onClick={() => void add(true)}>
-            <FolderPlus size={16} aria-hidden="true" /> <Trans>Add a folder</Trans>
+          <button type="button" className="add-choice update-choice" disabled={busy || Boolean(reading)} onClick={() => void add(true)}>
+            <FolderPlus size={22} aria-hidden="true" />
+            <span>
+              <strong><Trans>Add a folder</Trans></strong>
+              <small><Trans>A folder of game files it needed</Trans></small>
+            </span>
           </button>
         </div>
       )}
@@ -249,17 +263,18 @@ function ShareSetupForm({
       <label className="share-setup-credit">
         <input type="checkbox" checked={credit} onChange={(e) => setCredit(e.target.checked)} /> <Trans>Show my account name on it once it&apos;s approved</Trans>
       </label>
-      <div className="review-editor-actions">
-        <button className="button" disabled={busy || Boolean(reading)}>
+      <div className="row share-setup-bar">
+        <button type="button" disabled={busy} onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </button>
+        <button className="primary" disabled={busy || Boolean(reading)}>
+          <Send size={16} aria-hidden="true" />
           {busy
-            ? t`Sharing…`
+            ? t`Sending…`
             : t({
-                message: "Share",
+                message: "Send to Quiver",
                 comment: "Button: send the player's setup of an app to Quiver",
               })}
-        </button>
-        <button type="button" className="button secondary" disabled={busy} onClick={onClose}>
-          <Trans>Cancel</Trans>
         </button>
       </div>
       {message && <p role="status">{message}</p>}
@@ -310,6 +325,9 @@ function SharedRowFields({ row, onChange, onRemove }: { row: SharedRow; onChange
  * Under an app's details: asks for the player's setup when the catalog has none for a port they've played, and
  * once they've shared one, says where it stands.
  */
+/** Asks an app's page to open its window to help create EZ setup (App details' Create), its detail the app's id. */
+export const EZ_CREATE = "quiver-ez-create";
+
 export function ShareSetupPrompt({ entry, install, onSignIn }: { entry: Entry; install: Install | undefined; onSignIn: () => void }) {
   const { config, settings, setSettings } = useLauncher();
   const { user, ownSetup } = useAccount();
@@ -330,7 +348,8 @@ export function ShareSetupPrompt({ entry, install, onSignIn }: { entry: Entry; i
   if (own) {
     const sent = fullDate(own.sentAt);
     return (
-      <section className="panel content-panel share-setup-panel" aria-label={t`Your setup`}>
+      <InfoBox id="share-setup" icon={<EzShareIcon size={15} />} title={t({ message: "HELP CREATE EZ SETUP", comment: "Title of the box asking the player to share how they set an app up, so Quiver can add EZ setup for it" })}>
+      <section className="share-setup-panel" aria-label={t`Your setup`}>
         <div className={`correction-status ${own.status === "approved" ? "done" : own.status}`}>
           <p className={own.status === "new" ? "muted" : undefined}>
             {own.status === "new"
@@ -343,22 +362,37 @@ export function ShareSetupPrompt({ entry, install, onSignIn }: { entry: Entry; i
         </div>
         {own.status === "rejected" && (
           <button type="button" className="link-button" onClick={share.start}>
-            <Share2 size={14} aria-hidden="true" /> <Trans>Share another</Trans>
+            <EzShareIcon size={14} /> <Trans>Help again</Trans>
           </button>
         )}
         {share.dialog}
       </section>
+      </InfoBox>
     );
   }
-  if (!asksForSetup(entry, install, config.os, settings.shareSetupHidden)) return share.dialog;
+  // An app with EZ setup already: the same, to help improve it.
+  const has = ezOffered(entry, config.os, install);
+  const asks = has
+    ? canShareSetup(entry, install, config.os) && Boolean(install?.lastPlayed) && !settings.shareSetupHidden?.includes(entry.id) && entry.projectType === "port"
+    : asksForSetup(entry, install, config.os, settings.shareSetupHidden);
+  if (!asks) return share.dialog;
   return (
-    <section className="panel content-panel share-setup-panel share-setup-prompt" aria-label={t`Share your setup`}>
+    <InfoBox
+      id="share-setup"
+      icon={<EzShareIcon size={15} />}
+      title={has ? t({ message: "HELP IMPROVE EZ SETUP", comment: "Title of the box asking the player to share how they set up an app that has EZ setup, to improve it" }) : t({ message: "HELP CREATE EZ SETUP", comment: "Title of the box asking the player to share how they set an app up, so Quiver can add EZ setup for it" })}
+    >
+    <section className="share-setup-panel share-setup-prompt" aria-label={t`Share your setup`}>
       <p>
-        <Trans>No easy setup yet. Got it running? Share how, and Quiver sets the next player up.</Trans>
+        {has
+          ? t`This app has Quiver's EZ setup. Something missing, or did you set it up differently? Help improve it: share your setup, feedback and ideas with Quiver's devs.`
+          : t`This app doesn't have Quiver's EZ setup yet. Got it running? Help create it: tell Quiver's devs which game files it needed and where they went, so every player after you gets set up in one click.`}
       </p>
+      {/* What sharing is, in a line. */}
+      <p className="muted small">{t`Sharing sends only each file's name, size and where it went. Never the files themselves.`}</p>
       <div className="row">
         <button type="button" className="button small" onClick={share.start}>
-          <Share2 size={14} aria-hidden="true" /> <Trans>Share your setup</Trans>
+          <EzShareIcon size={14} /> {has ? t`Help improve EZ setup` : t`Help create EZ setup`}
         </button>
         <button
           type="button"
@@ -375,5 +409,6 @@ export function ShareSetupPrompt({ entry, install, onSignIn }: { entry: Entry; i
       </div>
       {share.dialog}
     </section>
+    </InfoBox>
   );
 }

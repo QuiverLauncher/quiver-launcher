@@ -35,7 +35,7 @@ const TOPIC_LABELS: Record<CorrectionTopic, MessageDescriptor> = {
   quiver: msg`Quiver installing or launching it`,
   description: msg`Description or details`,
   downloads: msg`Releases or downloads`,
-  gameFiles: msg`Easy setup`,
+  gameFiles: msg`EZ setup`,
   games: msg`Linked games, their names or details`,
   links: msg`Links`,
   other: msg`Something else`,

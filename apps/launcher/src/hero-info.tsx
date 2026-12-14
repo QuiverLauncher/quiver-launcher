@@ -1,4 +1,5 @@
 import { Say as Sentences } from "./popup-text";
+import { useLibraryView } from "./library-view";
 import { plural, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Detail, Entry } from "@quiverlauncher/api";
@@ -33,14 +34,30 @@ const LIST_FOR = 5500;
 const FOLD_KEY = "app-hero-info-folded";
 /** Where the kinds of card turned off for an app are kept, by its id. */
 const OFF_KEY = "app-hero-info-off:";
-function readOff(id: string): string[] {
+/** Kinds turned off for every app (the library banners' right-click menu): OFF_KEY with this in place of an app's id. */
+const EVERY_APP = "*";
+/** Said as the kinds off for every app change, so each At a glance showing reads them again. */
+export const GLANCE_OFF_CHANGED = "quiver-glance-off";
+function readList(key: string): string[] {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(OFF_KEY + id) ?? "[]");
+    const kept: unknown = JSON.parse(localStorage.getItem(OFF_KEY + key) ?? "[]");
     return Array.isArray(kept) ? kept.filter((k): k is string => typeof k === "string") : [];
   } catch {
     return [];
   }
 }
+/** Off for this app, and off for every app. */
+const readOff = (id: string) => [...new Set([...readList(id), ...readList(EVERY_APP)])];
+/** The kinds off for every app. */
+export const glanceOffEverywhere = () => readList(EVERY_APP);
+/** Turns a kind on or off for every app. */
+export function toggleGlanceEverywhere(kind: string) {
+  const off = readList(EVERY_APP);
+  localStorage.setItem(OFF_KEY + EVERY_APP, JSON.stringify(off.includes(kind) ? off.filter((k) => k !== kind) : [...off, kind]));
+  window.dispatchEvent(new Event(GLANCE_OFF_CHANGED));
+}
+/** Every kind of card, for the banners' menu: its id, icon and name. */
+export const GLANCE_KINDS = () => ["install", "health", "changes", "lists", "alive", "time", "saves", "mods", "talk", "based", "runs", "meet-community", "meet-site", "meet-tips", "others", "pioneer", "milestone"].map((k) => [k, ...kindLabel(k)] as const);
 /** A card's kind: its copy's facts are one, the description's lists one, each other its own. */
 const kindOf = (id: string) => (id.startsWith("install") ? "install" : id.startsWith("list") ? "lists" : id.startsWith("changes") ? "changes" : id);
 /** Each kind's name and icon in the box's right-click menu. */
@@ -909,7 +926,7 @@ export function HeroInfo({
     });
 
   // More about it, each when it applies.
-  const { cloudSavesFor, config } = useLauncher();
+  const { cloudSavesFor, config, setNotice, setSettings } = useLauncher();
   if (install?.playTime && install.playTime >= 60) {
     const hrs = Math.floor(install.playTime / 3600);
     const time = hrs >= 1 ? plural(hrs, { one: "# hour", other: "# hours" }) : plural(Math.round(install.playTime / 60), { one: "# minute", other: "# minutes" });
@@ -1018,16 +1035,22 @@ export function HeroInfo({
 
   // Which kinds of card the player turned off for this app (a right-click on the box): left out of its turns.
   const [off, setOff] = useState<string[]>(() => readOff(entry.id));
-  useEffect(() => setOff(readOff(entry.id)), [entry.id]);
+  useEffect(() => {
+    setOff(readOff(entry.id));
+    const again = () => setOff(readOff(entry.id));
+    window.addEventListener(GLANCE_OFF_CHANGED, again);
+    return () => window.removeEventListener(GLANCE_OFF_CHANGED, again);
+  }, [entry.id]);
   const kinds = [...new Set(cards.map((c) => kindOf(c.id)))];
   const toggleKind = (kind: string) => {
     const next = off.includes(kind) ? off.filter((k) => k !== kind) : [...off, kind];
     // Never all of them: one at least stays.
     if (kinds.every((k) => next.includes(k))) return;
     setOff(next);
-    localStorage.setItem(OFF_KEY + entry.id, JSON.stringify(next));
+    localStorage.setItem(OFF_KEY + entry.id, JSON.stringify(next.filter((k) => !readList(EVERY_APP).includes(k))));
   };
   const menu = useRef<((x: number, y: number) => void) | null>(null);
+  const libraryView = useLibraryView();
   if (kinds.some((k) => !off.includes(k))) cards.splice(0, cards.length, ...cards.filter((c) => !off.includes(kindOf(c.id))));
 
   // The spotlight: an update or one on its way, and what players think, come round between every other card.
@@ -1070,6 +1093,8 @@ export function HeroInfo({
   const pin = () => {
     const next = !pinned;
     setPinned(next);
+    // Turned on: said to be experimental.
+    if (next) setNotice(t({ message: "Pinned At a glance is experimental. It may not always stay where you expect.", comment: "Popup when the player pins At a glance so it stays on screen as they scroll" }));
     try {
       localStorage.setItem("glance-pinned", next ? "1" : "0");
     } catch {
@@ -1199,6 +1224,17 @@ export function HeroInfo({
                 </button>
               );
             })}
+            {/* At a glance itself, on or off, as the banner's own menu has it: on a library banner, or an info page. */}
+            {(
+              <>
+                <hr className="menu-divider" />
+                <button type="button" role="menuitemcheckbox" aria-checked={onBanner ? libraryView.view.bannerGlance : true} onClick={() => (onBanner ? libraryView.set({ bannerGlance: !libraryView.view.bannerGlance }) : setSettings((s) => ({ ...s, infoGlanceOff: true })))}>
+                  <Telescope size={15} aria-hidden="true" />
+                  {t({ message: "Show At a glance", comment: "At a glance's right-click menu on a library banner: shows or hides At a glance there" })}
+                  <span className="game-menu-check glance-menu-check">{(onBanner ? libraryView.view.bannerGlance : true) && <Check size={15} />}</span>
+                </button>
+              </>
+            )}
           </>
         )}
       </Popover>

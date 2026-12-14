@@ -5,6 +5,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 
+const OPEN_BOX = "quiver-open-box";
+/** Opens a box from elsewhere, whether it's on the page now or comes later. */
+export function openBox(id: string) {
+  try {
+    localStorage.setItem(`info-box-open:${id}`, "1");
+  } catch {
+    /* Not kept: one on the page still opens. */
+  }
+  window.dispatchEvent(new CustomEvent(OPEN_BOX, { detail: id }));
+}
+
 export function InfoBox({ id, icon, title, count, end, sub, children }: { id: string; icon: ReactNode; title: ReactNode; count?: string; /** At the right of its title bar, before its chevron. */ end?: ReactNode; /** Inside another box: smaller. */ sub?: boolean; children: ReactNode }) {
   const key = `info-box-open:${id}`;
   const [open, setOpen] = useState(() => localStorage.getItem(key) !== "0");
@@ -15,6 +26,11 @@ export function InfoBox({ id, icon, title, count, end, sub, children }: { id: st
       /* Not kept: it still opens and folds. */
     }
   }, [key, open]);
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent<string>).detail === id && setOpen(true);
+    window.addEventListener(OPEN_BOX, on);
+    return () => window.removeEventListener(OPEN_BOX, on);
+  }, [id]);
   return (
     <section className={sub ? "panel content-panel readme info-box sub" : "panel content-panel readme info-box"} data-open={open || undefined}>
       <h2>

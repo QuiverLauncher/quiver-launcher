@@ -656,8 +656,7 @@ main.app-main { padding: 0 0 40px; }
 .app-actions > :is(button.grow-label, button.more-actions) svg { width: 21px; height: 21px; }
 .app-actions .row { gap: 12px; flex-wrap: nowrap; }
 .app-actions .row > button { flex: none; }
-/* On an app's page, the shield (and pin) before Play rather than after it. */
-.app-actions .pinned-action > :is(.blocked-mark, .unverified-mark, .pin-mark) { order: -1; }
+/* On an app's page, the shield (and pin) after Play, which starts the row, in line with the setup pills above. */
 .app-actions .primary, .app-actions .wide { width: auto; min-width: 200px; }
 .app-actions .get-split { width: auto; }
 .app-actions .get-split > .get-more { width: 46px; min-width: 0; padding: 0; }
@@ -1653,16 +1652,122 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 .program-prompt .choices button { flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 14px; text-align: left; }
 .program-prompt .choices button .muted { font-size: 12px; overflow-wrap: anywhere; }
 /* The player's own copy of the game: a chip in the app page's Play row for each one it takes; and the dialog that sets it up. */
-.app-actions button.own-copy-chip { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; gap: 7px; border-radius: 999px; font-size: 14px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* The setup pills look as the path's game pill does, in each theme and over art; needed, tinted blue. */
+.app-page :is(.app-actions, .copy-pills-list) button.own-copy-chip.own-copy-chip { --chip-bg: color-mix(in srgb, var(--strong) 18%, transparent); --chip-hover: color-mix(in srgb, var(--strong) 28%, transparent); display: inline-flex; align-items: center; align-self: center; height: auto; min-height: 0; padding: 4px 11px; gap: 6px; border: 0; border-radius: var(--radius-pill); font-size: var(--size-12); line-height: 1.4; color: var(--strong); background: var(--chip-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--strong) 14%, transparent); }
+.app-page :is(.app-actions, .copy-pills-list) button.own-copy-chip.own-copy-chip:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--chip-hover); }
+.app-backdrop.has-art :is(.app-actions, .copy-pills-list) button.own-copy-chip { --chip-bg: rgb(90 90 90 / 0.6); --chip-hover: rgb(110 110 110 / 0.75); color: #fff; backdrop-filter: blur(6px); }
+:root[data-theme="light"] :is(.app-actions, .copy-pills-list) button.own-copy-chip { --chip-bg: color-mix(in srgb, var(--strong) 9%, transparent); --chip-hover: color-mix(in srgb, var(--strong) 17%, transparent); color: var(--fg); box-shadow: none; }
+:root[data-theme="light"] .app-backdrop.has-art :is(.app-actions, .copy-pills-list) button.own-copy-chip { --chip-bg: color-mix(in srgb, var(--bg) 78%, transparent); --chip-hover: var(--bg); color: var(--text-2); box-shadow: 0 3px 10px rgb(0 0 0 / 0.2); }
+:is(.app-actions, .copy-pills-list) button.own-copy-chip.needed.needed { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:is(.app-actions, .copy-pills-list) button.own-copy-chip.needed.needed:is(:hover, :focus-visible, [aria-expanded="true"]) { background: color-mix(in srgb, var(--accent) 36%, transparent); }
+.app-page :is(.app-actions, .copy-pills-list) button.own-copy-chip.own-copy-chip > svg { width: 13px; height: 13px; }
 .own-copy-chip .own-copy-name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.own-copy-chip .own-copy-state { color: var(--muted); }
-.own-copy-chip.ready > svg, .own-copy-chip.ready .own-copy-state { color: var(--green); }
-.app-actions button.own-copy-chip.needed { color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.own-copy-chip .own-copy-state { opacity: 0.75; }
+.own-copy-chip.ready > svg:last-child { color: var(--green); }
 .own-copy-chip .flipped { transform: rotate(180deg); }
-/* More than two, shown: on their own line under the Play row. */
-.own-copy-chips { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; }
+/* My files → Setup → Easy setup: blue when the game has it, as a needed pill is; opened, its pills. */
+.panel-action.easy-setup-action, .panel-action.easy-setup-action:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.panel-action.easy-setup-action:hover { background: color-mix(in srgb, var(--accent) 36%, transparent); }
+/* A setup popup's head: the game and kind of file in a pill, as the game's own, and the version on a row under it. */
+.detail.choose.own-copy-prompt { width: min(820px, 100%); }
+.copy-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 24px; margin-bottom: 8px; }
+.copy-head > button { flex: none; min-width: 190px; margin-left: auto; justify-content: center; }
+.copy-head-pill.ok { background: color-mix(in srgb, #3ecf6e 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #3ecf6e 50%, transparent); }
+.copy-head-pill.ok > svg { color: #3ecf6e; }
+.copy-head-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; padding: 4px 11px; border-radius: var(--radius-pill); font-size: var(--size-12); line-height: 1.4; color: var(--strong); background: color-mix(in srgb, var(--strong) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--strong) 14%, transparent); }
+.copy-head-type { padding-left: 8px; border-left: 1px solid color-mix(in srgb, var(--strong) 30%, transparent); color: var(--accent); font-weight: 600; }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .copy-head-version { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 96px; font-size: 13px; color: var(--strong); }
+.copy-head-version > span { flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* A folder that will do in the file's place: "or", then its own row. */
+.detail.choose.own-copy-prompt .detail-body > h2.copy-head-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.copy-head-label { flex: none; }
+.copy-head-game { flex: 1; width: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--accent); }
+.detail.choose.own-copy-prompt .detail-body > p.copy-head-about { margin-bottom: 18px; }
+.copy-status { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; font-size: 13px; color: var(--strong); }
+.copy-status > p { display: flex; align-items: flex-start; gap: 7px; margin: 0; }
+.copy-status > p > svg { flex: none; margin-top: 2px; color: var(--muted); }
+.copy-status.wrong > p > svg { color: var(--danger); }
+.copy-status.good > p > svg { color: #3ecf6e; }
+.project-details dd.ez-offered { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
+.project-details dd.ez-offered.off { color: var(--muted); }
+/* A pill of a file the game doesn't strictly need: an x on hover dismisses it. */
+.own-copy-dismiss { display: none; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: -4px; border-radius: 50%; color: var(--muted); }
+.own-copy-chip:is(:hover, :focus-visible) > .own-copy-dismiss { display: inline-flex; }
+.own-copy-dismiss:hover { background: color-mix(in srgb, var(--strong) 18%, transparent); color: var(--strong); }
+/* Report a problem's steps: the setup's big buttons, each step fading in. */
+.detail.choose.report-kinds { width: min(560px, 100%); }
+.report-kinds .report-step { margin-top: 12px; animation: report-step-in 0.25s ease both; }
+.report-kinds .report-step > .update-choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; }
+.report-kinds .report-step > .update-choice:is(:hover, :focus-visible) { border-color: var(--accent); background: var(--accent-soft); }
+.report-kinds .report-step > .update-choice:is(:hover, :focus-visible) > svg { color: var(--accent); }
+/* Each kind its colour: its icon, and its hover in the same. */
+.report-kinds .report-step > .update-choice[data-tone="red"] { --tone: #f05252; }
+.report-kinds .report-step > .update-choice[data-tone="orange"] { --tone: #f59e0b; }
+.report-kinds .report-step > .update-choice[data-tone="yellow"] { --tone: #facc15; }
+.report-kinds .report-step > .update-choice[data-tone]:is(:hover, :focus-visible) { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.report-kinds .report-step > .update-choice[data-tone]:is(:hover, :focus-visible) > svg { color: var(--tone); }
+/* Its last row: Back and Cancel at the right, lined up with the buttons above. */
+.detail.choose.report-kinds:not(.setup) .detail-body > .row { justify-content: flex-end; margin: 16px 0 0; padding: 0; }
+.detail.choose.report-kinds:not(.setup) .detail-body > .row > button { flex: none; width: auto; margin: 0; }
+@keyframes report-step-in { from { opacity: 0; transform: translateY(6px); } }
+/* Player feedback's small GitHub box: ideas, bugs and issues to the app's own issues page. */
+.feedback-issues { display: flex; align-items: center; gap: 12px; }
+.feedback-issues > p { display: grid; gap: 2px; flex: 1; min-width: 0; margin: 0; font-size: 13px; }
+.feedback-issues > p .muted { font-size: 12px; }
+.feedback-issues > a.button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--field); color: var(--strong); font-size: 13px; text-decoration: none; }
+.feedback-issues > a.button:is(:hover, :focus-visible) { background: var(--field-hover); }
+.copy-head-or { margin: 6px 0; font-size: 12px; color: var(--muted); }
+.copy-head-or + .copy-head { margin-bottom: 16px; }
+/* Above a setup popup's buttons, in yellow: choosing starts a copy. */
+.own-copy-warning { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 8px; font-size: 13px; color: #f5c542 !important; }
+.own-copy-warning > svg { flex: none; margin-top: 2px; }
+:root[data-theme="light"] .own-copy-warning { color: #8a6100 !important; }
+/* A setup popup's two grey buttons, on its left. */
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin-top: 120px; }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-width: 0; min-height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > button:not(.primary) { background: var(--field); color: var(--text-2); }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > button:not(.primary):is(:hover, :focus-visible) { background: var(--field-hover); color: var(--strong); }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > button[aria-pressed="true"] { color: var(--strong); }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > button[aria-pressed="true"] > svg { color: #3ecf6e; }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > .own-copy-launch { gap: 8px; }
+.own-copy-launch > span { display: inline-flex; align-items: center; gap: 6px; }
+.own-copy-launch > small { font-size: 12px; color: var(--muted); }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > :is(.own-copy-cancel, .own-copy-done) { margin-left: auto; }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-bar > .own-copy-cancel { color: var(--accent); }
+.own-copy-grey { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin-top: 14px; }
+.own-copy-grey > button { width: auto; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--field); color: var(--text-2); font-size: 13px; }
+.own-copy-grey > button:is(:hover, :focus-visible) { background: var(--field-hover); color: var(--strong); }
+/* Setup's title, while needed files are waiting: Easy setup available. */
+.easy-setup-note { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); }
+/* Easy setup's files, a row each: set up (green check) or not, and where its copy is; then flashing when asked for. */
+.easy-setup-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.easy-setup-files button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 12px; border-radius: 8px; background: var(--field); text-align: left; font-size: 14px; }
+.easy-setup-files button:is(:hover, :focus-visible) { background: var(--field-hover); }
+.easy-setup-files button > svg { flex: none; margin-top: 2px; color: var(--muted); }
+.easy-setup-files button.ready > svg { color: var(--green); }
+.easy-setup-files button.needed > svg { color: var(--accent); }
+.easy-setup-file { display: grid; gap: 2px; min-width: 0; }
+.easy-setup-file small { margin-left: 6px; color: var(--muted); font-size: 11px; }
+.easy-setup-path { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.easy-setup-form[data-flash] { border-radius: 10px; animation: easy-setup-flash 0.8s ease-in-out 3; }
+@keyframes easy-setup-flash { 50% { background: color-mix(in srgb, var(--accent) 30%, transparent); box-shadow: 0 0 0 2px var(--accent); } }
+@media (prefers-reduced-motion: reduce) { .easy-setup-form[data-flash] { animation: none; box-shadow: 0 0 0 2px var(--accent); } }
+.panel-action.easy-setup-action > svg, .panel-action.easy-setup-action::after { color: var(--accent); border-color: var(--accent); }
+.copy-pills-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.copy-pills-list.above-actions { margin-bottom: 8px; }
+.copy-pills-list.above-actions:empty { display: none; }
+/* More than two, shown: stacked above their pill, over the page, which doesn't grow. */
+.own-copy-fold { position: relative; display: inline-flex; }
+.own-copy-chips { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: max-content; }
 .own-copy-prompt .choices { display: grid; gap: 6px; margin: 10px 0; }
 /* However many copies turn up, the list scrolls and the buttons under it stay in sight. */
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .own-copy-found { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 96px; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--strong) 6%, transparent); }
+.detail.choose.own-copy-prompt:not(.setup) .detail-body > .copy-head-version:has(+ .own-copy-found) { margin-bottom: 12px; }
+.own-copy-found-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.own-copy-found-head > p { margin: 0; }
+.own-copy-found-head > button { display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 0; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.own-copy-found-head > button:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--strong); }
+.own-copy-found > .link-button { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; width: auto; min-height: 0; padding: 0; }
 .own-copy-choices { max-height: min(42vh, 340px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
 .own-copy-others { display: block; margin: 0 0 10px; font-size: 13px; }
 .own-copy-looking { display: flex; align-items: center; gap: 8px; }
@@ -3223,7 +3328,7 @@ body:has(.tv-mode) .account-menu-name { display: block; }
 .app-page[data-tv] .app-actions .get-split > .primary:first-child { border-radius: 12px 0 0 12px; }
 .app-page[data-tv] .app-actions .get-split > .get-more { width: 56px; padding: 0; border-radius: 0 12px 12px 0; }
 .app-page[data-tv] .app-actions .progress { width: 340px; height: 54px; border-radius: 12px; }
-.app-page[data-tv] .app-actions button.own-copy-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 16px; }
+.app-page[data-tv] :is(.app-actions, .copy-pills-list) button.own-copy-chip { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 16px; }
 .app-page[data-tv] .app-content { font-size: 16px; }
 .app-page[data-tv] .content-panel dl { font-size: 14px; }
 .tv-readme { width: 100%; justify-content: flex-start; padding: 18px 22px; border-radius: 12px; font-size: 16px; }
@@ -9757,3 +9862,34 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 @keyframes game-curtain-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes game-curtain-pulse { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.08); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .game-curtain-icon { animation: none; } }
+/* Exit debug mode: red, with its icon. */
+button.debug-exit { display: inline-flex; align-items: center; gap: 6px; color: var(--danger) !important; }
+button.debug-exit:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--danger) 16%, transparent) !important; color: var(--red-strong, var(--danger)) !important; }
+/* Report a problem's options: each starts at the left (a short one isn't centred), its icon grey until hovered. */
+.detail.choose.report-kinds:not(.setup) .report-step > .add-choice.update-choice { justify-content: flex-start; }
+.detail.choose.report-kinds:not(.setup) .report-step > .add-choice.update-choice > span { flex: 1; min-width: 0; }
+.detail.choose.report-kinds:not(.setup) .report-step > .add-choice.update-choice > svg { color: var(--muted); }
+.detail.choose.report-kinds:not(.setup) .report-step > .add-choice.update-choice[data-tone]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.detail.choose.report-kinds:not(.setup) .report-step > .add-choice.update-choice[data-tone]:is(:hover, :focus-visible) > svg { color: var(--tone); }
+/* My review: How did it run? in the top right corner, beside who's writing it, not on a row of its own. */
+form.review-editor > .review-header.review-editor-head { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+form.review-editor > .review-header.review-editor-head > .review-editor-result { flex: none; margin: 0 0 0 auto; align-self: flex-start; }
+
+/* App details' EZ setup, not offered: Create fades in as it's hovered. */
+.project-details dd.ez-offered.off .ez-create { display: inline-flex; align-items: center; gap: 5px; width: auto; min-height: 0; margin-left: 8px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.project-details [data-cell="ez-setup"]:is(:hover, :focus-within) dd.ez-offered.off .ez-create { opacity: 1; pointer-events: auto; }
+
+/* Help create EZ setup: as Quiver's newer popups (EZ setup's), its add buttons the setup's big ones, side by side. */
+.detail.choose.share-setup-dialog { width: min(680px, 100%); }
+.share-setup-dialog .share-setup-privacy { display: flex; align-items: center; gap: 6px; }
+.share-setup-dialog .update-choices.share-setup-adds { grid-template-columns: 1fr 1fr; margin: 8px 0 4px; }
+.share-setup-dialog .share-setup-adds > .update-choice { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; opacity: 1; }
+.share-setup-dialog .share-setup-adds > .update-choice > svg { color: var(--muted); }
+.share-setup-dialog .share-setup-adds > .update-choice:is(:hover, :focus-visible):not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+.share-setup-dialog .share-setup-adds > .update-choice:is(:hover, :focus-visible):not(:disabled) > svg { color: var(--accent); }
+.detail.choose.share-setup-dialog:not(.setup) .detail-body > .row.share-setup-bar { justify-content: flex-end; gap: 8px; margin: 18px 0 0; }
+/* Every popup's big choice buttons: their icon and words start at the left, never centred (a short one was set in). */
+.detail.choose:not(.setup) .add-choice.update-choice { justify-content: flex-start; text-align: left; }
+.detail.choose:not(.setup) .add-choice.update-choice > span { flex: 1; min-width: 0; }
+.detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice > svg { color: var(--muted); }
+.detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice:is(:hover, :focus-visible):not(:disabled) > svg { color: var(--accent); }

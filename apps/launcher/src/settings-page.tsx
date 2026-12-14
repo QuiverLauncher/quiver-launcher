@@ -5,6 +5,7 @@
  * with a way back to the list; Back from a section goes to the list first.
  */
 import { createPortal } from "react-dom";
+import { EzSetupIcon } from "@quiverlauncher/ui";
 import { CustomDot } from "./look-dot";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
 import { Gamepad, MonitorCog, Sun, Moon, Tv, MonitorOff, GalleryHorizontal, GalleryHorizontalEnd, GalleryThumbnails, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ArrowRight, ChevronRight, Clock, Cloud, Disc3, Folder, FolderInput, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, X, Rows3, AlertTriangle, ChevronDown } from "lucide-react";
@@ -50,6 +51,7 @@ import type { Theme } from "./theme";
 import type { Entry } from "@quiverlauncher/api";
 import { INTERFACE_SIZES, boxZoom } from "./zoom";
 import { GameCopySettings } from "./own-copy-settings";
+import { ezAbout } from "./own-copy-setup";
 import { foldersOn, shortcutsOn, useConsolePicks } from "./detail";
 import { filterSettings, highlightMatches } from "./settings-search";
 import { OptionText, SettingsDivider, SettingsGroup, SettingsHeading } from "./settings-heading";
@@ -338,6 +340,26 @@ function GameCopiesPart({ shown }: { shown?: boolean }) {
       details={t({ message: "When an app needs your own copy of a game, like a ROM or a disc image, Quiver looks for it in these folders, and nowhere else.", comment: "Settings: description under the Game copies heading, while it's open" })}
     >
       <GameCopySettings />
+    </SubSection>
+  );
+}
+
+/** Apps folder's EZ setup: what it is, and its choices for every game; each game's own are in its page's Setup. */
+function EzSetupPart() {
+  const { config, settings, setSettings } = useLauncher();
+  if (!foldersOn(config.os)) return null;
+  return (
+    <SubSection icon={<EzSetupIcon size={17} />} title={t`Quiver's EZ setup`} summary={t`Your game files, set up for you`} details={ezAbout()}>
+      <section className="settings-section" aria-label={t`EZ setup`}>
+        <label className="toggle">
+          <input type="checkbox" role="switch" checked={!settings.ezPillsHidden} disabled={settings.ezSetupNever} onChange={(e) => setSettings((s) => ({ ...s, ezPillsHidden: !e.target.checked }))} />
+          <span>{t`Show beside the Play button`}</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" role="switch" checked={Boolean(settings.ezSetupNever)} onChange={(e) => setSettings((s) => ({ ...s, ezSetupNever: e.target.checked }))} />
+          <span>{t`Never offer EZ setup`}</span>
+        </label>
+      </section>
     </SubSection>
   );
 }
@@ -1071,6 +1093,7 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
           <AppUpdatesPart shown={part === "app-updates"} />
           <OwnLauncherSetting />
           <WindowsRunnerSetting />
+          <EzSetupPart />
           <GameCopiesPart shown={part === "copies"} />
           <CloudSavesPart shown={part === "cloud"} />
           {/* The download cache. */}

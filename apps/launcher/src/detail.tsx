@@ -4,10 +4,14 @@
  * the player's tags.
  */
 import { Sparkles as TitleSparkles } from "lucide-react";
+import { EZ_CREATE } from "./share-setup-ui";
+import { canShareSetup } from "./share-setup";
+import { ezOffered } from "./own-copy";
 import { Say } from "./popup-text";
 import { Zap as BtnZap, ZapOff as BtnZapOff, Trash2 as BtnTrash2 } from "lucide-react";
 import { CardArt } from "./library-view";
 import { Anchor as AnchorIcon } from "lucide-react";
+import { ezAbout } from "./own-copy-setup";
 import { ListMusic as GroupPlaylists, Tag as GroupTag, Tags as GroupCatalogTags, Gamepad2 as GroupConsoles } from "lucide-react";
 import { SettingRow } from "./settings-heading";
 import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type SVGProps, type ReactNode } from "react";
@@ -24,7 +28,7 @@ import { Download as TagDownload, Save as TagSave, Gamepad2 as TagGamepad, Puzzl
 import { Filter, Search as SearchIcon, Zap as PioneerIcon, ScrollText as NotesIcon, History as ReleasesIcon, FileText, MonitorCheck as PlatformOnlyIcon, Package as KindStable, FlaskConical as KindBeta, Moon as KindNightly, ClockArrowUp as LatestOnlyIcon, Layers as GroupIcon, Layers2 as GroupLatestIcon, Hourglass, Globe, CircleCheckBig as ShowInstalledIcon } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { ApiError, providerFor, type AiUse, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type ReleaseScan, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
-import { EasySetupChip, OS_ICONS, OS_NAMES, ReleaseBadge, alertTitles, badgeState, hasEasySetup, fullDate, platformList, relativeTime, tagLabel } from "@quiverlauncher/ui";
+import { EzSetupIcon, EzShareIcon, OS_ICONS, OS_NAMES, ReleaseBadge, alertTitles, badgeState, fullDate, platformList, relativeTime, tagLabel } from "@quiverlauncher/ui";
 import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { Markdown, readmeImages, resolveUrl } from "@quiverlauncher/ui/markdown";
 import { chaptersOf, features, gameTagsOf, iconFor, linkListOf, ReadmeChapters, searchWords, suggestionsFor } from "./readme-chapters";
@@ -2644,7 +2648,9 @@ export function useAppLinks(entry: Entry, detail: Detail | null | undefined): { 
 }
 
 export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail: Detail | null | undefined; source: Source | null | undefined }) {
-  const { settings, setSettings, client, config } = useLauncher();
+  const { settings, setSettings, client, config, installs } = useLauncher();
+  // EZ setup offered: the catalog's files, or the installed app's own.
+  const offered = ezOffered(entry, config.os, installs[entry.id]);
   // Links: Discord, Ko-fi and the like, found in its README (asked as the README box asks it, shared) and its website.
   const [readmeText, setReadmeText] = useState<string | undefined>(() => keptAnswer<ReadmeText | null>(appKey.readme(entry.slug))?.markdown);
   useEffect(() => {
@@ -2745,12 +2751,21 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
               </ul>
               )}
             </dd>
-            {/* Not a cell of its own, which would take a row more. Its title says what it means. */}
-            {hasEasySetup(entry) && (
-              <dd className="easy-setup">
-                <EasySetupChip />
-              </dd>
-            )}
+          </div>
+          {/* EZ setup: a cell of its own, Offered or Not offered. */}
+          <div data-cell="ez-setup">
+            <dt>
+              <Trans comment="App details: whether Quiver's EZ setup sets up this game's files">EZ setup</Trans>
+            </dt>
+            <dd className={offered ? "ez-offered" : "ez-offered off"} data-tip={`${offered ? t`Offered for this app.` : t`Not offered for this app yet.`} ${ezAbout()}`}>
+              <EzSetupIcon size={15} /> {offered ? t({ message: "Offered", comment: "App details: EZ setup is offered for this app" }) : t({ message: "Not offered", comment: "App details: EZ setup isn't offered for this app" })}
+              {/* Not offered: Create fades in on hover, opening the window to help create it. */}
+              {!offered && canShareSetup(entry, installs[entry.id], config.os) && (
+                <button type="button" className="ez-create" onClick={() => window.dispatchEvent(new CustomEvent(EZ_CREATE, { detail: entry.id }))}>
+                  <EzShareIcon size={13} /> {t({ message: "Create", comment: "App details: button beside Not offered, to help create EZ setup for this app" })}
+                </button>
+              )}
+            </dd>
           </div>
 
           <div data-cell="release">

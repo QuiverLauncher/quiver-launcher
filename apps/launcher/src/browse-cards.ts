@@ -17,7 +17,7 @@ export type BrowseCards = {
 
 /**
  * Box art, with every detail but New: the app's icon, its kinds, both what players said and when it was updated, and
- * Easy setup; long names cut short.
+ * EZ setup; long names cut short.
  */
 export const DEFAULT_BROWSE_CARDS: BrowseCards = { look: "box", details: ["icon", "subtitle", "kinds", "rating", "updated", "platforms", "ai", "setup"], wrap: false };
 
@@ -34,7 +34,7 @@ export const DETAIL_NAMES: Record<CardDetail, MessageDescriptor> = {
   updated: msg({ message: "Last updated", comment: "Browse card detail: when the app's latest release came out" }),
   platforms: msg({ message: "Platforms", comment: "Browse card detail: icons for Windows, Linux, macOS, Android" }),
   ai: msg({ message: "AI label", comment: "Browse card detail: AI-assisted or Mostly AI" }),
-  setup: msg({ message: "Easy setup", comment: "Browse card detail: a chip on apps whose game files Quiver Launcher finds and puts in place" }),
+  setup: msg({ message: "EZ setup", comment: "Browse card detail: a chip on apps whose game files Quiver Launcher finds and puts in place" }),
   new: msg({ message: "New badge", comment: "Browse card detail: a badge on apps added to the catalog lately" }),
 };
 

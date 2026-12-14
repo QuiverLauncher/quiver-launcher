@@ -23,7 +23,7 @@ import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
 import { SettingRow, SettingsGroup } from "./settings-heading";
 import { RefreshCw as RowUpdatesIcon, Bell as RowOfferIcon, Download as RowAutoIcon, Anchor as RowStayIcon, Settings2 as RowDefaultIcon, Tag as RowReleasesIcon, Package as RowMainIcon, FlaskConical as RowPreIcon, Moon as RowNightlyIcon, Check as RowInstalledIcon, HardDrive as RowDriveIcon, Folder as FolderIcon, FolderCheck, FilePlus } from "lucide-react";
-import { Volume2, VolumeX, Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
+import { Bug, Circle, Lightbulb, Gamepad2, Volume2, VolumeX, Gamepad, GalleryHorizontal, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
 import { Activity, HeartPulse, Image as ImageIcon } from "lucide-react";
 import { Package as SectionReleases, History as SectionVersions, Link2 as SectionLink2, Wrench as SectionWrench, Library as SectionLibrary } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
@@ -31,16 +31,16 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { MessageDescriptor } from "@lingui/core";
-import { Artwork, OS_NAMES, PlatformIcons, ReleaseBadge, SourcedImage, cardSources, warmImage } from "@quiverlauncher/ui";
+import { Artwork, OS_NAMES, PlatformIcons, ReleaseBadge, SourcedImage, cardSources, warmImage, EzSetupIcon } from "@quiverlauncher/ui";
 import { PORTABLE_FILE, placeOf, availableOn, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { InfoLookOptions } from "./info-look";
-import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
+import { Dialog, GlanceSlides, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
 import { CardArt, BrowseCardOptions, LOOK_SETTINGS, browseCardSource, layoutTip, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
-import { DebugBrand, UpdateBanner, useDebugUnlocked, useInfoPageEditing, useUpdateCheck } from "./update";
+import { type Source, PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { DebugBrand, UpdateBanner, useAllSetupPills, useDebugUnlocked, useInfoPageEditing, useUpdateCheck } from "./update";
 import { useSupportBannerCheck } from "./support-banner";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -94,10 +94,10 @@ import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { closesOutside } from "./overlay";
-import { OwnCopyChips, OwnCopyPrompt } from "./own-copy-setup";
+import { EASY_SETUP_ASKED, EasySetup, EasySetupNote, OwnCopyChips, OwnCopyPrompt, SamplePills } from "./own-copy-setup";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
-import { ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
-import { copiesNeeded } from "./own-copy";
+import { EZ_CREATE, ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
+import { copiesNeeded, ezPillsHidden, ezSetupOff } from "./own-copy";
 import { GameCopiesNotice } from "./own-copy-settings";
 import { AppUpdatesNotice } from "./app-updates";
 import { ReleaseFiles } from "./release-files";
@@ -1384,15 +1384,15 @@ function BrowsePage({
             )}
             {pill(
               "setup",
-              filters.setup && t`Easy setup`,
+              filters.setup && t`EZ setup`,
               <select
                 aria-label={t`Setup`}
-                title={t`Easy setup: Quiver Launcher finds your copy of the game and puts it where the app needs it.`}
+                title={t`Quiver's EZ setup: all through Quiver. No need to set it up in the app's own launcher or any other way.`}
                 value={filters.setup ?? ""}
                 onChange={set("setup")}
               >
                 <option value="">{t`Any setup`}</option>
-                <option value="easy">{t`Easy setup only`}</option>
+                <option value="easy">{t`EZ setup only`}</option>
               </select>,
             )}
             {/* Up here with the filters, not under the list, which loads more as it's reached. */}
@@ -1572,7 +1572,7 @@ function BrowseAction({ entry, onOpen }: { entry: Entry; onOpen: (e: Entry, at?:
 /** The one button a card needs: Add, Install, progress, Play or Update. `apart`: the page says why a release was withdrawn itself. */
 /** `reasonElsewhere`: a failure's reason is shown beside it (the Downloads page's row), so only its buttons here. */
 function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boolean; reasonElsewhere?: boolean }) {
-  const { config, library, installs, catalog, get, play, dismiss, setUpdates, cancel, locateInstall, setLaunch, setNotice, addToLibrary, appMoves } = useLauncher();
+  const { config, settings, library, installs, catalog, get, play, dismiss, setUpdates, cancel, locateInstall, setLaunch, setNotice, addToLibrary, appMoves } = useLauncher();
   const job = useJob(entry.id);
   const install = installs[entry.id];
   // Its verified release was withdrawn too: Choose a version, in place of installing it.
@@ -1581,10 +1581,10 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   const [getting, setGetting] = useState(false);
   const noWayOff = Boolean(pulledVerified(catalog[entry.id] ?? entry));
   // On its page, Play says so when it opens the setup of the player's copy first (own-copy-setup.tsx's chip says which).
-  const setsUp = apart && install && foldersOn(config.os) && copiesNeeded(catalog[entry.id] ?? entry, install, config.os).length > 0;
+  const setsUp = apart && install && foldersOn(config.os) && !ezSetupOff(settings, entry.id) && copiesNeeded(catalog[entry.id] ?? entry, install, config.os).length > 0;
   const playLabel = setsUp ? (
     <>
-      <Disc3 size={15} /> <Trans comment="Button that sets up the player's copy of the game, then starts the app">Set up and play</Trans>
+      <EzSetupIcon size={15} /> <Trans comment="Button that sets up the player's copy of the game, then starts the app">EZ Setup</Trans>
     </>
   ) : (
     <>
@@ -1931,6 +1931,12 @@ function AppPage({
     setAskedRelease((a) => ({ version, n: (a?.n ?? 0) + 1 }));
     setTab("releases");
   };
+  // A right-click on a setup pill: the tab with My files, for its EZ setup (own-copy-setup.tsx).
+  useEffect(() => {
+    const asked = (e: Event) => (e as CustomEvent<string>).detail === entry.id && setTab(site ? "releases" : "computer");
+    window.addEventListener(EASY_SETUP_ASKED, asked);
+    return () => window.removeEventListener(EASY_SETUP_ASKED, asked);
+  }, [entry.id, site]);
   // Another tab: its content keeps the last one's height until it has come (nothing loading in it, and no longer
   // changing size), so More like this, under it, doesn't come up into sight for a moment and go down again.
   const content = useRef<HTMLDivElement>(null);
@@ -2022,6 +2028,18 @@ function AppPage({
   const history = useReleaseHistory(entry, site && historyFor === entry.slug);
   // Sharing feedback asked for here; signing in comes first when needed.
   const [intent, setIntent] = useState<Intent | null>(null);
+  // The banner's right-click menu, and whether its At a glance slides list is open.
+  const bannerMenu = useRef<((x: number, y: number) => void) | null>(null);
+  const [glanceSlides, setGlanceSlides] = useState(false);
+  const setSettings = useLauncher().setSettings;
+  // EZ setup's Share your EZ setup…: its dialog, and whether it can be shared.
+  const ezShare = useShareSetup({ entry, install, onSignIn, focusBack: () => null });
+  // App details' Create (EZ setup not offered): the same window to help create it.
+  useEffect(() => {
+    const create = (e: Event) => (e as CustomEvent<string>).detail === entry.id && ezShare.start();
+    window.addEventListener(EZ_CREATE, create);
+    return () => window.removeEventListener(EZ_CREATE, create);
+  });
   const share = (next: Intent) => {
     setTab("feedback");
     setIntent(next);
@@ -2159,6 +2177,7 @@ function AppPage({
   // Setup's options: in My installation, under their own heading, on a catalog app's page; else in Manage's Setup box.
   const setupOptions = (
     <>
+        {foldersOn(config.os) && !(job && !("error" in job)) && <EasySetup entry={entry} install={install} onShare={ezShare.can ? ezShare.start : undefined} />}
         <ModsButton entry={entry} />
         {install && foldersOn(config.os) && <LaunchOptionsButton id={entry.id} />}
         {filesAddable(install) && foldersOn(config.os) && !(job && !("error" in job)) && <AddFilesButton entry={entry} />}
@@ -2218,7 +2237,7 @@ function AppPage({
         <Trans comment="Tab of an app's page: its shortcuts, setup and place in the library">Manage</Trans>
       </h2>
       {!(site && item) && (
-      <InfoBox id="manage-setup" icon={<SectionWrench size={15} aria-hidden="true" />} title={<Trans comment="Heading over an app's mods, launch options, versions and updates">Setup</Trans>}>
+      <InfoBox id="manage-setup" icon={<SectionWrench size={15} aria-hidden="true" />} title={<><Trans comment="Heading over an app's mods, launch options, versions and updates">Setup</Trans>{foldersOn(config.os) && <EasySetupNote entry={entry} install={install} />}</>}>
         {/* What Setup changes, on the left: the app's folder, with its path; its options squeezed to the right. */}
         <div className="manage-split folder-look">
         <FolderPreview entry={entry} version={install && !install.local ? versionLabel(install.version) : undefined} />
@@ -2275,7 +2294,7 @@ function AppPage({
                   <PrereleasesChoice id={item.id} />
                 </div>
               </InfoBox>
-              <InfoBox sub id="files-setup" icon={<SectionWrench size={15} aria-hidden="true" />} title={<Trans comment="Heading over an app's mods, launch options, versions and updates">Setup</Trans>}>
+              <InfoBox sub id="files-setup" icon={<SectionWrench size={15} aria-hidden="true" />} title={<><Trans comment="Heading over an app's mods, launch options, versions and updates">Setup</Trans>{foldersOn(config.os) && <EasySetupNote entry={entry} install={install} />}</>}>
                 <div className="files-box-options">{setupOptions}</div>
               </InfoBox>
               {savesTab.length > 0 && (
@@ -2348,6 +2367,7 @@ function AppPage({
   // Every box the page has, by the tab it comes from: on a wide page any of them can be shown in any tab.
   const columns = site && !tv && wide && !(tab === "feedback" && thread.id);
   const infoEditing = useInfoPageEditing();
+  const allPills = useAllSetupPills();
   const overviewName = t({ message: "Overview", comment: "Tab of an app's page" });
   const releasesName = t({ message: "Releases", comment: "Tab of an app's page" });
   const releasesTabName = t({ message: "Releases & Folders", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
@@ -2355,6 +2375,21 @@ function AppPage({
   const feedbackTabName = t`Player feedback`;
   const manageName = t({ message: "Manage", comment: "Tab of an app's page: its shortcuts, setup and place in the library" });
   const computer = computerOf();
+  // Ideas, bugs and issues go best to the people who make it, on its own page: more than a review. Its own box, in
+  // columns and in the one-column page alike.
+  const ideasBox = source?.url ? (
+        <InfoBox id="github-issues" icon={<Lightbulb size={15} aria-hidden="true" />} title={t({ message: "IDEAS & ISSUES", comment: "Title of the box on an app's Player feedback tab that sends ideas, bugs and issues to its GitHub" })}>
+          <div className="feedback-issues">
+            <p>
+              <strong>{t`Got an idea, or spotted a bug?`}</strong>
+              <span className="muted">{t`Share it with the people who make it on GitHub! It's the best place to suggest cool new stuff, and the quickest way to get things fixed.`}</span>
+            </p>
+            <a className="button" href={`${source.url}/issues`} target="_blank" rel="noreferrer">
+              <BtnFaGithub size={15} aria-hidden="true" /> {t`Open an issue`}
+            </a>
+          </div>
+        </InfoBox>
+      ) : null;
   const pageBoxes: PageBox[] = !columns
     ? []
     : [
@@ -2376,6 +2411,8 @@ function AppPage({
         { id: "releases", icon: <SectionReleases size={15} />, category: releasesTabName, label: releasesName, node: releasesBox },
         { id: "shortcuts", icon: <SectionLink2 size={15} />, category: releasesTabName, label: t`Shortcuts`, node: shortcuts || null },
         { id: "feedback", icon: <Smile size={15} />, category: feedbackTabName, label: feedbackName, node: feedbackBoxOf("list") },
+        // Ideas, bugs and issues go best to the people who make it, on its own page: more than a review.
+        { id: "github-issues", icon: <Lightbulb size={15} />, category: feedbackTabName, label: t`Ideas & issues`, node: ideasBox },
         { id: "my-review", icon: <Pencil size={15} />, category: feedbackTabName, label: t`My review`, node: <FeedbackTab entry={entry} releases={releases.items} own={own} mine={mine} onSaved={refresh} intent={intent} onIntentDone={() => setIntent(null)} onShare={share} part="review" /> },
         { id: "overall-health", icon: <HeartPulse size={15} />, category: feedbackTabName, label: t`Overall health`, node: <FeedbackTab entry={entry} releases={releases.items} own={own} mine={mine} onSaved={refresh} intent={intent} onIntentDone={() => setIntent(null)} onShare={share} part="health" /> },
         { id: "discussions", icon: <MessagesSquare size={15} />, category: feedbackTabName, label: t`Discussions`, node: discussionsBox },
@@ -2407,6 +2444,7 @@ function AppPage({
       {/* Releases' own box at its top: changing version, and how this app gets updates and pre-releases (from Manage's Setup). */}
       {tab === "releases" && !rail && shortcuts}
       {tab === "releases" && installBox}
+      {tab === "releases" && !rail && <ShareSetupPrompt entry={entry} install={install} onSignIn={onSignIn} />}
       {/* The filters and the releases, in a box of their own under My installation. */}
       {tab === "releases" && releasesBox}
       {(tabs.length ? tab === "computer" || (site && tab === "releases") : true) && computer}
@@ -2415,6 +2453,7 @@ function AppPage({
         <>
           {/* A discussion opened shows alone; else the feedback, then the Discussions box. */}
           {!thread.id && feedbackBoxOf()}
+          {!thread.id && ideasBox}
           {discussionsBox}
         </>
       )}
@@ -2422,6 +2461,7 @@ function AppPage({
   );
   return (
     <section ref={page} className="app-page" data-tv={tv || undefined} aria-label={entry.projectName}>
+      {ezShare.dialog}
       {/* The banner's picture, one layer behind the whole top of the page (no box of its own): from the page's top to a
           little under the tabs, fading out and turning acrylic towards its foot. */}
       {/* Its banner as media: the picture, its videos and its README's pictures, one at a time, with little tabs. */}
@@ -2432,7 +2472,34 @@ function AppPage({
           {() => <InfoLookOptions />}
         </Popover>
       </div>
-      <div className={`app-backdrop${hero ? " has-art" : ""}`}>
+      {/* The banner's right-click menu: At a glance on or off, and its slides, the menu staying open as they're clicked. */}
+      <Popover label={t({ message: "Banner", comment: "Menu from a right-click on an app info page's banner" })} icon={null} role="menu" opener={bannerMenu} panel="group-color-menu banner-menu" bare>
+        {() => (
+          <>
+            <div className="menu-title" aria-hidden="true">{t({ message: "Banner options", comment: "Title at the top of the banners' right-click menu" })}</div>
+            <hr className="menu-divider" />
+            <button role="menuitemcheckbox" aria-checked={!settings.infoGlanceOff} onClick={() => setSettings((s) => ({ ...s, infoGlanceOff: !s.infoGlanceOff }))}>
+              {settings.infoGlanceOff ? <Circle size={15} aria-hidden="true" /> : <CircleCheck size={15} aria-hidden="true" />}
+              {t({ message: "At a glance", comment: "Menu item on the library banners' right-click menu: shows or hides the At a glance box on the banner" })}
+            </button>
+            <button role="menuitem" aria-expanded={glanceSlides} onClick={() => setGlanceSlides(!glanceSlides)}>
+              <ListChecks size={15} aria-hidden="true" />
+              {t({ message: "At a glance slides", comment: "Menu item on the library banners' right-click menu: opens a list of At a glance's kinds of slide to turn on or off" })}
+              <ChevronDown size={14} aria-hidden="true" className={glanceSlides ? "flipped" : undefined} />
+            </button>
+            {glanceSlides && <GlanceSlides />}
+          </>
+        )}
+      </Popover>
+      <div
+        className={`app-backdrop${hero ? " has-art" : ""}`}
+        onContextMenu={(e) => {
+          // Not on a button, a link or a field, which have their own; nor At a glance, which has its own menu.
+          if (e.defaultPrevented || (e.target as Element).closest("button, a, input, select, textarea, .hero-info")) return;
+          e.preventDefault();
+          bannerMenu.current?.(e.clientX, e.clientY);
+        }}
+      >
         <div className="backdrop-inner">
           {/* The way back, and beside it where the app is: its console and kind. */}
           <div className="app-path">
@@ -2633,6 +2700,11 @@ function AppPage({
                 </p>
               </div>
             )}
+            {/* The setup pills, on their own row above the buttons. */}
+            <div className="copy-pills-list above-actions">
+              {install && foldersOn(config.os) && !(job && !("error" in job)) && !ezPillsHidden(settings, entry.id) && <OwnCopyChips entry={entry} install={install} />}
+              {allPills && <SamplePills entry={entry} />}
+            </div>
             <div className="app-actions" data-autofocus={tv || undefined}>
               <Action entry={entry} apart />
               {/* Already on this computer: an app needn't be in the library, or downloaded, for this. */}
@@ -2669,8 +2741,7 @@ function AppPage({
                 </button>
               )}
               {/* What's seldom wanted, in a menu at the end so the buttons stay few: hiding it from Discover, as its card's menu has it, and telling the maintainers something on the page is wrong or missing. */}
-              {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} />}
-              {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
+              {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} onReview={() => share("edit")} source={source} />}
             </div>
             {/* When it was added to the library is the sidebar's to say; here, what playing it has come to. */}
             {!onClose && <PlayStats install={install} item={item} added={false} />}
@@ -2708,7 +2779,7 @@ function AppPage({
             )}
           </div>
           {/* The page's info box, at the top right: a few things from its tabs, a slide each. */}
-          {site && (
+          {site && !settings.infoGlanceOff && (
             <HeroInfo
               entry={entry}
               detail={detail}
@@ -2819,8 +2890,8 @@ const SIDE = ["cover", "correction", "share", "health"];
 const COLUMN_DEFAULTS: Record<string, [string[], string[], string[]]> = {
   overview: [["details", "features"], ["readme"], SIDE],
   media: [[], ["media"], SIDE],
-  releases: [[], ["install", "releases", "library"], ["shortcuts", ...SIDE]],
-  feedback: [[], ["my-review", "overall-health", "feedback", "discussions"], ["cover", "correction", "share"]],
+  releases: [[], ["install", "share", "releases", "library"], ["shortcuts", ...SIDE.filter((id) => id !== "share")]],
+  feedback: [[], ["my-review", "github-issues", "overall-health", "feedback", "discussions"], ["cover", "correction", "share"]],
   computer: [[], ["manage", "library", "saves"], SIDE],
   settings: [[], ["settings"], SIDE],
 };
@@ -3006,12 +3077,19 @@ function HideButton({ id }: { id: string }) {
   );
 }
 
+/** Quiver Launcher's own issues, where Report a problem's first kind goes. */
+const QUIVER_ISSUES = "https://github.com/QuiverLauncher/quiver-launcher/issues";
+
 /**
  * The app page's More (⋯) at the end of its buttons: whether Discover shows the app (browse-hidden.ts), for one not in
  * the library, and Report a problem, whose dialog stays when the menu closes.
  */
-function MoreActions({ entry, discover, installed, install, onSignIn }: { entry: Entry; discover: boolean; installed?: string; install?: Install; onSignIn: () => void }) {
+function MoreActions({ entry, discover, installed, install, onSignIn, onReview, source }: { entry: Entry; discover: boolean; installed?: string; install?: Install; onSignIn: () => void; onReview: () => void; source?: Source | null }) {
   const { settings, setSettings } = useLauncher();
+  // Report a problem…: first, which kind.
+  const [choosing, setChoosing] = useState(false);
+  // Its third kind, The game runs badly: a second step, an issue for its makers or a review.
+  const [runsBadly, setRunsBadly] = useState(false);
   const spot = useRef<HTMLSpanElement>(null);
   // The menu's button: just before the spot, which holds nothing.
   const report = useReportProblem({ entry, installed, onSignIn, focusBack: () => spot.current?.previousElementSibling as HTMLElement | null });
@@ -3019,26 +3097,72 @@ function MoreActions({ entry, discover, installed, install, onSignIn }: { entry:
   const hidden = settings.browseHidden?.some((h) => h.id === entry.id);
   return (
     <>
-      <Popover label={t({ message: "More", comment: "App page button: a menu of what's seldom wanted (hide from Discover, report a problem)" })} icon={<MoreHorizontal size={20} />} role="menu" className="more-actions" panel="card-menu-panel">
-        {(close) => (
-          <div className="game-menu" data-arrows="" onKeyDown={menuArrows}>
-            {discover && (
-              <button type="button" role="menuitem" data-item onClick={() => (close(), setSettings({ ...settings, browseHidden: toggleHidden(settings.browseHidden, entry) }))}>
-                {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? t`Show in Discover` : t`Hide from Discover`}
-              </button>
-            )}
-            {share.can && (
-              <button type="button" role="menuitem" data-item onClick={() => (close(), share.start())}>
-                <Share2 size={16} aria-hidden="true" /> <Trans comment="App page menu item: send Quiver the game files this app needed and where they went, so it can set other players up">Share your setup…</Trans>
-              </button>
-            )}
-            <button type="button" role="menuitem" data-item onClick={() => (close(), report.start())}>
-              <Flag size={16} aria-hidden="true" /> <Trans comment="App page menu item: tell the maintainers something on the page is wrong or missing">Report a problem…</Trans>
-            </button>
-          </div>
-        )}
-      </Popover>
+      {/* Built as the folder and bin buttons beside it are: its icon, its name sliding out on hover. */}
+      <button type="button" className="grow-label" aria-label={t`Report a problem`} onClick={() => setChoosing(true)}>
+        <Flag size={17} aria-hidden="true" />
+        <span className="grow-text">{t`Report a problem`}</span>
+      </button>
       <span ref={spot} hidden />
+      {choosing && (
+        <Dialog label={t`Report a problem`} className="report-kinds" onClose={() => (setChoosing(false), setRunsBadly(false))}>
+          <div className="detail-body">
+            <h2>
+              <Flag size={18} aria-hidden="true" /> {runsBadly ? t`The game runs badly` : t`Report a problem`}
+            </h2>
+            {/* Made anew for each step, so it fades in. */}
+            <div className="update-choices report-step" key={runsBadly ? "runs" : "kinds"}>
+              {!runsBadly ? (
+                <>
+                <button type="button" data-tone="red" className="add-choice update-choice" autoFocus onClick={() => (setChoosing(false), void native.openUrl(QUIVER_ISSUES))}>
+                  <Bug size={22} aria-hidden="true" />
+                  <span>
+                    <strong>{t`Quiver Launcher has an issue`}</strong>
+                    <small>{t`Something in Quiver itself doesn't work right. Opens Quiver's issue tracker.`}</small>
+                  </span>
+                </button>
+                <button type="button" data-tone="yellow" className="add-choice update-choice" onClick={() => (setChoosing(false), report.start())}>
+                  <Info size={22} aria-hidden="true" />
+                  <span>
+                    <strong>{t`This game's details are wrong`}</strong>
+                    <small>{t`Its name, info, pictures or links are wrong or missing. Tell the maintainers.`}</small>
+                  </span>
+                </button>
+                <button type="button" data-tone="orange" className="add-choice update-choice" onClick={() => setRunsBadly(true)}>
+                  <Gamepad2 size={22} aria-hidden="true" />
+                  <span>
+                    <strong>{t`The game doesn't work or runs badly`}</strong>
+                    <small>{t`Tell the people who make it, or warn other players.`}</small>
+                  </span>
+                </button>
+                </>
+              ) : (
+                <>
+                  {source?.url && (
+                  <button type="button" data-tone="orange" className="add-choice update-choice" autoFocus onClick={() => (setChoosing(false), setRunsBadly(false), void native.openUrl(`${source.url}/issues`))}>
+                    <BtnFaGithub size={22} aria-hidden="true" />
+                    <span>
+                      <strong>{t`Open an issue`}</strong>
+                      <small>{t`Tell the people who make it, on its own page. ${source.url.replace(/^https?:\/\//, "")}/issues`}</small>
+                    </span>
+                  </button>
+                  )}
+                <button type="button" data-tone="orange" className="add-choice update-choice" autoFocus={!source?.url} onClick={() => (setChoosing(false), setRunsBadly(false), onReview())}>
+                  <Pencil size={22} aria-hidden="true" />
+                  <span>
+                    <strong>{t`Leave a review`}</strong>
+                    <small>{t`Say how it ran, so other players know what to expect.`}</small>
+                  </span>
+                </button>
+                </>
+              )}
+            </div>
+            <div className="row">
+              {runsBadly && <button onClick={() => setRunsBadly(false)}>{t`Back`}</button>}
+              <button onClick={() => (setChoosing(false), setRunsBadly(false))}>{t`Cancel`}</button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {report.dialog}
       {share.dialog}
     </>

@@ -322,19 +322,13 @@ export function startTooltips() {
     if (el) timer = window.setTimeout(() => show(el), DELAY);
   };
 
-  // On the library (and the menus that open over it), a plain title becomes one of these: its text moves to data-tip,
-  // the browser's own square one no longer showing. What it named stays named, as its label where it had none.
-  // The library showing: kept mounted under a page (App.tsx), it's hidden then, and that page's titles stay its own.
-  const library = () => {
-    const bar = document.querySelector("main .library-bar");
-    return Boolean(bar && !bar.closest("[hidden]"));
-  };
+  // Anywhere in the launcher, a plain title becomes one of these: its text moves to data-tip, the browser's own square
+  // one no longer showing. What it named stays named, as its label where it had none.
   const adopt = (target: EventTarget | null) => {
-    if (!(target instanceof Element) || !library()) return;
+    if (!(target instanceof Element)) return;
     const el = target.closest<HTMLElement>("[title]");
-    // Not a page over it, nor a field, whose title is a hint (a path…) rather than its name.
-    if (!el || el.closest(".page-layer") || el.matches("input, select, textarea")) return;
-    if (!(el.closest("main") || el.closest(".menu, [role='menu'], [role='dialog']"))) return;
+    // Not a field, whose title is a hint (a path…) rather than its name; nor an svg's own.
+    if (!el || el.matches("input, select, textarea") || el instanceof SVGElement) return;
     // A card's ⋯: what it is ("More options"), not its name for a screen reader (the app's, then "menu").
     const text = el.matches(".library-tile .tile-overlay .menu-button")
       ? t({ message: "More options", comment: "Tooltip on a library card's ⋯ button, which opens the app's menu" })

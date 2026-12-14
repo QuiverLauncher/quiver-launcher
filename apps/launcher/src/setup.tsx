@@ -383,7 +383,7 @@ function features(): Feature[] {
   return [
     { key: "cloud", title: t`Cloud saves`, text: <Trans>Your saves back up <strong>every time you play</strong>, and follow you to <strong>every computer</strong> you sign in on.</Trans>, art: art(Cloud, [Save, Laptop, Monitor]) },
     { key: "account", title: t`Sign in and sync`, text: <Trans><strong>One account</strong> for the website and Quiver. Sync your apps and playlists, share feedback and report issues without ever leaving.</Trans>, art: art(UserRound, [RefreshCw, MessageSquare, Bug]) },
-    { key: "easy", title: t`Easy setup`, text: <Trans>Just bring your <strong>ROM</strong> or <strong>disc image</strong>. Quiver finds it and handles the rest.</Trans>, art: art(Disc3, [FolderSearch, Sparkles, CircleCheck]) },
+    { key: "easy", title: t`Quiver's EZ setup`, text: <Trans>Just bring your <strong>ROM</strong> or <strong>disc image</strong>. Quiver finds it and handles the rest.</Trans>, art: art(Disc3, [FolderSearch, Sparkles, CircleCheck]) },
     {
       key: "protection",
       title: t`Simpler protection`,
@@ -687,7 +687,7 @@ function CopiesStep() {
   return (
     <>
       <p className="muted">
-        <Trans>Most apps need your own copy of a game, like a <strong>ROM</strong> or <strong>disc image</strong>. Add a folder or two and let <strong>Easy setup</strong> do the rest.</Trans>
+        <Trans>Most apps need your own copy of a game, like a <strong>ROM</strong> or <strong>disc image</strong>. Add a folder or two and let <strong>Quiver's EZ setup</strong> do the rest.</Trans>
       </p>
       <GameCopySettings inSetup />
     </>
