@@ -92,7 +92,9 @@ test("a long name leaves the bar when it doesn't fit, and is in the account's me
     await page.locator(".account button").click();
     const dialog = page.locator('[role="dialog"]');
     await dialog.waitFor();
-    // Over to creating an account, in whatever words: the form's last plain button.
+    // Step 1 -> email/username form, then over to creating an account (the form's last plain button).
+    await dialog.locator("button.sign-in-provider").last().click();
+    await dialog.locator('input[autocomplete="username"]').waitFor();
     await dialog.locator('form > button[type="button"]').last().click();
     await dialog.locator('input[autocomplete="new-password"]').waitFor();
     await dialog.locator('input[autocomplete="username"]').fill(name);

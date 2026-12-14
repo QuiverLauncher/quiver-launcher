@@ -33,12 +33,20 @@ fn playing() -> bool {
         }
     }
 
+    struct HandleGuard(windows::Win32::Foundation::HANDLE);
+    impl Drop for HandleGuard {
+        fn drop(&mut self) {
+            let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
+        }
+    }
+
     // Each process's parent and whether it's a web view's, to know Quiver's own: its web view's processes sit under it.
     // Not a game Quiver started, under it too, whose sound is another app's.
     let parents = || -> HashMap<u32, (u32, bool)> {
         let mut map = HashMap::new();
         unsafe {
             let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return map };
+            let _guard = HandleGuard(snap);
             let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
             let mut ok = Process32FirstW(snap, &mut entry).is_ok();
             while ok {
@@ -47,7 +55,6 @@ fn playing() -> bool {
                 map.insert(entry.th32ProcessID, (entry.th32ParentProcessID, web));
                 ok = Process32NextW(snap, &mut entry).is_ok();
             }
-            let _ = windows::Win32::Foundation::CloseHandle(snap);
         }
         map
     };
@@ -91,11 +98,15 @@ fn playing() -> bool {
                 continue;
             }
             let pid = own.GetProcessId().unwrap_or(0);
-            if pid == 0 || ours(pid) {
+            if pid == 0 || pid == me {
                 continue;
             }
+            // Check peak level BEFORE taking a process snapshot so silent sessions (including our own WebView2) cost nothing.
             let Ok(meter) = session.cast::<IAudioMeterInformation>() else { continue };
-            if meter.GetPeakValue().unwrap_or(0.0) > 0.001 {
+            if meter.GetPeakValue().unwrap_or(0.0) <= 0.001 {
+                continue;
+            }
+            if !ours(pid) {
                 return true;
             }
         }

@@ -3,12 +3,11 @@
  * whether it's set up, and the dialog that finds the copy where players keep them (or lets them choose
  * it), checks it and puts it where the game reads it. Play opens the dialog when the game still needs a copy.
  */
-import { Say } from "./popup-text";
 import { EzSetupIcon, EzShareIcon } from "@quiverlauncher/ui";
 import { RotateCcw as BtnRotateCcw } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Ban, ChevronDown, CircleCheck, CircleDashed, Disc3, FolderOpen, LoaderCircle, Play, ShieldCheck, TriangleAlert, UserCheck, X } from "lucide-react";
-import { plural, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry, SetupFile } from "@quiverlauncher/api";
 import { native as realNative, type CheckedCopy, type CopyProgress } from "./native";
@@ -278,7 +277,7 @@ export const ezAbout = () => t`Quiver's EZ setup gets your game files ready to p
  * A file's name, kind and version apart, for the dialog's head: a port's label can be a whole sentence, with them all in
  * it. `rest` is what it says beyond those, or the words for what's asked, with nothing said twice.
  */
-function aboutCopy(file: SetupFile, name: string) {
+function aboutCopy(file: SetupFile) {
   const long = file.label.length > 24;
   // A long label is cut short, its whole words being the prompt's start.
   const source = file.label.endsWith("…") && file.prompt ? file.prompt : file.label;
@@ -313,18 +312,19 @@ function CopyPill({ ok, folder, label, detail }: { ok: boolean; folder?: boolean
 }
 
 /** `ok`: which of the two passed the check, the file or the folder. */
-function CopyHead({ file, game, name, ok, fileButton, folderButton, found }: { file: SetupFile; game: string; name: string; ok?: "file" | "folder"; fileButton?: ReactNode; folderButton?: ReactNode; found?: ReactNode }) {
-  const about = aboutCopy(file, name);
+function CopyHead({ file, game, ok, total, fileButton, folderButton, found }: { file: SetupFile; game: string; name?: string; ok?: "file" | "folder"; total?: number; fileButton?: ReactNode; folderButton?: ReactNode; found?: ReactNode }) {
+  const about = aboutCopy(file);
+  const pillLabel = total && total > 1 ? file.label : game;
   return (
     <>
       <h2 className="copy-head-title">
         <EzSetupIcon size={18} /> <span className="copy-head-label">{t`Quiver's EZ Setup:`}</span>
         {/* A long name is cut short, not left to widen the window. */}
-        <span className="copy-head-game" title={game}>{game}</span>
+        <span className="copy-head-game" title={total && total > 1 ? `${game} — ${file.label}` : game}>{total && total > 1 ? file.label : game}</span>
       </h2>
       <p className="copy-head-about">{ezAbout()}</p>
       <div className="copy-head">
-        <CopyPill ok={ok === "file" || (ok === "folder" && !about.orFolder)} label={game} detail={about.type} />
+        <CopyPill ok={ok === "file" || (ok === "folder" && !about.orFolder)} label={pillLabel} detail={about.type} />
         {fileButton}
         {!about.orFolder && folderButton}
       </div>
@@ -647,9 +647,13 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
   };
   const busy = phase.kind === "unpacking" || phase.kind === "checking" || phase.kind === "placing";
   const ranked = phase.kind === "choose" ? rankCopies(phase.found, [...entry.games.map((g) => g.title), entry.name], file.label) : null;
-  // Choosing a file is the way on, highlighted and focused for keys and a controller, until Quiver finds a copy that
-  // looks like the game: while it's still looking, when nothing found does, and when what was chosen wasn't it.
-  const chooseNext = phase.kind === "looking" || phase.kind === "problem" || (ranked !== null && !ranked.likely.length);
+  // Choosing a file is the way on, highlighted and focused for keys and a controller (unless the found-files list is open).
+  const chooseNext = !listing && (phase.kind === "looking" || phase.kind === "problem" || phase.kind === "choose");
+  const addFolder = async () => {
+    const dir = await native.pickFolder(t`Choose a game folder`, folders[0]).catch(() => null);
+    if (!dir) return;
+    setSettings((s) => ({ ...s, copyFolders: withCopyFolder(s.copyFolders, entry.consoles?.[0] ?? EVERY_CONSOLE, dir, true) }));
+  };
   const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
 
   return (
@@ -661,7 +665,7 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
               <CircleCheck size={18} aria-hidden="true" /> <Trans>Ready to play</Trans>
             </h2>
             <div className="copy-head">
-              <CopyPill ok label={entry.games[0]?.title ?? entry.name} detail={aboutCopy(file, name).type} />
+              <CopyPill ok label={entry.games[0]?.title ?? entry.name} detail={aboutCopy(file).type} />
             </div>
             <p>
               {placed.length > 1 && placed.every((p) => p.copy.verified) ? (
@@ -743,15 +747,21 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
                         </button>
                       ))}
                     </div>
-                    <button className="link-button" onClick={() => (setListing(false), void choose())}>
-                      <FolderOpen size={14} aria-hidden="true" /> {t`Browse elsewhere…`}
-                    </button>
+                    <div className="row">
+                      <button className="link-button" onClick={() => (setListing(false), void choose())}>
+                        <FolderOpen size={14} aria-hidden="true" /> {t`Browse elsewhere…`}
+                      </button>
+                      <button className="link-button" onClick={() => void addFolder()}>
+                        <FolderOpen size={14} aria-hidden="true" /> {t`Add a game folder…`}
+                      </button>
+                    </div>
                   </div>
                 )
               }
               file={file}
               name={name}
               game={entry.games[0]?.title ?? entry.name}
+              total={queue.length + handled.length}
               // Made anew as the dialog moves on, so autoFocus takes again.
               fileButton={
                 <button key={`${file.id}-${phase.kind}`} className={chooseNext ? "primary" : undefined} autoFocus={chooseNext} disabled={busy || phase.kind === "looking"} aria-expanded={phase.kind === "choose" && phase.found.length ? listing : undefined} onClick={chooseFound}>
@@ -767,7 +777,7 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
               }
             />
             {(() => {
-              const about = aboutCopy(file, name);
+              const about = aboutCopy(file);
               const wrong = phase.kind === "problem" ? phase.text : copy?.wrong !== undefined && !busy ? wrongText(copy.wrong) : null;
               const good = Boolean(copy) && copy?.wrong === undefined;
               const Icon = wrong ? TriangleAlert : busy ? LoaderCircle : good ? CircleCheck : CircleDashed;
@@ -791,7 +801,7 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
                 <TriangleAlert size={15} aria-hidden="true" /> {t`Choosing a file starts right away. Quiver may copy or unpack it, which can take time and disk space.`}
               </p>
             )}
-            {file.accepted.length > 0 && !aboutCopy(file, name).fromAccepted && (
+            {file.accepted.length > 0 && !aboutCopy(file).fromAccepted && (
               <p className="muted small">
                 <ShieldCheck size={14} aria-hidden="true" />{" "}
                 {file.accepted.some((d) => d.label) ? t`It takes: ${file.accepted.map((d) => d.label).filter(Boolean).join(", ")}` : t`Quiver checks it's a copy the game takes.`}
@@ -839,6 +849,11 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
                 </button>
               </p>
             )}
+            {!busy && phase.kind === "choose" && !listing && (
+              <button type="button" className="link-button" onClick={() => void addFolder()}>
+                <FolderOpen size={14} aria-hidden="true" /> {t`Add a game folder…`}
+              </button>
+            )}
             {/* One row, all alike: only Cancel is blue, as Done once this file is set up. */}
             <div className="row own-copy-bar">
               {asking.fileId && queue.length > 1 && !busy && (
@@ -854,7 +869,13 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
                   <small>{t({ message: "Skip EZ install for now", comment: "Under the Launch now button" })}</small>
                 </button>
               )}
-              {!busy && (
+              {!busy && !asking.play && copy?.yours && (
+                <button data-tip={t`Ask for this file again when you play.`} onClick={askAgain}>
+                  <BtnRotateCcw size={15} aria-hidden="true" />
+                  {t({ message: "Mark as not set up", comment: "Button: undo Mark game as already set up" })}
+                </button>
+              )}
+              {!busy && !copy?.yours && (
                 <button data-tip={t`You already set this game up yourself. Quiver stops asking for its files when you play. You can undo this in the game's EZ setup.`} onClick={markSetUp}>
                   <UserCheck size={15} aria-hidden="true" />
                   {t({ message: "Mark game as already set up", comment: "Button: the player set up their copy of the game themselves" })}

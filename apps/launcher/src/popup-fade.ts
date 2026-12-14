@@ -4,11 +4,14 @@
 const OUT_MS = 180;
 
 function fadeOut(overlay: Element) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const copy = overlay.cloneNode(true) as HTMLElement;
   copy.classList.add("popup-leaving");
   copy.setAttribute("aria-hidden", "true");
   copy.removeAttribute("role");
+  copy.removeAttribute("id");
   copy.querySelectorAll("[role=dialog]").forEach((d) => d.removeAttribute("role"));
+  copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
   document.body.appendChild(copy);
   setTimeout(() => copy.remove(), OUT_MS);
 }
@@ -21,7 +24,11 @@ export function startPopupFade() {
     for (const change of changes)
       for (const node of change.removedNodes) {
         if (!(node instanceof Element) || node.classList.contains("popup-leaving")) continue;
-        const overlays = node.matches(".overlay") ? [node] : [...node.querySelectorAll(".overlay")];
+        const overlays = node.classList.contains("overlay")
+          ? [node]
+          : node.childElementCount > 0
+            ? [...node.querySelectorAll(".overlay")]
+            : [];
         for (const overlay of overlays) if (overlay.querySelector(":scope > .detail")) fadeOut(overlay);
       }
   }).observe(document.body, { childList: true, subtree: true });
@@ -45,15 +52,19 @@ function smoothResize(popup: HTMLElement) {
     const now = { w: popup.offsetWidth, h: popup.offsetHeight };
     const from = last;
     last = now;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (Math.abs(now.w - from.w) < 2 && Math.abs(now.h - from.h) < 2) return;
-    running = popup.animate(
+    const anim = popup.animate(
       [
         { width: `${from.w}px`, height: `${from.h}px`, overflow: "hidden" },
         { width: `${now.w}px`, height: `${now.h}px`, overflow: "hidden" },
       ],
       { duration: RESIZE_MS, easing: RESIZE_EASE },
     );
-    running.onfinish = running.oncancel = () => (running = null);
+    running = anim;
+    anim.onfinish = anim.oncancel = () => {
+      if (running === anim) running = null;
+    };
   });
   // What's inside it changing size is what moves it; its own size changing as it moves is not watched.
   for (const child of popup.children) observer.observe(child);
@@ -61,17 +72,48 @@ function smoothResize(popup: HTMLElement) {
 
 export function startPopupResize() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const scan = () => document.querySelectorAll<HTMLElement>(".overlay:not(.popup-leaving) > .detail").forEach(smoothResize);
-  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-  scan();
+  const check = (node: Element) => {
+    if (node.classList.contains("overlay") && !node.classList.contains("popup-leaving")) {
+      const detail = node.querySelector<HTMLElement>(":scope > .detail");
+      if (detail) smoothResize(detail);
+    } else if (node.childElementCount > 0) {
+      node.querySelectorAll<HTMLElement>(".overlay:not(.popup-leaving) > .detail").forEach(smoothResize);
+    }
+  };
+  new MutationObserver((changes) => {
+    for (const change of changes)
+      for (const node of change.addedNodes) if (node instanceof Element) check(node);
+  }).observe(document.body, { childList: true, subtree: true });
+  document.querySelectorAll<HTMLElement>(".overlay:not(.popup-leaving) > .detail").forEach(smoothResize);
 }
 
 // An app's info page: the boxes under its tabs wait faded, fading to black, until the player scrolls down to them.
-// Scrolled a little way, the page says so (`data-scrolled`), and they come up fully.
+// Scrolled a little way (or when the page is already short enough not to scroll past 40px), the page says so (`data-scrolled`), and they come up fully.
 export function startPageScrollReveal() {
+  const revealed = (scroller: HTMLElement) => scroller.scrollTop > 40 || scroller.scrollHeight - scroller.clientHeight <= 40;
   const mark = (scroller: Element) => {
-    const pages = scroller.matches?.(".app-page") ? [scroller] : [...(scroller.querySelectorAll?.(".app-page") ?? [])];
-    for (const page of pages) page.toggleAttribute("data-scrolled", (scroller as HTMLElement).scrollTop > 40);
+    if (!(scroller instanceof HTMLElement)) return;
+    if (scroller.classList.contains("app-page")) {
+      scroller.toggleAttribute("data-scrolled", revealed(scroller));
+      return;
+    }
+    // Only check known app-page scrollers (page layer / main / library pane) so scrolling a huge library never walks 15k cards.
+    if (!scroller.matches("main, .page-layer, .library-pane, .detail-page")) return;
+    const page = scroller.querySelector<HTMLElement>(":scope > .app-page, :scope > .page-body > .app-page");
+    if (page) page.toggleAttribute("data-scrolled", revealed(scroller));
   };
   document.addEventListener("scroll", (e) => e.target instanceof Element && mark(e.target), { capture: true, passive: true });
+  // Ensure short app pages that cannot scroll past 40px are immediately revealed when mounted.
+  new MutationObserver((changes) => {
+    for (const change of changes)
+      for (const node of change.addedNodes) {
+        if (!(node instanceof HTMLElement)) continue;
+        const page = node.classList.contains("app-page") ? node : node.querySelector<HTMLElement>(".app-page");
+        if (!page) continue;
+        const scroller = page.closest<HTMLElement>(".page-layer, main, .library-pane") ?? page;
+        requestAnimationFrame(() => {
+          if (page.isConnected) page.toggleAttribute("data-scrolled", revealed(scroller));
+        });
+      }
+  }).observe(document.body, { childList: true, subtree: true });
 }

@@ -509,7 +509,11 @@ function ImageStrip({ children, labels }: { children: ReactNode; labels: { previ
   useEffect(() => {
     const el = strip.current;
     if (!el) return;
-    const check = () => setEnds({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 4 });
+    const check = () => {
+      const start = el.scrollLeft < 4;
+      const end = el.scrollLeft + el.clientWidth > el.scrollWidth - 4;
+      setEnds((was) => (was.start === start && was.end === end ? was : { start, end }));
+    };
     check();
     el.addEventListener("scroll", check, { passive: true });
     const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);

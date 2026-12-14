@@ -12,20 +12,21 @@ import { sound } from "./ui-sound";
 import { split } from "./feature-words";
 import { featureTags } from "./detail";
 import { useLauncher } from "./store";
-import { createPortal } from "react-dom";
-
-
 /**
  * A row that runs on sideways: no scrollbar, arrows at its sides instead (only where there's more that way), what's
  * under them fading out. Resting on an arrow a second, it glides on that way by itself.
  */
-function SideScroller({ className, label, children, again }: { className: string; label: { previous: string; next: string }; children: ReactNode; again?: unknown }) {
+function SideScroller({ className, hover, children, again }: { className: string; hover?: boolean; children: ReactNode; again?: unknown }) {
   const track = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ start: true, end: true });
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    const check = () => setEnds({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 4 });
+    const check = () => {
+      const start = el.scrollLeft < 4;
+      const end = el.scrollLeft + el.clientWidth > el.scrollWidth - 4;
+      setEnds((was) => (was.start === start && was.end === end ? was : { start, end }));
+    };
     check();
     el.addEventListener("scroll", check, { passive: true });
     const sized = new ResizeObserver(check);
@@ -55,7 +56,7 @@ function SideScroller({ className, label, children, again }: { className: string
   useEffect(() => stop, []);
   return (
     <div className="features-box-scroller" data-start={ends.start || undefined} data-end={ends.end || undefined}>
-      <div ref={track} className={className}>
+      <div ref={track} className={className} data-hover={hover || undefined}>
         {children}
       </div>
       {/* Small arrows at its ends, while there's more that way: pointed at, the row steps that way, again every 0.3 s. */}
@@ -245,33 +246,6 @@ function FeatureTabs({ sections, at, choose }: { sections: Category[]; at: numbe
   );
 }
 
-/** The line under the chosen tab, sliding over to the next one chosen. */
-function TabSlider({ at, again }: { at: number; again?: unknown }) {
-  const line = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = line.current;
-    const row = el?.parentElement;
-    if (!el || !row) return;
-    const place = () => {
-      // Right under the chosen tab's icon, a little wider than it: the icon stays put as the tab widens for its name.
-      const tab = row.querySelectorAll<HTMLElement>("[role=tab]")[at];
-      const icon = tab?.querySelector("svg");
-      if (!tab || !icon) return;
-      const box = icon.getBoundingClientRect();
-      const left = box.left - row.getBoundingClientRect().left + row.scrollLeft - 6;
-      el.style.width = `${box.width + 12}px`;
-      el.style.transform = `translateX(${left}px)`;
-    };
-    place();
-    const sized = new ResizeObserver(place);
-    sized.observe(row);
-    // As a tab widens or narrows (its name in or out), the icons shift in the centred row: the line follows each frame.
-    row.querySelectorAll("[role=tab]").forEach((tab) => sized.observe(tab));
-    return () => sized.disconnect();
-  }, [at, again]);
-  return <span ref={line} className="features-box-tab-line" aria-hidden="true" />;
-}
-
 /** Words to compare by: lower case, no marks, no small words. */
 const wordsOf = (text: string) =>
   new Set(
@@ -383,8 +357,14 @@ function simpler(words: string) {
  * paths; each sentence cut at its first pause (";", ":") or near 90 letters; its first three that say something.
  */
 function tipPoints(words: string) {
-  const text = words
-    .replace(/\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "")
+  let stripped = words;
+  // Strip balanced parenthetical asides safely without quadratic regex backtracking on unclosed "(".
+  for (let pass = 0; pass < 3; pass++) {
+    const next = stripped.replace(/\([^()]*\)/g, "");
+    if (next === stripped) break;
+    stripped = next;
+  }
+  const text = stripped
     .replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -498,7 +478,8 @@ function keyWords(name: string) {
 /** A feature pointed at, told in the title row: its name, what it says, its category's colour. */
 type Told = { name: string; text: string; colour?: string; icon: ComponentType<{ size?: number }> };
 
-function FeatureGrid({ items, fresh, groups = [], colours = [], lit = null, onTell }: { items: string[]; fresh: Set<string>; groups?: number[]; colours?: string[]; lit?: number | null; onTell?: (told: Told | null) => void }) {
+function FeatureGrid({ items, groups = [], colours = [], lit = null, onTell }: { items: string[]; groups?: number[]; colours?: string[]; lit?: number | null; onTell?: (told: Told | null) => void }) {
+  const [hovering, setHovering] = useState(false);
   // A tab pointed at: the row slides to its first feature.
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -513,9 +494,12 @@ function FeatureGrid({ items, fresh, groups = [], colours = [], lit = null, onTe
     row.scrollTo({ left: lit === 0 ? 0 : row.scrollLeft + (from + to) / 2 - (at.left + at.width / 2), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [lit]);
   // Each feature its own icon, none the same as another's (while there are enough).
-  const icons = useMemo(() => {
+  const parsed = useMemo(() => {
     const taken = new Set<ComponentType<{ size?: number }>>();
-    return items.map((item) => featureIcon(item, taken));
+    return items.map((item) => {
+      const [name, words] = unrepeated(item);
+      return { name, words, icon: featureIcon(item, taken), label: keyWords(name.length > 30 ? shorterName(name) : name) };
+    });
   }, [items]);
   // A feature pointed at: what it says, told where the tabs are (the box's title row), in their place a moment.
   const wait = useRef(0);
@@ -523,20 +507,20 @@ function FeatureGrid({ items, fresh, groups = [], colours = [], lit = null, onTe
   const point = (i: number) => {
     clearTimeout(wait.current);
     wait.current = window.setTimeout(() => {
-      const [name, words] = unrepeated(items[i]);
+      const { name, words, icon } = parsed[i];
       const points = tipPoints(words);
-      onTell?.({ name, text: brief(points[0] ?? simpler(words)), colour: colours[i], icon: icons[i] });
+      onTell?.({ name, text: brief(points[0] ?? simpler(words)), colour: colours[i], icon });
     }, 60);
   };
   const leave = () => {
+    setHovering(false);
     clearTimeout(wait.current);
     onTell?.(null);
   };
   return (
     <div ref={grid} className="features-box-page" data-lit={lit === null ? undefined : ""}>
-    <SideScroller className="features-box-grid" again={items} label={{ previous: t`Previous features`, next: t`More features` }}>
-      {items.map((item, i) => {
-        const [name, words] = unrepeated(item);
+    <SideScroller className="features-box-grid" hover={hovering} again={items}>
+      {parsed.map(({ name, words, icon, label }, i) => {
         return (
           <div
             key={i}
@@ -547,14 +531,21 @@ function FeatureGrid({ items, fresh, groups = [], colours = [], lit = null, onTe
             data-group={groups[i]}
             data-on={(lit !== null && groups[i] === lit) || undefined}
             style={{ "--i": i, "--cat": colours[i] } as CSSProperties}
-            onPointerEnter={() => (words ? point(i) : leave())}
+            onPointerEnter={() => {
+              setHovering(true);
+              if (words) point(i);
+              else {
+                clearTimeout(wait.current);
+                onTell?.(null);
+              }
+            }}
             onPointerLeave={leave}
           >
             <span className="features-box-item-title">
               <span className="features-box-item-icon">
-                {createElement(icons[i], { size: 20 })}
+                {createElement(icon, { size: 20 })}
               </span>
-              <span className="features-box-item-name">{keyWords(name.length > 30 ? shorterName(name) : name)}</span>
+              <span className="features-box-item-name">{label}</span>
               {words && <Info className="features-box-info" size={12} aria-hidden="true" />}
             </span>
           </div>
@@ -574,6 +565,7 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
   const [markdown, setMarkdown] = useState<string | null>(() => keptAnswer<{ markdown: string } | null>(appKey.readme(entry.slug))?.markdown ?? null);
   useEffect(() => {
     let live = true;
+    setMarkdown(keptAnswer<{ markdown: string } | null>(appKey.readme(entry.slug))?.markdown ?? null);
     answer(appKey.readme(entry.slug), () => client.readme(entry.slug)).then(
       (r) => live && setMarkdown(r?.markdown ?? null),
       () => {},
@@ -604,7 +596,7 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
       return line.replace(/^[^:]{2,40}:\s+/, "");
     };
   }, [markdown]);
-  const { sections, fresh } = useMemo(() => {
+  const sections = useMemo(() => {
     const unnamed = t({ message: "Features", comment: "Name of a features list taken from an app's description or README, when it had none" });
     // The description's lists too, without what's a button or link set out as one.
     const fromDescription = (entry.description ? describe(entry.description).sections : []).map((s) => ({ ...s, items: s.items.filter((item) => isFeature(item)) })).filter((s) => s.items.length >= 3);
@@ -641,21 +633,20 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
     // Key features (FSR, gyro…) the README only names in passing, in a sentence or a chapter's name: those not listed yet.
     const key = markdown ? readmeKeyFeatures(markdown, lists.flatMap((s) => s.items)) : [];
     if (key.length) lists.push({ title: unnamed, items: key });
-    // New in the last 30 days: what a release added that's a feature. One the lists have is marked; the rest added.
-    const fresh = new Set<string>();
+    // New in the last 30 days: what a release added that's a feature.
     const added: string[] = [];
+    const existing = lists.flatMap((l) => l.items);
     for (const line of recent) {
       if (!ADDED.test(line) || !isFeature(line) || line.length > 80) continue;
       const text = line.replace(/^(?:added|adds?|new|implemented|introduced|now supports?)\s+(?:support for\s+)?|^support for\s+/i, "").replace(/[.!]+$/, "").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
       if (text.length < 3) continue;
       const key = keyFeatureIn(text);
       const words = wordsOf(text);
-      const hit = lists.flatMap((l) => l.items).find((item) => (key && keyFeatureIn(item) === key) || alike(wordsOf(split(item)[0]), words));
-      if (hit) fresh.add(newKey(hit));
-      else if (!added.some((a) => alike(wordsOf(a), words))) (added.push(text), fresh.add(newKey(text)));
+      const hit = existing.some((item) => (key && keyFeatureIn(item) === key) || alike(wordsOf(split(item)[0]), words));
+      if (!hit && !added.some((a) => alike(wordsOf(a), words))) added.push(text);
     }
     if (added.length) lists.push({ title: unnamed, items: added });
-    return { sections: mergeAlike(lists), fresh };
+    return mergeAlike(lists);
   }, [entry, markdown, recent, about]);
   const grouped = useMemo(() => {
     const unnamed = t({ message: "Features", comment: "Name of a features list taken from an app's description or README, when it had none" });
@@ -782,7 +773,7 @@ export function FeaturesBox({ entry }: { entry: Entry }) {
       </div>
       {open && (
         <div className="features-box-body">
-          <FeatureGrid items={page.items} fresh={fresh} groups={page.groups} colours={page.colours} lit={lit} onTell={setTold} />
+          <FeatureGrid items={page.items} groups={page.groups} colours={page.colours} lit={lit} onTell={setTold} />
         </div>
       )}
     </section>

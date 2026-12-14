@@ -412,6 +412,7 @@ export type SavesWarning = SavesLook & { os: "windows" | "linux" | "macos"; sour
 /** The window's least height the page last asked for (setMinHeight), set once the window isn't maximized or full screen. */
 let pendingMinHeight: number | null = null;
 let watchingMinHeight = false;
+let applyingMinHeight = false;
 async function applyMinHeight() {
   const win = getCurrentWindow();
   if (!watchingMinHeight) {
@@ -419,14 +420,21 @@ async function applyMinHeight() {
     // Back to its own size (restored down, out of full screen): what was kept is set then.
     void win.onResized(() => void applyMinHeight()).catch(() => {});
   }
-  if (pendingMinHeight === null) return;
-  const [maximized, fullscreen] = await Promise.all([win.isMaximized().catch(() => false), win.isFullscreen().catch(() => false)]);
-  if (maximized || fullscreen || pendingMinHeight === null) return;
-  const least = pendingMinHeight;
-  pendingMinHeight = null;
-  if (least === appliedMinHeight) return;
-  appliedMinHeight = least;
-  await win.setMinSize(new LogicalSize(MIN_WINDOW.width, least)).catch(() => {});
+  if (applyingMinHeight || pendingMinHeight === null) return;
+  applyingMinHeight = true;
+  try {
+    while (pendingMinHeight !== null) {
+      const [maximized, fullscreen] = await Promise.all([win.isMaximized().catch(() => false), win.isFullscreen().catch(() => false)]);
+      if (maximized || fullscreen || pendingMinHeight === null) return;
+      const least = pendingMinHeight;
+      pendingMinHeight = null;
+      if (least === appliedMinHeight) continue;
+      const ok = await win.setMinSize(new LogicalSize(MIN_WINDOW.width, least)).then(() => true, () => false);
+      if (ok) appliedMinHeight = least;
+    }
+  } finally {
+    applyingMinHeight = false;
+  }
 }
 
 export const native = {

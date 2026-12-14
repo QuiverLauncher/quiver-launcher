@@ -42,10 +42,12 @@ async function openSubmenu(name) {
   await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await page.locator('[role="menu"] [role="menuitem"]', { hasText: name }).first().click();
 }
-const openFromMenu = async () => {
-  await openSubmenu("Manage");
-  await page.locator('.game-submenu [role="menuitem"]', { hasText: "Add files to folder…" }).click();
-  return page.locator('[role="dialog"] form.add-files');
+const openAddFiles = async () => {
+  await page.locator("article[data-slug]").first().hover();
+  await page.locator("article[data-slug] .card-open").first().click();
+  await page.getByRole("tab", { name: "Releases & Folders" }).click();
+  await page.locator(".panel-action", { hasText: "Add files to folder" }).click();
+  return page.locator(".app-page form.add-files");
 };
 
 before(async () => {
@@ -65,7 +67,7 @@ after(async () => {
 
 test("ticking portable.txt adds it, warning about the saves of an app already played", async () => {
   await folderHas([]);
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   const box = form.getByRole("checkbox");
   await box.waitFor();
   assert.equal(await box.isChecked(), false);
@@ -81,7 +83,7 @@ test("ticking portable.txt adds it, warning about the saves of an app already pl
 
 test("what's ticked comes from the folder, and unticking takes the file away", async () => {
   await folderHas(["portable.txt"]);
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   const box = form.getByRole("checkbox");
   await page.waitForFunction(() => document.querySelector("form.add-files input[type=checkbox]")?.checked);
   await box.uncheck();
@@ -94,7 +96,7 @@ test("what's ticked comes from the folder, and unticking takes the file away", a
 
 test("a file that isn't empty stays, and the player is told", async () => {
   await folderHas(["portable.txt"], ["portable.txt"]);
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   await page.waitForFunction(() => document.querySelector("form.add-files input[type=checkbox]")?.checked);
   await form.getByRole("checkbox").uncheck();
   await form.getByRole("button", { name: "Save" }).click();
@@ -103,7 +105,7 @@ test("a file that isn't empty stays, and the player is told", async () => {
 
 test("other files are typed, comma-separated; portable.txt typed ticks its box", async () => {
   await folderHas([]);
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   const field = form.getByRole("textbox", { name: "Other files" });
   await field.fill("config.ini, PORTABLE.txt,config.ini");
   await field.press("Enter");
@@ -118,7 +120,7 @@ test("other files are typed, comma-separated; portable.txt typed ticks its box",
 test("saving with nothing changed leaves the folder alone", async () => {
   await folderHas([]);
   const before = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "set_app_files").length);
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   await form.getByRole("button", { name: "Save" }).click();
   await form.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => window.__calls.filter((c) => c.cmd === "set_app_files").length), before);
@@ -130,7 +132,7 @@ test("what the launcher refuses shows in the form, which stays open", async () =
     const { invoke } = window.__TAURI_INTERNALS__;
     window.__TAURI_INTERNALS__.invoke = (cmd, args) => (cmd === "set_app_files" ? Promise.reject('"a/b" isn\'t a valid file or folder name.') : invoke(cmd, args));
   });
-  const form = await openFromMenu();
+  const form = await openAddFiles();
   await form.getByRole("textbox", { name: "Other files" }).fill("a/b");
   await form.getByRole("button", { name: "Save" }).click();
   await form.locator(".job-error", { hasText: "isn't a valid" }).waitFor();
@@ -140,9 +142,9 @@ test("it's a form on the app's Manage tab too", async () => {
   await folderHas([]);
   await page.locator("article[data-slug]").first().hover();
   await page.locator("article[data-slug] .card-open").first().click();
-  await page.getByRole("tab", { name: "Manage" }).click().catch(() => page.locator("button", { hasText: "Manage" }).first().click());
+  await page.getByRole("tab", { name: "Releases & Folders" }).click();
   await page.locator(".panel-action", { hasText: "Add files to folder" }).click();
-  await page.locator(".computer-panel form.add-files").getByRole("checkbox").waitFor();
+  await page.locator(".app-page form.add-files").getByRole("checkbox").waitFor();
 });
 
 test("uninstalling says the saves may go when portable.txt is there, and not otherwise", async () => {

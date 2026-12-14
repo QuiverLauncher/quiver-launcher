@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowUp, Check, Columns2, Columns3, GripVertical, RectangleHorizontal, Square } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -124,9 +124,12 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     setMine(read<Cols>(MINE_KEY(tab)));
   }
 
+  const madeTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(madeTimer.current), []);
   // Not editable (Debug's Edit info page off): every player's the same: the tab's default, made while editing, else
   // the boxes' defaults in one column.
-  const made = read<Default>(DEFAULT_KEY(tab));
+  const [madeRev, setMadeRev] = useState(0);
+  const made = useMemo(() => read<Default>(DEFAULT_KEY(tab)), [tab, madeRev]); // eslint-disable-line react-hooks/exhaustive-deps
   const base: Default =
     made && Array.isArray(made.cols)
       ? { ...made, cols: withNew(made.cols, defaults, new Set(made.known ?? made.cols.flat())) }
@@ -187,13 +190,16 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     const middle = grid.current?.querySelector<HTMLElement>(":scope > .ov-col[data-col=\"1\"]")?.offsetWidth;
     const next: Default = { mode, cols: shown, half: [...half], left: used.left, right: used.right, middle, known: [...new Set([...ids, ...defaults.flat()])] };
     localStorage.setItem(DEFAULT_KEY(tab), JSON.stringify(next));
+    setMadeRev((r) => r + 1);
     setMadeNow(true);
-    setTimeout(() => setMadeNow(false), 1600);
+    window.clearTimeout(madeTimer.current);
+    madeTimer.current = window.setTimeout(() => setMadeNow(false), 1600);
   };
 
   // Which side columns show anything (a box can be there and show nothing, for this app): the empty ones take no
   // room in everyone's view, so what's left is centred.
   const [sides, setSides] = useState<[boolean, boolean]>([true, true]);
+  const colsKey = `${tab}:${mode}:${shown[0].join(",")}|${shown[2].join(",")}`;
   useLayoutEffect(() => {
     const el = grid.current;
     if (!el) return;
@@ -206,7 +212,7 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     const watch = new ResizeObserver(check);
     el.querySelectorAll(":scope > .ov-col").forEach((c) => watch.observe(c));
     return () => watch.disconnect();
-  });
+  }, [colsKey]);
 
   const byId = new Map(boxes.map((b) => [b.id, b]));
 
@@ -246,6 +252,8 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   };
 
   // The right-click on the page: this tab's columns and boxes, instead of the Info page look's.
+  const targetRef = useRef(target);
+  targetRef.current = target;
   useEffect(() => {
     const page = grid.current?.closest(".app-page");
     // Only while editing: its menu has nothing else (Single column is no longer in it).
@@ -260,11 +268,11 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
       ev.preventDefault();
       // On a box: it can be taken away first thing.
       const box = el?.closest<HTMLElement>(".ov-box")?.dataset.box;
-      setMenu({ x: ev.clientX, y: ev.clientY, box, ...target(ev.clientX, ev.clientY) });
+      setMenu({ x: ev.clientX, y: ev.clientY, box, ...targetRef.current(ev.clientX, ev.clientY) });
     };
     area.addEventListener("contextmenu", on);
     return () => area.removeEventListener("contextmenu", on);
-  });
+  }, [single, editable]);
 
   // The list closes on a click outside it, Escape, or a scroll.
   useEffect(() => {

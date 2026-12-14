@@ -433,7 +433,7 @@ p.job-error { color: var(--danger); font-size: 13px; }
 }
 /* Blocked releases stand out in red with why under them; unverified ones are plain, with a grey badge. Their Install is quieter than a verified one's. */
 .versions li.blocked {
-  --release-tone: var(--danger); border: 1px solid color-mix(in srgb, var(--release-tone) 45%, var(--line)); background: color-mix(in srgb, var(--release-tone) 9%, var(--panel));
+  --release-tone: var(--danger); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--release-tone) 45%, var(--line)); background: color-mix(in srgb, var(--release-tone) 9%, var(--panel));
 }
 .version-why { grid-column: 2 / -1; grid-row: 3; margin-top: 3px; color: var(--text-2); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .versions li button.quiet { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
@@ -6599,7 +6599,7 @@ body { user-select: none; -webkit-user-select: none; }
 .card-preview-art .card-art { width: 100%; height: 100%; }
 .card-preview-art .card-art img { width: 100%; height: 100%; object-fit: cover; }
 .card-preview-name { margin-top: 4px; color: var(--strong); font-size: 13px; font-weight: 700; }
-@media (max-width: 720px) { .manage-split { grid-template-columns: 1fr; } .manage-preview { position: static; } }
+@media (max-width: 720px) { .manage-split { grid-template-columns: minmax(0, 1fr); } .manage-preview { position: static; } }
 /* A review's version, picked out from its date and system. */
 .review-version { display: inline-block; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--strong); font-size: 13px; font-weight: 800; }
 .review-version { padding: 0; border-radius: 0; background: none; color: color-mix(in srgb, var(--fg) 75%, var(--muted)); font-weight: 650; }
@@ -6782,19 +6782,19 @@ body { user-select: none; -webkit-user-select: none; }
 .readme-title-stack > .readme-app-name { margin: 0; padding: 0; border: 0; font-size: 15px; gap: 10px; }
 .readme-title-stack > .readme-app-name > img { height: 28px; max-width: 72px; }
 .readme-title-stack > .readme-app-name[data-wide] > img { height: 34px; max-width: 260px; border-radius: 0; }
-.readme-head .section-title:has(> .readme-title-stack) { align-items: flex-start; }
+.readme-head[data-stacked] .section-title { align-items: flex-start; }
 /* The app's logo and name start under README's book icon (back by the icon and its gap), with more room around. */
-.readme-head .section-title:has(> .readme-title-stack) > svg { margin-top: 1px; }
+.readme-head[data-stacked] .section-title > svg { margin-top: 1px; }
 .readme-title-stack { gap: 14px; }
 .readme-title-stack > .readme-app-name { margin-left: -23px; }
-.readme-head:has(.readme-title-stack) { min-height: 64px; padding: 12px 0 10px; }
+.readme-head[data-stacked] { min-height: 64px; padding: 12px 0 10px; }
 /* More room between README's title row and what it says. */
 .readme.content-panel[data-open] > .readme-body { margin-top: 18px; }
 /* README's fold row: a bigger click target, drawn as a box of its own (as Settings' choice boxes): a soft border and
    a slightly lighter fill, brighter under the mouse. */
 .readme:not(.info-box) .readme-head { margin: -8px -10px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--strong) 3%, transparent); transition: background-color 0.12s, border-color 0.12s; }
 .readme:not(.info-box) .readme-head:hover { border-color: var(--line-strong); background: color-mix(in srgb, var(--strong) 6%, transparent); }
-.readme:not(.info-box) .readme-head:has(.readme-title-stack) { padding: 16px 16px 14px; }
+.readme:not(.info-box) .readme-head[data-stacked] { padding: 16px 16px 14px; }
 @media (prefers-reduced-motion: reduce) { .readme:not(.info-box) .readme-head { transition: none; } }
 /* Every folding box on an app's info page (README, App details, Player feedback, Discussions, Manage's and Settings'
    boxes, their sub-boxes): its title row a band across the top of the box, edge to edge (not a box inside it), a
@@ -6814,7 +6814,7 @@ body { user-select: none; -webkit-user-select: none; }
 /* The README's own band: its toggle inside it plain; the earlier inner-box look undone; its body's gap now the band's. */
 .app-page .readme.content-panel > h2 > .readme-head > .project-details-toggle { margin: 0; padding: 0; background: none; }
 .app-page .readme:not(.info-box) .readme-head { border: 0; }
-.app-page .readme:not(.info-box) .readme-head:has(.readme-title-stack) { padding-block: 18px 16px; }
+.app-page .readme:not(.info-box) .readme-head[data-stacked] { padding-block: 18px 16px; }
 .app-page .readme.content-panel[data-open] > .readme-body { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .app-page :is(.readme, .project-details).content-panel > h2 > .readme-head, .app-page :is(.readme, .project-details).content-panel > h2 > .project-details-toggle, .app-page :is(.readme, .project-details).content-panel > .project-details-toggle { transition: none; } }
 /* The title bands as wide as their box (App details' toggle sits straight in its box, which let it shrink), the arrow
@@ -6857,7 +6857,7 @@ body { user-select: none; -webkit-user-select: none; }
 .app-page :is(.readme, .project-details).content-panel > h2 > .readme-head, .app-page :is(.readme, .project-details).content-panel > h2 > .project-details-toggle, .app-page :is(.readme, .project-details).content-panel > .project-details-toggle { box-sizing: border-box; min-height: 58px; padding-block: 0; }
 .app-page .info-box.sub.content-panel > h2 > .project-details-toggle { min-height: 46px; }
 .app-page :is(.readme, .project-details).content-panel > h2 > .readme-head .project-details-toggle { min-height: 0; }
-.app-page .readme.content-panel > h2 > .readme-head:has(.readme-title-stack) { padding-block: 14px; }
+.app-page .readme.content-panel > h2 > .readme-head[data-stacked] { padding-block: 14px; }
 /* App details' Features: one item of the group as the others, its chips wrapping into a squarish block (wider than the rest). */
 :is(.app-split-main, .app-content) .project-details dl > div.features-detail { max-width: 340px; }
 .project-details .features-detail .feature-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
@@ -7108,8 +7108,6 @@ body { user-select: none; -webkit-user-select: none; }
 .version-install-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; font-size: 11.5px; font-weight: 500; opacity: 0.7; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .version-install-more { display: grid; place-items: center; padding: 0 8px; margin-left: 1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .version-install-split > .version-primary:only-child { border-radius: 8px; }
-.version-install-split > .version-primary { max-width: none; }
-.version-install-file { max-width: none; overflow: visible; text-overflow: clip; }
 .versions-window .panel-form-head { margin-right: 0; }
 @container versions (max-width: 440px) {
   .versions li > .version-actions { max-width: 100%; min-width: 0; flex-wrap: nowrap; }
@@ -7130,7 +7128,7 @@ body { user-select: none; -webkit-user-select: none; }
 .project-details .features-detail .feature-list { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 /* README's title with the app's logo: the logo at the left down both rows; README (its book icon) on the first row,
    the app's name on the second, both starting at the same left edge beside the logo. */
-.readme-head .section-title:has(> .readme-title-stack) > svg { display: none; }
+.readme-head[data-stacked] .section-title > svg { display: none; }
 .readme-title-stack { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 14px; row-gap: 6px; align-items: center; }
 .readme-title-stack > .readme-title-word { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 8px; }
 .readme-title-stack > .readme-app-name { display: contents; }
@@ -7209,8 +7207,8 @@ body { user-select: none; -webkit-user-select: none; }
 .feedback-first-row > .how-it-runs .runs-bar { margin-top: 12px; }
 /* README's title with the app's logo, all on one row: the logo, then README (its book icon), then the search and the
    link to the full README, all centred up and down; no app name under it. */
-.readme-head:has(.readme-title-stack) { align-items: center; }
-.readme-head .section-title:has(> .readme-title-stack) { align-items: center; }
+.readme-head[data-stacked] { align-items: center; }
+.readme-head[data-stacked] .section-title { align-items: center; }
 .readme-title-stack { display: inline-flex; flex-direction: row; align-items: center; gap: 14px; }
 .readme-title-stack > .readme-app-name { display: inline-flex; order: -1; margin: 0; padding: 0; border: 0; }
 .readme-title-stack > .readme-app-name > img, .readme-title-stack > .readme-app-name[data-wide] > img { height: 36px; max-width: 180px; }
@@ -7696,9 +7694,9 @@ body { user-select: none; -webkit-user-select: none; }
 .setup .setup-other-links > button:hover { background: color-mix(in srgb, var(--strong) 7%, transparent); color: var(--strong); }
 /* The Support page's key words as big and clear as its first line's. */
 .setup .setup-patreon > p { font-size: 16px; }
-.setup .setup-step:has(.setup-patreon) strong { color: var(--strong); font-weight: 800; }
+.setup .setup-step[data-step="support"] strong { color: var(--strong); font-weight: 800; }
 /* The Support page's words much bigger, all centred. */
-.setup .setup-step:has(.setup-patreon) > p { font-size: 20px; line-height: 1.5; text-align: center; text-wrap: balance; }
+.setup .setup-step[data-step="support"] > p { font-size: 20px; line-height: 1.5; text-align: center; text-wrap: balance; }
 .setup .setup-patreon > p { max-width: 520px; font-size: 19px; text-wrap: balance; }
 /* The Support page's costs pop in one after another, a few green dollar signs falling from each as it comes. */
 .setup .setup-costs > li { position: relative; animation: setup-cost-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; animation-delay: calc(0.5s + var(--i) * 0.9s); }
@@ -7841,7 +7839,7 @@ body { user-select: none; -webkit-user-select: none; }
 .release-badge-tip { display: inline-flex; }
 /* A release being checked: Unverified fades into a turning hourglass and the hours left. */
 .badge-swap { display: inline-flex; align-items: center; gap: 5px; animation: badge-swap-in 0.4s ease-out; }
-.release-badge:has(> .badge-countdown) > svg:first-child { display: none; }
+.release-badge-tip[data-countdown] .release-badge > svg:first-child { display: none; }
 .badge-countdown > svg { animation: hourglass-turn 1.2s steps(3, end) infinite; }
 @keyframes badge-swap-in { from { opacity: 0; } }
 @keyframes hourglass-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -8307,6 +8305,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* The help table can spill out of the box; the list's own corners stay rounded. */
 .music-manager { overflow: visible; }
 .music-manager-body { overflow: hidden; border-radius: 0 0 10px 10px; }
+.music-manager-body button:focus-visible { outline-offset: -2px; }
 
 /* App info page: the banner's picture enlarged down past the tabs, a little below them; the tabs with no background of
    their own, over it. */
@@ -8544,6 +8543,12 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
   .manage-split.folder-look > .folder-preview > .folder-preview-art:has(.folder-preview-badge) { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: center; justify-self: center; margin: 0 24px 0 0; }
 }
 @container (max-width: 720px) { .manage-split.folder-look > .manage-preview.folder-preview { padding-bottom: 22px; } }
+@container (max-width: 420px) {
+  .manage-split.folder-look > .manage-preview.folder-preview { grid-template-columns: minmax(0, 1fr); }
+  .manage-split.folder-look > .folder-preview > .folder-preview-art,
+  .manage-split.folder-look > .folder-preview > .folder-preview-art:has(.folder-preview-badge) { grid-column: 1; grid-row: 2; justify-self: center; margin: 4px 0; }
+  .manage-split.folder-look > .folder-preview > :is(.folder-path, .folder-preview-path, .folder-preview-name) { grid-column: 1; grid-row: 3; }
+}
 /* My installation heading: a dimmer, see-through blue, icon and name alike. */
 .folder-preview > .folder-preview-title, .folder-preview > .folder-preview-title > svg { color: color-mix(in srgb, var(--accent) 70%, var(--panel)); }
 .folder-preview > .folder-preview-title { opacity: 0.75; }
@@ -8625,7 +8630,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 
 /* An app page's info box (in place of its version and What players said): at the banner's bottom right, a row of
    little tabs along its top, one slide under them. */
-.app-page .backdrop-inner .app-version { display: none; }
+.app-page[data-glance] .backdrop-inner .app-version { display: none; }
 .hero-info { position: absolute; right: var(--gutter); bottom: 32px; z-index: 2; width: 340px; max-width: calc(100% - 2 * var(--gutter)); border-radius: 12px; background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(14px) saturate(1.4) !important; -webkit-backdrop-filter: blur(14px) saturate(1.4) !important; box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); overflow: hidden; text-align: left; }
 .hero-info-tabs { display: flex; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); }
 .hero-info-tabs > button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; }
@@ -8647,11 +8652,17 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* At a glance: at the banner's top right, its name over it, its slides moving on by themselves (held under the
    pointer), their tabs along its foot; folded, a small button in the corner. */
 .hero-info { top: 20px; bottom: auto; }
-.hero-info-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--strong); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
-.hero-info-head > svg:first-child { color: var(--accent); }
-.hero-info-head > span { flex: 1; }
-.hero-info-head > svg:last-child { color: var(--muted); }
-.hero-info-head:hover > svg:last-child { color: var(--strong); }
+.hero-info-head { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--strong); font-size: 13px; font-weight: 700; text-align: left; }
+.hero-info-fold { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 14px 18px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+.hero-info-fold > svg:first-child { color: color-mix(in srgb, var(--strong) 72%, var(--muted)); flex: none; }
+.hero-info-fold > span { flex: none; }
+.hero-info-fold > .hero-info-hint { flex: 1; margin-right: 0; }
+.hero-info-fold > svg:last-child { color: var(--muted); margin-left: auto; flex: none; }
+.hero-info-fold:hover > svg:last-child { color: var(--strong); }
+.hero-info-fold:focus-visible, .hero-info-head > .hero-info-pin:focus-visible { outline-offset: -2px; }
+.hero-info-head > .hero-info-pin { margin-left: 0; margin-right: 12px; border: 0; background: none; padding: 0; flex: none; }
+.continue-glance .hero-info-fold { justify-content: center; pointer-events: none; }
+.continue-glance .hero-info-fold > svg:last-child { display: none; }
 .hero-info-tabs { border-bottom: 0; border-top: 1px solid var(--line); justify-content: center; }
 .hero-info-folded { position: absolute; top: 20px; right: var(--gutter); z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--panel) 82%, transparent); backdrop-filter: blur(14px) saturate(1.4) !important; color: var(--strong); font-size: 13px; font-weight: 700; box-shadow: 0 6px 18px rgb(0 0 0 / 0.3); cursor: pointer; }
 .hero-info-folded > svg { color: var(--accent); }
@@ -8664,7 +8675,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
    and a quiet word under it. */
 .hero-info, .hero-info-folded { right: calc(var(--gutter) + 24px); }
 .hero-info { width: 320px; border-radius: 16px; }
-.hero-info-head { padding: 14px 18px; }
+.hero-info-head { padding: 0; }
 .hero-info-slide { min-height: 236px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; }
 .hero-info-tabs { padding: 8px; }
 .glance-list { display: grid; gap: 16px; }
@@ -8929,9 +8940,11 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .app-page .detail-tabs > button { gap: 11px; font-size: 19px; }
 .app-page .detail-tabs > button .tab-icon { width: 23px; height: 23px; }
 /* App info page: the tabs centred in the window; the app's links, if any, at the right. */
-.app-page .detail-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
-.app-page .detail-bar > .tab-scroller { grid-column: 2; min-width: 0; }
-.app-page .detail-bar > .app-links { grid-column: 3; justify-self: end; }
+@media (min-width: 900px) {
+  .app-page .detail-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
+  .app-page .detail-bar > .tab-scroller { grid-column: 2; min-width: 0; }
+  .app-page .detail-bar > .app-links { grid-column: 3; justify-self: end; }
+}
 /* App info page: no blurred fade along the top of the banner, under the top bar. */
 .shell[data-under-bar] > main.app-main .page-layer:not([hidden]) > .app-page::after { content: none; }
 /* Top bar over the banner (transparent): its icons, words and buttons get a slight drop shadow, to stand off the art. */
@@ -8951,14 +8964,12 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 @media (min-width: 900px) {
   .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero h1, .library-pane .app-page:not(.game-page) .app-hero h1, .app-page:not([data-tv]) .app-hero h1 { font-size: 50px; line-height: 1.1; margin: -10px 0 6px; }
 }
-/* App info page: the path above the name sits higher, with more room between them. */
-@media (min-width: 900px) { .app-page:not([data-tv]) .app-path { transform: translateY(-40px); } }
 /* App info page: a much bigger icon and name, the two moved up (the path above them too), and bigger description and buttons. */
 @media (min-width: 900px) {
   .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero > .artwork, .library-pane .app-page:not(.game-page) .app-hero > .artwork, .app-page:not([data-tv]) .app-hero > .artwork { width: 104px; height: 104px; padding: 13px; border-radius: 22px; }
   .page-layer > .app-page:not(.game-page, [data-tv]) .app-hero h1, .library-pane .app-page:not(.game-page) .app-hero h1, .app-page:not([data-tv]) .app-hero h1 { font-size: 64px; line-height: 1.05; }
   .app-page:not([data-tv]) .app-hero { margin-top: -56px; }
-  .app-page:not([data-tv]) .app-path { transform: translateY(-96px); }
+  .app-page:not([data-tv]) .app-path { margin-top: -56px; margin-bottom: 56px; }
   .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .app-tagline, .library-pane .app-page:not(.game-page) .backdrop-inner > .app-tagline, .app-page:not([data-tv]) .app-tagline { max-width: 680px; font-size: 17px; line-height: 1.55; }
   .app-page:not([data-tv]) .app-actions button, .app-page:not([data-tv]) .app-actions .row > button { min-height: 54px; padding: 0 28px; font-size: 18px; gap: 10px; }
   .app-page:not([data-tv]) .app-actions > button.more-actions { width: 54px; }
@@ -9095,6 +9106,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* At a glance, wherever it sits (over the banner, or in the flow on narrow windows): its backdrop kept inside it. */
 .hero-info { position: relative; }
 @media (min-width: 1100px) { .hero-info { position: absolute; } }
+@media (max-width: 1099px) { .app-page .hero-info, .app-page .hero-info-folded { inset: auto; width: auto; max-width: none; margin-top: 12px; } }
 /* At a glance backdrop: back inside its card (so it comes and goes with it), reaching behind the title and the dots. */
 .hero-info > .glance-bg { animation: none; }
 .hero-info { overflow: hidden; }
@@ -9156,7 +9168,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 @media (prefers-reduced-motion: reduce) { .glance-pills > li { transition: background-color 0.3s ease; } .glance-pills > li[data-lit] { transform: none; } }
 /* At a glance list pills: each wobbling gently, out of step with the others; the ones not lit up fainter. */
 .glance-pills > li { animation: glance-pill-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards, glance-pill-wobble 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * 60ms + 120ms), calc(var(--i) * -0.7s); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.35s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease; }
-.glance-pills:has(> [data-lit]) > li:not([data-lit]) { opacity: 0.45; }
+.glance-pills[data-has-lit] > li:not([data-lit]) { opacity: 0.45; }
 @keyframes glance-pill-wobble {
   0%, 100% { translate: 0 0; rotate: 0deg; }
   25% { translate: 1.5px -2px; rotate: -1.6deg; }
@@ -9382,7 +9394,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* Features list: the box pointed at lit up, the others greyed back. */
 .features-box-grid > li { transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; }
 .features-box-grid > li:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.features-box-grid:has(> li:hover) > li:not(:hover) { opacity: 0.45; filter: grayscale(0.6); }
+.features-box-grid[data-hover] > li:not(:hover) { opacity: 0.45; filter: grayscale(0.6); }
 /* Features list: its categories as tabs along the top (icon and name), its features as boxes in two rows under. */
 .features-box-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; }
 .features-box-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
@@ -9399,7 +9411,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .features-box-item { display: flex; flex-direction: column; gap: 4px; padding: 11px 14px; border-radius: 10px; background: color-mix(in srgb, var(--strong) 8%, transparent); scroll-snap-align: start; transition: opacity 0.2s ease, background-color 0.2s ease, filter 0.2s ease; animation: glance-pill-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 25ms); }
 .features-box-item small { color: var(--muted); opacity: 0.8; font-size: 12.5px; line-height: 1.4; padding-left: 27px; }
 .features-box-item:hover { background: color-mix(in srgb, var(--accent) 11%, color-mix(in srgb, var(--strong) 8%, transparent)); }
-.features-box-grid:has(> .features-box-item:hover) > .features-box-item:not(:hover) { opacity: 0.75; filter: grayscale(0.25); }
+.features-box-grid[data-hover] > .features-box-item:not(:hover) { opacity: 0.75; filter: grayscale(0.25); }
 .features-box-scroller:not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 90px), transparent); }
 .features-box-scroller:not([data-start]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px); mask-image: linear-gradient(to right, transparent, #000 90px); }
 .features-box-scroller:not([data-start]):not([data-end]) > :is(.features-box-grid, .features-box-tabs) { -webkit-mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); mask-image: linear-gradient(to right, transparent, #000 90px, #000 calc(100% - 90px), transparent); }
@@ -9712,7 +9724,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* Library entry's card: pointed at, its cover says "Change artwork" over it, its name a pencil beside it; both open the form. */
 .card-preview[data-editable] > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .card-preview[data-editable] > .card-preview-art { position: relative; display: block; }
-.card-preview-edit { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 10px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 12.5px; font-weight: 650; text-align: center; opacity: 0; transition: opacity 0.18s ease; }
+.card-preview-edit { position: absolute; inset: 0; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 10px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 12.5px; font-weight: 650; text-align: center; opacity: 0; transition: opacity 0.18s ease; }
 .card-preview-art:is(:hover, :focus-visible) > .card-preview-edit { opacity: 1; }
 .card-preview[data-editable] > .card-preview-name { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 8px; transition: background-color 0.15s ease; }
 .card-preview[data-editable] > .card-preview-name:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--strong) 8%, transparent); }
@@ -9727,19 +9739,27 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .consoles-head > .add-console { width: auto; min-width: 0; }
 /* Library entry, laid out as Settings is: each part under a group title (small, grey, a line on to the edge), its
    options in Settings' font, its tags and consoles as pills. */
-.manage-split:has(> .manage-side) .manage-options { display: grid; gap: 14px; }
-.manage-split:has(> .manage-side) .tags { display: grid; gap: 14px; }
-.manage-split:has(> .manage-side) .tag-field { display: grid; gap: 8px; }
-.manage-split:has(> .manage-side) .field-label { display: flex; flex: 1; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-.manage-split:has(> .manage-side) .field-label::after { content: ""; flex: 1; border-top: 1px solid var(--line); opacity: 0.55; }
-.manage-split:has(> .manage-side) .consoles-head { flex-wrap: nowrap; }
-.manage-split:has(> .manage-side) .panel-action { font-size: 14px; font-weight: 500; }
-.manage-split:has(> .manage-side) .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.manage-split:has(> .manage-side) .chip,
-.manage-split:has(> .manage-side) .chips input,
-.manage-split:has(> .manage-side) .add-console { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; font-size: 13px; font-weight: 500; }
-.manage-split:has(> .manage-side) .chips input,
-.manage-split:has(> .manage-side) .add-console { background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); }
+.manage-split[data-entry] .manage-options { display: grid; gap: 14px; min-width: 0; }
+.manage-split[data-entry] .tags { display: grid; gap: 14px; min-width: 0; }
+.manage-split[data-entry] .tag-field { display: grid; gap: 8px; min-width: 0; }
+.manage-split[data-entry] .field-label { display: flex; flex: 1; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.manage-split[data-entry] .field-label::after { content: ""; flex: 1; border-top: 1px solid var(--line); opacity: 0.55; }
+.manage-split[data-entry] .consoles-head { flex-wrap: nowrap; min-width: 0; }
+@media (max-width: 600px) {
+  .manage-split[data-entry] .consoles-head { flex-wrap: wrap; }
+  .manage-split[data-entry] .consoles-head > .add-tag,
+  .manage-split[data-entry] .consoles-head > .add-console,
+  .manage-split[data-entry] .consoles-head > .new-playlist,
+  .manage-split[data-entry] .consoles-head > .new-playlist > input { max-width: 100%; min-width: 0; }
+  .manage-split[data-entry] .manage-options .chips { padding-left: 0; }
+}
+.manage-split[data-entry] .panel-action { font-size: 14px; font-weight: 500; }
+.manage-split[data-entry] .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.manage-split[data-entry] .chip,
+.manage-split[data-entry] .chips input,
+.manage-split[data-entry] .add-console { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; font-size: 13px; font-weight: 500; }
+.manage-split[data-entry] .chips input,
+.manage-split[data-entry] .add-console { background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); }
 /* Library entry: show/hide and remove on one row, each half of it. */
 .manage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
 .manage-row > * { min-width: 0; margin: 0; }
@@ -9750,33 +9770,28 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* Its name: smaller, starting at the cover's left edge (as wide as the cover, its text to the left). */
 .manage-side > .manage-preview .card-preview-name { justify-self: center; justify-content: flex-start; width: 140px; padding-inline: 0; font-size: 14px; font-weight: 700; text-align: left; }
 /* "Add a tag…" beside Your tags' title, a pill as Consoles' picker is. */
-.manage-split:has(> .manage-side) .consoles-head > .add-tag { flex: none; width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
-.manage-split:has(> .manage-side) .tag-field > .chips:empty { display: none; }
+.manage-split[data-entry] .consoles-head > .add-tag { flex: none; width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
+.manage-split[data-entry] .tag-field > .chips:empty { display: none; }
 /* "New playlist…" beside Playlists' title, a pill as "Add a tag…" is. */
-.manage-split:has(> .manage-side) .consoles-head > .new-playlist { flex: none; margin: 0; }
-.manage-split:has(> .manage-side) .consoles-head > .new-playlist > input { width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
+.manage-split[data-entry] .consoles-head > .new-playlist { flex: none; margin: 0; }
+.manage-split[data-entry] .consoles-head > .new-playlist > input { width: 140px; height: 28px; padding: 0 12px; border: 1px solid var(--chip-line); border-radius: 999px; background: color-mix(in srgb, var(--strong) 4%, transparent); color: var(--text-2); font-size: 13px; font-weight: 500; }
 /* Library entry's parts as Settings' groups: an icon by each title, a divider between parts, Settings' spacing. */
-.manage-split:has(> .manage-side) .manage-options { gap: 0; }
-.manage-split:has(> .manage-side) .manage-options > .tags { gap: 0; }
-.manage-split:has(> .manage-side) .manage-options .tag-field { gap: 10px; padding: 16px 0; }
-.manage-split:has(> .manage-side) .manage-options > .tags:first-of-type > .tag-field:first-child { padding-top: 4px; }
-.manage-split:has(> .manage-side) .manage-options .tag-field + .tag-field,
-.manage-split:has(> .manage-side) .manage-options > .tags + .tags > .tag-field:first-child { border-top: 1px solid var(--line); }
-.manage-split:has(> .manage-side) .field-label > svg { flex: none; color: var(--muted); }
-.manage-split:has(> .manage-side) .manage-options .chips { padding-left: 24px; }
+.manage-split[data-entry] .manage-options { gap: 0; }
+.manage-split[data-entry] .manage-options > .tags { gap: 0; }
+.manage-split[data-entry] .manage-options .tag-field { gap: 10px; padding: 16px 0; }
+.manage-split[data-entry] .manage-options > .tags:first-of-type > .tag-field:first-child { padding-top: 4px; }
+.manage-split[data-entry] .manage-options .tag-field + .tag-field,
+.manage-split[data-entry] .manage-options > .tags + .tags > .tag-field:first-child { border-top: 1px solid var(--line); }
+.manage-split[data-entry] .field-label > svg { flex: none; color: var(--muted); }
+.manage-split[data-entry] .manage-options .chips { padding-left: 24px; }
 /* Library entry: in no playlist, or with none of the player's tags: said in grey. */
 .tags-none { display: inline-flex; align-items: center; height: 28px; color: var(--muted); font-size: 13px; }
-/* The panel pointed at (not its cover): its name lights up, as pointed at itself; a click there opens the form too. */
-.card-preview[data-editable]:not(:has(.card-preview-art:hover)) { cursor: pointer; }
-.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name { background: color-mix(in srgb, var(--strong) 8%, transparent); }
-.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name > .card-preview-name-edit { opacity: 1; }
 /* Library entry's card: the whole panel one thing to click; pointed at, all of it (cover, name, panel) darkened, saying
    "Edit name and media" over it. */
 .card-preview[data-editable] { position: relative; overflow: hidden; cursor: pointer; }
 .card-preview[data-editable] > .card-preview-edit { position: absolute; inset: 0; border-radius: inherit; }
 .card-preview[data-editable]:is(:hover, :focus-within) > .card-preview-edit { opacity: 1; }
 .card-preview[data-editable] > .card-preview-name,
-.card-preview[data-editable]:hover:not(:has(.card-preview-art:hover)) > .card-preview-name,
 .card-preview[data-editable] > .card-preview-name:is(:hover, :focus-visible) { background: none; }
 /* More room between the card's panel and Show/Hide under it. */
 .manage-side > .manage-row { margin-top: 10px; }
@@ -9825,8 +9840,8 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 /* On a banner: At a glance's title row (telescope, app icon, name) centred, as its card is. */
 .continue-glance .hero-info-head { justify-content: center; }
 /* On a banner: a card's list of changes or fixes shown after all (2 at a time), its buttons still left out. */
-.continue-glance .glance-say-actions:has(.glance-details) { display: block; }
-.continue-glance .glance-say-actions:has(.glance-details) > :not(.glance-details-window, .glance-details) { display: none; }
+.continue-glance .glance-say-actions[data-details] { display: block; }
+.continue-glance .glance-say-actions[data-details] > :is(button, a) { display: none; }
 /* On a banner: At a glance's slide dots back, right under its title. */
 .continue-glance .glance-dots { display: flex; order: 1; position: static; justify-content: center; margin: 2px 0 0; }
 .continue-glance .hero-info-head { order: 0; }
@@ -9845,7 +9860,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
    slide dots hidden then. */
 .continue-glance { top: 0; right: 0; bottom: 0; }
 .continue-glance > .hero-info { height: 100%; max-height: none; border-radius: 0; background: color-mix(in srgb, var(--panel) 40%, transparent) !important; backdrop-filter: blur(20px) saturate(1.5) !important; -webkit-backdrop-filter: blur(20px) saturate(1.5) !important; box-shadow: -8px 0 24px rgb(0 0 0 / 0.25); }
-.banner-slides:has(.continue-glance) > .featured-controls { display: none; }
+.banner-slides[data-glance] > .featured-controls { display: none; }
 /* At a glance pinned and scrolled past: over the page in a layer that doesn't scroll, looking as it did in its spot. */
 .hero-info-anchor { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
 .hero-info-float { position: fixed; z-index: 40; margin: 0; padding: 0; }
@@ -9855,7 +9870,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .continue-glance > .hero-info { max-width: none; }
 /* Play pressed: the whole launcher fades out behind the game, its icon in the middle, pulsing; back, it fades in again. */
 .game-curtain { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: var(--bg); animation: game-curtain-in 0.6s ease both; cursor: pointer; }
-.game-curtain[data-leaving] { animation: game-curtain-out 0.6s ease both; }
+.game-curtain[data-leaving] { animation: game-curtain-out 0.6s ease both; pointer-events: none; }
 .game-curtain-icon { display: grid; place-items: center; width: 112px; height: 112px; overflow: hidden; border-radius: 24px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--strong); font-size: 48px; animation: game-curtain-pulse 1.8s ease-in-out infinite; }
 .game-curtain-icon > img { width: 100%; height: 100%; object-fit: cover; }
 @keyframes game-curtain-in { from { opacity: 0; } to { opacity: 1; } }

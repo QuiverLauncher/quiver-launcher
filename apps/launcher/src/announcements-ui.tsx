@@ -7,7 +7,6 @@
  * they've seen it here or on the website.
  */
 import { Megaphone as TitleMegaphone } from "lucide-react";
-import { Say } from "./popup-text";
 import { Eye as BtnEye, EyeOff as BtnEyeOff, CheckCheck as BtnCheckCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Flag, Megaphone, X } from "lucide-react";

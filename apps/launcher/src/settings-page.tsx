@@ -23,7 +23,6 @@ import { WHEEL_SPEEDS, pageArea } from "./spatial";
 import { native, type AppsMoving, type MovingApp, type WebviewCacheStatus } from "./native";
 import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicPlaying, musicProblem, musicQueue, playNow, watchMusicPlaying, watchMusicProblem } from "./music";
 import type { MusicGroup, MusicPlaylist } from "./store";
-import { enter, useEnterOnChange } from "./motion";
 import { BrowseCardOptions, PlatformChoice, ViewOptions, customTip, layoutTip, useBannerScroll, useBannerScrollCustom } from "./library-view";
 import { sizeLabel } from "./downloads";
 import { DiscoverRowOptions } from "./discover-rows-ui";
@@ -1989,9 +1988,6 @@ function MusicSetting() {
   const musicOff = settings.musicOff ? { "data-off": true, inert: true } : {};
   const problem = useSyncExternalStore(watchMusicProblem, musicProblem);
   const music = settings.music;
-  // Quiver's own music (the setup offers it) by its name; a file by its own.
-  const builtIn = music === BUILT_IN_MUSIC;
-  const name = builtIn ? BUILT_IN_MUSIC_NAME : music?.split(/[\\/]/).pop();
   const volume = Math.round((settings.musicVolume ?? DEFAULT_MUSIC_VOLUME) * 100);
   // The music list: groups of files, Generic first (the file chosen before there was a list in it); the group open,
   // whose files show on the right.
@@ -2007,8 +2003,11 @@ function MusicSetting() {
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [dragging, setDragging] = useState<{ file: string; x: number; y: number } | null>(null);
   const dragged = useRef(false);
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
   const startDrag = (e: React.PointerEvent, file: string) => {
     if (e.button !== 0 || (e.target as Element).closest("button")) return;
+    dragCleanup.current?.();
     const x0 = e.clientX;
     const y0 = e.clientY;
     dragged.current = false;
@@ -2023,17 +2022,25 @@ function MusicSetting() {
       const over = groupAt(m.clientX, m.clientY);
       setDropAt(over !== null && over !== at ? over : null);
     };
-    const up = (u: PointerEvent) => {
+    const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      dragCleanup.current = null;
       setDragging(null);
       setDropAt(null);
+    };
+    const up = (u: PointerEvent) => {
+      stop();
       if (!dragged.current) return;
       const over = groupAt(u.clientX, u.clientY);
       if (over !== null) moveTrack(file, over);
     };
+    const cancel = () => stop();
+    dragCleanup.current = stop;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
   const moveTrack = (file: string, to: number) => {
     setDropAt(null);

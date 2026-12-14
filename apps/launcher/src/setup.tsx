@@ -87,14 +87,16 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
   onward.current = next;
   // Escape, or a controller's B, goes back a step; never out of the setup, which Skip setup is for. A dialog over it
   // (signing in) takes it instead.
+  const backRef = useRef(back);
+  backRef.current = back;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"]');
-      if (e.key === "Escape" && dialogs[dialogs.length - 1] === dialog.current) back();
+      if (e.key === "Escape" && dialogs[dialogs.length - 1] === dialog.current) backRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, []);
   const titles: Record<Step, string> = {
     welcome: t`Welcome to Quiver Launcher!`,
     language: t({ message: "Choose your language", comment: "The first start's setup: the language step's title" }),
@@ -146,10 +148,13 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
   };
   // Next and Back: the page slides out (left going on, right going back), then the next slides in from the other side.
   const [moving, setMoving] = useState<{ out?: "left" | "right"; in: "left" | "right" }>({ in: "right" });
+  const slideTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(slideTimer.current), []);
   const slide = (go: () => void, forward: boolean) => {
     if (moving.out) return;
     setMoving({ out: forward ? "left" : "right", in: forward ? "right" : "left" });
-    setTimeout(() => {
+    window.clearTimeout(slideTimer.current);
+    slideTimer.current = window.setTimeout(() => {
       go();
       setMoving({ in: forward ? "right" : "left" });
     }, 180);
@@ -195,7 +200,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
             })()}
             <span>{titles[step]}</span>
           </h2>
-          <div className="setup-step">
+          <div className="setup-step" data-step={step}>
             {step === "welcome" && <Welcome />}
             {step === "language" && <LanguageStep />}
             {step === "v3" && imported && (
@@ -289,7 +294,7 @@ function SupportStep() {
   const others: [string, ReactNode, string][] = [
     ["https://quiverlauncher.com", <Globe size={15} aria-hidden="true" />, t({ message: "Website", comment: "The setup's Support page: a link" })],
     ["https://discord.gg/5XRThpWHGk", <FaDiscord size={15} aria-hidden="true" />, t({ message: "Discord", comment: "The setup's Support page: a link" })],
-    ["https://github.com/tgeorgiadis/quiver-launcher", <FaGithub size={15} aria-hidden="true" />, t({ message: "GitHub", comment: "The setup's Support page: a link" })],
+    ["https://github.com/QuiverLauncher/quiver-launcher", <FaGithub size={15} aria-hidden="true" />, t({ message: "GitHub", comment: "The setup's Support page: a link" })],
     ["https://quiverlauncher.com/developers/", <Code size={15} aria-hidden="true" />, t({ message: "For developers", comment: "The setup's Support page: a link" })],
   ];
   return (

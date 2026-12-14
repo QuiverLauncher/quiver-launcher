@@ -889,6 +889,36 @@ export function LibraryPage({
   const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
   const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
   const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
+  const bannerMenuPopover = (
+    <Popover label={t({ message: "Banners", comment: "Menu from a right-click on the library's banners" })} icon={null} role="menu" opener={bannerMenu} panel="group-color-menu banner-menu" bare>
+      {(close) => (
+        <>
+          <div className="menu-title" aria-hidden="true">{t({ message: "Banner options", comment: "Title at the top of the banners' right-click menu" })}</div>
+          <hr className="menu-divider" />
+        <button role="menuitem" onClick={() => (close(), customiseBanners())}>
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
+        </button>
+        {/* At a glance on the banner: on or off, as View options' switch. The menu stays open. */}
+        <button role="menuitemcheckbox" aria-checked={view.bannerGlance} onClick={() => setView({ bannerGlance: !view.bannerGlance })}>
+          {view.bannerGlance ? <CircleCheck size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
+          {t({ message: "At a glance", comment: "Menu item on the library banners' right-click menu: shows or hides the At a glance box on the banner" })}
+        </button>
+        {/* Its slides, for every app: a list that opens in the menu, each on or off, the menu staying open. */}
+        <button role="menuitem" aria-expanded={glanceSlides} onClick={() => setGlanceSlides(!glanceSlides)}>
+          <ListChecks size={15} aria-hidden="true" />
+          {t({ message: "At a glance slides", comment: "Menu item on the library banners' right-click menu: opens a list of At a glance's kinds of slide to turn on or off" })}
+          <ChevronDown size={14} aria-hidden="true" className={glanceSlides ? "flipped" : undefined} />
+        </button>
+        {glanceSlides && <GlanceSlides />}
+        <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
+          <MoveHorizontal size={15} aria-hidden="true" />
+          {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
+        </button>
+        </>
+      )}
+    </Popover>
+  );
   if (sidebar && page) {
     // Under headings by console, or by when they were played or added; else one list.
     const groups: [string, Entry[]][] = groupBy
@@ -906,6 +936,7 @@ export function LibraryPage({
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
+      {bannerMenuPopover}
       {/* The banners over the List layout too, pushing the list and the page beside it down. */}
       {view.continuePlaying && (supportShown || banners.length > 0) && (
         <div className="sidebar-banners">
@@ -1525,34 +1556,7 @@ export function LibraryPage({
         )}
       </Popover>
       {/* A right-click on the banners: Customise banners. */}
-      <Popover label={t({ message: "Banners", comment: "Menu from a right-click on the library's banners" })} icon={null} role="menu" opener={bannerMenu} panel="group-color-menu banner-menu" bare>
-        {(close) => (
-          <>
-            <div className="menu-title" aria-hidden="true">{t({ message: "Banner options", comment: "Title at the top of the banners' right-click menu" })}</div>
-            <hr className="menu-divider" />
-          <button role="menuitem" onClick={() => (close(), customiseBanners())}>
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
-          </button>
-          {/* At a glance on the banner: on or off, as View options' switch. The menu stays open. */}
-          <button role="menuitemcheckbox" aria-checked={view.bannerGlance} onClick={() => setView({ bannerGlance: !view.bannerGlance })}>
-            {view.bannerGlance ? <CircleCheck size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
-            {t({ message: "At a glance", comment: "Menu item on the library banners' right-click menu: shows or hides the At a glance box on the banner" })}
-          </button>
-          {/* Its slides, for every app: a list that opens in the menu, each on or off, the menu staying open. */}
-          <button role="menuitem" aria-expanded={glanceSlides} onClick={() => setGlanceSlides(!glanceSlides)}>
-            <ListChecks size={15} aria-hidden="true" />
-            {t({ message: "At a glance slides", comment: "Menu item on the library banners' right-click menu: opens a list of At a glance's kinds of slide to turn on or off" })}
-            <ChevronDown size={14} aria-hidden="true" className={glanceSlides ? "flipped" : undefined} />
-          </button>
-          {glanceSlides && <GlanceSlides />}
-          <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
-            <MoveHorizontal size={15} aria-hidden="true" />
-            {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
-          </button>
-          </>
-        )}
-      </Popover>
+      {bannerMenuPopover}
       <Popover label={t({ message: "Search bar", comment: "Menu from a right-click on the library's search bar" })} icon={null} role="menu" opener={searchMenu} panel="group-color-menu banner-menu" bare>
         {(close) => (
           <>
@@ -1769,10 +1773,12 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
     el.addEventListener("banner-step", stepped);
     return () => el.removeEventListener("banner-step", stepped);
   }, [count]);
+  const { view } = useLibraryView();
   return (
     <div
       ref={box}
       className={`banner-slides${tall ? " tall" : ""}`}
+      data-glance={view.bannerGlance || undefined}
       onContextMenu={(e) => {
         if (!onMenu || e.defaultPrevented) return;
         e.preventDefault();
@@ -1785,7 +1791,7 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
     >
       {banners.map(({ entry, played }, i) => (
         <div key={entry.id} className="banner-slide" data-current={i === current || undefined} aria-hidden={i !== current} inert={i !== current}>
-          <ContinuePlaying entry={entry} played={played} onOpen={() => onOpen(entry)} action={action(entry)} tall={tall} />
+          <ContinuePlaying entry={entry} played={played} onOpen={() => onOpen(entry)} action={action(entry)} tall={tall} active={i === current} />
         </div>
       ))}
       {count > 1 && (
@@ -1899,7 +1905,7 @@ function BannerGlance({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   );
 }
 
-function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry; played?: number; onOpen: () => void; action: ReactNode; tall?: boolean }) {
+function ContinuePlaying({ entry, played, onOpen, action, tall, active = true }: { entry: Entry; played?: number; onOpen: () => void; action: ReactNode; tall?: boolean; active?: boolean }) {
   const { installs, jobs, catalog, play, get } = useLauncher();
   const { view } = useLibraryView();
   const art = entry.libraryArt?.hero || entry.libraryArt?.header;
@@ -1959,7 +1965,7 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
           </button>
         </div>
       </div>
-      {view.bannerGlance && <BannerGlance entry={entry} onOpen={onOpen} />}
+      {view.bannerGlance && active && <BannerGlance entry={entry} onOpen={onOpen} />}
     </section>
   );
 }
@@ -2319,14 +2325,28 @@ export function Popover({
   const back = useRef<HTMLElement | null>(null);
   // Library look's window slides out to the right as it fades (down on phones, matching app.css's view-panel-in-phone), then goes.
   const leaving = useRef(false);
+  const leaveAnim = useRef<Animation | null>(null);
+  const cancelLeave = () => {
+    leaveAnim.current?.cancel();
+    leaveAnim.current = null;
+    leaving.current = false;
+  };
   const close = () => {
     const el = panel.current;
-    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (reopen && (reopen.pin = null), setAt(null));
+    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (cancelLeave(), reopen && (reopen.pin = null), setAt(null));
     if (leaving.current) return;
     leaving.current = true;
-    const done = () => ((leaving.current = false), reopen && (reopen.pin = null), setAt(null));
     const out = matchMedia("(max-width: 600px)").matches ? "0 12px" : "24px 0";
-    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
+    const anim = el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" });
+    leaveAnim.current = anim;
+    const done = () => {
+      if (leaveAnim.current !== anim) return;
+      leaveAnim.current = null;
+      leaving.current = false;
+      if (reopen) reopen.pin = null;
+      setAt(null);
+    };
+    anim.finished.then(done, done);
   };
   const refocus = () => (at?.point ? (back.current ?? button.current) : (button.current ?? back.current))?.focus({ preventScroll: true });
   const done = () => {
@@ -2374,6 +2394,7 @@ export function Popover({
   }, [at]);
   // Under its button, unless `place` says otherwise (the layout effect below, once it's seen how tall it is).
   const open = (keys: boolean, place: { above?: true; over?: number } = {}) => {
+    cancelLeave();
     const r = button.current!.getBoundingClientRect();
     // The interface size zooms the page; the panel's position is set in unzoomed pixels (zoom.ts).
     const [z, box] = [boxZoom(), windowBox()];
@@ -2415,6 +2436,7 @@ export function Popover({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (opener)
     opener.current = (x, y) => {
+      cancelLeave();
       if (!at) back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       // A point on the screen, as the pointer's is.
       const z = zoom();
@@ -2474,7 +2496,7 @@ export function Popover({
           aria-haspopup={role === "menu" ? "menu" : "true"}
           aria-expanded={Boolean(at)}
           // No mouse's click has a count of 0: Enter, Space, or a controller's Confirm (spatial.ts) pressed it.
-          onClick={(e) => (at ? close() : (reopen && (reopen.pin = null), open(e.detail === 0)))}
+          onClick={(e) => (at && !leaving.current ? close() : (cancelLeave(), reopen && (reopen.pin = null), open(e.detail === 0)))}
         >
           {icon}
         </button>

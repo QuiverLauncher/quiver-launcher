@@ -142,7 +142,7 @@ function ShareSetupForm({
   const form = useRef<HTMLFormElement>(null);
   const name = entry.projectName;
   useEffect(() => {
-    const first = form.current?.querySelector("button.share-setup-add");
+    const first = form.current?.querySelector(".share-setup-adds button");
     if (first instanceof HTMLElement) moveFocus(first);
   }, []);
   useEffect(() => {

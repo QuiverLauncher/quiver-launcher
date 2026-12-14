@@ -65,7 +65,7 @@ after(async () => {
 test("a port without settings has no Settings tab", async () => {
   await settingsAre(null);
   await openPage();
-  await page.getByRole("tab", { name: "Manage" }).waitFor();
+  await page.getByRole("tab", { name: "Releases & Folders" }).waitFor();
   assert.equal(await page.getByRole("tab", { name: "Settings" }).count(), 0);
   assert.deepEqual(s.errors, []);
 });

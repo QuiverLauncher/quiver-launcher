@@ -13,7 +13,7 @@
  * every port with its button, from the card. Its menu is the app's its Play starts (or the first's), as an app's card
  * has it; a controller's Options button lists the ports instead.
  */
-import { memo, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { memo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, CloudDownload, Info, Download, EyeOff, FolderOpen, History, Layers, Pin, Play, Plus, ShieldCheck, TriangleAlert } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -27,7 +27,6 @@ import { CardArt, artSizes } from "./library-view";
 import { CopyStatus, Popover } from "./library";
 import { CardMenu, GameMenu, InCardPanel } from "./card-menu";
 import { createPortal } from "react-dom";
-import { gameVersionLabel } from "./game";
 import { openGamePage, useGameApps } from "./ways-to-play";
 import type { Stack } from "./group";
 import { useTicked } from "./library-ticking";
@@ -51,7 +50,7 @@ function clickPlays(e: ReactMouseEvent<HTMLElement>) {
   // Nothing: only the card's buttons do anything (as the redesign had it).
   if (grid.matches(".click-none")) return void (e.preventDefault(), e.stopPropagation());
   if (card.hasAttribute("data-busy") || card.hasAttribute("data-withdrawn")) return;
-  const main = card.querySelector<HTMLElement>(".tile-main .tile-play:not(.tile-add):not(:disabled)");
+  const main = card.querySelector<HTMLElement>(".tile-main :is(.tile-play, .primary):not(.tile-add):not(:disabled)");
   if (!main) return;
   e.preventDefault();
   e.stopPropagation();
@@ -541,9 +540,14 @@ function PortChoice({ game, ports, chosen, onPick, onOpen, close, ticks }: { gam
   // The game's ways to play on Discover that aren't here: one line under these opens the game's page, with them all.
   const known = useGameApps(game.slug);
   const more = known ? known.entries.filter((e) => !ports.some((p) => p.id === e.id)).length : 0;
+  const installedCount = ports.filter((p) => Boolean(installs[p.id])).length;
   return (
     <>
-      <div className="port-choice-head">{plural(ports.length, { one: "# Port installed:", other: "# Ports installed:" })}</div>
+      <div className="port-choice-head">
+        {installedCount === ports.length
+          ? plural(ports.length, { one: "# Port installed:", other: "# Ports installed:" })
+          : plural(ports.length, { one: "# way to play:", other: "# ways to play:" })}
+      </div>
       {ports.map((port) => {
         const on = port.id === chosen?.id;
         const have = copyFor(catalog[port.id] ?? port, installs[port.id], jobs[port.id]);
@@ -706,7 +710,6 @@ const Game = memo(
     const menu = inLibrary(mine.id);
     const heading = apps > 1 ? mine.projectName : undefined;
     const openMine = () => onOpen(mine);
-    const cardButton = () => article.current?.querySelector<HTMLElement>(".card-open");
     // App page (the grid's usual click): a mouse's click on a card of several ports opens the chosen one's page, not
     // their list (which the stack button, keys, a controller and a finger still open). Play / Install and Nothing as clickPlays has them.
     const clickGame = (e: ReactMouseEvent<HTMLElement>) => {
@@ -771,7 +774,9 @@ const Game = memo(
                   {/* Back out of it, at the top, as the card's menu has. */}
                   <button type="button" className="game-menu-back" onClick={done}>
                     <ChevronLeft size={15} aria-hidden="true" />
-                    {plural(ports.length, { one: "# Port installed", other: "# Ports installed" })}
+                    {ports.every((p) => Boolean(now.current.installs[p.id]))
+                      ? plural(ports.length, { one: "# Port installed", other: "# Ports installed" })
+                      : plural(ports.length, { one: "# way to play", other: "# ways to play" })}
                   </button>
                   <PortChoice game={game} ports={ports} chosen={chosen} onPick={(port) => (done(), choose(port))} onOpen={(port) => (done(), onOpen(port))} close={done} ticks />
                 </div>

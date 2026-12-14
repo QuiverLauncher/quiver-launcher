@@ -23,6 +23,8 @@ async function form(installs, config = { os: "linux", osVersion: "steamos 3.7.13
   await page.getByRole("tab", { name: /Player feedback/ }).click();
   await page.locator(".share-prompt .share-result").first().click();
   const dialog = page.locator('[role="dialog"]');
+  await dialog.locator("button.sign-in-provider").last().click();
+  await dialog.locator('input[autocomplete="username"]').waitFor();
   await dialog.locator('form > button[type="button"]').last().click();
   await dialog.locator('input[autocomplete="username"]').fill("feedback");
   await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");

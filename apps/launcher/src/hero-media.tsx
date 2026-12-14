@@ -4,9 +4,10 @@ import { SourcedImage, cardSources, type ImageSource } from "@quiverlauncher/ui"
 import { readmeImages } from "@quiverlauncher/ui/markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Image as ImageIcon, Images } from "lucide-react";
+import { Check, Image as ImageIcon, Images, Telescope } from "lucide-react";
 import { answer, appKey } from "./app-memory";
 import { launcherHero } from "./discover";
+import { thumbnailUrl } from "./media";
 import { useLauncher } from "./store";
 
 /**
@@ -55,65 +56,74 @@ const bigPicture = (url: string) => !/\.svg(\?|$)|shields\.io|badge|badgen|\/ico
  * always muted, with nothing over it, over and over.
  */
 const autoplayUrl = (video: MediaVideo) =>
-  `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${video.youtubeId}&modestbranding=1&playsinline=1&enablejsapi=1${video.start ? `&start=${video.start}` : ""}`;
+  `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${video.youtubeId}&modestbranding=1&playsinline=1${video.start ? `&start=${video.start}` : ""}`;
 
-/** Muted again once loaded, and a moment after, through the player's own commands: never any sound from it. */
-const muteOnLoad = (e: { currentTarget: HTMLIFrameElement }) => {
-  const frame = e.currentTarget;
-  const mute = () => frame.contentWindow?.postMessage(JSON.stringify({ event: "command", func: "mute", args: [] }), "*");
-  mute();
-  setTimeout(mute, 800);
-  setTimeout(mute, 2500);
-};
+/** Cached aspect-ratio probes so repeated renders/mounts never re-download the same remote image. */
+const imageProbes = new Map<string, Promise<string | null>>();
+
+function probeNonSquare(src: string): Promise<string | null> {
+  const cached = imageProbes.get(src);
+  if (cached) return cached;
+  const pending = new Promise<string | null>((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+      done(ratio > 0.8 && ratio < 1.25 ? null : src);
+    };
+    img.onerror = () => done(null);
+    img.src = src;
+  });
+  imageProbes.set(src, pending);
+  return pending;
+}
 
 /**
  * README pictures without square ones (about as wide as tall): those are its icon or logo, which the page already
- * shows elsewhere. Each is loaded to learn its shape; one that doesn't load is left out too.
+ * shows elsewhere. Each is loaded once (cached) to learn its shape; one that doesn't load is left out too.
  */
 function withoutSquares(urls: string[]) {
-  return Promise.all(
-    urls.map(
-      (src) =>
-        new Promise<string | null>((done) => {
-          const img = new Image();
-          img.onload = () => {
-            const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
-            done(ratio > 0.8 && ratio < 1.25 ? null : src);
-          };
-          img.onerror = () => done(null);
-          img.src = src;
-        }),
-    ),
-  ).then((kept) => kept.filter((src): src is string => src !== null));
+  return Promise.all(urls.map(probeNonSquare)).then((kept) => kept.filter((src): src is string => src !== null));
 }
 
 /** Its slides, and which one shows, moving on by itself. `still`: its own picture alone. */
 function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boolean) {
   const { client, catalog } = useLauncher();
   const [pictures, setPictures] = useState<string[]>([]);
+  const [readmeDone, setReadmeDone] = useState(false);
   // Too few to show (under MIN): its own other artwork, then other ports' of the same game, without square ones.
   const [extra, setExtra] = useState<string[]>([]);
+  const needExtra = !still && readmeDone && 1 + pictures.length + videos.length < MIN;
   useEffect(() => {
-    if (still) return;
+    if (!needExtra) {
+      setExtra([]);
+      return;
+    }
     let live = true;
-    setExtra([]);
     const games = new Set(entry.games.map((g) => g.id));
     const art = (o: Entry) => [o.libraryArt?.hero, o.libraryArt?.header, o.libraryArt?.capsule];
     const others = Object.values(catalog).filter((o) => o.id !== entry.id && o.games.some((g) => games.has(g.id)));
-    const urls = [...new Set([...art(entry), ...others.flatMap(art)].filter((u): u is string => Boolean(u) && u !== first))].slice(0, 10);
+    const urls = [...new Set([...art(entry), ...others.flatMap(art)].filter((u): u is string => Boolean(u) && u !== first))].slice(0, 8);
     void withoutSquares(urls).then((kept) => live && setExtra(kept));
     return () => void (live = false);
-  }, [entry, catalog, first, still]);
+  }, [entry.id, first, needExtra]); // eslint-disable-line react-hooks/exhaustive-deps
   const [at, setAt] = useState(0);
   // The README's pictures, from the same copy its box reads (asked once for both).
   useEffect(() => {
-    if (still) return;
+    if (still) {
+      setReadmeDone(false);
+      return;
+    }
     let live = true;
     setPictures([]);
+    setReadmeDone(false);
     void answer(appKey.readme(entry.slug), () => client.readme(entry.slug))
-      .then((r) => (r ? withoutSquares(readmeImages(r.markdown, r).filter(bigPicture).slice(0, 10)) : []))
-      .then((kept) => live && setPictures(kept))
-      .catch(() => {});
+      .then((r) => (r ? withoutSquares(readmeImages(r.markdown, r).filter(bigPicture).slice(0, 8)) : []))
+      .then((kept) => {
+        if (!live) return;
+        setPictures(kept);
+        setReadmeDone(true);
+      })
+      .catch(() => live && setReadmeDone(true));
     return () => void (live = false);
   }, [client, entry.slug, still]);
   const slides: Slide[] = still
@@ -132,20 +142,31 @@ function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boo
   useEffect(() => setAt(0), [entry.slug, still]);
   useEffect(() => {
     if (slides.length < 2) return;
-    const wait = setTimeout(() => setAt((current + 1) % slides.length), slides[current].kind === "video" ? VIDEO_FOR : PICTURE_FOR);
+    const wait = setTimeout(() => {
+      if (!document.hidden) setAt((current + 1) % slides.length);
+    }, slides[current].kind === "video" ? VIDEO_FOR : PICTURE_FOR);
     return () => clearTimeout(wait);
   }, [current, slides.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return { slides, current, setAt };
 }
+
+/**
+ * Direct youtube-nocookie.com embeds fail with Error 153 on macOS/Linux (tauri:// sends no HTTP Referer) and
+ * throw cross-origin pageerrors in WebKit/WebKitGTK. Keep muted autoplay embeds on Chromium WebViews (Windows WebView2)
+ * and show the video's YouTube thumbnail elsewhere (full playback is always available in the Media section).
+ */
+const CAN_EMBED_DIRECT_YOUTUBE = typeof navigator !== "undefined" && /Chrome|Chromium|Edg\//.test(navigator.userAgent);
 
 function Slides({ slides, current, imgClass, firstSources }: { slides: Slide[]; current: number; imgClass: string; firstSources: ImageSource[] }) {
   return slides.map((slide, i) => (
     <div key={slide.kind === "video" ? `v${slide.video.youtubeId}` : slide.src} className="hero-slide" data-current={i === current || undefined}>
       {slide.kind === "image" ? (
         slide.first ? <SourcedImage className={imgClass} sources={firstSources} alt="" priority onFail={() => {}} /> : <img className={imgClass} src={slide.src} alt="" loading="lazy" />
-      ) : (
+      ) : CAN_EMBED_DIRECT_YOUTUBE ? (
         // Only the one shown plays; the others wait unloaded.
-        i === current && <iframe className="hero-video" src={autoplayUrl(slide.video)} title="" tabIndex={-1} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={muteOnLoad} />
+        i === current && <iframe className="hero-video" src={autoplayUrl(slide.video)} title="" tabIndex={-1} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" />
+      ) : (
+        <img className={imgClass} src={thumbnailUrl(slide.video.youtubeId)} alt="" loading="lazy" />
       )}
     </div>
   ));
@@ -190,8 +211,9 @@ function Tabs({ slides, current, setAt, side }: { slides: Slide[]; current: numb
 
 /** The app page's banner picture: its still picture, or (picked with a right-click) its media. */
 export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string; videos: MediaVideo[] }) {
+  const { settings, setSettings } = useLauncher();
   const media = useBannerMedia();
-  const { slides, current, setAt } = useSlides(entry, hero, videos, !media);
+  const { slides, current } = useSlides(entry, hero, videos, !media);
   // A right-click on the banner: still picture, or scrolling media.
   const art = useRef<HTMLDivElement>(null);
   const menuEl = useRef<HTMLDivElement>(null);
@@ -244,6 +266,18 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
                   {label}
                 </button>
               ))}
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={!settings.infoGlanceOff}
+                className="ov-menu-item"
+                data-on={!settings.infoGlanceOff || undefined}
+                onClick={() => (setSettings((s) => ({ ...s, infoGlanceOff: s.infoGlanceOff ? undefined : true })), setMenu(undefined))}
+              >
+                <span className="ov-menu-check">{!settings.infoGlanceOff && <Check size={14} aria-hidden="true" />}</span>
+                <span className="ov-menu-icon" aria-hidden="true"><Telescope size={15} /></span>
+                {t({ message: "At a glance", comment: "Right-click on an app page's banner: show or hide the At a glance card" })}
+              </button>
             </div>
           </div>,
           document.body,

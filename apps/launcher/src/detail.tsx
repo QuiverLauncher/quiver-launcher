@@ -486,7 +486,7 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
   const flip = () => setSettings({ ...settings, readmeClosed: open || undefined });
   // Its title, then anything beside it (View full README), then the arrow: the whole row opens and closes it, but a link in it.
   const toggle = (title: ReactNode, beside?: ReactNode) => (
-    <div className="readme-head" onClick={(e) => !(e.target as Element).closest("a, button, .readme-search") && flip()}>
+    <div className="readme-head" data-stacked="" onClick={(e) => !(e.target as Element).closest("a, button, .readme-search") && flip()}>
       <button type="button" className="eyebrow project-details-toggle" aria-expanded={open} onClick={flip}>
         <span className="section-title">
           <SectionBookOpen size={15} aria-hidden="true" />
@@ -497,6 +497,17 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
       <ChevronDown className="readme-chevron" size={16} aria-hidden="true" />
     </div>
   );
+  const rawMarkdown = readme?.markdown;
+  const { head, listed, markdown } = useMemo(() => {
+    if (!rawMarkdown) return { head: null, listed: null, markdown: "" };
+    // A big logo and the app's name at its top, as READMEs often open: taken out of it, shown small in its title row.
+    const h = logoHeadOf(rawMarkdown);
+    // Its own list of links (Website, Discord…), taken out and shown as buttons under its logo.
+    const l = linkListOf(h ? h.rest : rawMarkdown);
+    // Its long feature lists near its start kept short: a few items, the rest folded (readme-features.ts).
+    const md = foldFeatureLists(l ? l.rest : h ? h.rest : rawMarkdown, (n, of) => t({ message: `Show full ${of} list (${n})`, comment: "Button over a README's folded feature list; 'of' is what the list is of, by its heading (feature, mods…)" }));
+    return { head: h, listed: l, markdown: md };
+  }, [rawMarkdown]);
   // No README: what the catalog says about it, as on the website.
   if (readme === null && entry.description.trim() && !isLocal(entry.id))
     return (
@@ -521,12 +532,6 @@ export function Readme({ entry, source, asked, tall: _tall, onArrived }: { entry
     );
   if (!readme) return null;
   const host = source && providerName(source.provider, source.host);
-  // A big logo and the app's name at its top, as READMEs often open: taken out of it, shown small in its title row.
-  const head = logoHeadOf(readme.markdown);
-  // Its own list of links (Website, Discord…), taken out and shown as buttons under its logo.
-  const listed = linkListOf(head ? head.rest : readme.markdown);
-  // Its long feature lists near its start kept short: a few items, the rest folded (readme-features.ts).
-  const markdown = foldFeatureLists(listed ? listed.rest : head ? head.rest : readme.markdown, (n, of) => t({ message: `Show full ${of} list (${n})`, comment: "Button over a README's folded feature list; 'of' is what the list is of, by its heading (feature, mods…)" }));
   // Search in README, in the middle of its title row (while it's open); the end of the row (View full README) as wide
   // as the title's, so it sits centred.
   // Shown folded too: searching opens it, to show what it finds.
@@ -733,7 +738,7 @@ function ReadmeSearch({ value, set, markdown }: { value: string; set: (value: st
     const watch = new ResizeObserver(fit);
     watch.observe(box.parentElement!);
     return () => watch.disconnect();
-  });
+  }, [value, markdown]);
   const pilled = Boolean(value.trim()) && !typing;
   // Its tag pills (as wide as the row allows, app.css): the words with a chapter here, three at a time, the next three
   // fading in every few seconds; a click searches it.
@@ -861,18 +866,27 @@ export function CheckingStatus({ checking }: { checking: Checking }) {
  * A release being checked, on its badge: Unverified, then (a couple of seconds on, when it has an end) a turning
  * hourglass and the hours left until it's verified.
  */
-function UnverifiedCountdown({ endsAt }: { endsAt: number | undefined }) {
+function UnverifiedCountdown({ endsAt, onCounting }: { endsAt: number | undefined; onCounting?: (on: boolean) => void }) {
   const [counting, setCounting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
+    if (endsAt === undefined) {
+      setCounting(false);
+      onCounting?.(false);
+      return;
+    }
     // Back and forth, each for a few seconds, for as long as it's shown.
     const swap = setInterval(() => setCounting((c) => !c), 3000);
     const tick = setInterval(() => setNow(Date.now()), 60_000);
     return () => {
       clearInterval(swap);
       clearInterval(tick);
+      onCounting?.(false);
     };
-  }, []);
+  }, [endsAt, onCounting]);
+  useEffect(() => {
+    onCounting?.(counting && endsAt !== undefined);
+  }, [counting, endsAt, onCounting]);
   if (!counting || endsAt === undefined)
     return <span key="said" className={endsAt === undefined ? "badge-swap still" : "badge-swap"}>{t({ message: "Unverified", comment: "Badge beside a release being checked, on an app's Releases tab" })}</span>;
   const hours = Math.ceil((endsAt - now) / 3_600_000);
@@ -889,10 +903,12 @@ function UnverifiedCountdown({ endsAt }: { endsAt: number | undefined }) {
 /** CheckingStatus's words, for a tooltip; nothing without `checking`. */
 function useCheckingWords(checking: Checking | undefined): string | undefined {
   const [now, setNow] = useState(() => Date.now());
+  const endsAt = checking?.checkEndsAt;
   useEffect(() => {
+    if (endsAt === undefined) return;
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [endsAt]);
   if (!checking) return undefined;
   // Each follows "Version 1.2 is".
   if (checking.checkEndsAt === undefined)
@@ -1028,6 +1044,7 @@ function ReleaseCard({
   // A blocked one doesn't link its files.
   const listed = state === "blocked" ? [] : release.assets.filter((a) => a !== one && forHere(a));
   const [others, setOthers] = useState(false);
+  const [countingBadge, setCountingBadge] = useState(false);
   // The main file: the one installed (this version), else the one like it the player has (another version's), else
   // the one Quiver installs here; the rest, and the files Quiver doesn't offer, fold under it.
   const sameKind = (name: string) => name.toLowerCase().replace(/\d+/g, "#");
@@ -1097,7 +1114,7 @@ function ReleaseCard({
           {/* One status each: Withdrawn says it all, in place of Blocked. */}
           {/* Being checked: Unverified, the longer words (waiting for a maintainer…) on hover. */}
           {!withdrawn && (
-            <span className="release-badge-tip" data-tip={!offered && checking ? t({ message: "Unverified", comment: "Badge beside a release being checked, on an app's Releases tab" }) : undefined} data-tip-desc={!offered && checking ? checkingWords : undefined}>
+            <span className="release-badge-tip" data-countdown={countingBadge || undefined} data-tip={!offered && checking ? t({ message: "Unverified", comment: "Badge beside a release being checked, on an app's Releases tab" }) : undefined} data-tip-desc={!offered && checking ? checkingWords : undefined}>
             <ReleaseBadge
               state={offered || checking ? state : badgeState(release)}
               label={
@@ -1105,7 +1122,7 @@ function ReleaseCard({
                   t({ message: "Available", comment: "A release Quiver Launcher offers: its files have been out for 48 hours" })
                 ) : checking || (badgeState(release) === "unverified" && release.checkEndsAt !== undefined) ? (
                   // Its own check's end, else the app's newer one being checked.
-                  <UnverifiedCountdown endsAt={release.checkEndsAt ?? checking?.checkEndsAt} />
+                  <UnverifiedCountdown endsAt={release.checkEndsAt ?? checking?.checkEndsAt} onCounting={setCountingBadge} />
                 ) : badgeState(release) === "verified" ? (
                   // On the Releases tab a verified one says so (the website's own badge says Available).
                   t({ message: "Verified", comment: "Badge beside a release on an app's Releases tab: Quiver checked it and offers it" })
@@ -2635,16 +2652,21 @@ export function useAppLinks(entry: Entry, detail: Detail | null | undefined): { 
     );
     return () => void (live = false);
   }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
-  const listed = (readmeText && linkListOf(readmeText)?.links) || [];
-  const found = [
-    ...(detail?.project.website ? [{ kind: "website" as LinkKind, url: detail.project.website }] : []),
-    ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url })),
-    ...linksIn([readmeText, detail?.project.description, entry.description].filter(Boolean).join("\n")),
-  ];
-  return found
-    .filter((l, i) => found.findIndex((o) => o.kind === l.kind) === i)
-    .filter((l) => l.kind !== "other")
-    .map((l) => ({ kind: l.kind, name: LINK_KINDS[l.kind].name, url: l.url, Icon: LINK_KINDS[l.kind].Icon }));
+  const website = detail?.project.website;
+  const detailDesc = detail?.project.description;
+  const entryDesc = entry.description;
+  return useMemo(() => {
+    const listed = (readmeText && linkListOf(readmeText)?.links) || [];
+    const found = [
+      ...(website ? [{ kind: "website" as LinkKind, url: website }] : []),
+      ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url })),
+      ...linksIn([readmeText, detailDesc, entryDesc].filter(Boolean).join("\n")),
+    ];
+    return found
+      .filter((l, i) => found.findIndex((o) => o.kind === l.kind) === i)
+      .filter((l) => l.kind !== "other")
+      .map((l) => ({ kind: l.kind, name: LINK_KINDS[l.kind].name, url: l.url, Icon: LINK_KINDS[l.kind].Icon }));
+  }, [readmeText, website, detailDesc, entryDesc]);
 }
 
 export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail: Detail | null | undefined; source: Source | null | undefined }) {
@@ -2663,15 +2685,20 @@ export function ProjectDetails({ entry, detail, source }: { entry: Entry; detail
     return () => void (live = false);
   }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   // Its website first, then the README's own list of links (Website, Wiki…), then the known places found anywhere in it.
-  const listed = (readmeText && linkListOf(readmeText)?.links) || [];
-  const found = [
-    ...(detail?.project.website ? [{ kind: "website" as LinkKind, url: detail.project.website }] : []),
-    ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url, name })),
-    ...linksIn([readmeText, detail?.project.description, entry.description].filter(Boolean).join("\n")),
-  ];
-  const links = found
-    .filter((l, i) => found.findIndex((o) => o.url.replace(/\/+$/, "").toLowerCase() === l.url.replace(/\/+$/, "").toLowerCase() || (o.kind === l.kind && l.kind !== "other")) === i)
-    .slice(0, 8);
+  const website = detail?.project.website;
+  const detailDesc = detail?.project.description;
+  const entryDesc = entry.description;
+  const links = useMemo(() => {
+    const listed = (readmeText && linkListOf(readmeText)?.links) || [];
+    const found = [
+      ...(website ? [{ kind: "website" as LinkKind, url: website }] : []),
+      ...listed.map(({ name, url }) => ({ kind: linkKindOf(name, url), url, name })),
+      ...linksIn([readmeText, detailDesc, entryDesc].filter(Boolean).join("\n")),
+    ];
+    return found
+      .filter((l, i) => found.findIndex((o) => o.url.replace(/\/+$/, "").toLowerCase() === l.url.replace(/\/+$/, "").toLowerCase() || (o.kind === l.kind && l.kind !== "other")) === i)
+      .slice(0, 8);
+  }, [readmeText, website, detailDesc, entryDesc]);
   const open = !settings.projectDetailsClosed;
   const latest = entry.verified
     ? { version: entry.verified.version, at: entry.verified.releasedAt }

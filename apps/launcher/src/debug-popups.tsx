@@ -209,10 +209,12 @@ function Gallery({ onClose }: { onClose: () => void }) {
             )}
           </ol>
         </div>
-        <button type="button" className="debug-gallery-real" aria-pressed={real} title={real ? "Buttons are real: they really install, move, rename and delete" : "Buttons are fake: nothing happens"} onClick={() => setReal(!real)}>
-          {real ? <Zap size={20} aria-hidden="true" /> : <ZapOff size={20} aria-hidden="true" />}
-          <span>{real ? "Real" : "Fake"}</span>
-        </button>
+        {import.meta.env.DEV && (
+          <button type="button" className="debug-gallery-real" aria-pressed={real} title={real ? "Buttons are real: they really install, move, rename and delete" : "Buttons are fake: nothing happens"} onClick={() => setReal(!real)}>
+            {real ? <Zap size={20} aria-hidden="true" /> : <ZapOff size={20} aria-hidden="true" />}
+            <span>{real ? "Real" : "Fake"}</span>
+          </button>
+        )}
         <button type="button" className="debug-gallery-close" aria-label="Close" onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>

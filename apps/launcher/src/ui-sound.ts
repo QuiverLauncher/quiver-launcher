@@ -172,6 +172,9 @@ export function startSliderSounds() {
       }
       const fold = at.closest(".project-details-toggle, .readme-head, .release-summary, .readme-long-toggle, details > summary");
       if (!fold) return;
+      // Ignore nested interactive controls inside a header (e.g. help tooltip icon, links, search input, inner buttons).
+      const inner = at.closest("a, input, button, .features-box-help, .readme-search");
+      if (inner && inner !== fold && fold.contains(inner) && !inner.matches(".project-details-toggle")) return;
       const open = fold.matches("summary") ? Boolean((fold.parentElement as HTMLDetailsElement | null)?.open) : (fold.getAttribute("aria-expanded") ?? fold.querySelector("[aria-expanded]")?.getAttribute("aria-expanded")) === "true";
       sound(open ? "toggleOff" : "toggleOn");
     },

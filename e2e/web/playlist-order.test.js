@@ -108,6 +108,8 @@ test("along the top: dragged left and right, Move left and Move right, and the o
     const username = "playlist-order";
     await p.locator(".account button").click();
     const dialog = p.locator('[role="dialog"]');
+    await dialog.locator("button.sign-in-provider").last().click();
+    await dialog.locator('input[autocomplete="username"]').waitFor();
     await dialog.locator('form > button[type="button"]').last().click();
     await dialog.locator('input[autocomplete="username"]').fill(username);
     await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");

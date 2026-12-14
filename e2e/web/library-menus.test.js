@@ -175,7 +175,7 @@ test("the playlist dialogs, from Add a playlist", async () => {
   }
 });
 
-test("a game's card: Y lists its ports, B and Get there put the focus back on the card, Cancel keeps it on the port's line, and A plays the port played or got last", async () => {
+test("a game's card: its port picker chooses which port the card plays or installs, B returns focus to the card, and A runs the chosen port", async () => {
   // Test Port's game, with Test Remake too: one card for both, as View options' Combine same game has them.
   const game = await openApp({
     state: { ...state, settings: { library: { byGame: true } }, library: [...state.library, { id: "entry_test-remake", slug: "test-remake", addedAt: Date.now() - 86400_000 }] },
@@ -193,46 +193,36 @@ test("a game's card: Y lists its ports, B and Get there put the focus back on th
       await game.page.keyboard.press("Enter");
     };
     await openPorts();
-    const ports = () => g.execute(() => [...document.querySelectorAll(".port-panel .port-open strong")].map((n) => n.textContent));
+    const ports = () => g.execute(() => [...document.querySelectorAll(".port-choice-panel .port-choice-names strong")].map((n) => n.textContent));
     await game.until(async () => (await ports()).length === 2);
     assert.deepEqual(await ports(), ["Test Port", "Test Remake"], "the one played last first");
-    const inList = () => g.execute(() => Boolean(document.querySelector(".port-panel")?.contains(document.activeElement)));
+    const inList = () => g.execute(() => Boolean(document.querySelector(".port-choice-panel")?.contains(document.activeElement)));
     assert.ok(await inList(), "the focus is in the list");
     await reach.press(g, "DPadDown");
     assert.ok(await inList(), "Down stays in the list");
     await reach.press(g, "East");
-    await game.until(async () => !(await game.page.locator(".port-panel").count()));
+    await game.until(async () => !(await game.page.locator(".port-choice-panel").count()));
     const onCard = () => g.execute((q) => document.activeElement === document.querySelector(q), CARD);
     assert.ok(await onCard(), "B closes it, the focus on the card");
     await reach.press(g, "South");
     await game.until(() => g.execute(() => window.__calls.some((c) => c.cmd === "launch" && c.args.id === "entry_test-port")));
+    await game.page.locator(".game-curtain").waitFor({ state: "detached" });
 
-    // Get from the list: it closes, the focus back on the card, which shows the download.
-    const GET = '.port-row[data-slug="test-remake"] .port-action button';
-    const get = async () => {
-      assert.doesNotMatch(await reach.pressOn(g, GET, "South"), /^not reached/);
-      // None of the files are for this computer: which one.
-      await game.until(() => g.execute(() => Boolean(document.querySelector('[role="dialog"]'))));
-      assert.doesNotMatch(await reach.pressOn(g, '[role="dialog"] button', "South", { text: "linux" }), /^not reached/);
-      await game.until(() => g.execute(() => window.__installs.has("entry_test-remake")));
-      await game.until(async () => !(await game.page.locator(".port-panel").count()));
-      await game.until(onCard);
-    };
-    await openPorts();
-    await get();
-    assert.ok(await game.page.locator('article[data-game="test-port"] .tile-main .progress').count(), "the card shows the download");
-    // Open again while it downloads: Cancel there keeps the list open, the focus on the port's line, on Get again.
+    // Pick Test Remake in the port choice menu: it takes over the card's buttons, so A installs and then plays it.
     await openPorts();
     await game.until(async () => (await ports()).length === 2);
-    assert.doesNotMatch(await reach.pressOn(g, '.port-row[data-slug="test-remake"] .cancel-download', "South"), /^not reached/);
-    await game.until(() => g.execute(() => !window.__installs.has("entry_test-remake") && !document.querySelector('.port-row[data-slug="test-remake"] .progress')));
-    await game.until(() => g.execute(() => document.activeElement?.closest(".port-row")?.getAttribute("data-slug") === "test-remake"));
-    assert.ok(await inList(), "the list stays open");
-    assert.match(await reach.focused(g), /Install/, "the focus on its Install");
-    // Got, and done: A on the card starts the port just got, not the one played before, and says so.
-    await get();
+    assert.doesNotMatch(await reach.pressOn(g, '.port-choice-row[data-name="Test Remake"] .port-choice', "South"), /^not reached/);
+    await game.until(async () => !(await game.page.locator(".port-choice-panel").count()));
+    await game.until(onCard);
+    await reach.press(g, "South");
+    // None of the files are for this computer: which one.
+    await game.until(() => g.execute(() => Boolean(document.querySelector('[role="dialog"]'))));
+    assert.doesNotMatch(await reach.pressOn(g, '[role="dialog"] button', "South", { text: "linux" }), /^not reached/);
+    await game.until(() => g.execute(() => window.__installs.has("entry_test-remake")));
+    assert.ok(await game.page.locator('article[data-game="test-port"] .tile-main .progress').count(), "the card shows the download");
     await g.execute(() => window.__installs.get("entry_test-remake").resolve({}));
     await game.until(() => g.execute(() => { const play = document.querySelector('article[data-game="test-port"] .tile-play'); return (play?.title || play?.dataset.tip || "").includes("Test Remake"); }));
+    await game.page.locator(CARD).focus();
     await reach.press(g, "South");
     await game.until(() => g.execute(() => window.__calls.some((c) => c.cmd === "launch" && c.args.id === "entry_test-remake")));
   } finally {

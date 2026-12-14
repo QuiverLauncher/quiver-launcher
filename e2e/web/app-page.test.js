@@ -41,14 +41,14 @@ test("Play finding no program in an app's folder lets the player choose it, and 
 test("an app's page and its dialogs", async () => {
   assert.equal(await appPage(), "page: Test Port");
   await everything("the app's page");
-  await section("Media");
-  await everything("its Media");
-  // Its setup, Mods among it, on its own tab.
-  await section("Manage");
-  await everything("its Manage tab");
+  // Its setup, Mods among it, on Releases & Folders.
+  await section("Releases & Folders");
+  await everything("its Releases & Folders tab");
   assert.equal(await open("button", { text: "Mods" }), "dialog: Mods for Test Port");
   await everything("Mods");
   assert.equal(await back(), "page: Test Port");
+  // Mods was opened from inside the MY FILES box (PAD_BOXES), so step out of the box before moving to Overview.
+  await reach.press(app, "East");
   await section("Overview");
   // Its name shows only under the pointer: its label has it.
   assert.equal(await open('.app-actions button[aria-label="Uninstall"]'), "dialog: Uninstall Test Port");
@@ -79,39 +79,40 @@ test("Up goes through a long page to its top before the top bar", async () => {
   assert.ok(ups.some((u) => /^button "(LIBRARY|[0-9]+ ways to play)" in Test Port$/.test(u)), `up gets to the page's top line: ${ups.join(", ")}`);
   assert.ok(await app.execute(() => Boolean(document.activeElement?.closest(".topbar"))), "and then the top bar");
   await s.until(async () => (await app.execute(() => document.querySelector(".shell > main").scrollTop)) === 0);
-  await section("Releases");
-  await everything("its Releases");
+  await section("Releases & Folders");
+  await everything("its Releases & Folders");
 });
 
 test("a page opened with A has the focus in it, and a button that changes as it's pressed keeps it near", async () => {
   assert.equal(await appPage(), "page: Test Port");
-  assert.equal(await reach.focused(app), 'button "Info page look" in Test Port');
-  // The app's setup is on its Manage tab.
-  await page.locator("[aria-label=\"App sections\"] button", { hasText: "Manage" }).click();
+  assert.equal(await reach.focused(app), 'button "LIBRARY" in Test Port');
+  // The app's setup is on its Releases & Folders tab.
+  await page.locator('[aria-label="App sections"] button', { hasText: "Releases & Folders" }).click();
   await open("button", { text: "Launch options" });
   assert.doesNotMatch(await reach.focused(app), /^body/);
 });
 
-/** A on the page's More (⋯), then on its Report a problem…: the screen that leads to. */
+/** A on the page's Report a problem button, then on "This game's details are wrong": the screen that leads to. */
 const report = async () => {
-  await reach.pressOn(app, "button.more-actions", "South");
-  // The menu opens with the focus on its first item, which for an app installed here is Share your setup…, with this one below.
-  await s.until(async () => /^button "Share your setup…"/.test(await reach.focused(app)));
+  await reach.pressOn(app, '.app-actions button[aria-label="Report a problem"]', "South");
+  await s.until(() => app.execute(() => Boolean(document.querySelector(".report-kinds"))));
   await reach.press(app, "DPadDown");
-  await s.until(async () => /^button "Report a problem…"/.test(await reach.focused(app)));
+  await s.until(async () => /This game's details are wrong/.test(await reach.focused(app)));
   const from = await where();
   await reach.press(app, "South");
   return changed(from);
 };
-const onMore = async () => /^button "More"/.test(await reach.focused(app));
+const onReport = async () => /^button "Report a problem"/.test(await reach.focused(app));
 
-test("Report a problem, in the app's More menu: signing in opens its dialog, B closes it to the menu's button, and A sends one", async () => {
+test("Report a problem, on the app's page: signing in opens its dialog, B closes it to the button, and A sends one", async () => {
   assert.equal(await appPage(), "page: Test Port");
   // Nothing about corrections on the page until the player has sent one.
   assert.equal(await page.locator(".correction-prompt").count(), 0);
   // Signed out, it signs in first, and the dialog opens after.
   assert.equal(await report(), "dialog: Sign in");
   const dialog = page.locator('[role="dialog"]');
+  await dialog.locator("button.sign-in-provider").last().click();
+  await dialog.locator('input[autocomplete="username"]').waitFor();
   await dialog.locator('form > button[type="button"]').last().click();
   await dialog.locator('input[autocomplete="username"]').fill("corrections");
   await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");
@@ -124,11 +125,11 @@ test("Report a problem, in the app's More menu: signing in opens its dialog, B c
   // The focus in it, on its first control: the topic.
   await s.until(async () => /^select .* in Report a problem$/.test(await reach.focused(app)));
   await everything("the Report a problem dialog");
-  // B closes the dialog, not the page, and the focus goes back to the menu's button.
+  // B closes the dialog, not the page, and the focus goes back to the button.
   await form.locator("textarea").focus();
   assert.equal(await back(), "page: Test Port");
   assert.equal(await page.locator(".correction-dialog").count(), 0);
-  await s.until(onMore);
+  await s.until(onReport);
   assert.equal(await report(), "dialog: Report a problem");
   await form.locator("select").selectOption("quiver");
   await page.getByText("To say how it ran, use Player feedback.").waitFor();
@@ -141,17 +142,19 @@ test("Report a problem, in the app's More menu: signing in opens its dialog, B c
     { user: "corrections", entryId: "entry_test-port", topic: "quiver", body: "It starts the level editor, not the game.", source: "launcher", installed: "1.0.0" },
   );
   assert.ok(sent.client.version && sent.client.os, "with the launcher's version and system");
-  // Done, which has the focus, closes it back to the menu's button; the Overview now says where the report stands.
+  // Done, which has the focus, closes it back to the button; the Overview now says where the report stands.
   await s.until(async () => /Done/.test(await reach.focused(app)));
   await reach.press(app, "South");
   assert.equal(await page.locator(".correction-dialog").count(), 0);
-  await s.until(onMore);
+  await s.until(onReport);
   await page.locator(".correction-prompt").getByText(/You reported a problem on/).waitFor();
 });
 
 test("a decided correction comes to the top bar's announcements, for a controller to read and dismiss", async () => {
   await page.locator(".account button").click();
   const dialog = page.locator('[role="dialog"]');
+  await dialog.locator("button.sign-in-provider").last().click();
+  await dialog.locator('input[autocomplete="username"]').waitFor();
   await dialog.locator('form > button[type="button"]').last().click();
   await dialog.locator('input[autocomplete="username"]').fill("notices");
   await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");

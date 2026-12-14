@@ -262,6 +262,7 @@ export function startTooltips() {
     shownIf(parts.after, Boolean(el.dataset.tipAfter));
     // A folder's path (data-tip-path): the whole of it under the words, grey, its last folder light blue.
     if (el.dataset.tipPath !== undefined) {
+      delete parts.desc.dataset.rich;
       const path = el.dataset.tipPath;
       const cut = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1;
       parts.desc.replaceChildren(
@@ -270,15 +271,19 @@ export function startTooltips() {
       );
     } else if (el.dataset.tipMarks !== undefined) sayRich(parts.desc, el.dataset.tipDesc ?? "", el.dataset.tipMarks);
     else {
+      delete parts.desc.dataset.rich;
       if (parts.desc.firstElementChild) parts.desc.replaceChildren();
       say(parts.desc, el.dataset.tipDesc ?? "");
     }
     shownIf(parts.desc, Boolean(el.dataset.tipDesc || el.dataset.tipPath));
     // A row for each layout listed, the ones it isn't for in red.
-    const on = (el.dataset.tipLayouts ?? "").split(",");
-    const off = (el.dataset.tipLayoutsOff ?? "").split(",");
+    const hasLayouts = Boolean(el.dataset.tipLayouts || el.dataset.tipLayoutsOff);
+    const on = hasLayouts ? (el.dataset.tipLayouts ?? "").split(",") : [];
+    const off = hasLayouts ? (el.dataset.tipLayoutsOff ?? "").split(",") : [];
     for (const row of parts.layouts) {
-      shownIf(row.el, on.includes(row.name) || off.includes(row.name));
+      const showRow = hasLayouts && (on.includes(row.name) || off.includes(row.name));
+      shownIf(row.el, showRow);
+      if (!showRow) continue;
       if (row.el.classList.contains("off") !== off.includes(row.name)) row.el.classList.toggle("off", off.includes(row.name));
       say(row.words, row.name === "sidebar" ? t({ message: "List layout", comment: "Tooltip on a library layout's button: after its icon" }) : row.name === "grid" ? t({ message: "Grid layout", comment: "Tooltip on a library layout's button: after its icon" }) : t({ message: "Simple layout", comment: "Tooltip on a library layout's button: after its icon" }));
     }
@@ -301,8 +306,7 @@ export function startTooltips() {
     });
     // Hidden, not taken off the page, between tooltips (visibility, not display): showing it restyles only itself.
     box.style.visibility = "";
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) box.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 120, easing: "ease-out" });
-    // The element's box is on the screen; the tooltip's place is in the page's pixels (zoom.ts).
+    // The element's box is on the screen; the tooltip's place is in the page's pixels (zoom.ts). Measure before animating.
     const z = zoom();
     const r = el.getBoundingClientRect();
     const [w, h] = [box.offsetWidth, box.offsetHeight];
@@ -312,6 +316,7 @@ export function startTooltips() {
     const left = Math.max(8, Math.min(r.left / z + r.width / z / 2 - w / 2, vw - w - 8));
     box.style.left = `${left}px`;
     box.style.top = `${Math.max(8, top)}px`;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) box.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 120, easing: "ease-out" });
     shown = el;
   };
 
@@ -354,7 +359,8 @@ export function startTooltips() {
   document.addEventListener("pointerover", (e) => (cardTip(e.target), soon(tipped(e.target))), true);
   document.addEventListener("pointerout", (e) => {
     const to = tipped(e.relatedTarget);
-    if (to !== tipped(e.target)) soon(to);
+    const from = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-tip]") : null;
+    if (to !== from) soon(to);
   }, true);
   // Not a library card's own (App page, Play…) as a controller or the keys pick it: that's what a click on it does.
   document.addEventListener("focusin", (e) => soon(e.target instanceof Element && e.target.matches(".library-tile .card-open") ? null : tipped(e.target)), true);

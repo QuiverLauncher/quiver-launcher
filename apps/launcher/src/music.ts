@@ -62,17 +62,21 @@ export function musicQueue(music: string | undefined, list: MusicPlaylist | unde
 
 let queue: string[] = [];
 let shuffle = false;
+let loadGen = 0;
 /** The next file in the queue, once one ends: the one after it, or any other at random. */
 function next() {
   if (queue.length < 2) return;
   const at = path ? queue.indexOf(path) : -1;
   let to = (at + 1) % queue.length;
-  if (shuffle) do to = Math.floor(Math.random() * queue.length); while (queue[to] === path);
+  if (shuffle && new Set(queue).size > 1) {
+    do to = Math.floor(Math.random() * queue.length);
+    while (queue[to] === path);
+  }
   path = queue[to];
   playingChanged();
   fadeAway();
   report(null);
-  void load(path);
+  void load(path, loadGen);
 }
 
 export function setMusic({ music: file, musicVolume, musicOff, musicUnfocused, musicPlaylist }: { music?: string; musicVolume?: number; musicOff?: boolean; musicUnfocused?: boolean; musicPlaylist?: MusicPlaylist }) {
@@ -98,7 +102,7 @@ export function setMusic({ music: file, musicVolume, musicOff, musicUnfocused, m
   // Another file (a layout with its own, say): the one playing fades out as the new one fades in.
   fadeAway();
   report(null);
-  if (path) void load(path);
+  if (path) void load(path, loadGen);
 }
 
 /** Play started a game: the music fades now, not once the game's window is up. */
@@ -111,12 +115,12 @@ export function musicForGame() {
   follow();
 }
 
-async function load(from: string) {
+async function load(from: string, gen: number) {
   // Quiver's own: played from the launcher's files, as it comes.
   if (from === BUILT_IN_MUSIC) return start(BUILT_IN_MUSIC_URL);
   // Gone since it was picked, most likely: moved, renamed or deleted.
   const bytes = await native.readMusic(from).catch(() => (report(t`Quiver couldn't open that music file. It may have been moved or deleted.`), null));
-  if (from !== path || !bytes) return;
+  if (gen !== loadGen || from !== path || !bytes) return;
   url = URL.createObjectURL(new Blob([bytes]));
   start(url);
 }
@@ -134,6 +138,7 @@ function start(src: string) {
 
 /** The music playing faded out and let go, while the next comes in. */
 function fadeAway() {
+  loadGen++;
   const old = audio;
   const oldUrl = url;
   const from = old?.volume ?? 0;
@@ -141,6 +146,7 @@ function fadeAway() {
   audio = null;
   url = null;
   level = 0;
+  old?.removeEventListener("ended", next);
   if (!old || old.paused || !from) {
     old?.pause();
     if (oldUrl) URL.revokeObjectURL(oldUrl);
@@ -196,9 +202,13 @@ function fadeTo(target: number) {
  * Sound that starts by itself can need the player to have pressed something first: it starts with their first click
  * or key. Anything else is a file that won't play.
  */
+let waitingGesture = false;
 function afterGesture(e: unknown) {
   if (!(e instanceof DOMException && e.name === "NotAllowedError")) return report(cantPlay());
+  if (waitingGesture) return;
+  waitingGesture = true;
   const again = () => {
+    waitingGesture = false;
     for (const type of ["pointerdown", "keydown"]) window.removeEventListener(type, again, true);
     follow();
   };
@@ -240,5 +250,5 @@ export function playNow(file: string) {
   playingChanged();
   fadeAway();
   report(null);
-  void load(file);
+  void load(file, loadGen);
 }

@@ -55,10 +55,16 @@ after(async () => {
 const card = (name) => page.locator("article").filter({ has: page.getByRole("button", { name, exact: true }) });
 /** The side panel: its own tab on a catalog app's page. */
 const toPanel = async () => {
-  const tab = page.getByRole("tab", { name: /Manage/ });
+  const tab = page.getByRole("tab", { name: /Releases & Folders|Manage/ });
   await page.locator(".app-page h1").waitFor();
   if (await tab.count()) await tab.click();
-  await page.locator('.app-panel[aria-label="Manage"]').waitFor();
+  await page.locator('.card-preview[data-editable], .app-panel[aria-label="Manage"]').first().waitFor();
+};
+const openCustomize = async () => {
+  const preview = page.locator(".card-preview[data-editable] .card-preview-name");
+  if (await preview.count()) await preview.click();
+  else await page.getByRole("button", { name: "Change name or artwork" }).click();
+  await page.locator("form.customize").waitFor();
 };
 const openPage = async (name) => {
   await card(name).hover();
@@ -69,17 +75,17 @@ const FEED = /\/api\/v1\/release-status/;
 
 test("box art by address shows on the library's card, where the old field never reached", async () => {
   await openPage("Test Remake");
-  await page.getByRole("button", { name: "Change name or artwork" }).click();
+  await openCustomize();
   await page.getByLabel("Box art address").fill("https://art.example/box.png");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Change name or artwork" }).waitFor();
+  await page.locator("form.customize").waitFor({ state: "detached" });
   await page.locator(".back-link").click();
   await page.locator(`article img[src*="art.example/box.png"]`).first().waitFor();
 });
 
 test("a banner from a file shows behind the app's page, and an address it can't use is refused", async () => {
   await openPage("Test Remake");
-  await page.getByRole("button", { name: "Change name or artwork" }).click();
+  await openCustomize();
   await page.getByLabel("Icon address").fill("http://not-https.example/a.png");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByText("Use an https:// image address.").waitFor();
@@ -87,7 +93,7 @@ test("a banner from a file shows behind the app's page, and an address it can't 
   await page.getByRole("button", { name: "Choose a file for Banner" }).click();
   await page.locator('[data-slot="banner"]').getByText("Picture from this computer").waitFor();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.locator('.backdrop-art[src^="data:image/png"]').waitFor();
+  await page.locator('.page-art-img[src^="data:image/png"], .backdrop-art[src^="data:image/png"]').first().waitFor();
 });
 
 test("an app the player added takes another game's art and its Based on", async () => {

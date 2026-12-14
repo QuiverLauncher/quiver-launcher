@@ -109,7 +109,7 @@ function pretendUpdate(version: string) {
     dismissed: false,
     installing: null,
     error: null,
-    available: { version: `${version}-test`, notes: "## Test update\n\nPretend notes, to see how What's new looks.\n\n- One change\n- Another change", url: "https://github.com/tgeorgiadis/quiver-launcher/releases", preview: false },
+    available: { version: `${version}-test`, notes: "## Test update\n\nPretend notes, to see how What's new looks.\n\n- One change\n- Another change", url: "https://github.com/QuiverLauncher/quiver-launcher/releases", preview: false },
   });
 }
 /** Settings → Quiver App → Debug: ways to see parts of Quiver that are hard to reach. */
@@ -132,7 +132,13 @@ export function DebugSettings() {
         const all: Record<string, unknown> = {};
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k?.startsWith("page-columns")) all[k] = JSON.parse(localStorage.getItem(k) ?? "null");
+          if (k?.startsWith("page-columns")) {
+            try {
+              all[k] = JSON.parse(localStorage.getItem(k) ?? "null");
+            } catch {
+              all[k] = null;
+            }
+          }
         }
         void navigator.clipboard.writeText(JSON.stringify(all, null, 2));
       }}>

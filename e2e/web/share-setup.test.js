@@ -45,6 +45,8 @@ async function page(more = {}) {
 /** Signs up in the dialog that Share your setup opens when signed out. */
 async function signUp(page) {
   const dialog = page.locator('[role="dialog"]');
+  await dialog.locator("button.sign-in-provider").last().click();
+  await dialog.locator('input[autocomplete="username"]').waitFor();
   await dialog.locator('form > button[type="button"]').last().click();
   await dialog.locator('input[autocomplete="username"]').fill("sharer");
   await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");
@@ -56,16 +58,16 @@ test("a played port without easy setup asks for the player's setup, and sends wh
   const { page: p } = s;
   const prompt = p.locator(".share-setup-prompt");
   await prompt.waitFor();
-  assert.match(await prompt.innerText(), /No easy setup yet/);
+  assert.match(await prompt.innerText(), /doesn't have Quiver's EZ setup yet/);
   if (SHOTS) await prompt.scrollIntoViewIfNeeded();
   await shot(p, "1-app-page");
-  await prompt.getByRole("button", { name: "Share your setup" }).click();
+  await prompt.getByRole("button", { name: "Help create EZ setup" }).click();
   await signUp(p);
   const form = p.locator(".share-setup-form");
   await form.waitFor();
   await shot(p, "2-form-empty");
   // Nothing added yet: it says what's needed.
-  await form.getByRole("button", { name: "Share", exact: true }).click();
+  await form.getByRole("button", { name: "Send to Quiver", exact: true }).click();
   assert.match(await form.locator('p[role="status"]').last().innerText(), /Add the file/);
   await form.getByRole("button", { name: "Add a file" }).click();
   const row = form.locator(".share-setup-file");
@@ -76,7 +78,7 @@ test("a played port without easy setup asks for the player's setup, and sends wh
   await row.locator("input:not([type])").last().fill("Test Game (US) ROM");
   await form.locator("textarea").fill("It needs the US version.");
   await shot(p, "3-form-filled");
-  await form.getByRole("button", { name: "Share", exact: true }).click();
+  await form.getByRole("button", { name: "Send to Quiver", exact: true }).click();
   await p.locator(".correction-thanks").waitFor();
   await shot(p, "4-thanks");
   const [sent] = s.api.setups;
@@ -105,9 +107,7 @@ test("a played port without easy setup asks for the player's setup, and sends wh
 test("a file kept elsewhere is one the game asked for, until the player says where it went", async () => {
   const s = await page({ pickCopy: DISC });
   const { page: p } = s;
-  await p.getByRole("button", { name: "More" }).click();
-  await shot(p, "6-menu");
-  await p.getByRole("menuitem", { name: /Share your setup/ }).click();
+  await p.locator(".share-setup-prompt").getByRole("button", { name: "Help create EZ setup" }).click();
   await signUp(p);
   const form = p.locator(".share-setup-form");
   await form.getByRole("button", { name: "Add a file" }).click();
@@ -116,11 +116,11 @@ test("a file kept elsewhere is one the game asked for, until the player says whe
   await shot(p, "7-game-asked");
   await row.getByRole("radio", { name: "I put it in the app's folder" }).check();
   await row.locator("input:not([type])").first().fill("../disc.iso");
-  await form.getByRole("button", { name: "Share", exact: true }).click();
+  await form.getByRole("button", { name: "Send to Quiver", exact: true }).click();
   assert.match(await form.locator('p[role="status"]').last().innerText(), /Say where/);
   assert.equal(s.api.setups.length, 0);
   await row.getByRole("radio", { name: "The game asked me for it" }).check();
-  await form.getByRole("button", { name: "Share", exact: true }).click();
+  await form.getByRole("button", { name: "Send to Quiver", exact: true }).click();
   await p.locator(".correction-thanks").waitFor();
   assert.deepEqual(s.api.setups[0].files, [{ name: "Test Game (USA).iso", size: 1883996160, sha1: "0".repeat(40) }]);
   await s.close();

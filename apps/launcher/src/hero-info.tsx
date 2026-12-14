@@ -3,7 +3,7 @@ import { useLibraryView } from "./library-view";
 import { plural, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Detail, Entry } from "@quiverlauncher/api";
-import { Fish, Snail, Worm, Origami, Ghost, Dog, Cat, Rabbit, Bird, Squirrel, Turtle, Rat, PawPrint, ListChecks, Compass, Anchor, Atom, Award, Bookmark, Brush, Clover, Crown, Dices, Ellipsis, Feather, Flag, Flame, FolderOpen, Gem, Gift, Globe, Hammer, HeartHandshake, Key, Leaf, Lightbulb, Medal, Magnet, Orbit, Shapes, Star, Radio, RefreshCw, Share2, Accessibility, Bug, Camera, Captions, Contrast, Cpu, Crosshair, FastForward, Focus, Gamepad, HardDrive, Headphones, Image, Joystick, Languages, Layers, Map, Maximize, Mic, Mountain, Mouse, Move3d, Music, Palette, Pause, Rewind, ScanLine, Shuffle, Skull, SlidersHorizontal, Smartphone, Sun, Swords, Timer, Tv, Vibrate, Wrench, ZoomIn, Check, Gauge, Keyboard, LayoutGrid, RectangleHorizontal, Save, Trophy, Type, Volume2, Cake, ChevronDown, CircleCheck, Clock, Cloud, CloudOff, Disc3, Download, Gamepad2, Heart, LoaderCircle, MessageCircle, MessagesSquare, Monitor, Package, PartyPopper, Pin, Play, Puzzle, Rocket, Sparkles, Telescope, Users, Zap } from "lucide-react";
+import { Fish, Snail, Worm, Origami, Ghost, Dog, Cat, Rabbit, Bird, Squirrel, Turtle, Rat, PawPrint, ListChecks, Compass, Atom, Award, Bookmark, Brush, Clover, Crown, Dices, Ellipsis, Feather, Flag, Flame, FolderOpen, Gem, Gift, Globe, Hammer, HeartHandshake, Key, Leaf, Lightbulb, Medal, Magnet, Orbit, Shapes, Star, Radio, RefreshCw, Share2, Accessibility, Bug, Camera, Captions, Contrast, Cpu, Crosshair, FastForward, Focus, Gamepad, HardDrive, Headphones, Image, Joystick, Languages, Layers, Map, Maximize, Mic, Mountain, Mouse, Move3d, Music, Palette, Pause, Rewind, ScanLine, Shuffle, Skull, SlidersHorizontal, Smartphone, Sun, Swords, Timer, Tv, Vibrate, Wrench, ZoomIn, Check, Gauge, Keyboard, LayoutGrid, RectangleHorizontal, Save, Trophy, Type, Volume2, Cake, ChevronDown, CircleCheck, Clock, Cloud, CloudOff, Disc3, Download, Gamepad2, Heart, LoaderCircle, MessageCircle, MessagesSquare, Monitor, Package, PartyPopper, Pin, Play, Rocket, Sparkles, Telescope, Users, Zap } from "lucide-react";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { FaAndroid, FaApple, FaChrome, FaDiscord, FaGithub, FaLinux, FaPlaystation, FaReddit, FaSteam, FaTwitch, FaVrCardboard, FaWindows, FaXbox, FaYoutube } from "react-icons/fa6";
 import { savesOn } from "./saves";
@@ -96,7 +96,7 @@ function ago(ms: number) {
 type Card = { id: string; /** How long it stays, where not the usual. */ ms?: number; long?: boolean; /** Shown more often: an update, one on its way. */ spot?: boolean; /** First of all, and shown more often: an update to play or get, a big one, one after a long quiet spell. */ top?: boolean; key?: string; node: ReactNode };
 
 /** One of them: its icon in a soft circle, a line or two, and what to do about it. */
-function Say({ icon, title, children, action, keys, onTitle, fallback }: { icon: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; /** Its key words (a version, a time, a count), highlighted. */ keys?: (string | number | undefined)[]; /** A click on its title (and its +N). */ onTitle?: () => void; /** Its title when the first doesn't fit whole (cut off with "…"): "What changed". */ fallback?: ReactNode }) {
+function Say({ icon, title, children, action, details, keys, onTitle, fallback }: { icon: ReactNode; title: ReactNode; children?: ReactNode; action?: ReactNode; details?: boolean; /** Its key words (a version, a time, a count), highlighted. */ keys?: (string | number | undefined)[]; /** A click on its title (and its +N). */ onTitle?: () => void; /** Its title when the first doesn't fit whole (cut off with "…"): "What changed". */ fallback?: ReactNode }) {
   // A title that doesn't fit whole: its shorter one (fallback); still too long, or none, on two lines. Never cut off.
   const head = useRef<HTMLParagraphElement>(null);
   const [fit, setFit] = useState<0 | 1 | 2>(0);
@@ -106,7 +106,7 @@ function Say({ icon, title, children, action, keys, onTitle, fallback }: { icon:
     if (!p || fit === 2) return;
     const words = p.querySelector<HTMLElement>(".glance-title-words") ?? p;
     if (words.scrollWidth > words.clientWidth + 1) setFit(fit === 0 && fallback ? 1 : 2);
-  });
+  }, [fit, title, fallback]);
   const cut = fit > 0;
   return (
     <div className="glance-say">
@@ -115,7 +115,7 @@ function Say({ icon, title, children, action, keys, onTitle, fallback }: { icon:
         {cut && fallback ? fallback : title}
       </p>
       {children && <p className="glance-say-text">{typeof children === "string" ? <Sentences lines join={false} keys={keys}>{children}</Sentences> : children}</p>}
-      {action && <div className="glance-say-actions">{action}</div>}
+      {action && <div className="glance-say-actions" data-details={details || undefined}>{action}</div>}
     </div>
   );
 }
@@ -299,7 +299,7 @@ function GlanceDetails({ items, rows: asked }: { items: string[]; /** Where its 
     if (first && last) setView({ y: first.offsetTop - kids[0].offsetTop, h: last.offsetTop + last.offsetHeight - first.offsetTop });
   }, [top, windowed, rows, items]);
   const ul = (
-    <ul ref={list} className="glance-pills glance-details" style={windowed && view ? { transform: `translateY(${-view.y}px)` } : undefined}>
+    <ul ref={list} className="glance-pills glance-details" data-has-lit={lit >= 0 || undefined} style={windowed && view ? { transform: `translateY(${-view.y}px)` } : undefined}>
       {shown.map((item, i) => {
         // A short name of two or three words, over all it says.
         const name = shortTitle(item);
@@ -338,39 +338,16 @@ function GlancePills({ items }: { items: string[] }) {
   // The one under the pointer lit instead, for as long as it's there.
   const [hovered, setHovered] = useState<number | null>(null);
   const lit = hovered ?? turn;
-  // The lit one's icon and words, each wandering on its own about where it sits: never the same path twice.
-  useEffect(() => {
-    const pill = list.current?.children[lit] as HTMLElement | undefined;
-    if (!pill || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const parts = [pill.querySelector("svg"), pill.querySelector<HTMLElement>(".glance-pill-text")].filter(Boolean) as (HTMLElement | SVGElement)[];
-    // Each part, each way: a few slow waves at odd speeds, added up, so it never repeats.
-    const waves = parts.map(() => Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => ({ speed: 0.4 + Math.random() * 0.9, phase: Math.random() * 6.3 }))));
-    const wander = (w: { speed: number; phase: number }[], s: number) => w.reduce((sum, { speed, phase }) => sum + Math.sin(s * speed + phase), 0) / w.length;
-    let frame = 0;
-    const tick = (now: number) => {
-      const s = now / 1000;
-      parts.forEach((part, k) => {
-        const [x, y, r] = waves[k];
-        // The words a little further and a little tilted, so they plainly drift too.
-        part.style.translate = `${(wander(x, s) * (k === 0 ? 2.6 : 4)).toFixed(2)}px ${(wander(y, s) * (k === 0 ? 2.8 : 3.4)).toFixed(2)}px`;
-        part.style.rotate = `${(wander(r, s) * (k === 0 ? 9 : 3)).toFixed(1)}deg`;
-      });
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(frame);
-      for (const part of parts) {
-        part.style.translate = "";
-        part.style.rotate = "";
-      }
-    };
-  }, [lit]);
   useEffect(() => {
     // In a random order, each in turn once, never the same one twice running.
+    if (shownCount === 0) return;
     let order: number[] = [];
     let last = -1;
     const start = setTimeout(function step() {
+      if (document.hidden) {
+        timer = setTimeout(step, 2000);
+        return;
+      }
       if (!order.length) {
         order = Array.from({ length: shownCount }, (_, k) => k).sort(() => Math.random() - 0.5);
         if (order[0] === last && order.length > 1) order.push(order.shift()!);
@@ -397,7 +374,7 @@ function GlancePills({ items }: { items: string[] }) {
     }
   }, [items]);
   return (
-    <ul ref={list} className="glance-pills" data-few={items.length <= 3 || undefined}>
+    <ul ref={list} className="glance-pills" data-few={items.length <= 3 || undefined} data-has-lit={lit >= 0 || undefined}>
       {items.slice(0, 5).map((item, i) => {
         // "High-FPS Playback: Smooth…": its name only. ("16:9" isn't a name.)
         const words = item.match(/^([^:]{2,30}):\s+.+$/)?.[1] ?? item;
@@ -766,7 +743,7 @@ export function HeroInfo({
         top: unplayed || Boolean(ready),
         ms: withNews ? LIST_FOR : undefined,
         node: (
-          <Say icon={first.icon} title={withNews ? withMore(first.title, news.length - 3) : first.title} fallback={first.fallback && (withNews ? withMore(first.fallback, news.length - 3) : first.fallback)} keys={keys} onTitle={withNews ? toRelease : undefined} action={withNews ? <GlanceDetails items={news} rows={2} /> : undefined}>
+          <Say icon={first.icon} title={withNews ? withMore(first.title, news.length - 3) : first.title} fallback={first.fallback && (withNews ? withMore(first.fallback, news.length - 3) : first.fallback)} keys={keys} onTitle={withNews ? toRelease : undefined} details={withNews} action={withNews ? <GlanceDetails items={news} rows={2} /> : undefined}>
             {[first.text, ...more.slice(0, 2).map((f) => f.line)].join(" ")}
           </Say>
         ),
@@ -786,13 +763,13 @@ export function HeroInfo({
         : t({ message: `Latest in ${label}`, comment: "At a glance: the changes in the app's newest release" });
     const pills = (items: string[]) => <GlancePills items={items} />;
     if (about && news.length && !merged)
-      cards.push({ id: "changes-new", spot, top: spot && news.length >= 5, ms: LIST_FOR, node: <Say icon={<Sparkles size={20} />} title={withMore(tone, news.length - 3)} fallback={withMore(plain, news.length - 3)} onTitle={toRelease} action={<GlanceDetails items={news} />} /> });
+      cards.push({ id: "changes-new", spot, top: spot && news.length >= 5, ms: LIST_FOR, node: <Say icon={<Sparkles size={20} />} title={withMore(tone, news.length - 3)} fallback={withMore(plain, news.length - 3)} onTitle={toRelease} details action={<GlanceDetails items={news} />} /> });
     if (about && fixes.length)
       cards.push({
         id: "changes-fixes",
         spot,
         ms: LIST_FOR,
-        node: <Say icon={<Wrench size={20} />} title={withMore(news.length && !tooLong ? t({ message: `Fixed in ${label}`, comment: "At a glance: the fixes in a release" }) : tone, fixes.length - 3)} fallback={withMore(plain, fixes.length - 3)} onTitle={toRelease} action={<GlanceDetails items={fixes} />} />,
+        node: <Say icon={<Wrench size={20} />} title={withMore(news.length && !tooLong ? t({ message: `Fixed in ${label}`, comment: "At a glance: the fixes in a release" }) : tone, fixes.length - 3)} fallback={withMore(plain, fixes.length - 3)} onTitle={toRelease} details action={<GlanceDetails items={fixes} />} />,
       });
     // After a long quiet spell: first of all, so it's noticed (said in the install card instead, when that's this one to play).
     if (back && !(unplayed && install?.version === back.version)) {
@@ -1066,9 +1043,12 @@ export function HeroInfo({
   const [at, setAtNow] = useState(0);
   // A card leaving first (its pills off to the right), then the next.
   const [leaving, setLeaving] = useState(false);
+  const swapTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(swapTimer.current), []);
   const setAt = (next: number | ((i: number) => number)) => {
+    window.clearTimeout(swapTimer.current);
     setLeaving(true);
-    setTimeout(() => {
+    swapTimer.current = window.setTimeout(() => {
       setAtNow(next);
       setLeaving(false);
     }, 220);
@@ -1082,9 +1062,11 @@ export function HeroInfo({
   const shown = cards[at % Math.max(cards.length, 1)];
   useEffect(() => {
     if (held || folded || cards.length < 2) return;
-    const next = setTimeout(() => setAt((i) => (i + 1) % cards.length), shown?.ms ?? (shown?.long ? HEALTH_EVERY : EVERY));
+    const next = setTimeout(() => {
+      if (!document.hidden && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setAt((i) => (i + 1) % cards.length);
+    }, shown?.ms ?? (shown?.long ? HEALTH_EVERY : EVERY));
     return () => clearTimeout(next);
-  }, [at, held, folded, cards.length, shown?.long]);
+  }, [at, held, folded, cards.length, shown?.long, shown?.ms]);
 
   // From the top of the path above the app's name down to the bottom of its buttons, wherever the banner puts them.
   const box = useRef<HTMLElement>(null);
@@ -1163,7 +1145,7 @@ export function HeroInfo({
     watch.observe(top);
     if (bottom) watch.observe(bottom);
     return () => watch.disconnect();
-  });
+  }, [folded, onBanner, entry.id]);
   // The mouse wheel over it turns its cards: down the next, up the one before; one turn per flick, the page not scrolling.
   const count = cards.length;
   useEffect(() => {
@@ -1238,30 +1220,30 @@ export function HeroInfo({
           </>
         )}
       </Popover>
-      <button type="button" className="hero-info-head" aria-expanded onClick={() => fold(true)} title={t`Fold`}>
-        <Telescope size={15} aria-hidden="true" />
-        {icon}
-        <span>{name}</span>
-        {/* A hint: the mouse wheel goes through its cards. */}
-        {cards.length > 1 && <small className="hero-info-hint">{t({ message: "Scroll to check", comment: "At a glance: small hint beside its title that scrolling the mouse wheel over it goes through its cards" })}</small>}
-        {/* Its pin: not on a library banner. A part of the title bar, its click its own (not folding it). */}
+      <div className="hero-info-head">
+        <button type="button" className="hero-info-fold" aria-expanded onClick={() => fold(true)} title={t`Fold`}>
+          <Telescope size={15} aria-hidden="true" />
+          {icon}
+          <span>{name}</span>
+          {/* A hint: the mouse wheel goes through its cards. */}
+          {cards.length > 1 && <small className="hero-info-hint">{t({ message: "Scroll to check", comment: "At a glance: small hint beside its title that scrolling the mouse wheel over it goes through its cards" })}</small>}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        {/* Its pin: not on a library banner. A sibling button (valid HTML, reachable by keyboard and controller). */}
         {!onBanner && (
-          <span
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             className="hero-info-pin"
             data-on={pinned || undefined}
             aria-pressed={pinned}
             aria-label={pinned ? t`Unpin: scroll away with the page` : t`Pin: stay on screen as you scroll`}
             data-tip={pinned ? t`Unpin` : t`Pin: stays on screen as you scroll down`}
-            onClick={(e) => (e.stopPropagation(), pin())}
-            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), e.stopPropagation(), pin())}
+            onClick={pin}
           >
             <Pin size={14} aria-hidden="true" />
-          </span>
+          </button>
         )}
-        <ChevronDown size={16} aria-hidden="true" />
-      </button>
+      </div>
       <div className="hero-info-slide" key={shown.id} data-card={shown.id} data-leaving={leaving || undefined}>
         {/* The card's moving backdrop, with it: reaching up behind the title and down behind the dots. */}
         <GlanceBg card={shown.id} releases={releases ?? []} have={installs[entry.id]?.version} others={others} />

@@ -4,7 +4,7 @@ import type { DescSection } from "./describe";
  * A README's feature lists, from its start: its intro and first few chapters. A list (three items or more) is one, named
  * by the heading or bold label just over it.
  */
-const HEADING = /^#{1,6}\s+(.*?)\s*#*\s*$/;
+const HEADING = /^#{1,6}\s+([^\r\n]*)$/;
 const ITEM = /^( {0,3})(?:[-*+]|\d+[.)])\s+(.*)$/;
 /** The first chapters a README's features are looked for in (its intro, then these). */
 const CHAPTERS = 3;

@@ -12,6 +12,8 @@ after(stop);
 const signIn = async (page, name, create = true) => {
   await page.locator(".account button").click();
   const dialog = page.locator('[role="dialog"]');
+  await dialog.locator("button.sign-in-provider").last().click();
+  await dialog.locator('input[autocomplete="username"]').waitFor();
   if (create) await dialog.locator('form > button[type="button"]').last().click();
   await dialog.locator('input[autocomplete="username"]').fill(name);
   await dialog.locator(`input[autocomplete="${create ? "new-password" : "current-password"}"]`).fill("a password for the test");
@@ -54,7 +56,7 @@ test("signed out, or signed in as a player, an app's page has no Edit in admin",
     await signIn(own.page, "player");
     await openPage(own.page);
     // More (with Report a problem) is there for everyone; Edit in admin isn't.
-    await own.page.locator(".app-actions").getByRole("button", { name: "More" }).waitFor();
+    await own.page.locator(".app-actions").getByRole("button", { name: "Report a problem" }).waitFor();
     assert.equal(await own.page.getByRole("button", { name: "Edit in admin" }).count(), 0, "a player");
   } finally {
     await own.close();

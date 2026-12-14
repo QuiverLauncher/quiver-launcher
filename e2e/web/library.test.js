@@ -349,8 +349,8 @@ test("at another interface size, the focus box is on what has the focus and a ga
     await reach.install(g);
     await game.page.locator(CARD).focus();
     await game.page.keyboard.press("Enter");
-    await game.until(() => g.execute(() => Boolean(document.querySelector(".port-panel")?.contains(document.activeElement))));
-    const [panel, card] = await g.execute((q) => [".port-panel", q].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()), CARD);
+    await game.until(() => g.execute(() => Boolean(document.querySelector(".port-choice-panel")?.contains(document.activeElement))));
+    const [panel, card] = await g.execute((q) => [".port-choice-panel", q].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()), CARD);
     assert.ok(Math.min(Math.abs(panel.left - card.left), Math.abs(panel.right - card.right)) < 2, `the list (${panel.left}–${panel.right}) lines up with the card (${card.left}–${card.right})`);
     // Once its glide there is done.
     const off = () =>

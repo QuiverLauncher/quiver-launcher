@@ -55,7 +55,7 @@ export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}
       if (Array.isArray(value.supportedOS) && !computerOnly.includes(value.slug)) out.supportedOS = [...value.supportedOS, "android"];
       return out;
     };
-    await page.route("**/api/v1/apps**", async (route) => {
+    await page.route("**/api/v1/{apps,games}**", async (route) => {
       // A list the page asks for as a test's phone closes finds the catalog gone: that's no failure of the page's.
       const response = await route.fetch().catch(() => null);
       const body = await response?.text().catch(() => null);

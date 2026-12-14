@@ -30,35 +30,41 @@ async function open(state, answers = {}) {
   return own;
 }
 /** Play on the app's page: "Set up and play" while the game still needs its copy. */
-const playButton = (page) => page.getByRole("button", { name: /^(Set up and play|Play)$/ }).first();
+const playButton = (page) => page.getByRole("button", { name: /^(EZ Setup|Play)$/ }).first();
 const launches = (own) => own.page.evaluate(() => window.launches.length);
 
-test("I've already set it up stops Play asking for the copy, till Ask me again", async () => {
+test("Mark game as already set up stops Play asking for the copy, till Mark as not set up", async () => {
   const own = await open({});
   const { page } = own;
   try {
     const play = playButton(page);
-    assert.equal(await play.innerText(), "Set up and play");
+    assert.equal(await play.innerText(), "EZ Setup");
     await play.click();
     const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Port" });
     await dialog.waitFor();
-    await dialog.getByRole("button", { name: "I've already set it up / I'll do it myself, don't ask again" }).click();
+    await dialog.getByRole("button", { name: "Mark game as already set up" }).click();
     await own.until(async () => (await launches(own)) === 1);
     await dialog.waitFor({ state: "detached" });
-    // Remembered: Play starts it at once, and the chip says the player set it up.
+    await page.locator(".game-curtain").waitFor({ state: "detached" });
+    // Reopen the app page (Play returns to the library): Play starts it at once, and the chip says the player set it up.
+    await page.locator('article[data-slug="test-port"]').first().hover();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
     assert.equal(await play.innerText(), "Play");
     await play.click();
     await own.until(async () => (await launches(own)) === 2);
+    await page.locator(".game-curtain").waitFor({ state: "detached" });
     assert.equal(await dialog.count(), 0);
+    await page.locator('article[data-slug="test-port"]').first().hover();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
     const chip = page.locator(".own-copy-chip");
     assert.match(await chip.innerText(), /Set up by you/);
     assert.match(await chip.getAttribute("class"), /\bready\b/);
     // Asked for again from the chip.
     await chip.click();
-    await dialog.getByText("You set it up yourself, so Quiver doesn't ask for it when you play.").waitFor();
-    await dialog.getByRole("button", { name: "Ask me again" }).click();
+    await dialog.getByText("You marked it as already set up.").waitFor();
+    await dialog.getByRole("button", { name: "Mark as not set up" }).click();
     await play.click();
-    await dialog.getByRole("button", { name: "I've already set it up / I'll do it myself, don't ask again" }).waitFor();
+    await dialog.getByRole("button", { name: "Mark game as already set up" }).waitFor();
     assert.equal(await launches(own), 2);
     assert.deepEqual(own.errors, []);
   } finally {
@@ -73,6 +79,9 @@ test("a copy the player put where the game reads it is checked and kept, and the
   try {
     await playButton(page).click();
     await own.until(async () => (await launches(own)) === 1);
+    await page.locator(".game-curtain").waitFor({ state: "detached" });
+    await page.locator('article[data-slug="test-port"]').first().hover();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
     assert.match(await page.locator(".own-copy-chip").innerText(), /US 1\.0/);
     assert.deepEqual(own.errors, []);
   } finally {
@@ -80,7 +89,7 @@ test("a copy the player put where the game reads it is checked and kept, and the
   }
 });
 
-test("one there that isn't a copy the game takes says so, and offers I've already set it up", async () => {
+test("one there that isn't a copy the game takes says so, and offers Mark game as already set up", async () => {
   const at = "/home/player/Games/Quiver/test-port/baserom.z64";
   const problem = "This isn't a copy this game takes. It may be another region or version, or a changed or damaged copy.";
   const own = await open({ copyInPlace: at }, { check_copy: { ok: false, verified: false, problem, size: 8, sha1: "cd".repeat(20) } });
@@ -89,8 +98,8 @@ test("one there that isn't a copy the game takes says so, and offers I've alread
     await playButton(page).click();
     const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Port" });
     await dialog.getByText(`There's already a file where Test Port reads it. ${problem}`).waitFor();
-    await dialog.getByText("If Test Port plays fine with it, choose I've already set it up below, and Quiver won't ask again.").waitFor();
-    await dialog.getByRole("button", { name: "I've already set it up / I'll do it myself, don't ask again" }).click();
+    await dialog.getByText("If Test Port plays fine with it, choose Mark game as already set up below, and Quiver won't ask again.").waitFor();
+    await dialog.getByRole("button", { name: "Mark game as already set up" }).click();
     await own.until(async () => (await launches(own)) === 1);
     assert.deepEqual(own.errors, []);
   } finally {

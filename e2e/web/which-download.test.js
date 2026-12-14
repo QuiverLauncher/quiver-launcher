@@ -43,6 +43,8 @@ const open = (path, release = RELEASE, signIn = false) =>
     if (signIn) {
       await s.page.locator(".account button").click();
       const dialog = s.page.locator('[role="dialog"]');
+      await dialog.locator("button.sign-in-provider").last().click();
+      await dialog.locator('input[autocomplete="username"]').waitFor();
       await dialog.locator('form > button[type="button"]').last().click();
       await dialog.locator('input[autocomplete="username"]').fill("files");
       await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");
@@ -211,7 +213,7 @@ test("the Manage tab changes the format an installed app's updates take", async 
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
     await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
+    await s.page.locator('[aria-label="App sections"] button', { hasText: "Releases & Folders" }).click();
     const format = s.page.getByLabel("Download format");
     assert.equal(await format.inputValue(), "archive");
     if (process.env.SHOT_DIR) await format.locator("xpath=..").screenshot({ path: `${process.env.SHOT_DIR}/download-format.png` });
@@ -285,9 +287,10 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
     prepare: (api) => api.setReleases("test-port", [latest, older]),
   });
   const openChangeVersion = async (s) => {
-    await s.page.locator("article[data-slug]").first().click({ button: "right" });
-    await s.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
-    await s.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Change version" }).first().click();
+    await s.page.locator("article[data-slug]").first().hover();
+    await s.page.locator("article[data-slug] .card-open").first().click();
+    await s.page.getByRole("tab", { name: "Releases & Folders" }).click();
+    await s.page.getByRole("button", { name: "Change version" }).click();
   };
   try {
     await openChangeVersion(s);
@@ -314,7 +317,7 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
       await s.page.locator(".versions-window").screenshot({ path: `${process.env.SHOT_DIR}/versions-desktop-pin-hover.png` });
     }
     await installedRow.getByRole("button", { name: "Choose file…" }).click();
-    const dialog = s.page.locator(".choose");
+    const dialog = s.page.getByRole("dialog", { name: "Choose a download" });
     await dialog.waitFor();
     if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/which-download-installed.png` });
     // Both the offered Windows build (marked Currently installed) and the unoffered Linux build are visible right away.
@@ -345,11 +348,7 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
     prepare: (api) => api.setReleases("test-port", [latest, older]),
   });
   try {
-    await phone.page.locator("article[data-slug]").first().click({ button: "right", position: { x: 10, y: 20 } });
-    await phone.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
-    const changeBtn = phone.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Change version" }).first();
-    await changeBtn.waitFor({ state: "attached" });
-    await changeBtn.evaluate((b) => b.click());
+    await openChangeVersion(phone);
     const list = phone.page.locator(".versions");
     await list.locator("li", { hasText: "1.0.0" }).waitFor();
     await list.locator("li", { hasText: "0.9.0" }).waitFor();
@@ -553,7 +552,7 @@ test("VirusTotal-flagged blocked releases still offer Choose file… (aligned, g
     await consent.getByRole("checkbox").check();
     assert.equal(await go.isDisabled(), false);
     await go.click();
-    const picker = s.page.locator(".choose");
+    const picker = s.page.getByRole("dialog", { name: "Choose a download" });
     await picker.waitFor();
     if (process.env.SHOT_DIR) await picker.screenshot({ path: `${process.env.SHOT_DIR}/which-download-blocked-scans.png` });
     const winZip = picker.locator(".choices button", { hasText: "DKB-Setup-0.6.0-windows.zip" });

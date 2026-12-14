@@ -11,7 +11,7 @@
 import { holdOpens } from "./card-touch";
 import { createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as PointerEv, type PointerEventHandler, type ReactNode } from "react";
-import { AppWindow, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, SlidersHorizontal, Clock, CloudDownload, Download, ExternalLink, Folder, FolderOpen, History, Info, ListPlus, Loader, MoreHorizontal, Play, Plus, RotateCw, SkipForward, SquareCheck, Tag, X, MoveHorizontal, SquareMenu, Pencil, FolderPen, FilePlus, FolderInput, FolderDown, Monitor, Gamepad2, Search, RefreshCw, HardDrive, HardDriveDownload, Eye, EyeOff, Trash2, CircleMinus, Settings2, Rocket, Zap, FileSearch, Sparkles, Tags } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, SlidersHorizontal, Clock, CloudDownload, Download, ExternalLink, Folder, FolderOpen, History, Info, ListPlus, Loader, MoreHorizontal, Play, Plus, RotateCw, SkipForward, SquareCheck, Tag, X, MoveHorizontal, SquareMenu, Pencil, FolderPen, FilePlus, FolderInput, FolderDown, Monitor, Gamepad2, Search, RefreshCw, HardDrive, HardDriveDownload, Eye, EyeOff, Trash2, CircleMinus, Settings2, Rocket, Zap, Tags } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
@@ -155,7 +155,9 @@ export function InCardPanel({ label, close, escape, className = "", children }: 
     const frame = (now: number) => {
       const el = list.current;
       if (!el) return;
+      const before = el.scrollTop;
       el.scrollTop += way * Math.min(50, now - last) * 0.35;
+      if (el.scrollTop === before) return;
       last = now;
       gliding.current = requestAnimationFrame(frame);
     };
@@ -195,7 +197,11 @@ export function InCardPanel({ label, close, escape, className = "", children }: 
     layer?.setAttribute("data-inmenu", "");
     // The mouse off the card: it fades out, and the card is as it was.
     const card = box.current?.closest("article");
-    const away = (e: PointerEvent) => e.pointerType === "mouse" && setLeaving(true);
+    const away = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) close();
+      else setLeaving(true);
+    };
     card?.addEventListener("pointerleave", away);
     // Back (a controller's B, Escape) with the focus somewhere else: closes it all the same.
     const key = (e: KeyboardEvent) => {
@@ -487,7 +493,7 @@ export const SCROLL_SETTINGS = "quiver-scroll-settings";
 
 /** `card`: a library card's, ending with Customise cards. `inCard`: in the card itself (InCardMenu), each submenu in the menu's place. */
 function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean; inCard?: boolean }) {
-  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
+  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setTags, askPlace, appMoves, consoleNames } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // In the card: once into a submenu, its items come back from the right, not down it as when it opened.
   const went = useRef(false);
@@ -498,8 +504,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
   const [places, setPlaces] = useState<Partial<Record<Sub["key"], Place>>>({});
   const [name, setName] = useState("");
   const [newTag, setNewTag] = useState("");
-  // The programs in the app's folder, looked for as Play with opens.
-  const [found, setFound] = useState<string[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const subMenu = useRef<HTMLDivElement>(null);
   const steamSubMenu = useRef<HTMLDivElement>(null);
@@ -554,12 +558,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
   }, [sub, places]);
 
   const install = installs[entry.id];
-  // Play with: for an app in its own folder, not one the player added from where it is, or one its Windows installer put elsewhere.
-  const programsOn = Boolean(install && !install.program && !install.installer && foldersOn(config.os));
-  useEffect(() => {
-    if (sub?.key !== "programs" || found || !install) return;
-    native.listPrograms(install.folder, install.dir).then(setFound, () => setFound([]));
-  }, [sub?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const job = jobs[entry.id];
   const failed = job && "error" in job;
   const busy = job && !failed;
@@ -649,16 +647,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
   // Asks whether its files go too, or stay where they are.
   if (install && !install.local) leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library…`, act: () => confirmUninstall({ entry, remove: true }), kind: "danger" });
   else leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library`, act: () => void remove(entry.id), kind: "danger" });
-
-  const picked = install?.launch?.programs ?? [];
-  const pick = (programs: string[]) => install && setLaunch(entry.id, { ...install.launch, programs: programs.length ? programs : undefined });
-  const togglePlay = (program: string) => pick(picked.includes(program) ? picked.filter((p) => p !== program) : [...picked, program]);
-  const chooseAnother = () =>
-    install &&
-    native.pickExecutable(install.folder, install.dir).then(
-      (path) => path && !picked.includes(path) && pick([...picked, path]),
-      (e) => setNotice(String(e), { stays: true }),
-    );
 
   const playlists = collections.filter((c) => !c.follows);
   const on = (key: string) => Boolean(playlists.find((c) => c.key === key)?.apps?.includes(entry.id));
@@ -884,8 +872,12 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
         )}
       {/* In the library: the first of several apps to change at once (library-ticking.tsx). */}
       {tickToggle && inLibrary && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
-      <hr />
-      {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "More options in app page…", comment: "Menu item, last under Manage and More: opens the app's page for its other options" }), act: onOpen }, true)}
+      {(inLibrary || install) && (
+        <>
+          <hr />
+          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "More options in app page…", comment: "Menu item, last under Manage and More: opens the app's page for its other options" }), act: onOpen }, true)}
+        </>
+      )}
     </>
   );
 
