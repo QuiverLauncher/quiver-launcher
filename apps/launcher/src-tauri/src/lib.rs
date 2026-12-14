@@ -2134,6 +2134,7 @@ fn put_in_steam(
         }
         let mut shortcut = steam::Shortcut::new(name, target, icon);
         shortcut.art = art;
+        shortcut.account = steam::account_id();
         if !steam_open(&batch) {
             let done = if existing.is_some() { SteamDone::changed() } else { SteamDone::added(shortcut.proton, false, false) };
             match batch {
@@ -2330,6 +2331,7 @@ fn add_proton(
     let launcher = steam::Launcher::write_proton(&data.0, folder, name, target, icon)?;
     shortcut.shortcut_path = launcher.desktop().to_string_lossy().into_owned();
     shortcut.art = art;
+    shortcut.account = steam::account_id();
     // Steam reads the grid folder as it loads, so artwork added now shows after a restart; the shortcut itself is already there.
     let art_after_restart = !shortcut.art.is_empty();
     if !steam_open(&batch) {
@@ -2395,7 +2397,8 @@ fn add_native(
         return Ok(SteamDone::already_there());
     }
     let launcher = steam::Launcher::write(&data.0, folder, name, target, icon)?;
-    let shortcut = launcher.shortcut(name, target, icon, art);
+    let mut shortcut = launcher.shortcut(name, target, icon, art);
+    shortcut.account = steam::account_id();
     // Steam reads the grid folder as it loads, so artwork added now shows after a restart; the shortcut itself is already there.
     let art_after_restart = !shortcut.art.is_empty();
     if !steam_open(&batch) {
@@ -2411,7 +2414,6 @@ fn add_native(
         // The player chose the other kind for this app: Steam's add can't change the one it has, so a waiting copy
         // writes this one with its id once Steam closes.
         Some((id, _)) => {
-            let mut shortcut = shortcut;
             shortcut.appid = Some(id);
             queue_or_hold(data, folder, &shortcut, batch)?;
             return Ok(SteamDone::changed_after_restart());

@@ -134,6 +134,10 @@ pub struct Shortcut {
     /// through Proton.
     #[serde(default)]
     pub drop_proton: bool,
+    /// The Steam account to add it to, by its userdata folder: the one signed in when the player asked, which may not
+    /// be the last one by the time Steam closes.
+    #[serde(default)]
+    pub account: Option<u32>,
 }
 
 fn quoted(path: &Path) -> String {
@@ -193,6 +197,7 @@ impl Shortcut {
             art: Vec::new(),
             appid: None,
             drop_proton: false,
+            account: None,
         }
     }
 }
@@ -354,6 +359,7 @@ impl Launcher {
             // Quiver or a native game mustn't run under a Proton Steam had for a shortcut of the app before; a Windows
             // game Steam runs with its own Proton keeps it.
             drop_proton: !target.steam_proton,
+            account: None,
         }
     }
 }
@@ -528,13 +534,8 @@ fn steam_roots() -> Vec<PathBuf> {
     }
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        if let Ok(out) = std::process::Command::new("reg").args(["query", r"HKCU\Software\Valve\Steam", "/v", "SteamPath"]).creation_flags(0x0800_0000).output()
-        {
-            let text = String::from_utf8_lossy(&out.stdout);
-            if let Some(path) = text.lines().find_map(|l| l.split("REG_SZ").nth(1)) {
-                roots.push(PathBuf::from(path.trim()));
-            }
+        if let Some(path) = registry(r"HKCU\Software\Valve\Steam", "SteamPath", "REG_SZ") {
+            roots.push(PathBuf::from(path));
         }
         for var in ["ProgramFiles(x86)", "ProgramFiles"] {
             if let Some(dir) = std::env::var_os(var) {
@@ -561,10 +562,110 @@ fn steam_roots() -> Vec<PathBuf> {
         .collect()
 }
 
-/// The Steam account last used here: its userdata folder and Steam's own folder.
-pub fn account() -> Result<(PathBuf, PathBuf), String> {
+/// A value in Windows' registry, as `reg query` prints it.
+#[cfg(windows)]
+fn registry(key: &str, name: &str, kind: &str) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg").args(["query", key, "/v", name]).creation_flags(0x0800_0000).output().ok()?;
+    String::from_utf8_lossy(&out.stdout).lines().find_map(|l| l.split(kind).nth(1)).map(|v| v.trim().to_string())
+}
+
+/// The account signed into the running Steam. Only Windows' registry says; none while Steam is closed or asking who's
+/// playing.
+fn active_user() -> Option<u32> {
+    #[cfg(windows)]
+    {
+        // End-to-end tests have a Steam folder of their own: the computer's own Steam says nothing about it.
+        if std::env::var_os("QUIVER_STEAM_ROOT").is_some() {
+            return None;
+        }
+        let value = registry(r"HKCU\Software\Valve\Steam\ActiveProcess", "ActiveUser", "REG_DWORD")?;
+        // A Steam that didn't exit cleanly leaves it behind.
+        u32::from_str_radix(value.strip_prefix("0x")?, 16).ok().filter(|&id| id != 0 && running())
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// The accounts in Steam's loginusers.vdf: each one's userdata folder, whether Steam marks it as the one it signs into
+/// (`AutoLogin`, or `MostRecent` before that), and when it last signed in. Steam's casing of the keys has varied.
+fn logins(text: &str) -> Vec<(u32, bool, u64)> {
+    // A SteamID64 less this is the number its userdata folder is named for.
+    const ID64_BASE: u64 = 76_561_197_960_265_728;
+    let mut found = Vec::new();
+    let mut account: Option<(u32, bool, u64)> = None;
+    let mut key: Option<String> = None;
+    let mut depth = 0;
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' => {
+                depth += 1;
+                let name = key.take();
+                if depth == 2 {
+                    let id = name.and_then(|n| n.parse::<u64>().ok()).and_then(|n| n.checked_sub(ID64_BASE));
+                    account = id.and_then(|n| u32::try_from(n).ok()).map(|id| (id, false, 0));
+                }
+            }
+            '}' => {
+                depth -= 1;
+                key = None;
+                if depth == 1 {
+                    found.extend(account.take());
+                }
+            }
+            '"' => {
+                let mut word = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' => word.extend(chars.next()),
+                        _ => word.push(c),
+                    }
+                }
+                match key.take() {
+                    None => key = Some(word),
+                    Some(k) => {
+                        let Some((_, signs_in, at)) = account.as_mut().filter(|_| depth == 2) else { continue };
+                        if k.eq_ignore_ascii_case("AutoLogin") || k.eq_ignore_ascii_case("MostRecent") {
+                            *signs_in |= word == "1";
+                        } else if k.eq_ignore_ascii_case("Timestamp") {
+                            *at = word.parse().unwrap_or(0);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The account to add to, among Steam's folders at `roots`: the one `asked` for, else the one `active` in the running
+/// Steam, else the one Steam last signed into. Without any of those, the one whose shortcuts changed last.
+fn choose(roots: &[PathBuf], asked: Option<u32>, active: Option<u32>) -> Option<(PathBuf, PathBuf)> {
+    let folder = |root: &Path, id: u32| Some((root.join("userdata").join(id.to_string()), root.to_path_buf())).filter(|(user, _)| id != 0 && user.is_dir());
+    let named = [asked, active].into_iter().flatten().find_map(|id| roots.iter().find_map(|root| folder(root, id)));
+    named.or_else(|| last_login(roots, folder)).or_else(|| last_written(roots))
+}
+
+/// The account Steam last signed into, by its loginusers.vdf.
+fn last_login(roots: &[PathBuf], folder: impl Fn(&Path, u32) -> Option<(PathBuf, PathBuf)>) -> Option<(PathBuf, PathBuf)> {
+    let mut all = Vec::new();
+    for root in roots {
+        let Ok(text) = std::fs::read(root.join("config/loginusers.vdf")) else { continue };
+        for (id, signs_in, at) in logins(&String::from_utf8_lossy(&text)) {
+            all.extend(folder(root, id).map(|found| ((signs_in, at), found)));
+        }
+    }
+    all.into_iter().max_by_key(|(rank, _)| *rank).map(|(_, found)| found)
+}
+
+/// The account whose shortcuts, or settings, were written last: a guess for a Steam that doesn't say who signed in.
+/// Steam writes every account's files now and then, so it isn't the one to go by.
+fn last_written(roots: &[PathBuf]) -> Option<(PathBuf, PathBuf)> {
     let mut best: Option<(std::time::SystemTime, PathBuf, PathBuf)> = None;
-    for root in steam_roots() {
+    for root in roots {
         let Ok(users) = std::fs::read_dir(root.join("userdata")) else { continue };
         for user in users.flatten() {
             let name = user.file_name();
@@ -580,7 +681,24 @@ pub fn account() -> Result<(PathBuf, PathBuf), String> {
             }
         }
     }
-    best.map(|(_, user, root)| (user, root)).ok_or_else(|| "Couldn't find Steam on this computer. Open Steam once and sign in, then try again.".into())
+    best.map(|(_, user, root)| (user, root))
+}
+
+const NO_STEAM: &str = "Couldn't find Steam on this computer. Open Steam once and sign in, then try again.";
+
+/// The Steam account signed in, or last signed in: its userdata folder and Steam's own folder.
+pub fn account() -> Result<(PathBuf, PathBuf), String> {
+    account_for(None)
+}
+
+/// account, or the `asked` one while this computer still has it.
+fn account_for(asked: Option<u32>) -> Result<(PathBuf, PathBuf), String> {
+    choose(&steam_roots(), asked, active_user()).ok_or_else(|| NO_STEAM.into())
+}
+
+/// account's userdata folder number, to keep with a shortcut that's written later.
+pub fn account_id() -> Option<u32> {
+    account().ok()?.0.file_name()?.to_str()?.parse().ok()
 }
 
 /// Steam started the launcher (as a game of its own, or a non-Steam game).
@@ -673,21 +791,38 @@ impl Drop for Lock {
     }
 }
 
-/// Writes the shortcuts in one guarded write of Steam's file, with their artwork and Proton choices. Steam must be
-/// closed.
+/// Writes the shortcuts in one guarded write of each account's Steam file, with their artwork and Proton choices. Steam
+/// must be closed.
 pub fn apply_all(all: &[Shortcut]) -> Result<(), String> {
     if running() {
         return Err("Steam is open. Close Steam, then try again.".into());
     }
-    let (user, root) = account()?;
+    let mut accounts: Vec<((PathBuf, PathBuf), Vec<Shortcut>)> = Vec::new();
+    for s in all {
+        let found = account_for(s.account)?;
+        match accounts.iter_mut().find(|(account, _)| *account == found) {
+            Some((_, theirs)) => theirs.push(s.clone()),
+            None => accounts.push((found, vec![s.clone()])),
+        }
+    }
+    for ((user, root), theirs) in &accounts {
+        apply_to(user, root, theirs)?;
+    }
+    Ok(())
+}
+
+/// apply_all for one account's shortcuts.
+fn apply_to(user: &Path, root: &Path, all: &[Shortcut]) -> Result<(), String> {
     let shortcuts = user.join("config/shortcuts.vdf");
+    // An account that has only just signed in may not have the folder yet.
+    std::fs::create_dir_all(user.join("config")).map_err(|e| e.to_string())?;
     // Two waiting copies could otherwise read the same file and write over each other, losing one's shortcuts.
     let _lock = Lock::take(&shortcuts)?;
     let ids = write_all(&shortcuts, all)?;
     let config = root.join("config/config.vdf");
     for (s, id) in all.iter().zip(ids) {
         let Some(id) = id else { continue };
-        let _ = place_art(&user, id, &s.art);
+        let _ = place_art(user, id, &s.art);
         if s.proton {
             let _ = use_proton(&config, id);
         } else if s.drop_proton {
@@ -1174,6 +1309,7 @@ mod tests {
             art: vec![],
             appid: None,
             drop_proton: false,
+            account: None,
         }
     }
 
@@ -1426,6 +1562,55 @@ mod tests {
         use_proton(&file, 99).unwrap();
         drop_proton(&file, 99).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), without);
+    }
+
+    /// A loginusers.vdf naming each account by its userdata number, with `flag` saying whether it's the one signed into.
+    fn loginusers(flag: &str, accounts: &[(u32, bool, u64)]) -> String {
+        let users: String = accounts
+            .iter()
+            .map(|(id, signs_in, at)| {
+                let id64 = 76_561_197_960_265_728 + u64::from(*id);
+                let signs_in = u8::from(*signs_in);
+                format!("\t\"{id64}\"\n\t{{\n\t\t\"PersonaName\"\t\t\"a {{ \\\"b\\\"\"\n\t\t\"AllowAutoLogin\"\t\t\"1\"\n\t\t\"{flag}\"\t\t\"{signs_in}\"\n\t\t\"timestamp\"\t\t\"{at}\"\n\t}}\n")
+            })
+            .collect();
+        format!("\"users\"\n{{\n{users}}}\n")
+    }
+
+    #[test]
+    fn steams_logins_are_read_in_either_format() {
+        for flag in ["AutoLogin", "mostrecent", "MostRecent"] {
+            let text = loginusers(flag, &[(11, false, 5), (22, true, 3)]);
+            assert_eq!(logins(&text), [(11, false, 5), (22, true, 3)], "{flag}");
+        }
+        assert!(logins("").is_empty());
+    }
+
+    #[test]
+    fn a_shortcut_goes_to_the_account_signed_in_not_the_one_written_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_path_buf();
+        for id in ["11", "22"] {
+            std::fs::create_dir_all(root.join("userdata").join(id).join("config")).unwrap();
+        }
+        // 22's files are the newest, as another account's can be.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(root.join("userdata/22/config/shortcuts.vdf"), others(1)).unwrap();
+        let roots = [root.clone()];
+        let user = |asked, active| choose(&roots, asked, active).map(|(user, _)| user.file_name().unwrap().to_string_lossy().into_owned());
+        assert_eq!(user(None, None).as_deref(), Some("22"), "nothing says who signed in");
+
+        std::fs::create_dir_all(root.join("config")).unwrap();
+        std::fs::write(root.join("config/loginusers.vdf"), loginusers("AutoLogin", &[(11, true, 5), (22, false, 3), (33, true, 9)])).unwrap();
+        // 33 has no folder here.
+        assert_eq!(user(None, None).as_deref(), Some("11"));
+        // Without a mark (Steam asking who's playing), the latest sign-in.
+        std::fs::write(root.join("config/loginusers.vdf"), loginusers("AutoLogin", &[(11, false, 5), (22, false, 3)])).unwrap();
+        assert_eq!(user(None, None).as_deref(), Some("11"));
+        // The running Steam's account, and before it the one the player was in when they asked.
+        assert_eq!(user(None, Some(22)).as_deref(), Some("22"));
+        assert_eq!(user(Some(11), Some(22)).as_deref(), Some("11"));
+        assert_eq!(user(Some(33), Some(22)).as_deref(), Some("22"), "one that's gone");
     }
 
     #[test]
