@@ -1683,7 +1683,7 @@ export function PioneerMode({ entry, anchored }: { entry: Entry; anchored?: bool
       {/* Its two choices as the releases mark them; either way it asks first (PioneerDialog), changing once the player
           says so. */}
       <div className="segmented" role="group" aria-label={t`Pioneer mode`}>
-        <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified`} onClick={() => pioneer && setPioneerAsk("off")}>
+        <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified. Takes 48 h from release to verify`} onClick={() => pioneer && setPioneerAsk("off")}>
           <ShieldCheck size={14} aria-hidden="true" />
           <span className="seg-label">{t({ message: "Verified only", comment: "Pioneer mode choice: verified releases only" })}</span>
         </button>

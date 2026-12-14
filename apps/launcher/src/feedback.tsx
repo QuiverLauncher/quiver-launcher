@@ -6,7 +6,7 @@
 import { animalFor } from "./animal-avatar";
 import { kindOf, type ReleaseKind } from "./detail";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert } from "lucide-react";
+import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert, History } from "lucide-react";
 import { PenLine as SectionPenLine } from "lucide-react";
 import { Activity as SectionActivity, MessageSquareText as SectionMessageSquareText, Filter } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -1205,17 +1205,19 @@ export function FeedbackTab({
                   </strong>
                   <small>
                     {[fullDate(review.createdAt), review.platform && OS_NAMES[review.platform]].filter(Boolean).join(" · ")}
-                    {/* The version it was tried on, picked out: bold, bigger, on a soft chip. */}
-                    {review.version && (
-                      <>
-                        {" · "}
-                        <b className="review-version">{review.version}</b>
-                      </>
-                    )}
                   </small>
                 </div>
               </div>
-              <ResultBadge result={tierOf(review)} />
+              {/* As My review's: the version it was tried on above how it ran, at the right. */}
+              <div className="review-picks">
+                {review.version && (
+                  <span className="review-version-chip">
+                    <History size={14} aria-hidden="true" />
+                    {review.version}
+                  </span>
+                )}
+                <ResultBadge result={tierOf(review)} />
+              </div>
             </div>
             {review.body && <p className="review-body">{withLead(review.body)}</p>}
             <SpecsLine specs={review.specs} specsPublic={review.specsPublic} />
@@ -1448,9 +1450,16 @@ function ReviewEditor({
                   ))}
                 </select>
               )}
-              {" · "}
-              <select className="review-editor-pick review-version" aria-label={t`Tested release`} required={releases.length > 0} value={releaseId} onChange={(e) => edit(setReleaseId)(e.target.value)}>
-                <option value="">{t`Choose a release`}</option>
+            </small>
+          </div>
+        </div>
+        <div className="review-editor-picks">
+            <span className="review-version-button" data-tip={t`The version you tried`} data-picked={releaseId ? "" : undefined}>
+              <History size={14} aria-hidden="true" />
+              <span>{releaseId === NOT_SURE ? t({ message: "Not sure", comment: "Which release the player tested" }) : (releases.find((r) => r.id === releaseId)?.version ?? t`Choose version`)}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+              <select className="review-version-pick" aria-label={t`Tested release`} required={releases.length > 0} value={releaseId} onChange={(e) => edit(setReleaseId)(e.target.value)}>
+                <option value="">{t`Choose version`}</option>
                 <option value={NOT_SURE}>{t({ message: "Not sure", comment: "Which release the player tested" })}</option>
                 {releases.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -1458,9 +1467,7 @@ function ReviewEditor({
                   </option>
                 ))}
               </select>
-            </small>
-          </div>
-        </div>
+            </span>
         <div ref={answers} className={`result-badge review-editor-result ${result ? RESULTS[result].tone : "empty"}`}>
           {result &&
             (() => {
@@ -1476,6 +1483,7 @@ function ReviewEditor({
             ))}
           </select>
           <ChevronDown size={13} aria-hidden="true" />
+        </div>
         </div>
       </div>
       <textarea
@@ -1495,10 +1503,10 @@ function ReviewEditor({
       {shownSpecs && (
         <div className="review-specs-choice">
           <SpecsLine specs={shownSpecs} />
-          <label className="toggle">
+          <label className="toggle" data-tip={t`Show my PC specs`} data-tip-desc={t`Other players see the computer you tried it on beside your review: system, processor, graphics card and memory. Switched off, only you, the app's developer and Quiver staff can see them.`}>
             <input type="checkbox" checked={showSpecs} onChange={(e) => edit(setSpecsPublic)(e.target.checked)} />
             <span>
-              <Trans>Show my PC specs to other players</Trans>
+              <Trans>Show my PC specs</Trans>
             </span>
           </label>
         </div>

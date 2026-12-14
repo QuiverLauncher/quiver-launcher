@@ -8336,6 +8336,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .app-page > .app-backdrop .backdrop-art { z-index: -3; }
 .app-page > .app-backdrop::before { content: none; }
 :root:not([data-theme="light"]) .app-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.6) 36%, rgb(0 0 0 / 0.2) 58%, transparent 75%, transparent 75%, rgb(0 0 0 / 0.22) 100%); pointer-events: none; }
+:root[data-theme="light"] .app-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.6) 36%, rgb(255 255 255 / 0.2) 58%, transparent 75%, transparent 75%, rgb(255 255 255 / 0.22) 100%); pointer-events: none; }
 /* App info page: the banner's picture fading into the page at its foot: the page's colour at its very bottom (just under
    the tabs), clear again a little above the tabs. Above the picture, under the side shading and everything else. */
 .app-page > .app-backdrop.has-art::before { content: ""; position: absolute; left: 0; right: 0; top: auto; bottom: -80px; height: 220px; z-index: -2; background: linear-gradient(to bottom, transparent 0%, var(--bg) 100%); pointer-events: none; }
@@ -9893,3 +9894,95 @@ form.review-editor > .review-header.review-editor-head > .review-editor-result {
 .detail.choose:not(.setup) .add-choice.update-choice > span { flex: 1; min-width: 0; }
 .detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice > svg { color: var(--muted); }
 .detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice:is(:hover, :focus-visible):not(:disabled) > svg { color: var(--accent); }
+/* Info page in light mode: every box a little darker (title row and body), tinted boxes keeping their tint. */
+:root[data-theme="light"] .app-page .panel.content-panel { --panel: #eceef2; }
+/* The media box: its title bar along its foot, as the other boxes' title bars are. */
+.app-page .cover-media > h2 { margin: 0; font: inherit; }
+.app-page .cover-media > h2 > .cover-media-title { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 58px; margin: 0; padding: 0 36px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: color-mix(in srgb, var(--strong) 3.5%, transparent); color: var(--strong); text-transform: uppercase; transition: background-color 0.12s; }
+.app-page .cover-media > h2 > .cover-media-title:hover { background: color-mix(in srgb, var(--strong) 6.5%, transparent); }
+.app-page .cover-media > h2 > .cover-media-title > .section-title { display: flex; align-items: center; }
+.app-page .cover-media > h2 > .cover-media-title > svg:last-child { width: 23px; height: 23px; }
+.app-page .cover-media > h2 > .cover-media-title[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+/* The media box's background: the same as the other boxes', in both modes. */
+:root[data-theme="light"] .app-page .panel.cover-media { --panel: #eceef2; }
+.app-page .panel.cover-media { background: color-mix(in srgb, var(--strong) 4%, var(--panel)); }
+/* The info page's left-side parts: each shown part on its own line, under the path row. */
+.info-left { display: contents; }
+.info-left-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 24px; margin: 0 0 12px; }
+.info-left-line { max-width: 100%; }
+/* App details, open: each section's title on the left, its content on the right, both centred on one line. */
+.app-page .project-details.content-panel[data-open] > dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 0; }
+.app-page .project-details.content-panel[data-open] > dl > div { display: flex; align-items: center; gap: 24px; min-width: 0; max-width: none; width: 100%; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { flex: 0 0 75px; margin: 0; min-height: 0; max-width: none; white-space: normal; overflow-wrap: break-word; display: block; overflow: visible; text-overflow: clip; }
+.app-page .project-details.content-panel[data-open] > dl > div > dd { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* The chosen rows under the description, in the banner's wide-window grid: a row of their own after it, the buttons
+   moving down one; the room under the description moves to under the rows. */
+@media (min-width: 980px) {
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .info-left-under { grid-column: 1 / -1; grid-row: 6; justify-self: start; margin: 0 0 88px 14px; }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .app-tagline:has(+ .info-left-under) { margin-bottom: 0; }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > :is(.app-main-actions, .app-feedback-spot) { grid-row: 7; }
+}
+@media (min-width: 1400px) {
+  .library-pane .app-page:not(.game-page) .backdrop-inner > .info-left-under { grid-column: 1 / -1; grid-row: 6; justify-self: start; margin: 0 0 88px 14px; }
+  .library-pane .app-page:not(.game-page) .backdrop-inner > .app-tagline:has(+ .info-left-under) { margin-bottom: 0; }
+  .library-pane .app-page:not(.game-page) .backdrop-inner > :is(.app-main-actions, .app-feedback-spot) { grid-row: 7; }
+}
+/* The name, icon and description higher up the banner, and more room between the description and the chosen rows. */
+@media (min-width: 980px) {
+  .page-layer > .app-page:not(.game-page, [data-tv]) .app-backdrop .backdrop-inner > .app-hero > .artwork,
+  .page-layer > .app-page:not(.game-page, [data-tv]) .app-backdrop .backdrop-inner > .app-hero > .app-heading > .app-title { margin-top: -76px; }
+}
+:root .page-layer > .app-page:not(.game-page, [data-tv]) .app-backdrop .backdrop-inner > .info-left-under { margin-top: 20px; }
+/* A game pill with several ways to play: the disc before the name as ever, and a line between the name and the stack. */
+.app-path-games .ways-chip > .game-chip-disc { flex: none; margin-right: -2px; }
+.app-path-games .ways-chip .ways-count { padding-left: 8px; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+/* Each chosen row: its name, faded, then what it says; the names in one column and the contents in another, both from
+   the left. */
+.info-left-under > .info-left-line { display: grid; grid-template-columns: 90px minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; }
+.info-left-under .info-left-name { opacity: 0.5; font-size: 12px; }
+.info-left-under .info-left-value { display: flex; justify-content: flex-start; align-items: center; min-width: 0; }
+.info-left-under .info-left-value > * { margin: 0; padding-left: 0; justify-content: flex-start; }
+/* A slash after the game pill too, as the one before it: this app is inside that game's ports. */
+.app-path-games::after { content: "/"; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
+:root:not([data-theme="light"]) .app-backdrop.has-art .app-path-games::after { color: rgb(255 255 255 / 0.82); text-shadow: 0 1px 6px rgb(0 0 0 / 0.75); }
+/* Skip EZ setup: a grey button with just its icon, beside EZ Setup. */
+.app-page .app-actions > button.skip-ez { flex: none; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; background: color-mix(in srgb, var(--strong) 14%, transparent); color: var(--strong); }
+.app-page .app-actions > button.skip-ez:hover { background: color-mix(in srgb, var(--strong) 22%, transparent); }
+/* Game settings: the toggles in front of a controller, on a diagonal. */
+.game-settings-icon { display: inline-grid; flex: none; padding: 3px 3px 3px 3px; }
+.game-settings-icon > svg { grid-area: 1 / 1; }
+/* The controller behind, cut away where the toggles sit in front of it, down and to the right. */
+.game-settings-icon > svg:first-child { transform: translate(-6px, -6px); -webkit-mask-image: radial-gradient(circle at 92% 92%, transparent 24%, #000 26%); mask-image: radial-gradient(circle at 92% 92%, transparent 24%, #000 26%); }
+.game-settings-icon > svg:last-child { transform: translate(5px, 5px) scale(0.75); }
+.folder-preview-art > .folder-preview-check { color: var(--accent); }
+/* The button row's expanding side buttons: faded until pointed at or focused. */
+.app-page .app-actions > button.grow-label { opacity: 0.45; transition: opacity 0.15s ease; }
+.app-page .app-actions > button.grow-label:is(:hover, :focus-visible) { opacity: 1; }
+/* The button row: the unexpanded side buttons closer together. */
+.app-page .app-main-actions .app-actions { gap: 2px; }
+.app-page .app-actions > :is(button.grow-label, button.more-actions) { min-width: 42px; padding-inline: 10px; }
+.app-page .app-actions > button.skip-ez { margin-left: 8px; margin-right: 8px; }
+/* More room between the main button(s) and the side buttons. */
+.app-page .app-actions > :not(.grow-label, .more-actions) + :is(button.grow-label, button.more-actions) { margin-left: 24px; }
+/* My review's text box: see-through, a little lighter under the pointer; a smaller prompt; a scroll bar only once what's
+   written runs past it. */
+.app-page .my-review-box textarea.review-editor-note { background: color-mix(in srgb, var(--input-bg) 30%, transparent); border-color: transparent; overflow-y: auto; }
+.app-page .my-review-box textarea.review-editor-note:hover { background: color-mix(in srgb, var(--input-bg) 50%, transparent); }
+.app-page .my-review-box textarea.review-editor-note::placeholder { font-size: 12px; }
+.app-page .my-review-box textarea.review-editor-note:placeholder-shown { overflow: hidden; }
+/* The tested release, just an icon beside the player's name: its list opens from the icon, the choice in its tooltip. */
+.review-version-button { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 6px; border-radius: 6px; vertical-align: middle; color: var(--muted); }
+.review-version-button:hover, .review-version-button:focus-within { background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--strong); }
+.review-version-button[data-picked] { color: var(--accent); }
+.review-version-button > select.review-version-pick { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+/* The release's button looks as How did it run does: the same pill, its icon and a chevron. */
+.review-version-button { display: inline-flex; gap: 4px; width: auto; height: auto; padding: 4px 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); }
+/* How did it run: only as wide as what it shows. */
+.review-editor-result > select { field-sizing: content; }
+/* Choose version, above How did it run, both at the right. */
+.review-editor-head > .review-editor-picks { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; margin-left: auto; align-self: flex-start; }
+.review-editor-picks > .review-version-button { margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.review-editor-picks > .review-version-button[data-picked] { color: var(--text-2); }
+/* A finished review: its version above how it ran, at the right, as My review's. */
+.review-header > .review-picks { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; margin-left: auto; align-self: flex-start; }
+.review-version-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }

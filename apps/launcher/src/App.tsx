@@ -1,7 +1,7 @@
 import { Markdown as DescriptionMarkdown } from "@quiverlauncher/ui/markdown";
 import { describe } from "./describe";
 import { FeaturesBox } from "./features-box";
-import { ListChecks, Mail as BtnMail, ArrowLeft as BtnArrowLeft } from "lucide-react";
+import { ListChecks, Mail as BtnMail, ArrowLeft as BtnArrowLeft , SkipForward } from "lucide-react";
 import { Info as TitleInfo } from "lucide-react";
 import { LogIn as TitleLogIn, UserPlus as TitleUserPlus, Download as TitleDownload } from "lucide-react";
 import { Say } from "./popup-text";
@@ -102,6 +102,7 @@ import { GameCopiesNotice } from "./own-copy-settings";
 import { AppUpdatesNotice } from "./app-updates";
 import { ReleaseFiles } from "./release-files";
 import { PopupGallery } from "./debug-popups";
+import { LeftLines, LeftPartsMenu, onLeftSide, openLeftPartsMenu } from "./info-left-parts";
 import { PageColumns, type PageBox } from "./overview-columns";
 import { installedFormat, linuxFormat, type LinuxFormat } from "./assets";
 
@@ -1569,6 +1570,24 @@ function BrowseAction({ entry, onOpen }: { entry: Entry; onOpen: (e: Entry, at?:
   );
 }
 
+/** Beside EZ Setup: skip it. Its files are marked as set up already (as the setup popup's own choice does), so Play shows. */
+function SkipEzSetup({ entry }: { entry: Entry }) {
+  const { config, settings, installs, catalog, setCopy } = useLauncher();
+  const job = useJob(entry.id);
+  const install = installs[entry.id];
+  if (!install || !foldersOn(config.os) || ezSetupOff(settings, entry.id) || (job && !("error" in job))) return null;
+  const files = copiesNeeded(catalog[entry.id] ?? entry, install, config.os);
+  if (!files.length) return null;
+  const skip = () => {
+    for (const f of files) setCopy(entry.id, f.id, { path: "", yours: true, at: Date.now() });
+  };
+  return (
+    <button type="button" className="skip-ez" aria-label={t`Launch app, skip EZ setup`} data-tip={t`Launch app, skip EZ setup`} data-tip-desc={t`The game is marked as installed, and the normal Play button shows.`} onClick={skip}>
+      <SkipForward size={17} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The one button a card needs: Add, Install, progress, Play or Update. `apart`: the page says why a release was withdrawn itself. */
 /** `reasonElsewhere`: a failure's reason is shown beside it (the Downloads page's row), so only its buttons here. */
 function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boolean; reasonElsewhere?: boolean }) {
@@ -1842,7 +1861,16 @@ function DiscussionsBox({ open, onToggle, count, hidden, icon, title, children }
   );
 }
 
-const TAB_ICONS = { overview: Info, media: CirclePlay, releases: CircleArrowDown, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: Settings2 };
+/** Game settings' icon: a controller beside the toggles. */
+function GameSettingsIcon({ size = 15, className }: { size?: number; className?: string }) {
+  return (
+    <span className={className ? `game-settings-icon ${className}` : "game-settings-icon"} aria-hidden="true">
+      <Gamepad2 size={size} />
+      <Settings2 size={size} />
+    </span>
+  );
+}
+const TAB_ICONS = { overview: Info, media: CirclePlay, releases: CircleArrowDown, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: GameSettingsIcon };
 /** A tab of an app's page: which, its name, and a count beside it. */
 type PageTab = readonly [keyof typeof TAB_ICONS, string, string | undefined];
 
@@ -2056,7 +2084,7 @@ function AppPage({
   const savesTab: PageTab[] = install && savesOn(config.os) ? [["saves", t({ message: "Saves", comment: "Tab of an installed app's page: its save backups" }), undefined]] : [];
   // The game's own settings, where its setup file lists some (port-settings.tsx).
   const portSettings = usePortSettings(entry, install);
-  const settingsTab: PageTab[] = portSettings.view ? [["settings", t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), undefined]] : [];
+  const settingsTab: PageTab[] = portSettings.view ? [["settings", t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), undefined]] : [];
   // One the player added has no site page, so only its README and what this computer has of it, each a tab as a
   // catalog app's are; a local app has no README, so no tabs.
   // Saves are a box in Manage (below), not a tab of their own.
@@ -2064,7 +2092,7 @@ function AppPage({
   const siteTabs: PageTab[] = [
     overviewTab,
     // Releases and what Manage had (its setup, library and saves), one tab.
-    ["releases", t({ message: "Releases & Folders", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
+    ["releases", t({ message: "Manage Install", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
     // Player feedback and Discussions, one tab: both named on it, the discussions in a box under the feedback.
     ["feedback", t`Player feedback`, String(said)],
     ...settingsTab,
@@ -2259,7 +2287,7 @@ function AppPage({
           // Installed: a blue tick for its icon, and the installed version (its kind, its number, when it came out) at the
           // right of its title bar.
           icon={install && !install.local ? <FolderCheck size={15} className="installed-box-tick" aria-hidden="true" /> : <SectionVersions size={15} aria-hidden="true" />}
-          title={<Trans comment="Box at the top of an app's Releases tab: the installed copy's folder, version, updates, setup and saves">My files</Trans>}
+          title={<Trans comment="Box at the top of an app's Releases tab: the installed copy's folder, version, updates, setup and saves">My installation</Trans>}
           end={
             install && !install.local && !isLocal(item.id)
               ? (() => {
@@ -2370,7 +2398,7 @@ function AppPage({
   const allPills = useAllSetupPills();
   const overviewName = t({ message: "Overview", comment: "Tab of an app's page" });
   const releasesName = t({ message: "Releases", comment: "Tab of an app's page" });
-  const releasesTabName = t({ message: "Releases & Folders", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
+  const releasesTabName = t({ message: "Manage Install", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
   const feedbackName = t`Player feedback`;
   const feedbackTabName = t`Player feedback`;
   const manageName = t({ message: "Manage", comment: "Tab of an app's page: its shortcuts, setup and place in the library" });
@@ -2407,7 +2435,7 @@ function AppPage({
         { id: "correction", icon: <Flag size={15} />, category: overviewName, label: t`Corrections`, node: <CorrectionStatusPanel entry={entry} /> },
         { id: "share", icon: <Share2 size={15} />, category: overviewName, label: t`Share your setup`, node: <ShareSetupPrompt entry={entry} install={install} onSignIn={onSignIn} /> },
         { id: "health", icon: <Activity size={15} />, category: overviewName, label: t`What players said`, node: <HowItRuns entry={entry} onOpen={() => setTab("feedback")} /> },
-        { id: "install", icon: <FolderCheck size={15} />, category: releasesTabName, label: t`My files`, node: installBox || null },
+        { id: "install", icon: <FolderCheck size={15} />, category: releasesTabName, label: t`My installation`, node: installBox || null },
         { id: "releases", icon: <SectionReleases size={15} />, category: releasesTabName, label: releasesName, node: releasesBox },
         { id: "shortcuts", icon: <SectionLink2 size={15} />, category: releasesTabName, label: t`Shortcuts`, node: shortcuts || null },
         { id: "feedback", icon: <Smile size={15} />, category: feedbackTabName, label: feedbackName, node: feedbackBoxOf("list") },
@@ -2417,7 +2445,7 @@ function AppPage({
         { id: "overall-health", icon: <HeartPulse size={15} />, category: feedbackTabName, label: t`Overall health`, node: <FeedbackTab entry={entry} releases={releases.items} own={own} mine={mine} onSaved={refresh} intent={intent} onIntentDone={() => setIntent(null)} onShare={share} part="health" /> },
         { id: "discussions", icon: <MessagesSquare size={15} />, category: feedbackTabName, label: t`Discussions`, node: discussionsBox },
         { id: "library", category: site ? releasesTabName : manageName, label: t`Library entry`, icon: <SectionLibrary size={15} />, node: libraryBox || null },
-        { id: "settings", icon: <Settings2 size={15} />, category: t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), label: t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), node: settingsTab.length > 0 ? <PortSettingsTab entry={entry} state={portSettings} /> : null },
+        { id: "settings", icon: <GameSettingsIcon />, category: t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), label: t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), node: settingsTab.length > 0 ? <PortSettingsTab entry={entry} state={portSettings} /> : null },
       ];
   const panel = (
     <>
@@ -2497,11 +2525,16 @@ function AppPage({
           // Not on a button, a link or a field, which have their own; nor At a glance, which has its own menu.
           if (e.defaultPrevented || (e.target as Element).closest("button, a, input, select, textarea, .hero-info")) return;
           e.preventDefault();
-          bannerMenu.current?.(e.clientX, e.clientY);
+          // The left side of the banner: its parts menu (info-left-parts.tsx), in place of the banner's own menu.
+          if (onLeftSide(e.clientX, e.currentTarget)) openLeftPartsMenu(e.clientX, e.clientY);
+          else bannerMenu.current?.(e.clientX, e.clientY);
         }}
       >
         <div className="backdrop-inner">
           {/* The way back, and beside it where the app is: its console and kind. */}
+          <LeftPartsMenu>
+            {(shown) => (
+              <>
           <div className="app-path">
             {onClose && (
               <button className="back-link" onClick={onClose}>
@@ -2526,24 +2559,27 @@ function AppPage({
                 </>
               )}
             </Popover>
-            <div className="eyebrow">{[eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])].filter(Boolean).join(" / ").toLocaleUpperCase(i18n.locale)}</div>
-            {/* The games it's based on, in place of its kind: each opens the game's page; one game also lists the other ways to play it. */}
-            {entry.games.length > 0 && (
-              <div className="app-path-games">
-                {site && entry.games.length === 1 ? (
-                  <WaysToPlay entry={entry} onOpenApp={onOpenApp} onOpenGame={onOpenGame} />
-                ) : (
-                  entry.games.map((g) => (
-                    <button key={g.id} type="button" className="game-chip" data-game={g.slug} onClick={() => onOpenGame(g)}>
-                      {/* A disc: one game (no stack of ways to play here), as WaysToPlay's pill has. */}
-                      <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
-                      {g.title}
-                    </button>
-                  ))
+                {shown.includes("kind") && (
+                  <div className="eyebrow">{[eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])].filter(Boolean).join(" / ").toLocaleUpperCase(i18n.locale)}</div>
                 )}
-              </div>
-            )}
+                {shown.includes("games") && entry.games.length > 0 && (
+                  <div className="app-path-games">
+                    {site && entry.games.length === 1 ? (
+                      <WaysToPlay entry={entry} onOpenApp={onOpenApp} onOpenGame={onOpenGame} />
+                    ) : (
+                      entry.games.map((g) => (
+                        <button key={g.id} type="button" className="game-chip" data-game={g.slug} onClick={() => onOpenGame(g)}>
+                          <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
+                          {g.title}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
           </div>
+              </>
+            )}
+          </LeftPartsMenu>
           <div className="app-hero">
             <Artwork src={entry.artwork ?? entry.libraryArt?.logo} name={entry.projectName} />
             <div className="app-heading">
@@ -2707,6 +2743,7 @@ function AppPage({
             </div>
             <div className="app-actions" data-autofocus={tv || undefined}>
               <Action entry={entry} apart />
+              <SkipEzSetup entry={entry} />
               {/* Already on this computer: an app needn't be in the library, or downloaded, for this. */}
               {!install && locatable(entry.id, install, job) && foldersOn(config.os) && !(job && "error" in job) && (
                 <button onClick={() => void locateInstall(entry)}>
@@ -2723,7 +2760,7 @@ function AppPage({
                 </button>
               )}
               {/* Its own launcher window, which Play skips, or straight in when Play opens that window (launch-options.tsx). */}
-              {install && ownLauncher && !(job && !("error" in job)) && (
+              {install && ownLauncher && ownAction.own && !(job && !("error" in job)) && (
                 <button className="grow-label" aria-label={ownAction.text} onClick={() => void play(entry.id, undefined, undefined, undefined, ownAction.own)}>
                   {ownAction.own ? <SquareMenu size={17} /> : <Play size={17} />}
                   <span className="grow-text" aria-hidden="true">
@@ -2796,6 +2833,13 @@ function AppPage({
             </div>
           )}
           {entry.description && <Tagline text={entry.description} />}
+          <LeftLines
+            version={verifiedVersion}
+            author={entry.developer?.name}
+            released={entry.verified ? new Date(entry.verified.releasedAt).toLocaleDateString(i18n.locale, { year: "numeric", month: "short", day: "numeric" }) : undefined}
+            platforms={<PlatformIcons os={entry.supportedOS} />}
+            links={source ? <RepositoryLink source={source} /> : null}
+          />
         </div>
       </div>
       <div className="detail-bar">
@@ -3181,13 +3225,8 @@ function FolderPreview({ entry, version }: { entry: Entry; version?: string }) {
   const dir = install && !install.local ? placeOf(install, config.appsDir) : install?.dir;
   return (
     <aside className="manage-preview folder-preview" data-missing={!dir || undefined} aria-label={t`Folder`}>
-      {/* Its heading, big, as Overall health's. */}
-      <h2 className="eyebrow section-title folder-preview-title">
-        <FolderCheck size={15} aria-hidden="true" />
-        <Trans comment="Heading at the top of the folder box in an app's My files: the installed copy">MY INSTALLATION</Trans>
-      </h2>
       <span className="folder-preview-art">
-        <FolderOpen size={72} strokeWidth={1.25} aria-hidden="true" />
+        <FolderCheck size={72} strokeWidth={1.25} className="folder-preview-check" aria-hidden="true" />
         {/* With a version (My installation): the app's icon in its pill, on the folder, the tick and version beside it. */}
         {version ? (
           <span className="release-tag installed folder-preview-version folder-preview-badge">

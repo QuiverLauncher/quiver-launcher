@@ -1153,7 +1153,9 @@ export function HeroInfo({
       if (getComputedStyle(el).position !== "absolute") return void ((el.style.top = ""), (el.style.height = ""));
       const from = parent.getBoundingClientRect().top;
       // Reaching a little past them, above and below.
-      const y = Math.max(12, top.getBoundingClientRect().top - from - 48);
+      // Level with the top of the app's icon (inside its box's padding); without one, a little above the path row.
+      const icon = page?.querySelector<HTMLElement>(".app-hero > .artwork");
+      const y = icon ? icon.getBoundingClientRect().top + parseFloat(getComputedStyle(icon).paddingTop) - from : Math.max(12, top.getBoundingClientRect().top - from - 48);
       el.style.top = `${y}px`;
       if (bottom && !folded) el.style.height = `${Math.max(240, bottom.getBoundingClientRect().bottom + 48 - from - y)}px`;
     };
@@ -1213,6 +1215,17 @@ export function HeroInfo({
           <>
             <div className="menu-title" aria-hidden="true">{t({ message: "Show in At a glance", comment: "Title of At a glance's right-click menu: which kinds of card it shows for this app" })}</div>
             <hr className="menu-divider" />
+            {/* At a glance itself, on or off, as the banner's own menu has it: on a library banner, or an info page. */}
+            {(
+              <>
+                <button type="button" role="menuitemcheckbox" aria-checked={onBanner ? libraryView.view.bannerGlance : true} onClick={() => (onBanner ? libraryView.set({ bannerGlance: !libraryView.view.bannerGlance }) : setSettings((s) => ({ ...s, infoGlanceOff: true })))}>
+                  <Telescope size={15} aria-hidden="true" />
+                  {t({ message: "Show At a glance", comment: "At a glance's right-click menu on a library banner: shows or hides At a glance there" })}
+                  <span className="game-menu-check glance-menu-check">{(onBanner ? libraryView.view.bannerGlance : true) && <Check size={15} />}</span>
+                </button>
+                <hr className="menu-divider" />
+              </>
+            )}
             {kinds.map((kind) => {
               const [icon, label] = kindLabel(kind);
               const on = !off.includes(kind);
@@ -1224,17 +1237,6 @@ export function HeroInfo({
                 </button>
               );
             })}
-            {/* At a glance itself, on or off, as the banner's own menu has it: on a library banner, or an info page. */}
-            {(
-              <>
-                <hr className="menu-divider" />
-                <button type="button" role="menuitemcheckbox" aria-checked={onBanner ? libraryView.view.bannerGlance : true} onClick={() => (onBanner ? libraryView.set({ bannerGlance: !libraryView.view.bannerGlance }) : setSettings((s) => ({ ...s, infoGlanceOff: true })))}>
-                  <Telescope size={15} aria-hidden="true" />
-                  {t({ message: "Show At a glance", comment: "At a glance's right-click menu on a library banner: shows or hides At a glance there" })}
-                  <span className="game-menu-check glance-menu-check">{(onBanner ? libraryView.view.bannerGlance : true) && <Check size={15} />}</span>
-                </button>
-              </>
-            )}
           </>
         )}
       </Popover>

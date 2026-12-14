@@ -68,7 +68,7 @@ export function PortSettingsTab({ entry, state }: { entry: Entry; state: PortSet
     setAdvanced(!advanced);
   };
   return (
-    <section className="app-panel port-settings" aria-label={t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" })}>
+    <section className="app-panel port-settings" aria-label={t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" })}>
       <p className="muted">
         <Trans>These are the game's own settings, as its developer lists them. Changes go into its settings file straight away, and changes you make in the game show here once it closes.</Trans>
       </p>

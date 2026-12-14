@@ -4,10 +4,11 @@ import { SourcedImage, cardSources, type ImageSource } from "@quiverlauncher/ui"
 import { readmeImages } from "@quiverlauncher/ui/markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Image as ImageIcon, Images } from "lucide-react";
+import { Check, ChevronDown, Image as ImageIcon, Images } from "lucide-react";
 import { answer, appKey } from "./app-memory";
 import { launcherHero } from "./discover";
 import { useLauncher } from "./store";
+import { onLeftSide, openLeftPartsMenu } from "./info-left-parts";
 
 /**
  * An app's pictures and videos, one after another: its own picture first (the banner's, or the cover's), then its
@@ -203,7 +204,9 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
       const ev = e as MouseEvent;
       if (ev.defaultPrevented || (ev.target as Element).closest("input, textarea, [contenteditable], [role=menu], [role=dialog], .hero-info")) return;
       ev.preventDefault();
-      setMenu({ x: ev.clientX, y: ev.clientY });
+      // The left side of the banner: the parts menu (info-left-parts.tsx), in place of this banner menu.
+      if (onLeftSide(ev.clientX, banner)) openLeftPartsMenu(ev.clientX, ev.clientY);
+      else setMenu({ x: ev.clientX, y: ev.clientY });
     };
     banner.addEventListener("contextmenu", on);
     return () => banner.removeEventListener("contextmenu", on);
@@ -259,6 +262,16 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
 /** The cover box: its cover, then its media, in the box, the little tabs along its flat foot. */
 export function CoverMedia({ entry, cover, videos }: { entry: Entry; cover: string; videos: MediaVideo[] }) {
   const { slides, current, setAt } = useSlides(entry, cover, videos, false);
+  // Folded or open by its title bar, kept as the player left it.
+  const [open, setOpen] = useState(() => localStorage.getItem("info-box-open:media") !== "0");
+  const toggle = () => {
+    try {
+      localStorage.setItem("info-box-open:media", open ? "0" : "1");
+    } catch {
+      /* Not kept: it still opens and folds. */
+    }
+    setOpen(!open);
+  };
   // The wheel over it: the one before or after (one step a turn of the wheel), the page not scrolling meanwhile.
   const box = useRef<HTMLDivElement>(null);
   const step = useRef({ current, count: slides.length, last: 0 });
@@ -269,7 +282,7 @@ export function CoverMedia({ entry, cover, videos }: { entry: Entry; cover: stri
     if (!el) return;
     const wheel = (e: WheelEvent) => {
       const { current: now, count, last } = step.current;
-      if (count < 2 || !e.deltaY) return;
+      if (count < 2 || !e.deltaY || (e.target as Element).closest("h2")) return;
       e.preventDefault();
       if (e.timeStamp - last < 250) return;
       step.current.last = e.timeStamp;
@@ -280,10 +293,23 @@ export function CoverMedia({ entry, cover, videos }: { entry: Entry; cover: stri
   }, [setAt]);
   return (
     <div ref={box} className="panel rail-cover cover-media">
-      <div className="cover-media-frame">
-        <Slides slides={slides} current={current} imgClass="cover-media-img" firstSources={cardSources(cover, "600px")} />
-      </div>
-      <Tabs slides={slides} current={current} setAt={setAt} />
+      {open && (
+        <>
+          <div className="cover-media-frame">
+            <Slides slides={slides} current={current} imgClass="cover-media-img" firstSources={cardSources(cover, "600px")} />
+          </div>
+          <Tabs slides={slides} current={current} setAt={setAt} />
+        </>
+      )}
+      <h2>
+        <button type="button" className="eyebrow project-details-toggle cover-media-title" aria-expanded={open} onClick={toggle}>
+          <span className="section-title">
+            <Images size={16} aria-hidden="true" />
+            {t({ message: "Media", comment: "Title bar along the foot of an app page's box of pictures and videos" })}
+          </span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </h2>
     </div>
   );
 }
