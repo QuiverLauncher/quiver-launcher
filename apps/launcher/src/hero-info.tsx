@@ -1126,23 +1126,36 @@ export function HeroInfo({
   useLayoutEffect(() => {
     const el = box.current;
     const page = el?.closest(".app-page");
-    const top = page?.querySelector<HTMLElement>(".app-path") ?? page?.querySelector<HTMLElement>(".app-hero h1");
+    // .app-hero uses display: contents on desktop, so measure a rendered child (artwork or heading).
+    const hero =
+      page?.querySelector<HTMLElement>(".app-hero > .artwork") ??
+      page?.querySelector<HTMLElement>(".app-hero h1") ??
+      page?.querySelector<HTMLElement>(".app-path");
     const bottom = page?.querySelector<HTMLElement>(".app-main-actions") ?? page?.querySelector<HTMLElement>(".app-actions");
     const parent = el?.offsetParent;
-    if (!el || !top || !parent) return;
+    if (!el || !hero || !parent) return;
     const place = () => {
       // Only where it floats over the banner (wide windows); in the flow on narrow ones, its own size.
       if (getComputedStyle(el).position !== "absolute") return void ((el.style.top = ""), (el.style.height = ""));
-      const from = parent.getBoundingClientRect().top;
-      // Reaching a little past them, above and below.
-      const y = Math.max(12, top.getBoundingClientRect().top - from - 48);
+      const pr = parent.getBoundingClientRect();
+      const topY = Math.max(8, hero.getBoundingClientRect().top - pr.top);
+      // Keep strictly inside .backdrop-inner with clear breathing room above .detail-bar so it never overlaps the tabs.
+      const maxBottom = Math.min(pr.height - 16, bottom ? bottom.getBoundingClientRect().bottom - pr.top : pr.height - 16);
+      if (folded) {
+        el.style.top = `${topY}px`;
+        el.style.height = "";
+        return;
+      }
+      const span = Math.max(0, maxBottom - topY);
+      const h = Math.min(276, Math.max(200, span));
+      const y = span >= h ? topY + Math.round((span - h) / 2) : Math.max(8, maxBottom - h);
       el.style.top = `${y}px`;
-      if (bottom && !folded) el.style.height = `${Math.max(240, bottom.getBoundingClientRect().bottom + 48 - from - y)}px`;
+      el.style.height = `${Math.min(h, Math.max(140, maxBottom - y))}px`;
     };
     place();
     const watch = new ResizeObserver(place);
     watch.observe(parent);
-    watch.observe(top);
+    watch.observe(hero);
     if (bottom) watch.observe(bottom);
     return () => watch.disconnect();
   }, [folded, onBanner, entry.id]);

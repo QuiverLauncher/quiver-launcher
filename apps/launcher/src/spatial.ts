@@ -733,21 +733,36 @@ function reveal(el: HTMLElement) {
   const stuck = el.closest(".library-sticky") ? undefined : stuckBarBottom();
   for (const scroller of new Set([scrolling(area), pageArea()])) {
     const style = getComputedStyle(scroller);
-    const edge = scroller.getBoundingClientRect().top + (scroller.clientTop + (parseFloat(style.scrollPaddingTop) || 0)) * zoom;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerTop = scrollerRect.top + scroller.clientTop * zoom;
+    const scrollerBottom = scrollerTop + scroller.clientHeight * zoom;
+    const edge = scrollerTop + (parseFloat(style.scrollPaddingTop) || 0) * zoom;
     const bottom = edge + (scroller.clientHeight - (parseFloat(style.scrollPaddingTop) || 0) - (parseFloat(style.scrollPaddingBottom) || 0)) * zoom;
     const top = scroller === pageArea() && stuck !== undefined ? Math.max(edge, stuck) : edge;
-    // Taller than what shows (or a tall PAD_BOXES panel): step smoothly into view (at most one step per press so landing on a tall box like README doesn't jump half a page).
+    const pad = 6 * zoom;
+    // Taller than the entire scroll viewport: step smoothly into view (at most one step per press so landing on a tall box like README doesn't jump half a page).
     const stepCap = Math.round((bottom - top) * 0.4);
-    const by =
-      r.top < top
-        ? r.top - top
+    const boxDownCap = Math.round((scrollerBottom - scrollerTop) * 0.55);
+    const fitsScroller = r.height + 2 * pad <= scrollerBottom - scrollerTop;
+    const rawBy =
+      !fitsScroller
+        ? r.top < top
+          ? r.top - top
+          : r.top > top
+            ? Math.min(r.top - top, stepCap)
+            : 0
         : r.height > bottom - top
-          ? Math.min(r.top - top, stepCap)
-          : r.bottom > bottom
-            ? el.matches(PAD_BOXES)
-              ? Math.min(r.bottom - bottom, stepCap)
-              : r.bottom - bottom
-            : 0;
+          ? r.top < scrollerTop + pad
+            ? r.top - (scrollerTop + pad)
+            : r.bottom > scrollerBottom - pad
+              ? r.bottom - (scrollerBottom - pad)
+              : 0
+          : r.top < top
+            ? r.top - top
+            : r.bottom > bottom
+              ? r.bottom - bottom
+              : 0;
+    const by = rawBy > boxDownCap && el.matches(".content-panel.readme:not(.info-box)") && r.height > (scrollerBottom - scrollerTop) * 0.6 ? boxDownCap : rawBy;
     // From where it is, which its place on the screen is of, though an eased scroll be on its way elsewhere.
     if (by) easeTo(scroller, scroller.scrollTop + by / zoom);
   }
@@ -840,15 +855,15 @@ const scrollBy = (area: Element | null, top: number, behavior: ScrollBehavior) =
  * shows, if it's going out of sight: the nearest in its column. So Confirm
  * never presses something out of sight.
  */
-function keepInView(area: Element | null, delta = 0) {
+function keepInView(area: Element | null, delta = 0): number {
   const current = document.activeElement as HTMLElement | null;
-  if (!current || current === document.body) return;
+  if (!current || current === document.body) return 0;
   const shows = (r: DOMRect, el: Element) => {
     const box = viewOf(area, r, el);
     return r.bottom - delta > box.top && r.top - delta < box.bottom;
   };
   const from = current.getBoundingClientRect();
-  if (shows(from, current)) return;
+  if (shows(from, current)) return 0;
   const bar = topBar();
   // Nearest in its column, and all of it showing if one is: not one about to go too, a frame or two of the stick on.
   const whole = (r: DOMRect, el: Element) => {
@@ -876,7 +891,19 @@ function keepInView(area: Element | null, delta = 0) {
     if (scrollArea(el) !== area) continue;
     [to, rank] = [el, score];
   }
-  if (to) show(to, true);
+  if (!to) return 0;
+  show(to, true);
+  // If keepInView landed on a PAD_BOXES panel that fits in the viewport, finish bringing its focus ring inside.
+  if (to.matches(PAD_BOXES)) {
+    const r = boxes.get(to) ?? to.getBoundingClientRect();
+    const box = viewOf(area, r, to);
+    const pad = 8 * boxZoom();
+    if (r.height + 2 * pad <= box.bottom - box.top) {
+      if (r.bottom - delta > box.bottom - pad) return r.bottom - delta - (box.bottom - pad);
+      if (r.top - delta < box.top + pad) return r.top - delta - (box.top + pad);
+    }
+  }
+  return 0;
 }
 
 /** A d-pad step's scroll, when `target` (the next control that way, if any) is more than a step past what shows. */
@@ -893,8 +920,8 @@ function step(current: HTMLElement, way: 1 | -1, target: HTMLElement | undefined
   const past = !r || !there ? Infinity : way > 0 ? r.top - there.bottom : there.top - r.bottom;
   if (past <= by) return false;
   // Before the scroll moves what it measures.
-  keepInView(area, way * by);
-  easeTo(scrolling(area), headed(scrolling(area)) + (way * by) / boxZoom());
+  const extra = keepInView(area, way * by);
+  easeTo(scrolling(area), headed(scrolling(area)) + (way * by + extra) / boxZoom());
   return true;
 }
 
@@ -904,8 +931,8 @@ function page(way: 1 | -1) {
   if (area === undefined) return;
   const box = viewOf(area);
   const by = way * Math.round((box.bottom - box.top) * 0.85);
-  keepInView(area, by);
-  easeTo(scrolling(area), headed(scrolling(area)) + by / boxZoom());
+  const extra = keepInView(area, by);
+  easeTo(scrolling(area), headed(scrolling(area)) + (by + extra) / boxZoom());
 }
 
 /**

@@ -76,13 +76,13 @@ function loadCols(tab: string, defaults: Cols, ids: string[]): Cols {
 
 const loadMode = (tab: string): Mode => {
   const m = read<number>(MODE_KEY(tab));
-  return m === 2 || m === 3 ? m : 1;
+  return m === 1 || m === 2 || m === 3 ? m : 3;
 };
 const loadHalf = (tab: string) => new Set(read<string[]>(HALF_KEY(tab)) ?? []);
 
 function loadWidths(mode: Mode): Widths {
   const w = read<Widths>(WIDTHS_KEY(mode));
-  return { left: clamp(w?.left ?? 300), right: clamp(w?.right ?? 300) };
+  return { left: clamp(w?.left ?? 300), right: clamp(w?.right ?? 320) };
 }
 
 /** How far a box is dragged to move it one place: about a box's title bar. */
@@ -127,13 +127,13 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
   const madeTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(madeTimer.current), []);
   // Not editable (Debug's Edit info page off): every player's the same: the tab's default, made while editing, else
-  // the boxes' defaults in one column.
+  // the tab's multi-column default (main column + right rail when present; empty side columns collapse).
   const [madeRev, setMadeRev] = useState(0);
   const made = useMemo(() => read<Default>(DEFAULT_KEY(tab)), [tab, madeRev]); // eslint-disable-line react-hooks/exhaustive-deps
   const base: Default =
     made && Array.isArray(made.cols)
       ? { ...made, cols: withNew(made.cols, defaults, new Set(made.known ?? made.cols.flat())) }
-      : { mode: 1, cols: defaults, half: [], left: 300, right: 300 };
+      : { mode: 3, cols: defaults, half: [], left: 300, right: 320 };
   // Outside editing: the tab's default, in the player's own order where they moved boxes (new boxes as the default has them).
   const own = mine && Array.isArray(mine) && mine.length === 3 ? withNew(mine, base.cols, new Set(mine.flat())) : base.cols;
   const fixed = editable ? cols : (own.map((c) => c.filter((id) => ids.includes(id))) as Cols);
@@ -198,21 +198,28 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
 
   // Which side columns show anything (a box can be there and show nothing, for this app): the empty ones take no
   // room in everyone's view, so what's left is centred.
-  const [sides, setSides] = useState<[boolean, boolean]>([true, true]);
+  const [sides, setSides] = useState<[boolean, boolean]>(() => [shown[0].length > 0, shown[2].length > 0]);
   const colsKey = `${tab}:${mode}:${shown[0].join(",")}|${shown[2].join(",")}`;
   useLayoutEffect(() => {
     const el = grid.current;
     if (!el) return;
+    const scroller = el.closest<HTMLElement>("main");
     const check = () => {
       const filled = (i: number) => [...el.querySelectorAll<HTMLElement>(`:scope > .ov-col[data-col="${i}"] > .ov-box`)].some((b) => b.offsetHeight > 0);
       const next: [boolean, boolean] = [filled(0), filled(2)];
       setSides((was) => (was[0] === next[0] && was[1] === next[1] ? was : next));
+      const rightCol = el.querySelector<HTMLElement>(':scope > .ov-col[data-col="2"]');
+      if (rightCol && scroller) {
+        const fits = !editable && mode === 3 && rightCol.offsetHeight > 0 && rightCol.offsetHeight + 176 <= scroller.clientHeight;
+        rightCol.toggleAttribute("data-fits", fits);
+      }
     };
     check();
     const watch = new ResizeObserver(check);
     el.querySelectorAll(":scope > .ov-col").forEach((c) => watch.observe(c));
+    if (scroller) watch.observe(scroller);
     return () => watch.disconnect();
-  }, [colsKey]);
+  }, [colsKey, editable, mode]);
 
   const byId = new Map(boxes.map((b) => [b.id, b]));
 
@@ -408,8 +415,14 @@ export function PageColumns({ tab, category, boxes, defaults, editable }: { tab:
     [3, <Columns3 size={15} aria-hidden="true" />, t`3 columns`],
   ];
 
+  const gridCols = editable
+    ? `${used.left}px 10px minmax(0, 1fr) 10px ${used.right}px`
+    : mode === 3
+      ? `${sides[0] ? `minmax(0, ${used.left}px)` : "0px"} ${sides[0] ? `${GAP}px` : "0px"} minmax(0, ${base.middle ? `${base.middle}px` : "1fr"}) ${sides[1] ? `${GAP}px` : "0px"} ${sides[1] ? `minmax(0, ${used.right}px)` : "0px"}`
+      : `0px 0px minmax(0, ${base.middle ? `${base.middle}px` : "1fr"}) 0px 0px`;
+
   return (
-    <div ref={grid} className="ov-columns" data-mode={mode} data-dragging={drag ? "" : undefined} data-centred={!editable || undefined} data-single={single || undefined} style={{ gridTemplateColumns: editable || !base.middle ? `${mode === 3 || editable ? used.left : 0}px 10px minmax(0, 1fr) 10px ${mode === 3 || editable ? used.right : 0}px` : mode === 3 ? `minmax(0, ${sides[0] ? used.left : 0}px) ${sides[0] ? GAP : 0}px minmax(0, ${base.middle}px) ${sides[1] ? GAP : 0}px minmax(0, ${sides[1] ? used.right : 0}px)` : `0px 0px minmax(0, ${base.middle}px) 0px 0px` }}>
+    <div ref={grid} className="ov-columns" data-mode={mode} data-dragging={drag ? "" : undefined} data-centred={!editable || undefined} data-single={single || undefined} style={{ gridTemplateColumns: gridCols }}>
       {editable && !single && (
         <button type="button" className="ov-make-default" onClick={makeDefault}>
           {madeNow ? t`Done: this tab's default now` : t`Make this the default`}

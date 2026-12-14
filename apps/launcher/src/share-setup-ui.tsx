@@ -345,70 +345,75 @@ export function ShareSetupPrompt({ entry, install, onSignIn }: { entry: Entry; i
     ownSetup(entry.slug).then((s) => live && setOwn(s));
     return () => void (live = false);
   }, [user?.id, entry.slug, share.can, round]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (own) {
-    const sent = fullDate(own.sentAt);
-    return (
-      <InfoBox id="share-setup" icon={<EzShareIcon size={15} />} title={t({ message: "HELP CREATE EZ SETUP", comment: "Title of the box asking the player to share how they set an app up, so Quiver can add EZ setup for it" })}>
-      <section className="share-setup-panel" aria-label={t`Your setup`}>
-        <div className={`correction-status ${own.status === "approved" ? "done" : own.status}`}>
-          <p className={own.status === "new" ? "muted" : undefined}>
-            {own.status === "new"
-              ? t`You shared your setup on ${sent}. Quiver staff or the app's developer will take a look.`
-              : own.status === "approved"
-                ? t`The setup you shared on ${sent} was approved. Quiver now sets other players up the same way. Thanks!`
-                : t`The setup you shared on ${sent} wasn't used.`}
-          </p>
-          {own.status === "rejected" && own.reason && <blockquote className="correction-reply">{own.reason}</blockquote>}
-        </div>
-        {own.status === "rejected" && (
-          <button type="button" className="link-button" onClick={share.start}>
-            <EzShareIcon size={14} /> <Trans>Help again</Trans>
-          </button>
-        )}
-        {share.dialog}
-      </section>
-      </InfoBox>
-    );
-  }
   // An app with EZ setup already: the same, to help improve it.
   const has = ezOffered(entry, config.os, install);
   const asks = has
     ? canShareSetup(entry, install, config.os) && Boolean(install?.lastPlayed) && !settings.shareSetupHidden?.includes(entry.id) && entry.projectType === "port"
     : asksForSetup(entry, install, config.os, settings.shareSetupHidden);
-  if (!asks) return share.dialog;
-  return (
+  const card = own ? (
+    (() => {
+      const sent = fullDate(own.sentAt);
+      return (
+        <InfoBox id="share-setup" icon={<EzShareIcon size={15} />} title={t({ message: "HELP CREATE EZ SETUP", comment: "Title of the box asking the player to share how they set an app up, so Quiver can add EZ setup for it" })}>
+          <section className="share-setup-panel" aria-label={t`Your setup`}>
+            <div className={`correction-status ${own.status === "approved" ? "done" : own.status}`}>
+              <p className={own.status === "new" ? "muted" : undefined}>
+                {own.status === "new"
+                  ? t`You shared your setup on ${sent}. Quiver staff or the app's developer will take a look.`
+                  : own.status === "approved"
+                    ? t`The setup you shared on ${sent} was approved. Quiver now sets other players up the same way. Thanks!`
+                    : t`The setup you shared on ${sent} wasn't used.`}
+              </p>
+              {own.status === "rejected" && own.reason && <blockquote className="correction-reply">{own.reason}</blockquote>}
+            </div>
+            {own.status === "rejected" && (
+              <button type="button" className="link-button" onClick={share.start}>
+                <EzShareIcon size={14} /> <Trans>Help again</Trans>
+              </button>
+            )}
+          </section>
+        </InfoBox>
+      );
+    })()
+  ) : asks ? (
     <InfoBox
       id="share-setup"
       icon={<EzShareIcon size={15} />}
       title={has ? t({ message: "HELP IMPROVE EZ SETUP", comment: "Title of the box asking the player to share how they set up an app that has EZ setup, to improve it" }) : t({ message: "HELP CREATE EZ SETUP", comment: "Title of the box asking the player to share how they set an app up, so Quiver can add EZ setup for it" })}
     >
-    <section className="share-setup-panel share-setup-prompt" aria-label={t`Share your setup`}>
-      <p>
-        {has
-          ? t`This app has Quiver's EZ setup. Something missing, or did you set it up differently? Help improve it: share your setup, feedback and ideas with Quiver's devs.`
-          : t`This app doesn't have Quiver's EZ setup yet. Got it running? Help create it: tell Quiver's devs which game files it needed and where they went, so every player after you gets set up in one click.`}
-      </p>
-      {/* What sharing is, in a line. */}
-      <p className="muted small">{t`Sharing sends only each file's name, size and where it went. Never the files themselves.`}</p>
-      <div className="row">
-        <button type="button" className="button small" onClick={share.start}>
-          <EzShareIcon size={14} /> {has ? t`Help improve EZ setup` : t`Help create EZ setup`}
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          onClick={() =>
-            setSettings({
-              ...settings,
-              shareSetupHidden: [...(settings.shareSetupHidden ?? []), entry.id],
-            })
-          }
-        >
-          <Trans comment="Button: stop asking the player to share their setup of this app">Not now</Trans>
-        </button>
-      </div>
-      {share.dialog}
-    </section>
+      <section className="share-setup-panel share-setup-prompt" aria-label={t`Share your setup`}>
+        <p>
+          {has
+            ? t`This app has Quiver's EZ setup. Something missing, or did you set it up differently? Help improve it: share your setup, feedback and ideas with Quiver's devs.`
+            : t`This app doesn't have Quiver's EZ setup yet. Got it running? Help create it: tell Quiver's devs which game files it needed and where they went, so every player after you gets set up in one click.`}
+        </p>
+        {/* What sharing is, in a line. */}
+        <p className="muted small">{t`Sharing sends only each file's name, size and where it went. Never the files themselves.`}</p>
+        <div className="row">
+          <button type="button" className="button secondary small" onClick={share.start}>
+            <EzShareIcon size={14} /> {has ? t`Help improve EZ setup` : t`Help create EZ setup`}
+          </button>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() =>
+              setSettings({
+                ...settings,
+                shareSetupHidden: [...(settings.shareSetupHidden ?? []), entry.id],
+              })
+            }
+          >
+            <Trans comment="Button: stop asking the player to share their setup of this app">Not now</Trans>
+          </button>
+        </div>
+      </section>
     </InfoBox>
+  ) : null;
+  if (!card && !share.dialog) return null;
+  return (
+    <>
+      {card}
+      {share.dialog}
+    </>
   );
 }

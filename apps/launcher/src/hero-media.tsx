@@ -86,7 +86,7 @@ function withoutSquares(urls: string[]) {
 }
 
 /** Its slides, and which one shows, moving on by itself. `still`: its own picture alone. */
-function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boolean) {
+function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boolean, auto = true) {
   const { client, catalog } = useLauncher();
   const [pictures, setPictures] = useState<string[]>([]);
   const [readmeDone, setReadmeDone] = useState(false);
@@ -141,12 +141,12 @@ function useSlides(entry: Entry, first: string, videos: MediaVideo[], still: boo
   const current = Math.min(at, slides.length - 1);
   useEffect(() => setAt(0), [entry.slug, still]);
   useEffect(() => {
-    if (slides.length < 2) return;
+    if (!auto || slides.length < 2) return;
     const wait = setTimeout(() => {
       if (!document.hidden) setAt((current + 1) % slides.length);
     }, slides[current].kind === "video" ? VIDEO_FOR : PICTURE_FOR);
     return () => clearTimeout(wait);
-  }, [current, slides.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [auto, current, slides.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return { slides, current, setAt };
 }
 
@@ -290,9 +290,9 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
   );
 }
 
-/** The cover box: its cover, then its media, in the box, the little tabs along its flat foot. */
+/** The cover box: its cover, then its media (manual click/wheel only — stays still until interacted with). */
 export function CoverMedia({ entry, cover, videos }: { entry: Entry; cover: string; videos: MediaVideo[] }) {
-  const { slides, current, setAt } = useSlides(entry, cover, videos, false);
+  const { slides, current, setAt } = useSlides(entry, cover, videos, false, false);
   // The wheel over it: the one before or after (one step a turn of the wheel), the page not scrolling meanwhile.
   const box = useRef<HTMLDivElement>(null);
   const step = useRef({ current, count: slides.length, last: 0 });

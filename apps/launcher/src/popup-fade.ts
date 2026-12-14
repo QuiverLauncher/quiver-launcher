@@ -91,19 +91,27 @@ export function startPopupResize() {
 // Scrolled a little way (or when the page is already short enough not to scroll past 40px), the page says so (`data-scrolled`), and they come up fully.
 export function startPageScrollReveal() {
   const revealed = (scroller: HTMLElement) => scroller.scrollTop > 40 || scroller.scrollHeight - scroller.clientHeight <= 40;
+  const syncTopbar = (scroller: HTMLElement) => {
+    const shell = scroller.closest<HTMLElement>(".shell") ?? document.querySelector<HTMLElement>(".shell");
+    if (shell) shell.toggleAttribute("data-topbar-scrolled", scroller.scrollTop > 16);
+  };
   const mark = (scroller: Element) => {
     if (!(scroller instanceof HTMLElement)) return;
     if (scroller.classList.contains("app-page")) {
       scroller.toggleAttribute("data-scrolled", revealed(scroller));
+      syncTopbar(scroller);
       return;
     }
     // Only check known app-page scrollers (page layer / main / library pane) so scrolling a huge library never walks 15k cards.
     if (!scroller.matches("main, .page-layer, .library-pane, .detail-page")) return;
-    const page = scroller.querySelector<HTMLElement>(":scope > .app-page, :scope > .page-body > .app-page");
-    if (page) page.toggleAttribute("data-scrolled", revealed(scroller));
+    const page = scroller.querySelector<HTMLElement>(":scope > .app-page, :scope > .page-body > .app-page, :scope > .page-layer:not([hidden]) > .app-page");
+    if (page) {
+      page.toggleAttribute("data-scrolled", revealed(scroller));
+      syncTopbar(scroller);
+    }
   };
   document.addEventListener("scroll", (e) => e.target instanceof Element && mark(e.target), { capture: true, passive: true });
-  // Ensure short app pages that cannot scroll past 40px are immediately revealed when mounted.
+  // Ensure short app pages that cannot scroll past 40px are immediately revealed when mounted, and reset topbar scroll state.
   new MutationObserver((changes) => {
     for (const change of changes)
       for (const node of change.addedNodes) {
@@ -112,7 +120,10 @@ export function startPageScrollReveal() {
         if (!page) continue;
         const scroller = page.closest<HTMLElement>(".page-layer, main, .library-pane") ?? page;
         requestAnimationFrame(() => {
-          if (page.isConnected) page.toggleAttribute("data-scrolled", revealed(scroller));
+          if (page.isConnected) {
+            page.toggleAttribute("data-scrolled", revealed(scroller));
+            syncTopbar(scroller);
+          }
         });
       }
   }).observe(document.body, { childList: true, subtree: true });

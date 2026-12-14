@@ -2468,7 +2468,6 @@ function AppPage({
           {site && <LinuxBuildNotice entry={entry} />}
           {/* Short, general facts first, over the README, which can run long: a collapsible section, its facts side by side. */}
           {site && <ProjectDetails entry={entry} detail={detail} source={source} />}
-          {site && <FeaturesBox entry={entry} />}
           {mediaBox}
           {/* Under its facts, as on the website: something there wrong or missing, for maintainers to fix. */}
           {site && !rail && <CorrectionStatusPanel entry={entry} />}
@@ -2904,13 +2903,13 @@ function AppPage({
   );
 }
 
-/** Which boxes each tab of a wide app page shows until the player changes it: left, middle (the widest), right. */
-const SIDE = ["cover", "correction", "share", "health"];
+/** Which boxes each tab of a wide app page shows until the player changes it: left, main (middle), right rail. */
+const SIDE = ["cover", "health", "share", "correction"];
 const COLUMN_DEFAULTS: Record<string, [string[], string[], string[]]> = {
-  overview: [["details", "features", "media"], ["readme"], SIDE],
+  overview: [[], ["details", "media", "readme"], SIDE],
   media: [[], ["media"], SIDE],
-  releases: [[], ["install", "share", "releases", "library"], ["shortcuts", ...SIDE.filter((id) => id !== "share")]],
-  feedback: [[], ["my-review", "github-issues", "overall-health", "feedback", "discussions"], ["cover", "correction", "share"]],
+  releases: [[], ["install", "releases", "library"], ["shortcuts", "share", "cover", "health", "correction"]],
+  feedback: [[], ["my-review", "feedback", "discussions"], ["overall-health", "github-issues", "cover", "share", "correction"]],
   computer: [[], ["manage", "library", "saves"], SIDE],
   settings: [[], ["settings"], SIDE],
 };
