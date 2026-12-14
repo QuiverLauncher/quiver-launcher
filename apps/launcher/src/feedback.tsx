@@ -219,7 +219,7 @@ function ReviewFilters({ value: f, set, latest, myVersion, os }: { value: Review
           );
         })}
         {/* At the right: these filters for every app's page, as the Releases filters have. */}
-        <button type="button" className="release-make-global" data-tip={t({ message: "Use these filters on every app's Player feedback tab", comment: "Tooltip on the review filters' Make global button" })} onClick={makeGlobal}>
+        <button type="button" className="release-make-global" data-tip={t({ message: "Use these filters on every app's Reviews tab", comment: "Tooltip on the review filters' Make global button" })} onClick={makeGlobal}>
           <Globe size={14} aria-hidden="true" />
           {madeGlobal ? t({ message: "Made global", comment: "Releases filters' Make global button, just pressed" }) : t({ message: "Make global", comment: "Button at the right of an app's Releases filters: they apply to every app" })}
         </button>
@@ -1070,7 +1070,7 @@ export function FeedbackTab({
   // One box of the page on its own (a wide page shows each where the player put it): the player's review, or the health.
   if (part === "review" || part === "health")
     return (
-      <section className="feedback feedback-part" aria-label={t`Player feedback`}>
+      <section className="feedback feedback-part" aria-label={t`Reviews`}>
         <div className="feedback-first-row" data-part={part}>
           {part === "review" ? (
             // Its own box, as Overall health's: its title, and as tall; blue until shared, then the colour of what it says.
@@ -1088,7 +1088,7 @@ export function FeedbackTab({
       </section>
     );
   return (
-    <section className="feedback" aria-label={t`Player feedback`}>
+    <section className="feedback" aria-label={t`Reviews`}>
       {/* The first row: the prompt (or what you shared), How it runs, and what recent reviews say, side by side. */}
       {part !== "list" && <div className="feedback-first-row">
       {reviewEl}
@@ -1097,7 +1097,7 @@ export function FeedbackTab({
       {/* The reviews' own title, as the Releases tab's, then their filters. */}
       <h3 className="release-section-title feedback-list-title">
         <SectionMessageSquareText size={16} aria-hidden="true" />
-        <Trans comment="Title over the list of players' reviews and its filters, in the Player feedback box">Player feedback</Trans>
+        <Trans comment="Title over the list of players' reviews and its filters, in the Reviews box">Reviews</Trans>
         {/* As the library's search bar has it: lit while the filters show. */}
         <button type="button" className={`tool icon-only review-filter-button${filtersOpen ? " on" : ""}`} aria-label={t`Filters`}
           data-tip={t`Filters`}

@@ -39,7 +39,7 @@ import { InfoLookOptions } from "./info-look";
 import { Dialog, GlanceSlides, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
 import { CardArt, BrowseCardOptions, LOOK_SETTINGS, browseCardSource, layoutTip, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { type Source, PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { type Source, PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases, kindOf, KindMark } from "./detail";
 import { DebugBrand, UpdateBanner, useAllSetupPills, useDebugUnlocked, useInfoPageEditing, useUpdateCheck } from "./update";
 import { useSupportBannerCheck } from "./support-banner";
 import { useAnnouncementsCheck } from "./announcements";
@@ -1739,13 +1739,17 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     );
   }
   if (install && hasUpdate(catalog[entry.id] ?? entry, install)) {
-    const next = versionLabel(updateFor(catalog[entry.id] ?? entry, install)?.version);
+    const found = updateFor(catalog[entry.id] ?? entry, install);
+    // Its number with a "v" before it, after its kind's icon in that kind's colour.
+    const next = versionLabel(found?.version).replace(/^(?=\d)/, "v");
+    const kind = { version: found?.version ?? "", prerelease: /alpha|beta|rc|preview/i.test(found?.version ?? "") };
     return withDialogs(
       <div className="row">
         <button className="primary" onClick={() => play(entry.id)}>
           {playLabel}
         </button>
-        <button onClick={() => get(catalog[entry.id] ?? entry)}>
+        <button className="update-to" data-kind={kindOf(kind)} onClick={() => get(catalog[entry.id] ?? entry)}>
+          <KindMark release={kind} />
           <Trans>Update to {next}</Trans>
         </button>
       </div>
@@ -1870,7 +1874,7 @@ function GameSettingsIcon({ size = 15, className }: { size?: number; className?:
     </span>
   );
 }
-const TAB_ICONS = { overview: Info, media: CirclePlay, releases: CircleArrowDown, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: GameSettingsIcon };
+const TAB_ICONS = { overview: Info, media: CirclePlay, releases: FolderCheck, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: GameSettingsIcon };
 /** A tab of an app's page: which, its name, and a count beside it. */
 type PageTab = readonly [keyof typeof TAB_ICONS, string, string | undefined];
 
@@ -2092,9 +2096,9 @@ function AppPage({
   const siteTabs: PageTab[] = [
     overviewTab,
     // Releases and what Manage had (its setup, library and saves), one tab.
-    ["releases", t({ message: "Manage Install", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
+    ["releases", t({ message: "Manage", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
     // Player feedback and Discussions, one tab: both named on it, the discussions in a box under the feedback.
-    ["feedback", t`Player feedback`, String(said)],
+    ["feedback", t`Reviews`, String(said)],
     ...settingsTab,
   ];
   const tabs = site ? siteTabs : ownTabs.length > 1 ? ownTabs : [];
@@ -2317,6 +2321,8 @@ function AppPage({
               <InfoBox sub id="files-updates" icon={<RefreshCw size={15} aria-hidden="true" />} title={<Trans comment="My installation: the group of its update choices (Updates, Pioneer mode, Pre-releases)">Updates</Trans>}>
                 <div className="files-box-options">
                   <UpdatesChoice id={item.id} />
+                  {/* What it updates to: Pioneer mode and the kinds of release. */}
+                  {!isLocal(item.id) && !isCustom(item.id) && <h4 className="files-box-section"><Trans comment="My installation, Updates: heading over Pioneer mode and which releases it gets">Update to</Trans></h4>}
                   {/* Every kind of release, greyed while the app is anchored (updates manual). */}
                   {!isLocal(item.id) && !isCustom(item.id) && <PioneerMode entry={entry} anchored={install?.updates === "pinned"} />}
                   <PrereleasesChoice id={item.id} />
@@ -2369,7 +2375,7 @@ function AppPage({
               onToggle={() => setFeedbackOpen(!feedbackOpen)}
               count={String(said)}
               icon={<Smile size={15} aria-hidden="true" />}
-              title={t({ message: "PLAYER FEEDBACK", comment: "Title of the Player feedback box on an app's page, in capitals" })}
+              title={t({ message: "REVIEWS", comment: "Title of the Player feedback box on an app's page, in capitals" })}
             >
             <FeedbackTab
               entry={entry}
@@ -2398,9 +2404,9 @@ function AppPage({
   const allPills = useAllSetupPills();
   const overviewName = t({ message: "Overview", comment: "Tab of an app's page" });
   const releasesName = t({ message: "Releases", comment: "Tab of an app's page" });
-  const releasesTabName = t({ message: "Manage Install", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
-  const feedbackName = t`Player feedback`;
-  const feedbackTabName = t`Player feedback`;
+  const releasesTabName = t({ message: "Manage", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
+  const feedbackName = t`Reviews`;
+  const feedbackTabName = t`Reviews`;
   const manageName = t({ message: "Manage", comment: "Tab of an app's page: its shortcuts, setup and place in the library" });
   const computer = computerOf();
   // Ideas, bugs and issues go best to the people who make it, on its own page: more than a review. Its own box, in
@@ -2861,7 +2867,10 @@ function AppPage({
               >
                 <Icon className="tab-icon" size={19} aria-hidden="true" />
                 {label}
-                {count !== undefined && <span className="tab-count">{count}</span>}
+                {/* Manage: no number, but a dot while an update waits, in its release's colour. */}
+                {key === "releases"
+                  ? update && install && hasUpdate(known, install) && <span className="tab-dot" data-kind={kindOf(history.items?.find((r) => r.version === update.version) ?? { version: update.version, prerelease: /alpha|beta|rc|preview/i.test(update.version) })} data-tip={t`Update available`} />
+                  : count !== undefined && <span className="tab-count">{count}</span>}
               </button>
               );
             })}

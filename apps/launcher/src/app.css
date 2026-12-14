@@ -9659,8 +9659,8 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .readme-first-row > .readme-app-name[data-wide] > img { height: 52px; max-width: 320px; border-radius: 0; }
 .readme-first-row > .readme-app-icon > :first-child { flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
 /* README's search: narrow till it's used (clicked into, or holding words), then as wide as before. */
-.readme-search-row > .readme-search { flex: 0 1 200px; width: 200px; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-.readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 540px; width: 540px; }
+.readme-search-row > .readme-search { flex: 0 1 220px; width: 220px; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 250px; width: 250px; }
 @media (prefers-reduced-motion: reduce) { .readme-search-row > .readme-search { transition: none; } }
 /* README's logo and name centred in its box. */
 .readme-first-row { justify-content: center; text-align: center; }
@@ -10010,3 +10010,44 @@ form.review-editor > .review-header.review-editor-head > .review-editor-result {
 .how-it-runs > .health-bubbles > .health-bubble[data-depth="far"] { display: none; }
 /* The distant ones back, faint, behind the rest. */
 .how-it-runs > .health-bubbles > .health-bubble[data-depth="far"] { display: inline-flex; --o: 0.12; }
+/* More room at the sides of the README's words. */
+.app-page .readme.content-panel:not(.info-box):not(.discussions-box) .readme-body > :not(.readme-first-row) { padding-inline: 28px; }
+/* The page's tabs: bigger words, a little lower. */
+.app-page .detail-bar .detail-tabs > button { font-size: 22px; }
+.app-page .detail-bar { padding-top: 10px; }
+.app-page .detail-bar .detail-tabs { column-gap: 36px; }
+/* The banner's fade behind the tabs, darker. */
+.app-page > .app-backdrop.has-art::before { height: 260px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--bg) 80%, transparent) 50%, var(--bg) 75%); }
+:root:not([data-theme="light"]) .app-page > .app-backdrop.has-art::before { background: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.75) 50%, rgb(0 0 0 / 0.75) 70%, var(--bg) 100%); }
+/* Tabs not chosen: a lighter grey. */
+.app-page .detail-bar .detail-tabs > button[aria-selected="false"] { color: color-mix(in srgb, var(--fg) 25%, var(--muted)); opacity: 1; }
+/* More room between the README's title and buttons, and its words. */
+.app-page .readme-first-row { margin-bottom: 40px; }
+.app-page .readme .readme-link-buttons { margin: 28px 0 72px; }
+/* The words start well below whatever is above them. */
+.app-page .readme-body > .readme-first-row + * { padding-top: 32px; }
+.app-page .readme .readme-link-buttons + * { margin-top: 0; padding-top: 24px; }
+/* Active, only slightly wider than resting: nothing inside pushes it further. */
+.readme-head .readme-search-row > .readme-search { min-width: 0; max-width: 220px; }
+.readme-head .readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { max-width: 250px; }
+.readme-head .readme-search-row > .readme-search > input { flex: 1 1 0; min-width: 0; }
+.readme-head .readme-search-row > .readme-search .readme-tags { flex: 0 1 0; min-width: 0; overflow: hidden; }
+/* App details' section names: fainter, level with the top of their content. */
+.app-page .project-details.content-panel[data-open] > dl > div { align-items: flex-start; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { opacity: 0.4; align-self: flex-start; padding-top: 0; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { margin-right: 22px; }
+/* At the top of the page: the boxes less faded, fading out more towards the bottom. */
+.app-page:not([data-scrolled]) .app-columns { opacity: 0.85; -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 15%, transparent 55%); mask-image: linear-gradient(to bottom, #000 0%, #000 15%, transparent 55%); }
+/* Manage's update dot, coloured as the release's kind. */
+.detail-tabs .tab-dot { flex: none; width: 9px; height: 9px; margin-left: -4px; align-self: center; border-radius: 50%; background: #22c55e; }
+.detail-tabs .tab-dot[data-kind="beta"] { background: #eab308; }
+.detail-tabs .tab-dot[data-kind="nightly"] { background: #a855f7; }
+/* Smaller, at the tab's top right. */
+.app-page .detail-tabs .tab-dot { width: 6px; height: 6px; margin: 0 0 0 -8px; align-self: flex-start; transform: translateY(-2px); }
+/* The Update button: its release kind's icon, in that kind's colour. */
+button.update-to { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+button.update-to > svg { flex: none; color: #22c55e; }
+button.update-to[data-kind="beta"] > svg { color: #eab308; }
+button.update-to[data-kind="nightly"] > svg { color: #a855f7; }
+/* Updates' "Update to" section: its heading over Pioneer mode and Releases. */
+.files-box-section { margin: 0; padding: 14px 0 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }

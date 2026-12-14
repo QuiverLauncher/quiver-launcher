@@ -4,7 +4,7 @@ import { SourcedImage, cardSources, type ImageSource } from "@quiverlauncher/ui"
 import { readmeImages } from "@quiverlauncher/ui/markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Image as ImageIcon, Images } from "lucide-react";
+import { Check, ChevronDown, Image as ImageIcon, Images, Info } from "lucide-react";
 import { answer, appKey } from "./app-memory";
 import { launcherHero } from "./discover";
 import { useLauncher } from "./store";
@@ -192,6 +192,7 @@ function Tabs({ slides, current, setAt, side }: { slides: Slide[]; current: numb
 /** The app page's banner picture: its still picture, or (picked with a right-click) its media. */
 export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string; videos: MediaVideo[] }) {
   const media = useBannerMedia();
+  const { settings, setSettings } = useLauncher();
   const { slides, current, setAt } = useSlides(entry, hero, videos, !media);
   // A right-click on the banner: still picture, or scrolling media.
   const art = useRef<HTMLDivElement>(null);
@@ -247,6 +248,12 @@ export function HeroMedia({ entry, hero, videos }: { entry: Entry; hero: string;
                   {label}
                 </button>
               ))}
+              {/* Third: At a glance's box, on or off. */}
+              <button type="button" role="menuitemcheckbox" aria-checked={!settings.infoGlanceOff} className="ov-menu-item" data-on={!settings.infoGlanceOff || undefined} onClick={() => (setSettings({ ...settings, infoGlanceOff: !settings.infoGlanceOff }), setMenu(undefined))}>
+                <span className="ov-menu-check">{!settings.infoGlanceOff && <Check size={14} aria-hidden="true" />}</span>
+                <span className="ov-menu-icon" aria-hidden="true"><Info size={15} /></span>
+                {t`Show At a glance box`}
+              </button>
             </div>
           </div>,
           document.body,

@@ -610,7 +610,7 @@ function Board({ entryId, category, search = "" }: { entryId?: string; category?
             {!user
               ? t`Sign in to start a discussion or comment.`
               : entryId
-                ? t`Ask a question, share a tip or talk about this app. For how it ran, use Player feedback.`
+                ? t`Ask a question, share a tip or talk about this app. For how it ran, use Reviews.`
                 : category && i18n._(CATEGORY_HINTS[category])}
           </p>
           {start}
