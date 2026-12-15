@@ -1,7 +1,7 @@
 import { Markdown as DescriptionMarkdown } from "@quiverlauncher/ui/markdown";
 import { describe } from "./describe";
 import { FeaturesBox } from "./features-box";
-import { ListChecks, Mail as BtnMail, ArrowLeft as BtnArrowLeft } from "lucide-react";
+import { ListChecks, Mail as BtnMail, ArrowLeft as BtnArrowLeft, SkipForward } from "lucide-react";
 import { Info as TitleInfo } from "lucide-react";
 import { LogIn as TitleLogIn, UserPlus as TitleUserPlus, Download as TitleDownload } from "lucide-react";
 import { Say } from "./popup-text";
@@ -23,7 +23,7 @@ import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, type TopBarButton } from "./top-bar-buttons";
 import { SettingRow } from "./settings-heading";
 import { RefreshCw as RowUpdatesIcon, Bell as RowOfferIcon, Download as RowAutoIcon, Anchor as RowStayIcon, Settings2 as RowDefaultIcon, Tag as RowReleasesIcon, Package as RowMainIcon, FlaskConical as RowPreIcon, Check as RowInstalledIcon, HardDrive as RowDriveIcon, Folder as FolderIcon, FolderCheck, FilePlus } from "lucide-react";
-import { Bug, Circle, Lightbulb, Gamepad2, Volume2, VolumeX, Gamepad, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleArrowDown, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Video, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
+import { Bug, Circle, Lightbulb, Gamepad2, Volume2, VolumeX, Gamepad, ArrowUpDown, Filter, ArrowLeft, ArrowUp, BookOpen, Save, ChevronDown, Cloud, CircleCheck, CirclePlay, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, SlidersHorizontal, Smile, Trash2, TriangleAlert, Tv, Video, Wrench, X, MonitorCog, Moon, Sun, SquareMenu, Maximize, Minimize } from "lucide-react";
 import { Activity, HeartPulse, Image as ImageIcon } from "lucide-react";
 import { Package as SectionReleases, History as SectionVersions, Link2 as SectionLink2, Wrench as SectionWrench, Library as SectionLibrary } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameMatch, type Os, type Page, type ProjectType } from "@quiverlauncher/api";
@@ -39,7 +39,7 @@ import { InfoLookOptions } from "./info-look";
 import { Dialog, GlanceSlides, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
 import { CardArt, BrowseCardOptions, LOOK_SETTINGS, browseCardSource, layoutTip, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { type Source, PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, providerName, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { type Source, PioneerMode, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleaseKindIcon, ReleasesTab, RepositoryLink, providerName, shortVersion, Shortcuts, SuggestPlatform, Consoles, Tags, checkingOf, foldersOn, hoursFrom, scanText, useAppDetail, useListed, useReleaseHistory, useReleases, kindOf, KindMark } from "./detail";
 import { DebugBrand, UpdateBanner, useAllSetupPills, useDebugUnlocked, useInfoPageEditing, useUpdateCheck } from "./update";
 import { useSupportBannerCheck } from "./support-banner";
 import { useAnnouncementsCheck } from "./announcements";
@@ -103,6 +103,7 @@ import { GameCopiesNotice } from "./own-copy-settings";
 import { AppUpdatesNotice } from "./app-updates";
 import { ReleaseFiles } from "./release-files";
 import { PopupGallery } from "./debug-popups";
+import { LeftLines, LeftPartsMenu, onLeftSide, openLeftPartsMenu } from "./info-left-parts";
 import { PageColumns, type PageBox } from "./overview-columns";
 import { installedFormat, linuxFormat, type LinuxFormat } from "./assets";
 
@@ -1587,6 +1588,24 @@ function BrowseAction({ entry, onOpen }: { entry: Entry; onOpen: (e: Entry, at?:
   );
 }
 
+/** Beside EZ Setup: skip it. Its files are marked as set up already (as the setup popup's own choice does), so Play shows. */
+function SkipEzSetup({ entry }: { entry: Entry }) {
+  const { config, settings, installs, catalog, setCopy } = useLauncher();
+  const job = useJob(entry.id);
+  const install = installs[entry.id];
+  if (!install || !foldersOn(config.os) || ezSetupOff(settings, entry.id) || (job && !("error" in job))) return null;
+  const files = copiesNeeded(catalog[entry.id] ?? entry, install, config.os);
+  if (!files.length) return null;
+  const skip = () => {
+    for (const f of files) setCopy(entry.id, f.id, { path: "", yours: true, at: Date.now() });
+  };
+  return (
+    <button type="button" className="skip-ez" aria-label={t`Launch app, skip EZ setup`} data-tip={t`Launch app, skip EZ setup`} data-tip-desc={t`The game is marked as installed, and the normal Play button shows.`} onClick={skip}>
+      <SkipForward size={17} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The one button a card needs: Add, Install, progress, Play or Update. `apart`: the page says why a release was withdrawn itself. */
 /** `reasonElsewhere`: a failure's reason is shown beside it (the Downloads page's row), so only its buttons here. */
 function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boolean; reasonElsewhere?: boolean }) {
@@ -1738,13 +1757,17 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     );
   }
   if (install && hasUpdate(catalog[entry.id] ?? entry, install)) {
-    const next = versionLabel(updateFor(catalog[entry.id] ?? entry, install)?.version);
+    const found = updateFor(catalog[entry.id] ?? entry, install);
+    // Its number with a "v" before it, after its kind's icon in that kind's colour.
+    const next = versionLabel(found?.version).replace(/^(?=\d)/, "v");
+    const kind = { version: found?.version ?? "", prerelease: /alpha|beta|rc|preview/i.test(found?.version ?? "") };
     return withDialogs(
       <div className="row">
         <button className="primary" onClick={() => play(entry.id)}>
           {playLabel}
         </button>
-        <button onClick={() => get(catalog[entry.id] ?? entry)}>
+        <button className="update-to" data-kind={kindOf(kind)} onClick={() => get(catalog[entry.id] ?? entry)}>
+          <KindMark release={kind} />
           <Trans>Update to {next}</Trans>
         </button>
       </div>
@@ -1860,7 +1883,16 @@ function DiscussionsBox({ open, onToggle, count, hidden, icon, title, children }
   );
 }
 
-const TAB_ICONS = { overview: Info, media: CirclePlay, releases: CircleArrowDown, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: Settings2 };
+/** Game settings' icon: a controller beside the toggles. */
+function GameSettingsIcon({ size = 15, className }: { size?: number; className?: string }) {
+  return (
+    <span className={className ? `game-settings-icon ${className}` : "game-settings-icon"} aria-hidden="true">
+      <Gamepad2 size={size} />
+      <Settings2 size={size} />
+    </span>
+  );
+}
+const TAB_ICONS = { overview: Info, media: CirclePlay, releases: FolderCheck, feedback: Smile, discussions: MessagesSquare, computer: SlidersHorizontal, saves: Save, settings: GameSettingsIcon };
 /** A tab of an app's page: which, its name, and a count beside it. */
 type PageTab = readonly [keyof typeof TAB_ICONS, string, string | undefined];
 
@@ -2079,7 +2111,7 @@ function AppPage({
   const savesTab: PageTab[] = install && savesOn(config.os) ? [["saves", t({ message: "Saves", comment: "Tab of an installed app's page: its save backups" }), undefined]] : [];
   // The game's own settings, where its setup file lists some (port-settings.tsx).
   const portSettings = usePortSettings(entry, install);
-  const settingsTab: PageTab[] = portSettings.view ? [["settings", t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), undefined]] : [];
+  const settingsTab: PageTab[] = portSettings.view ? [["settings", t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), undefined]] : [];
   // One the player added has no site page, so only its README and what this computer has of it, each a tab as a
   // catalog app's are; a local app has no README, so no tabs.
   // Saves are a box in Manage (below), not a tab of their own.
@@ -2087,9 +2119,9 @@ function AppPage({
   const siteTabs: PageTab[] = [
     overviewTab,
     // Releases and what Manage had (its setup, library and saves), one tab.
-    ["releases", t({ message: "Releases & Folders", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
+    ["releases", t({ message: "Manage", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" }), history.items ? `${history.items.length}${history.more ? "+" : ""}` : undefined],
     // Player feedback and Discussions, one tab: both named on it, the discussions in a box under the feedback.
-    ["feedback", t`Player feedback`, String(said)],
+    ["feedback", t`Reviews`, String(said)],
     ...settingsTab,
   ];
   const tabs = site ? siteTabs : ownTabs.length > 1 ? ownTabs : [];
@@ -2283,7 +2315,7 @@ function AppPage({
           // Installed: a blue tick for its icon, and the installed version (its kind, its number, when it came out) at the
           // right of its title bar.
           icon={install && !install.local ? <FolderCheck size={15} className="installed-box-tick" aria-hidden="true" /> : <SectionVersions size={15} aria-hidden="true" />}
-          title={<Trans comment="Box at the top of an app's Releases tab: the installed copy's folder, version, updates, setup and saves">My files</Trans>}
+          title={<Trans comment="Box at the top of an app's Releases tab: the installed copy's folder, version, updates, setup and saves">My installation</Trans>}
           end={
             install && !install.local && !isLocal(entry.id)
               ? (() => {
@@ -2313,6 +2345,8 @@ function AppPage({
               <InfoBox sub id="files-updates" icon={<RefreshCw size={15} aria-hidden="true" />} title={<Trans comment="My installation: the group of its update choices (Updates, Pioneer mode, Pre-releases)">Updates</Trans>}>
                 <div className="files-box-options">
                   <UpdatesChoice id={entry.id} />
+                  {/* What it updates to: Pioneer mode and the kinds of release. */}
+                  {!isLocal(entry.id) && !isCustom(entry.id) && <h4 className="files-box-section"><Trans comment="My installation, Updates: heading over Pioneer mode and which releases it gets">Update to</Trans></h4>}
                   {/* Every kind of release, greyed while the app is anchored (updates manual). */}
                   {!isLocal(entry.id) && !isCustom(entry.id) && <PioneerMode entry={entry} anchored={install?.updates === "pinned"} />}
                   <PrereleasesChoice id={entry.id} />
@@ -2370,7 +2404,7 @@ function AppPage({
               onToggle={() => setFeedbackOpen(!feedbackOpen)}
               count={String(said)}
               icon={<Smile size={15} aria-hidden="true" />}
-              title={t({ message: "PLAYER FEEDBACK", comment: "Title of the Player feedback box on an app's page, in capitals" })}
+              title={t({ message: "REVIEWS", comment: "Title of the Player feedback box on an app's page, in capitals" })}
             >
             <FeedbackTab
               entry={entry}
@@ -2399,9 +2433,9 @@ function AppPage({
   const allPills = useAllSetupPills();
   const overviewName = t({ message: "Overview", comment: "Tab of an app's page" });
   const releasesName = t({ message: "Releases", comment: "Tab of an app's page" });
-  const releasesTabName = t({ message: "Releases & Folders", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
-  const feedbackName = t`Player feedback`;
-  const feedbackTabName = t`Player feedback`;
+  const releasesTabName = t({ message: "Manage", comment: "Tab of an app's page: its releases, and its installed copy's folder, setup, library and saves" });
+  const feedbackName = t`Reviews`;
+  const feedbackTabName = t`Reviews`;
   const manageName = t({ message: "Manage", comment: "Tab of an app's page: its shortcuts, setup and place in the library" });
   const computer = computerOf();
   // Ideas, bugs and issues go best to the people who make it, on its own page: more than a review. Its own box, in
@@ -2448,7 +2482,7 @@ function AppPage({
         { id: "correction", icon: <Flag size={15} />, category: overviewName, label: t`Corrections`, node: <CorrectionStatusPanel entry={entry} /> },
         { id: "share", icon: <Share2 size={15} />, category: overviewName, label: t`Share your setup`, node: <ShareSetupPrompt entry={entry} install={install} onSignIn={onSignIn} /> },
         { id: "health", icon: <Activity size={15} />, category: overviewName, label: t`What players said`, node: <HowItRuns entry={entry} onOpen={() => setTab("feedback")} /> },
-        { id: "install", icon: <FolderCheck size={15} />, category: releasesTabName, label: t`My files`, node: installBox || null },
+        { id: "install", icon: <FolderCheck size={15} />, category: releasesTabName, label: t`My installation`, node: installBox || null },
         { id: "releases", icon: <SectionReleases size={15} />, category: releasesTabName, label: releasesName, node: releasesBox },
         { id: "shortcuts", icon: <SectionLink2 size={15} />, category: releasesTabName, label: t`Shortcuts`, node: shortcuts || null },
         { id: "feedback", icon: <Smile size={15} />, category: feedbackTabName, label: feedbackName, node: feedbackBoxOf("list") },
@@ -2458,7 +2492,7 @@ function AppPage({
         { id: "overall-health", icon: <HeartPulse size={15} />, category: feedbackTabName, label: t`Overall health`, node: <FeedbackTab entry={entry} releases={releases.items} own={own} mine={mine} onSaved={refresh} intent={intent} onIntentDone={() => setIntent(null)} onShare={share} part="health" /> },
         { id: "discussions", icon: <MessagesSquare size={15} />, category: feedbackTabName, label: t`Discussions`, node: discussionsBox },
         { id: "library", category: site ? releasesTabName : manageName, label: t`Library entry`, icon: <SectionLibrary size={15} />, node: libraryBox || null },
-        { id: "settings", icon: <Settings2 size={15} />, category: t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), label: t({ message: "Settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), node: settingsTab.length > 0 ? <PortSettingsTab entry={entry} state={portSettings} /> : null },
+        { id: "settings", icon: <GameSettingsIcon />, category: t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), label: t({ message: "Game settings", comment: "Tab of an app's page: the game's own settings, from its setup file" }), node: settingsTab.length > 0 ? <PortSettingsTab entry={entry} state={portSettings} /> : null },
       ];
   const panel = (
     <>
@@ -2538,11 +2572,16 @@ function AppPage({
           // Not on a button, a link or a field, which have their own; nor At a glance, which has its own menu.
           if (e.defaultPrevented || (e.target as Element).closest("button, a, input, select, textarea, .hero-info")) return;
           e.preventDefault();
-          bannerMenu.current?.(e.clientX, e.clientY);
+          // The left side of the banner: its parts menu (info-left-parts.tsx), in place of the banner's own menu.
+          if (onLeftSide(e.clientX, e.currentTarget)) openLeftPartsMenu(e.clientX, e.clientY);
+          else bannerMenu.current?.(e.clientX, e.clientY);
         }}
       >
         <div className="backdrop-inner">
           {/* The way back, and beside it where the app is: its console and kind. */}
+          <LeftPartsMenu>
+            {(shown) => (
+              <>
           <div className="app-path">
             {onClose && (
               <button className="back-link" onClick={onClose}>
@@ -2554,24 +2593,27 @@ function AppPage({
                 {tv && <TabPrompt step="back" />}
               </button>
             )}
-            <div className="eyebrow">{[eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])].filter(Boolean).join(" / ").toLocaleUpperCase(i18n.locale)}</div>
-            {/* The games it's based on, in place of its kind: each opens the game's page; one game also lists the other ways to play it. */}
-            {entry.games.length > 0 && (
-              <div className="app-path-games">
-                {site && entry.games.length === 1 ? (
-                  <WaysToPlay entry={entry} onOpenApp={onOpenApp} onOpenGame={onOpenGame} />
-                ) : (
-                  entry.games.map((g) => (
-                    <button key={g.id} type="button" className="game-chip" data-game={g.slug} onClick={() => onOpenGame(g)}>
-                      {/* A disc: one game (no stack of ways to play here), as WaysToPlay's pill has. */}
-                      <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
-                      {g.title}
-                    </button>
-                  ))
+                {shown.includes("kind") && (
+                  <div className="eyebrow">{[eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])].filter(Boolean).join(" / ").toLocaleUpperCase(i18n.locale)}</div>
                 )}
-              </div>
-            )}
+                {shown.includes("games") && entry.games.length > 0 && (
+                  <div className="app-path-games">
+                    {site && entry.games.length === 1 ? (
+                      <WaysToPlay entry={entry} onOpenApp={onOpenApp} onOpenGame={onOpenGame} />
+                    ) : (
+                      entry.games.map((g) => (
+                        <button key={g.id} type="button" className="game-chip" data-game={g.slug} onClick={() => onOpenGame(g)}>
+                          <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
+                          {g.title}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
           </div>
+              </>
+            )}
+          </LeftPartsMenu>
           <div className="app-hero">
             <Artwork src={entry.artwork ?? entry.libraryArt?.logo} name={entry.projectName} />
             <div className="app-heading">
@@ -2654,6 +2696,7 @@ function AppPage({
             </div>
             <div className="app-actions" data-autofocus={tv || undefined}>
               <Action entry={entry} apart />
+              <SkipEzSetup entry={entry} />
               {/* Already on this computer: an app needn't be in the library, or downloaded, for this. */}
               {!install && locatable(entry.id, install, job) && foldersOn(config.os) && !(job && "error" in job) && (
                 <button onClick={() => void locateInstall(entry)}>
@@ -2814,6 +2857,13 @@ function AppPage({
             />
           )}
           {entry.description && <Tagline text={entry.description} />}
+          <LeftLines
+            version={verifiedVersion}
+            author={entry.developer?.name}
+            released={entry.verified ? new Date(entry.verified.releasedAt).toLocaleDateString(i18n.locale, { year: "numeric", month: "short", day: "numeric" }) : undefined}
+            platforms={<PlatformIcons os={entry.supportedOS} />}
+            links={source ? <RepositoryLink source={source} /> : null}
+          />
         </div>
       </div>
       <div className="detail-bar">
@@ -2835,7 +2885,10 @@ function AppPage({
               >
                 <Icon className="tab-icon" size={19} aria-hidden="true" />
                 {label}
-                {count !== undefined && <span className="tab-count">{count}</span>}
+                {/* Manage: no number, but a dot while an update waits, in its release's colour. */}
+                {key === "releases"
+                  ? update && install && hasUpdate(known, install) && <span className="tab-dot" data-kind={kindOf(history.items?.find((r) => r.version === update.version) ?? { version: update.version, prerelease: /alpha|beta|rc|preview/i.test(update.version) })} data-tip={t`Update available`} />
+                  : count !== undefined && <span className="tab-count">{count}</span>}
               </button>
               );
             })}
@@ -3209,13 +3262,8 @@ function FolderPreview({ entry, version }: { entry: Entry; version?: string }) {
   const dir = install && !install.local ? placeOf(install, config.appsDir) : install?.dir;
   return (
     <aside className="manage-preview folder-preview" data-missing={!dir || undefined} aria-label={t`Folder`}>
-      {/* Its heading, big, as Overall health's. */}
-      <h2 className="eyebrow section-title folder-preview-title">
-        <FolderCheck size={15} aria-hidden="true" />
-        <Trans comment="Heading at the top of the folder box in an app's My files: the installed copy">MY INSTALLATION</Trans>
-      </h2>
       <span className="folder-preview-art">
-        <FolderOpen size={72} strokeWidth={1.25} aria-hidden="true" />
+        <FolderCheck size={72} strokeWidth={1.25} className="folder-preview-check" aria-hidden="true" />
         {/* With a version (My installation): the app's icon in its pill, on the folder, the tick and version beside it. */}
         {version ? (
           <span className="release-tag installed folder-preview-version folder-preview-badge">

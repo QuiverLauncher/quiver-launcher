@@ -284,7 +284,7 @@ function candidates(near?: (el: HTMLElement) => boolean, raw = false) {
       !foldedAway(el) &&
       // The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons change them, not the d-pad.
       !el.matches(PAD_PAGES) &&
-      (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge") && !pressedByCard(el))),
+      (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge, .back-to-top") && !pressedByCard(el))),
   );
   return scope || raw ? found : asBoxes(found);
 }
@@ -376,9 +376,10 @@ function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[],
   for (const el of among) {
     if (el === current) continue;
     const r = el.getBoundingClientRect();
-    // How far past the current control's edge it starts; a little overlap is fine.
+    // How far past the current control's edge it starts; a little overlap is fine, but not a sibling on the same row/column as a thin control (e.g. 4px media dots).
     const along = { up: from.top - r.bottom, down: r.top - from.bottom, left: from.left - r.right, right: r.left - from.right }[direction];
-    if (along < -10) continue;
+    const maxOverlap = Math.min(10, (direction === "up" || direction === "down" ? from.height : from.width) / 2);
+    if (along < -maxOverlap) continue;
     // Sideways gap between the two boxes: 0 when they line up.
     const across =
       direction === "up" || direction === "down"

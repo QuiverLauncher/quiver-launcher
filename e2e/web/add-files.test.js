@@ -45,7 +45,7 @@ async function openSubmenu(name) {
 const openAddFiles = async () => {
   await page.locator("article[data-slug]").first().hover();
   await page.locator("article[data-slug] .card-open").first().click();
-  await page.getByRole("tab", { name: "Releases & Folders" }).click();
+  await page.getByRole("tab", { name: "Manage" }).click();
   await page.locator(".panel-action", { hasText: "Add files to folder" }).click();
   return page.locator(".app-page form.add-files");
 };
@@ -142,7 +142,7 @@ test("it's a form on the app's Manage tab too", async () => {
   await folderHas([]);
   await page.locator("article[data-slug]").first().hover();
   await page.locator("article[data-slug] .card-open").first().click();
-  await page.getByRole("tab", { name: "Releases & Folders" }).click();
+  await page.getByRole("tab", { name: "Manage" }).click();
   await page.locator(".panel-action", { hasText: "Add files to folder" }).click();
   await page.locator(".app-page form.add-files").getByRole("checkbox").waitFor();
 });

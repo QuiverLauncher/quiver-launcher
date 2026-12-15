@@ -105,7 +105,7 @@ test("a real app's player feedback shows as on the website", async () => {
   await until(async () => {
     for (const t of await (await page()).$$("button[role=tab]")) {
       const label = await t.getText();
-      if (label.startsWith("Player feedback")) return (count = label.replace("Player feedback", "").trim()), await t.click(), true;
+      if (label.startsWith("Reviews")) return (count = label.replace("Reviews", "").trim()), await t.click(), true;
     }
     return false;
   }, 20000);

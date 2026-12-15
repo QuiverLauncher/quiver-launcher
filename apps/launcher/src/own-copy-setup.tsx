@@ -227,12 +227,13 @@ export function EasySetup({ entry, install, box: asBox = false, onShare }: { ent
         </button>
       )}
       <label className="toggle">
-        <input type="checkbox" role="switch" checked={neverOffered} disabled={settings.ezSetupNever} onChange={(e) => neverOffer(e.target.checked)} />
+        <input type="checkbox" role="switch" checked={neverOffered} onChange={(e) => (e.target.checked ? neverOffer(true) : (neverOffer(false), setSettings((s) => ({ ...s, ezSetupNever: false }))))} />
         <span>
           <Trans comment="Switch: never ask for this game's files">Never offer EZ setup</Trans>
         </span>
       </label>
-      {(settings.ezSetupNever || settings.ezPillsHidden) && <p className="muted small">{t`Greyed switches are set for every game in Settings.`}</p>}
+      {settings.ezSetupNever && <p className="muted small">{t`EZ setup is turned off for every game. Switching this off turns it back on for every game.`}</p>}
+      {settings.ezPillsHidden && <p className="muted small">{t`Greyed switches are set for every game in Settings.`}</p>}
       <label className="toggle">
         <input type="checkbox" checked={beside} disabled={settings.ezPillsHidden} onChange={(e) => show(e.target.checked)} />
         <span>
@@ -884,9 +885,8 @@ export function OwnCopyPrompt({ native = realNative }: { native?: CopyNative } =
               {!busy && (
                 <button
                   aria-pressed={neverOffered}
-                  disabled={settings.ezSetupNever}
-                  data-tip={settings.ezSetupNever ? t`Turned off for every game in Settings.` : neverOffered ? t`On: Quiver won't offer EZ setup for this game. Click to offer it again.` : t`Stop offering EZ setup for this game: no pills, no asking at Play. You can turn it back on in the game's EZ setup.`}
-                  onClick={() => neverOffer(!neverOffered)}
+                  data-tip={neverOffered ? t`On: Quiver won't offer EZ setup. Click to offer it again.` : t`Stop offering EZ setup for every game: no pills, no asking at Play. You can turn it back on in Settings → EZ setup, or in a game's My installation → EZ setup.`}
+                  onClick={() => (neverOffered ? (neverOffer(false), setSettings((s) => ({ ...s, ezSetupNever: false }))) : setSettings((s) => ({ ...s, ezSetupNever: true })))}
                 >
                   {neverOffered ? <CircleCheck size={15} aria-hidden="true" /> : <Ban size={15} aria-hidden="true" />}
                   <Trans comment="Button that toggles: never ask for this game's files">Never offer EZ setup</Trans>

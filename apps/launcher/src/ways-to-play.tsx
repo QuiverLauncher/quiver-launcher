@@ -187,6 +187,7 @@ export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onO
       // The game's name, then the stack's icon and how many ways there are.
       icon={
         <>
+          <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
           <span className="ways-game">{title}</span>
           <span className="ways-count" aria-hidden="true">
             <Layers size={13} />

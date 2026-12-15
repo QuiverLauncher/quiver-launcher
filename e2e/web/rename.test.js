@@ -79,7 +79,7 @@ test("an app's name on its page renames it: the pencil beside it, or a double cl
 
 test("More options in app page…, last under Manage, opens the app's page at its Releases & Folders tab", async () => {
   await manage("More options in app page…");
-  await page.getByRole("tab", { name: "Releases & Folders" }).waitFor();
-  assert.equal(await page.getByRole("tab", { name: "Releases & Folders" }).getAttribute("aria-selected"), "true");
+  await page.getByRole("tab", { name: "Manage" }).waitFor();
+  assert.equal(await page.getByRole("tab", { name: "Manage" }).getAttribute("aria-selected"), "true");
   assert.deepEqual(s.errors, []);
 });

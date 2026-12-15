@@ -13,7 +13,7 @@ import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { versionLabel } from "./versions";
 import { OPEN_POPUP_GALLERY } from "./debug-popups";
-import { Bug, BugOff } from "lucide-react";
+import { Bug, BugOff, Copy, Download, LayoutGrid, Pencil, Pill } from "lucide-react";
 
 type State = {
   available: LauncherUpdate | null;
@@ -120,10 +120,12 @@ export function DebugSettings() {
   return (
     <div className="debug-tools">
       <button type="button" aria-pressed={editing} onClick={() => allowInfoEditing(!editing)}>
+        <Pencil size={15} aria-hidden="true" />
         {editing ? "Edit info page: on" : "Edit info page: off"}
       </button>
       {editing && (
         <button type="button" aria-pressed={pills} onClick={() => showSetupPills(!pills)}>
+          <Pill size={15} aria-hidden="true" />
           {pills ? "All setup pills: on" : "All setup pills: off"}
         </button>
       )}
@@ -142,12 +144,15 @@ export function DebugSettings() {
         }
         void navigator.clipboard.writeText(JSON.stringify(all, null, 2));
       }}>
+        <Copy size={15} aria-hidden="true" />
         Copy info page layout
       </button>
       <button type="button" onClick={() => (setSettings((x) => ({ ...x, supportBannerFor: config.version })), pretendUpdate(config.version))}>
+        <Download size={15} aria-hidden="true" />
         Pretend update
       </button>
       <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_POPUP_GALLERY))}>
+        <LayoutGrid size={15} aria-hidden="true" />
         See all popups
       </button>
       <button type="button" className="debug-exit" onClick={() => unlockDebug(false)}>

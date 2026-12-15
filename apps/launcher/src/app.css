@@ -8335,6 +8335,7 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .app-page > .app-backdrop .backdrop-art { z-index: -3; }
 .app-page > .app-backdrop::before { content: none; }
 :root:not([data-theme="light"]) .app-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(0 0 0 / 0.9) 0%, rgb(0 0 0 / 0.6) 36%, rgb(0 0 0 / 0.2) 58%, transparent 75%, transparent 75%, rgb(0 0 0 / 0.22) 100%); pointer-events: none; }
+:root[data-theme="light"] .app-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.6) 36%, rgb(255 255 255 / 0.2) 58%, transparent 75%, transparent 75%, rgb(255 255 255 / 0.22) 100%); pointer-events: none; }
 /* App info page: the banner's picture fading into the page at its foot: the page's colour at its very bottom (just under
    the tabs), clear again a little above the tabs. Above the picture, under the side shading and everything else. */
 .app-page > .app-backdrop.has-art::before { content: ""; position: absolute; left: 0; right: 0; top: auto; bottom: -80px; height: 220px; z-index: -2; background: linear-gradient(to bottom, transparent 0%, var(--bg) 100%); pointer-events: none; }
@@ -9675,8 +9676,8 @@ button.music-help:is(:hover, :focus-visible) > .music-help-card { opacity: 1; vi
 .readme-first-row > .readme-app-name[data-wide] > img { height: 52px; max-width: 320px; border-radius: 0; }
 .readme-first-row > .readme-app-icon > :first-child { flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
 /* README's search: narrow till it's used (clicked into, or holding words), then as wide as before. */
-.readme-search-row > .readme-search { flex: 0 1 200px; width: 200px; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
-.readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 540px; width: 540px; }
+.readme-search-row > .readme-search { flex: 0 1 220px; width: 220px; transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), flex-basis 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { flex-basis: 250px; width: 250px; }
 @media (prefers-reduced-motion: reduce) { .readme-search-row > .readme-search { transition: none; } }
 /* README's logo and name centred in its box. */
 .readme-first-row { justify-content: center; text-align: center; }
@@ -9913,3 +9914,155 @@ form.review-editor > .review-header.review-editor-head > .review-editor-result {
 .detail.choose:not(.setup) .add-choice.update-choice > span { flex: 1; min-width: 0; }
 .detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice > svg { color: var(--muted); }
 .detail.choose.share-setup-dialog:not(.setup) .share-setup-adds > .add-choice.update-choice:is(:hover, :focus-visible):not(:disabled) > svg { color: var(--accent); }
+/* Info page in light mode: every box a little darker (title row and body), tinted boxes keeping their tint. */
+:root[data-theme="light"] .app-page .panel.content-panel { --panel: #eceef2; }
+/* The media box: its title bar along its foot, as the other boxes' title bars are. */
+.app-page .cover-media > h2 { margin: 0; font: inherit; }
+.app-page .cover-media > h2 > .cover-media-title { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 58px; margin: 0; padding: 0 36px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: color-mix(in srgb, var(--strong) 3.5%, transparent); color: var(--strong); text-transform: uppercase; transition: background-color 0.12s; }
+.app-page .cover-media > h2 > .cover-media-title:hover { background: color-mix(in srgb, var(--strong) 6.5%, transparent); }
+/* Inside the bar: the cover box's rounded corners clip anything outside. */
+.app-page .cover-media > h2 > .cover-media-title:focus-visible { outline-offset: -3px; }
+.app-page .cover-media > h2 > .cover-media-title > .section-title { display: flex; align-items: center; }
+.app-page .cover-media > h2 > .cover-media-title > svg:last-child { width: 23px; height: 23px; }
+.app-page .cover-media > h2 > .cover-media-title[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+/* The media box's background: the same as the other boxes', in both modes. */
+:root[data-theme="light"] .app-page .panel.cover-media { --panel: #eceef2; }
+.app-page .panel.cover-media { background: color-mix(in srgb, var(--strong) 4%, var(--panel)); }
+/* The info page's left-side parts: each shown part on its own line, under the path row. */
+.info-left-lines { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 24px; margin: 0 0 12px; }
+.info-left-line { max-width: 100%; }
+/* App details, open: each section's title on the left, its content on the right, both centred on one line. */
+.app-page .project-details.content-panel[data-open] > dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 0; }
+.app-page .project-details.content-panel[data-open] > dl > div { display: flex; align-items: center; gap: 24px; min-width: 0; max-width: none; width: 100%; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { flex: 0 0 75px; margin: 0; min-height: 0; max-width: none; white-space: normal; overflow-wrap: break-word; display: block; overflow: visible; text-overflow: clip; }
+.app-page .project-details.content-panel[data-open] > dl > div > dd { flex: 1 1 auto; min-width: 0; margin: 0; }
+/* The chosen rows under the description, in the banner's wide-window grid: a row of their own after it, the buttons
+   moving down one; the room under the description moves to under the rows. */
+@media (min-width: 980px) {
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .info-left-under { grid-column: 1 / -1; grid-row: 6; justify-self: start; margin: 0 0 36px 14px; }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > .app-tagline:has(+ .info-left-under) { margin-bottom: 0; }
+  .page-layer > .app-page:not(.game-page, [data-tv]) .backdrop-inner > :is(.app-main-actions, .app-feedback-spot) { grid-row: 7; }
+}
+@media (min-width: 1400px) {
+  .library-pane .app-page:not(.game-page) .backdrop-inner > .info-left-under { grid-column: 1 / -1; grid-row: 6; justify-self: start; margin: 0 0 36px 14px; }
+  .library-pane .app-page:not(.game-page) .backdrop-inner > .app-tagline:has(+ .info-left-under) { margin-bottom: 0; }
+  .library-pane .app-page:not(.game-page) .backdrop-inner > :is(.app-main-actions, .app-feedback-spot) { grid-row: 7; }
+}
+/* More room between the description and the chosen rows. */
+:root .page-layer > .app-page:not(.game-page, [data-tv]) .app-backdrop .backdrop-inner > .info-left-under { margin-top: 20px; }
+/* A game pill with several ways to play: the disc before the name as ever, and a line between the name and the stack. */
+.app-path-games .ways-chip > .game-chip-disc { flex: none; margin-right: -2px; }
+.app-path-games .ways-chip .ways-count { padding-left: 8px; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); }
+/* Each chosen row: its name, faded, then what it says; the names in one column and the contents in another, both from
+   the left. */
+.info-left-under > .info-left-line { display: grid; grid-template-columns: 90px minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; }
+.info-left-under .info-left-name { opacity: 0.5; font-size: 12px; }
+.info-left-under .info-left-value { display: flex; justify-content: flex-start; align-items: center; min-width: 0; }
+.info-left-under .info-left-value > * { margin: 0; padding-left: 0; justify-content: flex-start; }
+/* A slash after the game pill too, as the one before it: this app is inside that game's ports. */
+.app-path-games::after { content: "/"; margin-left: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
+:root:not([data-theme="light"]) .app-backdrop.has-art .app-path-games::after { color: rgb(255 255 255 / 0.82); text-shadow: 0 1px 6px rgb(0 0 0 / 0.75); }
+/* Skip EZ setup: a grey button with just its icon, beside EZ Setup. */
+.app-page .app-actions > button.skip-ez { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; background: color-mix(in srgb, var(--strong) 14%, transparent); color: var(--strong); }
+.app-page .app-actions > button.skip-ez:hover { background: color-mix(in srgb, var(--strong) 22%, transparent); }
+/* Game settings: the toggles in front of a controller, on a diagonal. */
+.game-settings-icon { display: inline-grid; flex: none; padding: 3px 3px 3px 3px; }
+.game-settings-icon > svg { grid-area: 1 / 1; }
+/* The controller behind, cut away where the toggles sit in front of it, down and to the right. */
+.game-settings-icon > svg:first-child { transform: translate(-6px, -6px); -webkit-mask-image: radial-gradient(circle at 92% 92%, transparent 24%, #000 26%); mask-image: radial-gradient(circle at 92% 92%, transparent 24%, #000 26%); }
+.game-settings-icon > svg:last-child { transform: translate(5px, 5px) scale(0.75); }
+.folder-preview-art > .folder-preview-check { color: var(--accent); }
+/* The button row's expanding side buttons: faded until pointed at or focused. */
+.app-page .app-actions > button.grow-label { opacity: 0.45; transition: opacity 0.15s ease; }
+.app-page .app-actions > button.grow-label:is(:hover, :focus-visible) { opacity: 1; }
+/* The button row: the unexpanded side buttons closer together. */
+.app-page .app-main-actions .app-actions { gap: 2px; }
+.app-page .app-actions > :is(button.grow-label, button.more-actions) { min-width: 42px; padding-inline: 10px; }
+.app-page .app-actions > button.skip-ez { margin-left: 8px; margin-right: 8px; }
+/* More room between the main button(s) and the side buttons. */
+.app-page .app-actions > :not(.grow-label, .more-actions) + :is(button.grow-label, button.more-actions) { margin-left: 24px; }
+/* My review's text box: see-through, a little lighter under the pointer; a smaller prompt; a scroll bar only once what's
+   written runs past it. */
+.app-page .my-review-box textarea.review-editor-note { background: color-mix(in srgb, var(--input-bg) 30%, transparent); border-color: transparent; overflow-y: auto; }
+.app-page .my-review-box textarea.review-editor-note:hover { background: color-mix(in srgb, var(--input-bg) 50%, transparent); }
+.app-page .my-review-box textarea.review-editor-note::placeholder { font-size: 12px; }
+.app-page .my-review-box textarea.review-editor-note:placeholder-shown { overflow: hidden; }
+/* The tested release, just an icon beside the player's name: its list opens from the icon, the choice in its tooltip. */
+.review-version-button { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 6px; border-radius: 6px; vertical-align: middle; color: var(--muted); }
+.review-version-button:hover, .review-version-button:focus-within { background: color-mix(in srgb, var(--strong) 10%, transparent); color: var(--strong); }
+.review-version-button[data-picked] { color: var(--accent); }
+.review-version-button > select.review-version-pick { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+/* The release's button looks as How did it run does: the same pill, its icon and a chevron. */
+.review-version-button { display: inline-flex; gap: 4px; width: auto; height: auto; padding: 4px 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); }
+/* How did it run: only as wide as what it shows. */
+.review-editor-result > select { field-sizing: content; }
+/* Choose version, above How did it run, both at the right. */
+.review-editor-head > .review-editor-picks { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; margin-left: auto; align-self: flex-start; }
+.review-editor-picks > .review-version-button { margin: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.review-editor-picks > .review-version-button[data-picked] { color: var(--text-2); }
+/* A finished review: its version above how it ran, at the right, as My review's. */
+.review-header > .review-picks { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; margin-left: auto; align-self: flex-start; }
+.review-version-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--strong) 8%, transparent); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* A known handheld or console-like PC, as a pill in place of the PC specs line. */
+.review-specs.review-devices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow: visible; }
+.review-device-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--strong); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* A review's system, as its icon. */
+.review-os { display: inline-flex; align-items: center; gap: 4px; vertical-align: -2px; white-space: pre; }
+/* A review too long for its card: fading out sooner and fully, with its device pills kept above the fade, bottom left. */
+.review-grid > .review[data-over]::after { height: 110px; background: linear-gradient(transparent, color-mix(in srgb, var(--review-tone) 14%, var(--panel)) 65%); }
+.review-grid > .review.panel:not([data-wide]):has(> .review-devices) { padding-bottom: 48px; }
+.review-grid > .review.panel:not([data-wide]) > .review-specs.review-devices { position: absolute; left: 20px; bottom: 12px; z-index: 2; max-width: calc(100% - 76px); margin: 0; opacity: 1; }
+/* Overall health's bubbles: quicker, up to about the box's middle, faint behind the words at its foot. */
+.how-it-runs > .health-bubbles { -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.35) 30%, #000 45%, #000 75%, transparent 95%); mask-image: linear-gradient(to top, rgb(0 0 0 / 0.2) 0%, rgb(0 0 0 / 0.35) 30%, #000 45%, #000 75%, transparent 95%); }
+.how-it-runs > .health-bubbles > .health-bubble { animation-name: health-bubble-mid; animation-duration: 5s; }
+.how-it-runs > .health-bubbles > .health-bubble[data-depth="far"] { animation-duration: 6.5s; }
+@keyframes health-bubble-mid {
+  0% { transform: translate(0, 0) scale(var(--s)); opacity: 0; }
+  15% { opacity: var(--o); }
+  50% { transform: translate(10px, -120px) scale(var(--s)); }
+  80% { opacity: var(--o); }
+  100% { transform: translate(-4px, -240px) scale(var(--s)); opacity: 0; }
+}
+/* Fewer at once, so they overlap less. */
+.how-it-runs > .health-bubbles > .health-bubble[data-depth="far"] { display: none; }
+/* The distant ones back, faint, behind the rest. */
+.how-it-runs > .health-bubbles > .health-bubble[data-depth="far"] { display: inline-flex; --o: 0.12; }
+/* More room at the sides of the README's words. */
+.app-page .readme.content-panel:not(.info-box):not(.discussions-box) .readme-body > :not(.readme-first-row) { padding-inline: 28px; }
+/* The page's tabs: bigger words, a little lower. */
+.app-page .detail-bar .detail-tabs > button { font-size: 22px; }
+.app-page .detail-bar { padding-top: 10px; }
+.app-page .detail-bar .detail-tabs { column-gap: 36px; }
+/* The banner's fade behind the tabs, darker. */
+.app-page > .app-backdrop.has-art::before { height: 260px; background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--bg) 80%, transparent) 50%, var(--bg) 75%); }
+:root:not([data-theme="light"]) .app-page > .app-backdrop.has-art::before { background: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.75) 50%, rgb(0 0 0 / 0.75) 70%, var(--bg) 100%); }
+/* Tabs not chosen: a lighter grey. */
+.app-page .detail-bar .detail-tabs > button[aria-selected="false"] { color: color-mix(in srgb, var(--fg) 25%, var(--muted)); opacity: 1; }
+/* More room between the README's title and buttons, and its words. */
+.app-page .readme-first-row { margin-bottom: 40px; }
+.app-page .readme .readme-link-buttons { margin: 28px 0 72px; }
+/* The words start well below whatever is above them. */
+.app-page .readme-body > .readme-first-row + * { padding-top: 32px; }
+.app-page .readme .readme-link-buttons + * { margin-top: 0; padding-top: 24px; }
+/* Active, only slightly wider than resting: nothing inside pushes it further. */
+.readme-head .readme-search-row > .readme-search { min-width: 0; max-width: 220px; }
+.readme-head .readme-search-row > .readme-search:is(:focus-within, :has(input:not(:placeholder-shown))) { max-width: 250px; }
+.readme-head .readme-search-row > .readme-search > input { flex: 1 1 0; min-width: 0; }
+.readme-head .readme-search-row > .readme-search .readme-tags { flex: 0 1 0; min-width: 0; overflow: hidden; }
+/* App details' section names: fainter, level with the top of their content. */
+.app-page .project-details.content-panel[data-open] > dl > div { align-items: flex-start; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { opacity: 0.4; align-self: flex-start; padding-top: 0; }
+.app-page .project-details.content-panel[data-open] > dl > div > dt { margin-right: 22px; }
+/* Manage's update dot, coloured as the release's kind. */
+.detail-tabs .tab-dot { flex: none; width: 9px; height: 9px; margin-left: -4px; align-self: center; border-radius: 50%; background: #22c55e; }
+.detail-tabs .tab-dot[data-kind="beta"] { background: #eab308; }
+.detail-tabs .tab-dot[data-kind="nightly"] { background: #a855f7; }
+/* Smaller, at the tab's top right. */
+.app-page .detail-tabs .tab-dot { width: 6px; height: 6px; margin: 0 0 0 -8px; align-self: flex-start; transform: translateY(-2px); }
+/* The Update button: its release kind's icon, in that kind's colour. */
+button.update-to { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+button.update-to > svg { flex: none; color: #22c55e; }
+button.update-to[data-kind="beta"] > svg { color: #eab308; }
+button.update-to[data-kind="nightly"] > svg { color: #a855f7; }
+/* Updates' "Update to" section: its heading over Pioneer mode and Releases. */
+.files-box-section { margin: 0; padding: 14px 0 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }

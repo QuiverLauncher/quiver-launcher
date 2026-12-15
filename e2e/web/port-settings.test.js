@@ -65,15 +65,15 @@ after(async () => {
 test("a port without settings has no Settings tab", async () => {
   await settingsAre(null);
   await openPage();
-  await page.getByRole("tab", { name: "Releases & Folders" }).waitFor();
-  assert.equal(await page.getByRole("tab", { name: "Settings" }).count(), 0);
+  await page.getByRole("tab", { name: "Manage" }).waitFor();
+  assert.equal(await page.getByRole("tab", { name: "Game settings" }).count(), 0);
   assert.deepEqual(s.errors, []);
 });
 
 test("a port's settings show in groups, greyed out where they don't apply, with advanced ones hidden", async () => {
   await settingsAre(structuredClone(VIEW));
   await openPage();
-  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Game settings" }).click();
   const panel = page.locator(".port-settings");
   await panel.waitFor();
   assert.deepEqual(await panel.locator(".section-title").allInnerTexts(), ["VIDEO", "CONTROLS"]);
@@ -97,7 +97,7 @@ test("a port's settings show in groups, greyed out where they don't apply, with 
 test("a change is sent to the launcher, and a slider once it stops", async () => {
   await settingsAre(structuredClone(VIEW));
   await openPage();
-  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Game settings" }).click();
   const panel = page.locator(".port-settings");
   await panel.getByLabel("Fullscreen").selectOption("0");
   await panel.locator(".port-slider input").fill("2.5");

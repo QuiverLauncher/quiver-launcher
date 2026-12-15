@@ -6,15 +6,15 @@
 import { animalFor } from "./animal-avatar";
 import { kindOf, type ReleaseKind } from "./detail";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert } from "lucide-react";
+import { Send, ArrowDownWideNarrow as SortNewest, ArrowUpNarrowWide as SortOldest, Monitor, PackageCheck, BadgeCheck, ChevronDown, CircleCheck, CircleX, Cpu, MessageSquare, Pencil, TriangleAlert, History, Gamepad2, Globe } from "lucide-react";
 import { PenLine as SectionPenLine } from "lucide-react";
 import { Activity as SectionActivity, MessageSquareText as SectionMessageSquareText, Filter } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import { tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Page, type Release } from "@quiverlauncher/api";
-import { OS_ICONS, OS_NAMES, Score, fullDate } from "@quiverlauncher/ui";
+import { tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Os, type Page, type Release } from "@quiverlauncher/api";
+import { OS_ICONS, OS_NAMES, Score, fullDate, PlatformIcons } from "@quiverlauncher/ui";
 import { useLauncher } from "./store";
 import { useAccount } from "./account";
 import { NOTE_LIMIT, NOT_SURE, clearDraft, missing, readDraft, saveDraft } from "./reviewDraft";
@@ -125,6 +125,17 @@ function ReviewSort({ value: f, set }: { value: ReviewFilterState; set: (f: Revi
   );
 }
 
+const GLOBAL_REVIEW_FILTERS = "review-filters-global";
+/** The filters made global (Make global), else none on. */
+function globalReviewFilters(): ReviewFilterState {
+  try {
+    const kept = JSON.parse(localStorage.getItem(GLOBAL_REVIEW_FILTERS) ?? "null") as Partial<ReviewFilterState> | null;
+    return { ...NO_FILTERS, ...kept, results: { ...NO_FILTERS.results, ...kept?.results } };
+  } catch {
+    return NO_FILTERS;
+  }
+}
+
 function ReviewFilters({ value: f, set, latest, myVersion, os }: { value: ReviewFilterState; set: (f: ReviewFilterState) => void; latest: Partial<Record<ReleaseKind, string>>; myVersion?: string; os: string }) {
   const toggle = (key: "mySystem" | "myVersion" | "similarPc" | "written" | "replied" | "hideFixed", Icon: ComponentType<{ size?: number; "aria-hidden"?: boolean | "true" }>, name: ReactNode, tip: string, disabled = false) => (
     // A pill pressed on or off, blue while on.
@@ -133,6 +144,17 @@ function ReviewFilters({ value: f, set, latest, myVersion, os }: { value: Review
       {name}
     </button>
   );
+  // Make global: these filters as every app's starting ones.
+  const [madeGlobal, setMadeGlobal] = useState(false);
+  const makeGlobal = () => {
+    try {
+      localStorage.setItem(GLOBAL_REVIEW_FILTERS, JSON.stringify(f));
+    } catch {
+      /* Not kept: this page still shows them. */
+    }
+    setMadeGlobal(true);
+    window.setTimeout(() => setMadeGlobal(false), 2000);
+  };
   const versions: [ReviewFilterState["version"], ReactNode, string | undefined][] = [
     ["all", t`All versions`, undefined],
     ["stable", t`Latest stable`, latest.stable],
@@ -196,6 +218,11 @@ function ReviewFilters({ value: f, set, latest, myVersion, os }: { value: Review
             </button>
           );
         })}
+        {/* At the right: these filters for every app's page, as the Releases filters have. */}
+        <button type="button" className="release-make-global" data-tip={t({ message: "Use these filters on every app's Reviews tab", comment: "Tooltip on the review filters' Make global button" })} onClick={makeGlobal}>
+          <Globe size={14} aria-hidden="true" />
+          {madeGlobal ? t({ message: "Made global", comment: "Releases filters' Make global button, just pressed" }) : t({ message: "Make global", comment: "Button at the right of an app's Releases filters: they apply to every app" })}
+        </button>
       </div>
     </div>
   );
@@ -315,77 +342,29 @@ function themesOf(body: string): Set<number> {
 }
 
 /**
- * Recent reviews say: the themes several of the reviews loaded bring up ("Easy setup", "Crashes after start screen"),
- * as pills in their tone's colour, most mentioned first. Nothing when no theme comes up twice.
+ * The themes several recent reviews bring up ("Easy setup", "Crashes after start screen"), as bubbles rising behind
+ * Overall health, each in its own tone.
  */
-function RecentSay({ reviews, inline, face }: { reviews: Feedback[]; inline?: boolean; /** Inside Overall health, taking turns with it. */ face?: boolean }) {
+function WordBubbles({ reviews }: { reviews?: Feedback[] }) {
   const found = useMemo(() => {
+    if (!reviews?.length) return [];
     const least = Math.max(2, Math.ceil(reviews.length * 0.05));
     const each = reviews.map((r) => themesOf(r.body));
     return THEMES.map(([label, tone], i) => ({ label, tone, count: each.filter((themes) => themes.has(i)).length }))
       .filter((theme) => theme.count >= least)
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8);
+      .slice(0, 4);
   }, [reviews]);
   if (!found.length) return null;
-  // In Overall health beside the page's tabs: the pills alone, under a small title.
-  if (inline)
-    return (
-      <div className="recent-say-inline">
-        <h3 className="recent-say-inline-title">
-          <Trans comment="Over the themes recent reviews bring up, in the small Overall health box beside an app's tabs">Recent reviews say</Trans>
-        </h3>
-        <ul className="recent-say-pills">
-          {found.slice(0, 5).map(({ label, tone, count }) => (
-            <li key={label.id} className="recent-say-pill" data-tone={tone} data-tip={plural(count, { one: "# review says so", other: "# reviews say so" })}>
-              {i18n._(label)}
-              <span className="recent-say-count">{count}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    );
-  const Box = face ? "div" : "section";
   return (
-    <Box className={face ? "health-recent" : "panel content-panel recent-say"} aria-labelledby="recent-say-title">
-      <h2 id="recent-say-title" className="eyebrow section-title">
-        <SectionMessageSquareText size={15} aria-hidden="true" />
-        <Trans comment="Heading over the themes recent reviews of an app bring up">RECENT REVIEWS SAY</Trans>
-      </h2>
-      <ul className="recent-say-pills">
-        {found.map(({ label, tone, count }) => (
-          <li key={label.id} className="recent-say-pill" data-tone={tone} data-tip={plural(count, { one: "# review says so", other: "# reviews say so" })}>
-            {i18n._(label)}
-            <span className="recent-say-count">{count}</span>
-          </li>
-        ))}
-      </ul>
-      {/* How it was worked out: the reviews read, and how far back they go. */}
-      <p className="recent-say-note">{sayFrom(reviews)}</p>
-    </Box>
+    <div className="health-bubbles" aria-hidden="true">
+      {found.map(({ label, tone }, i) => (
+        <span key={label.id} className="health-bubble" data-tone={tone} data-depth={i < 2 ? "near" : "mid"} style={{ left: `${[4, 54, 28, 74][i]}%`, animationDelay: `${-i * 1.25}s` }}>
+          {i18n._(label)}
+        </span>
+      ))}
+    </div>
   );
-}
-
-/** Whether Recent reviews say has anything to show for these reviews (as RecentSay works it out). */
-function hasRecentSay(reviews: Feedback[]) {
-  const least = Math.max(2, Math.ceil(reviews.length * 0.05));
-  const each = reviews.map((r) => themesOf(r.body));
-  return THEMES.some((_, i) => each.filter((themes) => themes.has(i)).length >= least);
-}
-
-/** "From the latest 24 reviews, over the past 3 months": what Recent reviews say is read from. */
-function sayFrom(reviews: Feedback[]): string {
-  const count = reviews.length;
-  const oldest = Math.min(...reviews.map((r) => r.createdAt));
-  const days = Math.max(1, Math.round((Date.now() - oldest) / 86_400_000));
-  const months = Math.round(days / 30);
-  const span =
-    days < 14
-      ? plural(days, { one: "the past day", other: "the past # days" })
-      : days < 60
-        ? plural(Math.round(days / 7), { one: "the past week", other: "the past # weeks" })
-        : plural(months, { one: "the past month", other: "the past # months" });
-  return plural(count, { one: `From the latest review, over ${span}`, other: `From the latest # reviews, over ${span}` });
 }
 
 /**
@@ -417,8 +396,27 @@ const shortGpu = (gpu: string) =>
     .replace(/\s{2,}/g, " ")
     .trim();
 
-export function SpecsLine({ specs, specsPublic }: { specs?: FeedbackSpecs; specsPublic?: boolean }) {
-  if (!specs) return null;
+/** Handhelds and console-like PCs, by their chip where only they have it, or by name where the player writes it. */
+const DEVICES: { name: string; said: RegExp; chip?: RegExp }[] = [
+  { name: "Steam Deck", said: /\bsteam ?deck\b/i, chip: /custom (apu|gpu) 0(405|932)|van ?gogh|sephiroth/i },
+  { name: "Steam Machine", said: /\bsteam ?machine\b/i },
+  { name: "ROG Xbox Ally", said: /\bxbox (rog )?ally\b|\brog xbox ally\b/i },
+  { name: "ROG Ally", said: /\brog ally\b/i },
+  { name: "Legion Go", said: /\blegion go\b/i },
+  { name: "MSI Claw", said: /\bmsi claw\b/i },
+];
+
+/** The device a player tried an app on: told by its parts first, else by what they wrote. */
+export function devicesOf(specs: FeedbackSpecs | undefined, words: string) {
+  const parts = specs ? [specs.cpu, specs.gpu].join(" ") : "";
+  const byChip = DEVICES.filter((d) => d.chip?.test(parts));
+  return (byChip.length ? byChip : DEVICES.filter((d) => d.said.test(words))).map((d) => d.name);
+}
+
+export function SpecsLine({ specs, specsPublic, words = "" }: { specs?: FeedbackSpecs; specsPublic?: boolean; words?: string }) {
+  const devices = devicesOf(specs, words);
+  if (!specs && !devices.length) return null;
+  specs ??= {};
   const ram = specs.ramGb === undefined ? undefined : i18n.number(specs.ramGb);
   const parts = [
     specs.osVersion && shortOs(specs.osVersion),
@@ -426,6 +424,23 @@ export function SpecsLine({ specs, specsPublic }: { specs?: FeedbackSpecs; specs
     specs.gpu && shortGpu(specs.gpu),
     ram !== undefined && t({ message: `${ram} GB RAM`, comment: "The memory of the computer a player tried an app on" }),
   ].filter(Boolean);
+  // A known device: its name as a pill, in place of the parts (which its tooltip keeps).
+  if (devices.length)
+    return (
+      <p className="review-specs review-devices">
+        {devices.map((name) => (
+          <span key={name} className="review-device-pill" data-tip={parts.length ? parts.join(" · ") : undefined}>
+            <Gamepad2 size={13} aria-hidden="true" />
+            {name}
+          </span>
+        ))}
+        {specsPublic === false && (
+          <span className="chip">
+            <Trans comment="On PC specs only the app's developer and the player who shared them can see">Not shown to other players</Trans>
+          </span>
+        )}
+      </p>
+    );
   if (!parts.length) return null;
   return (
     // The whole line as its tooltip too: cut short with "…" where it doesn't fit.
@@ -632,7 +647,7 @@ export function HealthBubbles({ entry, reviews }: { entry: Entry; reviews?: Feed
   const mixed = picked.map((r, i) => [r, (i * 7) % picked.length] as const).sort((x, y) => x[1] - y[1]).map(([r]) => r);
   // Every worded review in turn, those first; each place takes the next one each time round, so they don't repeat.
   const queue = [...mixed, ...worded.filter((r) => !mixed.includes(r))];
-  const depths: Depth[] = [..."nm".split("").map((d) => (d === "n" ? "near" : "mid") as Depth), ...Array<Depth>(4).fill("far")];
+  const depths: Depth[] = [..."nm".split("").map((d) => (d === "n" ? "near" : "mid") as Depth), ...Array<Depth>(8).fill("far")];
   return (
     <div className="health-bubbles" aria-hidden="true">
       {depths.map((depth, i) => (
@@ -740,7 +755,7 @@ export function HealthGlance({ entry }: { entry: Entry }) {
   );
 }
 
-export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { entry: Entry; onOpen?: () => void; /** Its bubbles behind it (not where what holds it has its own). */ bubbles?: boolean; /** Player feedback's: Recent reviews say takes turns with it, in its place. */ recentReviews?: Feedback[] }) {
+export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { entry: Entry; onOpen?: () => void; /** Its bubbles behind it (not where what holds it has its own). */ bubbles?: boolean; /** Player feedback's: the reviews its bubbles are read from. */ recentReviews?: Feedback[] }) {
   // `reportIssues` counts minor and major issues; older sites don't tell them apart, so theirs read as major.
   const issues = entry.reportIssues ?? 0;
   const minor = entry.reportMinor ?? 0;
@@ -760,31 +775,7 @@ export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { en
     return () => void (live = false);
   }, [entry.slug, onOpen ? 1 : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // What most players said, tinting the box (app.css): the answer given most.
-  // With Recent reviews say to show: it and Overall health take turns, each fading in in the other's place, a few
-  // seconds each; a scroll of the wheel over the box turns to the other at once.
-  const turns = useMemo(() => Boolean(recentReviews && hasRecentSay(recentReviews)), [recentReviews]);
-  const [face, setFace] = useState<"health" | "recent">("health");
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!turns) return setFace("health");
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) setFace((f) => (f === "health" ? "recent" : "health"));
-    }, face === "health" ? 7000 : 5000);
-    return () => window.clearTimeout(timer);
-  }, [turns, face, round]);
   const box = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || !turns) return;
-    const wheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) < 4) return;
-      e.preventDefault();
-      setFace((f) => (f === "health" ? "recent" : "health"));
-      setRound((r) => r + 1);
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
-  }, [turns]);
   // Its counts in full ("7 people said it ran great") that don't fit on one row: without "people" ("7 said it ran
   // great"), marked tight (app.css). Measured in full each time the box changes size.
   const countsRow = useRef<HTMLSpanElement>(null);
@@ -813,10 +804,11 @@ export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { en
   }, [total, said.runs, said.minor, said.major, said.broken]);
   const consensus = total > 0 ? TIERS.reduce((best, result) => (said[result] > said[best] ? result : best), TIERS[0]) : undefined;
   return (
-    <section ref={box} className="panel content-panel how-it-runs" data-face={turns ? face : undefined} data-consensus={consensus ? RESULTS[consensus].tone : undefined} aria-labelledby="how-it-runs-title">
+    <section ref={box} className="panel content-panel how-it-runs" data-consensus={consensus ? RESULTS[consensus].tone : undefined} aria-labelledby="how-it-runs-title">
       {/* What most said, as a review's badge, at the top right (said once: not again under it). */}
       {consensus && <ResultBadge result={consensus} />}
       {bubbles && <HealthBubbles entry={entry} reviews={recentReviews ?? recent} />}
+      <WordBubbles reviews={recentReviews ?? recent} />
       <h2 id="how-it-runs-title" className="eyebrow section-title">
         <SectionActivity size={15} aria-hidden="true" />
         <Trans comment="Heading beside an app's README: what players said of how it runs, overall">OVERALL HEALTH</Trans>
@@ -845,8 +837,6 @@ export function HowItRuns({ entry, onOpen, recentReviews, bubbles = true }: { en
           {TIERS.map((result) => said[result] > 0 && <span key={result} className={`runs-${RESULTS[result].tone}`} style={{ flexGrow: said[result] }} />)}
         </div>
       )}
-      {onOpen && recent && recent.length > 5 && <RecentSay reviews={recent} inline />}
-      {turns && recentReviews && <RecentSay reviews={recentReviews} face />}
       {onOpen && (
         <button type="button" className="text-button" onClick={onOpen}>
           {total ? <Trans>See what players said</Trans> : <Trans>Be the first to say how it runs</Trans>}
@@ -943,7 +933,7 @@ export function FeedbackTab({
   const { user } = useAccount();
   const install = installs[entry.id];
   // The list's filters (ReviewFilters): as left for this app, while the page is open.
-  const [filters, setFilters] = useState<ReviewFilterState>(NO_FILTERS);
+  const [filters, setFilters] = useState<ReviewFilterState>(globalReviewFilters);
   // The filters in their box under the title, opened by the filter button beside the order.
   // As left last, on every app's page: closed by hand, it stays closed.
   const [filtersOpen, setFiltersOpenState] = useState(() => localStorage.getItem("review-filters-open") === "1");
@@ -1088,7 +1078,7 @@ export function FeedbackTab({
   // One box of the page on its own (a wide page shows each where the player put it): the player's review, or the health.
   if (part === "review" || part === "health")
     return (
-      <section className="feedback feedback-part" aria-label={t`Player feedback`}>
+      <section className="feedback feedback-part" aria-label={t`Reviews`}>
         <div className="feedback-first-row" data-part={part}>
           {part === "review" ? (
             // Its own box, as Overall health's: its title, and as tall; blue until shared, then the colour of what it says.
@@ -1106,7 +1096,7 @@ export function FeedbackTab({
       </section>
     );
   return (
-    <section className="feedback" aria-label={t`Player feedback`}>
+    <section className="feedback" aria-label={t`Reviews`}>
       {/* The first row: the prompt (or what you shared), How it runs, and what recent reviews say, side by side. */}
       {part !== "list" && <div className="feedback-first-row">
       {reviewEl}
@@ -1115,7 +1105,7 @@ export function FeedbackTab({
       {/* The reviews' own title, as the Releases tab's, then their filters. */}
       <h3 className="release-section-title feedback-list-title">
         <SectionMessageSquareText size={16} aria-hidden="true" />
-        <Trans comment="Title over the list of players' reviews and its filters, in the Player feedback box">Player feedback</Trans>
+        <Trans comment="Title over the list of players' reviews and its filters, in the Reviews box">Reviews</Trans>
         {/* As the library's search bar has it: lit while the filters show. */}
         <button type="button" className={`tool icon-only review-filter-button${filtersOpen ? " on" : ""}`} aria-label={t`Filters`}
           data-tip={t`Filters`}
@@ -1213,21 +1203,24 @@ export function FeedbackTab({
                       </span>}
                   </strong>
                   <small>
-                    {[fullDate(review.createdAt), review.platform && OS_NAMES[review.platform]].filter(Boolean).join(" · ")}
-                    {/* The version it was tried on, picked out: bold, bigger, on a soft chip. */}
-                    {review.version && (
-                      <>
-                        {" · "}
-                        <b className="review-version">{review.version}</b>
-                      </>
-                    )}
+                    {fullDate(review.createdAt)}
+                    {review.platform && <span className="review-os" data-tip={OS_NAMES[review.platform]}> · <PlatformIcons os={[review.platform]} /></span>}
                   </small>
                 </div>
               </div>
-              <ResultBadge result={tierOf(review)} />
+              {/* As My review's: the version it was tried on above how it ran, at the right. */}
+              <div className="review-picks">
+                {review.version && (
+                  <span className="review-version-chip">
+                    <History size={14} aria-hidden="true" />
+                    {review.version}
+                  </span>
+                )}
+                <ResultBadge result={tierOf(review)} />
+              </div>
             </div>
             {review.body && <p className="review-body">{withLead(review.body)}</p>}
-            <SpecsLine specs={review.specs} specsPublic={review.specsPublic} />
+            <SpecsLine specs={review.specs} specsPublic={review.specsPublic} words={review.body} />
             {review.fixed && (
               <p className="fixed-note">
                 <CircleCheck size={13} aria-hidden /> {t`The developer says ${review.fixed.version} fixed this.`}
@@ -1445,17 +1438,30 @@ function ReviewEditor({
             <small>
               {fullDate(Date.now())}
               {" · "}
-              <select className="review-editor-pick" aria-label={t`Tested on`} required value={platform} onChange={(e) => choosePlatform(e.target.value)}>
-                <option value="">{t`Choose a platform`}</option>
-                {Object.entries(OS_NAMES).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              {" · "}
-              <select className="review-editor-pick review-version" aria-label={t`Tested release`} required={releases.length > 0} value={releaseId} onChange={(e) => edit(setReleaseId)(e.target.value)}>
-                <option value="">{t`Choose a release`}</option>
+              {here && startPlatform !== "" ? (
+                <span className="review-os" data-tip={OS_NAMES[platform] ?? OS_NAMES[here]}>
+                  <PlatformIcons os={[OS_NAMES[platform] ? (platform as Os) : (here as Os)]} />
+                </span>
+              ) : (
+                <select className="review-editor-pick" aria-label={t`Tested on`} required value={platform} onChange={(e) => choosePlatform(e.target.value)}>
+                  <option value="">{t`Choose a platform`}</option>
+                  {Object.entries(OS_NAMES).map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </small>
+          </div>
+        </div>
+        <div className="review-editor-picks">
+            <span className="review-version-button" data-tip={t`The version you tried`} data-picked={releaseId ? "" : undefined}>
+              <History size={14} aria-hidden="true" />
+              <span>{releaseId === NOT_SURE ? t({ message: "Not sure", comment: "Which release the player tested" }) : (releases.find((r) => r.id === releaseId)?.version ?? t`Choose version`)}</span>
+              <ChevronDown size={13} aria-hidden="true" />
+              <select className="review-version-pick" aria-label={t`Tested release`} required={releases.length > 0} value={releaseId} onChange={(e) => edit(setReleaseId)(e.target.value)}>
+                <option value="">{t`Choose version`}</option>
                 <option value={NOT_SURE}>{t({ message: "Not sure", comment: "Which release the player tested" })}</option>
                 {releases.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -1463,9 +1469,7 @@ function ReviewEditor({
                   </option>
                 ))}
               </select>
-            </small>
-          </div>
-        </div>
+            </span>
         <div ref={answers} className={`result-badge review-editor-result ${result ? RESULTS[result].tone : "empty"}`}>
           {result &&
             (() => {
@@ -1481,6 +1485,7 @@ function ReviewEditor({
             ))}
           </select>
           <ChevronDown size={13} aria-hidden="true" />
+        </div>
         </div>
       </div>
       <textarea
@@ -1501,11 +1506,11 @@ function ReviewEditor({
       <CharacterCount id="review-note-count" length={body.length} limit={NOTE_LIMIT} />
       {shownSpecs && (
         <div className="review-specs-choice">
-          <SpecsLine specs={shownSpecs} />
-          <label className="toggle">
+          <SpecsLine specs={shownSpecs} words={body} />
+          <label className="toggle" data-tip={t`Show my PC specs`} data-tip-desc={t`Other players see the computer you tried it on beside your review: system, processor, graphics card and memory. Switched off, only you, the app's developer and Quiver staff can see them.`}>
             <input type="checkbox" checked={showSpecs} onChange={(e) => edit(setSpecsPublic)(e.target.checked)} />
             <span>
-              <Trans>Show my PC specs to other players</Trans>
+              <Trans>Show my PC specs</Trans>
             </span>
           </label>
         </div>

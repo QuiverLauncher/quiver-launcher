@@ -20,7 +20,7 @@ test("the Community page opens from the top bar, and an app's page has a Discuss
   for (let i = 0; i < 4 && (await back()) !== "main"; i++);
   assert.equal(await where(), "main");
   assert.equal(await appPage(), "page: Test Port");
-  await section("Player feedback");
-  await everything("its Player feedback & Discussions");
+  await section("Reviews");
+  await everything("its Reviews & Discussions");
   assert.deepEqual(s.errors, []);
 });

@@ -35,14 +35,14 @@ test("resting on a card asks for its details and README, and the page opens with
     assert.ok(!asked(s).includes("/api/v1/apps/test-port/release-history?limit=100"), "release history waits for the Releases tab");
     assert.ok(!asked(s).includes(NEWEST), `the newest releases weren't: ${asked(s).join(", ")}`);
     assert.ok(!asked(s).some((r) => r.startsWith("/api/v1/developers/")), "nor the developer's profile");
-    // Release history waits until the pointer comes to the Releases tab.
-    await s.page.getByRole("tab", { name: /Releases/ }).hover();
+    // Release history waits until the pointer comes to the Manage tab.
+    await s.page.getByRole("tab", { name: /Manage/ }).hover();
     await s.until(() => asked(s).includes("/api/v1/apps/test-port/release-history?limit=100"));
     // The feedback form lists the newest releases: asked for once the pointer comes to its tab.
-    await s.page.getByRole("tab", { name: /Player feedback/ }).hover();
+    await s.page.getByRole("tab", { name: /Reviews/ }).hover();
     await s.until(() => asked(s).includes(NEWEST));
-    // Player feedback & Discussions carries the discussion count from details with no live site to ask.
-    await s.page.getByRole("tab", { name: /Player feedback/ }).click();
+    // Reviews & Discussions carries the discussion count from details with no live site to ask.
+    await s.page.getByRole("tab", { name: /Reviews/ }).click();
     await s.page.locator(".app-content").getByText("Discussions").first().waitFor();
     assert.deepEqual(s.errors, []);
   } finally {

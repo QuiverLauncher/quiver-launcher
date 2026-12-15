@@ -36,7 +36,7 @@ import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { foldFeatureLists } from "./readme-features";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, pioneerOn, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
+import { updatesOf, earlyHereFor, pioneerOn, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -963,6 +963,12 @@ function FileRow({ file, release, action, primary }: { file: Asset; release: His
   );
 }
 
+/** A release kind's icon alone. */
+export function KindMark({ release }: { release: { prerelease: boolean; version: string } }) {
+  const Icon = KIND_ICONS[kindOf(release)];
+  return <Icon size={15} aria-hidden="true" />;
+}
+
 export function ReleaseKindIcon({ release }: { release: { prerelease: boolean; version: string } }) {
   const kind = kindOf(release);
   const Icon = KIND_ICONS[kind];
@@ -1700,7 +1706,7 @@ export function PioneerMode({ entry, anchored }: { entry: Entry; anchored?: bool
       {/* Its two choices as the releases mark them; either way it asks first (PioneerDialog), changing once the player
           says so. */}
       <div className="segmented" role="group" aria-label={t`Pioneer mode`}>
-        <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified`} onClick={() => pioneer && setPioneerAsk("off")}>
+        <button type="button" disabled={anchored} aria-pressed={!pioneer} data-tip={t`Only releases Quiver has verified. Takes 48 h from release to verify`} onClick={() => pioneer && setPioneerAsk("off")}>
           <ShieldCheck size={14} aria-hidden="true" />
           <span className="seg-label">{t({ message: "Verified only", comment: "Pioneer mode choice: verified releases only" })}</span>
         </button>
@@ -3141,6 +3147,8 @@ export function Versions({
   const [asking, setAsking] = useState<{ version: Version; pin: boolean; pickFile?: boolean } | null>(null);
   // A blocked release the player chose: installed only once they tick that they understand; `pin` keeps the app on it after.
   const [insisting, setInsisting] = useState<{ version: Version; pin?: boolean; pickFile?: boolean } | null>(null);
+  // An older version picked while updates are Automatic.
+  const [switching, setSwitching] = useState<{ version: Version; pickFile: boolean } | null>(null);
   const [understood, setUnderstood] = useState(false);
   const install = installs[entry.id];
   const pinned = install?.updates === "pinned";
@@ -3192,13 +3200,17 @@ export function Versions({
       setVersions(e instanceof Error ? e.message : String(e));
     }
   }
-  async function installVersion(version: Version, pin: boolean, pickFile = false) {
+  async function installVersion(version: Version, pin: boolean, pickFile = false, method?: "ask" | "auto") {
+    // Going back while updates are Automatic: asked first whether to keep it so.
+    const newest = (catalog[entry.id] ?? entry).verified;
+    if (!pin && !method && newest && version.release.releasedAt < newest.releasedAt && updatesOf(settings, install) === "auto") return setSwitching({ version, pickFile });
     const blocked = !custom && version.state === "blocked" ? (version.reasons[0] ?? "Quiver blocked this release.") : undefined;
     // By its version: a verified one installs from the effect that found it, before `started` is set.
     const asset = start && bare(version.release.version) === bare(start.version) ? start.asset : undefined;
     const result = await get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
     // If the player cancelled a prompt (e.g. Which download?) from the Versions list, keep Versions open so they return right to it.
     if (result === "cancelled" && !start) return;
+    if (method === "ask" && result !== "cancelled") setUpdates(entry.id, "ask");
     setVersions(null);
     onClose?.();
   }
@@ -3209,6 +3221,39 @@ export function Versions({
     const offered = Boolean(early && bare(early) === bare(version.release.version)) && !scanAsks(version.scan);
     if (version.state === "unverified" && !custom && !offered) return setAsking({ version, pin, pickFile });
     void installVersion(version, pin, pickFile);
+  }
+  if (switching) {
+    const close = () => (switching.version === started ? onClose?.() : setSwitching(null));
+    const version = versionLabel(switching.version.release.version);
+    const go = (pin: boolean, method?: "ask" | "auto") => {
+      setSwitching(null);
+      setInsisting(null);
+      setAsking(null);
+      void installVersion(switching.version, pin, switching.pickFile, method);
+    };
+    return (
+      <Dialog label={t`Updates are set to Automatic`} onClose={close}>
+        <div className="detail-body unverified-prompt">
+          <h2>
+            <Trans>Updates are set to Automatic</Trans>
+          </h2>
+          <p>
+            <Trans>You're installing {version}, an older version. Automatic won't put the latest back now, but it installs the next new release by itself. Switch the update method?</Trans>
+          </p>
+          <div className="row">
+            <button className="primary" autoFocus onClick={() => go(true)}>
+              <Trans>Anchor to {version}</Trans>
+            </button>
+            <button onClick={() => go(false, "ask")}>
+              <Trans>Switch to Offer</Trans>
+            </button>
+            <button onClick={() => go(false, "auto")}>
+              <Trans>Keep Automatic</Trans>
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    );
   }
   if (insisting) {
     const close = () => (insisting.version === started ? onClose?.() : setInsisting(null));

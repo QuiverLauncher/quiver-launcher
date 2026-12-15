@@ -152,5 +152,5 @@ test("the menu opens the app's page at its whole README, Back returns to the sam
   assert.equal(await main(), y, "Browse is where it was");
 
   await inMenu("tampered-port", "Share feedback…");
-  await page.getByRole("tab", { name: /Player feedback/, selected: true }).waitFor();
+  await page.getByRole("tab", { name: /Reviews/, selected: true }).waitFor();
 });

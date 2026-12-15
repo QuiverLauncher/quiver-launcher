@@ -1208,6 +1208,17 @@ export function HeroInfo({
           <>
             <div className="menu-title" aria-hidden="true">{t({ message: "Show in At a glance", comment: "Title of At a glance's right-click menu: which kinds of card it shows for this app" })}</div>
             <hr className="menu-divider" />
+            {/* At a glance itself, on or off, as the banner's own menu has it: on a library banner, or an info page. */}
+            {(
+              <>
+                <button type="button" role="menuitemcheckbox" aria-checked={onBanner ? libraryView.view.bannerGlance : true} onClick={() => (onBanner ? libraryView.set({ bannerGlance: !libraryView.view.bannerGlance }) : setSettings((s) => ({ ...s, infoGlanceOff: true })))}>
+                  <Telescope size={15} aria-hidden="true" />
+                  {t({ message: "Show At a glance", comment: "At a glance's right-click menu on a library banner: shows or hides At a glance there" })}
+                  <span className="game-menu-check glance-menu-check">{(onBanner ? libraryView.view.bannerGlance : true) && <Check size={15} />}</span>
+                </button>
+                <hr className="menu-divider" />
+              </>
+            )}
             {kinds.map((kind) => {
               const [icon, label] = kindLabel(kind);
               const on = !off.includes(kind);
@@ -1219,17 +1230,6 @@ export function HeroInfo({
                 </button>
               );
             })}
-            {/* At a glance itself, on or off, as the banner's own menu has it: on a library banner, or an info page. */}
-            {(
-              <>
-                <hr className="menu-divider" />
-                <button type="button" role="menuitemcheckbox" aria-checked={onBanner ? libraryView.view.bannerGlance : true} onClick={() => (onBanner ? libraryView.set({ bannerGlance: !libraryView.view.bannerGlance }) : setSettings((s) => ({ ...s, infoGlanceOff: true })))}>
-                  <Telescope size={15} aria-hidden="true" />
-                  {t({ message: "Show At a glance", comment: "At a glance's right-click menu on a library banner: shows or hides At a glance there" })}
-                  <span className="game-menu-check glance-menu-check">{(onBanner ? libraryView.view.bannerGlance : true) && <Check size={15} />}</span>
-                </button>
-              </>
-            )}
           </>
         )}
       </Popover>

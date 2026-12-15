@@ -20,7 +20,7 @@ async function form(installs, config = { os: "linux", osVersion: "steamos 3.7.13
   const { page } = s;
   await page.locator('article[data-slug="test-port"]').first().hover();
   await page.locator('article[data-slug="test-port"] .card-open').first().click();
-  await page.getByRole("tab", { name: /Player feedback/ }).click();
+  await page.getByRole("tab", { name: /Reviews/ }).click();
   await page.locator(".share-prompt .share-result").first().click();
   const dialog = page.locator('[role="dialog"]');
   await dialog.locator("button.sign-in-provider").last().click();
@@ -97,9 +97,11 @@ test("PC specs can be kept from other players, and aren't sent for feedback on a
   const s = await form({ [ID]: { version: "1.0.0", releaseId: RELEASE, folder: "test-port", executables: [] } });
   try {
     const { page, editor } = s;
-    const box = editor.getByRole("checkbox", { name: "Show my PC specs to other players" });
+    const box = editor.getByRole("checkbox", { name: "Show my PC specs" });
     assert.ok(await box.isChecked(), "shown, to start with");
-    await editor.locator(".review-specs").filter({ hasText: "SteamOS 3.7.13 · AMD Custom APU 0405 · AMD Custom GPU 0405 · 14.5 GB RAM" }).waitFor({ state: "attached" });
+    const pill = editor.locator(".review-device-pill", { hasText: "Steam Deck" });
+    await pill.waitFor({ state: "attached" });
+    assert.equal(await pill.getAttribute("data-tip"), "SteamOS 3.7.13 · AMD Custom APU 0405 · AMD Custom GPU 0405 · 14.5 GB RAM");
     await box.uncheck();
     await editor.getByRole("button", { name: "Share", exact: true }).click();
     await editor.waitFor({ state: "detached" });

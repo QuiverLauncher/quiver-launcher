@@ -213,7 +213,7 @@ test("the Manage tab changes the format an installed app's updates take", async 
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
     await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await s.page.locator('[aria-label="App sections"] button', { hasText: "Releases & Folders" }).click();
+    await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
     const format = s.page.getByLabel("Download format");
     assert.equal(await format.inputValue(), "archive");
     if (process.env.SHOT_DIR) await format.locator("xpath=..").screenshot({ path: `${process.env.SHOT_DIR}/download-format.png` });
@@ -289,7 +289,7 @@ test("Versions dialog Choose file… aligns across rows, shows installed file, a
   const openChangeVersion = async (s) => {
     await s.page.locator("article[data-slug]").first().hover();
     await s.page.locator("article[data-slug] .card-open").first().click();
-    await s.page.getByRole("tab", { name: "Releases & Folders" }).click();
+    await s.page.getByRole("tab", { name: "Manage" }).click();
     await s.page.getByRole("button", { name: "Change version" }).click();
   };
   try {
@@ -387,7 +387,7 @@ test("Releases tab folds unoffered files, lets you switch files on the installed
   try {
     await s.page.locator('article[data-slug="test-port"]').first().hover();
     await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await s.page.locator('[aria-label="App sections"] button', { hasText: "Releases" }).click();
+    await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
     const card = s.page.locator("article.release").first();
     await card.waitFor();
     // Releases start collapsed in the timeline; open the release card and its folded extra files first.
@@ -629,6 +629,41 @@ test("Cancelling Which download? returns to the Versions popup, blocked releases
     assert.equal(await s.page.locator(".release-pinned-line.blocked").count(), 0);
     assert.equal(await s.page.locator(".pin-mark").count(), 1);
     assert.equal(await s.page.locator(".versions-window").count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("installing an older version while Updates are Automatic asks whether to anchor, switch to Offer, or keep Automatic", async () => {
+  const latest = { id: "release_1.0.0", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 2), prerelease: false, assets: files(["Port-1.0.0-windows.zip", "windows"]) };
+  const older = { id: "release_0.9.0", version: "0.9.0", releasedAt: Date.UTC(2025, 11, 1), prerelease: false, assets: files(["Port-0.9.0-windows.zip", "windows"]) };
+  const s = await openApp({
+    state: {
+      settings: { autoUpdates: true },
+      library: [{ id: ID, slug: "test-port", addedAt: 1 }],
+      installs: { [ID]: { version: "1.0.0", releasedAt: latest.releasedAt, folder: "test-port", executables: ["port.exe"] } },
+    },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => {
+      api.setEntry("test-port", { verified: latest });
+      api.setReleases("test-port", [latest, older]);
+    },
+  });
+  try {
+    await s.page.locator('article[data-slug="test-port"]').first().hover();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await s.page.getByRole("tab", { name: "Manage" }).click();
+    await s.page.getByRole("button", { name: "Change version" }).click();
+    const olderRow = s.page.locator(".versions li", { hasText: "0.9.0" });
+    await olderRow.waitFor();
+    await olderRow.locator("button.version-primary").click();
+    const dialog = s.page.getByRole("dialog", { name: "Updates are set to Automatic" });
+    await dialog.waitFor();
+    await dialog.getByRole("button", { name: "Switch to Offer" }).click();
+    assert.equal(await installedFile(s), "Port-0.9.0-windows.zip");
+    await s.page.evaluate((id) => window.__installs.get(id).resolve({ dir: "/home/player/Games/Quiver/test-port", version: "0.9.0", installer: null, program: null, location: null, restart: false }), ID);
+    await s.until(async () => (await s.page.evaluate((id) => window.__files.installs[id]?.updates, ID)) === "ask");
+    assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
   }

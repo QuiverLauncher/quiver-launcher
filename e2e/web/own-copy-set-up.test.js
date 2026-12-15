@@ -106,3 +106,19 @@ test("one there that isn't a copy the game takes says so, and offers Mark game a
     await own.close();
   }
 });
+
+test("skip EZ setup button beside EZ Setup marks the game as set up so Play shows", async () => {
+  const own = await open({});
+  const { page } = own;
+  try {
+    assert.equal(await playButton(page).innerText(), "EZ Setup");
+    const skip = page.getByRole("button", { name: "Launch app, skip EZ setup" });
+    await skip.waitFor();
+    await skip.click();
+    await page.getByRole("button", { name: "Play", exact: true }).first().waitFor();
+    assert.equal(await skip.count(), 0);
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
