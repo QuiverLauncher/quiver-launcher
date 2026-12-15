@@ -645,17 +645,49 @@ fn logins(text: &str) -> Vec<(u32, bool, u64)> {
 /// Steam, else the one Steam last signed into. Without any of those, the one whose shortcuts changed last.
 fn choose(roots: &[PathBuf], asked: Option<u32>, active: Option<u32>) -> Option<(PathBuf, PathBuf)> {
     let folder = |root: &Path, id: u32| Some((root.join("userdata").join(id.to_string()), root.to_path_buf())).filter(|(user, _)| id != 0 && user.is_dir());
-    let named = [asked, active].into_iter().flatten().find_map(|id| roots.iter().find_map(|root| folder(root, id)));
+    let named = [asked, active].into_iter().flatten().find_map(|id| pick_root(roots, id, folder));
     named.or_else(|| last_login(roots, folder)).or_else(|| last_written(roots))
+}
+
+/// The Steam folder for account `id`, among `roots`: when more than one has `userdata/<id>` (e.g. a leftover native
+/// install beside Flatpak), the one where `id` signed in most recently, else the one written last, else the first.
+fn pick_root(roots: &[PathBuf], id: u32, folder: impl Fn(&Path, u32) -> Option<(PathBuf, PathBuf)>) -> Option<(PathBuf, PathBuf)> {
+    let matches: Vec<(usize, PathBuf, PathBuf)> =
+        roots.iter().enumerate().filter_map(|(i, root)| folder(root, id).map(|(user, root)| (i, user, root))).collect();
+    if matches.len() <= 1 {
+        return matches.into_iter().next().map(|(_, user, root)| (user, root));
+    }
+    let by_login = matches
+        .iter()
+        .filter_map(|(i, user, root)| {
+            let text = std::fs::read(root.join("config/loginusers.vdf")).ok()?;
+            let (_, signs_in, at) = logins(&String::from_utf8_lossy(&text)).into_iter().find(|(found, _, _)| *found == id)?;
+            Some(((at, signs_in, std::cmp::Reverse(*i)), (user.clone(), root.clone())))
+        })
+        .max_by_key(|(rank, _)| *rank)
+        .map(|(_, found)| found);
+    by_login
+        .or_else(|| {
+            matches
+                .iter()
+                .filter_map(|(i, user, root)| {
+                    let config = user.join("config");
+                    let at = std::fs::metadata(config.join("shortcuts.vdf")).or_else(|_| std::fs::metadata(&config)).and_then(|m| m.modified()).ok()?;
+                    Some(((at, std::cmp::Reverse(*i)), (user.clone(), root.clone())))
+                })
+                .max_by_key(|(rank, _)| *rank)
+                .map(|(_, found)| found)
+        })
+        .or_else(|| matches.into_iter().next().map(|(_, user, root)| (user, root)))
 }
 
 /// The account Steam last signed into, by its loginusers.vdf.
 fn last_login(roots: &[PathBuf], folder: impl Fn(&Path, u32) -> Option<(PathBuf, PathBuf)>) -> Option<(PathBuf, PathBuf)> {
     let mut all = Vec::new();
-    for root in roots {
+    for (i, root) in roots.iter().enumerate() {
         let Ok(text) = std::fs::read(root.join("config/loginusers.vdf")) else { continue };
         for (id, signs_in, at) in logins(&String::from_utf8_lossy(&text)) {
-            all.extend(folder(root, id).map(|found| ((signs_in, at), found)));
+            all.extend(folder(root, id).map(|found| ((signs_in, at, std::cmp::Reverse(i)), found)));
         }
     }
     all.into_iter().max_by_key(|(rank, _)| *rank).map(|(_, found)| found)
@@ -688,17 +720,16 @@ const NO_STEAM: &str = "Couldn't find Steam on this computer. Open Steam once an
 
 /// The Steam account signed in, or last signed in: its userdata folder and Steam's own folder.
 pub fn account() -> Result<(PathBuf, PathBuf), String> {
-    account_for(None)
+    let roots = steam_roots();
+    if roots.is_empty() {
+        return Err(NO_STEAM.into());
+    }
+    choose(&roots, None, active_user()).ok_or_else(|| NO_STEAM.into())
 }
 
-/// account, or the `asked` one while this computer still has it.
-fn account_for(asked: Option<u32>) -> Result<(PathBuf, PathBuf), String> {
-    choose(&steam_roots(), asked, active_user()).ok_or_else(|| NO_STEAM.into())
-}
-
-/// account's userdata folder number, to keep with a shortcut that's written later.
-pub fn account_id() -> Option<u32> {
-    account().ok()?.0.file_name()?.to_str()?.parse().ok()
+/// A userdata folder's account number, to keep with a shortcut that's written later.
+pub fn account_id_of(user: &Path) -> Option<u32> {
+    user.file_name()?.to_str()?.parse().ok()
 }
 
 /// Steam started the launcher (as a game of its own, or a non-Steam game).
@@ -797,9 +828,15 @@ pub fn apply_all(all: &[Shortcut]) -> Result<(), String> {
     if running() {
         return Err("Steam is open. Close Steam, then try again.".into());
     }
+    // Steam is closed, so there is no active running user; resolve Steam's install folders once for the whole batch.
+    apply_all_in(&steam_roots(), all)
+}
+
+/// apply_all against the Steam install folders at `roots`, with Steam closed.
+fn apply_all_in(roots: &[PathBuf], all: &[Shortcut]) -> Result<(), String> {
     let mut accounts: Vec<((PathBuf, PathBuf), Vec<Shortcut>)> = Vec::new();
     for s in all {
-        let found = account_for(s.account)?;
+        let found = choose(roots, s.account, None).ok_or_else(|| NO_STEAM.to_string())?;
         match accounts.iter_mut().find(|(account, _)| *account == found) {
             Some((_, theirs)) => theirs.push(s.clone()),
             None => accounts.push((found, vec![s.clone()])),
@@ -938,28 +975,26 @@ fn id_where(user: &Path, pick: impl Fn(&[(String, Vdf)]) -> bool) -> Option<u32>
 /// The app id Steam already gave this launcher's shortcut, if it's there: a
 /// live add shouldn't be asked for twice.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn existing_id(launcher: &Launcher) -> Option<u32> {
-    existing(launcher).map(|(id, _)| id)
+pub fn existing_id(user: &Path, launcher: &Launcher) -> Option<u32> {
+    existing(user, launcher).map(|(id, _)| id)
 }
 
 /// The app id Steam already gave the shortcut for the launcher file at `desktop`, and whether it starts the game
 /// through Quiver: Add to Steam needs to know when the same kind is already there, or the player asked for the
 /// other one.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn existing_desktop(desktop: &Path) -> Option<(u32, bool)> {
-    let (user, _) = account().ok()?;
+pub fn existing_desktop(user: &Path, desktop: &Path) -> Option<(u32, bool)> {
     let path = desktop.to_string_lossy().into_owned();
-    let m = shortcut_where(&user, |m| m.iter().any(|(k, v)| k.eq_ignore_ascii_case("ShortcutPath") && matches!(v, Vdf::Str(p) if *p == path)))?;
+    let m = shortcut_where(user, |m| m.iter().any(|(k, v)| k.eq_ignore_ascii_case("ShortcutPath") && matches!(v, Vdf::Str(p) if *p == path)))?;
     Some((id_in(&m)?, through_quiver(&m)))
 }
 
 /// The launch options Steam keeps for the shortcut of the launcher file at `desktop`: a shortcut made before Quiver
 /// gave Steam's Proton its prefix (issue 694) has other ones, and is changed when it's added again.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn existing_options(desktop: &Path) -> Option<String> {
-    let (user, _) = account().ok()?;
+pub fn existing_options(user: &Path, desktop: &Path) -> Option<String> {
     let path = desktop.to_string_lossy().into_owned();
-    let m = shortcut_where(&user, |m| m.iter().any(|(k, v)| k.eq_ignore_ascii_case("ShortcutPath") && matches!(v, Vdf::Str(p) if *p == path)))?;
+    let m = shortcut_where(user, |m| m.iter().any(|(k, v)| k.eq_ignore_ascii_case("ShortcutPath") && matches!(v, Vdf::Str(p) if *p == path)))?;
     m.into_iter().find(|(k, _)| k.eq_ignore_ascii_case("LaunchOptions")).and_then(|(_, v)| match v {
         Vdf::Str(options) => Some(options),
         _ => None,
@@ -968,16 +1003,15 @@ pub fn existing_options(desktop: &Path) -> Option<String> {
 
 /// The app id Steam already gave this launcher's shortcut, and whether it starts the game through Quiver.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn existing(launcher: &Launcher) -> Option<(u32, bool)> {
-    existing_desktop(launcher.desktop())
+pub fn existing(user: &Path, launcher: &Launcher) -> Option<(u32, bool)> {
+    existing_desktop(user, launcher.desktop())
 }
 
 /// The app id of the shortcut this launcher made for `name`, and whether it starts the game through Quiver: on
 /// Windows there's no launcher file to look for, so its Quiver tag and name find it.
 #[cfg_attr(target_os = "linux", allow(dead_code))]
-pub fn existing_named(name: &str) -> Option<(u32, bool)> {
-    let (user, _) = account().ok()?;
-    let m = shortcut_where(&user, |m| {
+pub fn existing_named(user: &Path, name: &str) -> Option<(u32, bool)> {
+    let m = shortcut_where(user, |m| {
         let get = |key: &str| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v);
         let tagged = matches!(get("tags"), Some(Vdf::Map(t)) if t.iter().any(|(_, v)| *v == Vdf::Str(TAG.into())));
         tagged && matches!(get("appname"), Some(Vdf::Str(n)) if n == name)
@@ -990,9 +1024,8 @@ pub fn existing_named(name: &str) -> Option<(u32, bool)> {
 /// need not be the CRC of the program and name, so it's read back rather than
 /// guessed: the artwork must be named for the id Steam chose.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub fn id_of(name: &str, exe: &str) -> Option<u32> {
-    let (user, _) = account().ok()?;
-    id_where(&user, |m| {
+pub fn id_of(user: &Path, name: &str, exe: &str) -> Option<u32> {
+    id_where(user, |m| {
         let get = |key: &str| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v);
         matches!(get("appname"), Some(Vdf::Str(n)) if n == name) && matches!(get("exe"), Some(Vdf::Str(e)) if e == exe)
     })
@@ -1614,12 +1647,62 @@ mod tests {
     }
 
     #[test]
+    fn a_named_account_picks_the_steam_install_where_it_signed_in_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let old_root = dir.path().join("native");
+        let new_root = dir.path().join("flatpak");
+        for root in [&old_root, &new_root] {
+            std::fs::create_dir_all(root.join("userdata/11/config")).unwrap();
+            std::fs::create_dir_all(root.join("config")).unwrap();
+        }
+        // Native comes first in roots (as on Linux), with an older login; Flatpak has the newer one.
+        std::fs::write(old_root.join("config/loginusers.vdf"), loginusers("AutoLogin", &[(11, true, 5)])).unwrap();
+        std::fs::write(new_root.join("config/loginusers.vdf"), loginusers("AutoLogin", &[(11, false, 9)])).unwrap();
+        let roots = [old_root.clone(), new_root.clone()];
+        assert_eq!(choose(&roots, Some(11), None), Some((new_root.join("userdata/11"), new_root.clone())));
+
+        // Without loginusers.vdf, falls back to the install whose shortcuts changed more recently.
+        std::fs::remove_file(old_root.join("config/loginusers.vdf")).unwrap();
+        std::fs::remove_file(new_root.join("config/loginusers.vdf")).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(new_root.join("userdata/11/config/shortcuts.vdf"), others(1)).unwrap();
+        assert_eq!(choose(&roots, Some(11), None), Some((new_root.join("userdata/11"), new_root)));
+    }
+
+    #[test]
+    fn queued_shortcuts_go_to_each_accounts_own_file_and_create_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_path_buf();
+        std::fs::create_dir_all(root.join("userdata/11/config")).unwrap();
+        // Account 22 has only just signed in: no config/ folder yet.
+        std::fs::create_dir_all(root.join("userdata/22")).unwrap();
+        std::fs::create_dir_all(root.join("config")).unwrap();
+        std::fs::write(root.join("userdata/11/config/shortcuts.vdf"), others(1)).unwrap();
+        std::fs::write(root.join("config/loginusers.vdf"), loginusers("AutoLogin", &[(11, false, 3), (22, true, 5)])).unwrap();
+
+        let mut for_11 = shortcut("Game A");
+        for_11.account = Some(11);
+        let mut for_22 = shortcut("Game B");
+        for_22.account = Some(22);
+        let legacy = shortcut("Game C"); // account: None -> uses loginusers (22)
+
+        apply_all_in(std::slice::from_ref(&root), &[for_11, for_22, legacy]).unwrap();
+        assert_eq!(count(&std::fs::read(root.join("userdata/11/config/shortcuts.vdf")).unwrap()).unwrap(), 2);
+        assert_eq!(count(&std::fs::read(root.join("userdata/22/config/shortcuts.vdf")).unwrap()).unwrap(), 2);
+    }
+
+    #[test]
     fn a_waiting_copy_reads_one_shortcut_or_several() {
         let one = serde_json::to_vec(&shortcut("A")).unwrap();
         let several = serde_json::to_vec(&[shortcut("A"), shortcut("B")]).unwrap();
         assert!(serde_json::from_slice::<Vec<Shortcut>>(&one).is_err());
-        assert!(serde_json::from_slice::<Shortcut>(&one).is_ok_and(|s| s.appid.is_none() && !s.drop_proton));
+        assert!(serde_json::from_slice::<Shortcut>(&one).is_ok_and(|s| s.appid.is_none() && !s.drop_proton && s.account.is_none()));
         assert_eq!(serde_json::from_slice::<Vec<Shortcut>>(&several).unwrap().len(), 2);
+        // Queued files written by earlier versions omit newer optional fields such as `account`.
+        let legacy = br#"{"name":"A","exe":"\"/a\"","start_dir":"\"/\"","launch_options":"","icon":"","proton":false,"art":[]}"#;
+        let parsed = queued(legacy).unwrap();
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].account, None);
     }
 
     #[test]
