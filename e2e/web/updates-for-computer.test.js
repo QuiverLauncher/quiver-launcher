@@ -90,7 +90,7 @@ test("Install's own choices name the release it installs on this computer", asyn
     const row = (version) => s.page.locator(".versions li", { hasText: version });
     assert.equal(await row("0.5.0").locator(".other-system-tag").count(), 0);
     assert.equal(await row("1.0.0").locator(".other-system-tag").innerText(), "Linux only");
-    await row("1.0.0").getByRole("button", { name: "Install" }).waitFor();
+    await row("1.0.0").locator("button.version-primary").waitFor();
     await get.click();
     assert.equal(await installedFile(s), "Port-0.5.0-Windows.zip");
   } finally {
@@ -162,11 +162,11 @@ test("a copy whose version Quiver doesn't know becomes the release the player sa
     await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
     const line = s.page.locator(".release-pinned-line", { hasText: "doesn't know which version this is" });
     await line.waitFor();
-    assert.match(await s.page.locator(".app-version").innerText(), /Installed, version unknown/);
+    assert.match(await s.page.locator(".app-version").textContent(), /Installed, version unknown/);
     if (process.env.SHOT_DIR) await line.screenshot({ path: `${process.env.SHOT_DIR}/unknown-line.png` });
     await line.getByRole("button", { name: "I have v0.5.0" }).click();
     await line.waitFor({ state: "detached" });
-    assert.match(await s.page.locator(".app-version").innerText(), /Installed v0\.5\.0/);
+    assert.match(await s.page.locator(".app-version").textContent(), /Installed v0\.5\.0/);
     const calls = await s.page.evaluate(() => window.__calls);
     assert.deepEqual(calls.find((c) => c.cmd === "mark_version")?.args, { folder: "test-port", dir: "C:\\Games\\Port", version: "0.5.0" });
     assert.equal(calls.some((c) => c.cmd === "install"), false);

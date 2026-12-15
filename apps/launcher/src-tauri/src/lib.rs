@@ -20,6 +20,7 @@ mod mods;
 mod move_journal;
 mod msi;
 mod net;
+mod other_audio;
 mod own_copy;
 mod picker;
 mod port_config;
@@ -2652,6 +2653,57 @@ async fn pick_music(app: tauri::AppHandle, window: tauri::WebviewWindow, title: 
     Some(path.to_string_lossy().into())
 }
 
+/// Asks for several music files, or several folders of them (`folders`), for Settings → Sounds' music list.
+#[tauri::command]
+async fn pick_music_many(app: tauri::AppHandle, window: tauri::WebviewWindow, title: String, folders: bool) -> Vec<String> {
+    if let Some(path) = std::env::var_os("QUIVER_PICK") {
+        return vec![path.to_string_lossy().into()];
+    }
+    let want = if folders { picker::Want::Folder } else { picker::Want::File };
+    let filter = if folders { None } else { Some(("Music", MUSIC_EXTENSIONS)) };
+    picker::choose_many(&app, &window, want, &title, filter).await.into_iter().map(|p| p.to_string_lossy().into()).collect()
+}
+
+/// The music files in a folder and the folders in it (a few levels down), sorted by path: a folder added to the music list.
+#[tauri::command]
+async fn music_in_folder(path: String) -> Vec<String> {
+    tokio::task::spawn_blocking(move || {
+        const MAX_FILES: usize = 5_000;
+        const MAX_DIRS: usize = 2_000;
+        let mut found = Vec::new();
+        let mut todo = vec![(PathBuf::from(path), 0usize)];
+        let mut visited = 0usize;
+        while let Some((dir, depth)) = todo.pop() {
+            if visited >= MAX_DIRS || found.len() >= MAX_FILES {
+                break;
+            }
+            visited += 1;
+            let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+            for entry in entries.flatten() {
+                if found.len() >= MAX_FILES {
+                    break;
+                }
+                let Ok(kind) = entry.file_type() else { continue };
+                let path = entry.path();
+                // Use file_type() (no symlink follow) to avoid symlink/junction cycles.
+                if kind.is_dir() {
+                    if depth < 4 && visited + todo.len() < MAX_DIRS {
+                        todo.push((path, depth + 1));
+                    }
+                } else if kind.is_file()
+                    && path.extension().and_then(|e| e.to_str()).is_some_and(|e| MUSIC_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+                {
+                    found.push(path.to_string_lossy().into_owned());
+                }
+            }
+        }
+        found.sort();
+        found
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// The launcher's music file, for the page to play: only a sound file, and not one too large to hold in memory.
 #[tauri::command]
 async fn read_music(path: String) -> Result<tauri::ipc::Response, String> {
@@ -4388,6 +4440,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             session::close_combo,
+            other_audio::other_audio_playing,
             game_log::game_log,
             config,
             pc_specs,
@@ -4500,6 +4553,8 @@ pub fn run() {
             set_app_files,
             pick_program,
             pick_music,
+            pick_music_many,
+            music_in_folder,
             read_music,
             pick_background,
             read_background,

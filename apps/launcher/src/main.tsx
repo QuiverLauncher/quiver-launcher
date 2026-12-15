@@ -31,6 +31,7 @@ import { ErrorBoundary, errorText } from "./boundary";
 import { showTheme, systemTheme } from "./theme";
 import { startFpsProbe } from "./fps-probe";
 import { boxZoom, zoom } from "./zoom";
+import { startPageScrollReveal, startPopupFade, startPopupResize } from "./popup-fade";
 
 // Until settings load, the window's own theme (set from them at start, or the system's).
 showTheme(systemTheme());
@@ -43,6 +44,9 @@ startSliderSounds();
 startTooltips();
 startSegmented();
 startFpsProbe();
+startPopupFade();
+startPopupResize();
+startPageScrollReveal();
 // On CEF the window can't tell when it's in front (gamepad.rs), so controllers go by the page's focus.
 window.addEventListener("focus", () => void native.pageFocus(true).catch(() => {}));
 window.addEventListener("blur", () => void native.pageFocus(false).catch(() => {}));

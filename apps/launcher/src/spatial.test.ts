@@ -19,11 +19,11 @@ test("bindings saved before Forward get the mouse's forward button for it, but k
   expect(withDefaults(older as never, DEFAULT_KEYS)).toEqual({ ...older, forward: ["MouseForward"] });
 });
 
-test("bindings saved before Quick action get X for it, unless the player already uses X for something else", () => {
+test("bindings saved before Quick action get Y for it, unless the player already uses Y for something else", () => {
   const { quick, ...older } = DEFAULT_PAD;
-  expect(quick).toEqual(["West"]);
+  expect(quick).toEqual(["North"]);
   expect(withDefaults(older as never, DEFAULT_PAD)).toEqual(DEFAULT_PAD);
-  const taken = { ...older, top: ["West"] };
+  const taken = { ...older, top: ["North"] };
   expect(withDefaults(taken as never, DEFAULT_PAD)).toEqual({ ...taken, quick: [] });
 });
 

@@ -40,9 +40,9 @@ const until = (check) => s.until(check);
 const openSettings = async () => {
   await page.locator(".topbar button[aria-label='Settings']").click();
   await page.locator(".settings-nav button", { hasText: "General" }).first().click();
-  await page.getByRole("region", { name: "Tags", exact: true }).waitFor();
+  await page.locator('section[aria-label="Library + Discover"]').waitFor();
 };
-const section = () => page.getByRole("region", { name: "Tags", exact: true });
+const section = () => page.locator('section[aria-label="Library + Discover"]');
 const tagWindow = () => page.getByRole("dialog", { name: "Manage tags" });
 const tagBox = (name) => tagWindow().getByRole("checkbox", { name: new RegExp(`^${name}\\b`) });
 const openTags = async () => {
@@ -80,8 +80,9 @@ test("an app's Tags menu lists the catalog's tags, and unticking one takes it of
 
 test("Settings sums the tags up, and the tags window's catalog tab hides one on every app, and shows it again", async () => {
   await openSettings();
-  assert.match(await section().locator(".tags-summary").innerText(), /Manage tags\s+0\s+of your tags\s+2\s+from the catalog/);
-  assert.equal(await section().locator("li").count(), 0, "the list isn't in Settings itself");
+  assert.match(await section().locator('span[role="status"]').innerText(), /0 of your tags\s*·\s*2 from the catalog/);
+  await section().getByRole("button", { name: "Manage tags" }).waitFor();
+  assert.equal(await section().locator(".own-tags li, .catalog-tag").count(), 0, "the list isn't in Settings itself");
   await openTags();
   assert.deepEqual(await listed(), ["Nintendo", "Recomp"]);
   assert.match(await tagWindow().locator("li", { hasText: "Recomp" }).innerText(), /2 apps/);
@@ -90,7 +91,7 @@ test("Settings sums the tags up, and the tags window's catalog tab hides one on 
   await tagWindow().locator(".catalog-tag.off", { hasText: "Recomp" }).waitFor();
   await page.keyboard.press("Escape");
   await tagWindow().waitFor({ state: "detached" });
-  assert.match(await section().locator(".tags-summary").innerText(), /2\s+from the catalog, 1 hidden/);
+  assert.match(await section().locator('span[role="status"]').innerText(), /2 from the catalog, 1 hidden/);
   await toLibrary();
   // Nintendo unticked on it, Recomp hidden.
   await shows("test-port", "");
@@ -141,7 +142,7 @@ test("the window searches the tags, lists the shown or hidden ones, and hides or
 
 test("tags the catalog adds later are hidden when the player asked, until they show one", async () => {
   await openSettings();
-  await section().getByRole("checkbox", { name: "Hide tags the catalog adds from now on" }).check();
+  await section().getByRole("checkbox", { name: /Hide new catalog tags/ }).check();
   await until(async () => (await saved())?.hideNew === true);
   const shown = (await saved()).shown;
   assert.ok(["recomp", "nintendo"].every((tag) => shown.includes(tag)), "the ones known now keep showing");

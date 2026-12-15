@@ -154,11 +154,11 @@ for (const [device, theme] of [
       // The first tap only lights it (card-touch.ts).
       await page.locator('.library-grid article[data-game="test-port"] .card-open').tap();
       await page.locator('.library-grid article[data-game="test-port"] .card-open').tap();
-      await page.locator(".port-panel").waitFor();
+      await page.locator(".port-choice-panel").waitFor();
       await page.waitForTimeout(400);
       // The screen as it is: a whole page's picture changes the window's size, which closes the list.
       await page.screenshot({ path: join(folder, "03c-library-game-ports.png") });
-      assert.ok(await page.locator(".port-panel").isVisible(), "the list stays open");
+      assert.ok(await page.locator(".port-choice-panel").isVisible(), "the list stays open");
       assert.deepEqual(await sideways(page), { by: 0, elements: [] }, "the list scrolls sideways");
       assert.deepEqual(await cutOff(page), [], "the list has text cut off at the edge");
       assert.deepEqual(await squeezed(page), [], "the list has text squeezed to a few letters a line");
@@ -178,12 +178,12 @@ for (const [device, theme] of [
       // From its game's card, its line in the list.
       await page.locator('.library-grid article[data-game="test-port"] .card-open').tap();
       await page.locator('.library-grid article[data-game="test-port"] .card-open').tap();
-      await page.locator(".port-panel .port-open", { hasText: "Test Port" }).click();
+      await page.locator('.port-choice-panel .port-choice-row[data-name="Test Port"] .port-choice-info').click();
       await page.locator(".detail-tabs").waitFor();
       await check("06-app");
-      for (const [i, name] of ["Releases", "Player feedback"].entries()) {
+      for (const [i, name] of ["Releases & Folders", "Player feedback"].entries()) {
         await page.getByRole("tab", { name }).click();
-        await check(`0${7 + i}-app-${name.toLowerCase().replace(" ", "-")}`);
+        await check(`0${7 + i}-app-${name.toLowerCase().replace(/[^a-z]+/g, "-")}`);
       }
     });
 

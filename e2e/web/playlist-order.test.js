@@ -77,10 +77,10 @@ test("in the side panel: dragged, and moved up and down from its menu, which lea
     assert.deepEqual(await menuItems(p), ["Move down", "Show at top of library", "Show as side panel", "Hide"]);
     await p.keyboard.press("Escape");
 
-    // A controller's Options button on it (Y on an Xbox pad, North).
+    // A controller's Options button on it (X on an Xbox pad, West).
     await row("Bravo").locator("button").first().focus();
-    await s.pad("North", true);
-    await s.pad("North", false);
+    await s.pad("West", true);
+    await s.pad("West", false);
     await p.getByRole("menuitem", { name: "Move down" }).waitFor();
     await p.getByRole("menuitem", { name: "Move down" }).focus();
     await p.keyboard.press("Enter");
@@ -108,6 +108,8 @@ test("along the top: dragged left and right, Move left and Move right, and the o
     const username = "playlist-order";
     await p.locator(".account button").click();
     const dialog = p.locator('[role="dialog"]');
+    await dialog.locator("button.sign-in-provider").last().click();
+    await dialog.locator('input[autocomplete="username"]').waitFor();
     await dialog.locator('form > button[type="button"]').last().click();
     await dialog.locator('input[autocomplete="username"]').fill(username);
     await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");

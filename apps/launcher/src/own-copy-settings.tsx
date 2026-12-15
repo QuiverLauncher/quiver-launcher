@@ -25,7 +25,7 @@ export function GameCopiesNotice({ onOpen }: { onOpen: () => void }) {
     <div className="banner game-copies-notice" role="status" aria-label={t`Game copies`}>
       <Disc3 size={18} aria-hidden="true" />
       <p>
-        <Trans>Some apps need your own copy of a game, like a ROM or a disc image. Tell Quiver where you keep them for each console, and it finds them for you.</Trans>
+        <Trans>Some apps need your own copy of a game, like a ROM or a disc image. Tell Quiver where you keep them for each console, and it finds them and sets them up through Quiver, with no other launcher or setup needed.</Trans>
       </p>
       <button className="primary" onClick={() => (answer(), onOpen())}>
         <FolderPlus size={15} aria-hidden="true" /> <Trans>Add folders…</Trans>

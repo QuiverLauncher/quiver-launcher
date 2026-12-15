@@ -88,6 +88,8 @@ export type LibraryView = {
   bannerPlace: BannerPlace;
   /** What the mouse wheel does over the banners: scroll the page down, as before, or step through the slides. */
   bannerScroll: BannerScroll;
+  /** Each banner with its app's At a glance cards (as its page has, at the top right). */
+  bannerGlance: boolean;
   /** Each section's name with an icon before it (Group by's menu); one for every section for now. */
   groupIcons: boolean;
   /** Each section on a box of its own, behind its name and its apps (Group by's menu). */
@@ -175,7 +177,7 @@ export const libraryGridStyle = (view: LibraryView) => ({
 
 export type RowOnPad = "off" | "connection" | "input";
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", bannerGlance: false, groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 /** TV mode's look (tvModeOn), over the player's own view, which stays saved for when it's left. */
 export const TV_VIEW: Pick<LibraryView, "layout" | "playlists" | "image" | "cardScale" | "size"> = { layout: "grid", playlists: "top", image: "box", cardScale: 1.3, size: "large" };
 
@@ -204,8 +206,8 @@ export const BANNER_PLACES: [BannerPlace, MessageDescriptor][] = [
 ];
 export type BannerScroll = "page" | "slides";
 export const BANNER_SCROLLS: [BannerScroll, MessageDescriptor][] = [
-  ["page", msg({ message: "Scroll down", comment: "Library view option, Banners: the mouse wheel over them scrolls the page, as anywhere else" })],
-  ["slides", msg({ message: "Scroll tabs", comment: "Library view option, Banners: the mouse wheel over them goes to the next or previous slide" })],
+  ["page", msg({ message: "Ignore", comment: "Library view option, Banners: the mouse wheel over them scrolls the page, as anywhere else" })],
+  ["slides", msg({ message: "Banner tabs", comment: "Library view option, Banners: the mouse wheel over them goes to the next or previous slide" })],
 ];
 export type SearchLook = "classic" | "clear" | "acrylic";
 export const SEARCH_LOOKS: [SearchLook, MessageDescriptor][] = [
@@ -300,6 +302,7 @@ export function viewOf(saved?: Partial<LibraryView>): LibraryView {
     bannerPlace: pick(BANNER_PLACES, saved?.bannerPlace, DEFAULT_VIEW.bannerPlace),
     bannerScroll: pick(BANNER_SCROLLS, saved?.bannerScroll, DEFAULT_VIEW.bannerScroll),
     bannerSlides: BANNER_SLIDES.some(([n]) => n === saved?.bannerSlides) ? (saved!.bannerSlides as BannerSlides) : DEFAULT_VIEW.bannerSlides,
+    bannerGlance: typeof saved?.bannerGlance === "boolean" ? saved.bannerGlance : DEFAULT_VIEW.bannerGlance,
     groupIcons: typeof saved?.groupIcons === "boolean" ? saved.groupIcons : DEFAULT_VIEW.groupIcons,
     groupBoxes: typeof saved?.groupBoxes === "boolean" ? saved.groupBoxes : DEFAULT_VIEW.groupBoxes,
     shortNames: typeof saved?.shortNames === "boolean" ? saved.shortNames : DEFAULT_VIEW.shortNames,

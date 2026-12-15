@@ -12,7 +12,7 @@ useSharedApp();
 test("Downloads' See changelog shows what's new over the page, read and closed with a controller, and leaves it there", async () => {
   const s2 = await openApp({ state: { library: state.library, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version: "0.7.0" } } } });
   const { page: p, app: a } = s2;
-  const notes = (version) => [`What's in ${version}.`, ...Array.from({ length: 14 }, (_, i) => `Change ${i + 1}, long enough to wrap onto a second line in a dialog this wide, as release notes do.`), `[More on ${version}](https://example.com/${version})`].join("\n\n");
+  const notes = (version) => [`What's in ${version}.`, ...Array.from({ length: 24 }, (_, i) => `Change ${i + 1}, long enough to wrap onto a second line in a dialog this wide, as release notes do.`), `[More on ${version}](https://example.com/${version})`].join("\n\n");
   const release = (version, rest = {}) => ({ releaseId: `rel_${version}`, version, releasedAt: Date.parse(`20${version.slice(3, 4)}${version.slice(1, 2)}-01-01`), notes: notes(version), prerelease: false, state: "verified", reasons: [], assets: [], ...rest });
   const items = [release("v1.1.0", { state: "unverified" }), release("v1.0.0"), release("v0.9.0", { state: "unverified" }), release("v0.8.5", { state: "blocked" }), release("v0.8.0", { notes: "" }), release("v0.7.0"), release("v0.6.0")];
   const history = (route) => route.fulfill({ json: { items, nextCursor: null, isDone: true }, headers: { "access-control-allow-origin": "*" } });
@@ -153,7 +153,7 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
   try {
     const { app: setup } = first;
     await reach.install(setup);
-    const step = () => setup.execute(() => document.querySelector('[role="dialog"][aria-label="Set up Quiver Launcher"] h2')?.innerText ?? null);
+    const step = () => setup.execute(() => document.querySelector('[role="dialog"][aria-label="Set up Quiver Launcher"] h2')?.innerText.trim() ?? null);
     const goesTo = async (title) => {
       for (let i = 0; i < 30 && (await step()) !== title; i++) await pause(100);
       assert.equal(await step(), title);
@@ -165,8 +165,20 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
     await pause(200);
     assert.equal(await step(), "Welcome to Quiver Launcher!");
     // Usage data is a step only in a build that sends it (VITE_USAGE_DATA), which CI's web job isn't.
-    const total = Number(await setup.execute(() => document.querySelector(".setup-count")?.innerText.match(/(\d+)\s*$/)?.[1]));
-    const titles = ["Welcome to Quiver Launcher!", "Where apps install", "Coming from Quiver Launcher 3?", "Where are your games?", "How should apps update?", "Play music in the background?", "Usage data", "Sign in to sync your library"].filter((t) => total === 8 || t !== "Usage data");
+    const total = await setup.execute(() => document.querySelectorAll(".setup-timeline > li").length);
+    const titles = [
+      "Welcome to Quiver Launcher!",
+      "Choose your language",
+      "Where apps install",
+      "Coming from Quiver Launcher 3?",
+      "Where are your games?",
+      "How should apps update?",
+      "How do you like your games?",
+      "Play music in the background?",
+      "Usage data",
+      "Sign in to sync your library",
+      "Keep Quiver going",
+    ].filter((t) => total === 11 || t !== "Usage data");
     assert.equal(titles.length, total);
     for (const [i, title] of titles.entries()) {
       await goesTo(title);
@@ -180,6 +192,8 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
       }
       if (i < titles.length - 1) assert.doesNotMatch(await reach.pressOn(setup, ".setup-next", "South"), /^not reached/);
     }
+    // The final Support step holds briefly before Start using Quiver enables.
+    await first.until(() => setup.execute(() => !document.querySelector(".setup-next")?.disabled), 15_000);
     assert.doesNotMatch(await reach.pressOn(setup, ".setup-next", "South"), /^not reached/);
     for (let i = 0; i < 30 && (await step()) !== null; i++) await pause(100);
     assert.equal(await step(), null, "Start using Quiver closes it");
@@ -204,7 +218,9 @@ test("the first start's Quiver Launcher 3 step says what comes over, then offers
     const { page } = first;
     const setup = page.getByRole("dialog", { name: "Set up Quiver Launcher" });
     await setup.getByRole("button", { name: "Next", exact: true }).click();
-    // Where apps install comes first, with the one folder: the rest of Settings' apps folders isn't here.
+    await setup.getByRole("heading", { name: "Choose your language" }).waitFor();
+    await setup.getByRole("button", { name: "Next", exact: true }).click();
+    // Where apps install comes before Quiver Launcher 3, with the one folder: the rest of Settings' apps folders isn't here.
     await setup.getByRole("heading", { name: "Where apps install" }).waitFor();
     assert.equal(await setup.getByText("Ask where to install each app").count(), 0);
     await setup.getByRole("button", { name: "Next", exact: true }).click();
@@ -244,7 +260,7 @@ test("the welcome's new features are slides: arrows and dots pick one, and they 
   try {
     const { page } = first;
     const tour = page.getByRole("region", { name: "New in Quiver Launcher 4" });
-    const shown = () => tour.locator(".tour-slide[data-shown] h3").innerText();
+    const shown = () => page.locator(".tour .tour-slide[data-shown] h3").innerText();
     await tour.waitFor();
     assert.equal(await shown(), "Cloud saves");
     assert.equal(await tour.locator(".tour-slide").count(), 8);

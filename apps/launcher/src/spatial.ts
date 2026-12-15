@@ -64,8 +64,9 @@ export const DEFAULT_PAD: Bindings = {
   back: ["East"],
   // None: a controller's buttons are all taken. The player can give it one in Settings.
   forward: [],
-  options: ["North"],
-  quick: ["West"],
+  // The left face button a card's More options, the top one its app's page (Quick action, on a library card).
+  options: ["West"],
+  quick: ["North"],
   top: ["RightThumb"],
   up: ["DPadUp", "LeftStickUp"],
   down: ["DPadDown", "LeftStickDown"],
@@ -211,7 +212,7 @@ const FOCUSABLE = ":is(button, input, select, textarea):not(:disabled), a[href],
  * (details) but its summary: WebView2 still gives what's folded away a box, and the d-pad stopped at it, its focus refused.
  */
 const shown = (el: Element) =>
-  el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("details:not([open]) > :not(summary)");
+  el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("details:not([open]) > :not(summary)") && !el.closest("[inert]");
 
 /**
  * What Confirm presses on a library card (TV mode's library's too), in place of
@@ -222,7 +223,8 @@ function playOf(el: EventTarget | null) {
   if (!(el instanceof HTMLElement)) return null;
   // Not Add, on a card for an app installed here but not in the library, which Quick action presses (quickButton).
   // Not while the library is selecting apps: Confirm selects it (library-ticking.tsx).
-  if (el.matches(".library-tile .card-open") && !el.closest("[data-ticking]")) return el.closest("article")?.querySelector<HTMLElement>(".tile-play:not(.tile-add)") ?? null;
+  if (el.matches(".library-tile .card-open") && !el.closest("[data-ticking]"))
+    return el.closest("article")?.querySelector<HTMLElement>(".tile-main :is(.tile-play, .primary):not(.tile-add):not(:disabled), .tile-play:not(.tile-add)") ?? null;
   return null;
 }
 
@@ -236,6 +238,12 @@ export const confirmButton = (el: EventTarget | null) => playOf(el);
  * on a card opens its page, as a store's does, so a stray press never starts a
  * download. Not from a text field or a form over the page.
  */
+/** On a game's library card of several ways to play: the button listing them (library-tile.tsx), which Back presses there. */
+function waysButton(el: EventTarget | null) {
+  if (!(el instanceof HTMLElement) || !el.matches(".game-tile .card-open")) return null;
+  return el.closest("article")?.querySelector<HTMLElement>(".tile-ports, .tile-choose") ?? null;
+}
+
 export function quickButton(el: EventTarget | null) {
   if (!(el instanceof HTMLElement) || takesText(el) || el.closest('[role="dialog"]')) return null;
   if (el.matches("article .card-open")) return el.closest("article")?.querySelector<HTMLElement>(".card-action .primary:not(:disabled), .tile-play:not(:disabled)") ?? null;
@@ -264,11 +272,11 @@ function pressedByCard(el: HTMLElement) {
 /** The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons', not the d-pad's. */
 const PAD_PAGES = ".topbar[data-pad-look] > nav button, .topbar[data-pad-look] > .page-button";
 
-function candidates(near?: (el: HTMLElement) => boolean) {
+function candidates(near?: (el: HTMLElement) => boolean, raw = false) {
   const scope = pickerPanel() ?? everywhere(DIALOGS).at(-1);
   // Not a mouse's helper either, kept out of the keys' order (tabindex -1): a shelf's arrows, the letters beside a
   // library, a download's name; the d-pad has its own way to each.
-  return (scope ? [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)] : everywhere(FOCUSABLE)).filter(
+  const found = (scope ? [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)] : everywhere(FOCUSABLE)).filter(
     (el) =>
       (!near || near(el)) &&
       !hiddenOnCard(el) &&
@@ -278,6 +286,51 @@ function candidates(near?: (el: HTMLElement) => boolean) {
       !el.matches(PAD_PAGES) &&
       (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge") && !pressedByCard(el))),
   );
+  return scope || raw ? found : asBoxes(found);
+}
+
+/**
+ * The boxes of an app's page, every tab's, its media box one too: the d-pad goes box to box, the whole box lit, and
+ * Confirm goes into one, to its controls; Back is the only way out. A box in a box is
+ * part of the outer one.
+ */
+const PAD_BOXES = ".app-content :is(.content-panel, .cover-media)";
+function boxOf(el: Element) {
+  let box = el.closest<HTMLElement>(PAD_BOXES);
+  for (let up = box?.parentElement?.closest<HTMLElement>(PAD_BOXES); up; up = up.parentElement?.closest<HTMLElement>(PAD_BOXES)) box = up;
+  return box;
+}
+
+/** Controls in a box the focus isn't in, as that box: once each. The box the focus is in keeps its own. */
+function asBoxes(found: HTMLElement[]) {
+  const activeScope = pageShowing() ?? document.querySelector(".library-pane");
+  if (!activeScope?.querySelector(PAD_BOXES)) return found;
+  const current = document.activeElement;
+  const inside = current && !current.matches(PAD_BOXES) ? boxOf(current) : null;
+  // Inside a box: only its own (plus any open floating popover/menu), whichever way. Back is the way out.
+  if (inside) {
+    const floating = document.querySelector(".menu.floating");
+    return found.filter((el) => inside.contains(el) || Boolean(floating?.contains(el)));
+  }
+  const seen = new Set<HTMLElement>();
+  const out: HTMLElement[] = [];
+  for (const el of found) {
+    const box = boxOf(el);
+    if (!box) out.push(el);
+    else if (!seen.has(box)) {
+      seen.add(box);
+      out.push(box);
+    }
+  }
+  return out;
+}
+
+/** Confirm on a box: into it, its first control. */
+function enterBox(box: HTMLElement) {
+  const first = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].find((el) => el.getAttribute("tabindex") !== "-1" && shown(el) && !foldedAway(el));
+  if (!first) return;
+  reveal(first);
+  show(first, true);
 }
 
 /** Under a long text's fold (Clipped, detail.tsx): out of sight until Read more, which the d-pad gets to, shows it. */
@@ -305,7 +358,11 @@ function hiddenOnCard(el: Element) {
  */
 let pointing = false;
 /** The focus on `el`, by a controller or the keys: with its ring. */
-const show = (el: HTMLElement, preventScroll = false) => el.focus({ preventScroll, focusVisible: true } as FocusOptions);
+const show = (el: HTMLElement, preventScroll = false) => {
+  // Make PAD_BOXES focusable lazily right before focusing rather than mutating tabindex mid-candidates().
+  if (!el.hasAttribute("tabindex") && el.matches(PAD_BOXES)) el.tabIndex = -1;
+  el.focus({ preventScroll, focusVisible: true } as FocusOptions);
+};
 
 /** The bar across the top, above the page. */
 const topBar = () => document.querySelector<HTMLElement>(".topbar");
@@ -552,12 +609,22 @@ const easing = new Map<Element, { to: number; frame: number }>();
  */
 const easingSideways = new Map<Element, { to: number; frame: number }>();
 
-function easeTo(el: Element, to: number, axis: "scrollTop" | "scrollLeft" = "scrollTop") {
+/** A wheel's turn over `el`, eased there as Settings' smooth scrolling does, whatever the setting (Library look's list). */
+export function easeWheel(_el: Element, e: WheelEvent) {
+  if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+  // What really scrolls there (it, or what holds it): nothing with room that way, the browser's own.
+  const area = wheelArea(e.target as Element | null, Math.sign(e.deltaY));
+  if (!area) return;
+  e.preventDefault();
+  easeTo(area, headed(area) + wheelPixels(e, area.clientHeight) * wheelSpeed, "scrollTop", true);
+}
+
+function easeTo(el: Element, to: number, axis: "scrollTop" | "scrollLeft" = "scrollTop", always = false) {
   const [eases, max] = axis === "scrollTop" ? [easing, el.scrollHeight - el.clientHeight] : [easingSideways, el.scrollWidth - el.clientWidth];
   const top = Math.max(0, Math.min(max, Math.round(to)));
   const running = eases.get(el);
   if (running) return void (running.to = top);
-  if (!smooth || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return void (el[axis] = top);
+  if ((!smooth && !always) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return void (el[axis] = top);
   const state = { to: top, frame: 0 };
   eases.set(el, state);
   let last = performance.now();
@@ -610,7 +677,8 @@ export function setScrolling({ scrollSpeed, smoothScrollOff }: { scrollSpeed?: n
   if (ours) window.addEventListener("wheel", wheeled, { passive: false });
   else window.addEventListener("wheel", stoppedByWheel, { passive: true });
 }
-const stoppedByWheel = () => stopEasing();
+// Not a turn something eased itself (Library look's list, easeWheel): that would stop it as it starts.
+const stoppedByWheel = (e: WheelEvent) => void (e.defaultPrevented || stopEasing());
 
 /** A wheel's turn in pixels, from lines (Firefox's, a few mice's) or pages. */
 export function wheelPixels(e: Pick<WheelEvent, "deltaY" | "deltaMode">, page: number) {
@@ -638,7 +706,8 @@ function wheelArea(from: Element | null, way: number): Element | null {
  * and so is sideways scrolling.
  */
 function wheeled(e: WheelEvent) {
-  if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return void stopEasing();
+  if (e.defaultPrevented) return;
+  if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return void stopEasing();
   const area = wheelArea(e.target as Element | null, Math.sign(e.deltaY));
   if (!area) return void stopEasing();
   e.preventDefault();
@@ -664,11 +733,36 @@ function reveal(el: HTMLElement) {
   const stuck = el.closest(".library-sticky") ? undefined : stuckBarBottom();
   for (const scroller of new Set([scrolling(area), pageArea()])) {
     const style = getComputedStyle(scroller);
-    const edge = scroller.getBoundingClientRect().top + (scroller.clientTop + (parseFloat(style.scrollPaddingTop) || 0)) * zoom;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerTop = scrollerRect.top + scroller.clientTop * zoom;
+    const scrollerBottom = scrollerTop + scroller.clientHeight * zoom;
+    const edge = scrollerTop + (parseFloat(style.scrollPaddingTop) || 0) * zoom;
     const bottom = edge + (scroller.clientHeight - (parseFloat(style.scrollPaddingTop) || 0) - (parseFloat(style.scrollPaddingBottom) || 0)) * zoom;
     const top = scroller === pageArea() && stuck !== undefined ? Math.max(edge, stuck) : edge;
-    // Taller than what shows: its top.
-    const by = r.top < top || r.height > bottom - top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
+    const pad = 6 * zoom;
+    // Taller than the entire scroll viewport: step smoothly into view (at most one step per press so landing on a tall box like README doesn't jump half a page).
+    const stepCap = Math.round((bottom - top) * 0.4);
+    const boxDownCap = Math.round((scrollerBottom - scrollerTop) * 0.55);
+    const fitsScroller = r.height + 2 * pad <= scrollerBottom - scrollerTop;
+    const rawBy =
+      !fitsScroller
+        ? r.top < top
+          ? r.top - top
+          : r.top > top
+            ? Math.min(r.top - top, stepCap)
+            : 0
+        : r.height > bottom - top
+          ? r.top < scrollerTop + pad
+            ? r.top - (scrollerTop + pad)
+            : r.bottom > scrollerBottom - pad
+              ? r.bottom - (scrollerBottom - pad)
+              : 0
+          : r.top < top
+            ? r.top - top
+            : r.bottom > bottom
+              ? r.bottom - bottom
+              : 0;
+    const by = rawBy > boxDownCap && el.matches(".content-panel.readme:not(.info-box)") && r.height > (scrollerBottom - scrollerTop) * 0.6 ? boxDownCap : rawBy;
     // From where it is, which its place on the screen is of, though an eased scroll be on its way elsewhere.
     if (by) easeTo(scroller, scroller.scrollTop + by / zoom);
   }
@@ -761,15 +855,15 @@ const scrollBy = (area: Element | null, top: number, behavior: ScrollBehavior) =
  * shows, if it's going out of sight: the nearest in its column. So Confirm
  * never presses something out of sight.
  */
-function keepInView(area: Element | null, delta = 0) {
+function keepInView(area: Element | null, delta = 0): number {
   const current = document.activeElement as HTMLElement | null;
-  if (!current || current === document.body) return;
+  if (!current || current === document.body) return 0;
   const shows = (r: DOMRect, el: Element) => {
     const box = viewOf(area, r, el);
     return r.bottom - delta > box.top && r.top - delta < box.bottom;
   };
   const from = current.getBoundingClientRect();
-  if (shows(from, current)) return;
+  if (shows(from, current)) return 0;
   const bar = topBar();
   // Nearest in its column, and all of it showing if one is: not one about to go too, a frame or two of the stick on.
   const whole = (r: DOMRect, el: Element) => {
@@ -790,14 +884,26 @@ function keepInView(area: Element | null, delta = 0) {
   };
   for (const el of candidates(near)) {
     if (bar?.contains(el) || takesText(el)) continue;
-    const r = boxes.get(el)!;
+    const r = boxes.get(el) ?? el.getBoundingClientRect();
     const score = Math.abs(r.top - from.top) + (whole(r, el) ? 0 : 1e6);
     if (score >= rank) continue;
     // Last, for the few left: what it's in, which takes asking each of its ancestors' styles (each frame of the stick).
     if (scrollArea(el) !== area) continue;
     [to, rank] = [el, score];
   }
-  if (to) show(to, true);
+  if (!to) return 0;
+  show(to, true);
+  // If keepInView landed on a PAD_BOXES panel that fits in the viewport, finish bringing its focus ring inside.
+  if (to.matches(PAD_BOXES)) {
+    const r = boxes.get(to) ?? to.getBoundingClientRect();
+    const box = viewOf(area, r, to);
+    const pad = 8 * boxZoom();
+    if (r.height + 2 * pad <= box.bottom - box.top) {
+      if (r.bottom - delta > box.bottom - pad) return r.bottom - delta - (box.bottom - pad);
+      if (r.top - delta < box.top + pad) return r.top - delta - (box.top + pad);
+    }
+  }
+  return 0;
 }
 
 /** A d-pad step's scroll, when `target` (the next control that way, if any) is more than a step past what shows. */
@@ -814,8 +920,8 @@ function step(current: HTMLElement, way: 1 | -1, target: HTMLElement | undefined
   const past = !r || !there ? Infinity : way > 0 ? r.top - there.bottom : there.top - r.bottom;
   if (past <= by) return false;
   // Before the scroll moves what it measures.
-  keepInView(area, way * by);
-  easeTo(scrolling(area), headed(scrolling(area)) + (way * by) / boxZoom());
+  const extra = keepInView(area, way * by);
+  easeTo(scrolling(area), headed(scrolling(area)) + (way * by + extra) / boxZoom());
   return true;
 }
 
@@ -825,8 +931,8 @@ function page(way: 1 | -1) {
   if (area === undefined) return;
   const box = viewOf(area);
   const by = way * Math.round((box.bottom - box.top) * 0.85);
-  keepInView(area, by);
-  easeTo(scrolling(area), headed(scrolling(area)) + by / boxZoom());
+  const extra = keepInView(area, by);
+  easeTo(scrolling(area), headed(scrolling(area)) + (by + extra) / boxZoom());
 }
 
 /**
@@ -867,10 +973,11 @@ export function buttonsNow(): [Action, string][] {
     else if (focused.closest("article")?.querySelector(".card-open")) now.push(["options", t({ message: "Details", comment: "Controller hint: what Options does on an app card, opening its page" })]);
     // On a library card, whose Play Confirm presses: its page.
     const get = quickButton(focused);
-    if (play) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
+    if (play || (focused.matches(".library-tile .card-open") && !focused.closest(".loose"))) now.push(["quick", t({ message: "Info page", comment: "Controller hint: what Quick action does on a library card, opening the app's page" })]);
     else if (get) now.push(["quick", get.innerText.trim() || t({ message: "Install", comment: "Controller hint: what Quick action does on a catalog card or an app's page, installing the app" })]);
   }
   if (backGoes()) now.push(["back",t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" })]);
+  else if (waysButton(focused)) now.push(["back", t`Ways to play`]);
   // Not the tabs (the prompts beside them say so) nor letters or pages.
   const area = scrollArea(focused);
   if (area !== undefined && scrolling(area).scrollTop > 0) now.push(["top", t({ message: "Top", comment: "Controller hint: what Back to top does" })]);
@@ -1077,7 +1184,10 @@ function placeHalo() {
     return;
   }
   // Its corners round as what it's over does, no rounder than half its height (a pill's 999px).
-  const radius = Math.min(Math.max((parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0) + pad, inside ? 6 : 10), Math.min(box.w, box.h) / 2);
+  // A card's, its picture's corners, as big as they show (the Simple layout's picked card is grown by a transform).
+  const shape = (el.matches(".card-open") && el.querySelector<HTMLElement>(".card-cover")) || el;
+  const grownBy = shape instanceof HTMLElement && shape.offsetWidth ? (shape === el ? rect.width : shape.getBoundingClientRect().width) / zoom / shape.offsetWidth : 1;
+  const radius = Math.min(Math.max((parseFloat(getComputedStyle(shape).borderTopLeftRadius) || 0) * grownBy + pad, inside ? 6 : 10), Math.min(box.w, box.h) / 2);
   halo.style.setProperty("--halo-radius", `${radius}px`);
   // The least room round it for its glow (app.css's, 24 pixels out from its edge), less than none where it's cut.
   const [above, after, below, before] = inset.map((d) => -d);
@@ -1228,7 +1338,7 @@ function refocus() {
   const others = all.filter((el) => !takesText(el));
   const bar = topBar();
   const opener = last.dialog && !last.dialog.isConnected ? openers.get(last.dialog) : undefined;
-  let to = opener && all.includes(opener) ? opener : undefined;
+  let to = opener && (all.includes(opener) || (usable(opener) && shown(opener))) ? opener : undefined;
   // Another page: its first control, or the first where it says the focus starts (data-autofocus: an app's page in
   // TV mode, at its Play).
   const page = pageShowing();
@@ -1250,6 +1360,7 @@ function refocus() {
     }
   }
   // With its ring unless the mouse was what closed or opened it.
+  if (to && !to.hasAttribute("tabindex") && to.matches(PAD_BOXES)) to.tabIndex = -1;
   to?.focus({ preventScroll: true, focusVisible: !pointing } as FocusOptions);
 }
 
@@ -1278,7 +1389,7 @@ export function toTop(from: Element | null) {
     const within = page ? document.querySelector("main") : area;
     // Not the library's search bar stuck at the top, which doesn't move with the rest.
     const stuck = page && stuckBarBottom() !== undefined;
-    const all = candidates().filter((el) => within?.contains(el) && !(stuck && el.closest(".library-sticky")));
+    const all = candidates(undefined, true).filter((el) => within?.contains(el) && !(stuck && el.closest(".library-sticky")));
     const was = within?.contains(at) ? at.getBoundingClientRect() : null;
     const column = was ? all.filter((el) => { const r = el.getBoundingClientRect(); return r.left < was.right && r.right > was.left; }) : [];
     // Scrolling moves every control in the area by as much, so the top one now is the top one then.
@@ -1354,8 +1465,13 @@ function edit(field: HTMLInputElement | HTMLTextAreaElement) {
   });
 }
 
-/** Back has something to close or go back from: a dialog, a menu or a dropdown's list, a floating panel, the sidebar's filters, a page, or apps selected in the library. */
-export const backGoes = () => Boolean(pickerPanel() || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], .menu.floating, .sidebar-filters, .page-layer, [data-ticking]'));
+/** Whether the focus is currently inside a PAD_BOXES container with no overlay open above it. */
+const inPadBox = (el: Element | null) =>
+  Boolean(el && typeof el.matches === "function" && !el.matches(PAD_BOXES) && boxOf(el) && !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], .menu.floating'));
+
+/** Back has something to close or go back from: a dialog, a menu or a dropdown's list, a floating panel, the sidebar's filters, a page, a focused box, or apps selected in the library. */
+export const backGoes = () =>
+  Boolean(pickerPanel() || inPadBox(document.activeElement) || document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], .menu.floating, .sidebar-filters, .page-layer, [data-ticking]'));
 
 /**
  * Back from outside the bindings (Android's button or gesture, main.tsx): closes or goes back as a controller's Back
@@ -1364,7 +1480,12 @@ export const backGoes = () => Boolean(pickerPanel() || document.querySelector('[
 export function goBack() {
   if (!backGoes()) return false;
   if (pickerPanel()) closePicker();
-  else pressEscape();
+  else if (inPadBox(document.activeElement)) {
+    const box = boxOf(document.activeElement!)!;
+    if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
+    box.focus({ preventScroll: true });
+    reveal(box);
+  } else pressEscape();
   return true;
 }
 
@@ -1406,6 +1527,8 @@ function act(action: Action) {
     else if (takesText(focused)) edit(focused);
     // A click never opens a dropdown's own list: its options in a menu instead.
     else if (focused instanceof HTMLSelectElement && !focused.multiple) openPicker(focused);
+    // A box of an app's info tab: into it.
+    else if (focused?.matches(PAD_BOXES)) enterBox(focused);
     else {
       // On a library card, Confirm plays it (or gets it), as in Quiver Launcher 3; its page is in its menu.
       (playOf(focused) ?? focused)?.click();
@@ -1413,6 +1536,15 @@ function act(action: Action) {
   }
   // A dropdown's list closes by itself: Escape would reach the page or dialog under it too.
   else if (action === "back" && pickerPanel()) closePicker();
+  // On a game's card of several ways to play, with nothing to close: those ways (in the card, Simple layout).
+  else if (action === "back" && !backGoes() && waysButton(focused)) waysButton(focused)!.click();
+  // Inside a box of an app's page, with nothing over it to close: out to the box.
+  else if (action === "back" && focused && !focused.matches(PAD_BOXES) && boxOf(focused) && !document.querySelector('[role="dialog"], [role="menu"], [role="listbox"], .menu.floating')) {
+    const box = boxOf(focused)!;
+    if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
+    show(box, true);
+    reveal(box);
+  }
   else if (action === "back") pressEscape();
   // The pages are App.tsx's: it reopens the one Back last left.
   else if (action === "forward") window.dispatchEvent(new Event(FORWARD));
@@ -1425,7 +1557,8 @@ function act(action: Action) {
   }
   // A card's or an app page's Get (or Play).
   // On a library card, whose Play Confirm presses: its page.
-  else if (action === "quick") (playOf(focused) ? focused : quickButton(focused))?.click();
+  // On a library card: its app's page, or the chosen way to play's, on a game's card of several (its App page button).
+  else if (action === "quick") (focused?.matches(".library-tile .card-open") && !focused.closest(".loose") ? (focused.closest("article")?.querySelector<HTMLElement>(".tile-info") ?? (playOf(focused) ? focused : null)) : quickButton(focused))?.click();
   else if (action === "top") toTop(focused);
   else if (action === "prevTab" || action === "nextTab") nextTab(action === "prevTab" ? -1 : 1);
   else if (action === "prevLetter" || action === "nextLetter") jump(action === "prevLetter" ? -1 : 1);
@@ -1484,6 +1617,9 @@ function rowStick(key: string, action?: Action) {
     return true;
   }
   const way = key === "RightStickLeft" ? "back" : key === "RightStickRight" ? "on" : key === "RightStickUp" ? -1 : key === "RightStickDown" ? 1 : null;
+  // A Simple layout card's menu, open in the card (card-menu.tsx): up and down scroll its list.
+  const inCardList = document.activeElement?.closest(".card-inmenu")?.querySelector<HTMLElement>(".card-inmenu-list");
+  if (inCardList && typeof way === "number") return (easeTo(inCardList, headed(inCardList) + way * inCardList.clientHeight * 0.5, "scrollTop", true), true);
   if (way === null || pageShowing() || document.querySelector('[role="dialog"]') || inMenu()) return false;
   const row = [...document.querySelectorAll<HTMLElement>(".group-row.bottom-row")].find(shown);
   if (!row) return false;
@@ -1734,7 +1870,9 @@ export function startSpatialNavigation() {
       // Nor a Steam Deck's A (Enter in its desktop) on a library card, which plays it as A does in Game Mode, and as the
       // hints say: the card's own click opened its page, or a game's ways to play.
       const plays = steamDesktop && Boolean(playOf(e.target));
-      if ((action === "confirm" && e.key === "Enter" && !unseen && !ticks && !plays) || (action === "back" && e.key === "Escape")) return;
+      const onBox = action === "confirm" && e.target instanceof Element && e.target.matches(PAD_BOXES);
+      const inBox = action === "back" && e.target instanceof Element && inPadBox(e.target);
+      if ((action === "confirm" && e.key === "Enter" && !unseen && !ticks && !plays && !onBox) || (action === "back" && e.key === "Escape" && !inBox)) return;
       e.preventDefault();
       act(action);
     },

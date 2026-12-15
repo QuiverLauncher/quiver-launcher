@@ -9,7 +9,7 @@ import { OS_NAMES } from "@quiverlauncher/ui";
 import type { FeedbackTier } from "@quiverlauncher/api";
 
 export type ReviewDraft = {
-  result: FeedbackTier;
+  result: FeedbackTier | "";
   platform: string;
   releaseId: string;
   body: string;
@@ -21,8 +21,8 @@ export const NOTE_LIMIT = 1024;
 /** The tested release when the player doesn't know which it was: shared as no release. */
 export const NOT_SURE = "not-sure";
 const KEEP_FOR = 30 * 24 * 60 * 60 * 1000;
-// "issues" is a draft from before minor and major issues were told apart: major.
-const RESULTS: readonly string[] = ["runs", "minor", "major", "issues", "broken"];
+// "issues" is a draft from before minor and major issues were told apart: major. "" is before picking a result.
+const RESULTS: readonly string[] = ["", "runs", "minor", "major", "issues", "broken"];
 const key = (userId: string, entryId: string) => `quiver-review-draft:${userId}:${entryId}`;
 
 export function readDraft(userId: string, entryId: string): ReviewDraft | null {
@@ -43,7 +43,7 @@ export function readDraft(userId: string, entryId: string): ReviewDraft | null {
       return null;
     }
     return {
-      result: (d.result as string) === "issues" ? "major" : (d.result as FeedbackTier),
+      result: (d.result as string) === "issues" ? "major" : (d.result as FeedbackTier | ""),
       platform: d.platform,
       releaseId: d.releaseId,
       body: d.body,

@@ -297,9 +297,9 @@ test("Locate existing install… into the default apps folder counts the app in 
   });
   const { page } = s;
   try {
-    await page.locator('article[data-slug="tampered-port"]').first().click({ button: "right" });
-    await page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
-    await page.locator('.game-submenu [role="menuitem"]', { hasText: "Locate existing install…" }).click();
+    await page.locator('article[data-slug="tampered-port"]').first().hover();
+    await page.locator('article[data-slug="tampered-port"] .card-open').first().click();
+    await page.getByRole("button", { name: "Locate existing install…" }).click();
 
     await openAppsSettings(page);
     assert.equal(await page.locator(".apps-folder-row").count(), 1);
@@ -417,7 +417,7 @@ test("Cross-folder auto-reconnect moves missing default apps into another listed
     assert.equal(await page.locator(".apps-folder-missing").count(), 0);
 
     // Verify Scan folders reports everything clean and library entry was preserved.
-    await page.getByRole("button", { name: "Scan folders" }).click();
+    await page.getByRole("button", { name: "Scan", exact: true }).click();
     await page.getByText("All 2 apps found.").waitFor();
     const installs = await page.evaluate(() => window.__files.installs);
     assert.equal(installs["entry_third-port"], undefined);

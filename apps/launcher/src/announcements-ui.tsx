@@ -6,6 +6,8 @@
  * player's corrections to app pages were decided (correctionNotices), until
  * they've seen it here or on the website.
  */
+import { Megaphone as TitleMegaphone } from "lucide-react";
+import { Eye as BtnEye, EyeOff as BtnEyeOff, CheckCheck as BtnCheckCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Flag, Megaphone, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
@@ -199,7 +201,7 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
         </p>
       </div>
       {gone ? (
-        <button onClick={() => restore(a.id)}>
+        <button onClick={() => restore(a.id)}><BtnEye size={16} aria-hidden="true" />
           <Trans>Show again</Trans>
         </button>
       ) : (
@@ -219,7 +221,7 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
       <section className="detail choose announcements" role="dialog" aria-label={t`Announcements`} onClick={(e) => e.stopPropagation()}>
         <div className="detail-body">
           <h2>
-            <Trans>Announcements</Trans>
+            <TitleMegaphone size={26} aria-hidden="true" /> <Trans>Announcements</Trans>
           </h2>
           {notices.length > 0 && (
             <>
@@ -256,12 +258,12 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
           {showDismissed && hidden.length > 0 && <ul className="announcement-list">{hidden.map((a) => item(a, true))}</ul>}
           <div className="row">
             {hidden.length > 0 && (
-              <button onClick={() => setShowDismissed(!showDismissed)}>
+              <button onClick={() => setShowDismissed(!showDismissed)}>{showDismissed ? <BtnEyeOff size={16} aria-hidden="true" /> : <BtnEye size={16} aria-hidden="true" />}
                 {showDismissed ? t`Hide dismissed` : t`Show dismissed (${count})`}
               </button>
             )}
             {shown.length > 1 && (
-              <button onClick={() => dismiss(...shown.map((a) => a.id))}>
+              <button onClick={() => dismiss(...shown.map((a) => a.id))}><BtnCheckCheck size={16} aria-hidden="true" />
                 <Trans>Dismiss all</Trans>
               </button>
             )}

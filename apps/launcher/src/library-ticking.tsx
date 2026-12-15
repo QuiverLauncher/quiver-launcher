@@ -12,6 +12,8 @@
  * Cards and rows say which apps they are with `data-tick` (a game's card: its ports in the library, space apart);
  * the page takes their clicks first, so they need nothing more than `useTicked` to show a tick.
  */
+import { Say } from "./popup-text";
+import { MinusCircle as BtnMinusCircle, Trash2 as BtnTrash2 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, EyeOff, ListPlus, Minus, MoreHorizontal, Tag, Trash2, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
@@ -493,7 +495,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
  * or the player's own files, only that), or with Keep files they only leave it, every folder left where it is. Says
  * which, and that saves kept in their folders go with them.
  */
-function UninstallTicked({ ids, remove, onClose, onDone }: { ids: string[]; remove: boolean; onClose: () => void; onDone: () => void }) {
+export function UninstallTicked({ ids, remove, onClose, onDone }: { ids: string[]; remove: boolean; onClose: () => void; onDone: () => void }) {
   const { installs, catalog, library, uninstall, remove: removeApp, setNotice } = useLauncher();
   const installed = ids.filter((id) => installs[id] && !installs[id].local);
   const going = remove ? ids : installed;
@@ -532,34 +534,49 @@ function UninstallTicked({ ids, remove, onClose, onDone }: { ids: string[]; remo
         </h2>
         <p className="muted">{more > 0 ? t`${listed} and ${more} more` : listed}</p>
         <p>
-          {remove
+          <Say lines>{remove
             ? files
-              ? plural(files, {
-                  one: "Uninstall and remove sends the files of the one installed to the trash. Keep files leaves them where they are, and Locate existing install can add them back later.",
-                  other: "Uninstall and remove sends the files of the # installed to the trash. Keep files leaves them where they are, and Locate existing install can add them back later.",
-                })
+              ? t`Choose what happens to their files.`
               : t`They leave your library. Nothing is deleted.`
-            : t`Their files go to the trash. They stay in your library, so you can get them again.`}
+            : t`Their files go to the trash. They stay in your library, so you can get them again.`}</Say>
         </p>
         {portable.length > 0 && (
           <p>
-            {remove
+            <Say lines>{remove
               ? plural(portable.length, { one: "# of them may keep your saves in its folder. Uninstalling sends them to the trash too.", other: "# of them may keep your saves in their folders. Uninstalling sends them to the trash too." })
-              : plural(portable.length, { one: "# of them may keep your saves in its folder. They'll go to the trash too.", other: "# of them may keep your saves in their folders. They'll go to the trash too." })}
+              : plural(portable.length, { one: "# of them may keep your saves in its folder. They'll go to the trash too.", other: "# of them may keep your saves in their folders. They'll go to the trash too." })}</Say>
           </p>
+        )}
+        {/* Kept or not: two big choices, each saying what it does. */}
+        {remove && files > 0 && (
+          <div className="choices">
+            <button className="danger-choice" onClick={() => void go()}>
+              <BtnTrash2 size={16} aria-hidden="true" />
+              <span>
+                <strong>{t`Uninstall and remove`}</strong>
+                <small>{plural(files, { one: "The installed one's files go to the trash.", other: "The # installed ones' files go to the trash." })}</small>
+              </span>
+            </button>
+            <button onClick={() => void go(true)}>
+              <BtnMinusCircle size={16} aria-hidden="true" />
+              <span>
+                <strong>
+                  <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
+                </strong>
+                <small>{t`Their files stay in place. Locate existing install can add them back later.`}</small>
+              </span>
+            </button>
+          </div>
         )}
         <div className="row">
           <button className="primary" autoFocus onClick={onClose}>
             <Trans>Cancel</Trans>
           </button>
-          {remove && files > 0 && (
-            <button onClick={() => void go(true)}>
-              <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
-            </button>
-          )}
-          <button className="danger" onClick={() => void go()}>
+          {!(remove && files > 0) && (
+          <button className="danger" onClick={() => void go()}><BtnTrash2 size={16} aria-hidden="true" />
             {remove ? (files ? t`Uninstall and remove` : t({ message: "Remove", comment: "Button: takes the selected apps out of the library" })) : t`Uninstall`}
           </button>
+          )}
         </div>
       </div>
     </Dialog>

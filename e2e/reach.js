@@ -33,6 +33,8 @@ export function install(app) {
     const DIRECTIONS = ["DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
     // The top bar's pages while a controller's in use: the shoulder buttons go between them, not the d-pad (spatial.ts).
     const PAD_PAGES = ".topbar[data-pad-look] > nav button, .topbar[data-pad-look] > .page-button";
+    // App page boxes (spatial.ts): the d-pad moves box to box, and Confirm (South) enters a box to reach its controls.
+    const PAD_BOXES = ".app-content :is(.content-panel, .cover-media)";
     const scope = () => {
       const dialogs = document.querySelectorAll('[role="dialog"]');
       return dialogs[dialogs.length - 1] ?? document;
@@ -42,8 +44,8 @@ export function install(app) {
       const fold = el.closest(".clipped");
       return !!fold && el.getBoundingClientRect().bottom > fold.getBoundingClientRect().bottom;
     };
-    const visible = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !folded(el) && !el.closest("details:not([open]) > :not(summary)");
-    const candidates = () => [...scope().querySelectorAll(FOCUSABLE)].filter(visible);
+    const visible = (el) => el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !folded(el) && !el.closest("details:not([open]) > :not(summary)") && !el.closest("[inert]");
+    const candidates = () => [...scope().querySelectorAll(FOCUSABLE)].filter((el) => el.getAttribute("tabindex") !== "-1" && visible(el));
     const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // A "pad" listener of our own, after the app's: when it hears a press, the app has acted on it.
@@ -100,7 +102,8 @@ export function install(app) {
         if (!x && !y) continue;
         const b = p.getBoundingClientRect();
         const left = b.left + p.clientLeft, top = b.top + p.clientTop;
-        if ((x && (ring.left < left - 0.5 || ring.right > left + p.clientWidth + 0.5)) || (y && (ring.top < top - 0.5 || ring.bottom > top + p.clientHeight + 0.5)))
+        const fitsY = r.height <= p.clientHeight;
+        if ((x && (ring.left < left - 0.5 || ring.right > left + p.clientWidth + 0.5)) || (y && fitsY && (ring.top < top - 0.5 || ring.bottom > top + p.clientHeight + 0.5)))
           return p.getAttribute("aria-label") || p.className || p.tagName.toLowerCase();
       }
       if (ring.left < -0.5 || ring.right > document.documentElement.clientWidth + 0.5) return "the window";
@@ -182,18 +185,30 @@ export function install(app) {
           from.scrollIntoView({ block: "nearest" });
           await frame();
           for (const el of candidates()) if ((!ignore || !el.matches(ignore)) && !el.matches(PAD_PAGES)) shown.add(el);
-          let at = from.getBoundingClientRect().top;
+          const pos = () => `${Math.round(from.getBoundingClientRect().top)},${Math.round((from.closest('[role="dialog"]') ?? document.querySelector(".shell > main"))?.scrollTop ?? 0)}`;
+          let at = pos();
           await press(direction);
           // A press that only scrolled (on toward a control further on): again, as a player would.
           for (let i = 0; i < 40 && document.activeElement === from; i++) {
-            const top = from.getBoundingClientRect().top;
-            if (top === at) break;
-            at = top;
+            const now = pos();
+            if (now === at) break;
+            at = now;
             await press(direction);
           }
           // A move shows what it moves to. (Reading on through text can leave the focus behind, out of sight.)
           if (document.activeElement !== from && !inSight(document.activeElement)) outOfSight.add(`${describe(document.activeElement)}, after ${direction} from ${describe(from)}`);
           add(document.activeElement);
+        }
+        // A box on an app page (spatial.ts PAD_BOXES): Confirm enters it so the BFS explores every control inside it too.
+        if (visible(from) && scope() === area && from.matches(PAD_BOXES)) {
+          from.focus({ focusVisible: true });
+          from.scrollIntoView({ block: "nearest" });
+          await frame();
+          await press("South");
+          if (document.activeElement && document.activeElement !== from && from.contains(document.activeElement)) {
+            if (!inSight(document.activeElement)) outOfSight.add(`${describe(document.activeElement)}, after South from ${describe(from)}`);
+            add(document.activeElement);
+          }
         }
       }
       // Not the top bar's pages, the shoulder buttons' (noted before the first press turned the controller's look on).

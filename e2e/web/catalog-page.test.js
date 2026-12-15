@@ -15,11 +15,12 @@ test("a long README: the d-pad reads through it, the right stick and Page Down s
   const y = () => app.execute(() => document.querySelector(".shell > main").scrollTop);
   const inSight = () => app.execute(() => window.__reach.inSight(document.activeElement));
   const view = await app.execute(() => document.documentElement.clientHeight);
-  // Down a press at a time: a step at most, through the text rather than past it, to the link at its end.
+  // Down a press at a time: enter the README box when reached, then step through the text rather than past it, to the link at its end.
   let steps = 0;
   for (let i = 0; i < 40 && !(await reach.focused(app)).includes("the notes"); i++) {
-    // At the fold, Read more: A opens the rest, and the d-pad reads on from there.
-    if ((await reach.focused(app)).startsWith('button "Read more"')) await reach.press(app, "South");
+    // At the README box (PAD_BOXES) or the fold (Show all): A enters / opens the rest, and the d-pad reads on from there.
+    const onReadmeBox = await app.execute(() => Boolean(document.activeElement?.matches(".app-content .content-panel.readme")));
+    if (onReadmeBox || (await reach.focused(app)).startsWith('button "Show all"')) await reach.press(app, "South");
     const before = await y();
     await reach.press(app, "DPadDown");
     const by = (await y()) - before;
@@ -52,28 +53,21 @@ test("a long README: the d-pad reads through it, the right stick and Page Down s
   await s.until(async () => (await y()) > view * 0.5);
 });
 
-test("B closes an app page's feedback box, wherever the focus is, and only then goes back", async () => {
+test("B exits an app page's focused box before leaving the page", async () => {
   await home();
   await open("button", { text: "Discover" });
   assert.equal(await open('article[data-slug="test-remake"] .card-open'), "page: Test Remake");
-  const boxOpen = () => app.execute(() => Boolean(document.querySelector(".feedback-box .report-prompt")));
-  const openBox = async () => {
-    await app.execute(() => document.querySelector(".feedback-box-toggle").focus());
-    await reach.press(app, "South");
-    await s.until(boxOpen);
-  };
-  await openBox();
-  await app.execute(() => document.querySelector(".report-answer").focus());
+  await app.execute(() => {
+    const panel = document.querySelector(".app-content .content-panel");
+    panel.tabIndex = -1;
+    panel.focus();
+  });
+  // A enters the box, B exits back to the box, and only a second B leaves the page.
+  await reach.press(app, "South");
+  assert.ok(await app.execute(() => Boolean(document.activeElement?.closest(".app-content .content-panel") && !document.activeElement.matches(".app-content .content-panel"))), "focus is inside the box");
   await reach.press(app, "East");
-  await s.until(async () => !(await boxOpen()));
   assert.equal(await where(), "page: Test Remake");
-  assert.ok(await app.execute(() => document.activeElement.matches(".feedback-box-toggle")), "the focus is back on its button");
-
-  await openBox();
-  await app.execute(() => document.querySelector('[aria-label="App sections"] button').focus());
-  await reach.press(app, "East");
-  await s.until(async () => !(await boxOpen()));
-  assert.equal(await where(), "page: Test Remake");
+  assert.ok(await app.execute(() => document.activeElement?.matches(".app-content .content-panel")), "B returns focus to the box");
   assert.equal(await back(), "main");
 });
 

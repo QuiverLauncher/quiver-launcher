@@ -197,6 +197,9 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     port_prepare_missing: ({ folder }) => files.portMissing?.[folder] ?? [],
     // Whether a port has its own setup file (port_setup.rs): the apps a test names in `files.portSetup`.
     port_setup_present: ({ folder }) => Boolean(files.portSetup?.includes(folder)),
+    other_audio_playing: () => false,
+    pick_music_many: () => files.pickMusicMany ?? [],
+    music_in_folder: () => files.musicInFolder ?? [],
     "plugin:event|listen": ({ event, handler }) => {
       const id = ++next;
       if (!listeners.has(event)) listeners.set(event, new Map());

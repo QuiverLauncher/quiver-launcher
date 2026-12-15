@@ -3,6 +3,7 @@
  * the left, under headings, and the app picked in it open beside it. The
  * sidebar stays in place under the top bar as the app's page scrolls.
  */
+import { lookSettingsFor } from "./look-own";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Check, EyeOff, Pin, X } from "lucide-react";
 import { t } from "@lingui/core/macro";
@@ -28,7 +29,8 @@ export function SidebarLayout({ side, children }: { side: ReactNode; children: R
   const split = useRef<HTMLDivElement>(null);
   // While dragging, the width so far; saved when let go.
   const [dragged, setDragged] = useState<number>();
-  const width = dragged ?? settings.sidebarWidth;
+  // List's own width (New library look, look-own.ts) over the global one.
+  const width = dragged ?? lookSettingsFor(settings, "sidebar").sidebarWidth;
   const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
     // What the page scrolls in: under the top bar, to the window's bottom.

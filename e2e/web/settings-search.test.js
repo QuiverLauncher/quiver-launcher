@@ -46,7 +46,7 @@ test("typing shows the settings that match from every section, and the list only
     assert.deepEqual(await shown(page), { look: ["Theme"] });
     await field.fill("fullscreen");
     await pause(100);
-    assert.deepEqual(await shown(page), { look: ["Full screen"] });
+    assert.deepEqual(await shown(page), { look: ["Full screen", "Hide window buttonsIn full screen, hide the Minimize and Close buttons."] });
     await field.fill("swap confirm");
     await pause(100);
     assert.deepEqual(await shown(page), { controllers: ["Swap A and BConfirm on B, Back on A."] });

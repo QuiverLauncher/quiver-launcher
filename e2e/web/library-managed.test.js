@@ -91,6 +91,8 @@ test("the account keeps a playlist's Managed by, and clears it when it's taken o
   const username = "managed-playlists";
   await page.locator(".account button").click();
   await dialog().waitFor();
+  await dialog().locator("button.sign-in-provider").last().click();
+  await dialog().locator('input[autocomplete="username"]').waitFor();
   await dialog().locator('form > button[type="button"]').last().click();
   await dialog().locator('input[autocomplete="new-password"]').waitFor();
   await dialog().locator('input[autocomplete="username"]').fill(username);

@@ -23,6 +23,9 @@ test("set to go straight in, Play does, and Open app's launcher opens the app's 
     const { page } = own;
     await openPage(page);
     await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.waitForFunction(() => window.__calls.filter((c) => c.cmd === "launch").length === 1);
+    await page.locator(".game-curtain").waitFor({ state: "detached" });
+    await openPage(page);
     await page.getByRole("button", { name: "Open app's launcher" }).click();
     await page.waitForFunction(() => window.__calls.filter((c) => c.cmd === "launch").length === 2);
     const [play, window] = await launched(page);
@@ -33,12 +36,6 @@ test("set to go straight in, Play does, and Open app's launcher opens the app's 
       2,
       "Quiver's own setup step is looked at either way",
     );
-    // The card's menu has it too.
-    await page.keyboard.press("Escape");
-    await page.locator('article[data-slug="test-port"]').first().click({ button: "right" });
-    // Under More, which holds the rest of its items.
-    await page.getByRole("menuitem", { name: "More" }).click();
-    await page.getByRole("menuitem", { name: "Open app's launcher" }).waitFor();
     assert.deepEqual(own.errors, []);
   } finally {
     await own.close();
@@ -51,6 +48,9 @@ test("by default Play opens the app's own launcher, and the button goes straight
     const { page } = own;
     await openPage(page);
     await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.waitForFunction(() => window.__calls.filter((c) => c.cmd === "launch").length === 1);
+    await page.locator(".game-curtain").waitFor({ state: "detached" });
+    await openPage(page);
     await page.getByRole("button", { name: "Go straight into the app" }).click();
     await page.waitForFunction(() => window.__calls.filter((c) => c.cmd === "launch").length === 2);
     const [play, straight] = await launched(page);
@@ -66,17 +66,17 @@ test("an app's Launch options choice wins over Settings, and is saved with it", 
   try {
     const { page } = own;
     await openPage(page);
-    await page.getByRole("tab", { name: "Manage" }).click();
+    await page.getByRole("tab", { name: "Releases & Folders" }).click();
     await page.getByRole("button", { name: "Launch options" }).click();
     const choice = page.locator("form.launch-options select").filter({ has: page.locator('option[value="own"]') });
     assert.match(await choice.locator('option[value=""]').innerText(), /Use my default \(open the app's own launcher first\)/);
     await choice.selectOption("straight");
     await page.locator("form.launch-options").getByRole("button", { name: "Save" }).click();
     assert.equal(await page.evaluate(() => window.__files.installs["entry_test-port"].launch?.ownLauncher), false);
+    await page.getByRole("button", { name: "Open app's launcher" }).waitFor();
     await page.getByRole("button", { name: "Play", exact: true }).first().click();
     await page.waitForFunction(() => window.__calls.some((c) => c.cmd === "launch"));
     assert.equal((await launched(page))[0].ownLauncher, false);
-    await page.getByRole("button", { name: "Open app's launcher" }).waitFor();
   } finally {
     await own.close();
   }

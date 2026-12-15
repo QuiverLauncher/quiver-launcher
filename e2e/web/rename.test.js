@@ -38,19 +38,23 @@ const manage = async (text) => {
 };
 const dialog = (name) => page.getByRole("dialog", { name });
 
-test("Rename…, under Manage in a card's menu, gives the app the player's name without opening its page", async () => {
-  await manage("Rename…");
+test("Rename, on the app's Releases & Folders tab, gives the app the player's name and restores the catalog's name", async () => {
+  await manage("More options in app page…");
+  await page.locator(".app-page .app-title").waitFor();
+  await page.locator(".app-page .app-title").getByRole("button", { name: "Rename Test Port" }).click();
   const field = dialog("Rename Test Port").getByRole("textbox", { name: "Name" });
   // Its name now fills the field: just after the dialog shows (RenamePrompt's effect), so read once it has.
   await s.until(async () => (await field.inputValue()) === "Test Port");
   await field.fill("  My favourite port ");
   await dialog("Rename Test Port").getByRole("button", { name: "Save" }).click();
   await dialog("Rename Test Port").waitFor({ state: "detached" });
+  await page.locator(".app-page .back-link").click();
   await card().getByRole("button", { name: "My favourite port", exact: true }).waitFor();
-  assert.equal(await page.locator(".app-page").count(), 0, "the library is still what shows");
   // The catalog's name comes back from the same prompt.
-  await manage("Rename…");
+  await manage("More options in app page…");
+  await page.locator(".app-page .app-title").getByRole("button", { name: "Rename My favourite port" }).click();
   await dialog("Rename My favourite port").getByRole("button", { name: "Use the catalog's name" }).click();
+  await page.locator(".app-page .back-link").click();
   await card().getByRole("button", { name: "Test Port", exact: true }).waitFor();
   assert.deepEqual(s.errors, []);
 });
@@ -73,9 +77,9 @@ test("an app's name on its page renames it: the pencil beside it, or a double cl
   assert.deepEqual(s.errors, []);
 });
 
-test("All options…, last under Manage, opens the app's page at its Manage tab", async () => {
-  await manage("All options…");
-  await page.locator(".app-page .computer-panel").waitFor();
-  assert.equal(await page.getByRole("tab", { name: "Manage" }).getAttribute("aria-selected"), "true");
+test("More options in app page…, last under Manage, opens the app's page at its Releases & Folders tab", async () => {
+  await manage("More options in app page…");
+  await page.getByRole("tab", { name: "Releases & Folders" }).waitFor();
+  assert.equal(await page.getByRole("tab", { name: "Releases & Folders" }).getAttribute("aria-selected"), "true");
   assert.deepEqual(s.errors, []);
 });

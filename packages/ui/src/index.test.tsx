@@ -341,7 +341,7 @@ describe("EntryCard", () => {
   it.each(["box", "wide"] as const)("marks an app with Easy setup on a %s card, while that detail is on", (look) => {
     const easy = { ...entry, launcher: { ...entry.launcher, setupFiles: [{ id: "rom", label: "Game ROM", accepted: [] }] } } as typeof entry;
     const on = render(<EntryCard entry={easy} look={look} details={["setup"]} />).container;
-    expect(on.querySelector(".easy-chip")?.textContent).toBe("Easy setup");
+    expect(on.querySelector(".easy-chip")?.textContent).toBe("EZ setup");
     cleanup();
     expect(render(<EntryCard entry={easy} look={look} details={["ai"]} />).container.querySelector(".easy-chip")).toBeNull();
     cleanup();

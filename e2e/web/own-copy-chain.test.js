@@ -39,14 +39,14 @@ test("set up from a chip, the dialog goes on to the game's other copies, and Ski
     await page.getByRole("button", { name: /Your copies: 0 of 3 set up/ }).click();
     await page.locator(".own-copy-chip", { hasText: "Gold ROM" }).click();
     const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Port" });
-    await dialog.getByRole("heading", { name: "Your copy: Gold ROM" }).waitFor();
+    await dialog.getByRole("heading", { name: /Gold ROM/ }).waitFor();
     await dialog.getByText("1 of 3").waitFor();
     await dialog.getByRole("button", { name: "Choose a file…" }).click();
     // Not Ready to play yet: the next one.
-    await dialog.getByRole("heading", { name: "Your copy: Silver ROM" }).waitFor();
+    await dialog.getByRole("heading", { name: /Silver ROM/ }).waitFor();
     await dialog.getByText("2 of 3").waitFor();
     await dialog.getByRole("button", { name: "Skip", exact: true }).click();
-    await dialog.getByRole("heading", { name: "Your copy: Crystal ROM" }).waitFor();
+    await dialog.getByRole("heading", { name: /Crystal ROM/ }).waitFor();
     await dialog.getByText("3 of 3").waitFor();
     // The last one has nothing to skip to.
     assert.equal(await dialog.getByRole("button", { name: "Skip", exact: true }).count(), 0);
@@ -71,7 +71,7 @@ test("changing a copy that's set up asks only for that one", async () => {
     await page.getByRole("button", { name: /Your copies: 1 of 3 set up/ }).click();
     await page.locator(".own-copy-chip", { hasText: "Gold ROM" }).click();
     const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Port" });
-    await dialog.getByRole("heading", { name: "Your copy: Gold ROM" }).waitFor();
+    await dialog.getByRole("heading", { name: /Quiver's EZ Setup/ }).waitFor();
     assert.equal(await dialog.getByText("1 of").count(), 0);
     await dialog.getByRole("button", { name: "Choose a file…" }).click();
     await dialog.getByRole("heading", { name: "Ready to play" }).waitFor();

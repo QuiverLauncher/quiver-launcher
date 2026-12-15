@@ -367,6 +367,19 @@ pub fn resolve_settings(value: &mut Value, data: &Path) {
             resolve_str(slot, &base, true);
         }
     }
+    if let Some(groups) = obj.get_mut("musicPlaylist").and_then(Value::as_object_mut).and_then(|p| p.get_mut("groups")).and_then(Value::as_array_mut) {
+        for group in groups.iter_mut() {
+            if let Some(g) = group.as_object_mut() {
+                for key in ["files", "offFiles"] {
+                    if let Some(arr) = g.get_mut(key).and_then(Value::as_array_mut) {
+                        for slot in arr.iter_mut() {
+                            resolve_str(slot, &base, false);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// In portable mode, rewrites absolute paths inside the portable root in `settings.json` to portable-relative paths
@@ -399,6 +412,19 @@ pub fn relativize_settings(value: &mut Value, data: &Path) {
     if let Some(consoles) = obj.get_mut("consoleFolders").and_then(Value::as_object_mut) {
         for slot in consoles.values_mut() {
             relativize_str(slot, &root);
+        }
+    }
+    if let Some(groups) = obj.get_mut("musicPlaylist").and_then(Value::as_object_mut).and_then(|p| p.get_mut("groups")).and_then(Value::as_array_mut) {
+        for group in groups.iter_mut() {
+            if let Some(g) = group.as_object_mut() {
+                for key in ["files", "offFiles"] {
+                    if let Some(arr) = g.get_mut(key).and_then(Value::as_array_mut) {
+                        for slot in arr.iter_mut() {
+                            relativize_str(slot, &root);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -750,5 +776,42 @@ mod tests {
         let mut settings = json!({ "libraryBackground": wall });
         relativize_settings(&mut settings, &data);
         assert_eq!(settings["libraryBackground"], wall);
+    }
+
+    #[test]
+    fn music_playlist_paths_relativize_inside_portable_root_only() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pack_a = tmp.path().join("OldDrive").join("Quiver");
+        let data_a = make_portable(&pack_a);
+        let int_track = pack_a.join("Music").join("theme.mp3");
+        let int_off = pack_a.join("Music").join("boss.mp3");
+        let ext_track = tmp.path().join("SharedMusic").join("external.mp3");
+
+        let mut settings = json!({
+            "musicPlaylist": {
+                "groups": [
+                    {
+                        "id": "g1",
+                        "name": "OST",
+                        "files": [int_track.to_string_lossy(), ext_track.to_string_lossy()],
+                        "offFiles": [int_off.to_string_lossy(), ext_track.to_string_lossy()]
+                    }
+                ]
+            }
+        });
+
+        relativize_settings(&mut settings, &data_a);
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["files"][0], "./Music/theme.mp3");
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["files"][1], ext_track.to_string_lossy().as_ref());
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["offFiles"][0], "./Music/boss.mp3");
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["offFiles"][1], ext_track.to_string_lossy().as_ref());
+
+        let pack_b = tmp.path().join("NewDrive").join("Quiver");
+        let data_b = make_portable(&pack_b);
+        resolve_settings(&mut settings, &data_b);
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["files"][0], pack_b.join("Music").join("theme.mp3").to_string_lossy().as_ref());
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["files"][1], ext_track.to_string_lossy().as_ref());
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["offFiles"][0], pack_b.join("Music").join("boss.mp3").to_string_lossy().as_ref());
+        assert_eq!(settings["musicPlaylist"]["groups"][0]["offFiles"][1], ext_track.to_string_lossy().as_ref());
     }
 }

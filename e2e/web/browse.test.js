@@ -61,15 +61,15 @@ test("a filter of several choices: A opens its list, A ticks one and another wit
   assert.equal(await page.locator(".pill.on .pill-text").first().textContent(), `${first}, ${second}`);
 });
 
-test("A opens a catalog card, Y opens its menu with Add first, X adds the app and X again installs it", async () => {
+test("A opens a catalog card, X opens its menu with Add first, Y adds the app and Y again installs it", async () => {
   await open("button", { text: "Discover" });
-  // Down from a card skips its Add, which X on the card presses.
+  // Down from a card skips its Add, which Y on the card presses.
   await app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-open').focus());
   await reach.press(app, "DPadDown");
   assert.doesNotMatch(await reach.focused(app), /"Add"/);
   assert.equal(await open('article[data-slug="tampered-port"] .card-open'), "page: Tampered Port");
   assert.equal(await back(), "main");
-  await reach.pressOn(app, 'article[data-slug="tampered-port"] .card-open', "North");
+  await reach.pressOn(app, 'article[data-slug="tampered-port"] .card-open', "West");
   await s.until(() => app.execute(() => Boolean(document.querySelector('[role="menu"] .game-menu-main'))));
   const items = await app.execute(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((b) => b.innerText.trim()));
   assert.equal(items[0], "Add");
@@ -77,16 +77,16 @@ test("A opens a catalog card, Y opens its menu with Add first, X adds the app an
   assert.equal(await app.execute(() => document.activeElement.innerText.trim()), "Add", "the focus is on Add");
   await reach.press(app, "East");
   await s.until(() => app.execute(() => !document.querySelector('[role="menu"]')));
-  // X on the card adds it to the library, downloading nothing: Install takes Add's place.
-  await reach.pressOn(app, 'article[data-slug="tampered-port"] .card-open', "West");
+  // Y on the card adds it to the library, downloading nothing: Install takes Add's place.
+  await reach.pressOn(app, 'article[data-slug="tampered-port"] .card-open', "North");
   const label = () => app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-action .primary')?.innerText.trim());
   await s.until(async () => (await label()) === "Install");
   assert.equal(await app.execute(() => window.__calls.some((c) => c.cmd === "install")), false);
-  // It has two downloads for this computer: X asks which.
+  // It has two downloads for this computer: Y asks which.
   const file = (filename) => ({ id: filename, url: `https://example.com/${filename}`, filename, os: "linux", architecture: "x64", format: "zip", checksum: `sha256:${"a".repeat(64)}` });
   s.api.setReleases("tampered-port", [{ id: "two-files", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 1), prerelease: false, assets: [file("port-linux-a.zip"), file("port-linux-b.zip")] }]);
   try {
-    assert.equal(await open('article[data-slug="tampered-port"] .card-open', { key: "West" }), "dialog: Choose a download");
+    assert.equal(await open('article[data-slug="tampered-port"] .card-open', { key: "North" }), "dialog: Choose a download");
     await everything("Choose a download");
     // A on one starts it (what it installs is the real app's to show).
     assert.doesNotMatch(await reach.pressOn(app, '[role="dialog"] button', "South", { text: "linux" }), /^not reached/);
@@ -99,7 +99,7 @@ test("A opens a catalog card, Y opens its menu with Add first, X adds the app an
 test("a Browse card's Read the README: the page opens at it, and the d-pad reads on from there", async () => {
   await home();
   await open("button", { text: "Discover" });
-  await reach.pressOn(app, 'article[data-slug="test-remake"] .card-open', "North");
+  await reach.pressOn(app, 'article[data-slug="test-remake"] .card-open', "West");
   await s.until(() => app.execute(() => Boolean(document.querySelector('[role="menu"] .game-menu-main'))));
   await app.execute(() => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.innerText.trim() === "Read the README").focus());
   await reach.press(app, "South");

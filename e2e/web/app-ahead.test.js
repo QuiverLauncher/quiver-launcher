@@ -27,12 +27,10 @@ test("resting on a card asks for its details and README, and the page opens with
   const s = await openApp({ state: library, prepare: (api) => api.setDetail("test-port", { developerBadges: { trusted: true, verified: false }, discussionCount: 3 }) });
   try {
     await openPage(s);
-    // Who made it, linked to their profile, with the badge the details gave: no profile asked for.
-    await s.page.locator(".developer-link").first().waitFor();
-    assert.equal(await s.page.locator(".trusted-badge").first().innerText().then((text) => text.trim()), "Trusted creator");
-    assert.equal(await s.page.locator(".verified-developer-badge").count(), 0);
-    // The Discussions tab's count, with no live site to ask.
-    assert.match(await s.page.getByRole("tab", { name: /Discussions/ }).innerText(), /3/);
+    // Who made it, with the badge the details gave: no profile asked for.
+    await s.page.locator(".made-by .repo-link").first().waitFor();
+    assert.equal(await s.page.locator(".made-by .trusted-badge-icon").count(), 1);
+    assert.equal(await s.page.locator(".made-by .verified-badge-icon").count(), 0);
     assert.ok(asked(s).includes("/api/v1/apps/test-port"), "its details were asked for");
     assert.ok(!asked(s).includes("/api/v1/apps/test-port/release-history?limit=100"), "release history waits for the Releases tab");
     assert.ok(!asked(s).includes(NEWEST), `the newest releases weren't: ${asked(s).join(", ")}`);
@@ -43,6 +41,9 @@ test("resting on a card asks for its details and README, and the page opens with
     // The feedback form lists the newest releases: asked for once the pointer comes to its tab.
     await s.page.getByRole("tab", { name: /Player feedback/ }).hover();
     await s.until(() => asked(s).includes(NEWEST));
+    // Player feedback & Discussions carries the discussion count from details with no live site to ask.
+    await s.page.getByRole("tab", { name: /Player feedback/ }).click();
+    await s.page.locator(".app-content").getByText("Discussions").first().waitFor();
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

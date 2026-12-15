@@ -4,7 +4,7 @@
  * rather than Vite, so nothing here may use Lingui's macros or
  * @quiverlauncher/i18n: the pages pass in translated text (alertTitles).
  */
-import { useMemo, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -23,12 +23,15 @@ const schema = {
       ]),
     ),
     img: [...(defaultSchema.attributes?.img ?? []), "align", "width", "height"],
+    // A list's folded rest, from a page that folds them (the launcher's README).
+    details: [...(defaultSchema.attributes?.details ?? []), ["className", "md-more"]],
   },
 };
 
 type HastNode = {
   type: string;
   tagName?: string;
+  value?: string;
   properties?: { className?: unknown; [key: string]: unknown };
   children?: HastNode[];
 };
@@ -356,11 +359,198 @@ function MarkdownParagraph({ node, children, ...props }: ComponentProps<"p"> & E
   );
 }
 
+const textOf = (node: HastNode): string => (node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join(""));
+const addClass = (node: HastNode, name: string) => {
+  const existing = node.properties?.className;
+  const list = Array.isArray(existing) ? existing : existing ? [existing] : [];
+  node.properties = { ...node.properties, className: [...list, name] };
+};
+
+type Mark = { title: string; lead: boolean; apply: () => void };
+
+/** A title without its closing colon, wherever in it that is (inside bold words, say). */
+function dropColon(nodes: HastNode[]): boolean {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const node = nodes[i];
+    if (!node) continue;
+    if (node.type !== "text") {
+      if (dropColon(node.children ?? [])) return true;
+    } else if ((node.value ?? "").trim()) {
+      node.value = (node.value ?? "").replace(/\s*:\s*$/, "");
+      return true;
+    }
+  }
+  return false;
+}
+
+/** An item's title, its words up to its colon ("Widescreen: …"): what it says, and how to put them in a span of their own. */
+function leadOf(item: HastNode): Mark | undefined {
+  const itemChildren = item.children ?? [];
+  const first = itemChildren.find((c) => c.type !== "text" || (c.value ?? "").trim());
+  const holder = first?.tagName === "p" ? first : item;
+  const holderChildren = holder.children ?? [];
+  const colon = /:(?=\s|$)/;
+  let length = 0;
+  for (let i = 0; i < holderChildren.length; i++) {
+    const child = holderChildren[i];
+    if (!child) continue;
+    if (child.tagName && ["ul", "ol", "p", "pre", "table", "br"].includes(child.tagName)) return;
+    const text = textOf(child);
+    const at = text.search(colon);
+    length += at < 0 ? text.length : at;
+    if (length > 60) return;
+    if (at < 0) continue;
+    const title = holderChildren.slice(0, i).map(textOf).join("") + text.slice(0, at);
+    const apply = () => {
+      const lead = holderChildren.slice(0, i);
+      const rest = holderChildren.slice(i + 1);
+      if (child.type === "text") {
+        lead.push({ type: "text", value: text.slice(0, at + 1) });
+        rest.unshift({ type: "text", value: text.slice(at + 1) });
+      } else lead.push(child);
+      dropColon(lead);
+      holder.children = [{ type: "element", tagName: "span", properties: { className: ["md-lead"] }, children: lead }, ...rest];
+    };
+    return { title, lead: true, apply };
+  }
+}
+
+/** A short item with no title of its own ("Windows"): all of it as one, so it can have an icon too. */
+function termOf(item: HastNode): Mark | undefined {
+  const text = textOf(item).trim();
+  const children = item.children ?? [];
+  const plain = children.every((c) => !c.tagName || !["ul", "ol", "p", "pre", "table", "span", "input"].includes(c.tagName));
+  if (!plain || !text || text.length > 40) return;
+  return { title: text, lead: false, apply: () => (item.children = [{ type: "element", tagName: "span", properties: { className: ["md-term"] }, children }]) };
+}
+
+/**
+ * Lists' "titles", for a page to style: each item's words before its colon, and a line ending in a colon right above the
+ * list. All or nothing: a list is left as written unless every item of it can be done (in a bulleted one, with an icon;
+ * in a numbered one, with a title).
+ */
+function rehypeListTitles(icon: (title: string) => ReactNode) {
+  const walk = (node: HastNode) => {
+    let before: HastNode | undefined;
+    for (const child of node.children ?? []) {
+      if (child.type !== "element") continue;
+      walk(child);
+      if (child.tagName === "ul" || child.tagName === "ol") {
+        const items = (child.children ?? []).filter((c) => c.tagName === "li");
+        const marks: (Mark | undefined)[] = items.map((item) => {
+          const mark = leadOf(item) ?? termOf(item);
+          return mark && (child.tagName === "ol" ? mark.lead : icon(mark.title)) ? mark : undefined;
+        });
+        const all = marks.every(Boolean);
+        if (all) for (const mark of marks) mark?.apply();
+        if ((all || !marks.some(Boolean)) && before && /:\s*$/.test(textOf(before))) {
+          addClass(before, "md-list-title");
+          dropColon(before.children ?? []);
+        }
+      }
+      before = child;
+    }
+  };
+  return walk;
+}
+
 /**
  * A README drawn. Drawn again only when what it shows changes, not with each render of the page around it: its parts
  * (links, pictures, paragraphs) are the same components each time, so React keeps them rather than building them
  * anew, with every picture loading again.
  */
+/** A paragraph of only pictures (one or more, maybe linked, maybe with line breaks between). */
+function picturesOnly(node: HastNode) {
+  if (node.type !== "element" || node.tagName !== "p") return false;
+  const content = (node.children ?? []).filter((c) => !isBlank(c) && !(c.type === "element" && c.tagName === "br"));
+  return content.length > 0 && content.every((c) => loneImage(c));
+}
+/**
+ * Pictures one under another (two paragraphs of them or more, in a row) side by side instead, in a strip that scrolls
+ * across: a README's screenshots, before-and-afters, set in a row rather than a tall column.
+ */
+function rehypeImageStrips() {
+  return (tree: HastNode) => {
+    const walk = (node: HastNode) => {
+      const kids = node.children;
+      if (!kids) return;
+      const out: HastNode[] = [];
+      let run: HastNode[] = [];
+      let gap: HastNode[] = [];
+      const flush = () => {
+        if (run.length >= 2) out.push({ type: "element", tagName: "div", properties: { className: ["md-image-strip"] }, children: run.flatMap((p) => p.children ?? []).filter((c) => !isBlank(c) && !(c.type === "element" && c.tagName === "br")) });
+        else out.push(...run);
+        out.push(...gap);
+        run = [];
+        gap = [];
+      };
+      for (const child of kids) {
+        if (picturesOnly(child)) {
+          run.push(child);
+          gap = [];
+        } else if (isBlank(child) && run.length) gap.push(child);
+        else {
+          flush();
+          walk(child);
+          out.push(child);
+        }
+      }
+      flush();
+      node.children = out;
+    };
+    walk(tree);
+  };
+}
+
+/** A strip of pictures, scrolled across with its arrows (shown only where there's more that way). */
+function ImageStrip({ children, labels }: { children: ReactNode; labels: { previous: string; next: string } }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ start: true, end: true });
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const check = () => {
+      const start = el.scrollLeft < 4;
+      const end = el.scrollLeft + el.clientWidth > el.scrollWidth - 4;
+      setEnds((was) => (was.start === start && was.end === end ? was : { start, end }));
+    };
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    sized?.observe(el);
+    // Its pictures come in after it's drawn, and only then is it wide.
+    el.addEventListener("load", check, true);
+    return () => {
+      el.removeEventListener("scroll", check);
+      el.removeEventListener("load", check, true);
+      sized?.disconnect();
+    };
+  }, []);
+  const by = (way: number) => strip.current?.scrollBy({ left: way * strip.current.clientWidth * 0.85, behavior: "smooth" });
+  const arrow = (d: string) => (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+  return (
+    <div className="md-image-strip-wrap">
+      <div ref={strip} className="md-image-strip">
+        {children}
+      </div>
+      {!ends.start && (
+        <button type="button" className="md-image-strip-arrow" data-way="previous" aria-label={labels.previous} onClick={() => by(-1)}>
+          {arrow("M15 18l-6-6 6-6")}
+        </button>
+      )}
+      {!ends.end && (
+        <button type="button" className="md-image-strip-arrow" data-way="next" aria-label={labels.next} onClick={() => by(1)}>
+          {arrow("M9 18l6-6-6-6")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Markdown({
   text,
   rawBase,
@@ -368,6 +558,8 @@ export function Markdown({
   className = "",
   alertTitles,
   images,
+  listIcon,
+  imageStrip,
 }: {
   text: string;
   rawBase?: string;
@@ -377,6 +569,10 @@ export function Markdown({
   alertTitles?: Partial<Record<AlertKind, string>>;
   /** Pictures to show in place of the ones the README links to, by their resolved addresses: a copy kept offline. */
   images?: Record<string, string>;
+  /** An icon for a list item's title, by its words. The same function each render. */
+  listIcon?: (title: string) => ReactNode;
+  /** Pictures one under another set side by side in a strip that scrolls across, its arrows named so. Without, as written. */
+  imageStrip?: { previous: string; next: string };
 }) {
   // A new object with each render where it's worked out (alertTitles()): the same headings are the same.
   const titles = JSON.stringify(alertTitles ?? {});
@@ -395,7 +591,10 @@ export function Markdown({
             rehypeNestHeadings,
             // After sanitising, so their classes aren't stripped.
             rehypeCentreLoneImages,
+            ...(imageStrip ? [rehypeImageStrips] : []),
             [rehypeAlerts, JSON.parse(titles) as Partial<Record<AlertKind, string>>],
+            // Only for a page that styles them (the launcher's README).
+            ...(listIcon ? [[rehypeListTitles, listIcon] as [typeof rehypeListTitles, typeof listIcon]] : []),
           ]}
           urlTransform={(url, key) => resolveUrl(url, key, { rawBase, htmlBase })}
           components={{
@@ -404,12 +603,26 @@ export function Markdown({
               <img alt={alt ?? ""} loading="lazy" {...props} src={(typeof src === "string" && images?.[src]) || src} />
             ),
             p: MarkdownParagraph,
+            div: ({ node: _node, className, children, ...props }) =>
+              imageStrip && /\bmd-image-strip\b/.test(className ?? "") ? (
+                <ImageStrip labels={imageStrip}>{children}</ImageStrip>
+              ) : (
+                <div className={className} {...props}>
+                  {children}
+                </div>
+              ),
+            span: ({ node, children, className, ...props }) => (
+              <span className={className} {...props}>
+                {/\bmd-(lead|term)\b/.test(className ?? "") && node && listIcon?.(textOf(node as HastNode))}
+                {children}
+              </span>
+            ),
           }}
         >
           {text}
         </ReactMarkdown>
       </div>
     ),
-    [text, rawBase, htmlBase, className, titles, images],
+    [text, rawBase, htmlBase, className, titles, images, listIcon, imageStrip?.previous, imageStrip?.next],
   );
 }

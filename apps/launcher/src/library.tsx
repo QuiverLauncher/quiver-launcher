@@ -7,9 +7,13 @@
  * layout (saved as "sidebar") shows the same library as a list down the left,
  * with the app picked in it open beside it.
  */
+import { ListPlus as TitleListPlus, ListVideo as TitleListVideo, Share2 as TitleShare } from "lucide-react";
+import { Say } from "./popup-text";
+import { Search as BtnSearch, ListPlus as BtnListPlus, LogIn as BtnLogIn, Link as BtnLink, RefreshCw as BtnRefreshCw, Link2Off as BtnLink2Off, Share2 as BtnShare2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Circle, CircleCheck, ListChecks, MoveHorizontal, ListVideo, Folder, Pin, CalendarPlus, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { SCROLL_SETTINGS } from "./card-menu";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -29,6 +33,8 @@ import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
 import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, compareApps, isLibrarySort, type LibrarySort } from "./sort";
+import { GLANCE_KINDS, GlanceRows, HeroInfo, glanceOffEverywhere, toggleGlanceEverywhere } from "./hero-info";
+import { Info as BannerInfo } from "lucide-react";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
 import { native } from "./native";
@@ -39,6 +45,7 @@ import { GroupRow } from "./group-row";
 const ROW_MORE = 24;
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
+import { SupportBanner, useSupportBannerShown } from "./support-banner";
 import { byWhen } from "./sidebar";
 import { GameTile, LibraryTile } from "./library-tile";
 import { closesOutside } from "./overlay";
@@ -149,7 +156,10 @@ export function LibraryPage({
   // that show later included. Grouped another way, the library starts with every section folded, so the player opens
   // the one they want rather than scrolling past the rest.
   const [folds, setFolds] = useState({ by: groupBy, all: false, names: new Set<string>() });
-  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy), names: new Set() });
+  const setupDone = useRef(Boolean(settings.setupDone));
+  const fromSetup = !setupDone.current && Boolean(settings.setupDone);
+  if (fromSetup) setupDone.current = true;
+  if (folds.by !== groupBy) setFolds({ by: groupBy, all: Boolean(groupBy) && !fromSetup, names: new Set() });
   // Not the list without a heading, which would have no way to open again.
   const folded = { has: (name: string) => name !== "" && folds.all !== folds.names.has(name) };
   const fold = (name: string) => setFolds((f) => ({ ...f, names: new Set(f.names.has(name) ? [...f.names].filter((n) => n !== name) : [...f.names, name]) }));
@@ -182,6 +192,9 @@ export function LibraryPage({
   const colorMenu = useRef<((x: number, y: number) => void) | null>(null);
   // A right-click on the banners: Customise banners, which opens View options at its Banners section.
   const bannerMenu = useRef<((x: number, y: number) => void) | null>(null);
+  const [glanceSlides, setGlanceSlides] = useState(false);
+  // After an update, the Support Quiver banner in the banners' place, until it's dismissed.
+  const supportShown = useSupportBannerShown();
   const viewOpener = useRef<((x: number, y: number) => void) | null>(null);
   const customiseBanners = () => (openViewSection("banners"), viewOpener.current?.(0, 0));
   // The same on the search bar: Customise search bar.
@@ -204,6 +217,8 @@ export function LibraryPage({
       if (e.defaultPrevented || !el?.closest || !libraryBox.current) return;
       // In the page's area that has the library in it (its box takes no room of its own, so the area is what's clicked).
       if (!el.closest(".shell > main")?.contains(libraryBox.current) || el.closest("input, textarea, [contenteditable], [role=menu], [role=dialog]")) return;
+      // Never on an app's info page (open over the library or beside it).
+      if (el.closest(".app-page, .page-layer")) return;
       e.preventDefault();
       libraryMenu.current?.(e.clientX, e.clientY);
     };
@@ -445,12 +460,14 @@ export function LibraryPage({
     // The tabs have their row to themselves (the tools are on the search's, app.css), less Add a playlist after them.
     // On the search's row (app.css): in the middle, the room at the search's left; at the left, between the search
     // (and Sort) and the tools. Less Add a playlist after them.
-    const add = big ? 58 : 40;
+    const addEl = row?.querySelector<HTMLElement>(".playlist-add");
+    const add = (addEl?.offsetWidth ?? (big ? 58 : 40)) + gap;
     const searchLeft = bar.current.classList.contains("search-left");
     const simpleBar = bar.current.classList.contains("simple-bar");
     const searchWidth = Math.min(720, Math.max(210, room * 0.5 - 120));
     const sortWidth = bar.current.querySelector<HTMLElement>(".search-sort")?.offsetWidth ?? 0;
-    const middleWidth = searchWidth + (sortWidth ? sortWidth + 10 : 0);
+    const rowWidth = !bar.current.classList.contains("stacked") && !bar.current.classList.contains("with-panel") ? (bar.current.querySelector<HTMLElement>(".search-row")?.offsetWidth ?? 0) : 0;
+    const middleWidth = Math.max(searchWidth + (sortWidth ? sortWidth + 10 : 0), rowWidth);
     const left = big || simpleBar
       ? room - add
       : searchLeft
@@ -859,6 +876,49 @@ export function LibraryPage({
     </span>
   );
   const empty = hiddenNote ? hiddenNote : collection && !search && !filtering ? (collection.follows ? t`Nothing in this playlist.` : t`No apps in this playlist yet. Add some from each app's menu, or edit its filters.`) : t`Nothing here.`;
+  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
+  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
+  // search or filters, so the page doesn't jump as they change. None when turned off.
+  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
+  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
+  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
+  const updatedApps = bannerPool
+    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
+    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
+  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
+  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
+  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
+  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
+  const bannerMenuPopover = (
+    <Popover label={t({ message: "Banners", comment: "Menu from a right-click on the library's banners" })} icon={null} role="menu" opener={bannerMenu} panel="group-color-menu banner-menu" bare>
+      {(close) => (
+        <>
+          <div className="menu-title" aria-hidden="true">{t({ message: "Banner options", comment: "Title at the top of the banners' right-click menu" })}</div>
+          <hr className="menu-divider" />
+        <button role="menuitem" onClick={() => (close(), customiseBanners())}>
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
+        </button>
+        {/* At a glance on the banner: on or off, as View options' switch. The menu stays open. */}
+        <button role="menuitemcheckbox" aria-checked={view.bannerGlance} onClick={() => setView({ bannerGlance: !view.bannerGlance })}>
+          {view.bannerGlance ? <CircleCheck size={15} aria-hidden="true" /> : <Circle size={15} aria-hidden="true" />}
+          {t({ message: "At a glance", comment: "Menu item on the library banners' right-click menu: shows or hides the At a glance box on the banner" })}
+        </button>
+        {/* Its slides, for every app: a list that opens in the menu, each on or off, the menu staying open. */}
+        <button role="menuitem" aria-expanded={glanceSlides} onClick={() => setGlanceSlides(!glanceSlides)}>
+          <ListChecks size={15} aria-hidden="true" />
+          {t({ message: "At a glance slides", comment: "Menu item on the library banners' right-click menu: opens a list of At a glance's kinds of slide to turn on or off" })}
+          <ChevronDown size={14} aria-hidden="true" className={glanceSlides ? "flipped" : undefined} />
+        </button>
+        {glanceSlides && <GlanceSlides />}
+        <button role="menuitem" onClick={() => (close(), window.dispatchEvent(new Event(SCROLL_SETTINGS)))}>
+          <MoveHorizontal size={15} aria-hidden="true" />
+          {t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" })}
+        </button>
+        </>
+      )}
+    </Popover>
+  );
   if (sidebar && page) {
     // Under headings by console, or by when they were played or added; else one list.
     const groups: [string, Entry[]][] = groupBy
@@ -876,6 +936,13 @@ export function LibraryPage({
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
+      {bannerMenuPopover}
+      {/* The banners over the List layout too, pushing the list and the page beside it down. */}
+      {view.continuePlaying && (supportShown || banners.length > 0) && (
+        <div className="sidebar-banners">
+          {supportShown ? <SupportBanner tall={view.tallBanner} /> : <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        </div>
+      )}
       <SidebarLayout
         side={
           <>
@@ -894,7 +961,7 @@ export function LibraryPage({
                 {playlistMenu}
                 {addPlaylist}
                 {/* The way back to a grid or a list. */}
-                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetBeside=".library-sidebar" sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
+                <Popover label={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} icon={<SlidersHorizontal size={17} />} role="group" panel="view-panel" sheet={t({ message: "Library look", comment: "The library's button, and the window it opens, for how the library looks: as Settings' Library look" })} sheetIcon={<SlidersHorizontal size={16} aria-hidden="true" />} opener={viewOpener} reopen={viewReopen}>
                   {() => <ViewOptions />}
                 </Popover>
               </div>
@@ -936,7 +1003,7 @@ export function LibraryPage({
                   aria-controls="library-filters"
                   onClick={() => setFiltersOpen(!filtersOpen)}
                 >
-                  <SlidersHorizontal size={16} />
+                  <Filter size={16} />
                 </button>
               </div>
               {/* The filters on, each removable, while the panel is away. */}
@@ -1015,19 +1082,6 @@ export function LibraryPage({
   const isPinned = (name: string) => pinnedNow.has(`${shelvesBy}:${name}`);
   const shelves = shelvesBy ? sections(items, shelvesBy, { names: consoleNames, makers, status: statusOf }) : [];
   if (shelvesBy && pinnedNow.size) shelves.sort((a, b) => Number(isPinned(b[0])) - Number(isPinned(a[0])));
-  // The app played last, whatever the tab, search or filters, so the page doesn't jump as they change; unless turned off.
-  // The banners: apps played last, apps updated lately or with an update, or both, taking turns; whatever the tab,
-  // search or filters, so the page doesn't jump as they change. None when turned off.
-  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
-  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
-  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
-  const updatedApps = bannerPool
-    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
-    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
-  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
-  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
-  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
-  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   // By name or by game, and not in sections: the letters the apps file under, for the triggers and the index.
   const byLetter = !shelvesBy && (order === "name" || order === "game");
   const letterFor = (e: Entry) => letterOf(order === "game" ? (e.games[0]?.title ?? e.projectName) : e.projectName);
@@ -1121,7 +1175,7 @@ export function LibraryPage({
   const body = (
     <>
       <PlaylistsTip panel={panel} fits={fits && !tv && !sidebar} onPanel={() => setView({ playlists: "side" })} />
-        {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "top" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
@@ -1289,7 +1343,7 @@ export function LibraryPage({
         </>,
         )}
         {/* Banners: Middle, under the search and its filters, over the library, as Browse has its featured apps. */}
-        {banners.length > 0 && view.bannerPlace === "middle" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {view.continuePlaying && view.bannerPlace === "middle" && (supportShown ? <SupportBanner tall={view.tallBanner} /> : banners.length > 0 && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />)}
         {notes}
         {/* Empty but for other platforms' apps: the way to them under it. */}
         {nothing && (
@@ -1351,12 +1405,12 @@ export function LibraryPage({
                     <Pin size={16} fill={isPinned(name) ? "currentColor" : "none"} aria-hidden="true" />
                   </button>
                 </h2>
-                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards}>{grid(entries)}</GroupRow> : grid(entries))}
+                {!folded.has(name) && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical}>{grid(entries)}</GroupRow> : grid(entries))}
               </section>
               );
             })
           : view.layout === "row"
-            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
+            ? <GroupRow bottom hoverScroll={view.arrowScroll} wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical} more={rowShown < items.length ? () => setRowShown((n) => n + ROW_MORE) : undefined}>{grid(items, rowShown)}</GroupRow>
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap">
@@ -1502,18 +1556,7 @@ export function LibraryPage({
         )}
       </Popover>
       {/* A right-click on the banners: Customise banners. */}
-      <Popover label={t({ message: "Banners", comment: "Menu from a right-click on the library's banners" })} icon={null} role="menu" opener={bannerMenu} panel="group-color-menu banner-menu" bare>
-        {(close) => (
-          <>
-            <div className="menu-title" aria-hidden="true">{t({ message: "Banner options", comment: "Title at the top of the banners' right-click menu" })}</div>
-            <hr className="menu-divider" />
-          <button role="menuitem" onClick={() => (close(), customiseBanners())}>
-            <SlidersHorizontal size={15} aria-hidden="true" />
-            {t({ message: "Customise banners", comment: "Menu from a right-click on the library's banners: opens View options at Banners" })}
-          </button>
-          </>
-        )}
-      </Popover>
+      {bannerMenuPopover}
       <Popover label={t({ message: "Search bar", comment: "Menu from a right-click on the library's search bar" })} icon={null} role="menu" opener={searchMenu} panel="group-color-menu banner-menu" bare>
         {(close) => (
           <>
@@ -1730,10 +1773,12 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
     el.addEventListener("banner-step", stepped);
     return () => el.removeEventListener("banner-step", stepped);
   }, [count]);
+  const { view } = useLibraryView();
   return (
     <div
       ref={box}
       className={`banner-slides${tall ? " tall" : ""}`}
+      data-glance={view.bannerGlance || undefined}
       onContextMenu={(e) => {
         if (!onMenu || e.defaultPrevented) return;
         e.preventDefault();
@@ -1746,7 +1791,7 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
     >
       {banners.map(({ entry, played }, i) => (
         <div key={entry.id} className="banner-slide" data-current={i === current || undefined} aria-hidden={i !== current} inert={i !== current}>
-          <ContinuePlaying entry={entry} played={played} onOpen={() => onOpen(entry)} action={action(entry)} tall={tall} />
+          <ContinuePlaying entry={entry} played={played} onOpen={() => onOpen(entry)} action={action(entry)} tall={tall} active={i === current} />
         </div>
       ))}
       {count > 1 && (
@@ -1820,8 +1865,49 @@ function BannerIcon({ src, name }: { src?: string | null; name: string }) {
   );
 }
 
-function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry; played?: number; onOpen: () => void; action: ReactNode; tall?: boolean }) {
+/** A banner's At a glance (View options' At a glance): its app's cards, as its page has them, its releases fetched. */
+/** The banners' menu's list of At a glance's slides, each turned on or off for every app. */
+export function GlanceSlides() {
+  const [off, setOff] = useState(glanceOffEverywhere);
+  return (
+    <div className="glance-slides" role="group">
+      {GLANCE_KINDS().map(([kind, icon, label]) => {
+        const on = !off.includes(kind);
+        return (
+          <button key={kind} type="button" role="menuitemcheckbox" aria-checked={on} onClick={() => (toggleGlanceEverywhere(kind), setOff(glanceOffEverywhere()))}>
+            {icon}
+            {label}
+            <span className="game-menu-check glance-menu-check">{on && <Check size={15} />}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function BannerGlance({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
+  const { client } = useLauncher();
+  const [releases, setReleases] = useState<{ version: string; releasedAt: number; notes?: string }[]>();
+  useEffect(() => {
+    let live = true;
+    client.releases(entry.slug, 10, null, true).then(
+      (page) => live && setReleases(page.items),
+      () => {},
+    );
+    return () => void (live = false);
+  }, [client, entry.slug]);
+  return (
+    <div className="continue-glance">
+      <GlanceRows.Provider value={2}>
+        <HeroInfo entry={entry} detail={undefined} releases={releases} others={[]} onOpenApp={onOpen} onOpenRelease={onOpen} icon={<BannerIcon src={entry.artwork ?? entry.libraryArt?.logo} name={entry.projectName} />} />
+      </GlanceRows.Provider>
+    </div>
+  );
+}
+
+function ContinuePlaying({ entry, played, onOpen, action, tall, active = true }: { entry: Entry; played?: number; onOpen: () => void; action: ReactNode; tall?: boolean; active?: boolean }) {
   const { installs, jobs, catalog, play, get } = useLauncher();
+  const { view } = useLibraryView();
   const art = entry.libraryArt?.hero || entry.libraryArt?.header;
   const install = installs[entry.id];
   const latest = catalog[entry.id] ?? entry;
@@ -1875,10 +1961,11 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
             action
           )}
           <button type="button" className="continue-page" title={t`See it in the catalog`} aria-label={t`See ${name} in the catalog`} onClick={onOpen}>
-            <Compass size={18} aria-hidden="true" />
+            <BannerInfo size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
+      {view.bannerGlance && active && <BannerGlance entry={entry} onOpen={onOpen} />}
     </section>
   );
 }
@@ -2238,14 +2325,28 @@ export function Popover({
   const back = useRef<HTMLElement | null>(null);
   // Library look's window slides out to the right as it fades (down on phones, matching app.css's view-panel-in-phone), then goes.
   const leaving = useRef(false);
+  const leaveAnim = useRef<Animation | null>(null);
+  const cancelLeave = () => {
+    leaveAnim.current?.cancel();
+    leaveAnim.current = null;
+    leaving.current = false;
+  };
   const close = () => {
     const el = panel.current;
-    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (reopen && (reopen.pin = null), setAt(null));
+    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (cancelLeave(), reopen && (reopen.pin = null), setAt(null));
     if (leaving.current) return;
     leaving.current = true;
-    const done = () => ((leaving.current = false), reopen && (reopen.pin = null), setAt(null));
     const out = matchMedia("(max-width: 600px)").matches ? "0 12px" : "24px 0";
-    el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" }).finished.then(done, done);
+    const anim = el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" });
+    leaveAnim.current = anim;
+    const done = () => {
+      if (leaveAnim.current !== anim) return;
+      leaveAnim.current = null;
+      leaving.current = false;
+      if (reopen) reopen.pin = null;
+      setAt(null);
+    };
+    anim.finished.then(done, done);
   };
   const refocus = () => (at?.point ? (back.current ?? button.current) : (button.current ?? back.current))?.focus({ preventScroll: true });
   const done = () => {
@@ -2293,6 +2394,7 @@ export function Popover({
   }, [at]);
   // Under its button, unless `place` says otherwise (the layout effect below, once it's seen how tall it is).
   const open = (keys: boolean, place: { above?: true; over?: number } = {}) => {
+    cancelLeave();
     const r = button.current!.getBoundingClientRect();
     // The interface size zooms the page; the panel's position is set in unzoomed pixels (zoom.ts).
     const [z, box] = [boxZoom(), windowBox()];
@@ -2334,6 +2436,7 @@ export function Popover({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (opener)
     opener.current = (x, y) => {
+      cancelLeave();
       if (!at) back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       // A point on the screen, as the pointer's is.
       const z = zoom();
@@ -2372,6 +2475,9 @@ export function Popover({
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // Library look's window, its Grid, List or Single row picked: kept where it was (library-view.tsx's keepViewOpen).
   const pin = sheet && reopen?.pin ? reopen.pin : null;
+  // Library look's window reaches up to the top bar: its top just under the bar, the rest of the window's height below.
+  const underBar = sheet ? ((document.querySelector(".shell > .topbar")?.getBoundingClientRect().bottom ?? 0) / zoom()) + 12 : 0;
+  const tallToBottom = `calc(${window.innerHeight / zoom()}px - ${underBar + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`;
   return (
     <>
       {!bare && (
@@ -2390,7 +2496,7 @@ export function Popover({
           aria-haspopup={role === "menu" ? "menu" : "true"}
           aria-expanded={Boolean(at)}
           // No mouse's click has a count of 0: Enter, Space, or a controller's Confirm (spatial.ts) pressed it.
-          onClick={(e) => (at ? close() : (reopen && (reopen.pin = null), open(e.detail === 0)))}
+          onClick={(e) => (at && !leaving.current ? close() : (cancelLeave(), reopen && (reopen.pin = null), open(e.detail === 0)))}
         >
           {icon}
         </button>
@@ -2404,13 +2510,14 @@ export function Popover({
             role={role}
             aria-label={panelLabel ?? label}
             style={
-              pin
-                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
-                : sheet && at.beside
-                ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+              // Beside List's list where it has room, even kept open from Grid or Simple (pin); else where it was kept.
+              sheet && at.beside
+                ? { left: at.beside.left, top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: tallToBottom, overflowY: "auto" }
+                : pin
+                ? { left: pin.left, top: underBar, right: "auto", transform: "none", maxHeight: tallToBottom, overflowY: "auto" }
                 : sheet
                 ? // No wider than the window (a phone's is narrower than the panel would be) and clear of its system bars: Android's navigation bar is at a side in landscape.
-                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: "50%", transform: "translateY(-50%)", maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: `calc(${window.innerHeight / zoom()}px - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`, overflowY: "auto" }
+                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: underBar, maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: tallToBottom, overflowY: "auto" }
                 : at.point
                 ? { left: Math.max(8, Math.min(at.left, at.left + at.right - 230)), top: Math.max(8, Math.min(at.top, at.top + at.bottom - 380)) }
                 : up
@@ -2481,13 +2588,14 @@ function OwnPlaylistChoices({ id }: { id: string }) {
 }
 
 /** Puts an app on the player's playlists, or takes it off; a new playlist starts with it. Also on the app's page. */
-export function PlaylistChoices({ id, playlists }: { id: string; playlists: Collection[] }) {
+/** Its playlists to tick, and a box to make a new one; `part` only one of the two ("list", "new"). */
+export function PlaylistChoices({ id, playlists, part }: { id: string; playlists: Collection[]; part?: "list" | "new" }) {
   const { saveCollection, collections } = useLauncher();
   const [name, setName] = useState("");
   const on = (c: Collection) => Boolean(c.apps?.includes(id));
   return (
     <>
-      {playlists.map((c) => (
+      {part !== "new" && playlists.map((c) => (
         <button
           key={c.key}
           type="button"
@@ -2498,6 +2606,7 @@ export function PlaylistChoices({ id, playlists }: { id: string; playlists: Coll
           {c.name}
         </button>
       ))}
+      {part !== "list" && (
       <form
         className="new-playlist"
         onSubmit={(e) => {
@@ -2509,6 +2618,7 @@ export function PlaylistChoices({ id, playlists }: { id: string; playlists: Coll
       >
         <input aria-label={t`New playlist`} placeholder={t`New playlist…`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
       </form>
+      )}
     </>
   );
 }
@@ -2532,12 +2642,13 @@ export function Dialog({ label, className, onClose, over, children }: { label: s
       if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
     };
   }, [over]);
-  return (
+  return createPortal(
     <div className={over ? "overlay over-menu" : "overlay"} data-over-menu={over ? "" : undefined} {...closesOutside(onClose)}>
       <section className={className ? `detail choose ${className}` : "detail choose"} role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -2685,7 +2796,7 @@ function IconChoice({ entries, value, onChange }: { entries: Entry[]; value?: st
 }
 
 /** Shares a playlist so anyone with the link can see and follow it; sharing again updates it. */
-function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
+export function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { collection: Collection; entries: Entry[]; onSignIn: () => void; onClose: () => void }) {
   const { saveCollection, collections } = useLauncher();
   const { user, shareList, unshareList } = useAccount();
   const [description, setDescription] = useState("");
@@ -2729,28 +2840,30 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
   return (
     <Dialog label={t`Share a playlist`} onClose={onClose}>
       <div className="detail-body share">
-        <h2>{slug ? t`${name} is shared` : t`Share ${name}`}</h2>
+        <h2>
+          <TitleShare size={26} aria-hidden="true" /> <Say keys={[name]}>{slug ? t`${name} is shared` : t`Share ${name}`}</Say>
+        </h2>
         {!user ? (
           <>
             <p className="muted">
               <Trans>Sign in to share a playlist others can add to their library.</Trans>
             </p>
-            <button className="primary" onClick={() => (onClose(), onSignIn())}>
+            <button className="primary" onClick={() => (onClose(), onSignIn())}><BtnLogIn size={16} aria-hidden="true" />
               <Trans>Sign in</Trans>
             </button>
           </>
         ) : slug ? (
           <>
             <p className="muted">
-              <Trans>Anyone with the link can see it on quiverlauncher.com and add it to their library. Changes you make here reach them when you update it.</Trans>
+              <Say lines keys={["quiverlauncher.com"]}>{t`Anyone with the link can see it on quiverlauncher.com and add it to their library. Your changes reach them when you update it.`}</Say>
             </p>
             <input readOnly aria-label={t`Shared playlist link`} value={listUrl(slug)} onFocus={(e) => e.target.select()} />
             {describe}
             <div className="row">
-              <button className="primary" onClick={() => void navigator.clipboard?.writeText(listUrl(slug)).then(() => setMessage(t`Link copied.`))}>
+              <button className="primary" onClick={() => void navigator.clipboard?.writeText(listUrl(slug)).then(() => setMessage(t`Link copied.`))}><BtnLink size={16} aria-hidden="true" />
                 <Trans>Copy link</Trans>
               </button>
-              <button disabled={busy} onClick={share}>
+              <button disabled={busy} onClick={share}><BtnRefreshCw size={16} aria-hidden="true" />
                 <Trans>Update shared playlist</Trans>
               </button>
               <button
@@ -2763,7 +2876,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
                     () => (setMessage(t`Couldn't stop sharing it. Try again.`), setBusy(false)),
                   );
                 }}
-              >
+              ><BtnLink2Off size={16} aria-hidden="true" />
                 <Trans>Stop sharing</Trans>
               </button>
             </div>
@@ -2773,8 +2886,8 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
             <p className="muted">
               <Plural
                 value={count}
-                one="Puts its # app on a page anyone with the link can see, and add to their library."
-                other="Puts its # apps on a page anyone with the link can see, and add to their library."
+                one="Anyone with the link can see its # app and add it to their library."
+                other="Anyone with the link can see its # apps and add them to their library."
               />
               {left ? (
                 <>
@@ -2786,7 +2899,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
               )}
             </p>
             {describe}
-            <button className="primary" disabled={busy || !shareable.length} onClick={share}>
+            <button className="primary" disabled={busy || !shareable.length} onClick={share}><BtnShare2 size={16} aria-hidden="true" />
               <Trans comment="Shares a playlist">Share</Trans>
             </button>
           </>
@@ -2801,7 +2914,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
 }
 
 /** Adds a playlist someone shared, from its link, as one that follows theirs. */
-function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
+export function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   const { client, collections, saveCollection } = useLauncher();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2825,14 +2938,14 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
           }}
         >
           <h2>
-            <Trans>Add a shared playlist</Trans>
+            <TitleListPlus size={26} aria-hidden="true" /> <Trans>Add a shared playlist</Trans>
           </h2>
           <p className="muted">
-            <Trans>Someone shared a playlist? Paste its link to add it to your library. It stays up to date with theirs.</Trans>
+            <Say lines>{t`Someone shared a playlist? Paste its link to add it to your library. It stays up to date with theirs.`}</Say>
           </p>
           <input autoFocus aria-label={t`Shared playlist link`} placeholder="https://quiverlauncher.com/lists/…" value={input} onChange={(e) => setInput(e.target.value)} />
           {error && <p className="job-error">{error}</p>}
-          <button className="primary" disabled={busy || !input.trim()}>
+          <button className="primary" disabled={busy || !input.trim()}><BtnSearch size={16} aria-hidden="true" />
             {busy ? t`Looking it up…` : t`Look it up`}
           </button>
         </form>
@@ -2846,8 +2959,10 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   return (
     <Dialog label={t`Add a shared playlist`} onClose={() => onClose()}>
       <div className="detail-body">
-        <h2>{list.name}</h2>
-        <p className="muted">{t`A playlist by ${owner} · ${plural(count, { one: "# app", other: "# apps" })}`}</p>
+        <h2>
+          <TitleListVideo size={26} aria-hidden="true" /> <Say keys={[list.name]}>{list.name}</Say>
+        </h2>
+        <p className="muted"><Say keys={[owner]}>{t`A playlist by ${owner} · ${plural(count, { one: "# app", other: "# apps" })}`}</Say></p>
         {list.description && <p>{list.description}</p>}
         <ul className="list-preview">
           {apps.slice(0, 8).map((e) => (
@@ -2860,7 +2975,7 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
           )}
         </ul>
         <p className="muted">
-          <Trans comment="Get is the label of the button that installs an app">Apps you don't have yet show with Get; nothing downloads until you press it.</Trans>
+          <Say lines keys={[t`Get`]}>{t`Apps you don't have yet show Get. Nothing downloads until you press it.`}</Say>
         </p>
         <button
           className="primary"
@@ -2870,7 +2985,7 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
             saveCollection(playlist);
             onClose(playlist.key);
           }}
-        >
+        ><BtnListPlus size={16} aria-hidden="true" />
           {existing ? t`Open it` : t`Add to my library`}
         </button>
       </div>
