@@ -19,7 +19,7 @@ import { Markdown, readmeImages } from "@quiverlauncher/ui/markdown";
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, onlyPrereleases, pulledVerified, useLauncher, type Install, type Settings } from "./store";
+import { earlyHereFor, onlyPrereleases, pulledVerified, updatesOf, useLauncher, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -466,6 +466,8 @@ function ReleaseCard({
   onPickFile,
   runsHere,
   canInstallFile,
+  platformOnly = false,
+  matchesPlatform,
 }: {
   entryId: string;
   /** A withdrawn one is blocked (withdrawnAsBlocked), with why. */
@@ -488,21 +490,28 @@ function ReleaseCard({
   runsHere: (asset: Asset) => boolean;
   /** Whether this computer can install an unoffered file picked by hand (whatever system the site says it's for). */
   canInstallFile: (asset: Asset) => boolean;
+  /** When true, only lists files matching this computer's native platform. */
+  platformOnly?: boolean;
+  /** Native platform predicate used when `platformOnly` is enabled (defaults to `runsHere`). */
+  matchesPlatform?: (asset: Asset) => boolean;
 }) {
   const { state, scan, withdrawn, version } = release;
-  const files = release.assets.length;
+  const keepForPlatform = matchesPlatform ?? runsHere;
+  const visibleAssets = state === "blocked" ? [] : platformOnly ? release.assets.filter(keepForPlatform) : release.assets;
+  const hiddenByPlatform = state === "blocked" ? 0 : release.assets.length - visibleAssets.length;
+  const files = visibleAssets.length;
   const otherAssets = state === "blocked" ? [] : withoutExtras(release.otherAssets ?? []);
   // A release the site lists no files for (a blocked one from before blocked installs, or one with nothing to install) can't install, as in Change version.
-  const install = onInstall && !(state !== "verified" && files === 0 && otherAssets.length === 0) ? onInstall : undefined;
+  const install = onInstall && !(state !== "verified" && release.assets.length === 0 && otherAssets.length === 0) ? onInstall : undefined;
   // On the version already installed, individual files can still be switched to, while the main Install button hides.
   const mainInstall = !installed ? install : undefined;
   const hours = release.checkEndsAt !== undefined ? hoursFrom(release.checkEndsAt) : 0;
   const engines = scan?.engines ?? t({ message: "flagged", comment: "What VirusTotal said of a release's files, after “VirusTotal:”" });
   // The one file this computer runs is named by Install, which installs it, and not listed again; with several, Install asks which.
-  const here = mainInstall && state !== "blocked" ? release.assets.filter(runsHere) : [];
+  const here = mainInstall && state !== "blocked" ? visibleAssets.filter(runsHere) : [];
   const one = here.length === 1 ? here[0] : undefined;
   // A blocked one doesn't link its files.
-  const listed = state === "blocked" ? [] : release.assets.filter((a) => a !== one);
+  const listed = state === "blocked" ? [] : visibleAssets.filter((a) => a !== one);
   const [others, setOthers] = useState(false);
   const [showUnoffered, setShowUnoffered] = useState(false);
   const unofferedOpen = files === 0 || showUnoffered;
@@ -637,7 +646,7 @@ function ReleaseCard({
             )
           )}
           {/* Getting it, in a box of its own over the notes: Install, the file it installs beside it, and the release's other files. */}
-          {(hasGetMain || listed.length > 0 || otherAssets.length > 0) && (
+          {(hasGetMain || listed.length > 0 || otherAssets.length > 0 || hiddenByPlatform > 0) && (
             <section
               className={`release-get grid gap-3.5 rounded-[10px] p-4 ${
                 state === "verified"
@@ -729,6 +738,19 @@ function ReleaseCard({
                     </div>
                   )}
                 </div>
+              )}
+              {hiddenByPlatform > 0 && (
+                <p className="muted m-0 text-xs text-muted">
+                  {files === 0
+                    ? plural(hiddenByPlatform, {
+                        one: "No files for this computer (# file for another platform hidden by Platform only).",
+                        other: "No files for this computer (# files for other platforms hidden by Platform only).",
+                      })
+                    : plural(hiddenByPlatform, {
+                        one: "# file for another platform hidden by Platform only.",
+                        other: "# files for other platforms hidden by Platform only.",
+                      })}
+                </p>
               )}
               {otherAssets.length > 0 && (
                 <div className={`release-unoffered grid gap-2${hasGetMain || listed.length > 0 ? ` ${releaseDividerClass}` : ""}`}>
@@ -1018,6 +1040,51 @@ function changedFile(checkEndsAt?: number) {
   return t({ message: `Changed on GitHub after this release finished its 48-hour wait. Its own wait ends ${when}`, comment: "{when} reads “in 31 hours”" });
 }
 
+type StoredReleaseFilters = {
+  kindFilter: ReleaseKind | "all";
+  verifiedOnly: boolean;
+  groupRuns: boolean;
+  latestPerRun: boolean;
+  alwaysShowInstalled: boolean;
+  platformOnly: boolean;
+};
+
+const DEFAULT_RELEASE_FILTERS: StoredReleaseFilters = {
+  kindFilter: "all",
+  verifiedOnly: false,
+  groupRuns: true,
+  latestPerRun: false,
+  alwaysShowInstalled: false,
+  platformOnly: false,
+};
+
+const RELEASE_FILTERS_PREFIX = "release-filters:";
+const GLOBAL_RELEASE_FILTERS_KEY = "release-filters-global";
+const RELEASE_FILTERS_OPEN_KEY = "release-filters-open";
+
+function readReleaseFilters(entryId: string): StoredReleaseFilters {
+  try {
+    const raw = localStorage.getItem(RELEASE_FILTERS_PREFIX + entryId) ?? localStorage.getItem(GLOBAL_RELEASE_FILTERS_KEY);
+    if (!raw) return DEFAULT_RELEASE_FILTERS;
+    const parsed = JSON.parse(raw) as Partial<StoredReleaseFilters> | null;
+    if (!parsed || typeof parsed !== "object") return DEFAULT_RELEASE_FILTERS;
+    const kindFilter: ReleaseKind | "all" =
+      parsed.kindFilter === "stable" || parsed.kindFilter === "beta" || parsed.kindFilter === "nightly" ? parsed.kindFilter : "all";
+    const latestPerRun = Boolean(parsed.latestPerRun);
+    const groupRuns = latestPerRun ? false : parsed.groupRuns !== undefined ? Boolean(parsed.groupRuns) : true;
+    return {
+      kindFilter,
+      verifiedOnly: Boolean(parsed.verifiedOnly),
+      groupRuns,
+      latestPerRun,
+      alwaysShowInstalled: Boolean(parsed.alwaysShowInstalled),
+      platformOnly: Boolean(parsed.platformOnly),
+    };
+  } catch {
+    return DEFAULT_RELEASE_FILTERS;
+  }
+}
+
 /**
  * Every release of the app in release order, verified or not, as on the
  * website's Releases tab. Each but the installed one installs from here, or
@@ -1040,9 +1107,55 @@ export function ReleasesTab({
 }) {
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [expandedRuns, setExpandedRuns] = useState<Set<string>>(new Set());
-  const [kindFilter, setKindFilter] = useState<ReleaseKind | "all">("all");
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [groupRuns, setGroupRuns] = useState(true);
+  const [filters, setFiltersState] = useState<StoredReleaseFilters>(() => readReleaseFilters(entry.id));
+  const [filtersOpen, setFiltersOpenState] = useState(() => {
+    try {
+      return localStorage.getItem(RELEASE_FILTERS_OPEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [madeGlobal, setMadeGlobal] = useState(false);
+  const madeGlobalTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    setFiltersState(readReleaseFilters(entry.id));
+  }, [entry.id]);
+  useEffect(() => () => window.clearTimeout(madeGlobalTimer.current), []);
+
+  const updateFilters = (patch: Partial<StoredReleaseFilters> | ((prev: StoredReleaseFilters) => StoredReleaseFilters)) => {
+    setFiltersState((prev) => {
+      const next = typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
+      try {
+        localStorage.setItem(RELEASE_FILTERS_PREFIX + entry.id, JSON.stringify(next));
+      } catch {
+        /* Storage unavailable; state still applies in memory. */
+      }
+      return next;
+    });
+  };
+  const setFiltersOpen = (open: boolean) => {
+    setFiltersOpenState(open);
+    try {
+      localStorage.setItem(RELEASE_FILTERS_OPEN_KEY, open ? "1" : "0");
+    } catch {
+      /* Ignore storage failure. */
+    }
+  };
+  const makeGlobal = () => {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(RELEASE_FILTERS_PREFIX)) localStorage.removeItem(key);
+      }
+      localStorage.setItem(GLOBAL_RELEASE_FILTERS_KEY, JSON.stringify(filters));
+    } catch {
+      /* Ignore storage failure. */
+    }
+    setMadeGlobal(true);
+    window.clearTimeout(madeGlobalTimer.current);
+    madeGlobalTimer.current = window.setTimeout(() => setMadeGlobal(false), 2000);
+  };
+  const resetFilters = () => updateFilters(DEFAULT_RELEASE_FILTERS);
+
   const { items } = history;
   const { client, installs, jobs, catalog, config, settings, library } = useLauncher();
   const install = installs[entry.id];
@@ -1052,6 +1165,7 @@ export function ReleasesTab({
   // The player's own files are never downloaded over, and one download at a time.
   const canInstall = !isLocal(entry.id) && !install?.local && !(job && !("error" in job));
   const fits = (a: Asset) => runsHere(a, config.os, config.arch);
+  const matchesPlatform = (a: Asset) => fits(a) && (a.os === config.os || a.os === "unknown");
   const canInstallFile = (a: Asset) => installable([a], config.os).length > 0;
   // What players said of each version, from the newest feedback: the first page, the one address the site keeps for every launcher.
   const [said, setSaid] = useState<Map<string, Said>>(new Map());
@@ -1078,14 +1192,54 @@ export function ReleasesTab({
   const kindCounts: Record<ReleaseKind, number> = { stable: 0, beta: 0, nightly: 0 };
   for (const r of releases ?? []) kindCounts[releaseKindOf(r)]++;
   const hasMixedStates = Boolean(releases && releases.some((r) => r.state === "verified") && releases.some((r) => r.state !== "verified"));
+  const hasInstalledRelease = Boolean(install && !install.local && releases?.some((r) => bare(r.version) === bare(install.version)));
+  const hasMultiplePlatforms = Boolean(releases?.some((r) => r.assets.some((a) => !matchesPlatform(a))));
 
   const filtered = (releases ?? []).filter(
-    (r) => (kindFilter === "all" || releaseKindOf(r) === kindFilter) && (!verifiedOnly || r.state === "verified"),
+    (r) => (filters.kindFilter === "all" || releaseKindOf(r) === filters.kindFilter) && (!filters.verifiedOnly || r.state === "verified"),
   );
 
-  const { rows, hasRuns: hasAnyRuns } = groupReleaseRuns(filtered, groupRuns);
+  const { rows: groupedRows, hasRuns: hasAnyRuns } = groupReleaseRuns(filtered, filters.groupRuns, filters.latestPerRun);
+  // Always show installed: keep the installed release in its chronological position even when filters would hide it.
+  const rows = (() => {
+    if (!filters.alwaysShowInstalled || !install || install.local || !releases) return groupedRows;
+    const mine = releases.find((r) => bare(r.version) === bare(install.version));
+    if (!mine) return groupedRows;
+    const alreadyShown = groupedRows.some((row) => (row.kind === "single" ? row.release === mine : row.items.includes(mine)));
+    if (alreadyShown) return groupedRows;
+    const at = releases.indexOf(mine);
+    const insertAt = groupedRows.findIndex((row) => {
+      const head = row.kind === "single" ? row.release : row.items[0];
+      return head ? releases.indexOf(head) > at : false;
+    });
+    const out = [...groupedRows];
+    out.splice(insertAt < 0 ? out.length : insertAt, 0, { kind: "single", release: mine });
+    return out;
+  })();
+
+  const activeLabels: string[] = [];
+  if (filters.kindFilter !== "all") {
+    activeLabels.push(filters.kindFilter === "stable" ? t`Stable` : filters.kindFilter === "beta" ? t`Beta` : t`Nightly`);
+  }
+  if (filters.verifiedOnly) activeLabels.push(t`Verified only`);
+  if (filters.latestPerRun && hasAnyRuns) activeLabels.push(t`Latest of each bundle`);
+  else if (!filters.groupRuns && hasAnyRuns) activeLabels.push(t`Unbundled`);
+  if (filters.alwaysShowInstalled && hasInstalledRelease) activeLabels.push(t`Always show installed`);
+  if (filters.platformOnly && hasMultiplePlatforms) activeLabels.push(t`Platform only`);
+  const activeCount = activeLabels.length;
+  const activeSummary = activeLabels.join(" · ");
+  const hasAnyFilter =
+    filters.kindFilter !== "all" ||
+    filters.verifiedOnly ||
+    filters.latestPerRun ||
+    !filters.groupRuns ||
+    filters.alwaysShowInstalled ||
+    filters.platformOnly;
+
   const showTimeline = Boolean(releases && releases.length >= 2);
   const timelineRows = buildReleaseTimeline(rows, (row) => (row.kind === "single" ? row.release.releasedAt : row.items[0]?.releasedAt));
+
+  const isInstalledRelease = (release: HistoryRelease) => Boolean(install && !install.local && bare(install.version) === bare(release.version));
 
   const renderReleaseCard = (release: HistoryRelease & { withdrawn?: Withdrawn }) => {
     // The newest verified release starts open; the others fold.
@@ -1097,12 +1251,28 @@ export function ReleasesTab({
         if (!next.delete(release.releaseId)) next.add(release.releaseId);
         return next;
       });
-    const installed = Boolean(install && !install.local && bare(install.version) === bare(release.version));
+    const installed = isInstalledRelease(release);
     const offered = Boolean(early && release.state === "unverified" && bare(early) === bare(release.version));
     const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
     const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
     const onPickFile = canInstall ? () => setChosen({ version: release.version, pickFile: true }) : undefined;
-    return <ReleaseCard key={release.releaseId} entryId={entry.id} release={release} open={open} onToggle={flip} host={host} onInstall={onInstall} onPickFile={onPickFile} runsHere={fits} canInstallFile={canInstallFile} {...facts} />;
+    return (
+      <ReleaseCard
+        key={release.releaseId}
+        entryId={entry.id}
+        release={release}
+        open={open}
+        onToggle={flip}
+        host={host}
+        onInstall={onInstall}
+        onPickFile={onPickFile}
+        runsHere={fits}
+        matchesPlatform={matchesPlatform}
+        canInstallFile={canInstallFile}
+        platformOnly={filters.platformOnly}
+        {...facts}
+      />
+    );
   };
 
   return (
@@ -1139,16 +1309,34 @@ export function ReleasesTab({
       )}
       {releases && releases.length >= 2 && (
         <ReleaseFilterBar
+          collapsible
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          activeCount={activeCount}
+          activeSummary={activeSummary}
           total={releases.length}
           kindCounts={kindCounts}
-          kindFilter={kindFilter}
-          onKindChange={setKindFilter}
+          kindFilter={filters.kindFilter}
+          onKindChange={(kindFilter) => updateFilters({ kindFilter })}
           showVerifiedToggle={hasMixedStates}
-          verifiedOnly={verifiedOnly}
-          onVerifiedToggle={() => setVerifiedOnly((v) => !v)}
+          verifiedOnly={filters.verifiedOnly}
+          onVerifiedToggle={() => updateFilters((f) => ({ ...f, verifiedOnly: !f.verifiedOnly }))}
           showGroupToggle={hasAnyRuns}
-          groupRuns={groupRuns}
-          onGroupToggle={() => setGroupRuns((g) => !g)}
+          groupRuns={filters.groupRuns}
+          onGroupToggle={() => updateFilters((f) => ({ ...f, groupRuns: !f.groupRuns, latestPerRun: !f.groupRuns ? false : f.latestPerRun }))}
+          showLatestPerRunToggle={hasAnyRuns}
+          latestPerRun={filters.latestPerRun}
+          onLatestPerRunToggle={() => updateFilters((f) => ({ ...f, latestPerRun: !f.latestPerRun, groupRuns: !f.latestPerRun ? false : f.groupRuns }))}
+          showAlwaysShowInstalledToggle={hasInstalledRelease}
+          alwaysShowInstalled={filters.alwaysShowInstalled}
+          onAlwaysShowInstalledToggle={() => updateFilters((f) => ({ ...f, alwaysShowInstalled: !f.alwaysShowInstalled }))}
+          showPlatformOnlyToggle={hasMultiplePlatforms}
+          platformOnly={filters.platformOnly}
+          onPlatformOnlyToggle={() => updateFilters((f) => ({ ...f, platformOnly: !f.platformOnly }))}
+          onMakeGlobal={makeGlobal}
+          madeGlobal={madeGlobal}
+          hasAnyFilter={hasAnyFilter}
+          onReset={resetFilters}
         />
       )}
       {releases === undefined ? (
@@ -1173,10 +1361,7 @@ export function ReleasesTab({
           <button
             type="button"
             className="text-button mt-2 py-2 text-xs text-link"
-            onClick={() => {
-              setKindFilter("all");
-              setVerifiedOnly(false);
-            }}
+            onClick={resetFilters}
           >
             <Trans>Reset filters</Trans>
           </button>
@@ -1186,7 +1371,7 @@ export function ReleasesTab({
           {timelineRows.map(({ item, mark }) => {
             if (item.kind === "single") {
               return (
-                <ReleaseTimelineItem key={item.release.releaseId} mark={mark} showRail={showTimeline}>
+                <ReleaseTimelineItem key={item.release.releaseId} mark={mark} showRail={showTimeline} installed={isInstalledRelease(item.release)}>
                   {renderReleaseCard(item.release)}
                 </ReleaseTimelineItem>
               );
@@ -1203,7 +1388,7 @@ export function ReleasesTab({
             const firstVer = versionLabel(item.items[0].version);
             const lastVer = versionLabel(item.items[count - 1].version);
             return (
-              <ReleaseTimelineItem key={runId} mark={mark} showRail={showTimeline}>
+              <ReleaseTimelineItem key={runId} mark={mark} showRail={showTimeline} installed={item.items.some(isInstalledRelease)}>
                 <ReleaseRunGroup
                   runKind={item.runKind}
                   count={count}
@@ -1386,7 +1571,7 @@ function SaidLine({ said }: { said: Said }) {
   };
   return (
     <span
-      className="release-said inline-flex min-h-6 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl bg-[color-mix(in_srgb,var(--field)_70%,var(--raised))] px-2.5 py-0.5 text-[13px] font-medium shadow-[inset_0_0_0_1px_var(--button)]"
+      className="release-said inline-flex min-h-6 flex-nowrap items-center gap-x-2.5 rounded-full border border-line bg-field/70 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
       title={plural(total, {
         one: "From the newest player feedback: # report on this version",
         other: "From the newest player feedback: # reports on this version",
@@ -1395,8 +1580,10 @@ function SaidLine({ said }: { said: Said }) {
       {parts
         .filter(([key]) => said[key])
         .map(([key, words, icon]) => (
-          <span key={key} className={`said-${key} inline-flex items-center gap-[5px] ${saidTone[key]}`}>
-            {icon} {words}
+          <span key={key} className={`said-${key} inline-flex items-center gap-1 tabular-nums ${saidTone[key]}`} title={words}>
+            {icon}
+            <span>{said[key]}</span>
+            <span className="sr-only">{words}</span>
           </span>
         ))}
     </span>
@@ -1838,6 +2025,8 @@ export function Versions({
   const [asking, setAsking] = useState<{ version: Version; pin: boolean; pickFile?: boolean } | null>(null);
   // A blocked release the player chose: installed only once they tick that they understand; `pin` keeps the app on it after.
   const [insisting, setInsisting] = useState<{ version: Version; pin?: boolean; pickFile?: boolean } | null>(null);
+  // An older version picked while updates are Automatic: ask whether to pin, switch to Offer, or keep Automatic.
+  const [switching, setSwitching] = useState<{ version: Version; pickFile: boolean } | null>(null);
   const [understood, setUnderstood] = useState(false);
   const install = installs[entry.id];
   const pinned = install?.updates === "pinned";
@@ -1889,13 +2078,24 @@ export function Versions({
       setVersions(e instanceof Error ? e.message : String(e));
     }
   }
-  async function installVersion(version: Version, pin: boolean, pickFile = false) {
+  async function installVersion(version: Version, pin: boolean, pickFile = false, method?: "ask" | "auto") {
+    // Going back to an older version while updates are Automatic: ask first whether to pin or switch to Offer.
+    const newest = (catalog[entry.id] ?? entry).verified;
+    const latestReleasedAt = Math.max(
+      newest?.releasedAt ?? 0,
+      ...(Array.isArray(versions) ? versions.filter((v) => v.state === "verified").map((v) => v.release.releasedAt) : []),
+    );
+    if (!pin && !method && latestReleasedAt > 0 && version.release.releasedAt < latestReleasedAt && updatesOf(settings, install) === "auto") {
+      setSwitching({ version, pickFile });
+      return;
+    }
     const blocked = !custom && version.state === "blocked" ? (version.reasons[0] ?? "Quiver blocked this release.") : undefined;
     // By its version: a verified one installs from the effect that found it, before `started` is set.
     const asset = start && bare(version.release.version) === bare(start.version) ? start.asset : undefined;
     const result = await get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
     // If the player cancelled a prompt (e.g. Which download?) from the Versions list, keep Versions open so they return right to it.
     if (result === "cancelled" && !start) return;
+    if (method === "ask" && result !== "cancelled") setUpdates(entry.id, "ask");
     setVersions(null);
     onClose?.();
   }
@@ -1906,6 +2106,57 @@ export function Versions({
     const offered = Boolean(early && bare(early) === bare(version.release.version)) && !scanAsks(version.scan);
     if (version.state === "unverified" && !custom && !offered) return setAsking({ version, pin, pickFile });
     void installVersion(version, pin, pickFile);
+  }
+  if (switching) {
+    const close = () => (switching.version === started ? onClose?.() : setSwitching(null));
+    const version = versionLabel(switching.version.release.version);
+    const go = (pin: boolean, method?: "ask" | "auto") => {
+      setSwitching(null);
+      setInsisting(null);
+      setAsking(null);
+      void installVersion(switching.version, pin, switching.pickFile, method);
+    };
+    return (
+      <Dialog label={t`Updates are set to Automatic`} onClose={close}>
+        <div className="detail-body unverified-prompt flex flex-col gap-3 px-6 pt-5 pb-6 [&_p]:[overflow-wrap:anywhere]">
+          <h2 className="m-0 flex items-center gap-2 text-base font-semibold text-strong">
+            <History size={18} className="shrink-0 text-accent" aria-hidden="true" />
+            <span>
+              <Trans>Updates are set to Automatic</Trans>
+            </span>
+          </h2>
+          <p className="m-0 text-sm leading-relaxed text-text-2">
+            <Trans>
+              You&apos;re installing {version}, an older version. Automatic won&apos;t put the latest back right away, but it will install the next new release by itself. Switch how this app updates?
+            </Trans>
+          </p>
+          <div className="row mt-1 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="primary inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent hover:bg-accent-hover"
+              autoFocus
+              onClick={() => go(true)}
+            >
+              <Trans>Pin to {version}</Trans>
+            </button>
+            <button
+              type="button"
+              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold hover:bg-field-hover hover:text-strong"
+              onClick={() => go(false, "ask")}
+            >
+              <Trans>Switch to Offer</Trans>
+            </button>
+            <button
+              type="button"
+              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold hover:bg-field-hover hover:text-strong"
+              onClick={() => go(false, "auto")}
+            >
+              <Trans>Keep Automatic</Trans>
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    );
   }
   if (insisting) {
     const close = () => (insisting.version === started ? onClose?.() : setInsisting(null));

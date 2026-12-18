@@ -6,8 +6,8 @@ import type { Layout } from "./view";
 
 /** The top bar's layout buttons' layouts (top-bar-buttons.tsx). */
 const LAYOUT_OF = { layout: "sidebar", grid: "grid", row: "row" } as const satisfies Record<string, Layout>;
-import { setUiSounds, sound } from "./ui-sound";
-import { setMusic } from "./music";
+import { setOthersPlaying, setUiSounds, sound } from "./ui-sound";
+import { musicForOthers, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { isDivider, isPageButton, TopBarMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
@@ -17,8 +17,8 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { MessageDescriptor } from "@lingui/core";
-import { Artwork, EasySetupChip, OS_NAMES, PlatformIcons, ReleaseBadge, SourcedImage, cardSources, hasEasySetup, platformList, warmImage } from "@quiverlauncher/ui";
-import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { Artwork, EasySetupChip, OS_NAMES, PlatformIcons, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, platformList, warmImage } from "@quiverlauncher/ui";
+import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, withOverrides, type MultiOption } from "./library";
@@ -423,6 +423,47 @@ export function App() {
     setMusic(here);
     setUiSounds(here);
   }, [here]);
+  // Windows (Settings → Sounds): quiet background music and/or interface sounds while another app outputs audio.
+  const hasMusic = Boolean(here.music && !here.musicOff);
+  const othersMusic = Boolean(settings.quietOthersMusic) && hasMusic;
+  const othersSounds = Boolean(settings.quietOthersSounds);
+  const quietForOthers = config.os === "windows" && (othersMusic || othersSounds);
+  useEffect(() => {
+    if (!quietForOthers) {
+      musicForOthers(false);
+      setOthersPlaying(false);
+      return;
+    }
+    let live = true;
+    let asking = false;
+    let lastHeard = 0;
+    const RESUME_AFTER_MS = 2000;
+    const apply = (heard: boolean) => {
+      if (!live) return;
+      if (heard) lastHeard = Date.now();
+      const on = heard || (lastHeard > 0 && Date.now() - lastHeard < RESUME_AFTER_MS);
+      musicForOthers(on && othersMusic);
+      setOthersPlaying(on && othersSounds);
+    };
+    const poll = () => {
+      if (asking || (!here.musicUnfocused && (document.visibilityState === "hidden" || !document.hasFocus()))) return;
+      asking = true;
+      native
+        .otherAudioPlaying()
+        .then(apply, () => apply(false))
+        .finally(() => {
+          asking = false;
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, 1000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      musicForOthers(false);
+      setOthersPlaying(false);
+    };
+  }, [quietForOthers, othersMusic, othersSounds, here.musicUnfocused]);
   // Settings → Mouse and rows' Ignore mouse hover selection (with Card by card): the library's cards take no look from
   // the mouse over them (app.css's [data-hover-off]); the wheel picks them (group-row.tsx).
   // Card by card on its own already takes the look ([data-hover-off]): the wheel picks the card, so one under the mouse
@@ -533,7 +574,7 @@ export function App() {
         {/* Unless the player hid it, or kept just its icon (Settings → Top Bar's Home button). */}
         {brandHome !== "none" && (
           <button
-            className={`brand${brandIconOnly ? " icon-only -mr-3.5" : ""} flex shrink-0 items-center gap-2.5 p-0 [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
+            className={`brand${brandIconOnly ? ' icon-only -mr-3.5 [[data-compact="2"]_&]:mr-0 [[data-compact="3"]_&]:mr-0 max-[600px]:mr-0' : ""} flex shrink-0 items-center gap-2.5 p-0 [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
             tabIndex={-1}
             aria-label={t`Quiver Launcher: go to your library`}
             onClick={() => switchTab("library")}
@@ -1496,8 +1537,18 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   const heroSecondary =
     "inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--button)_85%,transparent)] px-5 text-[15px] font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line-strong)] backdrop-blur-[6px] transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 hover:bg-[var(--button-hover)] motion-reduce:transition-none [.app-backdrop.has-art_&]:border [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.66)] [.app-backdrop.has-art_&]:text-[#f3f7fb] [.app-backdrop.has-art_&]:shadow-none [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:border-white/34 [.app-backdrop.has-art_&]:hover:bg-[rgb(20_28_40/0.84)] [.app-backdrop.has-art_&]:hover:text-white [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:rounded-xl [.app-page[data-tv]_&]:px-7 [.app-page[data-tv]_&]:text-lg";
   const heroRow = "row flex flex-nowrap items-center gap-3";
+  const cardPrimary =
+    "primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover";
+  const cardPrimaryWide = `${cardPrimary} wide w-full`;
+  const cardSecondary =
+    "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg hover:bg-field-hover hover:text-strong";
+  const cardRow = "row flex flex-wrap items-center gap-1.5";
+  const primaryBtn = apart ? heroPrimary : cardPrimary;
+  const primaryWideBtn = apart ? heroPrimaryWide : cardPrimaryWide;
+  const secondaryBtn = apart ? heroSecondary : cardSecondary;
+  const actionRow = apart ? heroRow : cardRow;
   const choose = (
-    <button className={apart ? heroPrimary : "primary"} onClick={() => setVersions(true)}>
+    <button className={primaryBtn} onClick={() => setVersions(true)}>
       <History size={15} aria-hidden="true" /> <Trans>Choose a version</Trans>
     </button>
   );
@@ -1518,29 +1569,35 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     const instead = job.instead;
     const other = versionLabel(instead?.version);
     return withDialogs(
-      <div className={apart ? "job-error grid max-w-[720px] gap-3" : "job-error"} role="alert">
+      <div className={apart ? "job-error grid max-w-[720px] gap-3" : "job-error grid gap-1.5 text-xs text-danger"} role="alert">
         {!reasonElsewhere && (
-          <p className={apart ? "m-0 flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--panel))] px-3.5 py-2.5 text-sm leading-[1.45] text-danger [overflow-wrap:anywhere] [&_svg]:mt-0.5 [&_svg]:flex-none" : undefined}>
+          <p
+            className={
+              apart
+                ? "m-0 flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,var(--panel))] px-3.5 py-2.5 text-sm leading-[1.45] text-danger [overflow-wrap:anywhere] [&_svg]:mt-0.5 [&_svg]:flex-none"
+                : "m-0 flex items-start gap-1.5 text-xs leading-[1.35] text-danger [overflow-wrap:anywhere] [&_svg]:mt-0.5 [&_svg]:flex-none"
+            }
+          >
             <TriangleAlert size={15} aria-hidden="true" /> <span>{job.error}</span>
           </p>
         )}
-        <div className={apart ? heroRow : "row"}>
+        <div className={actionRow}>
           {/* Its file was gone or not the one Quiver checked: the newest other verified release, in its place. */}
           {instead && (
-            <button className={apart ? heroPrimary : "primary"} onClick={() => get(catalog[entry.id] ?? entry, instead)}>
+            <button className={primaryBtn} onClick={() => get(catalog[entry.id] ?? entry, instead)}>
               <Trans>Install {other} instead</Trans>
             </button>
           )}
           {/* Its folder is gone: moved, most likely, so where it went comes before downloading it again. */}
           {install && locatable(entry.id, install, job) && foldersOn(config.os) && (
-            <button className={apart ? heroPrimary : "primary"} onClick={() => void locateInstall(entry)}>
+            <button className={primaryBtn} onClick={() => void locateInstall(entry)}>
               <Trans>Locate existing install…</Trans>
             </button>
           )}
           {/* Nothing in its folder looks like its program: the player can say which it is. */}
           {install && noProgram(job) && (
             <button
-              className={apart ? heroPrimary : "primary"}
+              className={primaryBtn}
               onClick={() =>
                 void native.pickExecutable(install.folder, install.dir).then(
                   (executable) => {
@@ -1557,10 +1614,10 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
             </button>
           )}
           {/* A local app has nothing to download: Try again plays it again. */}
-          <button className={apart ? heroSecondary : undefined} onClick={() => (install?.local ? (dismiss(entry.id), void play(entry.id)) : get(entry))}>
+          <button className={secondaryBtn} onClick={() => (install?.local ? (dismiss(entry.id), void play(entry.id)) : get(entry))}>
             <Trans>Try again</Trans>
           </button>
-          <button className={apart ? heroSecondary : undefined} onClick={() => dismiss(entry.id)}>
+          <button className={secondaryBtn} onClick={() => dismiss(entry.id)}>
             <Trans>Dismiss</Trans>
           </button>
           {/* On its page, one not installed can be found on this computer instead: after the buttons that retry. */}
@@ -1583,7 +1640,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         className={
           apart
             ? "progress relative h-[46px] w-[320px] flex-1 overflow-hidden rounded-lg bg-field max-[600px]:h-11 max-[600px]:w-auto max-[600px]:min-w-0 [.app-page[data-tv]_&]:h-[54px] [.app-page[data-tv]_&]:w-[340px] [.app-page[data-tv]_&]:rounded-xl"
-            : "progress relative h-8 overflow-hidden rounded-lg bg-field"
+            : "progress relative h-8 min-w-0 flex-1 overflow-hidden rounded-lg bg-field"
         }
         aria-label={job.phase === "installing" ? t`Installing` : job.phase === "waiting" ? t`Waiting to download` : t`Downloading`}
       >
@@ -1605,10 +1662,14 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     // Once its files are going in, an install finishes: stopping then could leave the app half there.
     if (job.phase === "installing") return withDialogs(bar);
     return withDialogs(
-      <div className={apart ? "row progress-row flex flex-nowrap items-center gap-1.5" : "row progress-row"}>
+      <div className="row progress-row flex flex-nowrap items-center gap-1.5">
         {bar}
         <button
-          className={apart ? `icon cancel-download ${heroSecondary} size-[46px] min-h-[46px] p-0` : "icon cancel-download"}
+          className={
+            apart
+              ? `icon cancel-download ${heroSecondary} size-[46px] min-h-[46px] p-0`
+              : "icon cancel-download inline-flex size-8 flex-none items-center justify-center rounded-lg bg-field p-0 text-fg hover:bg-field-hover hover:text-strong"
+          }
           aria-label={t`Cancel downloading ${name}`}
           title={t`Cancel download`}
           onClick={() => cancel(entry.id)}
@@ -1621,16 +1682,16 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   const pulled = install && catalog[entry.id]?.withdrawn?.find((w) => w.version === install.version);
   if (pulled) {
     const row = (
-      <div className={apart ? heroRow : "row"}>
+      <div className={actionRow}>
         {/* A withdrawn release outranks a pin: the way off it is right here. */}
         {noWayOff ? (
           choose
         ) : (
-          <button className={apart ? heroPrimary : "primary"} onClick={() => (install.updates === "pinned" && setUpdates(entry.id, undefined), get(catalog[entry.id]))}>
+          <button className={primaryBtn} onClick={() => (install.updates === "pinned" && setUpdates(entry.id, undefined), get(catalog[entry.id]))}>
             {wayOffLabel(install, catalog[entry.id].verified ?? { version: "" })}
           </button>
         )}
-        <button className={apart ? heroSecondary : undefined} onClick={() => play(entry.id)}>
+        <button className={secondaryBtn} onClick={() => play(entry.id)}>
           <Trans>Play anyway</Trans>
         </button>
       </div>
@@ -1639,8 +1700,8 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     const version = versionLabel(pulled.version);
     const reason = pulled.reason;
     return withDialogs(
-      <div className="job-error" role="alert">
-        <p>
+      <div className="job-error grid gap-1.5 text-xs text-danger" role="alert">
+        <p className="m-0 leading-[1.35] [overflow-wrap:anywhere]">
           <Trans>{version} was withdrawn: {reason}</Trans>
         </p>
         {row}
@@ -1650,11 +1711,11 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   if (install && hasUpdate(catalog[entry.id] ?? entry, install)) {
     const next = versionLabel(updateFor(catalog[entry.id] ?? entry, install)?.version);
     return withDialogs(
-      <div className={apart ? heroRow : "row"}>
-        <button className={apart ? heroPrimary : "primary"} onClick={() => play(entry.id)}>
+      <div className={actionRow}>
+        <button className={primaryBtn} onClick={() => play(entry.id)}>
           {playLabel}
         </button>
-        <button className={apart ? heroSecondary : undefined} onClick={() => get(catalog[entry.id] ?? entry)}>
+        <button className={secondaryBtn} onClick={() => get(catalog[entry.id] ?? entry)}>
           <Trans>Update to {next}</Trans>
         </button>
       </div>
@@ -1663,8 +1724,8 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   if (install && (install.updates === "pinned" || (install.unverified && !install.blocked))) {
     const version = versionLabel(install.version);
     return withDialogs(
-      <div className={apart ? `${heroRow} pinned-action` : "row pinned-action flex-nowrap"}>
-        <button className={apart ? heroPrimaryWide : "primary wide"} onClick={() => play(entry.id)}>
+      <div className={apart ? `${heroRow} pinned-action` : "row pinned-action flex flex-nowrap items-center gap-1.5"}>
+        <button className={primaryWideBtn} onClick={() => play(entry.id)}>
           {playLabel}
         </button>
         {install.unverified && !install.blocked && (
@@ -1682,7 +1743,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   }
   if (install)
     return withDialogs(
-      <button className={apart ? heroPrimaryWide : "primary wide"} onClick={() => play(entry.id)}>
+      <button className={primaryWideBtn} onClick={() => play(entry.id)}>
         {playLabel}
       </button>
     );
@@ -1697,7 +1758,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     const hasReleases = !isLocal(entry.id) && canAdd(entry);
     // Add puts it in the library for the player's devices it's for, downloading nothing here; its card says so once it's there.
     const adds = hasReleases && !inLibrary;
-    if (adds && !apart) return add("primary wide");
+    if (adds && !apart) return add(cardPrimaryWide);
     return apart && hasReleases ? (
       <div className="unavailable-row flex flex-wrap items-center gap-3">
         <p className="unavailable m-0 py-1.5 text-center text-xs text-muted">
@@ -1722,12 +1783,12 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
       </p>
     );
   // Not in the library yet: Add puts it there without downloading it, and Install takes its place.
-  if (!inLibrary) return add(apart ? heroPrimaryWide : "primary wide");
-  if (noWayOff) return withDialogs(<div className={apart ? heroRow : "row"}>{choose}</div>);
+  if (!inLibrary) return add(primaryWideBtn);
+  if (noWayOff) return withDialogs(<div className={actionRow}>{choose}</div>);
   const name = entry.projectName;
   const builds = config.os === "linux" && entry.supportedOS.includes("linux") && entry.supportedOS.includes("windows");
   const getIt = (
-    <button className={apart ? `${heroPrimaryWide} rounded-r-none [.app-page[data-tv]_&]:rounded-r-none` : "primary wide min-w-0 flex-1 rounded-r-none"} onClick={() => get(entry)}>
+    <button className={apart ? `${heroPrimaryWide} rounded-r-none [.app-page[data-tv]_&]:rounded-r-none` : `${cardPrimaryWide} min-w-0 flex-1 rounded-r-none`} onClick={() => get(entry)}>
       <Download size={15} /> <Trans comment="Button that installs an app">Install</Trans>
     </button>
   );
@@ -1741,7 +1802,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         className={
           apart
             ? "primary get-more inline-flex min-h-[44px] w-[46px] min-w-0 flex-none items-center justify-center rounded-l-none rounded-r-[10px] border-l border-black/25 bg-accent p-0 text-on-accent transition-[background-color,color] duration-150 hover:bg-accent-hover [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:w-[56px] [.app-page[data-tv]_&]:rounded-l-none [.app-page[data-tv]_&]:rounded-r-xl"
-            : "primary get-more w-[34px] min-w-0 flex-none rounded-l-none border-l border-black/25 p-0"
+            : "primary get-more inline-flex min-h-9 w-[34px] min-w-0 flex-none items-center justify-center rounded-l-none rounded-r-lg border-l border-black/25 bg-accent p-0 text-on-accent hover:bg-accent-hover"
         }
         title={builds ? t`Choose a version or platform` : t`Choose a version`}
         aria-label={builds ? t`Choose a version or platform of ${name}` : t`Choose a version of ${name}`}
@@ -1992,6 +2053,7 @@ function AppPage({
   const boxVersion = (v: string) => (v.length > 14 ? `${v.slice(0, 11)}…` : v);
   const earlyVersion = boxVersion(versionLabel(early?.version));
   const installedVersion = versionLabel(install?.version);
+  const installDir = install && foldersOn(config.os) ? placeOf(install, config.appsDir) : undefined;
   const pulledVersion = versionLabel(pulled ? pulled.version : undefined);
   const blockedWhy = install?.blocked ?? "";
   const app = entry.projectName;
@@ -2005,6 +2067,34 @@ function AppPage({
       <h2 className={tabs.length ? "sr-only" : "mb-1 text-lg font-semibold text-strong"}>
         <Trans comment="Tab of an app's page: its shortcuts, setup and place in the library">Manage</Trans>
       </h2>
+      {install && (
+        <div className="my-installation flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-line bg-bg/60 px-4 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[13px]">
+            <FolderOpen size={15} className="shrink-0 text-accent" aria-hidden="true" />
+            <span className="font-semibold text-strong">
+              {install.local ? <Trans>Local installation</Trans> : versionKnown(install) ? installedVersion : <Trans>Installed</Trans>}
+            </span>
+            {!install.local && install.releasedAt && (
+              <span className="text-xs text-muted">· {fullDate(install.releasedAt)}</span>
+            )}
+            {!install.local && install.updates === "pinned" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-px text-[11px] font-semibold text-accent">
+                <Pin size={11} aria-hidden="true" /> <Trans>Pinned</Trans>
+              </span>
+            )}
+          </div>
+          {installDir && (
+            <button
+              type="button"
+              className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-field px-2.5 py-1.5 text-left font-mono text-xs text-text-2 transition-colors hover:bg-field-hover hover:text-strong"
+              title={t`Open folder: ${installDir}`}
+              onClick={() => (setProblem(null), native.openFolder(entry.id).catch((e) => setProblem(String(e))))}
+            >
+              <span className="truncate">{installDir}</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Card 1: Setup & files */}
         <div className={PANEL_GROUP_CLASS}>
@@ -2152,8 +2242,10 @@ function AppPage({
     "border border-line-strong bg-panel text-text-2 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong";
   const heroDangerSurface =
     "border border-line-strong bg-panel text-danger hover:border-[color-mix(in_srgb,var(--danger)_45%,var(--line-strong))] hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--panel))] hover:text-[var(--red-strong)] focus-visible:border-[color-mix(in_srgb,var(--danger)_45%,var(--line-strong))] focus-visible:bg-[color-mix(in_srgb,var(--danger)_14%,var(--panel))] focus-visible:text-[var(--red-strong)]";
-  const heroIconBtnClass =
-    "inline-flex size-[44px] items-center justify-center rounded-[10px] text-[15px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 motion-reduce:transition-none [&_svg]:size-[18px]";
+  const heroGrowClass =
+    "grow-label group inline-flex h-[44px] min-h-[44px] min-w-[44px] items-center justify-center gap-0 overflow-hidden rounded-[10px] px-[12px] text-[14px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 motion-reduce:transition-none [&_svg]:size-[18px] [&_svg]:shrink-0";
+  const growTextClass =
+    "grow-text hidden @min-[1040px]/hero:inline-block max-w-0 overflow-hidden opacity-0 transition-[max-width,margin-left,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group-hover:ml-2 group-hover:max-w-[180px] group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-[180px] group-focus-visible:opacity-100";
   const capsule = entry.libraryArt?.capsule;
   const appIcon = entry.artwork ?? entry.libraryArt?.logo;
   const eyebrowText = [eyebrow, entry.games.length === 0 && PROJECT_TYPES[entry.projectType] && i18n._(PROJECT_TYPES[entry.projectType])]
@@ -2308,169 +2400,216 @@ function AppPage({
             />
           )}
 
-          {/* Zone 2: Clean identity & action stage sitting on solid page background — bottom-aligned baseline across cover, identity, and Play */}
-          <div className="app-hero flex flex-col gap-5 @min-[1040px]/hero:flex-row @min-[1040px]/hero:items-end @min-[1040px]/hero:justify-between @min-[1040px]/hero:gap-8">
-            <div className="flex min-w-0 flex-1 items-end gap-4 @min-[640px]/hero:gap-6">
-              {capsule ? (
-                <div className="relative shrink-0">
-                  <Artwork
-                    src={capsule}
-                    sources={cardSources(capsule, "240px")}
-                    name={entry.projectName}
-                    className="aspect-[2/3] w-[96px] overflow-hidden rounded-xl border border-line-strong/90 bg-panel p-0 shadow-[0_14px_36px_rgb(0_0_0/0.42)] @min-[640px]/hero:w-[128px] @min-[1040px]/hero:w-[144px] [&>img]:size-full [&>img]:object-cover"
-                  />
-                  {appIcon && appIcon !== capsule && (
+          {/* Zone 2: Clean identity & action stage sitting on solid page background — buttons anchored left under title for fast controller reach; Review + Features aligned right with App Details */}
+          {(() => {
+            const hasRightCol = Boolean(site || features.length > 0 || (install && foldersOn(config.os) && !(job && !("error" in job))));
+            return (
+              <div
+                className={`app-hero grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-4 gap-y-3 @min-[640px]/hero:gap-x-6 @min-[640px]/hero:gap-y-3.5 ${
+                  hasRightCol ? "@min-[1040px]/hero:grid-cols-[auto_minmax(0,1fr)_300px]" : "@min-[1040px]/hero:grid-cols-[auto_minmax(0,1fr)]"
+                }`}
+              >
+                {/* Capsule or App Icon */}
+                <div className="col-start-1 row-start-1 self-end @min-[640px]/hero:row-span-2">
+                  {capsule ? (
+                    <div className="relative shrink-0">
+                      <Artwork
+                        src={capsule}
+                        sources={cardSources(capsule, "240px")}
+                        name={entry.projectName}
+                        className="aspect-[2/3] w-[96px] overflow-hidden rounded-xl border border-line-strong/90 bg-panel p-0 shadow-[0_14px_36px_rgb(0_0_0/0.42)] @min-[640px]/hero:w-[128px] @min-[1040px]/hero:w-[144px] [&>img]:size-full [&>img]:object-cover"
+                      />
+                      {appIcon && appIcon !== capsule && (
+                        <Artwork
+                          src={appIcon}
+                          name=""
+                          className="absolute -right-2 -bottom-2 size-9 rounded-[10px] border-2 border-bg bg-panel p-1 shadow-[0_6px_16px_rgb(0_0_0/0.45)] @min-[640px]/hero:size-10 [&>img]:size-full [&>img]:object-contain"
+                        />
+                      )}
+                    </div>
+                  ) : (
                     <Artwork
                       src={appIcon}
-                      name=""
-                      className="absolute -right-2 -bottom-2 size-9 rounded-[10px] border-2 border-bg bg-panel p-1 shadow-[0_6px_16px_rgb(0_0_0/0.45)] @min-[640px]/hero:size-10 [&>img]:size-full [&>img]:object-contain"
+                      name={entry.projectName}
+                      className="size-[72px] shrink-0 rounded-2xl border border-line-strong bg-panel p-2.5 shadow-[0_10px_28px_rgb(0_0_0/0.24)] @min-[640px]/hero:size-[88px]"
                     />
                   )}
                 </div>
-              ) : (
-                <Artwork
-                  src={appIcon}
-                  name={entry.projectName}
-                  className="size-[72px] shrink-0 rounded-2xl border border-line-strong bg-panel p-2.5 shadow-[0_10px_28px_rgb(0_0_0/0.24)] @min-[640px]/hero:size-[88px]"
-                />
-              )}
-              <div className="app-heading flex min-w-0 flex-1 flex-col gap-2">
-                {(eyebrowText || gameChips) && (
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    {eyebrowText && (
-                      <div className="eyebrow inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[1.3px] text-accent">
-                        <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                        {eyebrowText}
-                      </div>
+
+                {/* Identity: Eyebrow, Game chips, Title, Byline */}
+                <div className="app-heading col-start-2 row-start-1 flex min-w-0 flex-col gap-2 self-end">
+                  {(eyebrowText || gameChips) && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      {eyebrowText && (
+                        <div className="eyebrow inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[1.3px] text-accent">
+                          <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                          {eyebrowText}
+                        </div>
+                      )}
+                      {eyebrowText && gameChips && <span className="text-muted/50" aria-hidden="true">·</span>}
+                      {gameChips}
+                    </div>
+                  )}
+
+                  <div className="app-title group flex min-w-0 items-center gap-2">
+                    <h1
+                      className="m-0 min-w-0 text-[24px] font-bold leading-[1.12] tracking-tight text-strong @min-[640px]/hero:text-[30px] @min-[1040px]/hero:text-[34px]"
+                      onDoubleClick={item ? () => askName(item.id) : undefined}
+                    >
+                      {entry.projectName}
+                    </h1>
+                    {item && (
+                      <button
+                        type="button"
+                        className="title-rename inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-55 group-hover:opacity-100 hover:bg-field-hover hover:text-strong focus-visible:opacity-100"
+                        aria-label={t`Rename ${app}`}
+                        title={t({ message: "Rename", comment: "Button beside an app's name on its page: gives it a name of the player's own" })}
+                        onClick={() => askName(item.id)}
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                      </button>
                     )}
-                    {eyebrowText && gameChips && <span className="text-muted/50" aria-hidden="true">·</span>}
-                    {gameChips}
+                    {site && managesCatalog(user) && (
+                      <button
+                        type="button"
+                        className="title-rename title-admin inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-55 group-hover:opacity-100 hover:bg-field-hover hover:text-strong focus-visible:opacity-100"
+                        aria-label={t({ message: "Edit in admin", comment: "Button beside an app's name on its page, only for catalog maintainers and admins: opens the app's entry on the website's admin pages" })}
+                        title={t`Open ${app} in the catalog's admin pages on quiverlauncher.com`}
+                        onClick={() => void native.openUrl(`${SITE}/admin/entries/${encodeURIComponent(entry.id)}/overview`)}
+                      >
+                        <Wrench size={15} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
-                )}
 
-                <div className="app-title group flex min-w-0 items-center gap-2">
-                  <h1
-                    className="m-0 min-w-0 text-[24px] font-bold leading-[1.12] tracking-tight text-strong @min-[640px]/hero:text-[30px] @min-[1040px]/hero:text-[34px]"
-                    onDoubleClick={item ? () => askName(item.id) : undefined}
-                  >
-                    {entry.projectName}
-                  </h1>
-                  {item && (
-                    <button
-                      type="button"
-                      className="title-rename inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-55 group-hover:opacity-100 hover:bg-field-hover hover:text-strong focus-visible:opacity-100"
-                      aria-label={t`Rename ${app}`}
-                      title={t({ message: "Rename", comment: "Button beside an app's name on its page: gives it a name of the player's own" })}
-                      onClick={() => askName(item.id)}
-                    >
-                      <Pencil size={15} aria-hidden="true" />
-                    </button>
-                  )}
-                  {site && managesCatalog(user) && (
-                    <button
-                      type="button"
-                      className="title-rename title-admin inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-muted opacity-55 group-hover:opacity-100 hover:bg-field-hover hover:text-strong focus-visible:opacity-100"
-                      aria-label={t({ message: "Edit in admin", comment: "Button beside an app's name on its page, only for catalog maintainers and admins: opens the app's entry on the website's admin pages" })}
-                      title={t`Open ${app} in the catalog's admin pages on quiverlauncher.com`}
-                      onClick={() => void native.openUrl(`${SITE}/admin/entries/${encodeURIComponent(entry.id)}/overview`)}
-                    >
-                      <Wrench size={15} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Calm byline row: Developer · OS icons · Version · Easy setup */}
-                {(developer || entry.supportedOS.length > 0 || hasEasySetup(entry) || versionBadge) && (
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-text-2">
-                    {developer && (
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                        <span className="text-muted">
-                          <Trans comment="Before a developer's name in the app hero">by</Trans>
+                  {/* Calm byline row: Developer · OS icons · Version · Easy setup */}
+                  {(developer || entry.supportedOS.length > 0 || hasEasySetup(entry) || versionBadge) && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-text-2">
+                      {developer && (
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <span className="text-muted">
+                            <Trans comment="Before a developer's name in the app hero">by</Trans>
+                          </span>
+                          <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />
                         </span>
-                        <DeveloperLink developer={developer} name={detail?.project.author || developer.name} own={!detail} badges={detail?.developerBadges} />
-                      </span>
-                    )}
-                    {developer && entry.supportedOS.length > 0 && <span className="text-muted/50" aria-hidden="true">·</span>}
-                    {entry.supportedOS.length > 0 && (
-                      <span className="inline-flex items-center text-text-3" title={platformList(entry.supportedOS)}>
-                        <PlatformIcons os={entry.supportedOS} />
-                      </span>
-                    )}
-                    {versionBadge}
-                    {hasEasySetup(entry) && <EasySetupChip />}
-                  </div>
-                )}
-
-                {/* Quiet feature highlights separated by a light hairline */}
-                {features.length > 0 && (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-line/70 pt-2.5 text-[12px] font-medium text-text-3" aria-label={t`Features`}>
-                    {features.slice(0, 6).map((f) => (
-                      <span key={f.tag} className="inline-flex items-center gap-1.5">
-                        <span className="size-1 rounded-full bg-accent/70" aria-hidden="true" />
-                        {f.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Primary action & status cluster cleanly separated from identity */}
-            <div className="app-main-actions flex shrink-0 flex-col items-start gap-2.5 @min-[1040px]/hero:items-end @min-[1040px]/hero:justify-end max-[600px]:items-stretch">
-              {(site || (install && foldersOn(config.os) && !(job && !("error" in job)))) && (
-                <div className="flex flex-wrap items-center gap-2 @min-[1040px]/hero:max-w-[340px] @min-[1040px]/hero:flex-col @min-[1040px]/hero:items-end">
-                  {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
-                  {site && (
-                    <div className="app-feedback-spot w-fit max-w-[min(340px,100%)] shrink-0">
-                      <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
+                      )}
+                      {developer && entry.supportedOS.length > 0 && <span className="text-muted/50" aria-hidden="true">·</span>}
+                      {entry.supportedOS.length > 0 && (
+                        <span className="inline-flex items-center text-text-3" title={platformList(entry.supportedOS)}>
+                          <PlatformIcons os={entry.supportedOS} />
+                        </span>
+                      )}
+                      {versionBadge}
+                      {hasEasySetup(entry) && <EasySetupChip />}
                     </div>
                   )}
                 </div>
-              )}
-              <div className="app-actions flex flex-wrap items-center gap-2 @min-[1040px]/hero:flex-nowrap @min-[1040px]/hero:justify-end max-[600px]:[&>.get-split]:min-w-0 max-[600px]:[&>.get-split]:flex-[1_1_150px] max-[600px]:[&>.primary]:min-w-0 max-[600px]:[&>.primary]:flex-[1_1_150px] max-[600px]:[&>.progress-row]:min-w-0 max-[600px]:[&>.progress-row]:flex-[1_1_150px] max-[600px]:[&>.row]:min-w-0 max-[600px]:[&>.row]:flex-[1_1_150px] max-[600px]:[&>.wide]:min-w-0 max-[600px]:[&>.wide]:flex-[1_1_150px]">
-                <Action entry={entry} apart />
-                {!install && locatable(entry.id, install, job) && foldersOn(config.os) && !(job && "error" in job) && (
-                  <button
-                    className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] px-3.5 text-[15px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 motion-reduce:transition-none ${heroBtnSurface}`}
-                    onClick={() => void locateInstall(entry)}
-                  >
-                    <FolderSearch size={17} /> <Trans>Locate existing install…</Trans>
-                  </button>
-                )}
-                {install && foldersOn(config.os) && (
-                  <button
-                    className={`${heroIconBtnClass} ${heroBtnSurface}`}
-                    aria-label={t`Open folder`}
-                    title={t`Open folder`}
-                    onClick={() => (setProblem(null), native.openFolder(entry.id).catch((e) => setProblem(String(e))))}
-                  >
-                    <FolderOpen size={17} />
-                  </button>
-                )}
-                {install && ownLauncher && !(job && !("error" in job)) && (
-                  <button
-                    className={`${heroIconBtnClass} ${heroBtnSurface}`}
-                    aria-label={ownAction.text}
-                    title={ownAction.text}
-                    onClick={() => void play(entry.id, undefined, undefined, undefined, ownAction.own)}
-                  >
-                    {ownAction.own ? <SquareMenu size={17} /> : <Play size={17} />}
-                  </button>
-                )}
-                {install && !install.local && !(job && !("error" in job)) && (
-                  <button
-                    className={`danger ${heroIconBtnClass} ${heroDangerSurface}`}
-                    aria-label={t`Uninstall`}
-                    title={t`Uninstall`}
-                    onClick={() => confirmUninstall({ entry })}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                )}
-                {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} onHidden={onHidden} />}
+
+                {/* Primary action buttons: directly below byline on the left for immediate controller d-pad reach */}
+                <div className="app-main-actions col-span-full row-start-2 min-w-0 @min-[640px]/hero:col-span-1 @min-[640px]/hero:col-start-2">
+                  <div className="app-actions flex flex-wrap items-center gap-2 max-[600px]:[&>.get-split]:min-w-0 max-[600px]:[&>.get-split]:flex-[1_1_150px] max-[600px]:[&>.primary]:min-w-0 max-[600px]:[&>.primary]:flex-[1_1_150px] max-[600px]:[&>.progress-row]:min-w-0 max-[600px]:[&>.progress-row]:flex-[1_1_150px] max-[600px]:[&>.row]:min-w-0 max-[600px]:[&>.row]:flex-[1_1_150px] max-[600px]:[&>.wide]:min-w-0 max-[600px]:[&>.wide]:flex-[1_1_150px]">
+                    <Action entry={entry} apart />
+                    {!install && locatable(entry.id, install, job) && foldersOn(config.os) && !(job && "error" in job) && (
+                      <button
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] px-3.5 text-[15px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 motion-reduce:transition-none ${heroBtnSurface}`}
+                        onClick={() => void locateInstall(entry)}
+                      >
+                        <FolderSearch size={17} /> <Trans>Locate existing install…</Trans>
+                      </button>
+                    )}
+                    {install && foldersOn(config.os) && (
+                      <button
+                        className={`${heroGrowClass} ${heroBtnSurface}`}
+                        aria-label={t`Open folder`}
+                        title={t`Open folder`}
+                        onClick={() => (setProblem(null), native.openFolder(entry.id).catch((e) => setProblem(String(e))))}
+                      >
+                        <FolderOpen size={17} />
+                        <span className={growTextClass} aria-hidden="true">
+                          <Trans>Open folder</Trans>
+                        </span>
+                      </button>
+                    )}
+                    {install && ownLauncher && !(job && !("error" in job)) && (
+                      <button
+                        className={`${heroGrowClass} ${heroBtnSurface}`}
+                        aria-label={ownAction.text}
+                        title={ownAction.text}
+                        onClick={() => void play(entry.id, undefined, undefined, undefined, ownAction.own)}
+                      >
+                        {ownAction.own ? <SquareMenu size={17} /> : <Play size={17} />}
+                        <span className={growTextClass} aria-hidden="true">
+                          {ownAction.text}
+                        </span>
+                      </button>
+                    )}
+                    {install && !install.local && !(job && !("error" in job)) && (
+                      <button
+                        className={`danger ${heroGrowClass} ${heroDangerSurface}`}
+                        aria-label={t`Uninstall`}
+                        title={t`Uninstall`}
+                        onClick={() => confirmUninstall({ entry })}
+                      >
+                        <Trash2 size={17} />
+                        <span className={growTextClass} aria-hidden="true">
+                          <Trans>Uninstall</Trans>
+                        </span>
+                      </button>
+                    )}
+                    {site && <MoreActions entry={entry} discover={!item} installed={install && !install.local ? install.version : undefined} install={install} onSignIn={onSignIn} onHidden={onHidden} />}
+                  </div>
+                </div>
+
+                {/* Right column on widescreen (aligned with 300px App Details); side-by-side strip on medium widths; stacked full-width on phones */}
+                {hasRightCol && (() => {
+                  const hasFeedbackStrip = Boolean(site || (install && foldersOn(config.os) && !(job && !("error" in job))));
+                  return (
+                    <div
+                      className={`app-hero-meta col-span-full row-start-3 flex min-w-0 flex-col gap-2.5 @min-[1040px]/hero:col-span-1 @min-[1040px]/hero:col-start-3 @min-[1040px]/hero:row-start-1 @min-[1040px]/hero:row-span-2 @min-[1040px]/hero:flex-col @min-[1040px]/hero:items-stretch @min-[1040px]/hero:gap-2.5 @min-[1040px]/hero:border-t-0 @min-[1040px]/hero:pt-0 @min-[1040px]/hero:self-end ${
+                        hasFeedbackStrip && features.length > 0
+                          ? "@min-[640px]/hero:flex-row @min-[640px]/hero:items-start @min-[640px]/hero:gap-4 @min-[640px]/hero:border-t @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-3"
+                          : ""
+                      }`}
+                    >
+                      {hasFeedbackStrip && (
+                        <div
+                          className={`flex flex-col items-stretch gap-2 ${
+                            features.length > 0
+                              ? "@min-[640px]/hero:w-auto @min-[640px]/hero:min-w-[220px] @min-[640px]/hero:max-w-[280px] @min-[640px]/hero:shrink-0 @min-[1040px]/hero:w-full @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:max-w-none"
+                              : "w-full"
+                          }`}
+                        >
+                          {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
+                          {site && (
+                            <div className="app-feedback-spot w-full min-w-0">
+                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {features.length > 0 && (
+                        <div
+                          className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line/70 pt-2 text-[12px] font-medium text-text-3 @min-[1040px]/hero:flex-none @min-[1040px]/hero:grid-cols-2 @min-[1040px]/hero:border-t @min-[1040px]/hero:border-l-0 @min-[1040px]/hero:pt-2 @min-[1040px]/hero:pl-0 ${
+                            hasFeedbackStrip
+                              ? "@min-[640px]/hero:flex-1 @min-[640px]/hero:grid-cols-2 @min-[840px]/hero:grid-cols-3 @min-[640px]/hero:border-t-0 @min-[640px]/hero:border-l @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-0.5 @min-[640px]/hero:pl-4"
+                              : "@min-[640px]/hero:grid-cols-3"
+                          }`}
+                          aria-label={t`Features`}
+                        >
+                          {features.slice(0, 6).map((f) => (
+                            <span key={f.tag} className="inline-flex min-w-0 items-center gap-1.5" title={f.label}>
+                              <span className="size-1.5 shrink-0 rounded-full bg-accent/80" aria-hidden="true" />
+                              <span className="truncate">{f.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Full-width status notices strip (only rendered when there's an alert, update, or early release) */}
           {(pulled || early || problem || switchable.length > 0 || install?.differs || (install && !install.local && install.updates === "pinned") || (update && hasUpdate(known, install)) || (update && install?.updates !== "pinned" && declinedUpdate(known, install)) || (install && !install.local && updatesOf(settings, install) === "auto" && skipped(known, install))) && (
@@ -2801,7 +2940,7 @@ function UpdatesChoice({ id }: { id: string }) {
   return (
     <label className={PANEL_FIELD_CLASS}>
       <span className={FIELD_LABEL_CLASS}>
-        <Trans comment="How an installed app gets new releases">Updates</Trans>
+        <Trans comment="How an installed app gets new releases">Update method</Trans>
       </span>
       <select
         className={PANEL_INPUT_CLASS}
@@ -2814,6 +2953,9 @@ function UpdatesChoice({ id }: { id: string }) {
         {/* Staying on a version Quiver doesn't know would be staying on 0.0.0. */}
         {(versionKnown(install) || install.updates === "pinned") && <option value="pinned">{t`Always stay on ${installedVersion}`}</option>}
       </select>
+      <small className="muted text-xs text-muted">
+        <Trans>Offer shows available updates on the updates banner until you choose to install them.</Trans>
+      </small>
     </label>
   );
 }
@@ -2908,23 +3050,27 @@ function MoreActions({ entry, discover, installed, install, onSignIn, onHidden }
         className={`more-actions inline-flex min-h-[44px] w-11 min-w-[44px] items-center justify-center rounded-[10px] p-0 transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 motion-reduce:transition-none [&_svg]:size-[18px] ${moreSurface}`}
         panel="card-menu-panel"
       >
-        {(close) => (
-          <div className="game-menu" data-arrows="" onKeyDown={menuArrows}>
-            {discover && (
-              <button type="button" role="menuitem" data-item onClick={() => (close(), setSettings({ ...settings, browseHidden: toggleHidden(settings.browseHidden, entry) }), !hidden && onHidden?.())}>
-                {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? t`Show in Discover` : t`Hide from Discover`}
+        {(close) => {
+          const itemClass =
+            "flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] whitespace-nowrap focus:outline-0 hover:bg-field-hover focus-visible:bg-field-hover [:root[data-navigating]_&]:focus:bg-field-hover";
+          return (
+            <div className="game-menu flex flex-col" data-arrows="" onKeyDown={menuArrows}>
+              {discover && (
+                <button type="button" role="menuitem" data-item className={itemClass} onClick={() => (close(), setSettings({ ...settings, browseHidden: toggleHidden(settings.browseHidden, entry) }), !hidden && onHidden?.())}>
+                  {hidden ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />} {hidden ? t`Show in Discover` : t`Hide from Discover`}
+                </button>
+              )}
+              {share.can && (
+                <button type="button" role="menuitem" data-item className={itemClass} onClick={() => (close(), share.start())}>
+                  <Share2 size={16} aria-hidden="true" /> <Trans comment="App page menu item: send Quiver the game files this app needed and where they went, so it can set other players up">Share your setup…</Trans>
+                </button>
+              )}
+              <button type="button" role="menuitem" data-item className={itemClass} onClick={() => (close(), report.start())}>
+                <Flag size={16} aria-hidden="true" /> <Trans comment="App page menu item: tell the maintainers something on the page is wrong or missing">Report a problem…</Trans>
               </button>
-            )}
-            {share.can && (
-              <button type="button" role="menuitem" data-item onClick={() => (close(), share.start())}>
-                <Share2 size={16} aria-hidden="true" /> <Trans comment="App page menu item: send Quiver the game files this app needed and where they went, so it can set other players up">Share your setup…</Trans>
-              </button>
-            )}
-            <button type="button" role="menuitem" data-item onClick={() => (close(), report.start())}>
-              <Flag size={16} aria-hidden="true" /> <Trans comment="App page menu item: tell the maintainers something on the page is wrong or missing">Report a problem…</Trans>
-            </button>
-          </div>
-        )}
+            </div>
+          );
+        }}
       </Popover>
       <span ref={spot} hidden />
       {report.dialog}

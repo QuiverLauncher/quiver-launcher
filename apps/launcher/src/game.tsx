@@ -8,8 +8,10 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { BasedOn, Entry, Game, GameDetail, GameMatch } from "@quiverlauncher/api";
 import { Artwork, EntryCard, ScrollingText, SourcedImage, cardSources } from "@quiverlauncher/ui";
+import { GameCredits, GameFacts, GameRatingBadge, formatGameReleaseDate } from "@quiverlauncher/ui/game";
 import { launcherHero } from "./discover";
 import { useBrowseCards } from "./library-view";
+import { native } from "./native";
 import { useLauncher } from "./store";
 import { byPlayerFeedback } from "./catalog";
 import { answer, appKey, keptAnswer } from "./app-memory";
@@ -92,9 +94,15 @@ const inRegion = (title: string, region: string) => (/^(US|UK)\b/.test(region) ?
 
 /** Under a game's title, as on the website: when it came out, where it's called that, and its other names. */
 function GameNames({ game }: { game: Game }) {
+  const released =
+    game.releaseDate !== undefined
+      ? formatGameReleaseDate(game.releaseDate)
+      : game.year !== undefined
+        ? String(game.year)
+        : undefined;
   const others = game.alternateTitles?.join(" · ");
   const parts = [
-    game.year && <span key="year">{game.year}</span>,
+    released && <span key="released">{released}</span>,
     game.titleRegion && <span key="region">{inRegion(game.title, game.titleRegion)}</span>,
     !!game.alternateTitles?.length && (
       <span key="others">
@@ -105,7 +113,7 @@ function GameNames({ game }: { game: Game }) {
     ),
   ].filter(Boolean);
   if (!parts.length) return null;
-  return <p className="game-akas -mt-0.5 mb-2.5 max-w-[720px] text-[13px] text-text-2">{parts.flatMap((part, i) => (i ? [" · ", part] : [part]))}</p>;
+  return <p className="game-akas mt-1 mb-2.5 max-w-[720px] text-[13px] text-muted">{parts.flatMap((part, i) => (i ? [" · ", part] : [part]))}</p>;
 }
 
 // The last answer for each game, so going back to one shows it at once.
@@ -150,18 +158,29 @@ export function GamePage({
     };
   }, [client, link.slug, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const backLink = (
-    <button
-      className="back-link inline-flex items-center gap-[7px] self-start bg-transparent py-1 text-[13px] font-medium text-text-2 transition-colors hover:text-strong focus-visible:text-strong"
-      onClick={onBack}
+  const renderBackLink = (overArt: boolean) => (
+    <div
+      className={`app-path flex flex-wrap items-center gap-x-2.5 gap-y-1.5 self-start ${
+        overArt
+          ? "rounded-xl border border-white/15 bg-[rgb(12_17_25/0.62)] px-2.5 py-1 text-white shadow-[0_4px_16px_rgb(0_0_0/0.28)] backdrop-blur-md"
+          : ""
+      }`}
     >
-      <ArrowLeft size={15} /> {back}
-    </button>
+      <button
+        type="button"
+        className={`back-link inline-flex items-center gap-1.5 self-start bg-transparent py-0.5 text-[11px] font-semibold tracking-[1.5px] uppercase transition-[color,opacity] duration-150 motion-reduce:transition-none hover:opacity-100 focus-visible:opacity-100 [&>.lucide-arrow-left]:transition-[translate] [&>.lucide-arrow-left]:duration-300 [&>.lucide-arrow-left]:ease-[cubic-bezier(0.22,1,0.36,1)] hover:[&>.lucide-arrow-left]:-translate-x-1 focus-visible:[&>.lucide-arrow-left]:-translate-x-1 motion-reduce:[&>.lucide-arrow-left]:transition-none ${
+          overArt ? "text-white/92 opacity-90 hover:text-white focus-visible:text-white" : "text-text-2 opacity-75 hover:text-strong focus-visible:text-strong"
+        }`}
+        onClick={onBack}
+      >
+        <ArrowLeft size={14} /> {back}
+      </button>
+    </div>
   );
   if (data === null)
     return (
       <section className="app-page game-page min-w-0" aria-label={t`Game not found`}>
-        <div className="backdrop-inner relative mx-auto w-[min(100%,max(1200px,82%),1600px)] px-[var(--gutter)] pb-[22px] pt-[18px]">{backLink}</div>
+        <div className="backdrop-inner relative mx-auto w-[min(100%,max(1200px,82%),1600px)] px-[var(--gutter)] pb-[22px] pt-[18px]">{renderBackLink(false)}</div>
         <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">
           <h2 className="m-0 text-xl font-semibold text-strong">
             <Trans>Game not found</Trans>
@@ -184,70 +203,92 @@ export function GamePage({
   const entries = data ? [...data.entries].sort(byPlayerFeedback) : [];
   const groups = byVersion(entries);
   const inLibrary = new Set(library.map((i) => i.id));
+  const backLink = renderBackLink(Boolean(backdrop));
   return (
     <section className="app-page game-page min-w-0" aria-label={title || t`Game`} aria-busy={data === undefined} data-game={link.slug}>
-      <div
-        className={`app-backdrop${backdrop ? " has-art" : ""} relative z-[2] isolate bg-[radial-gradient(120%_90%_at_20%_0%,var(--backdrop-1)_0%,var(--backdrop-2)_55%,var(--bg)_100%)] before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-[linear-gradient(90deg,rgb(9_13_20/0.84)_0%,rgb(9_13_20/0.58)_38%,rgb(9_13_20/0.14)_62%,transparent_82%)] before:content-[''] after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:bg-[linear-gradient(180deg,rgb(8_12_18/0.22)_0%,transparent_26%,transparent_66%,var(--bg)_100%)] after:content-[''] ${
-          backdrop
-            ? 'max-[600px]:before:bg-[linear-gradient(90deg,rgb(9_13_20/0.86)_0%,rgb(9_13_20/0.68)_55%,rgb(9_13_20/0.44)_100%)] [[data-theme="light"]_&]:border-b [[data-theme="light"]_&]:border-slate-900/12 [[data-theme="light"]_&]:after:bg-[linear-gradient(180deg,rgb(9_13_20/0.22)_0%,transparent_28%,rgb(9_13_20/0.16)_76%,rgb(9_13_20/0.52)_100%)]'
-            : '[[data-theme="light"]_&]:before:bg-none [[data-theme="light"]_&]:after:bg-none'
-        }`}
-      >
+      {/* Two-zone split hero matching quiverlauncher.com & AppPage: unobstructed art band fading into solid bg-bg identity stage */}
+      <div className="app-hero-split @container/hero relative z-[2] isolate border-b border-line bg-bg">
         {backdrop && (
-          <SourcedImage
-            key={backdrop}
-            className="backdrop-art absolute inset-0 -z-20 size-full animate-[app-cover-in_0.16s_ease_backwards] object-cover object-[center_26%] opacity-[var(--backdrop-art)] saturate-[1.08] contrast-[1.03] motion-reduce:animate-none"
-            sources={launcherHero(backdrop)}
-            alt=""
-            priority
-            onFail={() => {}}
-          />
+          <div className="app-hero-art pointer-events-none absolute inset-x-0 top-0 z-[-1] h-[clamp(150px,22cqw,280px)] overflow-hidden" aria-hidden="true">
+            <SourcedImage
+              key={backdrop}
+              className="backdrop-art size-full animate-[app-cover-in_0.16s_ease_backwards] object-cover object-[center_26%] opacity-100 saturate-[1.06] contrast-[1.02] motion-reduce:animate-none"
+              sources={launcherHero(backdrop)}
+              alt=""
+              priority
+              onFail={() => {}}
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.16)_0%,transparent_22%,transparent_46%,color-mix(in_srgb,var(--bg)_82%,transparent)_78%,var(--bg)_100%)]"
+              aria-hidden="true"
+            />
+          </div>
         )}
-        <div className="backdrop-inner relative mx-auto flex w-[min(100%,max(1200px,82%),1600px)] flex-col gap-4 px-[var(--gutter)] pb-[22px] pt-[18px] max-[600px]:pt-2.5 max-[600px]:pb-3.5">
-          {backLink}
-          <div className="app-hero flex flex-col items-start gap-3.5 md:flex-row md:items-start md:gap-5">
-            {game && (
-              <Artwork
-                key={cover}
-                src={cover}
-                sources={cover ? cardSources(cover, boxArt ? "220px" : "96px") : undefined}
-                name={title}
-                className={
-                  boxArt
-                    ? "cover-photo box-art h-[120px] w-[80px] shrink-0 overflow-hidden rounded-xl border border-line-strong bg-panel p-0 md:h-[180px] md:w-[120px]"
-                    : "h-[68px] w-[68px] shrink-0 rounded-[14px] border border-line-strong bg-panel p-2"
-                }
-              />
-            )}
-            <div className="min-w-0 flex-1">
-              <div className="eyebrow text-[11px] font-semibold uppercase tracking-[1.4px] text-muted">
-                <Trans>THE ORIGINAL GAME</Trans>
-              </div>
-              <h1 className="m-0 text-[28px] font-bold leading-tight text-strong md:text-[34px]">{title}</h1>
-              {game && <GameNames game={game} />}
-              {game?.description.trim() && (
-                <p
-                  className={`app-tagline game-description mt-0.5 max-w-[660px] whitespace-pre-line text-sm leading-relaxed text-text-2 transition-colors hover:text-strong ${expanded ? "expanded block cursor-default line-clamp-none" : "line-clamp-3 cursor-pointer"}`}
-                  title={expanded ? undefined : t`Show the full description`}
-                  onClick={() => setExpanded((open) => !open)}
-                >
-                  {game.description}
-                </p>
+        <div className="px-[var(--gutter)]">
+          <div className={`backdrop-inner relative mx-auto flex w-[min(100%,max(1200px,82%),1600px)] flex-col ${backdrop ? "pt-4 pb-6" : "gap-4 pt-4 pb-6"}`}>
+            {backLink}
+            {backdrop && <div className="h-[clamp(80px,12cqw,156px)] max-[600px]:h-[84px]" aria-hidden="true" />}
+            <div className="app-hero flex flex-col items-start gap-4 @min-[640px]/hero:flex-row @min-[640px]/hero:items-start @min-[640px]/hero:gap-6">
+              {game && (
+                <Artwork
+                  key={cover}
+                  src={cover}
+                  sources={cover ? cardSources(cover, boxArt ? "240px" : "96px") : undefined}
+                  name={title}
+                  className={
+                    boxArt
+                      ? "cover-photo box-art aspect-[2/3] w-[96px] shrink-0 overflow-hidden rounded-xl border border-line-strong/90 bg-panel p-0 shadow-[0_14px_36px_rgb(0_0_0/0.42)] @min-[640px]/hero:w-[128px] @min-[1040px]/hero:w-[144px] [&>img]:size-full [&>img]:object-cover"
+                      : "size-[72px] shrink-0 rounded-2xl border border-line-strong bg-panel p-2.5 shadow-[0_10px_28px_rgb(0_0_0/0.24)] @min-[640px]/hero:size-[88px]"
+                  }
+                />
               )}
-              {systems.length > 0 && (
-                <div className="detail-tags mt-2 flex flex-wrap gap-1.5">
-                  {systems.map((id) => (
-                    <span key={id} className="inline-block rounded bg-field px-2 py-[3px] text-[11px] font-medium text-text-2">
-                      {consoleNames[id] ?? id.toUpperCase()}
-                    </span>
-                  ))}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="eyebrow inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[1.3px] text-accent uppercase">
+                    <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                    <Trans>THE ORIGINAL GAME</Trans>
+                  </div>
+                  {game && (
+                    <GameRatingBadge
+                      rating={game.igdbRating}
+                      ratingCount={game.igdbRatingCount}
+                      igdbUrl={game.igdbUrl}
+                      onOpenUrl={(url) => void native.openUrl(url)}
+                    />
+                  )}
                 </div>
-              )}
+                <h1 className="m-0 mt-1.5 text-[26px] leading-[1.12] font-bold tracking-tight text-strong @min-[640px]/hero:text-[32px] @min-[1040px]/hero:text-[36px]">{title}</h1>
+                {game && <GameNames game={game} />}
+                {game?.description.trim() && (
+                  <p
+                    className={`app-tagline game-description mt-0.5 mb-2.5 max-w-[720px] text-sm leading-relaxed whitespace-pre-line text-text-2 transition-colors hover:text-strong ${expanded ? "expanded block cursor-default line-clamp-none" : "line-clamp-3 cursor-pointer"}`}
+                    title={expanded ? undefined : t`Show the full description`}
+                    onClick={() => setExpanded((open) => !open)}
+                  >
+                    {game.description}
+                  </p>
+                )}
+                {(systems.length > 0 || Boolean(game?.developers?.length || game?.publishers?.length)) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {systems.length > 0 && (
+                      <div className="detail-tags flex flex-wrap gap-1.5">
+                        {systems.map((id) => (
+                          <span key={id} className="inline-block rounded bg-field px-2 py-[3px] text-[11px] font-medium text-text-2">
+                            {consoleNames[id] ?? id.toUpperCase()}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {game && <GameCredits developers={game.developers} publishers={game.publishers} />}
+                  </div>
+                )}
+                {game && <GameFacts genres={game.genres} gameModes={game.gameModes} />}
+              </div>
             </div>
           </div>
         </div>
       </div>
-      <div className="game-body mx-auto w-[min(100%,max(1200px,82%),1600px)] px-[var(--gutter)] pb-6 pt-2">
+      <div className="game-body mx-auto w-[min(100%,max(1200px,82%),1600px)] px-[var(--gutter)] pt-7 pb-8">
         {data === undefined ? (
           failed ? (
             <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">

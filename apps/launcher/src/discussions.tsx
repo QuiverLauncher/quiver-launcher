@@ -1076,7 +1076,7 @@ function CommentView({ comment, thread }: { comment: Comment; thread: Thread }) 
         </div>
       )}
       {error && (
-        <p className="job-error" role="alert">
+        <p className="job-error m-0 text-[13px] text-danger" role="alert">
           {error}
         </p>
       )}

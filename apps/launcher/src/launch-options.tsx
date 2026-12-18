@@ -193,7 +193,7 @@ export function WindowsRunnerSetting() {
       <p className="muted">
         <Trans>Automatic uses a Proton that Steam has, which comes with what most games need, or Wine where there's no Proton. An app's own launch options can choose another.</Trans>
       </p>
-      {error && <p className="job-error">{error}</p>}
+      {error && <p className="job-error m-0 text-[13px] text-danger">{error}</p>}
     </section>
   );
 }

@@ -20,6 +20,7 @@ mod mods;
 mod move_journal;
 mod msi;
 mod net;
+mod other_audio;
 mod own_copy;
 mod picker;
 mod port_config;
@@ -4576,6 +4577,7 @@ pub fn run() {
             pick_program,
             pick_music,
             read_music,
+            other_audio::other_audio_playing,
             pick_background,
             read_background,
             pick_artwork,

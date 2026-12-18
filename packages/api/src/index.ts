@@ -197,11 +197,29 @@ export type Game = {
   alternateTitles?: string[];
   /** When it first came out. */
   year?: number;
+  /** UTC timestamp (ms) when the game first released. */
+  releaseDate?: number;
   description: string;
   artwork?: string;
   libraryArt?: LibraryArt;
   /** Console ids (see facets). */
   originalSystems: string[];
+  /** Genres of the original game. */
+  genres?: string[];
+  /** Companies credited as developers of the original game. */
+  developers?: string[];
+  /** Companies credited as publishers of the original game. */
+  publishers?: string[];
+  /** Play modes supported by the original game. */
+  gameModes?: string[];
+  /** Earliest original release platform name(s). */
+  firstPlatforms?: string[];
+  /** Aggregated critic and player score (0–100) from IGDB. */
+  igdbRating?: number;
+  /** Number of critic and player ratings behind `igdbRating`. */
+  igdbRatingCount?: number;
+  /** Canonical IGDB game page URL. */
+  igdbUrl?: string;
 };
 
 /** A game whose title (or another of its names) matches a search, and how many apps play it. */

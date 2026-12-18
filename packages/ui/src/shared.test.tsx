@@ -70,7 +70,8 @@ describe("shared Feedback primitives", () => {
         />
       </>,
     );
-    expect(getByText(/Windows 11 · Ryzen 7 · 32 GB RAM/)).toBeTruthy();
+    expect(getByText(/W11 · Ryzen 7 · 32 GB RAM/)).toBeTruthy();
+    expect(getByText(/W11 · Ryzen 7 · 32 GB RAM/).closest(".review-specs")?.getAttribute("title")).toBe("Windows 11 · Ryzen 7 · 32 GB RAM");
     expect(getByText("Not shown to other players")).toBeTruthy();
     expect(getByText("A")).toBeTruthy();
 

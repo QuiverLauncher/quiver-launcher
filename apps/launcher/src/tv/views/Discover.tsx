@@ -145,7 +145,7 @@ function ConsoleFilter({ filter, setFilter, sort, setSort, makers, picked, forms
   return (
     <>
       <div className="fixed inset-0 z-19" onClick={onClose} aria-hidden="true" />
-      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*102)]`} role="dialog" aria-label={filterName()} style={{ left }}>
+      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)]`} role="dialog" aria-label={filterName()} style={{ left }}>
         <RowList rows={rows} {...list} />
       </div>
     </>
@@ -356,69 +356,69 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const filterBtnChosen = narrowed || filter !== "all" || sort !== usual;
 
   return (
-    <div className="tv-discover relative grid h-full grid-rows-[calc(var(--u)*52)_calc(var(--u)*50)_minmax(0,1fr)]">
+    <div className="tv-discover relative grid h-full grid-rows-[calc(var(--u)*50)_calc(var(--u)*52)_minmax(0,1fr)]">
+      <div className="tv-discover-bar flex min-w-0 items-center gap-4 pr-12">
+        <div
+          ref={consoleRowRef}
+          className={`tv-chip-row consoles flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden pr-6 pl-12 whitespace-nowrap [mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*24)),transparent)] [-webkit-mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*24)),transparent)] transition-opacity duration-160 ease-in-out${zone === "consoles" ? " active opacity-100" : " opacity-75"}`}
+          role="toolbar"
+          aria-label={t`Consoles`}
+        >
+          <button
+            ref={filterButton}
+            type="button"
+            className={`${filterChipBase} tv-filter-button mr-2.5 inline-flex items-center gap-1.5 rounded-[calc(var(--u)*10)] px-3.5 py-1.5 ${
+              filterBtnChosen ? "chosen border-transparent bg-accent-soft text-[#e0f2fe]" : "border-white/11 bg-white/5 text-text-2"
+            }`}
+            aria-haspopup="dialog"
+            onClick={() => setChoosing(true)}
+          >
+            <Glyph action="secondary" size={20} />
+            {filterName()}
+            <ChevronDown aria-hidden="true" className="tv-filter-caret -mr-1 size-3.5" />
+          </button>
+          {consoleChips.map((c, i) => {
+            const isChosen = c.id === consoleId;
+            const isFocused = zone === "consoles" && i === at;
+            const isPop = isChosen && Boolean(pop);
+            return (
+              <button
+                key={isPop ? `${c.id ?? "*"}:${pop}` : (c.id ?? "*")}
+                type="button"
+                className={`${filterChipBase} rounded-full px-3.5 py-1.5${isChosen ? " chosen" : ""}${isPop ? " pop animate-[tv-chip-pop_320ms_cubic-bezier(0.2,0.9,0.3,1.3)]" : ""}${
+                  isFocused
+                    ? " focused border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]"
+                    : isChosen
+                      ? " border-transparent bg-accent text-[#06121f] shadow-[0_0_calc(var(--u)*14)_var(--tv-glow)]"
+                      : " border-white/11 bg-white/5 text-text-2"
+                }`}
+                onClick={() => showConsole(c.id)}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="tv-filter-summary pointer-events-none flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" aria-label={filterName()}>
+          {search && (
+            <span className="searched inline-flex min-w-0 flex-[0_1_auto] items-center gap-1.5 truncate rounded-full border border-[#38bdf866] bg-[#0b1018cc] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#e0f2fe] [&>svg]:size-[calc(var(--u)*13)] [&>svg]:flex-none [&>svg]:text-accent">
+              <Search aria-hidden="true" />“{search}”
+            </span>
+          )}
+          {picks.map((pick) => (
+            <span
+              key={pick}
+              className="min-w-0 flex-[0_1_auto] truncate rounded-full border border-[#38bdf84d] bg-[#38bdf81a] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#bae6fd]"
+            >
+              {pick}
+            </span>
+          ))}
+        </div>
+      </div>
       <GameHeader
         app={zone === "grid" ? focused : null}
         consoleName={focused && zone === "grid" ? consoleName(focused) : ""}
-        aside={
-          <div className="tv-filter-summary pointer-events-none ml-auto flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" aria-label={filterName()}>
-            {search && (
-              <span className="searched inline-flex min-w-0 flex-[0_1_auto] items-center gap-1.5 truncate rounded-full border border-[#38bdf866] bg-[#0b1018cc] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#e0f2fe] [&>svg]:size-[calc(var(--u)*13)] [&>svg]:flex-none [&>svg]:text-accent">
-                <Search aria-hidden="true" />“{search}”
-              </span>
-            )}
-            {picks.map((pick) => (
-              <span
-                key={pick}
-                className="min-w-0 flex-[0_1_auto] truncate rounded-full border border-[#38bdf84d] bg-[#38bdf81a] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#bae6fd]"
-              >
-                {pick}
-              </span>
-            ))}
-          </div>
-        }
       />
-      <div
-        ref={consoleRowRef}
-        className={`tv-chip-row consoles flex items-center gap-2 overflow-hidden px-12 whitespace-nowrap transition-opacity duration-160 ease-in-out${zone === "consoles" ? " active opacity-100" : " opacity-75"}`}
-        role="toolbar"
-        aria-label={t`Consoles`}
-      >
-        <button
-          ref={filterButton}
-          type="button"
-          className={`${filterChipBase} tv-filter-button mr-2.5 inline-flex items-center gap-1.5 rounded-[calc(var(--u)*10)] px-3.5 py-1.5 ${
-            filterBtnChosen ? "chosen border-transparent bg-accent-soft text-[#e0f2fe]" : "border-white/11 bg-white/5 text-text-2"
-          }`}
-          aria-haspopup="dialog"
-          onClick={() => setChoosing(true)}
-        >
-          <Glyph action="secondary" size={20} />
-          {filterName()}
-          <ChevronDown aria-hidden="true" className="tv-filter-caret -mr-1 size-3.5" />
-        </button>
-        {consoleChips.map((c, i) => {
-          const isChosen = c.id === consoleId;
-          const isFocused = zone === "consoles" && i === at;
-          const isPop = isChosen && Boolean(pop);
-          return (
-            <button
-              key={isPop ? `${c.id ?? "*"}:${pop}` : (c.id ?? "*")}
-              type="button"
-              className={`${filterChipBase} rounded-full px-3.5 py-1.5${isChosen ? " chosen" : ""}${isPop ? " pop animate-[tv-chip-pop_320ms_cubic-bezier(0.2,0.9,0.3,1.3)]" : ""}${
-                isFocused
-                  ? " focused border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]"
-                  : isChosen
-                    ? " border-transparent bg-accent text-[#06121f] shadow-[0_0_calc(var(--u)*14)_var(--tv-glow)]"
-                    : " border-white/11 bg-white/5 text-text-2"
-              }`}
-              onClick={() => showConsole(c.id)}
-            >
-              {c.label}
-            </button>
-          );
-        })}
-      </div>
       {choosing && (
         <ConsoleFilter
           filter={filter}

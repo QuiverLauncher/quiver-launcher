@@ -74,8 +74,12 @@ export function LinuxBuildStrip() {
   const name = first.projectName;
   const count = offered.length;
   return (
-    <div className="banner downloads-strip linux-build-strip" role="status" aria-label={t`Linux version`}>
-      <p>
+    <div
+      className="banner downloads-strip linux-build-strip mb-5 flex flex-wrap items-center gap-4 rounded-lg border border-[color-mix(in_srgb,var(--accent)_33%,transparent)] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] px-3.5 py-2.5 text-sm max-[520px]:flex-nowrap max-[520px]:gap-1.5 max-[520px]:py-2 max-[520px]:pr-2 max-[520px]:pl-3"
+      role="status"
+      aria-label={t`Linux version`}
+    >
+      <p className="flex-[1_1_220px] max-[520px]:min-w-0 max-[520px]:flex-[1_1_auto] max-[520px]:text-[13px]">
         {count === 1 ? (
           <Trans>{name} has a Linux version now. Yours is the Windows version.</Trans>
         ) : (
@@ -83,17 +87,26 @@ export function LinuxBuildStrip() {
         )}
       </p>
       {count === 1 ? (
-        <button className="primary" onClick={() => switchTo(first)}>
+        <button
+          className="primary inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover max-[520px]:px-[9px]"
+          onClick={() => switchTo(first)}
+        >
           <Trans>Switch to the Linux version</Trans>
         </button>
       ) : (
-        <button className="primary" onClick={() => setListed(true)}>
+        <button
+          className="primary inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover max-[520px]:px-[9px]"
+          onClick={() => setListed(true)}
+        >
           <Trans comment="Button: list the apps that have a Linux version now, to switch them">Review</Trans>
         </button>
       )}
-      <button onClick={() => hide(offered.map((e) => e.id))}>
-        <X size={15} className="strip-icon" aria-hidden="true" />
-        <span className="strip-label">
+      <button
+        className="inline-flex items-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover max-[520px]:px-[9px]"
+        onClick={() => hide(offered.map((e) => e.id))}
+      >
+        <X size={15} className="strip-icon hidden max-[520px]:block" aria-hidden="true" />
+        <span className="strip-label max-[520px]:sr-only">
           <Trans>Not now</Trans>
         </span>
       </button>

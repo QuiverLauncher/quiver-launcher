@@ -301,8 +301,9 @@ export function FeedbackTab({
     return true;
   };
   const ordered = (items: Feedback[]) => (sortOrder === "oldest" ? [...items].sort((a, b) => a.createdAt - b.createdAt) : items);
-  const activeReviews = ordered(list?.filter((r) => !r.fixed && matchesFilter(r)) ?? []);
-  const fixedReviews = ordered(list?.filter((r) => r.fixed && matchesFilter(r)) ?? []);
+  const ownIds = new Set(user && own && mine ? mine.map((r) => r.id) : []);
+  const activeReviews = ordered(list?.filter((r) => !ownIds.has(r.id) && !r.fixed && matchesFilter(r)) ?? []);
+  const fixedReviews = ordered(list?.filter((r) => !ownIds.has(r.id) && r.fixed && matchesFilter(r)) ?? []);
   const hasAnyExtraFilter = myOsOnly || myVersionOnly || writtenOnly || repliedOnly;
   const hasAnyFilter = tierFilter !== "all" || hasAnyExtraFilter;
   const showSmartFilters = Boolean((list && list.length >= 2) || hasAnyExtraFilter);
@@ -319,6 +320,7 @@ export function FeedbackTab({
       {user && form ? (
         <ReviewEditor
           userId={user.id}
+          userName={user.name}
           entry={entry}
           mine={mine}
           picked={form.picked}
@@ -333,65 +335,119 @@ export function FeedbackTab({
           }}
         />
       ) : user && own && mine ? (
-        <div className="share-prompt compact panel mb-5 flex flex-row flex-wrap items-center justify-center gap-x-4 gap-y-3 rounded-lg border border-line bg-panel px-[18px] py-3.5 text-center">
-          <p className="m-0 flex items-center gap-2 text-[13px] text-text-3">
-            <CircleCheck size={16} className="shrink-0 text-green" /> {mine.map(ownStatus).find(Boolean) ?? sharedOn(mine)}
-          </p>
-          <div className="share-prompt-actions flex flex-wrap justify-center gap-2">
-            <button
-              type="button"
-              className="button small secondary inline-flex items-center justify-center gap-[7px] rounded-lg border border-line-strong bg-field px-3 py-[7px] text-xs font-semibold text-fg hover:border-muted hover:bg-field-hover"
-              onClick={() => ask()}
-            >
-              <Pencil size={13} /> <Trans>Update your notes</Trans>
-            </button>
-            {mine.length < Object.keys(OS_NAMES).length && (
+        <section className="share-prompt own-review panel mb-5 overflow-hidden rounded-lg border border-accent/35 bg-panel" aria-label={t`Your feedback`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-line bg-strong/3 px-[23px] py-3">
+            <p className="m-0 flex items-center gap-2 text-[13px] text-text-2">
+              <CircleCheck size={15} className="shrink-0 text-green" aria-hidden="true" />
+              <span>{mine.map(ownStatus).find(Boolean) ?? sharedOn(mine)}</span>
+            </p>
+            <div className="share-prompt-actions flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 className="button small secondary inline-flex items-center justify-center gap-[7px] rounded-lg border border-line-strong bg-field px-3 py-[7px] text-xs font-semibold text-fg hover:border-muted hover:bg-field-hover"
-                onClick={() => ask(undefined, "")}
+                onClick={() => ask()}
               >
-                <MessageSquarePlus size={13} /> <Trans comment="Button: share feedback on how an app ran on another platform than the ones already done">Add another platform</Trans>
+                <Pencil size={13} aria-hidden="true" /> <Trans>Update your notes</Trans>
               </button>
-            )}
+              {mine.length < Object.keys(OS_NAMES).length && (
+                <button
+                  type="button"
+                  className="button small secondary inline-flex items-center justify-center gap-[7px] rounded-lg border border-line-strong bg-field px-3 py-[7px] text-xs font-semibold text-fg hover:border-muted hover:bg-field-hover"
+                  onClick={() => ask(undefined, "")}
+                >
+                  <MessageSquarePlus size={13} aria-hidden="true" />{" "}
+                  <Trans comment="Button: share feedback on how an app ran on another platform than the ones already done">Add another platform</Trans>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+          <div className="divide-y divide-line">
+            {mine.map((review) => (
+              <article key={review.id} className="review p-[23px]" tabIndex={0}>
+                <div className="review-header flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="review-author flex items-center gap-2.5">
+                    <ReviewAvatar name={review.author} />
+                    <div className="flex flex-col text-xs">
+                      <strong className="flex flex-wrap items-center gap-1.5">
+                        <span>{review.author}</span>
+                        <span className="you-tag rounded-full bg-[var(--you-bg)] px-[7px] py-px text-[11px] font-semibold text-[var(--you-fg)]">
+                          <Trans comment="Tag by the player's own name on their feedback">You</Trans>
+                        </span>
+                        {!review.moderatorHidden && !review.underReview && (
+                          <span className="rounded-full bg-green/14 px-[7px] py-px text-[11px] font-semibold text-green">
+                            <Trans comment="Tag on the player's own published review">Published</Trans>
+                          </span>
+                        )}
+                      </strong>
+                      <small className="text-[11px] text-muted">
+                        {[fullDate(review.createdAt), review.platform && OS_NAMES[review.platform], review.version && testedOn(review.version)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </div>
+                  </div>
+                  <ResultBadge result={tierOf(review)} />
+                </div>
+                {review.body && <p className="review-body mt-4 mb-0 whitespace-pre-wrap text-[13px] text-text-3 [overflow-wrap:anywhere]">{review.body}</p>}
+                <SpecsLine specs={review.specs} specsPublic={review.specsPublic} />
+              </article>
+            ))}
+          </div>
+        </section>
       ) : (
-        <div className="share-prompt panel mb-5 flex flex-col items-center gap-2 rounded-lg border border-line bg-panel px-6 py-[34px] text-center">
-          <MessageSquare size={24} className="mb-1 text-accent" />
-          <h3 className="m-0 text-base font-semibold">{empty ? t`Nobody has shared how it runs yet` : t`Your experience helps the next person`}</h3>
-          <p className="m-0 mb-2 text-[13px] text-text-3">{!user ? t`Sign in to share how it runs for you.` : empty ? t`Be the first to say how it went.` : t`Tell others how it ran after following the setup.`}</p>
+        <div className="share-prompt panel mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-line bg-panel px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+              <MessageSquare size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="m-0 text-sm font-semibold text-strong">
+                {empty ? t`Nobody has shared how it runs yet` : t`Your experience helps the next person`}
+              </h3>
+              <p className="m-0 mt-0.5 text-xs text-muted">
+                {!user
+                  ? t`Sign in to share how it runs for you.`
+                  : empty
+                    ? t`Be the first to say how it went.`
+                    : t`Tell others how it ran for you.`}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
-            className="button inline-flex items-center justify-center gap-[9px] rounded-lg border border-transparent bg-accent px-[18px] py-[11px] text-xs font-semibold text-on-accent hover:bg-accent-hover"
+            className="button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:bg-accent-hover"
             onClick={() => onShare("edit")}
           >
-            <MessageSquare size={15} /> <Trans>Share how it ran</Trans>
+            <MessageSquare size={14} aria-hidden="true" /> <Trans>Share how it ran</Trans>
           </button>
         </div>
       )}
-      <FeedbackFilterBar
-        counts={counts}
-        total={totalReports}
-        tierFilter={tierFilter}
-        onTierChange={setTierFilter}
-        showSmartFilters={showSmartFilters}
-        sortOrder={sortOrder}
-        onSortChange={setSortOrder}
-        myOs={config.os}
-        myOsOnly={myOsOnly}
-        onMyOsToggle={() => setMyOsOnly((v) => !v)}
-        myVersionLabel={installedVersion ? versionLabel(installedVersion) : undefined}
-        myVersionOnly={myVersionOnly}
-        onMyVersionToggle={installedVersion ? () => setMyVersionOnly((v) => !v) : undefined}
-        writtenOnly={writtenOnly}
-        onWrittenToggle={() => setWrittenOnly((v) => !v)}
-        hasReplies={hasReplies}
-        repliedOnly={repliedOnly}
-        onRepliedToggle={() => setRepliedOnly((v) => !v)}
-        hasAnyFilter={hasAnyFilter}
-        onReset={resetFilters}
-      />
+      {totalReports > 0 && (
+        <div className="mb-3.5">
+          <FeedbackFilterBar
+            counts={counts}
+            total={totalReports}
+            tierFilter={tierFilter}
+            onTierChange={setTierFilter}
+            showSmartFilters={showSmartFilters}
+            sortOrder={sortOrder}
+            onSortChange={setSortOrder}
+            myOs={config.os}
+            myOsOnly={myOsOnly}
+            onMyOsToggle={() => setMyOsOnly((v) => !v)}
+            myVersionLabel={installedVersion ? versionLabel(installedVersion) : undefined}
+            myVersionOnly={myVersionOnly}
+            onMyVersionToggle={installedVersion ? () => setMyVersionOnly((v) => !v) : undefined}
+            writtenOnly={writtenOnly}
+            onWrittenToggle={() => setWrittenOnly((v) => !v)}
+            hasReplies={hasReplies}
+            repliedOnly={repliedOnly}
+            onRepliedToggle={() => setRepliedOnly((v) => !v)}
+            hasAnyFilter={hasAnyFilter}
+            onReset={resetFilters}
+          />
+        </div>
+      )}
       {list === undefined ? (
         <div className="more flex justify-center p-6" role="status" aria-label={t`Loading player notes`}>
           <span className="spinner" />
@@ -496,7 +552,7 @@ export function FeedbackTab({
 
 // Put in the language when shown, as RESULTS are.
 const CHOICES: [Result, MessageDescriptor][] = [
-  ["runs", msg`A nearly flawless experience after following the setup on this page.`],
+  ["runs", msg`A nearly flawless experience with no unexpected issues.`],
   ["minor", msg`Mostly enjoyable, with infrequent or minor issues, or I had to do some setup this page didn't mention.`],
   ["major", msg`It runs, but has frequent or severe problems, such as crashes, broken controls or features, or very poor performance, which make it unpleasant to play.`],
   ["broken", msg`It wouldn't install, open, or start.`],
@@ -515,6 +571,7 @@ const CHOICES: [Result, MessageDescriptor][] = [
  */
 function ReviewEditor({
   userId,
+  userName,
   entry,
   mine,
   picked,
@@ -525,6 +582,7 @@ function ReviewEditor({
   onSaved,
 }: {
   userId: string;
+  userName: string;
   entry: Entry;
   /** Their feedback on it, one for each platform, newest first; undefined while loading. */
   mine: Feedback[] | undefined;
@@ -657,9 +715,25 @@ function ReviewEditor({
         });
       }}
     >
-      <h3 className="m-0 text-base font-semibold">{existing ? t`Update your notes` : t`How did it go?`}</h3>
-      <p className="muted my-2 text-xs text-muted">
-        <Trans>Tell others how it worked for you after following the setup on this page.</Trans>
+      <div className="review-header mb-4 flex flex-wrap items-center justify-between gap-2.5 border-b border-line pb-3.5">
+        <div className="review-author flex items-center gap-2.5">
+          <ReviewAvatar name={existing?.author ?? userName} />
+          <div className="flex flex-col text-xs">
+            <strong className="flex items-center gap-1.5 text-strong">
+              <span>{existing?.author ?? userName}</span>
+              <span className="you-tag rounded-full bg-[var(--you-bg)] px-[7px] py-px text-[11px] font-semibold text-[var(--you-fg)]">
+                <Trans comment="Tag by the player's own name on their feedback">You</Trans>
+              </span>
+            </strong>
+            <small className="text-[11px] text-muted">
+              {[fullDate(Date.now()), platform && OS_NAMES[platform]].filter(Boolean).join(" · ")}
+            </small>
+          </div>
+        </div>
+        <h3 className="m-0 text-sm font-semibold text-text-2">{existing ? t`Update your notes` : t`How did it go?`}</h3>
+      </div>
+      <p className="muted mt-0 mb-3 text-xs text-muted">
+        <Trans>Tell others how it ran for you.</Trans>
       </p>
       <div className="result-options mt-3 mb-4 flex flex-col gap-2" ref={answers}>
         {CHOICES.map(([value, text]) => {

@@ -120,12 +120,15 @@ void activate(pick(navigator.languages)).finally(() =>
         <ErrorBoundary
           onCaught={() => void startupFailed()}
           fallback={(error) => (
-            <div className="empty" role="alert">
-              <h2>
+            <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted" role="alert">
+              <h2 className="m-0 text-xl font-semibold text-strong">
                 <Trans>Quiver Launcher hit a problem</Trans>
               </h2>
-              <p>{error.message}</p>
-              <button className="primary" onClick={() => location.reload()}>
+              <p className="m-0 max-w-md text-sm">{error.message}</p>
+              <button
+                className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                onClick={() => location.reload()}
+              >
                 <Trans>Reload</Trans>
               </button>
             </div>

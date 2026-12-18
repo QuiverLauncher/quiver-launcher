@@ -731,29 +731,22 @@ export function LibraryPage({
   // Before the empty library's return below: a hook runs on every draw, or none of them.
   // Always the same box, so switching Sticky search bar keeps the bar (and an open View options) mounted; off, the box lays out as if it weren't there.
   const sticky = view.stickySearch;
-  // With the top bar Transparent, the stuck bar has no shade: what scrolls under it fades out instead (app.css), up to its bottom.
-  const fadeUnder = sticky && (settings.topBarColor ?? "match") === "match";
-  useLayoutEffect(() => {
-    const box = stickyBox.current;
-    const root = libraryBox.current;
-    if (!fadeUnder || !box || !root) return;
-    // Stuck, its top is 28px above the page's (app.css's .library-sticky): its bottom is that much less than its height down.
-    // Only write --under-bar when the height actually changes so horizontal resizes don't invalidate inherited styles across the whole library grid.
-    let last = "";
-    const update = () => {
-      const next = `${Math.max(0, box.offsetHeight - 28)}px`;
-      if (next === last) return;
-      last = next;
-      root.style.setProperty("--under-bar", next);
-    };
-    update();
-    const measure = new ResizeObserver(update);
-    measure.observe(box);
-    return () => {
-      measure.disconnect();
-      root.style.removeProperty("--under-bar");
-    };
-  }, [fadeUnder]);
+  const stickySentinel = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const sentinel = stickySentinel.current;
+    if (!sticky || !sentinel) {
+      setStuck(false);
+      return;
+    }
+    const root = sentinel.closest("main");
+    const observer = new IntersectionObserver(
+      ([entry]) => setStuck(!entry.isIntersecting),
+      { root, threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [sticky]);
   if (!all.length && !loose.length && !collections.length)
     return (
       <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">
@@ -1167,17 +1160,24 @@ export function LibraryPage({
   // An empty library over apps still installed here: their section says it all.
   const nothing = items.length === 0 && !(loose.length && tab === "all" && !search && !filtering);
   const stickyWrap = (children: ReactNode) => (
-    <div ref={stickyBox} className={sticky ? "library-sticky sticky -top-7 z-[6] -mt-4 pt-4 [container-type:scroll-state] [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto" : "library-unstuck contents"}>
-      {sticky && !fadeUnder && (
-        <div
-          className={`library-sticky-shade pointer-events-none absolute -top-[60px] -bottom-2.5 -z-10 border-b border-line bg-[linear-gradient(var(--topbar),var(--topbar)),var(--bg)] shadow-[0_10px_18px_-12px_rgb(0_0_0/0.45)] transition-opacity duration-200 ${
-            panel ? "-right-[var(--gutter)] -left-3.5" : "-inset-x-[var(--gutter)]"
-          }`}
-          aria-hidden="true"
-        />
-      )}
-      {children}
-    </div>
+    <>
+      {sticky && <div ref={stickySentinel} className="pointer-events-none h-px w-full" aria-hidden="true" />}
+      <div
+        ref={stickyBox}
+        data-stuck={sticky && stuck ? "" : undefined}
+        className={sticky ? "library-sticky sticky -top-7 z-[6] -mt-4 pt-4 [container-type:scroll-state] [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto" : "library-unstuck contents"}
+      >
+        {sticky && (
+          <div
+            className={`library-sticky-shade pointer-events-none absolute -top-[60px] -bottom-3 -z-10 bg-bg transition-opacity duration-150 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-[''] ${
+              stuck ? "opacity-100" : "opacity-0"
+            } ${panel ? "-right-[var(--gutter)] -left-4" : "-inset-x-[var(--gutter)]"}`}
+            aria-hidden="true"
+          />
+        )}
+        {children}
+      </div>
+    </>
   );
   // The library under the tabs, or beside the panel.
   const body = (
@@ -1655,7 +1655,7 @@ export function LibraryPage({
         ))}
       </svg>
       {/* The same boxes either way, so moving the playlists keeps the library (and an open View options) mounted; without the panel they lay out as if they weren't there. */}
-      <div ref={libraryBox} className={panel ? "library-panelled grid grid-cols-[clamp(200px,18vw,260px)_minmax(0,1fr)] items-start gap-x-7" : "library-unpanelled contents"} data-padding={view.padding || undefined} data-fade-under={fadeUnder || undefined}>
+      <div ref={libraryBox} className={panel ? "library-panelled grid grid-cols-[clamp(200px,18vw,260px)_minmax(0,1fr)] items-start gap-x-7" : "library-unpanelled contents"} data-padding={view.padding || undefined}>
         {playlistPanel}
         <div className={panel ? "library-main min-w-0" : "library-unpanelled contents"}>{body}</div>
       </div>

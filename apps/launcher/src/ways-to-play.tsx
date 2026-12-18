@@ -130,7 +130,12 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
       data-far={far || undefined}
     >
       <button type="button" className="port-open flex min-w-0 flex-1 items-center gap-3 rounded-lg p-0.5 text-left" aria-current={current ? "page" : undefined} onClick={onOpen}>
-        <CardArt entry={entry} image="icon" sizes="44px" className="size-11 shrink-0 rounded-lg" />
+        <CardArt
+          entry={entry}
+          image="icon"
+          sizes="44px"
+          className="size-11 shrink-0 rounded-lg bg-field [&.icon_img]:size-full [&.icon_img]:object-contain [&.icon_img]:filter-none [&.placeholder_svg]:size-6 [&_img]:size-full [&_img]:object-cover"
+        />
         <span className="port-names grid min-w-0 leading-[1.3]">
           <span className="way-title flex min-w-0 items-center gap-1.5">
             <strong className="min-w-0 truncate text-sm font-semibold text-strong">{entry.projectName}</strong>
@@ -226,7 +231,7 @@ export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onO
             {/* On the right of the same line: the game's page, with all its ports. */}
             <button
               type="button"
-              className="ways-all-button ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[7px] border-0 bg-accent px-2.5 py-1 text-xs font-semibold tracking-normal text-white normal-case transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-px hover:bg-[color-mix(in_srgb,var(--accent)_85%,white)] hover:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] focus-visible:-translate-y-px focus-visible:bg-[color-mix(in_srgb,var(--accent)_85%,white)] focus-visible:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] active:translate-y-0 active:shadow-none"
+              className="ways-all-button ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[7px] border-0 bg-accent px-2.5 py-1 text-xs font-semibold tracking-normal text-on-accent normal-case transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-px hover:bg-accent-hover hover:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] focus-visible:-translate-y-px focus-visible:bg-accent-hover focus-visible:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] active:translate-y-0 active:shadow-none"
               data-game={game.slug}
               onClick={() => (close(), onOpenGame(game))}
             >

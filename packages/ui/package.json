@@ -18,6 +18,7 @@
     "./releases": "./src/releases.tsx",
     "./ai-use": "./src/ai-use.tsx",
     "./discussions": "./src/discussions.tsx",
+    "./game": "./src/game.tsx",
     "./tokens.css": "./src/tokens.css",
     "./theme.css": "./src/theme.css",
     "./catalog.css": "./src/catalog.css",

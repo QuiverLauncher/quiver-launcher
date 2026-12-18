@@ -641,6 +641,8 @@ export const native = {
   pickMusic: (title: string, dir?: string) => invoke<string | null>("pick_music", { title, dir }),
   /** The music file's bytes, to play. */
   readMusic: (path: string) => invoke<ArrayBuffer>("read_music", { path }),
+  /** Windows: whether another app (including a launched game) is currently outputting audio (other_audio.rs). */
+  otherAudioPlaying: () => invoke<boolean>("other_audio_playing"),
   /** Asks for a picture to show behind the library's grid (library-background.tsx), opening in `dir` when given; null when the player cancels. */
   pickBackground: (title: string, dir?: string) => invoke<string | null>("pick_background", { title, dir }),
   /** The background picture's bytes, to show. */

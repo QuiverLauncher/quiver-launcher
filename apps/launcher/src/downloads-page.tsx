@@ -57,6 +57,19 @@ export function DownloadsButton({ open, onOpen, name }: { open: boolean; onOpen:
   const list = said.join(", ");
   // The ring's circumference: 2πr for r = 15.
   const around = 94.25;
+  const ring = busy ? (
+    <svg className="downloads-ring pointer-events-none absolute inset-0 size-full -rotate-90" viewBox="0 0 34 34" aria-hidden="true">
+      <circle className="fill-none stroke-line-strong [stroke-width:2.5]" cx="17" cy="17" r="15" />
+      <circle
+        className={`fill-none stroke-accent [stroke-linecap:round] [stroke-width:2.5] transition-[stroke-dashoffset] duration-300${downloads.percent === null ? " spin origin-center [transform-box:fill-box] animate-[spin_1.2s_linear_infinite]" : ""}`}
+        cx="17"
+        cy="17"
+        r="15"
+        strokeDasharray={around}
+        strokeDashoffset={downloads.percent === null ? around * 0.75 : around * (1 - downloads.percent / 100)}
+      />
+    </svg>
+  ) : null;
   return (
     <button
       className={topbarPageBtnClass("downloads-button", open, Boolean(name))}
@@ -66,20 +79,17 @@ export function DownloadsButton({ open, onOpen, name }: { open: boolean; onOpen:
       data-busy={busy || undefined}
       onClick={onOpen}
     >
-      {busy && (
-        <svg className={`downloads-ring pointer-events-none absolute -rotate-90 ${name ? "top-0.5 left-1.5 h-[34px] w-[34px]" : "inset-0 size-full"}`} viewBox="0 0 34 34" aria-hidden="true">
-          <circle className="fill-none stroke-line-strong [stroke-width:2.5]" cx="17" cy="17" r="15" />
-          <circle
-            className={`fill-none stroke-accent [stroke-linecap:round] [stroke-width:2.5] transition-[stroke-dashoffset] duration-300${downloads.percent === null ? " spin origin-center [transform-box:fill-box] animate-[spin_1.2s_linear_infinite]" : ""}`}
-            cx="17"
-            cy="17"
-            r="15"
-            strokeDasharray={around}
-            strokeDashoffset={downloads.percent === null ? around * 0.75 : around * (1 - downloads.percent / 100)}
-          />
-        </svg>
+      {name ? (
+        <span className={`relative inline-grid shrink-0 place-items-center ${busy ? "size-7" : ""}`}>
+          {ring}
+          <Download size={busy ? 14 : 18} />
+        </span>
+      ) : (
+        <>
+          {ring}
+          <Download size={18} />
+        </>
       )}
-      <Download size={18} />
       {name && <span className='topbar-name text-[13px] font-medium whitespace-nowrap [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden'>{name}</span>}
       {waiting > 0 && (
         <span className="downloads-count absolute -top-[3px] -right-[5px] h-[17px] min-w-[17px] rounded-full bg-accent px-1 text-center text-[11px] leading-[17px] font-bold text-on-accent" aria-hidden="true">

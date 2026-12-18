@@ -57,11 +57,15 @@ export const setUiSounds = (s: SoundSettings) => {
 /** Till when no click plays: a page changing by the shoulder buttons, whose own sound is enough (spatial.ts). */
 let hushed = 0;
 export const hush = (ms: number) => void (hushed = performance.now() + ms);
+/** Another app is playing sound on Windows and Settings → Sounds has muted interface sounds for it. */
+let othersPlaying = false;
+export const setOthersPlaying = (on: boolean) => void (othersPlaying = on);
 
 const LOW = 0.4;
 
 /** A slot's sound, as Settings has it. */
 export function sound(slot: SoundSlot) {
+  if (othersPlaying) return;
   const mode = modes[GROUP_OF[slot]];
   if (mode === "off") return;
   const own = slots[slot];

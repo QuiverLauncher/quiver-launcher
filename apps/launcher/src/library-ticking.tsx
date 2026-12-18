@@ -306,9 +306,15 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
   const n = ids.length;
   const did = (action: string, apps = n) => track("library_bulk_edit", { action, apps });
   const show = (p: Part) => part === p || part === "all";
-  const heading = (text: string) => part === "all" && <div className="game-menu-heading">{text}</div>;
+  const menuItemClass =
+    "flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] whitespace-nowrap focus:outline-0 disabled:text-muted enabled:hover:bg-field-hover enabled:focus-visible:bg-field-hover [:root[data-navigating]_&]:enabled:focus:bg-field-hover";
+  const menuHeadingClass = "game-menu-heading max-w-[260px] truncate px-2.5 pt-1.5 pb-1 text-xs font-semibold text-muted";
+  const menuNoteClass = "game-menu-note m-0 px-2.5 py-1.5 text-[13px] text-muted";
+  const menuNewClass = "game-menu-new mt-0.5 rounded-lg border border-line bg-transparent px-2.5 py-[7px] text-[13px] text-inherit outline-none focus:border-accent";
+  const menuHrClass = "mx-1.5 my-1 border-0 border-t border-line";
+  const heading = (text: string) => part === "all" && <div className={menuHeadingClass}>{text}</div>;
   const item = (text: string, act: () => void, kind?: "danger") => (
-    <button key={text} type="button" role="menuitem" data-item className={kind} onClick={() => (close(), act())}>
+    <button key={text} type="button" role="menuitem" data-item className={`${menuItemClass}${kind === "danger" ? " danger text-danger" : ""}`} onClick={() => (close(), act())}>
       {text}
     </button>
   );
@@ -372,7 +378,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
     did(`updates_${value}`, installed.length);
   };
   const updatesItem = (value: "default" | "ask" | "auto" | "pinned", text: string) => (
-    <button key={value} type="button" role="menuitemradio" data-item aria-checked={updates.every((u) => u === value)} onClick={() => setAll(value)}>
+    <button key={value} type="button" role="menuitemradio" data-item className={menuItemClass} aria-checked={updates.every((u) => u === value)} onClick={() => setAll(value)}>
       <TickBox state={tickState(updates, (u) => u === value)} />
       {text}
     </button>
@@ -398,15 +404,15 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
   };
 
   return (
-    <div className="game-menu tick-menu max-h-[min(55vh,360px)] min-w-[220px] overflow-y-auto [&>*]:shrink-0" data-arrows="" onKeyDown={menuArrows}>
-      {part === "all" && <div className="game-menu-heading">{plural(n, { one: "# app selected", other: "# apps selected" })}</div>}
+    <div className="game-menu tick-menu flex max-h-[min(55vh,360px)] min-w-[220px] flex-col overflow-y-auto [&>*]:shrink-0" data-arrows="" onKeyDown={menuArrows}>
+      {part === "all" && <div className={menuHeadingClass}>{plural(n, { one: "# app selected", other: "# apps selected" })}</div>}
       {show("playlists") && (
         <>
           {heading(t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }))}
           {playlists.map((c) => {
             const state = onPlaylist(c.key);
             return (
-              <button key={c.key} type="button" role="menuitemcheckbox" data-item aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => togglePlaylist(c.key)}>
+              <button key={c.key} type="button" role="menuitemcheckbox" data-item className={menuItemClass} aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => togglePlaylist(c.key)}>
                 <TickBox state={state} />
                 {c.name}
               </button>
@@ -414,7 +420,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           })}
           <input
             data-item
-            className="game-menu-new"
+            className={menuNewClass}
             aria-label={t`New playlist`}
             placeholder={t`+ New playlist…`}
             maxLength={60}
@@ -424,7 +430,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           />
           {open && offPlaylist && (
             <>
-              <hr />
+              <hr className={menuHrClass} />
               {item(t`Remove from ${open.name}`, () => {
                 saveCollection({ ...open, apps: withIds(open.apps, ids, false) });
                 did("off_playlist");
@@ -432,7 +438,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
               })}
             </>
           )}
-          {part === "all" && <hr />}
+          {part === "all" && <hr className={menuHrClass} />}
         </>
       )}
       {show("tags") && (
@@ -441,7 +447,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           {allTags.map((tag) => {
             const state = hasTag(tag);
             return (
-              <button key={tag} type="button" role="menuitemcheckbox" data-item aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => putTag(tag, state !== "all")}>
+              <button key={tag} type="button" role="menuitemcheckbox" data-item className={menuItemClass} aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => putTag(tag, state !== "all")}>
                 <TickBox state={state} />
                 {tag}
               </button>
@@ -449,7 +455,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           })}
           <input
             data-item
-            className="game-menu-new"
+            className={menuNewClass}
             aria-label={t`Add a tag`}
             placeholder={t`+ New tag…`}
             maxLength={50}
@@ -457,7 +463,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
             onChange={(e) => setNewTag(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
           />
-          {part === "all" && <hr />}
+          {part === "all" && <hr className={menuHrClass} />}
         </>
       )}
       {part === "all" && item(tickState(ids, (id) => Boolean(settings.hidden?.includes(id))) === "all" ? t`Show in library` : t`Hide from library`, hide)}
@@ -467,8 +473,8 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           {updatable.length > 0 && item(plural(updatable.length, { one: "Update # app", other: "Update # apps" }), () => getAll(updatable, "update"))}
           {installed.length > 0 && (
             <>
-              {(gettable.length > 0 || updatable.length > 0 || part === "all") && <hr />}
-              <div className="game-menu-heading">
+              {(gettable.length > 0 || updatable.length > 0 || part === "all") && <hr className={menuHrClass} />}
+              <div className={menuHeadingClass}>
                 <Trans comment="How an installed app gets new releases">Updates</Trans>
               </div>
               {updatesItem("default", t({ message: "Use my default", comment: "How the selected apps update: whatever Settings, Updates says" }))}
@@ -479,13 +485,13 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
           )}
           {steamable.length > 0 && shortcutsOn(config.os) && (
             <>
-              <hr />
-              <div className="game-menu-heading">
+              <hr className={menuHrClass} />
+              <div className={menuHeadingClass}>
                 <Trans comment="Heading in the menu over several selected apps: adds the installed ones to Steam">Add selected to Steam</Trans>
               </div>
               {/* Steam running Quiver can't take a shortcut on Windows (lib.rs): say why, as one app's menu does. On Linux it can. */}
               {config.steamRunsUs && config.os !== "linux" ? (
-                <p className="game-menu-note">{steamRunsUsNote()}</p>
+                <p className={menuNoteClass}>{steamRunsUsNote()}</p>
               ) : (
                 <>
                   {item(t`Launch through Quiver`, () => addAllToSteam(false))}
@@ -494,12 +500,12 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
               )}
             </>
           )}
-          <hr />
+          <hr className={menuHrClass} />
           {installed.length > 0 && item(plural(installed.length, { one: "Uninstall # app…", other: "Uninstall # apps…" }), () => onUninstall("uninstall"), "danger")}
           {item(t`Remove from library…`, () => onUninstall("remove"), "danger")}
           {/* Nothing to install, update or uninstall: why the rest isn't here. */}
           {installed.length === 0 && gettable.length === 0 && notInstalled > 0 && part === "more" && (
-            <p className="game-menu-note">
+            <p className={menuNoteClass}>
               <Trans>None of them are installed.</Trans>
             </p>
           )}

@@ -122,6 +122,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     mod_packages: () => [],
     // A newer Quiver Launcher, if `state` says so (launcherUpdate).
     check_update: () => files.launcherUpdate ?? null,
+    other_audio_playing: () => Boolean(files.otherAudioPlaying),
     // The library's background: what the picker answers (pickBackground), and a picture for any file but a missing one.
     pick_background: () => files.pickBackground ?? null,
     // A picture for an app: the copy's name, or a refusal when a test says so.

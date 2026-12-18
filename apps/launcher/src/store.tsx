@@ -1840,6 +1840,14 @@ export type Settings = {
   music?: string;
   /** Its volume, 0 to 1; unset, music.ts's default. */
   musicVolume?: number;
+  /** Background music paused while keeping the chosen file remembered (Settings → Sounds). */
+  musicOff?: boolean;
+  /** Keep playing background music even when Quiver isn't the focused window (Settings → Sounds). */
+  musicUnfocused?: boolean;
+  /** Windows: pause background music while another app (including a launched game) outputs audio. */
+  quietOthersMusic?: boolean;
+  /** Windows: mute interface sounds while another app outputs audio. */
+  quietOthersSounds?: boolean;
   /** Settings → Sounds: no tick as a card's picked (ui-sound.ts). */
   selectionSoundOff?: boolean;
   /** Settings → Sounds' UI sounds: none, or each set on its own (Advanced); unset, all on (ui-sound.ts). */

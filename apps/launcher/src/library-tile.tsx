@@ -648,7 +648,12 @@ function PortChoice({ game, ports, chosen, onPick, onOpen, close }: { game: { sl
               onClick={() => onPick(port)}
             >
               <span className="port-choice-on grid size-[15px] shrink-0 place-items-center text-link">{on && <Check size={15} aria-hidden="true" />}</span>
-              <CardArt entry={port} image="icon" sizes="32px" className="size-8 shrink-0 overflow-hidden rounded-[6px]" />
+              <CardArt
+                entry={port}
+                image="icon"
+                sizes="32px"
+                className="size-8 shrink-0 overflow-hidden rounded-[6px] bg-field [&.icon_img]:size-full [&.icon_img]:object-contain [&.icon_img]:filter-none [&.placeholder_svg]:size-4 [&_img]:size-full [&_img]:object-cover"
+              />
               <span className="port-choice-names grid min-w-0 flex-1">
                 <strong className="truncate text-[13px]">{port.projectName}</strong>
                 <small className="muted text-xs text-muted">{have === "missing" ? t`Not installed` : t`Installed`}</small>

@@ -18,6 +18,7 @@ Pure Tailwind CSS v4 presentation primitives and semantic design tokens shared b
 | `@quiverlauncher/ui/feedback` (`src/feedback.tsx`) | `FeedbackFilterBar`, `HowItRunsCard`, `ResultBadge`, `ReviewAvatar`, `ReviewSpecsLine`, `REVIEW_TIERS`, `REVIEW_RESULTS`, `SHORT_REVIEW_RESULTS`, `REVIEW_DOT_CLASS`, `REVIEW_TONE_CLASS` |
 | `@quiverlauncher/ui/releases` (`src/releases.tsx`) | `ReleaseFilterBar`, `ReleaseTimelineItem`, `ReleaseRunGroup`, `releaseKindOf`, `buildReleaseTimeline`, `groupReleaseRuns` |
 | `@quiverlauncher/ui/discussions` (`src/discussions.tsx`) | `DiscussionAvatar`, `DiscussionFlags`, `DiscussionHiddenNotice`, `DiscussionName`, `DiscussionBodyText` |
+| `@quiverlauncher/ui/game` (`src/game.tsx`) | `GameRatingBadge`, `GameCredits`, `GameFacts`, `formatGameReleaseDate` |
 | `@quiverlauncher/ui/media` (`src/media.tsx`) | `MediaGallery`, `MEDIA_KIND_LABELS`, `thumbnailUrl`, `youtubeUrl`, `youtubeNoCookieEmbedUrl` |
 | `@quiverlauncher/ui/ai-use` (`src/ai-use.tsx`) | `AiUseBadge`, `AiUseEvidence` |
 | `@quiverlauncher/ui/kpi` (`src/kpi.tsx`) | `KpiStrip`, `KpiCard` |

@@ -558,10 +558,12 @@ async function assertFilterSummaryLayout(scale) {
       const check = (ok, what) => ok || problems.push(`${label}: ${what}`);
       check(r.inner, "the game's header shows");
       if (!r.inner) continue;
-      check(r.inner.right <= r.summary.left + 1, `the game's line (to ${r.inner.right}) runs under the summary (from ${r.summary.left})`);
+      check(r.row.right <= r.summary.left + 1, `the consoles row (to ${r.row.right}) runs under the summary (from ${r.summary.left})`);
+      check(r.row.bottom <= r.header.top + 1, `the consoles row (bottom ${r.row.bottom}) runs into the game header (top ${r.header.top})`);
       check(r.spans.every((sp) => sp.right <= width + 1), "a pick runs off the window's right");
-      check(r.spans.every((sp) => sp.bottom <= r.row.top + 1), `a pick runs down into the consoles row (top ${r.row.top})`);
+      check(r.spans.every((sp) => sp.bottom <= r.header.top + 1), `a pick runs down into the game header (top ${r.header.top})`);
       if (r.tabs) check(r.spans.every((sp) => sp.top >= r.tabs.bottom - 1), `a pick (top ${Math.min(...r.spans.map((sp) => sp.top)).toFixed(0)}) runs up under the tab strip (bottom ${r.tabs.bottom.toFixed(0)}): ${new Set(r.spans.map((sp) => sp.top.toFixed(0))).size} lines of picks`);
+      check(r.inner.right <= width + 1, `the game's line (to ${r.inner.right}) runs off the window's right (${width})`);
       check(r.title.width >= 40, `little of the game's name shows (${r.title.width}px)`);
     }
     assert.deepEqual(problems, []);

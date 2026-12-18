@@ -389,7 +389,7 @@ export function SettingsPage({
           section && (
             <div
               key={section}
-              className={`settings-pane grid min-w-0 max-w-[760px] flex-1 content-start gap-3.5 text-text-3 transition-opacity duration-200 in-[[data-side-by-side]]:animate-[settings-pane-in_0.16s_ease-out] motion-reduce:animate-none data-[side-mode]:relative data-[side-mode]:max-w-none data-[side-mode]:grid-cols-[minmax(max-content,300px)_minmax(320px,var(--side-max,600px))] data-[side-mode]:items-start data-[side-mode]:justify-start data-[side-mode]:gap-x-9 data-[side-mode]:[&>:not([data-side-open])]:col-start-1 data-[side-mode]:[&>:not(.settings-section)]:max-w-[380px] [&_select]:min-w-0 [&_select]:max-w-full [&_.settings-section[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden data-[side-mode]:[&>.settings-section[data-folded='true']:not([data-side-open])]:hidden${sideBySide ? " pb-10" : ""}`}
+              className={`settings-pane grid min-w-0 max-w-[760px] flex-1 content-start gap-3.5 text-text-3 transition-opacity duration-200 in-[[data-side-by-side]]:animate-[settings-pane-in_0.16s_ease-out] motion-reduce:animate-none data-[side-mode]:relative data-[side-mode]:max-w-none data-[side-mode]:grid-cols-[minmax(max-content,300px)_minmax(320px,var(--side-max,600px))] data-[side-mode]:items-start data-[side-mode]:justify-start data-[side-mode]:gap-x-9 data-[side-mode]:[&>:not([data-side-open])]:col-start-1 data-[side-mode]:[&>:not(.settings-section)]:max-w-[380px] [&_select]:min-w-0 [&_select]:max-w-full [&_.settings-section[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden! data-[side-mode]:[&>.settings-section:has(>h3[role='button']):not([data-side-open])]:hidden! data-[side-mode]:[&>.settings-section:has(>h3[role='button'])>h3]:hidden! data-[side-mode]:[&>.settings-section[data-side-open]]:col-start-2 data-[side-mode]:[&>.settings-section[data-side-open]]:row-start-1 data-[side-mode]:[&>.settings-section[data-side-open]]:content-start${sideBySide ? " pb-10" : ""}`}
               role="region"
               aria-label={name}
             >
@@ -510,7 +510,9 @@ function partSettings(part: OwnPart): [string, (s: Settings) => unknown][] {
   if (part === "music")
     return [
       [t({ message: "Music file", comment: "Setting: the music file played behind Quiver" }), (s) => s.music ?? null],
+      [t({ message: "Play background music", comment: "Setting: whether the chosen background music file is active" }), (s) => !s.musicOff],
       [t({ message: "Volume", comment: "Background music's volume" }), (s) => s.musicVolume ?? DEFAULT_MUSIC_VOLUME],
+      [t({ message: "Keep playing when not in focus", comment: "Setting: background music stays on when another window is focused" }), (s) => Boolean(s.musicUnfocused)],
     ];
   if (part === "rows")
     return [
@@ -1374,7 +1376,7 @@ function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void }
 const PREFERENCES: (keyof Settings)[] = [
   "windowsRunner", "projectDetailsClosed", "tvMode", "fullscreen", "systemTitleBar", "closeToTray", "discordPresenceOff",
   "topBarOrder", "topBarHidden", "topBarHome", "topBarColor", "topBarNames", "topBarLayoutTabs", "topBarPageNames", "scale", "scrollSpeed", "smoothScrollOff", "rowWheelCards", "rowHoverOff",
-  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "selectionSoundOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "libraryBackground",
+  "settingsStartFolded", "settingsRememberFolds", "settingsFolds", "settingsThreeColumnsOff", "music", "musicVolume", "musicOff", "musicUnfocused", "quietOthersMusic", "quietOthersSounds", "selectionSoundOff", "uiSounds", "uiSoundGroups", "uiSoundSlots", "layoutOwn", "libraryBackground",
   "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundEffect", "theme", "language", "portableByDefault", "runSetupPrograms", "openOwnLauncher", "downloadsAtOnce",
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
@@ -1988,6 +1990,7 @@ function InterfaceSounds({ edit }: { edit: PartEdit }) {
  * phone, whose picker gives a file without a path to read it by.
  */
 function MusicSetting() {
+  const { config, settings: globalSettings, setSettings: setGlobalSettings } = useLauncher();
   const musicEdit = usePartEdit("music");
   const soundsEdit = usePartEdit("sounds");
   const settings = musicEdit.s;
@@ -2002,7 +2005,7 @@ function MusicSetting() {
     // Opening where the last one was.
     const dir = music && name && !builtIn ? music.slice(0, -name.length) : undefined;
     const picked = await native.pickMusic(t`Choose music to play in the background`, dir).catch(() => null);
-    if (picked) setSettings({ ...settings, music: picked });
+    if (picked) setSettings({ ...settings, music: picked, musicOff: undefined });
   };
   return (
     <section
@@ -2030,29 +2033,95 @@ function MusicSetting() {
         <div className="music-buttons m-0 flex flex-none flex-wrap gap-2">
           <Button onClick={() => void choose()}>{music ? <Trans>Change…</Trans> : <Trans>Choose music…</Trans>}</Button>
           {music && (
-            <Button onClick={() => setSettings({ ...settings, music: undefined })}>
+            <Button onClick={() => setSettings({ ...settings, music: undefined, musicOff: undefined })}>
               <Trans comment="Button: no background music, or no background picture">Remove</Trans>
             </Button>
           )}
         </div>
       </div>
       {music && (
-        <Field
-          className={`${SETTINGS_FIELD_CLASS} settings-dependent [&>.ql-field-label]:ml-5 [&>input]:w-auto [&>input]:min-w-0 [&>input]:max-w-full [&>input]:flex-[0_1_220px]`}
-          label={
-            <>
-              <Trans comment="Background music's volume">Volume</Trans>
-              <CustomDot on={musicEdit.differs((x) => x.musicVolume ?? DEFAULT_MUSIC_VOLUME)} />
-            </>
-          }
-        >
-          <input className={SETTINGS_RANGE_CLASS} type="range" min={0} max={100} step={5} value={volume} style={{ "--fill": `${volume}%` } as CSSProperties} onChange={(e) => setSettings({ ...settings, musicVolume: Number(e.target.value) / 100 })} />
-        </Field>
+        <>
+          <label className={settingsToggleClass(!settings.musicOff, { dependent: true })}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              checked={!settings.musicOff}
+              onChange={(e) => setSettings({ ...settings, musicOff: e.target.checked ? undefined : true })}
+            />
+            <OptionText
+              name={
+                <>
+                  <Trans comment="Setting: whether the chosen background music file is active">Play background music</Trans>
+                  <CustomDot on={musicEdit.differs((x) => !x.musicOff)} />
+                </>
+              }
+              description={<Trans>Pause music without forgetting your chosen track.</Trans>}
+            />
+          </label>
+          <Field
+            className={`${SETTINGS_FIELD_CLASS} settings-dependent [&>.ql-field-label]:ml-5 [&>input]:w-auto [&>input]:min-w-0 [&>input]:max-w-full [&>input]:flex-[0_1_220px]`}
+            label={
+              <>
+                <Trans comment="Background music's volume">Volume</Trans>
+                <CustomDot on={musicEdit.differs((x) => x.musicVolume ?? DEFAULT_MUSIC_VOLUME)} />
+              </>
+            }
+          >
+            <input className={SETTINGS_RANGE_CLASS} type="range" min={0} max={100} step={5} value={volume} disabled={Boolean(settings.musicOff)} style={{ "--fill": `${volume}%` } as CSSProperties} onChange={(e) => setSettings({ ...settings, musicVolume: Number(e.target.value) / 100 })} />
+          </Field>
+          <label className={settingsToggleClass(Boolean(settings.musicUnfocused), { disabled: Boolean(settings.musicOff), dependent: true })}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              disabled={Boolean(settings.musicOff)}
+              checked={Boolean(settings.musicUnfocused)}
+              onChange={(e) => setSettings({ ...settings, musicUnfocused: e.target.checked || undefined })}
+            />
+            <OptionText
+              name={
+                <>
+                  <Trans comment="Setting: background music stays on when another window is focused">Keep playing when not in focus</Trans>
+                  <CustomDot on={musicEdit.differs((x) => Boolean(x.musicUnfocused))} />
+                </>
+              }
+              description={<Trans>Continue playing background music while another window is in front.</Trans>}
+            />
+          </label>
+        </>
       )}
       {problem && (
         <p className="job-error m-0 text-[13px] text-danger" role="status">
           {problem}
         </p>
+      )}
+      {config.os === "windows" && (
+        <>
+          <SettingsGroup icon={<VolumeX size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: quiet Quiver when another program makes sound on Windows">When another app plays sound</Trans>} />
+          <label className={settingsToggleClass(Boolean(globalSettings.quietOthersMusic))}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              checked={Boolean(globalSettings.quietOthersMusic)}
+              onChange={(e) => setGlobalSettings({ ...globalSettings, quietOthersMusic: e.target.checked || undefined })}
+            />
+            <OptionText
+              name={<Trans>Pause background music</Trans>}
+              description={<Trans>Fade out Quiver&apos;s background music while another program or launched game is playing audio.</Trans>}
+            />
+          </label>
+          <label className={settingsToggleClass(Boolean(globalSettings.quietOthersSounds))}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              checked={Boolean(globalSettings.quietOthersSounds)}
+              onChange={(e) => setGlobalSettings({ ...globalSettings, quietOthersSounds: e.target.checked || undefined })}
+            />
+            <OptionText
+              name={<Trans>Mute interface sounds</Trans>}
+              description={<Trans>Silence Quiver&apos;s clicks and whooshes while another program or launched game is playing audio.</Trans>}
+            />
+          </label>
+        </>
       )}
       <SettingsGroup icon={<Volume2 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Sounds: the group of the small sounds Quiver makes as you use it">Interface sounds</Trans>} extra={<LayoutPick edit={soundsEdit} />} />
       <InterfaceSounds edit={soundsEdit} />

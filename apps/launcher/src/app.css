@@ -181,16 +181,9 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
 .library-bar.search-look-acrylic .page-tools .tool { background: color-mix(in srgb, var(--field) 45%, transparent); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12) !important; }
 :is(.library-panelled, .library-unpanelled)[data-padding="1"] .library-bar { margin-bottom: 48px; }
 :is(.library-panelled, .library-unpanelled)[data-padding="2"] .library-bar { margin-bottom: 72px; }
-.library-sticky-shade { opacity: 0; }
-@keyframes tools-wake { from { opacity: 1; } }
-.library-tools > :is(.view-options-button, .add-app) { opacity: 0.3; transition: opacity 0.4s ease var(--wake-delay, 2s), visibility 0.2s; animation: tools-wake 0.4s ease 2s backwards; }
-.library-bar .library-tools:is(:hover, :focus-within), .library-bar .library-tools:has(> [aria-expanded="true"]) { --wake-delay: 0s; }
+.library-tools > :is(.view-options-button, .add-app) { opacity: 0.7; transition: opacity 0.2s ease; }
 .library-tools:is(:hover, :focus-within) > :is(.view-options-button, .add-app),
-.library-tools:has(> [aria-expanded="true"]) > :is(.view-options-button, .add-app) { opacity: 1; transition-delay: 0s; }
-@container scroll-state(stuck: top) {
-  .library-sticky-shade { opacity: 1; }
-  .library-sticky .library-tools > :is(.view-options-button, .add-app) { opacity: 0; visibility: hidden; transition-delay: 0s; }
-}
+.library-tools:has(> [aria-expanded="true"]) > :is(.view-options-button, .add-app) { opacity: 1; }
 @container page-scroll scroll-state(scrollable: y) { .library-bar:not(.stacked, .with-panel) > .search-row { translate: 6px 0; } }
 @container library-bar (max-width: 1040px) { .library-bar .playlists { flex-basis: 100%; } }
 @container library-bar (min-width: 820px) {

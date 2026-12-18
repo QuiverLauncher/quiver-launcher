@@ -31,6 +31,17 @@ let fading: ReturnType<typeof setInterval> | undefined;
 let held = false;
 let left = false;
 let holding: ReturnType<typeof setTimeout> | undefined;
+/** Keep playing even while another window has focus (Settings → Sounds). */
+let keepUnfocused = false;
+/** Another app (including a launched game) is currently outputting audio on Windows. */
+let othersPlaying = false;
+
+/** Fades music out while another app is playing sound, and fades back in once it stops. */
+export function musicForOthers(on: boolean) {
+  if (on === othersPlaying) return;
+  othersPlaying = on;
+  follow();
+}
 
 /** What went wrong with the music file, for Settings to say; null when it plays, or there's none. */
 let problem: string | null = null;
@@ -45,12 +56,18 @@ export function watchMusicProblem(watch: () => void) {
   return () => void watchers.delete(watch);
 }
 
-/** The player's music and its volume (Settings); a new file loads, none stops it. */
-export function setMusic({ music, musicVolume }: { music?: string; musicVolume?: number }) {
+/** The player's music and its volume (Settings); a new file loads, none or `musicOff` stops it. */
+export function setMusic({ music, musicVolume, musicOff, musicUnfocused }: { music?: string; musicVolume?: number; musicOff?: boolean; musicUnfocused?: boolean }) {
+  const unfocused = Boolean(musicUnfocused);
+  if (unfocused !== keepUnfocused) {
+    keepUnfocused = unfocused;
+    follow();
+  }
   volume = Math.min(1, Math.max(0, musicVolume ?? DEFAULT_MUSIC_VOLUME));
   if (audio) audio.volume = volume * level;
-  if (music === path) return;
-  path = music;
+  const active = musicOff ? undefined : music;
+  if (active === path) return;
+  path = active;
   // Another file (a layout with its own, say): the one playing fades out as the new one fades in.
   fadeAway();
   report(null);
@@ -119,8 +136,8 @@ const inFront = () => document.visibilityState === "visible" && document.hasFocu
 /** Faded in or out, as the launcher is in front or not; at once when it's hidden, where timers are slowed to a crawl. */
 function follow() {
   if (!audio) return;
-  const quiet = held || !inFront();
-  if (quiet && document.visibilityState === "hidden") {
+  const quiet = held || othersPlaying || (!keepUnfocused && !inFront());
+  if (quiet && document.visibilityState === "hidden" && !keepUnfocused) {
     clearInterval(fading);
     level = 0;
     audio.volume = 0;

@@ -75,6 +75,54 @@ export function ResultBadge({ result }: { result: ReviewResult }) {
   );
 }
 
+const tidyHardware = (name: string) => name.replace(/\((R|TM|C)\)|®|™/gi, "").replace(/\s{2,}/g, " ").trim();
+
+/** Shortens verbose OS labels ("Microsoft Windows 11 Pro" -> "W11") while keeping others intact. */
+export const shortOs = (os: string) =>
+  tidyHardware(os).replace(/^(Microsoft\s+)?Windows\s*(\d+)(\s+(Home|Pro|Enterprise|Education|N))*\b/i, "W$2");
+
+/** Shortens verbose CPU names ("13th Gen Intel(R) Core(TM) i9-13900K @ 3.00GHz" -> "i9-13900K"). */
+export const shortCpu = (cpu: string) =>
+  tidyHardware(cpu)
+    .replace(/@\s*[\d.]+\s*GHz/i, "")
+    .replace(/\b\d+-Core\b/i, "")
+    .replace(/\bwith Radeon.*$/i, "")
+    .replace(/\b(\d+(?:th|rd|nd|st)\s+Gen)\b/i, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .replace(/^Intel\s+Core\s+(?=(i\d|Ultra))/i, "")
+    .replace(/^Intel\s+Core\s+/i, "Core ")
+    .replace(/^AMD\s+(?=Ryzen)/i, "")
+    .replace(/\bCPU\b/i, "")
+    .replace(/\bProcessor\b/i, "CPU")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+/** Shortens verbose GPU names ("NVIDIA GeForce RTX 4070 Laptop GPU" -> "NVIDIA RTX 4070 Laptop"). */
+export const shortGpu = (gpu: string) =>
+  tidyHardware(gpu)
+    .replace(/\bGeForce\s+/i, "")
+    .replace(/\bLaptop GPU\b/i, "Laptop")
+    .replace(/^(Intel)\s+(.*?)\s*Graphics\b/i, "$1 $2")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+/** Formats hardware specs into concise display parts and preserves full raw parts for hover tooltips. */
+export function formatShortSpecs(specs: FeedbackSpecs): { short: string[]; full: string[] } {
+  const ram =
+    specs.ramGb === undefined
+      ? undefined
+      : t({ message: `${i18n.number(specs.ramGb)} GB RAM`, comment: "The memory of the computer a player tried an app on" });
+  const short = [
+    specs.osVersion ? shortOs(specs.osVersion) : undefined,
+    specs.cpu ? shortCpu(specs.cpu) : undefined,
+    specs.gpu ? shortGpu(specs.gpu) : undefined,
+    ram,
+  ].filter((p): p is string => Boolean(p));
+  const full = [specs.osVersion, specs.cpu, specs.gpu, ram].filter((p): p is string => Boolean(p));
+  return { short, full };
+}
+
 /** One-line hardware/OS specs summary attached to a player report. */
 export function SpecsLine({
   specs,
@@ -87,20 +135,19 @@ export function SpecsLine({
   privateBadgeClassName?: string;
 }) {
   if (!specs) return null;
-  const ram = specs.ramGb === undefined ? undefined : i18n.number(specs.ramGb);
-  const parts = [
-    specs.osVersion,
-    specs.cpu,
-    specs.gpu,
-    ram !== undefined && t({ message: `${ram} GB RAM`, comment: "The memory of the computer a player tried an app on" }),
-  ].filter(Boolean);
-  if (!parts.length) return null;
+  const { short, full } = formatShortSpecs(specs);
+  if (!short.length) return null;
+  const shortText = short.join(" · ");
+  const fullText = full.join(" · ");
   return (
-    <p className="review-specs mt-3 mb-0 flex items-start gap-2 text-xs text-muted [.review-specs-choice_&]:mt-0">
+    <p
+      className="review-specs mt-3 mb-0 flex items-start gap-2 text-xs text-muted [.review-specs-choice_&]:mt-0"
+      title={fullText !== shortText ? fullText : undefined}
+    >
       <Cpu size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span>
         <span className="sr-only">{t({ message: "PC specs:", comment: "Before the computer a player tried an app on" })}</span>
-        {parts.join(" · ")}
+        {shortText}
         {specsPublic === false && (
           <span className={`${privateBadgeClassName} ml-2`}>
             {t({ message: "Not shown to other players", comment: "On PC specs only the app's developer and the player who shared them can see" })}

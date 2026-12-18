@@ -8,7 +8,7 @@ import type { Layout } from "./view";
 
 export type OwnPart = "music" | "sounds" | "rows";
 export const PART_KEYS: Record<OwnPart, (keyof Settings)[]> = {
-  music: ["music", "musicVolume"],
+  music: ["music", "musicVolume", "musicOff", "musicUnfocused"],
   sounds: ["uiSounds", "uiSoundGroups", "uiSoundSlots", "selectionSoundOff"],
   rows: ["rowWheelCards", "rowHoverOff"],
 };

@@ -1808,14 +1808,15 @@ export function CardArt({ entry, image, sizes = artSizes(image, "medium"), class
   const [failed, setFailed] = useState({ key, count: 0 });
   const art = tries[failed.key === key ? failed.count : 0];
   const name = entry.projectName;
+  const sized = Boolean(className && /\b(?:size|w|h)-/.test(className));
   if (!art)
     return (
-      <div className={`card-art placeholder relative grid size-full place-items-center overflow-hidden bg-field text-muted${className ? ` ${className}` : ""}`} data-fit="none">
+      <div className={`card-art placeholder relative grid ${sized ? "" : "size-full "}place-items-center overflow-hidden bg-field text-muted${className ? ` ${className}` : ""}`} data-fit="none">
         <Gamepad2 size={44} strokeWidth={1} />
       </div>
     );
   return (
-    <div className={`card-art ${art.fit} relative grid size-full place-items-center overflow-hidden text-muted${art.fit === "icon" ? " bg-field" : ""}${className ? ` ${className}` : ""}`} data-fit={art.fit}>
+    <div className={`card-art ${art.fit} relative grid ${sized ? "" : "size-full "}place-items-center overflow-hidden text-muted${art.fit === "icon" ? " bg-field" : ""}${className ? ` ${className}` : ""}`} data-fit={art.fit}>
       {art.fit === "letterbox" && (
         <img
           className="card-art-blur absolute inset-0 block size-full scale-[1.2] object-cover opacity-50 blur-[16px] saturate-[1.2]"

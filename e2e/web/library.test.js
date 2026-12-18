@@ -139,9 +139,11 @@ test("the library's sidebar layout", async () => {
   await reach.press(app, "South");
   await back();
   await everything("the sidebar layout");
-  // Down from Play stays in the app's pane, to its tabs, rather than going to the sidebar beside it. Which tab depends
-  // on how wide the centred row is: the one under Play.
+  // Down from Play stays in the app's pane (through the review strip below it, then to its tabs), rather than going to
+  // the sidebar beside it.
   await app.execute(() => [...document.querySelectorAll(".app-actions button")].find((b) => b.innerText.trim() === "Play").focus());
+  await reach.press(app, "DPadDown");
+  assert.match(await reach.focused(app), /^button ".+" in What players said$/);
   await reach.press(app, "DPadDown");
   assert.match(await reach.focused(app), /^button ".+" in App sections$/);
 });

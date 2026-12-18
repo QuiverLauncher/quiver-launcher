@@ -166,7 +166,18 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
     assert.equal(await step(), "Welcome to Quiver Launcher!");
     // Usage data is a step only in a build that sends it (VITE_USAGE_DATA), which CI's web job isn't.
     const total = Number(await setup.execute(() => document.querySelector(".setup-count")?.innerText.match(/(\d+)\s*$/)?.[1]));
-    const titles = ["Welcome to Quiver Launcher!", "Where apps install", "Coming from Quiver Launcher 3?", "Where are your games?", "How should apps update?", "Play music in the background?", "Usage data", "Sign in to sync your library"].filter((t) => total === 8 || t !== "Usage data");
+    const titles = [
+      "Welcome to Quiver Launcher!",
+      "Where apps install",
+      "Coming from Quiver Launcher 3?",
+      "Where are your games?",
+      "How should apps update?",
+      "Style your library",
+      "Play music in the background?",
+      "Usage data",
+      "Sign in to sync your library",
+      "Keep Quiver going",
+    ].filter((t) => total === 10 || t !== "Usage data");
     assert.equal(titles.length, total);
     for (const [i, title] of titles.entries()) {
       await goesTo(title);

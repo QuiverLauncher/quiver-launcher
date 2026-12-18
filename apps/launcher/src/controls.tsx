@@ -50,12 +50,12 @@ export function ControlSettings() {
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller">Use controllers</Trans>} description={<Trans>Use controllers to move around Quiver</Trans>} />
       </label>
       {/* The library's Simple layout with a controller: never, as soon as one connects, or once one is pressed (library-view.tsx). */}
-      <div className="view-options home-choice settings-dependent">
-        <div className="view-choice">
-          <span className="view-label">
+      <div className="view-options home-choice settings-dependent mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0">
+        <div className="view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5">
+          <span className="view-label text-[14px] font-[550] tracking-normal normal-case text-inherit">
             <Trans comment="Setting: the library's Simple layout with a controller">Controller activates Simple mode</Trans>
           </span>
-          <div className="segmented" role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
+          <div className="segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap" role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
             {(
               [
                 ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" })],
@@ -63,7 +63,14 @@ export function ControlSettings() {
                 ["input", t({ message: "Input", comment: "Controller activates Simple mode: once a connected controller is pressed" })],
               ] as const
             ).map(([v, says]) => (
-              <button key={v} type="button" aria-pressed={view.rowOnPad === v} disabled={settings.padOff} onClick={() => set({ rowOnPad: v })}>
+              <button
+                key={v}
+                type="button"
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal"
+                aria-pressed={view.rowOnPad === v}
+                disabled={settings.padOff}
+                onClick={() => set({ rowOnPad: v })}
+              >
                 {says}
               </button>
             ))}
@@ -80,19 +87,26 @@ export function ControlSettings() {
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: what the buttons do, along the bottom">Button hints</Trans>} description={<Trans>Show what the buttons do along the bottom while a controller is connected</Trans>} />
       </label>
       {/* As the controller used last names its buttons, or drawn by their places, the same for every controller (pad-glyph.tsx). */}
-      <div className="view-options home-choice settings-dependent">
-        <div className="view-choice">
-          <span className="view-label">
+      <div className="view-options home-choice settings-dependent mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0">
+        <div className="view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5">
+          <span className="view-label text-[14px] font-[550] tracking-normal normal-case text-inherit">
             <Trans comment="Setting: how the controller's buttons are shown in the hints and prompts">Button prompts</Trans>
           </span>
-          <div className="segmented" role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
+          <div className="segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap" role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
             {(
               [
                 [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" })],
                 ["generic", t({ message: "Generic", comment: "Button prompts: drawn by the buttons' places, the same for every controller" })],
               ] as const
             ).map(([v, says]) => (
-              <button key={says} type="button" aria-pressed={settings.padPrompts === v} disabled={settings.padOff} onClick={() => setSettings({ ...settings, padPrompts: v })}>
+              <button
+                key={says}
+                type="button"
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal"
+                aria-pressed={settings.padPrompts === v}
+                disabled={settings.padOff}
+                onClick={() => setSettings({ ...settings, padPrompts: v })}
+              >
                 {says}
               </button>
             ))}

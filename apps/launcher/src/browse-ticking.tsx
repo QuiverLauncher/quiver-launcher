@@ -239,8 +239,10 @@ function BrowseTickedItems({ ids, part, close, onDone }: { ids: string[]; part: 
   const [name, setName] = useState("");
   const n = ids.length;
   const did = (action: string, apps = n) => track("browse_bulk_edit", { action, apps });
+  const menuItemClass =
+    "flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] whitespace-nowrap focus:outline-0 disabled:text-muted enabled:hover:bg-field-hover enabled:focus-visible:bg-field-hover [:root[data-navigating]_&]:enabled:focus:bg-field-hover";
   const item = (text: string, act: () => void, disabled = false) => (
-    <button key={text} type="button" role="menuitem" data-item disabled={disabled} onClick={() => (close(), act())}>
+    <button key={text} type="button" role="menuitem" data-item className={menuItemClass} disabled={disabled} onClick={() => (close(), act())}>
       {text}
     </button>
   );
@@ -281,7 +283,7 @@ function BrowseTickedItems({ ids, part, close, onDone }: { ids: string[]; part: 
       {playlists.map((c) => {
         const state = onPlaylist(c.key);
         return (
-          <button key={c.key} type="button" role="menuitemcheckbox" data-item aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => togglePlaylist(c.key)}>
+          <button key={c.key} type="button" role="menuitemcheckbox" data-item className={menuItemClass} aria-checked={state === "all" ? true : state === "some" ? "mixed" : false} onClick={() => togglePlaylist(c.key)}>
             <TickBox state={state} />
             {c.name}
           </button>
