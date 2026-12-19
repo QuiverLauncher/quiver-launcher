@@ -6,6 +6,8 @@
  * Up, a row for each folder (and file, for a program), and Choose this
  * folder or Cancel; B cancels.
  */
+import { FolderOpen as TitleFolder, File as TitleFile } from "lucide-react";
+import { FolderCheck as BtnFolderCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, File, Folder } from "lucide-react";
 import { t } from "@lingui/core/macro";
@@ -29,7 +31,7 @@ export function FilePicker() {
   return <Browser key={ask.id} ask={ask} onDone={done} />;
 }
 
-function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) => void }) {
+export function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) => void }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -54,7 +56,9 @@ function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) 
     <div className="overlay" {...closesOutside(() => onDone(null))}>
       <section className="detail choose file-picker" role="dialog" aria-label={ask.title} onClick={(e) => e.stopPropagation()}>
         <div className="detail-body" ref={list}>
-          <h2>{ask.title}</h2>
+          <h2>
+            {ask.folder ? <TitleFolder size={26} aria-hidden="true" /> : <TitleFile size={26} aria-hidden="true" />} {ask.title}
+          </h2>
           {listing && listing.places.length > 0 && (
             <div className="row file-picker-places" role="group" aria-label={t`Places`}>
               {listing.places.map((place) => (
@@ -92,7 +96,7 @@ function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) 
           )}
           <div className="row">
             {ask.folder && listing && (
-              <button className="primary" onClick={() => onDone(listing.path)}>
+              <button className="primary" onClick={() => onDone(listing.path)}><BtnFolderCheck size={16} aria-hidden="true" />
                 <Trans>Choose this folder</Trans>
               </button>
             )}

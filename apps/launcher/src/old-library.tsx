@@ -344,7 +344,10 @@ export function OldLibraryStep({
     return (
       <>
         <p>
-          <Trans>Show Quiver where your Quiver Launcher 3 folder is, and your apps come over with the tags you gave them, your hidden apps, the pictures you chose and your tag filters. Anything already installed plays from where it is, so nothing downloads again, and nothing is moved or deleted.</Trans>
+          <Trans>Point Quiver to your <strong>Quiver Launcher 3</strong> folder and your whole library comes along: <strong>tags</strong>, <strong>hidden apps</strong>, <strong>pictures</strong> and <strong>filters</strong>.</Trans>
+        </p>
+        <p>
+          <Trans>Installed apps play right where they are. <strong>Nothing downloads again</strong>, nothing moves, nothing gets deleted.</Trans>
         </p>
         <button className="add-choice" onClick={choose}>
           <FolderInput size={22} aria-hidden="true" />
@@ -353,7 +356,7 @@ export function OldLibraryStep({
               <Trans>Choose my Quiver Launcher 3 folder…</Trans>
             </strong>
             <small>
-              <Trans>The folder with Quiver Launcher 3's program in it. For a portable copy, that's the folder you unzipped it to.</Trans>
+              <Trans>The folder with Quiver Launcher 3 in it. Portable copy? The folder you unzipped.</Trans>
             </small>
           </span>
         </button>

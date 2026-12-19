@@ -72,20 +72,27 @@ export function useTelemetrySwitch() {
  * In Settings → General → Behavior, under its own group title: a switch like the others there, its description under
  * its name. (Loose under the parts' list, its long description once stretched that list across a wide window.)
  */
-export function TelemetrySetting() {
+/** `inSetup`: in the first start's setup, which has its own title and says the rest itself. */
+export function TelemetrySetting({ inSetup = false }: { inSetup?: boolean } = {}) {
   const { available, enabled, signedIn, setEnabled } = useTelemetrySwitch();
   if (!available) return null;
   return (
     <>
-      <SettingsGroup icon={<ChartNoAxesColumn size={16} aria-hidden="true" />} title={t`Usage data`} />
+      {!inSetup && <SettingsGroup icon={<ChartNoAxesColumn size={16} aria-hidden="true" />} title={t`Usage data`} />}
       <label className="toggle">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         <OptionText
           name={<Trans>Send usage data</Trans>}
           description={
             <>
-              <Trans>Helps improve Quiver Launcher: which screens and features get used, and errors. Never your files or folders.</Trans>{" "}
-              <Trans>It isn&apos;t linked to your Quiver account.</Trans>
+              {inSetup ? (
+                <Trans>Which screens and features get used, and any errors.</Trans>
+              ) : (
+                <>
+                  <Trans>Helps improve Quiver Launcher: which screens and features get used, and errors. Never your files or folders.</Trans>{" "}
+                  <Trans>It isn&apos;t linked to your Quiver account.</Trans>
+                </>
+              )}
               {signedIn && (
                 <>
                   {" "}

@@ -10,6 +10,11 @@ import type { Install } from "./store";
 export const delivered = (file: SetupFile) =>
   file.destination !== undefined || file.flag !== undefined || file.positional === true || file.env !== undefined || file.portInput !== undefined;
 
+/** Whether EZ setup is never offered for this app: for every game (Settings → EZ setup), or for this one. */
+export const ezSetupOff = (s: { ezSetupNever?: boolean; easySetupOff?: string[] }, id: string) => Boolean(s.ezSetupNever || s.easySetupOff?.includes(id));
+/** Whether this app's setup pills aren't shown above Play: for every game, or for this one. */
+export const ezPillsHidden = (s: { ezPillsHidden?: boolean; setupPillsHidden?: string[] }, id: string) => Boolean(s.ezPillsHidden || s.setupPillsHidden?.includes(id));
+
 /**
  * The catalog's setup files for this app on this computer. None on Android and iOS, which keep an app's files to
  * itself; on a Mac an app is started through `open`, which passes no environment, so a copy it gets that way is left
@@ -20,6 +25,12 @@ export function setupFiles(entry: Pick<Entry, "launcher"> | undefined, os: strin
   const files = withPortFiles(entry?.launcher?.setupFiles ?? [], install?.portFiles, entry?.launcher?.setupSource);
   return files.filter((f) => f && f.id && f.label && Array.isArray(f.accepted) && !(os === "macos" && f.env && !f.destination && !f.flag && !f.positional));
 }
+
+/**
+ * Whether EZ setup is offered for this app: files the catalog lists, or that the installed app's own file asks for
+ * (recomplauncher.json). The catalog alone (hasEasySetup) misses the second.
+ */
+export const ezOffered = (entry: Pick<Entry, "launcher"> | undefined, os: string, install?: Pick<Install, "portFiles">) => setupFiles(entry, os, install).length > 0;
 
 /**
  * Resolves the active easy-setup files according to the source hierarchy:

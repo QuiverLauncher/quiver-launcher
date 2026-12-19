@@ -3,9 +3,10 @@
  * above the apps, and a game's page comparing every app that plays it.
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Compass, Disc3, Library } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { i18n } from "@quiverlauncher/i18n";
 import type { BasedOn, Entry, Game, GameDetail, GameMatch } from "@quiverlauncher/api";
 import { Artwork, EntryCard, ScrollingText, SourcedImage, cardSources } from "@quiverlauncher/ui";
 import { launcherHero } from "./discover";
@@ -105,12 +106,17 @@ const seen = new Map<string, GameDetail | null>();
 export function GamePage({
   game: link,
   back,
+  toLibrary,
+  toDiscover,
   onBack,
   onOpenApp,
   action,
 }: {
   game: GameLink;
   back: string;
+  /** Back goes to the Library or Discover tab: its icon beside the name, as on an app's page. */
+  toLibrary?: boolean;
+  toDiscover?: boolean;
   onBack: () => void;
   onOpenApp: (entry: Entry) => void;
   action: (entry: Entry) => ReactNode;
@@ -142,7 +148,10 @@ export function GamePage({
 
   const backLink = (
     <button className="back-link" onClick={onBack}>
-      <ArrowLeft size={15} /> {back}
+      <ArrowLeft size={15} />
+      {toLibrary && <Library size={13} aria-hidden="true" />}
+      {toDiscover && <Compass size={13} aria-hidden="true" />}
+      {back}
     </button>
   );
   if (data === null)
@@ -173,7 +182,20 @@ export function GamePage({
       <div className={`app-backdrop${backdrop ? " has-art" : ""}`}>
         {backdrop && <SourcedImage key={backdrop} className="backdrop-art" sources={launcherHero(backdrop)} alt="" priority onFail={() => {}} />}
         <div className="backdrop-inner">
-          {backLink}
+          {/* The way back, then where this is, as on an app's page: the game's console, the game, its ports. */}
+          <div className="app-path">
+            {backLink}
+            {systems.length > 0 && <div className="eyebrow">{systems.map((id) => consoleNames[id] ?? id.toUpperCase()).join(", ").toLocaleUpperCase(i18n.locale)}</div>}
+            {title && (
+              <div className="app-path-games">
+                <span className="game-chip" data-game={link.slug}>
+                  <Disc3 size={13} className="game-chip-disc" aria-hidden="true" />
+                  {title}
+                </span>
+              </div>
+            )}
+            <div className="eyebrow">{t({ message: "Ports", comment: "On a game's page, the path at its top: the console, the game, then its ports (the apps that play it)" }).toLocaleUpperCase(i18n.locale)}</div>
+          </div>
           <div className="app-hero">
             {game && <Artwork key={cover} src={cover} sources={cover ? cardSources(cover, boxArt ? "220px" : "96px") : undefined} name={title} className={boxArt ? "cover-photo box-art" : ""} />}
             <div>

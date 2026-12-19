@@ -32,10 +32,10 @@ test("the player's picture shows behind the library's grid and nowhere else, and
     assert.equal(await behind.count(), 0, "none until the player chooses one");
 
     await settingsOpen("UI");
-    // In Library look (folded at first), its Background section (folded too).
+    // In Library look (folded at first), its Background tile is open inside it.
     await p.locator('section[aria-label="Library look"] > h3').click();
-    const setting = p.locator('.view-section[data-section="background"]');
-    await setting.locator(":scope > .view-section-head").click();
+    const setting = p.locator('section[aria-label="Library look"] .view-section[data-section="background"]');
+    await setting.waitFor();
     // Choosing a picture is greyed out until its Picture style is picked.
     await setting.locator(".segmented button", { hasText: "Picture" }).click();
     await setting.locator("button", { hasText: "Choose a picture…" }).waitFor();
@@ -57,12 +57,14 @@ test("the player's picture shows behind the library's grid and nowhere else, and
       const bar = document.querySelector(".topbar").getBoundingClientRect();
       const card = document.querySelector(".library-tile").getBoundingClientRect();
       const box = i.getBoundingClientRect();
-      return { wide: box.width === innerWidth, tall: box.height === innerHeight, shown: i.naturalWidth > 0, overBar: document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2) === i, overCard: document.elementFromPoint(card.x + card.width / 2, card.y + card.height / 2) === i };
+      const wrap = i.parentElement.getBoundingClientRect();
+      return { wide: box.width >= innerWidth && wrap.width === innerWidth, tall: box.height >= innerHeight && wrap.height === innerHeight, shown: i.naturalWidth > 0, overBar: document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2) === i, overCard: document.elementFromPoint(card.x + card.width / 2, card.y + card.height / 2) === i };
     });
     assert.deepEqual(placed, { wide: true, tall: true, shown: true, overBar: false, overCard: false });
+    const yBefore = await behind.evaluate((i) => i.getBoundingClientRect().y);
     const scroller = p.locator(".shell > main");
     await scroller.evaluate((m) => m.scrollTo(0, 200));
-    assert.equal(await behind.evaluate((i) => i.getBoundingClientRect().y), 0, "stays put as the cards scroll");
+    assert.equal(await behind.evaluate((i) => i.getBoundingClientRect().y), yBefore, "stays put as the cards scroll");
 
     await p.locator(".topbar nav button", { hasText: "Discover" }).click();
     await behind.waitFor({ state: "detached" });
@@ -87,10 +89,9 @@ test("the player's picture shows behind the library's grid and nowhere else, and
     // Library look and its Background section, folded again or not.
     const look = p.locator('section[aria-label="Library look"] > h3');
     if ((await look.getAttribute("aria-expanded")) === "false") await look.click();
-    const head = setting.locator(":scope > .view-section-head");
-    if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
     await setting.locator("button", { hasText: "Remove" }).click();
     await setting.locator("button", { hasText: "Choose a picture…" }).waitFor();
+    await setting.locator(".segmented button", { hasText: "Off" }).click();
     await p.locator(".topbar nav button", { hasText: "Library" }).click();
     await p.locator(".library-grid").waitFor();
     // Gone once the library, back as it was, takes the change (kept-screen.tsx).
@@ -118,8 +119,6 @@ test("the player's picture shows behind the library's grid and nowhere else, and
     // Library look and its Background section, folded at first, opened.
     const look4 = s4.page.locator('section[aria-label="Library look"] > h3');
     if ((await look4.getAttribute("aria-expanded")) === "false") await look4.click();
-    const head4 = s4.page.locator('.view-section[data-section="background"] > .view-section-head');
-    if ((await head4.getAttribute("aria-expanded")) === "false") await head4.click();
     await s4.page.getByText("Quiver couldn't show that picture.", { exact: false }).waitFor();
   } finally {
     await s4.close();
@@ -209,7 +208,7 @@ test("Downloads, and every section of Settings", async () => {
 test("tags open in a window of their own, which a controller gets all around, both tabs, ticks in and leaves", async () => {
   assert.equal(await open('button[aria-label="Settings"]'), "page: Settings");
   await open('nav[aria-label="Settings sections"] button', { text: "General" });
-  assert.equal(await open('section[aria-label="Tags"] button', { text: "Manage tags" }), "dialog: Manage tags");
+  assert.equal(await open('section[aria-label="Library + Discover"] button', { text: "Manage tags" }), "dialog: Manage tags");
   await everything("Manage tags › Your tags");
   await reach.pressOn(app, '[role="tab"]', "South", { text: "From the catalog" });
   await s.until(() => app.execute(() => Boolean(document.querySelector('[role="dialog"] .catalog-tag'))));

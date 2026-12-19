@@ -4,7 +4,7 @@
  * player up the same way. Only a file's name, size and hash are sent, read by own_copy.rs, never the file.
  */
 import type { Entry } from "@quiverlauncher/api";
-import { hasEasySetup } from "@quiverlauncher/ui";
+import { ezOffered } from "./own-copy";
 import type { SharedCopy } from "./native";
 import type { Install } from "./store";
 
@@ -78,6 +78,6 @@ export function canShareSetup(entry: Pick<Entry, "id" | "slug">, install: Pick<I
  * Whether the app's page asks for a setup: a port (rebuilt from a game the player brings, where an emulator or a tool
  * comes whole) the catalog has no easy setup for, which the player has played, and hasn't said "Not now" to.
  */
-export function asksForSetup(entry: Entry, install: Pick<Install, "local" | "lastPlayed"> | undefined, os: string, hidden: string[] | undefined): boolean {
-  return canShareSetup(entry, install, os) && !hasEasySetup(entry) && Boolean(install?.lastPlayed) && !hidden?.includes(entry.id) && entry.projectType === "port";
+export function asksForSetup(entry: Entry, install: Pick<Install, "local" | "lastPlayed" | "portFiles"> | undefined, os: string, hidden: string[] | undefined): boolean {
+  return canShareSetup(entry, install, os) && !ezOffered(entry, os, install) && Boolean(install?.lastPlayed) && !hidden?.includes(entry.id) && entry.projectType === "port";
 }

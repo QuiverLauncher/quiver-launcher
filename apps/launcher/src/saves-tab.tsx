@@ -3,8 +3,9 @@
  * Back up now, Restore, and the player's own choice of folder when Quiver has the wrong place. Backups are made by
  * themselves after playing, before an update and before uninstalling (store.tsx).
  */
+import { InfoBox } from "./info-box";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, CircleCheck, CloudDownload, CloudUpload, FolderInput, FolderKey, FolderOpen, FolderSearch, FolderSync, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { Cloud as CloudIcon, Archive, CircleCheck, CloudDownload, CloudUpload, FolderInput, FolderKey, FolderOpen, FolderSearch, FolderSync, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { i18n } from "@lingui/core";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -252,11 +253,8 @@ export function SavesTab({ entry }: { entry: Entry }) {
 
   /** The account's side: what's kept there for this app, and the switch for it. */
   function cloudPart() {
-    const heading = (
-      <h4>
-        <Trans comment="Heading on an app's Saves tab: the copies of its saves kept with the player's account">Cloud saves</Trans>
-      </h4>
-    );
+    // Its title is its box's (below).
+    const heading = null;
     const why = isLocal(entry.id) || !known.slug
       ? (android ? t`Cloud saves are for apps from Quiver's catalog. This app's backups stay on this device.` : t`Cloud saves are for apps from Quiver's catalog. This app's backups stay on this computer.`)
       : !account.user
@@ -372,11 +370,8 @@ export function SavesTab({ entry }: { entry: Entry }) {
 
   /** The sync folder's side: its backups of this app, from this computer and the player's others. */
   function folderPart() {
-    const heading = (
-      <h4>
-        <Trans comment="Heading on an app's Saves tab: the backups of its saves in the player's own synced folder">Sync folder</Trans>
-      </h4>
-    );
+    // Its title is its box's (below).
+    const heading = null;
     // Android has no sync folder (savesOnComputer), so nothing here points at a setting that isn't there.
     if (android) return null;
     if (!folder)
@@ -464,10 +459,9 @@ export function SavesTab({ entry }: { entry: Entry }) {
 
   return (
     <section className="app-panel computer-panel saves-panel" aria-label={t({ message: "Saves", comment: "Tab of an installed app's page: its save backups" })}>
-      <div className="panel-group">
-        <h4>
-          <Trans>Where saves are kept</Trans>
-        </h4>
+      <InfoBox sub id="saves-where" icon={<FolderOpen size={15} aria-hidden="true" />} title={<Trans>Where saves are kept</Trans>}>
+        <div className="panel-group">
+        
         {info.places.map((place) => (
           <div className="save-row" key={place.template}>
             <span className="save-main">
@@ -536,10 +530,10 @@ export function SavesTab({ entry }: { entry: Entry }) {
           </button>
         )}
       </div>
-      <div className="panel-group">
-        <h4>
-          <Trans>Backups</Trans>
-        </h4>
+      </InfoBox>
+      <InfoBox sub id="saves-backups" icon={<Archive size={15} aria-hidden="true" />} title={<Trans>Backups</Trans>}>
+        <div className="panel-group">
+        
         <p className="muted save-source">
           {android ? (
             <Trans>Quiver backs up your saves when you come back from playing, before an update and before uninstalling. It keeps the newest 10 on this device.</Trans>
@@ -599,8 +593,16 @@ export function SavesTab({ entry }: { entry: Entry }) {
           </p>
         )}
       </div>
-      {cloudPart()}
-      {folderPart()}
+      </InfoBox>
+      {/* Each part a box of its own in Saves, folding, with its icon. */}
+      <InfoBox sub id="saves-cloud" icon={<CloudIcon size={15} aria-hidden="true" />} title={<Trans comment="Heading on an app's Saves tab: the copies of its saves kept with the player's account">Cloud saves</Trans>}>
+        {cloudPart()}
+      </InfoBox>
+      {!android && (
+        <InfoBox sub id="saves-folder" icon={<FolderSync size={15} aria-hidden="true" />} title={<Trans comment="Heading on an app's Saves tab: the backups of its saves in the player's own synced folder">Sync folder</Trans>}>
+          {folderPart()}
+        </InfoBox>
+      )}
       {asksAnywhere && (
         <div className="panel-group saves-anywhere">
           <label className="toggle">

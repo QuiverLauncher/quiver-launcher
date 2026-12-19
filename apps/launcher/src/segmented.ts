@@ -4,6 +4,9 @@
  * keeps on the chosen button as it changes, or as the toggle changes size. It glides only when the choice changes
  * (data-glide-ready, for that move alone): never as a toggle first shows, or as it or its menu opens or grows.
  */
+/** The toggles that glide: the multi-choice ones, and Settings' Global / List / Grid / Simple picker (settings-page.tsx's LayoutPick). */
+const GLIDES = ".segmented, .layout-pick";
+
 export function startSegmented() {
   const sized = new WeakSet<Element>();
   const settle = new WeakMap<Element, number>();
@@ -26,12 +29,12 @@ export function startSegmented() {
     }
   };
 
-  const all = (root: ParentNode) => root.querySelectorAll<HTMLElement>(".segmented").forEach(place);
+  const all = (root: ParentNode) => root.querySelectorAll<HTMLElement>(GLIDES).forEach(place);
   new MutationObserver((changes) => {
     const touched = new Set<HTMLElement>();
     for (const c of changes) {
       if (c.type === "attributes") {
-        const seg = (c.target as Element).closest<HTMLElement>(".segmented");
+        const seg = (c.target as Element).closest<HTMLElement>(GLIDES);
         if (seg) {
           touched.add(seg);
           // Another tile chosen: this move glides, then the box stays put again.
@@ -44,9 +47,9 @@ export function startSegmented() {
       } else
         for (const n of c.addedNodes)
           if (n instanceof Element) {
-            if (n.matches(".segmented")) touched.add(n as HTMLElement);
-            n.querySelectorAll<HTMLElement>(".segmented").forEach((s) => touched.add(s));
-            const seg = n.parentElement?.closest<HTMLElement>(".segmented");
+            if (n.matches(GLIDES)) touched.add(n as HTMLElement);
+            n.querySelectorAll<HTMLElement>(GLIDES).forEach((s) => touched.add(s));
+            const seg = n.parentElement?.closest<HTMLElement>(GLIDES);
             if (seg) touched.add(seg);
           }
     }

@@ -417,7 +417,7 @@ test("Cross-folder auto-reconnect moves missing default apps into another listed
     assert.equal(await page.locator(".apps-folder-missing").count(), 0);
 
     // Verify Scan folders reports everything clean and library entry was preserved.
-    await page.getByRole("button", { name: "Scan folders" }).click();
+    await page.getByRole("button", { name: "Scan", exact: true }).click();
     await page.getByText("All 2 apps found.").waitFor();
     const installs = await page.evaluate(() => window.__files.installs);
     assert.equal(installs["entry_third-port"], undefined);

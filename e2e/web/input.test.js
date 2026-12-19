@@ -18,14 +18,14 @@ test("with a controller connected, the bottom says what its buttons do, as it la
   await home();
   await open(".topbar nav button", { text: "Library" });
   await s.until(async () => (await hints()).length > 0);
-  // On a library card: A plays it, Y opens its menu, X its page.
+  // On a library card: A plays it, X opens its menu, Y its page.
   await app.execute(() => document.querySelector(".library-tile .card-open").focus());
-  await s.until(async () => (await hints()).join(", ").startsWith("A Play, Y More options, X Info page"));
-  // On a catalog card: A opens it, Y opens its menu, X adds it, with that button showing X.
+  await s.until(async () => (await hints()).join(", ").startsWith("A Play, X More options, Y Info page"));
+  // On a catalog card: A opens it, X opens its menu, Y adds it, with that button showing Y.
   await open("button", { text: "Discover" });
   await app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-open').focus());
-  await s.until(async () => (await hints()).join(", ").startsWith("A Open, Y More options, X Add"));
-  await s.until(() => app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-action .primary')?.getAttribute("data-pad-glyph") === "X"));
+  await s.until(async () => (await hints()).join(", ").startsWith("A Open, X More options, Y Add"));
+  await s.until(() => app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-action .primary')?.getAttribute("data-pad-glyph") === "Y"));
   await open(".topbar nav button", { text: "Library" });
   // It doesn't cover the page: the d-pad still gets everywhere, every move in sight above it.
   await everything("the library, with the hints");

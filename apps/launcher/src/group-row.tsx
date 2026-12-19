@@ -7,6 +7,7 @@ import { t } from "@lingui/core/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { sound } from "./ui-sound";
 import { native } from "./native";
+import { glideBy } from "./row-glide";
 
 /** Below the cards, to the window's edge; and how short the banner may get to fit the Single row layout's page. */
 const GAP = 24;
@@ -24,7 +25,10 @@ const ARROW_ROOM = 56;
  * `bottom`: the Single row layout's, sat at the bottom of the window, however little there is above it. `more`: there
  * are more cards to draw, called as the row nears the end of those it has.
  */
-export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { children: ReactNode; bottom?: boolean; more?: () => void; hoverScroll?: boolean; wheelCards?: boolean }) {
+export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, wheelOff }: { children: ReactNode; bottom?: boolean; more?: () => void; hoverScroll?: boolean; wheelCards?: boolean; wheelOff?: boolean }) {
+  // On Row Hover's Vertical Default: the wheel over a row scrolls up and down as anywhere else, not along the row.
+  const wheelOffRef = useRef(wheelOff);
+  wheelOffRef.current = wheelOff;
   // Settings → Mouse and scrolling's Single row scroll, Card by card: the wheel picks the next card (stepRef, below).
   const wheelCardsRef = useRef(wheelCards);
   wheelCardsRef.current = wheelCards;
@@ -70,7 +74,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
     // own, first), nor in a menu or list that scrolls itself.
     let wheeled = 0;
     const wheel = (e: WheelEvent) => {
-      if (!showing() || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (wheelOffRef.current || !showing() || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if ((e.target as Element | null)?.closest?.(".menu, [role='dialog'], [role='listbox']")) return;
       e.preventDefault();
       if (performance.now() - wheeled < (wheelCardsRef.current ? 90 : 300)) return;
@@ -130,7 +134,13 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
         banner.classList.add("fit-banner");
       }
       const free = Math.max(0, room + shorter - tall * grow);
-      if (bar) bar.style.marginTop = `${ghost - (banner ? 0 : shorter) + free / 2}px`;
+      // A tall banner takes the room over the search bar too, down to it (its usual gap kept), not left empty.
+      const taken = banner && banner.matches(".tall, :has(> .banner-slide > .continue.tall)") && bar ? free / 2 : 0;
+      if (taken > 0) {
+        banner!.style.setProperty("--fit-h", `${high - shorter + taken}px`);
+        banner!.classList.add("fit-banner");
+      }
+      if (bar) bar.style.marginTop = `${ghost - (banner ? 0 : shorter) + free / 2 - taken}px`;
       row.style.marginTop = `${bar ? free / 2 : free}px`;
       scroller.style.setProperty("--grow", String(grow));
       // Its arrows halfway up a card not grown (app.css).
@@ -378,7 +388,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
     const left = next.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
     const right = left + wide;
     const by = left < edge ? left - edge : right > scroller.clientWidth - edge ? right - (scroller.clientWidth - edge) : 0;
-    if (by) scroller.scrollBy({ left: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (by) glideBy(scroller, by);
   };
   // Grid's rows, Card by card: ignore hover: a click on a card not picked only picks it (gives it the focus, its look
   // as the mouse over it once had); once picked, a click does as ever.
@@ -427,17 +437,20 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
     };
     // Moved by the mouse itself, not the page scrolling under it (which the browser follows with a move that goes nowhere).
     // By where it is against where it was, not movementX (none from some mice and the page scrolling alike).
+    // A row with more cards than fit: one whose cards all show has nowhere to slide, so the wheel scrolls the page there.
+    const slides = () => row.hasAttribute("data-more-left") || row.hasAttribute("data-more-right");
     let last = "";
     const moved = (e: PointerEvent) => {
       const at = `${e.clientX},${e.clientY}`;
-      if (e.pointerType === "mouse" && last && at !== last) activate(true);
+      if (e.pointerType === "mouse" && last && at !== last) activate(!wheelOff && slides());
       last = at;
     };
     const left = () => activate(false);
     row.addEventListener("pointermove", moved, { passive: true });
     row.addEventListener("pointerleave", left);
     const wheel = (e: WheelEvent) => {
-      if (!on || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (wheelOff || !on || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!slides()) return activate(false);
       e.preventDefault();
       if (performance.now() - wheeled < (wheelCards ? 90 : 300)) return;
       wheeled = performance.now();
@@ -450,7 +463,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
       row.removeEventListener("pointerleave", left);
       activate(false);
     };
-  }, [bottom, wheelCards]);
+  }, [bottom, wheelCards, wheelOff]);
   // Whether there are more cards past each end: set on the box itself as it scrolls, not in React's state.
   useLayoutEffect(() => {
     const row = box.current;
@@ -527,7 +540,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards }: { 
     if (room) sound("rowSlide");
     const step = card.offsetWidth + (parseFloat(getComputedStyle(scroller).columnGap) || 0);
     const shown = Math.floor(scroller.clientWidth / step);
-    scroller.scrollBy({ left: way * step * (shown >= 5 ? 4 : 3), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    glideBy(scroller, way * step * (shown >= 5 ? 4 : 3));
   };
   slideRef.current = slide;
   return (

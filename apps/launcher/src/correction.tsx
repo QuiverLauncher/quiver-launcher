@@ -35,7 +35,7 @@ const TOPIC_LABELS: Record<CorrectionTopic, MessageDescriptor> = {
   quiver: msg`Quiver installing or launching it`,
   description: msg`Description or details`,
   downloads: msg`Releases or downloads`,
-  gameFiles: msg`Easy setup`,
+  gameFiles: msg`EZ setup`,
   games: msg`Linked games, their names or details`,
   links: msg`Links`,
   other: msg`Something else`,
@@ -249,7 +249,7 @@ function CorrectionForm({
       </label>
       {topic && LAUNCHER_TOPICS.includes(topic) && (
         <p className="muted correction-hint">
-          <Trans>For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Player feedback.</Trans>
+          <Trans>For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Reviews.</Trans>
         </p>
       )}
       <label className="field">
