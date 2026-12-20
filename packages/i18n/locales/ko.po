@@ -1543,6 +1543,7 @@ msgid "Account"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
 msgstr "계정: {name}"
 
@@ -7616,6 +7617,11 @@ msgstr "둘러볼 모드"
 msgid "More"
 msgstr "더 보기"
 
+#. Top bar overflow button shown when more buttons are enabled than fit in the current window width
+#: ../../apps/launcher/src/App.tsx
+msgid "More buttons"
+msgstr ""
+
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
 msgid "More like this"
@@ -7636,6 +7642,11 @@ msgstr ""
 #: ../../apps/launcher/src/tab-scroller.tsx
 msgid "More tabs"
 msgstr "탭 더 보기"
+
+#. Accessible label for the overflow menu opened by the top bar's More button
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "More top bar buttons"
+msgstr ""
 
 #. Picks a playlist that isn't among the tabs
 #: ../../apps/launcher/src/library.tsx
@@ -11609,6 +11620,7 @@ msgstr ""
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Sign in"
 msgstr "로그인"
 
@@ -13230,6 +13242,7 @@ msgstr ""
 msgid "Top bar menu"
 msgstr ""
 
+#. Menu item: opens Settings at the Top Bar section
 #. Menu item: opens Settings at the Top Bar section
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Top bar settings"

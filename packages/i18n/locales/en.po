@@ -1542,6 +1542,7 @@ msgid "Account"
 msgstr "Account"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
 msgstr "Account: {name}"
 
@@ -7615,6 +7616,11 @@ msgstr "Mods to browse"
 msgid "More"
 msgstr "More"
 
+#. Top bar overflow button shown when more buttons are enabled than fit in the current window width
+#: ../../apps/launcher/src/App.tsx
+msgid "More buttons"
+msgstr "More buttons"
+
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
 msgid "More like this"
@@ -7635,6 +7641,11 @@ msgstr "More playlists"
 #: ../../apps/launcher/src/tab-scroller.tsx
 msgid "More tabs"
 msgstr "More tabs"
+
+#. Accessible label for the overflow menu opened by the top bar's More button
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "More top bar buttons"
+msgstr "More top bar buttons"
 
 #. Picks a playlist that isn't among the tabs
 #: ../../apps/launcher/src/library.tsx
@@ -11608,6 +11619,7 @@ msgstr "Side"
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -13229,6 +13241,7 @@ msgstr "Top Bar"
 msgid "Top bar menu"
 msgstr "Top bar menu"
 
+#. Menu item: opens Settings at the Top Bar section
 #. Menu item: opens Settings at the Top Bar section
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Top bar settings"
