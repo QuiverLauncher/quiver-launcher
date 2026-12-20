@@ -582,7 +582,7 @@ export function App() {
         ref={topBar}
         className={`${buttons === "none" ? "topbar" : "topbar with-window-controls"} relative z-5 flex flex-none items-center gap-2 py-2.5 pl-3.5 ${
           buttons === "none" ? "pr-2.5" : "pr-0"
-        } min-[521px]:min-w-max max-[520px]:flex-wrap max-[520px]:justify-end max-[520px]:gap-x-1 max-[520px]:gap-y-2 max-[520px]:pr-2.5 data-[compact=1]:gap-1 data-[compact=2]:gap-1 data-[compact=3]:gap-1`}
+        } min-[521px]:min-w-max max-[520px]:flex-wrap max-[520px]:justify-end max-[520px]:gap-x-1 max-[520px]:gap-y-2 max-[520px]:pr-2.5 data-[compact=1]:gap-1 data-[compact=2]:gap-1 data-[compact=3]:gap-0.5`}
         data-color={settings.topBarColor ?? "match"}
         onMouseDown={buttons === "window" ? (e) => moveWindow(e, movesByPage(config.x11, maximized), maximized) : undefined}
         onContextMenu={(e) => {
@@ -597,7 +597,7 @@ export function App() {
         {/* Unless the player hid it, or kept just its icon (Settings → Top Bar's Home button). */}
         {brandHome !== "none" && (
           <button
-            className={`brand${brandIconOnly ? ' icon-only mr-1 [[data-compact="1"]_&]:mr-0.5 [[data-compact="2"]_&]:mr-0 [[data-compact="3"]_&]:mr-0' : ' mr-2 [[data-compact="1"]_&]:mr-1 [[data-compact="2"]_&]:mr-0 [[data-compact="3"]_&]:mr-0'} flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
+            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 [[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
             tabIndex={-1}
             aria-label={t`Quiver Launcher: go to your library`}
             onClick={() => switchTab("library")}
