@@ -2,6 +2,7 @@
  * The quiverlauncher.com catalog API (https://api.quiverlauncher.com/api/v1),
  * typed after the site's public DTOs. Unknown fields are ignored.
  */
+import { CATALOG_FIRST_FILE, fileAfter, indexCatalog, matchGames, searchCatalog, type CatalogIndex } from "./catalogSearch";
 import { ApiError } from "./errors";
 import {
   expectDeveloper,
@@ -728,6 +729,12 @@ const CDN_PORTABLE = new Set(["psp", "vita", "nds", "3ds", "gb", "gbc", "gba"]);
 const FILE_PAGE = 100;
 /** Starts a cursor the client makes up for a page cut from a CDN file; never sent to the site. */
 const FILE_CURSOR = "file:";
+/** Starts a cursor the client makes up for the next page of a search answered on the device; never sent to the site. */
+const LOCAL_CURSOR = "local:";
+/** How long the whole catalog read from the CDN's files is searched before it's read again: the site writes them hourly. */
+const CATALOG_MAX_AGE = 60 * 60_000;
+/** The most whole-catalog files read in one go, so a cursor that names itself can't read on forever. */
+const CATALOG_MAX_FILES = 50;
 
 /**
  * Returns the static R2 CDN key for a pre-rendered catalog shelf/first-page
@@ -884,6 +891,46 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     }
   }
   /**
+   * The whole catalog, searched on the device (catalogSearch.ts), once its CDN files are in; null till then, while the
+   * site answers searches as before. The first search starts reading them, so a player who never searches never
+   * downloads them; read again in the background once they're an hour old, the older copy searched meanwhile. Files
+   * that can't be read are tried again after the CDN's cooldown.
+   */
+  let catalog: { index: CatalogIndex; at: number } | null = null;
+  let readingCatalog = false;
+  let catalogFailedAt = -Infinity;
+  function localCatalog(): CatalogIndex | null {
+    const now = Date.now();
+    if (cdn && !readingCatalog && (!catalog || now - catalog.at > CATALOG_MAX_AGE) && now - catalogFailedAt > cooldown) {
+      readingCatalog = true;
+      readCatalog().then(
+        (index) => void ((catalog = { index, at: Date.now() }), (readingCatalog = false)),
+        () => void ((catalogFailedAt = Date.now()), (readingCatalog = false)),
+      );
+    }
+    return catalog?.index ?? null;
+  }
+  /** Every card in the CDN's whole-catalog files, walked from the first by each file's `nextCursor`. */
+  async function readCatalog(): Promise<CatalogIndex> {
+    const entries: Entry[] = [];
+    let key: string | null = CATALOG_FIRST_FILE;
+    for (let n = 0; key; n++) {
+      const hit: Awaited<ReturnType<typeof tryCdn<Page<Entry>>>> = n < CATALOG_MAX_FILES ? await tryCdn(key, (d) => expectPage<Entry>(d, "apps")) : { hit: false };
+      if (!hit.hit) throw new Error(`The catalog file ${key} couldn't be read`);
+      entries.push(...hit.value.items);
+      if (hit.value.isDone || !hit.value.nextCursor) break;
+      key = fileAfter(hit.value.nextCursor);
+      if (!key) throw new Error(`The catalog file after ${hit.value.nextCursor} isn't known`);
+    }
+    const consoles = await facetsOf().then((f) => f.consoles, () => []);
+    return indexCatalog(entries, Object.fromEntries(consoles.map((c) => [c.id, c.name])));
+  }
+  async function facetsOf(): Promise<Facets> {
+    const hit = await tryCdn("v1/facets.json", expectFacets);
+    if (hit.hit) return hit.value;
+    return get<Facets>("/facets", undefined, expectFacets);
+  }
+  /**
    * A page of a list the CDN keeps as one file of its first hundred (an app's releases): any shorter page is cut
    * from that file here rather than asked of the site, whose answer for each size is worked out again and paid for.
    * The next page of a cut one is a cursor made up here (`FILE_CURSOR`, where the next page starts and the last
@@ -985,6 +1032,15 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
   };
   return {
     async apps(q: AppQuery = {}) {
+      // A search, but for Refresh's, on the device once the catalog's files are in; its next pages too.
+      const local = q.search?.trim() && !q.fresh && (!q.cursor || q.cursor.startsWith(LOCAL_CURSOR)) ? localCatalog() : null;
+      if (local) {
+        const found = searchCatalog(local, q);
+        const from = Math.max(0, Number(q.cursor?.slice(LOCAL_CURSOR.length)) || 0);
+        const to = from + Math.max(1, q.limit ?? 48);
+        const items = found.slice(from, to);
+        return to < found.length ? { items, nextCursor: `${LOCAL_CURSOR}${to}`, isDone: false } : { items, nextCursor: null, isDone: true };
+      }
       const shelfKey = cdnShelfKey(q);
       if (shelfKey) {
         const hit = await tryCdn(shelfKey, (d) => expectPage<Entry>(d, "apps"));
@@ -1034,11 +1090,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       if (!Array.isArray(detail?.entry?.games)) throw new ApiError(404, "App not found");
       return detail;
     },
-    facets: async () => {
-      const hit = await tryCdn("v1/facets.json", expectFacets);
-      if (hit.hit) return hit.value;
-      return get<Facets>("/facets", undefined, expectFacets);
-    },
+    facets: facetsOf,
     readme: async (slug: string) => {
       const hit = await tryCdn<Readme | null>(`v1/apps/${encodeURIComponent(slug)}/readme.json`, (d) =>
         d === null ? null : expectReadme(d),
@@ -1096,6 +1148,8 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     async matchingGames(search: string) {
       const text = search.trim().slice(0, 200);
       if (text.length < 2) return [];
+      const local = localCatalog();
+      if (local) return matchGames(local, text).slice(0, 4);
       const items = await get<GameMatch[]>(`/games?search=${encodeURIComponent(text)}`, undefined, (d) => expectItems<GameMatch>(d, "games"));
       // A site without game search lists every game instead, which aren't matches.
       return items.filter((g) => typeof g.apps === "number");
