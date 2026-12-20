@@ -77,8 +77,13 @@ test("Library filters locally by Download format and Player reports and saves in
       return slugs.length === 1 && slugs[0] === "test-remake";
     });
 
-    // Zero network requests were made while filtering the library locally!
-    assert.equal(s.api.apiRequests().length, requestsBefore);
+    // Zero filter or /releases requests were made while filtering the library locally
+    // (background Browse shelf prefetches are unrelated).
+    const filterOrReleaseRequests = s.api
+      .apiRequests()
+      .slice(requestsBefore)
+      .filter((r) => /[?&](format|formats|verdict|verdicts)=|\/releases(\?|$)/.test(r));
+    assert.deepEqual(filterOrReleaseRequests, []);
   } finally {
     await s.close();
   }
