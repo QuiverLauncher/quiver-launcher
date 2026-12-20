@@ -1503,8 +1503,8 @@ function BrowsePage({
             )}
           </span>
           {filtering > 0 && (
-            <span className="filter-actions col-start-3 justify-self-end max-[760px]:col-start-1 max-[760px]:justify-self-start">
-              <button type="button" className="text-button rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => choose({ platforms: ["here"], sort: filters.sort })}>
+            <span className="filter-actions col-start-3 justify-self-end whitespace-nowrap max-[760px]:col-start-1 max-[760px]:justify-self-start">
+              <button type="button" className="text-button rounded-md px-2 py-1 text-[13px] font-medium whitespace-nowrap text-accent transition-colors hover:bg-accent-soft" onClick={() => choose({ platforms: ["here"], sort: filters.sort })}>
                 <Trans>Clear all</Trans>
               </button>
             </span>
