@@ -55,7 +55,8 @@ function listVerdict(e: Entry): Verdict {
   return broken === max ? "broken" : major === max ? "major" : minor === max ? "minor" : "runs";
 }
 
-type Card = { entry: Entry; fields: [Field, string[]][]; at: number };
+/** `at`: where it is in the files, newest first; `short`: how many words its name has. */
+type Card = { entry: Entry; fields: [Field, string[]][]; at: number; short: number };
 
 /** The whole catalog, ready to search. */
 export type CatalogIndex = { cards: Card[]; size: number };
@@ -75,6 +76,7 @@ export function indexCatalog(entries: Entry[], consoleNames: Record<string, stri
     cards.push({
       entry,
       at: cards.length,
+      short: words(entry.name).length,
       fields: [
         ["name", words(`${entry.name} ${entry.projectName}`)],
         ["game", words(entry.games.map((g) => g.title).join(" "))],
@@ -139,7 +141,7 @@ export function passes(entry: Entry, q: AppQuery): boolean {
   return true;
 }
 
-/** Every card matching `q.search` and passing `q`'s filters, best first; of two as good, the one added later. */
+/** Every card matching `q.search` and passing `q`'s filters, best first. */
 export function searchCatalog(index: CatalogIndex, q: AppQuery): Entry[] {
   const wanted = words(q.search ?? "");
   if (!wanted.length) return [];
@@ -149,8 +151,8 @@ export function searchCatalog(index: CatalogIndex, q: AppQuery): Entry[] {
     const s = score(card, wanted);
     if (s) found.push({ card, score: s });
   }
-  // The files are newest first, so their order breaks a tie.
-  found.sort((a, b) => b.score - a.score || a.card.at - b.card.at);
+  // Of two as good, the shorter name (more of it is what was typed), then the newer.
+  found.sort((a, b) => b.score - a.score || a.card.short - b.card.short || a.card.at - b.card.at);
   return found.map((f) => f.card.entry);
 }
 
