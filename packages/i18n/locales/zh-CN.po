@@ -2055,10 +2055,12 @@ msgid "Any AI use"
 msgstr "任意 AI 使用情况"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Any player reports"
 msgstr ""
 
@@ -2091,7 +2093,7 @@ msgid "Anything the next player should know? (optional)"
 msgstr ""
 
 #. Download format filter: Android .apk package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "APK"
 msgstr ""
 
@@ -2152,7 +2154,7 @@ msgid "appearance dark mode light mode colors"
 msgstr "外观 深色模式 浅色模式 颜色"
 
 #. Download format filter: Linux AppImage package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "AppImage"
 msgstr ""
 
@@ -2292,7 +2294,7 @@ msgid "Apps you install from now on are kept as they install. Check now keeps th
 msgstr "从现在起安装的应用会在安装时保留。“立即检查”会保留每个应用已安装的版本。"
 
 #. Download format filter: compressed archive files
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Archive (.zip, .7z, .tar)"
 msgstr ""
 
@@ -4516,12 +4518,12 @@ msgid "Divider"
 msgstr ""
 
 #. Download format filter: macOS .dmg disk image
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "DMG"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
@@ -4588,9 +4590,12 @@ msgid "Download failed"
 msgstr "下载失败"
 
 #. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
+#. Catalog filter for the file formats an app's releases provide
 #. The kind of file a Linux app installs from: an archive, an AppImage or a Flatpak bundle
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Download format"
 msgstr "下载格式"
 
@@ -4896,7 +4901,7 @@ msgid "Evidence"
 msgstr "证据"
 
 #. Download format filter: Windows .exe executable or installer
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "EXE"
 msgstr ""
 
@@ -5076,7 +5081,7 @@ msgid "Flat"
 msgstr ""
 
 #. Download format filter: Linux Flatpak bundle
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Flatpak"
 msgstr ""
 
@@ -7402,8 +7407,8 @@ msgstr "仅正式版本"
 #. Answer to “How did it run?”: it runs poorly, with major issues
 #. Verdict filter: most players said it runs poorly, with major issues
 #. Verdict on an app: most players said it runs poorly, with major issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -7553,8 +7558,8 @@ msgstr "最小化"
 #. Answer to “How did it run?”: it runs well, with minor issues
 #. Verdict filter: most players said it runs well, with minor issues
 #. Verdict on an app: most players said it runs well, with minor issues
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -7854,7 +7859,7 @@ msgid "Moving…"
 msgstr "正在移动…"
 
 #. Download format filter: Windows .msi installer package
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "MSI"
 msgstr ""
 
@@ -8561,7 +8566,7 @@ msgstr "尚未游玩"
 msgid "Not rated"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/index.tsx
 msgid "Not rated yet"
 msgstr "尚未评分"
@@ -9412,7 +9417,10 @@ msgid "Player feedback"
 msgstr "玩家反馈"
 
 #. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
 msgid "Player reports"
 msgstr ""
 
@@ -10660,8 +10668,8 @@ msgstr ""
 msgid "Run with"
 msgstr "使用以下方式运行"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
