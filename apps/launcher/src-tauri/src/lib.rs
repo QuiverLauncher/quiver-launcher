@@ -612,6 +612,7 @@ fn target(
             None => data.0.join("proton").join(install::plain_name(folder)?),
         };
         made(&prefix, "Proton")?;
+        launch::lay_out_prefix(&prefix).map_err(|e| format!("Couldn't set up the Proton folder: {e}"))?;
         env.push(("STEAM_COMPAT_DATA_PATH".to_string(), prefix.to_string_lossy().into_owned()));
         env.push(("STEAM_COMPAT_CLIENT_INSTALL_PATH".to_string(), launch::steam_client().to_string_lossy().into_owned()));
         Ok((launch::proton_script(path)?, [vec!["run".to_string()], quoted()].concat(), true))
