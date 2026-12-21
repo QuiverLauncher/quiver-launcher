@@ -322,6 +322,34 @@ describe("@quiverlauncher/api client", () => {
     expect((await client.facets()).total).toBe(10);
     expect(calls).toEqual([`${DEFAULT_API}/facets`]);
   });
+
+  it("queries /games-catalog with filters, uses static CDN for unfiltered 24-item first pages, and respects AbortSignal", async () => {
+    const calls: string[] = [];
+    const onFallback = vi.fn();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(url);
+      if (init?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      if (url === `${DEFAULT_CDN}/v1/shelves/games-ways-24.json`) {
+        return jsonResponse({ items: [{ id: "g1", slug: "oot", title: "Ocarina of Time", appCount: 3 }], nextCursor: "games.24", isDone: false });
+      }
+      return jsonResponse({ items: [], nextCursor: null, isDone: true });
+    });
+
+    const client = createClient(DEFAULT_API, { fetch: fetchMock, onFallback });
+    const cdnPage = await client.gamesCatalog({ sort: "ways", limit: 24 });
+    expect(cdnPage.items).toHaveLength(1);
+    expect(calls).toEqual([`${DEFAULT_CDN}/v1/shelves/games-ways-24.json`]);
+
+    calls.length = 0;
+    await client.gamesCatalog({ search: "zelda", os: "windows", consoles: ["n64"], setup: "easy", sort: "rating", limit: 48 });
+    expect(calls).toEqual([`${DEFAULT_API}/games-catalog?limit=48&search=zelda&os=windows&console=n64&sort=rating&setup=easy`]);
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(client.gamesCatalog({ search: "mario", signal: controller.signal })).rejects.toThrow();
+    expect(onFallback).not.toHaveBeenCalled();
+  });
 });
 
 describe("ratingVerdict", () => {

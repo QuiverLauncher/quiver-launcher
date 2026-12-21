@@ -257,6 +257,46 @@ export type GameMatch = {
   apps: number;
 };
 
+/**
+ * A game in the catalog's Games view (`GET /api/v1/games-catalog`), summarizing
+ * the original game and all published apps that play it under the active filters.
+ */
+export type GameCatalogItem = {
+  id: string;
+  slug: string;
+  title: string;
+  /** The other name the search matched, when its title didn't. */
+  matched?: string;
+  year?: number;
+  libraryArt?: LibraryArt;
+  artwork?: string;
+  /** Original console ids of the game (or of its matching apps if the game lists none). */
+  originalSystems: string[];
+  genres?: string[];
+  /** Number of published apps for this game matching the active filters. */
+  appCount: number;
+  /**
+   * When `appCount === 1`, the sole matching app so clicking the card opens
+   * that app's page directly instead of an unnecessary 1-app game page.
+   */
+  singleApp?: { id: string; slug: string; projectName: string };
+  /** IDs of all matching apps for this game (used to show "In library" badges). */
+  appIds?: string[];
+  /** Union of supported operating systems across matching apps. */
+  supportedOS: Os[];
+  /** True when at least one matching app supports Easy setup. */
+  easySetup?: boolean;
+  /** Best matching app's player-report counts. */
+  recommended: number;
+  reportIssues: number;
+  reportMinor?: number;
+  reportBroken: number;
+  /** Most recent `addedAt` among matching apps. */
+  addedAt: number;
+  /** Most recent `lastReleaseAt` among matching apps. */
+  lastReleaseAt?: number;
+};
+
 /** A game's page: the game and every app that plays it, in no order. */
 export type GameDetail = { game: Game; entries: Entry[] };
 
@@ -604,6 +644,7 @@ export type ReleaseStatus = {
 export type Page<T> = { items: T[]; nextCursor: string | null; isDone: boolean };
 
 export type Sort = "added" | "updated" | "rating" | "name";
+export type GameCatalogSort = Sort | "ways";
 export type AppQuery = {
   search?: string;
   os?: Os;
@@ -636,7 +677,10 @@ export type AppQuery = {
   limit?: number;
   /** Asked of the site again rather than answered from the webview's HTTP cache, which keeps a page 15 seconds: Browse's Refresh. */
   fresh?: boolean;
+  /** Cancels an in-flight request (e.g. superseded search typing) without triggering fallback or unreachable notices. */
+  signal?: AbortSignal;
 };
+export type GameCatalogQuery = Omit<AppQuery, "sort"> & { sort?: GameCatalogSort };
 
 export type Console = { id: string; name: string; brand: string };
 export type Facets = { total: number; consoles: Console[] };
@@ -781,9 +825,78 @@ function cdnShelfKey(q: AppQuery): string | null {
   return null;
 }
 
+const CDN_GAME_SORTS = new Set(["added", "updated", "rating", "name", "ways"]);
+
+/**
+ * Returns the static R2 CDN key for an unfiltered first-page games catalog query
+ * (`v1/shelves/games-<sort>-24.json`), or null to fall back to the API.
+ */
+function cdnGamesShelfKey(q: GameCatalogQuery): string | null {
+  if (
+    q.fresh ||
+    q.cursor ||
+    q.search?.trim() ||
+    q.os ||
+    q.platforms?.length ||
+    q.projectType ||
+    q.projectTypes?.length ||
+    q.console ||
+    q.consoles?.length ||
+    q.ai ||
+    q.setup ||
+    q.verdict ||
+    q.verdicts?.length ||
+    q.format ||
+    q.formats?.length ||
+    q.developer ||
+    q.hideDevelopers?.length
+  )
+    return null;
+  const limit = q.limit ?? 48;
+  if (limit !== 24) return null;
+  const sort = q.sort ?? "added";
+  return CDN_GAME_SORTS.has(sort) ? `v1/shelves/games-${sort}-24.json` : null;
+}
+
+/** Shared query-string builder for `/apps` and `/games-catalog` so filter options never drift. */
+function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
+  const params = new URLSearchParams({ limit: String(q.limit ?? 48) });
+  if (q.search?.trim()) params.set("search", q.search.trim());
+  // One of each goes as the older single parameter, the same address (and cached page) as before.
+  const oses = q.platforms ?? (q.os ? [q.os] : []);
+  if (oses.length > 1) params.set("platforms", oses.join(","));
+  else if (oses[0]) params.set("os", oses[0]);
+  const types = q.projectTypes ?? (q.projectType ? [q.projectType] : []);
+  if (types.length > 1) params.set("projectTypes", types.join(","));
+  else if (types[0]) params.set("projectType", types[0]);
+  const systems = q.consoles ?? (q.console ? [q.console] : []);
+  if (systems.length > 1) {
+    const ids = systems.filter((s) => !s.startsWith("maker:"));
+    const makers = systems.filter((s) => s.startsWith("maker:")).map((s) => s.slice(6));
+    if (ids.length) params.set("consoles", ids.join(","));
+    if (makers.length) params.set("makers", makers.join(","));
+  } else if (systems[0]?.startsWith("maker:")) params.set("maker", systems[0].slice(6));
+  else if (systems[0]) params.set("console", systems[0]);
+  if (q.sort) params.set("sort", q.sort);
+  if (q.ai) params.set("ai", q.ai);
+  if (q.setup) params.set("setup", q.setup);
+  const verdicts = q.verdicts ?? (q.verdict ? [q.verdict] : []);
+  if (verdicts.length > 1) params.set("verdicts", verdicts.join(","));
+  else if (verdicts[0]) params.set("verdict", verdicts[0]);
+  const formats = q.formats ?? (q.format ? [q.format] : []);
+  if (formats.length > 1) params.set("formats", formats.join(","));
+  else if (formats[0]) params.set("format", formats[0]);
+  if (q.developer) params.set("developer", q.developer);
+  else if (q.hideDevelopers?.length) params.set("hideDevelopers", q.hideDevelopers.slice(0, 50).join(","));
+  if (q.cursor) params.set("cursor", q.cursor);
+  return params;
+}
+
 /** The catalog API, the same one Cloudflare caches for every player. */
 export type Client = {
   apps(q?: AppQuery): Promise<Page<Entry>>;
+  /** Games grouped from matching catalog apps (`GET /api/v1/games-catalog`). */
+  gamesCatalog(q?: GameCatalogQuery): Promise<Page<GameCatalogItem>>;
   app(slug: string): Promise<Detail>;
   facets(): Promise<Facets>;
   /** Null when the site has no README for the app. */
@@ -850,11 +963,16 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
    */
   async function fetchOnce(url: string, init?: RequestInit): Promise<Response> {
     const stop = new AbortController();
+    const callerSignal = init?.signal;
+    if (callerSignal?.aborted) throw callerSignal.reason ?? new DOMException("Aborted", "AbortError");
+    const onCallerAbort = () => stop.abort(callerSignal?.reason ?? new DOMException("Aborted", "AbortError"));
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
     const timer = setTimeout(() => stop.abort(new DOMException("quiverlauncher.com took too long to answer", "TimeoutError")), wait);
     try {
       return await fetch(url, { ...init, signal: stop.signal });
     } finally {
       clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
     }
   }
   const cooldown = options.fallbackCooldownMs ?? FALLBACK_COOLDOWN_MS;
@@ -869,12 +987,13 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
    * so the caller falls back to `DEFAULT_API`. Transport failures activate a temporary
    * cooldown so blocked networks don't stall repeated calls.
    */
-  async function tryCdn<T>(key: string, parse: (data: unknown) => T | undefined): Promise<{ hit: true; value: T } | { hit: false }> {
+  async function tryCdn<T>(key: string, parse: (data: unknown) => T | undefined, signal?: AbortSignal): Promise<{ hit: true; value: T } | { hit: false }> {
     if (!cdn || Date.now() < cdnCooldownUntil) return { hit: false };
     let response: Response;
     try {
-      response = await fetchOnce(`${cdn}/${key}`);
-    } catch {
+      response = await fetchOnce(`${cdn}/${key}`, signal ? { signal } : undefined);
+    } catch (error) {
+      if (signal?.aborted) throw error;
       if (cooldown > 0) cdnCooldownUntil = Date.now() + cooldown;
       return { hit: false };
     }
@@ -944,6 +1063,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       // A server error keeps its message for the player, unless the other host answers.
       if (response.status !== 499) failed = response;
     } catch (e) {
+      if (init?.signal?.aborted) throw e;
       problem = e;
       transportFailure = true;
     }
@@ -992,39 +1112,24 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     async apps(q: AppQuery = {}) {
       const shelfKey = cdnShelfKey(q);
       if (shelfKey) {
-        const hit = await tryCdn(shelfKey, (d) => expectPage<Entry>(d, "apps"));
+        const hit = await tryCdn(shelfKey, (d) => expectPage<Entry>(d, "apps"), q.signal);
         if (hit.hit) return hit.value;
       }
-      const params = new URLSearchParams({ limit: String(q.limit ?? 48) });
-      if (q.search?.trim()) params.set("search", q.search.trim());
-      // One of each goes as the older single parameter, the same address (and cached page) as before.
-      const oses = q.platforms ?? (q.os ? [q.os] : []);
-      if (oses.length > 1) params.set("platforms", oses.join(","));
-      else if (oses[0]) params.set("os", oses[0]);
-      const types = q.projectTypes ?? (q.projectType ? [q.projectType] : []);
-      if (types.length > 1) params.set("projectTypes", types.join(","));
-      else if (types[0]) params.set("projectType", types[0]);
-      const systems = q.consoles ?? (q.console ? [q.console] : []);
-      if (systems.length > 1) {
-        const ids = systems.filter((s) => !s.startsWith("maker:"));
-        const makers = systems.filter((s) => s.startsWith("maker:")).map((s) => s.slice(6));
-        if (ids.length) params.set("consoles", ids.join(","));
-        if (makers.length) params.set("makers", makers.join(","));
-      } else if (systems[0]?.startsWith("maker:")) params.set("maker", systems[0].slice(6));
-      else if (systems[0]) params.set("console", systems[0]);
-      if (q.sort) params.set("sort", q.sort);
-      if (q.ai) params.set("ai", q.ai);
-      if (q.setup) params.set("setup", q.setup);
-      const verdicts = q.verdicts ?? (q.verdict ? [q.verdict] : []);
-      if (verdicts.length > 1) params.set("verdicts", verdicts.join(","));
-      else if (verdicts[0]) params.set("verdict", verdicts[0]);
-      const formats = q.formats ?? (q.format ? [q.format] : []);
-      if (formats.length > 1) params.set("formats", formats.join(","));
-      else if (formats[0]) params.set("format", formats[0]);
-      if (q.developer) params.set("developer", q.developer);
-      else if (q.hideDevelopers?.length) params.set("hideDevelopers", q.hideDevelopers.slice(0, 50).join(","));
-      if (q.cursor) params.set("cursor", q.cursor);
-      return get<Page<Entry>>(`/apps?${params}`, q.fresh ? { cache: "no-cache" } : undefined, (d) => expectPage<Entry>(d, "apps"));
+      const params = buildListingParams(q);
+      const init: RequestInit | undefined =
+        q.fresh || q.signal ? { ...(q.fresh ? { cache: "no-cache" } : {}), ...(q.signal ? { signal: q.signal } : {}) } : undefined;
+      return get<Page<Entry>>(`/apps?${params}`, init, (d) => expectPage<Entry>(d, "apps"));
+    },
+    async gamesCatalog(q: GameCatalogQuery = {}) {
+      const shelfKey = cdnGamesShelfKey(q);
+      if (shelfKey) {
+        const hit = await tryCdn(shelfKey, (d) => expectPage<GameCatalogItem>(d, "games-catalog"), q.signal);
+        if (hit.hit) return hit.value;
+      }
+      const params = buildListingParams(q);
+      const init: RequestInit | undefined =
+        q.fresh || q.signal ? { ...(q.fresh ? { cache: "no-cache" } : {}), ...(q.signal ? { signal: q.signal } : {}) } : undefined;
+      return get<Page<GameCatalogItem>>(`/games-catalog?${params}`, init, (d) => expectPage<GameCatalogItem>(d, "games-catalog"));
     },
     // No slug would ask for /apps/, which answers with the catalog's first page rather than a 404; an answer with no
     // entry in it (that page, or anything else) isn't the app either.
