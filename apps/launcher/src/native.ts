@@ -124,7 +124,7 @@ export type Config = {
 /** A desktop or Steam shortcut waiting to start an app through Quiver (shortcut_play.rs). `hidden`: it started this Quiver. */
 export type ShortcutPlay = { request: number; app: string; hidden: boolean };
 /** How a game ended, for usage data: it quit, or Steam's Stop or Exit Game ended it. */
-export type Closed = { id: string; seconds: number; via?: "shortcut" | "shortcut_hidden"; ended?: "closed" | "stopped" };
+export type Closed = { id: string; seconds: number; portGameId?: string; via?: "shortcut" | "shortcut_hidden"; ended?: "closed" | "stopped" };
 /** The hardware specs.rs reads. */
 export type PcSpecs = { cpu: string | null; gpu: string | null; ramGb: number | null };
 /** A repository host's answer, fetched by the Rust side for hosts that don't send CORS headers. */
@@ -218,6 +218,32 @@ export type LaunchOptions = {
    * the one it goes by.
    */
   ownLauncher?: boolean;
+  /** Specific game or edition id from `recomplauncher.json`'s `games[]` to boot directly. */
+  portGameId?: string;
+};
+/** One console edition in a `recomplauncher.json` `edition_of` group. */
+export type EditionInfo = {
+  id: string;
+  name: string;
+  console: string;
+  hasArgs: boolean;
+  inputs: string[];
+  saves: string[];
+};
+/** One playable game declared in `recomplauncher.json`'s `games[]`. */
+export type ResolvedGame = {
+  id: string;
+  name: string;
+  console: string | null;
+  hasArgs: boolean;
+  inputs: string[];
+  saves: string[];
+  editions: EditionInfo[];
+};
+/** Classified `games[]` structure from `recomplauncher.json`. */
+export type ManifestGames = {
+  kind: "pack" | "editions" | "single";
+  games: ResolvedGame[];
 };
 /** One of the player's copies, and how the game is told where it is: after `flag`, on its own (`positional`), or in `env`. */
 export type LaunchCopy = { flag?: string; positional?: boolean; env?: string; portInput?: string; path: string };
@@ -499,6 +525,12 @@ export const native = {
     invoke<void>("launch", { id, folder, dir, preferred, wine, program, launch, presence }),
   /** Whether the app's port has its own setup file, in its folder or as the catalog has it (port_setup.rs). */
   portSetupPresent: (folder: string, dir: string | undefined, setupFile: string | undefined) => invoke<boolean>("port_setup_present", { folder, dir, setupFile }),
+  /** The resolved `games[]` (pack or console editions) declared by a port's `recomplauncher.json`, if any. */
+  portManifestGames: (folder: string, dir: string | undefined, setupFile: string | undefined) =>
+    invoke<ManifestGames | null>("port_manifest_games", { folder, dir, setupFile }),
+  /** The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet. */
+  portGameMissing: (folder: string, dir: string | undefined, launch: LaunchOptions) =>
+    invoke<MissingInput[]>("port_game_missing", { folder, dir, launch }),
   portPrepareMissing: (folder: string, dir: string | undefined, launch: LaunchOptions) => invoke<MissingInput[]>("port_prepare_missing", { folder, dir, launch }),
   /** The port's own setup step, when Play should run it before the game (port_prepare.rs). */
   portPrepareNeeded: (folder: string, dir: string | undefined, launch: LaunchOptions) => invoke<PrepareAsk | null>("port_prepare_needed", { folder, dir, launch }),

@@ -278,6 +278,83 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     port_prepare_missing: ({ folder }) => files.portMissing?.[folder] ?? [],
     // Whether a port has its own setup file (port_setup.rs): the apps a test names in `files.portSetup`.
     port_setup_present: ({ folder }) => Boolean(files.portSetup?.includes(folder)),
+    // Resolved `games[]` from a port's `recomplauncher.json` (port_setup.rs): test override or parsed from `setupFile`.
+    port_manifest_games: ({ folder, setupFile }) => {
+      if (files.portManifestGames && folder in files.portManifestGames) return files.portManifestGames[folder];
+      if (!setupFile) return null;
+      try {
+        const m = JSON.parse(setupFile);
+        if (m?.format !== 1 || !Array.isArray(m.games) || m.games.length < 2) return null;
+        const leads = new Map();
+        const editionsByLead = new Map();
+        const attached = new Set();
+        for (const g of m.games) if (g?.id && g?.name && !g.edition_of) leads.set(g.id, g);
+        for (const g of m.games) {
+          if (g?.id && g?.name && g.edition_of && leads.has(g.edition_of) && g.console && leads.get(g.edition_of).console) {
+            const list = editionsByLead.get(g.edition_of) ?? [];
+            list.push(g);
+            editionsByLead.set(g.edition_of, list);
+            attached.add(g.id);
+          }
+        }
+        const resolved = [];
+        for (const g of m.games) {
+          if (!g?.id || !g?.name || attached.has(g.id)) continue;
+          const eds = editionsByLead.get(g.id);
+          resolved.push({
+            id: g.id,
+            name: g.name,
+            console: g.console ?? null,
+            hasArgs: Array.isArray(g.args) && g.args.length > 0,
+            inputs: Array.isArray(g.inputs) ? g.inputs : [],
+            saves: Array.isArray(g.saves) ? g.saves : [],
+            editions: eds
+              ? [g, ...eds].map((e) => ({
+                  id: e.id,
+                  name: e.name,
+                  console: e.console,
+                  hasArgs: Array.isArray(e.args) && e.args.length > 0,
+                  inputs: Array.isArray(e.inputs) ? e.inputs : [],
+                  saves: Array.isArray(e.saves) ? e.saves : [],
+                }))
+              : [],
+          });
+        }
+        const kind = resolved.length >= 2 ? "pack" : resolved[0]?.editions.length >= 2 ? "editions" : "single";
+        return kind === "single" ? null : { kind, games: resolved };
+      } catch {
+        return null;
+      }
+    },
+    port_game_missing: ({ folder, launch }) => {
+      if (files.portGameMissing) {
+        const key = launch?.portGameId ? `${folder}::${launch.portGameId}` : folder;
+        if (key in files.portGameMissing) return files.portGameMissing[key];
+      }
+      if (!launch?.setupFile || !launch?.portGameId) return [];
+      try {
+        const m = JSON.parse(launch.setupFile);
+        if (m?.format !== 1 || !Array.isArray(m.games) || !Array.isArray(m.inputs)) return [];
+        const target = m.games.find((g) => g.id === launch.portGameId);
+        if (!target) return [];
+        const claimed = new Set(m.games.flatMap((g) => (Array.isArray(g.inputs) ? g.inputs : [])));
+        const own = new Set(Array.isArray(target.inputs) ? target.inputs : []);
+        const given = new Set((launch.copies ?? []).map((c) => c.portInput).filter(Boolean));
+        return m.inputs
+          .filter((i) => i?.id && !i.optional && (own.has(i.id) || !claimed.has(i.id)) && !given.has(i.id))
+          .map((i) => ({
+            id: i.id,
+            label: i.label ?? i.id,
+            help: i.help ?? null,
+            folder: Array.isArray(i.formats) && i.formats.every((f) => f.type === "folder"),
+            orFolder: Array.isArray(i.formats) && i.formats.some((f) => f.type === "folder") && i.formats.some((f) => f.type !== "folder"),
+            asGiven: i.role === "other",
+            extensions: Array.isArray(i.formats) ? i.formats.flatMap((f) => f.extensions ?? []) : [],
+          }));
+      } catch {
+        return [];
+      }
+    },
     "plugin:event|listen": ({ event, handler }) => {
       const id = ++next;
       if (!listeners.has(event)) listeners.set(event, new Map());

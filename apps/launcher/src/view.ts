@@ -8,6 +8,7 @@ import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { RELEASE_FORMATS, VERDICTS, type Entry, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
 import { CARD_DETAILS, coverOf, type CardDetail } from "@quiverlauncher/ui";
+import type { SplitPacksMode } from "./packs";
 
 /**
  * Sidebar: the List layout, the library as a list down the left, the app picked in it open beside it (wide windows
@@ -68,6 +69,8 @@ export type LibraryView = {
   hoverBlur: number;
   /** The grid has a card for each game, its ports picked from it (group.ts), not one for each app. */
   byGame: boolean;
+  /** How multi-game packs appear when `byGame` is on: one card, smart (small packs + set-up/pinned games), or every game. */
+  splitPacks: SplitPacksMode;
   /** What the grid's cards show with their names, as Browse's can (browse-cards.ts): the line under the name, at first. */
   details: readonly LibraryDetail[];
   /** The grid's names (and the line under them) wrap onto more lines, rather than being cut short and scrolling on hover. */
@@ -175,7 +178,7 @@ export const libraryGridStyle = (view: LibraryView) => ({
 
 export type RowOnPad = "off" | "connection" | "input";
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, splitPacks: "smart", details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 
 // The choices' names put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const LAYOUTS: [Layout, MessageDescriptor][] = [
@@ -233,6 +236,11 @@ export const NAME_ORDERS: [NameOrder, MessageDescriptor][] = [
   ["game", msg({ message: "Game", comment: "Which name is the large one on a library card: the game's" })],
   ["app", msg({ message: "App", comment: "Which name is the large one on a library card: the app's (the port's)" })],
 ];
+export const SPLIT_PACKS: [SplitPacksMode, MessageDescriptor][] = [
+  ["none", msg({ message: "One card", comment: "Library view option for multi-game packs: show as one card for the app" })],
+  ["smart", msg({ message: "Smart", comment: "Library view option for multi-game packs: auto-split small packs, and show set-up or pinned games for larger packs" })],
+  ["all", msg({ message: "Every game", comment: "Library view option for multi-game packs: show every included game as its own card" })],
+];
 export const CARD_SIZES: [CardSize, MessageDescriptor][] = [
   ["small", msg({ message: "Small", comment: "Library card size" })],
   ["medium", msg({ message: "Medium", comment: "Library card size" })],
@@ -287,6 +295,7 @@ export function viewOf(saved?: Partial<LibraryView>): LibraryView {
     hoverDarken: hoverLevel(saved?.hoverDarken, DEFAULT_VIEW.hoverDarken),
     hoverBlur: hoverLevel(saved?.hoverBlur, DEFAULT_VIEW.hoverBlur),
     byGame: typeof saved?.byGame === "boolean" ? saved.byGame : DEFAULT_VIEW.byGame,
+    splitPacks: pick(SPLIT_PACKS, saved?.splitPacks, DEFAULT_VIEW.splitPacks),
     details: detailsOf(saved?.details),
     wrapNames: typeof saved?.wrapNames === "boolean" ? saved.wrapNames : DEFAULT_VIEW.wrapNames,
     // Before Two lines, Wrap long names was Full.

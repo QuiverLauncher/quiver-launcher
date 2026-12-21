@@ -485,7 +485,7 @@ export type CardEntry = {
   aiLevel?: Entry["aiLevel"];
   /** Its launcher setup: the game files it lists make it Easy setup. */
   launcher?: { setupFiles?: readonly unknown[] };
-  games: readonly { id: string; title: string }[];
+  games: readonly { id: string; title: string; art?: string }[];
   recommended: number;
   reportIssues: number;
   reportMinor?: number;
@@ -614,8 +614,42 @@ export type CardLook = "box" | "wide";
 export type CardDetail = "icon" | "subtitle" | "kinds" | "rating" | "updated" | "platforms" | "ai" | "setup" | "new";
 export const CARD_DETAILS: readonly CardDetail[] = ["icon", "subtitle", "kinds", "rating", "updated", "platforms", "ai", "setup", "new"];
 
-/** A box-art card's picture: the capsule; wide art shown whole over a blurred copy of itself; or the icon. */
+/**
+ * Up to 4 distinct linked-game box art URLs for a multi-game app that has no bespoke cover of its own
+ * (i.e. its cover is unset or simply inherited from one of its linked games).
+ */
+export function packCollageArts(entry: Pick<CardEntry, "games" | "libraryArt">): string[] {
+  if (entry.games.length < 2) return [];
+  const arts: string[] = [];
+  for (const g of entry.games) {
+    if (g.art && !arts.includes(g.art)) arts.push(g.art);
+    if (arts.length >= 4) break;
+  }
+  if (arts.length < 2) return [];
+  const own = entry.libraryArt?.capsule || entry.libraryArt?.header;
+  if (own && !entry.games.some((g) => g.art === own)) return [];
+  return arts;
+}
+
+/** Multi-game collage art (2-up side-by-side or 2×2 grid) when a pack has no bespoke cover of its own. */
+export function PackCollage({ arts, name, sizes = "200px" }: { arts: readonly string[]; name: string; sizes?: string }) {
+  const shown = arts.slice(0, 4);
+  const cols = shown.length === 2 ? "grid-cols-2" : "grid-cols-2 grid-rows-2";
+  return (
+    <span className={`pack-collage absolute inset-0 grid gap-[1px] overflow-hidden bg-bg ${cols}`} role="img" aria-label={name}>
+      {shown.map((src, i) => (
+        <span key={`${src}-${i}`} className="relative min-h-0 min-w-0 overflow-hidden bg-field">
+          <Artwork src={src} sources={cardSources(src, sizes)} name="" className="cover-photo size-full" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A box-art card's picture: the capsule; a multi-game collage when inherited; wide art over blur; or the icon. */
 function BoxArt({ entry, sources, name }: { entry: CardEntry; sources?: readonly ImageSource[]; name: string }) {
+  const collage = packCollageArts(entry);
+  if (collage.length >= 2) return <PackCollage arts={collage} name={name} />;
   const src = boxOf(entry);
   if (entry.libraryArt?.capsule || !src) return <Artwork src={src} sources={sources} name={name} className={src ? "cover-photo" : ""} />;
   return (
@@ -636,12 +670,15 @@ function BoxArt({ entry, sources, name }: { entry: CardEntry; sources?: readonly
 }
 
 /**
- * Under a library card's title, in the launcher: the games it's based on and its console, or its kinds when it's no
- * game's.
+ * Under a library card's title, in the launcher: the game it's based on (or game count for multi-game apps)
+ * and its console, or its kinds when it's no game's.
  */
 export function boxSubtitle(entry: CardEntry, consoleName?: (tag: string) => string | undefined) {
   const system = entry.tags.map((tag) => consoleName?.(tag)).find(Boolean);
-  const games = entry.games.map((g) => g.title).join(", ");
+  const games =
+    entry.games.length > 2
+      ? plural(entry.games.length, { one: "# game", other: "# games" })
+      : entry.games.map((g) => g.title).join(", ");
   const kinds = entry.tags.slice(0, 2).map((tag) => consoleName?.(tag) ?? tagLabel(tag));
   return (games ? [games, system] : kinds).filter(Boolean).join(" · ");
 }
@@ -713,6 +750,10 @@ export function EntryCardContent({
     look === "box" ? "top-2 left-2" : "top-3 right-3"
   }`;
   const newBadge = <span className={badgeClass}>{t({ message: "New", comment: "Badge on an app added to the catalog lately" })}</span>;
+  const packBadge =
+    look === "box" && entry.games.length > 1 ? (
+      <span className={badgeClass}>{plural(entry.games.length, { one: "# game", other: "# games" })}</span>
+    ) : null;
   const bottom = (shows("rating") || shows("updated")) && (
     <span
       className={`card-bottom order-2 [&_.score]:text-[length:var(--size-12)] [&_.score_small]:text-[length:var(--size-11)] [&>.score]:min-w-0 [&>.score]:truncate${
@@ -728,7 +769,11 @@ export function EntryCardContent({
     </span>
   );
   if (look === "box") {
-    const games = shows("subtitle") && entry.games.map((game) => game.title).join(", ");
+    const games =
+      shows("subtitle") &&
+      (entry.games.length > 2
+        ? plural(entry.games.length, { one: "# game", other: "# games" })
+        : entry.games.map((game) => game.title).join(", "));
     const ai = shows("ai") && entry.aiLevel && entry.aiLevel !== "none";
     const easy = shows("setup") && hasEasySetup(entry);
     const os = shows("platforms") ? entry.supportedOS.filter((id) => Object.hasOwn(OS_ICONS, id)) : [];
@@ -737,7 +782,7 @@ export function EntryCardContent({
         <span className="card-cover flex-none" title={cut ? entry.projectName : undefined}>
           {artwork ?? <BoxArt entry={entry} sources={coverSources} name={entry.projectName} />}
           {mark}
-          {badge ? <span className={badgeClass}>{badge}</span> : fresh && newBadge}
+          {badge ? <span className={badgeClass}>{badge}</span> : packBadge ?? (fresh && newBadge)}
           {/* The platforms in the corner the badge leaves, so the foot of the art is the chips' alone. */}
           {!shelf && os.length > 0 && (
             <span className="cover-platforms absolute top-2 right-2 flex rounded-[var(--radius-4)] bg-[rgb(5_9_16/0.62)] px-1.5 py-1 text-[var(--ql-on-art-fg,#fff)] [&_.platform-icons]:gap-[5px] [&_.platform-icons]:text-[length:var(--size-11)] [&_.platform-icons]:text-inherit">
@@ -773,7 +818,7 @@ export function EntryCardContent({
       <span className="card-cover flex-none" title={cut ? entry.projectName : undefined}>
         {artwork ?? <Artwork src={coverOf(entry)} sources={coverSources} name={entry.projectName} className={wide ? "cover-photo" : ""} />}
         {mark}
-        {badge ? <span className={badgeClass}>{badge}</span> : fresh && newBadge}
+        {badge ? <span className={badgeClass}>{badge}</span> : packBadge ?? (fresh && newBadge)}
         <span className="card-arrow">
           <ArrowUpRight size={17} />
         </span>

@@ -76,12 +76,18 @@ fn left_all(m: &Manifest, app_dir: &Path) -> bool {
 /// would, with none of what the file starts it with (port_setup.rs): the step was skipped (no copy given), failed, or
 /// the player set the game up in the port's own window, which its own start then finds where it keeps it. Started the
 /// file's way, it would only stop (Inhale's `--play` of a folder nothing built, SkywardRecomp's empty data folder).
+#[cfg(test)]
 pub fn set_up(data_dir: &Path, m: &Manifest, app_dir: &Path) -> bool {
-    if step(m).is_none() {
+    set_up_for_game(data_dir, m, app_dir, None)
+}
+
+pub fn set_up_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, game_id: Option<&str>) -> bool {
+    let Some(s) = step(m) else {
         return true;
-    }
-    if done(m).is_empty() {
-        ran_before(data_dir, app_dir)
+    };
+    let scope = prepare_scope(m, &s, game_id);
+    if done(m).is_empty() || scope.is_some() {
+        ran_before_for(data_dir, app_dir, scope)
     } else {
         left_all(m, app_dir)
     }
@@ -223,13 +229,20 @@ pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, wi
 /// for: the game it starts is mostly what the step builds (Inhale's `--play` of a folder only the step makes), and a
 /// player who set the port up in its own window says so in the question ("I've already set it up").
 /// Files the port calls optional aren't asked for, nor ones it downloads (`runtime`).
+#[cfg(test)]
 pub fn missing(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) -> Vec<Ask> {
+    missing_for_game(data_dir, m, app_dir, inputs, None)
+}
+
+/// Like `missing`, scoped to `game_id` when `m` defines `games[]` and `prepare` references per-game/edition inputs.
+pub fn missing_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) -> Vec<Ask> {
     let Some(step) = step(m) else { return Vec::new() };
+    let scope = prepare_scope(m, &step, game_id);
     // One that keeps its copy builds again without it, once it has had it.
-    if left_all(m, app_dir) || ((step.keeps_copy || done(m).is_empty()) && ran_before(data_dir, app_dir)) {
+    if (scope.is_none() && left_all(m, app_dir)) || ((step.keeps_copy || done(m).is_empty()) && ran_before_for(data_dir, app_dir, scope)) {
         return Vec::new();
     }
-    port_inputs::missing(m, &inputs_used(&step), inputs)
+    port_inputs::missing_for_game(m, &inputs_used(&step), inputs, game_id)
 }
 
 // ---- When it runs ----
@@ -277,37 +290,66 @@ fn key(app_dir: &Path) -> String {
     app_dir.to_string_lossy().into_owned()
 }
 
-/// Whether the step ever worked here, for any release.
-fn ran_before(data_dir: &Path, app_dir: &Path) -> bool {
-    all_ran(data_dir).contains_key(&key(app_dir))
+fn key_for(app_dir: &Path, scope: Option<&str>) -> String {
+    match scope {
+        Some(gid) => format!("{}::{gid}", app_dir.to_string_lossy()),
+        None => key(app_dir),
+    }
 }
 
-/// The step, when Play should run it before the game starts: it hasn't run for this release, or ran from other copies
-/// than the player's now, or a file it leaves is gone. Not when it builds from copies of the player's and one it needs
-/// (`needs`: a disc, not a DLC or keys) isn't given: it couldn't do its work, and would
-/// only stop with its usage, as would one that keeps its copy and hasn't had it yet (Lost Odyssey Recompiled's `--disc1` left out). Play then starts the port as it is, whose
-/// own window takes the player through it. One set up another way (its files are all there, and Quiver never ran it)
-/// is left as it is.
+/// When `prepare` consumes any input claimed by a game/edition in `games[]`, its completion is tracked per game/edition.
+fn prepare_scope<'a>(m: &Manifest, step: &Step, game_id: Option<&'a str>) -> Option<&'a str> {
+    let gid = game_id?;
+    let claimed = port_setup::claimed_input_ids(m);
+    if inputs_used(step).iter().any(|id| claimed.contains(id)) {
+        Some(gid)
+    } else {
+        None
+    }
+}
+
+/// Whether the step ever worked here, for any release.
+fn ran_before_for(data_dir: &Path, app_dir: &Path, scope: Option<&str>) -> bool {
+    all_ran(data_dir).contains_key(&key_for(app_dir, scope))
+}
+
+#[cfg(test)]
 pub fn needed(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) -> Option<Step> {
+    needed_for_game(data_dir, m, app_dir, inputs, None)
+}
+
+/// Like `needed`, scoped to `game_id` when `prepare` uses per-game or per-edition inputs.
+pub fn needed_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) -> Option<Step> {
     let step = step(m)?;
+    let scope = prepare_scope(m, &step, game_id);
     let used = inputs_used(&step);
-    let kept = step.keeps_copy && ran_before(data_dir, app_dir);
-    if used.iter().any(|id| !inputs.contains_key(id) && needs(m, id)) && !kept {
+    let kept = step.keeps_copy && ran_before_for(data_dir, app_dir, scope);
+    let all_ids: Vec<String> = port_inputs::list(m).into_iter().map(|i| i.id).collect();
+    let scoped_ids = port_setup::scoped_input_ids(m, game_id, &all_ids);
+    let in_scope = |id: &String| scoped_ids.as_ref().is_none_or(|ids| ids.contains(id));
+    if used.iter().filter(|id| in_scope(id)).any(|id| !inputs.contains_key(id) && needs(m, id)) && !kept {
         return None;
     }
-    let before = all_ran(data_dir).remove(&key(app_dir));
+    let before = all_ran(data_dir).remove(&key_for(app_dir, scope));
     let fresh = before.as_ref().is_some_and(|r| r.release == release_key(m, &step, app_dir));
     // Copies the player took away since don't count: one that keeps what it needs builds again without them.
     let same_copies = before.as_ref().is_some_and(|r| r.copies == copies_key(&step, inputs)) || !used.iter().any(|id| inputs.contains_key(id));
-    let run = if done(m).is_empty() { !(fresh && same_copies) } else { !left_all(m, app_dir) || (before.is_some() && !(fresh && same_copies)) };
+    let run =
+        if done(m).is_empty() || scope.is_some() { !(fresh && same_copies) } else { !left_all(m, app_dir) || (before.is_some() && !(fresh && same_copies)) };
     run.then_some(step)
 }
 
 /// The step worked, for this release and these copies.
+#[cfg(test)]
 pub fn record(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) {
+    record_for_game(data_dir, m, app_dir, inputs, None);
+}
+
+pub fn record_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) {
     let Some(step) = step(m) else { return };
+    let scope = prepare_scope(m, &step, game_id);
     let mut all = all_ran(data_dir);
-    all.insert(key(app_dir), Ran { release: release_key(m, &step, app_dir), copies: copies_key(&step, inputs) });
+    all.insert(key_for(app_dir, scope), Ran { release: release_key(m, &step, app_dir), copies: copies_key(&step, inputs) });
     if let Ok(text) = serde_json::to_string_pretty(&all) {
         let path = data_dir.join(RAN_FILE);
         let tmp = path.with_extension("json.tmp");
@@ -776,5 +818,31 @@ mod tests {
         quiet.args(["-c", "exec sleep 5"]);
         let failed = run_with(&mut quiet, &log, &stop, Duration::from_millis(300), &mut |_| {}).unwrap_err();
         assert!(failed.stuck);
+    }
+
+    #[test]
+    fn scoped_edition_prepare_tracks_each_edition_separately() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(app.join("game.exe"), "").unwrap();
+        let m = manifest(
+            r#"{"format":1,
+            "inputs":[{"id":"sw","label":"Switch"},{"id":"ps4","label":"PS4"}],
+            "games":[
+              {"id":"sw","name":"My Game","console":"switch","inputs":["sw"]},
+              {"id":"ps4","name":"My Game Complete","console":"ps4","inputs":["ps4"],"edition_of":"sw"}
+            ],
+            "prepare":{"program":"game.exe","args":["--prepare","{input:sw}","{input:ps4}"]}}"#,
+        );
+        let sw_in = BTreeMap::from([("sw".into(), app.join("sw.nup"))]);
+        let ps4_in = BTreeMap::from([("ps4".into(), app.join("ps4.pkg"))]);
+        assert_eq!(missing_for_game(data.path(), &m, app, &BTreeMap::new(), Some("sw")).iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["sw"]);
+        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw")).is_some());
+        record_for_game(data.path(), &m, app, &sw_in, Some("sw"));
+        assert!(set_up_for_game(data.path(), &m, app, Some("sw")));
+        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw")).is_none());
+        assert!(!set_up_for_game(data.path(), &m, app, Some("ps4")));
+        assert!(needed_for_game(data.path(), &m, app, &ps4_in, Some("ps4")).is_some());
     }
 }

@@ -170,10 +170,13 @@ type Phase =
 
 /** The dialog Play and the panel open: one copy at a time, then Ready to play. */
 export function OwnCopyPrompt() {
-  const { settingUpCopy: asking, setUpCopy, catalog, installs, config, settings, setSettings, consoles, setCopy, play } = useLauncher();
+  const { settingUpCopy: asking, setUpCopy, catalog, installs, config, settings, setSettings, consoles, consoleNames, setCopy, setEdition, play } = useLauncher();
   const entry = asking ? catalog[asking.id] : undefined;
   const install = asking ? installs[asking.id] : undefined;
-  const files = setupFiles(entry, config.os, install);
+  const allFiles = setupFiles(entry, config.os, install);
+  const files = asking?.scopedInputIds?.length
+    ? allFiles.filter((f) => asking.scopedInputIds!.includes(f.portInput ?? f.id) || asking.scopedInputIds!.includes(f.id))
+    : allFiles;
   // Those set up or skipped since the dialog opened: out of the queue, and counted in "2 of 4".
   const [handled, setHandled] = useState<string[]>([]);
   // From a chip, the one asked for, then the game's other copies not set up yet (a collection's games, a game's
@@ -195,7 +198,8 @@ export function OwnCopyPrompt() {
   const [showOthers, setShowOthers] = useState(false);
   // Play asked for it: the game starts once its last copy is in place.
   const [launching, setLaunching] = useState(false);
-  const open = Boolean(asking && entry && install && file);
+  const needsEdition = Boolean(asking?.editions && asking.editions.length >= 2 && asking.leadPortGameId);
+  const open = Boolean(asking && entry && install && (needsEdition || file));
   const asked = useRef(0);
   // A copy unpacked from the archive the player chose and not yet placed: taken away if they don't go on with it.
   const unpacked = useRef<{ folder: string; dir?: string; file: SetupFile } | null>(null);
@@ -211,10 +215,14 @@ export function OwnCopyPrompt() {
   // Started from here once the store has the copy, so Play sees it and passes it to the game.
   useEffect(() => {
     if (!launching || !asking || !entry || !install) return;
-    if (copiesNeeded(entry, install, config.os).length) return;
+    const stillNeeded = asking.scopedInputIds?.length
+      ? files.filter((f) => copyNeeded(f, install))
+      : copiesNeeded(entry, install, config.os);
+    if (stillNeeded.length) return;
     setLaunching(false);
     setUpCopy(null);
-    void play(asking.id, undefined, false, asking.shortcut);
+    const pack = asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined;
+    void play(asking.id, undefined, false, asking.shortcut, undefined, pack);
   }, [launching, install?.copies]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
@@ -246,7 +254,57 @@ export function OwnCopyPrompt() {
     );
   }, [open, file?.id, asking?.id, folders.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!open || !entry || !install || !file || !asking) return null;
+  if (!open || !entry || !install || !asking) return null;
+  if (needsEdition && asking.editions && asking.leadPortGameId) {
+    const closeEdition = () => {
+      setUpCopy(null);
+      if (asking.shortcut) void native.shortcutRefuse(asking.shortcut.request, "").catch(() => {});
+    };
+    return (
+      <Dialog label={t`Choose edition for ${entry.projectName}`} onClose={closeEdition}>
+        <div className="grid gap-4 p-1">
+          <h2 className={DIALOG_TITLE_CLASS}>
+            <Disc3 size={18} className="text-accent" aria-hidden="true" />
+            <span>{t`Which edition do you have?`}</span>
+          </h2>
+          <p className="m-0 text-sm text-muted">
+            <Trans>Choose the console copy you own for {entry.projectName}. You can switch editions later.</Trans>
+          </p>
+          <div className="grid gap-2">
+            {asking.editions.map((ed) => {
+              const consoleLabel = consoleNames[ed.console] ?? ed.console.toUpperCase();
+              return (
+                <button
+                  key={ed.id}
+                  type="button"
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-field px-3.5 py-3 text-left transition-colors hover:border-accent hover:bg-field-hover focus-visible:border-accent focus-visible:outline-none"
+                  onClick={() => {
+                    setEdition(asking.id, asking.leadPortGameId!, ed.id);
+                    setUpCopy(null);
+                    if (asking.play) {
+                      void play(asking.id, undefined, false, asking.shortcut, undefined, { portGameId: ed.id, gameId: asking.gameId });
+                    }
+                  }}
+                >
+                  <span className="grid min-w-0 gap-0.5">
+                    <strong className="truncate text-sm font-semibold text-strong">{ed.name}</strong>
+                    <small className="text-xs text-muted">{consoleLabel}</small>
+                  </span>
+                  <Play size={15} className="shrink-0 text-accent" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex justify-end">
+            <button type="button" className="rounded-lg border border-line bg-field px-3.5 py-1.5 text-sm font-medium text-fg hover:bg-field-hover" onClick={closeEdition}>
+              <Trans>Cancel</Trans>
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    );
+  }
+  if (!file) return null;
   const name = entry.projectName;
   const close = () => setUpCopy(null);
   // What was unpacked and not placed doesn't stay in the game's folder, unless it's the copy the game has (one the
@@ -425,7 +483,17 @@ export function OwnCopyPrompt() {
                 <button
                   className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
                   autoFocus
-                  onClick={() => (close(), void play(entry.id, undefined, false, asking.shortcut))}
+                  onClick={() => (
+                    close(),
+                    void play(
+                      entry.id,
+                      undefined,
+                      false,
+                      asking.shortcut,
+                      undefined,
+                      asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined,
+                    )
+                  )}
                 >
                   <Play size={16} aria-hidden="true" /> {t({ message: "Play", comment: "Button that starts an app" })}
                 </button>
@@ -615,7 +683,20 @@ export function OwnCopyPrompt() {
                     </button>
                   )}
                   {hasPlayWithout && (
-                    <button className={secondaryBtn} onClick={() => (close(), void play(entry.id, undefined, true, asking.shortcut))}>
+                    <button
+                      className={secondaryBtn}
+                      onClick={() => (
+                        close(),
+                        void play(
+                          entry.id,
+                          undefined,
+                          true,
+                          asking.shortcut,
+                          undefined,
+                          asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined,
+                        )
+                      )}
+                    >
                       {t`Play without it`}
                     </button>
                   )}

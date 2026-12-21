@@ -647,6 +647,7 @@ fn target(
     let setup_file = options.setup_file.as_deref();
     let plain = options.plain;
     let own_launcher = options.own_launcher == Some(true);
+    let port_game_id = (!own_launcher).then_some(options.port_game_id.as_deref()).flatten();
     let mut options = launch::parse(options.command.as_deref().unwrap_or_default())?;
     // The player's own copies of the game, as the catalog says to give them (own_copy.rs), before their own options.
     // Through Wine or Proton (Quiver's or Steam's), the game reads a Windows path.
@@ -656,8 +657,9 @@ fn target(
     // Not while its own setup step hasn't done its work here (skipped, failed, or done in the port's own window): then
     // it starts as opening it from its folder would, and its own window takes the player through it.
     let words = app_folder.as_deref().filter(|_| !plain).and_then(|d| {
-        let m = port_setup::read(d, setup_file).filter(|m| port_prepare::set_up(&data.0, m, d))?;
-        let words = port_setup::start_words(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d));
+        let m = port_setup::read(d, setup_file).filter(|m| port_prepare::set_up_for_game(&data.0, m, d, port_game_id))?;
+        let inputs = port_inputs::passed(&m, launch::port_inputs(copies));
+        let words = port_setup::start_words_for_game(&m, d, &exe, windows_paths, &port_config::picks(&data.0, d), port_game_id, &inputs);
         // Its own launcher window first: all the same but what tells it to skip that window.
         Some(if own_launcher { port_setup::with_own_launcher(words) } else { words })
     });
@@ -678,9 +680,12 @@ fn target(
 
 /// An app the launcher started has closed: how long it ran, for its play time.
 #[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Played {
     id: String,
     seconds: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    port_game_id: Option<String>,
 }
 
 /// Not on the window's thread: on Android, starting an app goes through the system, which answers on that thread.
@@ -768,8 +773,8 @@ fn start(
     // The values the port's own setup file asks for in its settings files (port_config.rs), before it reads them. Not
     // under a copy already running, which may be writing them itself.
     if let Some(d) = app_folder.as_deref().filter(|_| !already) {
-        if let Some(m) =
-            port_setup::read(d, launch.setup_file.as_deref()).filter(|m| port_setup::starts(m, d, &target.exe) && port_prepare::set_up(&data.0, m, d))
+        if let Some(m) = port_setup::read(d, launch.setup_file.as_deref())
+            .filter(|m| port_setup::starts(m, d, &target.exe) && port_prepare::set_up_for_game(&data.0, m, d, launch.port_game_id.as_deref()))
         {
             let game = launch::port_inputs(&launch.copies).remove("game");
             port_config::at_start(&m, d, OS == "linux" && (target.program != target.exe || target.steam_proton), game.as_deref());
@@ -816,6 +821,7 @@ fn start(
             // What the port's own setup file says its exit codes mean (port_setup.rs).
             let manifest = app_folder.as_deref().and_then(|d| port_setup::read(d, launch.setup_file.as_deref()).map(|m| (m, d.to_path_buf())));
             let exe = target.exe.clone();
+            let played_game_id = launch.port_game_id.clone();
             session::track(game, own, move |ended| {
                 // A code the port explains: its message, or nothing for a normal close. Otherwise, it closed with an
                 // error right after starting, or crashed: the page offers to report it. Not a second copy of an app
@@ -836,7 +842,7 @@ fn start(
                     app.state::<discord::Presence>().closed(&id);
                 }
                 if let Some(seconds) = ended.seconds {
-                    let _ = app.emit("app-closed", Played { id, seconds });
+                    let _ = app.emit("app-closed", Played { id, seconds, port_game_id: played_game_id });
                 } else {
                     let _ = app.emit("app-stopped", id);
                 }
@@ -1670,7 +1676,7 @@ fn played_from(record: &str, now: u64) -> Option<Played> {
     let note: serde_json::Value = serde_json::from_str(record).ok()?;
     let id = note.get("id")?.as_str().filter(|id| !id.is_empty())?.to_string();
     let seconds = note.get("started").and_then(|s| s.as_u64()).and_then(|started| now.checked_sub(started)).filter(|s| *s <= LONGEST_SESSION_SECS).unwrap_or(0);
-    Some(Played { id, seconds })
+    Some(Played { id, seconds, port_game_id: None })
 }
 
 #[cfg(test)]
@@ -3243,7 +3249,8 @@ struct PrepareAsk {
 async fn port_prepare_needed(data: State<'_, Data>, folder: String, dir: Option<String>, launch: launch::LaunchOptions) -> Result<Option<PrepareAsk>, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(None) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(None) };
-    Ok(port_prepare::needed(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies))).map(|step| PrepareAsk { label: step.label }))
+    Ok(port_prepare::needed_for_game(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies)), launch.port_game_id.as_deref())
+        .map(|step| PrepareAsk { label: step.label }))
 }
 
 /// Whether the app's port has its own setup file (port_setup.rs), in its folder or as the catalog has it: Play starts
@@ -3252,6 +3259,36 @@ async fn port_prepare_needed(data: State<'_, Data>, folder: String, dir: Option<
 async fn port_setup_present(data: State<'_, Data>, folder: String, dir: Option<String>, setup_file: Option<String>) -> Result<bool, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(false) };
     Ok(port_setup::read(&app_dir, setup_file.as_deref()).is_some())
+}
+
+/// The resolved `games[]` (pack or console editions) declared by a port's `recomplauncher.json`, if any.
+#[tauri::command]
+async fn port_manifest_games(
+    data: State<'_, Data>,
+    folder: String,
+    dir: Option<String>,
+    setup_file: Option<String>,
+) -> Result<Option<port_setup::ManifestGames>, String> {
+    let manifest = present_app_dir(&data, &folder, dir)
+        .ok()
+        .and_then(|app_dir| port_setup::read(&app_dir, setup_file.as_deref()))
+        .or_else(|| setup_file.as_deref().and_then(|text| port_setup::read(Path::new(""), Some(text))));
+    Ok(manifest.map(|m| port_setup::resolved_games(&m)).filter(|g| g.kind != "single"))
+}
+
+/// The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet.
+#[tauri::command]
+async fn port_game_missing(data: State<'_, Data>, folder: String, dir: Option<String>, launch: launch::LaunchOptions) -> Result<Vec<port_inputs::Ask>, String> {
+    let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(Vec::new()) };
+    let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(Vec::new()) };
+    let passed = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
+    let mut missing = port_inputs::required_for_game(&m, &passed, launch.port_game_id.as_deref());
+    for ask in port_prepare::missing_for_game(&data.0, &m, &app_dir, &passed, launch.port_game_id.as_deref()) {
+        if !missing.iter().any(|existing| existing.id == ask.id) {
+            missing.push(ask);
+        }
+    }
+    Ok(missing)
 }
 
 /// The files the port's own setup step needs that the player hasn't given (port_prepare.rs), for Play to ask for first.
@@ -3264,7 +3301,7 @@ async fn port_prepare_missing(
 ) -> Result<Vec<port_inputs::Ask>, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(Vec::new()) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(Vec::new()) };
-    Ok(port_prepare::missing(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies))))
+    Ok(port_prepare::missing_for_game(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies)), launch.port_game_id.as_deref()))
 }
 
 /// Setup steps running, by app id: set to stop one.
@@ -3346,13 +3383,14 @@ async fn port_prepare(
     let log = game_log::setup_path(&data.0, &id);
     let data_dir = data.0.clone();
     let (emit_app, emit_id) = (app.clone(), id.clone());
+    let prepare_game_id = launch.port_game_id.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
         let result = port_prepare::run(command, &log, &stop, |p| {
             let _ = emit_app.emit("port-prepare-progress", PrepareProgress { id: emit_id.clone(), fraction: p.fraction, text: p.text });
         });
         let _ = std::fs::remove_dir_all(&temp);
         if result.is_ok() {
-            port_prepare::record(&data_dir, &m, &app_dir, &inputs);
+            port_prepare::record_for_game(&data_dir, &m, &app_dir, &inputs, prepare_game_id.as_deref());
         }
         result.map_err(|mut failed| {
             failed.wrong = failed.wrong.and_then(|w| port_inputs::ask_again(&m, w));
@@ -4713,6 +4751,8 @@ pub fn run() {
             find_copies,
             port_prepare_needed,
             port_setup_present,
+            port_manifest_games,
+            port_game_missing,
             port_prepare_missing,
             port_prepare,
             port_prepare_stop,

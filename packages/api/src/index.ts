@@ -58,6 +58,8 @@ export type InstallSettings = {
   setupSource?: "port" | "catalog";
   /** Where the app keeps its saves, for the launcher's save backups. */
   saves?: SaveSettings;
+  /** Marks an app as a multi-game pack whose linked games can split into individual library cards even without a `recomplauncher.json` `games[]` list. */
+  multiGamePack?: boolean;
 };
 
 /**
@@ -163,6 +165,17 @@ export type BasedOn = {
   edition?: string;
 };
 
+/** A game linked to an app in the catalog. */
+export type LinkedGame = {
+  id: string;
+  slug: string;
+  title: string;
+  /** Portrait box art (or fallback cover) for this game, used on multi-game pack collages and split library cards. */
+  art?: string;
+  /** Identifier matching this game in the port's `recomplauncher.json` `games[]` list, when mapped. */
+  portGameId?: string;
+};
+
 export type Entry = {
   id: string;
   catalogId?: string;
@@ -175,7 +188,7 @@ export type Entry = {
   name: string;
   description: string;
   projectName: string;
-  games: { id: string; slug: string; title: string }[];
+  games: LinkedGame[];
   /** Original consoles of the games it's based on, as console ids (see facets). */
   consoles?: string[];
   /** The version of its game it's based on: the PlayStation version, a Director's Cut. */

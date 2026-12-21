@@ -197,17 +197,44 @@ pub fn passed(m: &Manifest, given: Given) -> Given {
 
 /// The inputs in `used` the player must still choose. An update or DLC waits for a game that may be a .nup, and isn't
 /// asked for when that .nup holds it.
+#[cfg(test)]
 pub fn missing(m: &Manifest, used: &[String], given: &Given) -> Vec<Ask> {
+    missing_for_game(m, used, given, None)
+}
+
+/// Like `missing`, scoped to `game_id`'s own inputs plus shared inputs when `m` defines `games[]`.
+pub fn missing_for_game(m: &Manifest, used: &[String], given: &Given, game_id: Option<&str>) -> Vec<Ask> {
     let all = list(m);
-    let game = all.iter().find(|i| i.id == "game").or_else(|| all.iter().find(|i| i.role == "game")).filter(|i| i.takes_nup());
+    let all_ids: Vec<String> = all.iter().map(|i| i.id.clone()).collect();
+    let scoped = crate::port_setup::scoped_input_ids(m, game_id, &all_ids);
+    let in_scope = |id: &String| scoped.as_ref().is_none_or(|ids| ids.contains(id));
+    let game = all
+        .iter()
+        .filter(|i| in_scope(&i.id))
+        .find(|i| i.id == "game")
+        .or_else(|| all.iter().filter(|i| in_scope(&i.id)).find(|i| i.role == "game"))
+        .filter(|i| i.takes_nup());
     let waits = game.is_some_and(|g| used.contains(&g.id) && !given.contains_key(&g.id));
     let held = game.and_then(|g| given.get(&g.id)).and_then(|p| holds(p));
-    let dlc = all.iter().filter(|i| i.role == "dlc").count();
+    let dlc = all.iter().filter(|i| in_scope(&i.id) && i.role == "dlc").count();
     let included = |i: &Input| i.in_nup() && (waits || held.as_ref().is_some_and(|h| if i.role == "dlc" { h.dlc >= dlc } else { h.update }));
     all.iter()
-        .filter(|i| i.asked() && !i.optional && used.contains(&i.id) && !given.contains_key(&i.id) && goes(&all, &i.id, given, 0) && !included(i))
+        .filter(|i| {
+            i.asked() && !i.optional && in_scope(&i.id) && used.contains(&i.id) && !given.contains_key(&i.id) && goes(&all, &i.id, given, 0) && !included(i)
+        })
         .map(Input::ask)
         .collect()
+}
+
+/// Missing required inputs needed directly to play `game_id` (its declared `inputs`, placeholders in its `args`,
+/// plus shared required inputs). Used for multi-game packs and editions even when there is no `prepare` step.
+pub fn required_for_game(m: &Manifest, given: &Given, game_id: Option<&str>) -> Vec<Ask> {
+    let all = list(m);
+    let all_ids: Vec<String> = all.iter().map(|i| i.id.clone()).collect();
+    let Some(scoped) = crate::port_setup::scoped_input_ids(m, game_id, &all_ids) else {
+        return Vec::new();
+    };
+    missing_for_game(m, &scoped, given, game_id)
 }
 
 /// What a Switch .nup holds beside the base game.
@@ -481,5 +508,30 @@ mod tests {
         // Not one the player chooses, nor one the file doesn't list.
         assert!(ask_again(&m, wrong("wrong-input dlss x").unwrap()).is_none());
         assert!(ask_again(&m, wrong("wrong-input typo x").unwrap()).is_none());
+    }
+
+    #[test]
+    fn required_for_game_scopes_to_game_and_shared_inputs() {
+        let m: Manifest = serde_json::from_str(
+            r#"{"format":1,
+                "inputs":[
+                    {"id":"bios","label":"Shared data","role":"other"},
+                    {"id":"red","label":"Red ROM","role":"game"},
+                    {"id":"gold","label":"Gold ROM","role":"game"},
+                    {"id":"dlc","label":"Bonus","role":"dlc","optional":true}
+                ],
+                "games":[
+                    {"id":"red","name":"Pokemon Red","inputs":["red"]},
+                    {"id":"gold","name":"Pokemon Gold","inputs":["gold"]}
+                ]}"#,
+        )
+        .unwrap();
+        let gold_missing: Vec<String> = required_for_game(&m, &Given::new(), Some("gold")).into_iter().map(|a| a.id).collect();
+        assert_eq!(gold_missing, vec!["bios", "gold"]);
+        let with_gold = Given::from([("gold".into(), PathBuf::from("/roms/gold.gbc")), ("bios".into(), PathBuf::from("/roms/bios.bin"))]);
+        assert!(required_for_game(&m, &with_gold, Some("gold")).is_empty());
+        // Red still asks for its own ROM even though Gold is set up.
+        let red_missing: Vec<String> = required_for_game(&m, &with_gold, Some("red")).into_iter().map(|a| a.id).collect();
+        assert_eq!(red_missing, vec!["red"]);
     }
 }
