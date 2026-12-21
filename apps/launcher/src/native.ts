@@ -673,6 +673,10 @@ export const native = {
   importArtwork: (path: string, slot: string) => invoke<string>("import_artwork", { path, slot }),
   /** Deletes the kept pictures other than these. */
   keepArtwork: (files: string[]) => invoke<void>("keep_artwork", { files }),
+  /** Maps each of the library's artwork URLs already kept on disk to its cached filename (library_art.rs). */
+  libraryArtCached: (urls: string[]) => invoke<Record<string, string>>("library_art_cached", { urls }),
+  /** Downloads missing library artwork URLs for offline use, prunes unreferenced ones when `prune` is true, and returns the cached `url -> filename` map. */
+  libraryArtSync: (urls: string[], prune: boolean) => invoke<Record<string, string>>("library_art_sync", { urls, prune }),
   /** Asks for a folder on this computer, opening in `dir` when given; null when the player cancels. */
   pickFolder: (title: string, dir?: string, appFolder?: [folder: string, dir: string | undefined]) => invoke<string | null>("pick_folder", { title, dir, appFolder }),
   /** In Steam's Game Mode, the pickers ask the page's own browser (file-picker.tsx) instead of the system's dialog. */

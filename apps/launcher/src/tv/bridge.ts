@@ -7,6 +7,7 @@
 import type { LibraryArt, ProjectType } from "@quiverlauncher/api";
 import { hasUpdate, updateFor, type CatalogEntry, type Install, type Job, type LibraryItem } from "../store";
 import { withPictures } from "../custom-art";
+import type { CachedArt } from "../library-art";
 
 export type TvState = "notInstalled" | "queued" | "downloading" | "installed" | "updateAvailable" | "updating" | "error";
 
@@ -59,6 +60,8 @@ export type BridgeInput = {
   installs: Record<string, Install>;
   jobs: Record<string, Job>;
   catalog: Record<string, CatalogEntry>;
+  /** Source `https://` artwork URL → cached local filename, for offline rendering. */
+  cachedArt?: CachedArt;
   /** Ids waiting in TV mode's install queue. */
   queued?: ReadonlySet<string>;
 };
@@ -82,7 +85,7 @@ export function toTvApp(entry: CatalogEntry, input: BridgeInput, item?: LibraryI
   const install = input.installs[entry.id];
   const job = input.jobs[entry.id];
   // The player's own pictures over the catalog's, as the library shows them.
-  const own = item?.overrides ? withPictures(entry, item.overrides) : {};
+  const own = item?.overrides ? withPictures(entry, item.overrides, input.cachedArt) : {};
   const art = { ...(own.libraryArt ?? entry.libraryArt), icon: own.artwork ?? entry.artwork };
   const progress = job && !("error" in job) && job.total ? Math.min(1, job.received / job.total) : null;
   return {

@@ -13,6 +13,7 @@ import { X } from "lucide-react";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { native } from "./native";
+import { resolveCachedArt, type CachedArt } from "./library-art";
 
 export type ArtSlot = "box" | "cover" | "banner" | "icon" | "logo";
 export type Pictures = Partial<Record<ArtSlot, string>>;
@@ -23,8 +24,8 @@ const isFile = (value: string) => value.startsWith(FILE);
 /** A kept picture's value, from the name custom_art.rs gave its copy. */
 export const artFile = (name: string) => `${FILE}${name}`;
 
-/** The address to show a picture from. */
-const artSrc = (value: string) => (isFile(value) ? convertFileSrc(value.slice(FILE.length), "quiverart") : value);
+/** The address to show a picture from, preferring a local cached copy for `https://` URLs when available. */
+const artSrc = (value: string, cached?: CachedArt) => (isFile(value) ? convertFileSrc(value.slice(FILE.length), "quiverart") : resolveCachedArt(value, cached));
 
 export const isArtAddress = (value: string) => /^https:\/\/\S+$/.test(value);
 
@@ -38,8 +39,8 @@ type Overrides = { cover?: string; pictures?: Pictures };
  * The entry with the player's pictures. A cover also shows across the app's
  * page, unless they gave that a picture of its own.
  */
-export function withPictures(entry: Entry, { cover: address, pictures: own = {} }: Overrides): Partial<Pick<Entry, "libraryArt" | "artwork">> {
-  const src = (value?: string) => (value ? artSrc(value) : undefined);
+export function withPictures(entry: Entry, { cover: address, pictures: own = {} }: Overrides, cached?: CachedArt): Partial<Pick<Entry, "libraryArt" | "artwork">> {
+  const src = (value?: string) => (value ? artSrc(value, cached) : undefined);
   const cover = src(own.cover ?? address);
   const [box, banner, logo, icon] = [src(own.box), src(own.banner), src(own.logo), src(own.icon)];
   const art = {
@@ -93,11 +94,11 @@ export function fromArtValues(values: ArtValues): Required<Pick<Overrides, "pict
 /** Whether every picture is an address that can be used, or a file. */
 export const artValuesOk = (values: ArtValues) => Object.values(values).every((value) => !value.trim() || isFile(value) || isArtAddress(value.trim()));
 
-function ArtField({ field, value, fallback, canPick, onChange }: { field: (typeof SLOTS)[number]; value: string; fallback?: string; canPick: boolean; onChange: (value: string) => void }) {
+function ArtField({ field, value, fallback, cached, canPick, onChange }: { field: (typeof SLOTS)[number]; value: string; fallback?: string; cached?: CachedArt; canPick: boolean; onChange: (value: string) => void }) {
   const [failed, setFailed] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const typed = value.trim();
-  const preview = typed && (isFile(typed) || isArtAddress(typed)) ? artSrc(typed) : !typed ? fallback : undefined;
+  const preview = typed && (isFile(typed) || isArtAddress(typed)) ? artSrc(typed, cached) : !typed ? fallback : undefined;
   const label = i18n._(field.label);
   return (
     <div className="art-field grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2.5" data-slot={field.slot}>
@@ -169,11 +170,11 @@ function ArtField({ field, value, fallback, canPick, onChange }: { field: (typeo
 }
 
 /** A field for each of an app's pictures, showing the catalog's where it has none of the player's. */
-export function ArtFields({ values, catalog, canPick, onChange }: { values: ArtValues; catalog?: Entry; canPick: boolean; onChange: (values: ArtValues) => void }) {
+export function ArtFields({ values, catalog, cached, canPick, onChange }: { values: ArtValues; catalog?: Entry; cached?: CachedArt; canPick: boolean; onChange: (values: ArtValues) => void }) {
   return (
     <>
       {SLOTS.map((field) => (
-        <ArtField key={field.slot} field={field} value={values[field.slot]} fallback={catalog && field.catalog(catalog)} canPick={canPick} onChange={(value) => onChange({ ...values, [field.slot]: value })} />
+        <ArtField key={field.slot} field={field} value={values[field.slot]} fallback={catalog && field.catalog(catalog)} cached={cached} canPick={canPick} onChange={(value) => onChange({ ...values, [field.slot]: value })} />
       ))}
       <p className="muted small m-0 text-xs text-muted">
         <Trans>A cover&apos;s address follows your account. The other pictures, and any from a file, stay on this computer.</Trans>

@@ -299,7 +299,7 @@ export function TickBox({ state }: { state: TickState }) {
  * right-click, or a bar too narrow for its buttons).
  */
 function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids: string[]; part: Part; playlist?: string; close: () => void; onDone: () => void; onUninstall: (how: "uninstall" | "remove") => void }) {
-  const { config, library, catalog, installs, jobs, collections, saveCollection, setTags, settings, setUpdates, get, setNotice } = useLauncher();
+  const { config, library, catalog, cachedArt, installs, jobs, collections, saveCollection, setTags, settings, setUpdates, get, setNotice } = useLauncher();
   const [name, setName] = useState("");
   const [newTag, setNewTag] = useState("");
   const hide = useHide(ids, onDone);
@@ -387,7 +387,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
   // The installed ones, each asked for as its own menu asks: a name and pictures the player chose, and how it starts.
   const steamable = ids.filter((id) => installs[id]);
   const addAllToSteam = (bypass: boolean) => {
-    const requests = steamable.map((id) => shortcutRequest(withOverrides(catalog[id], library.find((i) => i.id === id)?.overrides), installs[id], settings));
+    const requests = steamable.map((id) => shortcutRequest(withOverrides(catalog[id], library.find((i) => i.id === id)?.overrides, cachedArt), installs[id], settings));
     // Fetching every game's artwork takes a while for many games: a notice counts them up until the answer replaces it,
     // so the player doesn't take it as done at once.
     const counting = (done: number, total: number) =>

@@ -30,6 +30,7 @@ import { musicForGame } from "./music";
 import { type SlotSetting, type SoundGroup, type SoundSlot } from "./ui-sound";
 import { appsOfRepository, catalogSlug, movedTo, bestGameArt, customEntry, customKey, folderNameFor, fromKey, freeFolder, isCustom, isLocal, localEntry, localKey, withGame, type CustomApp, type GameArt, type LocalApp } from "./custom";
 import { artFile, artFiles, isArtAddress, type ArtSlot, type Pictures } from "./custom-art";
+import { libraryArtUrls, sameCachedArt, withCachedArt, withRemoteArt, type CachedArt, type RemoteArt } from "./library-art";
 import { followTheme, type Theme } from "./theme";
 import type { LibraryView } from "./view";
 import { nearestInterfaceSize, pageZoom } from "./zoom";
@@ -110,6 +111,11 @@ export type CatalogEntry = Entry & {
    * `catalog`; never kept.
    */
   allTags?: string[];
+  /**
+   * The site's original remote artwork URLs while `artwork` and `libraryArt` point at local copies kept for offline
+   * use (library-art.ts). Only in the store's `catalog`; never kept in `catalog.json`.
+   */
+  remoteArt?: RemoteArt;
 };
 export type Install = {
   /** Set for an install adopted from Quiver Launcher 3, which stays where it was. */
@@ -341,6 +347,8 @@ type Launcher = {
   library: LibraryItem[];
   installs: Record<string, Install>;
   catalog: Record<string, CatalogEntry>;
+  /** Source `https://` library artwork URL → cached local filename (`lib-<hash>.<ext>`), for offline rendering. */
+  cachedArt: CachedArt;
   jobs: Record<string, Job>;
   /** Downloads finished since the launcher started, newest first; not kept when it closes. */
   finished: Finished[];
@@ -1386,7 +1394,8 @@ export function withAllTags(entry: CatalogEntry): CatalogEntry {
  */
 export function mergedInto(catalog: Record<string, CatalogEntry>, entries: Entry[]) {
   let next: Record<string, CatalogEntry> | undefined;
-  for (const e of entries) {
+  for (const raw of entries) {
+    const e = withRemoteArt(raw as CatalogEntry);
     const was = (next ?? catalog)[e.id];
     if (was && (older(e, was) || (Object.keys(e) as (keyof Entry)[]).every((k) => sameValue(was[k], e[k])))) continue;
     next ??= { ...catalog };
@@ -1406,8 +1415,8 @@ const sameValue = (a: unknown, b: unknown) => a === b || (typeof a === "object" 
 
 /** Entries as they're kept: each the site's own. The same object when none had the player's choice in it. */
 function keptAsSent(catalog: Record<string, CatalogEntry>) {
-  if (!Object.values(catalog).some((e) => e.verifiedMain || e.allTags)) return catalog;
-  return Object.fromEntries(Object.entries(catalog).map(([id, e]) => [id, withMainRelease(withAllTags(e))]));
+  if (!Object.values(catalog).some((e) => e.verifiedMain || e.allTags || e.remoteArt)) return catalog;
+  return Object.fromEntries(Object.entries(catalog).map(([id, e]) => [id, withRemoteArt(withMainRelease(withAllTags(e)))]));
 }
 
 /** "v1.2" and "1.2" are the same release. */
@@ -2118,6 +2127,7 @@ type Saved = {
   library: LibraryItem[];
   installs: Record<string, Install>;
   catalog: Record<string, CatalogEntry>;
+  cachedArt: CachedArt;
   collections: Collection[];
   githubToken?: string;
   gitlabToken?: string;
@@ -2176,10 +2186,15 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
       ]).then(async ([config, library, installs, catalog, settings, collections]) => {
         // The language picked here before anything shows, not the system's for a moment first.
         await activate(languageOf(settings ?? {})).catch(() => {});
+        const savedLibrary = library ?? [];
+        const usable = usableCatalog(catalog ?? {});
         // Without them GitHub and GitLab still answer, at their lower limits.
-        const tokens = await repositoryTokens(settings).catch(() => ({}) as Record<string, string>);
+        const [tokens, cachedArt] = await Promise.all([
+          repositoryTokens(settings).catch(() => ({}) as Record<string, string>),
+          native.libraryArtCached(libraryArtUrls(savedLibrary, usable)).catch(() => ({}) as Record<string, string>),
+        ]);
         if (settings?.scale) settings.scale = nearestInterfaceSize(settings.scale);
-        setSaved({ config, library: library ?? [], installs: installs ?? {}, catalog: usableCatalog(catalog ?? {}), settings: settings ?? {}, collections: collections ?? [], tokens, githubToken: tokens["github.com"], gitlabToken: tokens["gitlab.com"] });
+        setSaved({ config, library: savedLibrary, installs: installs ?? {}, catalog: usable, cachedArt, settings: settings ?? {}, collections: collections ?? [], tokens, githubToken: tokens["github.com"], gitlabToken: tokens["gitlab.com"] });
       });
     }).catch((e) => setBroken(e instanceof Error ? e : new Error(String(e))));
   }, []);
@@ -2199,8 +2214,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const account = useAccount();
   const [allItems, setLibrary] = useState(saved.library);
   const [installs, setInstalls] = useState(saved.installs);
-  // As the site sent them; `catalog`, below, has each player's pre-release choice in it.
+  // As the site sent them; `catalog`, below, has each player's pre-release choice and local cached artwork in it.
   const [rawCatalog, setRawCatalog] = useState(() => keptAsSent(saved.catalog));
+  const [cachedArt, setCachedArt] = useState<CachedArt>(() => saved.cachedArt);
   // What's written back may be from `catalog`: kept as the site sent it.
   const setCatalog: Dispatch<SetStateAction<Record<string, CatalogEntry>>> = useCallback(
     (next) => setRawCatalog((c) => keptAsSent(typeof next === "function" ? next(c) : next)),
@@ -2355,13 +2371,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const wants = wantsPrereleases({ prereleases: prereleasesOn }, installs[id]);
       const released = withEarlyFor(entry.verifiedPrerelease && wants ? withPrereleases(entry, true) : entry, wants);
       const tags = shownTags(hiddenTags, id, entry.tags, isConsole);
-      const now = tags === entry.tags ? released : { ...released, tags: [...tags], allTags: entry.tags };
+      const tagged = tags === entry.tags ? released : { ...released, tags: [...tags], allTags: entry.tags };
+      const now = withCachedArt(tagged, cachedArt);
       if (now === entry) continue;
       if (shown === rawCatalog) shown = { ...rawCatalog };
       shown[id] = now;
     }
     return shown;
-  }, [rawCatalog, installs, prereleasesOn, hiddenTags, consoleNames]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rawCatalog, installs, prereleasesOn, hiddenTags, consoleNames, cachedArt]); // eslint-disable-line react-hooks/exhaustive-deps
   const withShownTags = useMemo(() => {
     const made = new WeakMap<object, object>();
     return <E extends Pick<Entry, "id" | "tags">>(entry: E): E => {
@@ -3621,6 +3638,37 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     void native.keepArtwork(artFiles(allItems.map((i) => i.overrides?.pictures))).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep local copies of every active library entry's remote artwork so the library, app pages, TV mode and shortcuts
+  // work offline. Only prune unreferenced files once every active library item's catalog entry is loaded.
+  const [artRetry, setArtRetry] = useState(0);
+  useEffect(() => {
+    const onOnline = () => setArtRetry((n) => n + 1);
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, []);
+  const libraryArtList = useMemo(() => libraryArtUrls(library, rawCatalog), [library, rawCatalog]);
+  const libraryArtCanPrune = useMemo(() => library.every((item) => Boolean(rawCatalog[item.id])), [library, rawCatalog]);
+  const libraryArtKey = `${libraryArtCanPrune ? "1" : "0"}|${libraryArtList.join("\n")}`;
+  const libraryArtNow = useRef({ urls: libraryArtList, prune: libraryArtCanPrune });
+  libraryArtNow.current = { urls: libraryArtList, prune: libraryArtCanPrune };
+  useEffect(() => {
+    let live = true;
+    const timer = window.setTimeout(() => {
+      const { urls, prune } = libraryArtNow.current;
+      void native
+        .libraryArtSync(urls, prune)
+        .then((synced) => {
+          if (!live || !synced) return;
+          setCachedArt((prev) => (sameCachedArt(prev, synced) ? prev : synced));
+        })
+        .catch(() => {});
+    }, 150);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [libraryArtKey, artRetry]);
+
   /** Adds a custom app for a repository; the caller installs it. */
   function addCustom(custom: CustomApp, latest?: Release, art?: GameArt) {
     const entry = customEntry(customKey(custom.provider, custom.repository, custom.host), custom, latest, art);
@@ -3680,6 +3728,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setLibrary((l) => l.map((i) => (i.id !== id ? i : { ...i, overrides: { ...i.overrides, consoles: set }, pending: i.account ? { ...i.pending, consoles: true } : i.pending })));
     },
     library,
+    cachedArt,
     notice,
     setNotice,
     add: (entry) => add(entry),
@@ -3994,9 +4043,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
               void native.shortcutWindow(false).catch(() => {});
             }
           };
-      // On the player's Discord profile while it runs: its square icon, else its box art.
+      // On the player's Discord profile while it runs: its square icon, else its box art (must stay a public https:// URL).
       const entry = catalog[id];
-      const presence = entry?.projectName ? { name: entry.projectName, image: entry.artwork || entry.libraryArt?.capsule || entry.libraryArt?.header || undefined } : undefined;
+      const remoteEntry = rawCatalog[id];
+      const presence = remoteEntry?.projectName ? { name: remoteEntry.projectName, image: remoteEntry.artwork || remoteEntry.libraryArt?.capsule || remoteEntry.libraryArt?.header || undefined } : undefined;
       // Its saves brought in line with the account's first (cloud-saves.ts): a newer copy from another computer is put
       // in place, and when both changed the player says which to keep.
       const cloud = cloudNow.current(id);

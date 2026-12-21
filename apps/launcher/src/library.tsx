@@ -27,6 +27,7 @@ import { useAccount } from "./account";
 import { hasFilters, inCollection, matches, movedKey, newKey, type AppFacts, type Collection } from "./sync";
 import { isLocal, isOwn } from "./custom";
 import { withPictures, type Pictures } from "./custom-art";
+import { isCacheableArtUrl, type CachedArt } from "./library-art";
 import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, byRelease, compareApps, isLibrarySort, type LibrarySort } from "./sort";
 import { useGameYears } from "./game-years";
@@ -53,23 +54,25 @@ type Filters = LibraryFilters;
 
 type Overrides = { name?: string; cover?: string; pictures?: Pictures; consoles?: string[] };
 // Made once for an entry and its overrides, so a card given it keeps it till either changes (LibraryTile's memo).
-const overridden = new WeakMap<Entry, WeakMap<Overrides, Entry>>();
+const overridden = new WeakMap<Entry, WeakMap<Overrides, { cached?: CachedArt; made: Entry }>>();
 /** The catalog entry as this player named and pictured it. */
-export function withOverrides(entry: Entry, o?: Overrides): Entry {
+export function withOverrides(entry: Entry, o?: Overrides, cached?: CachedArt): Entry {
   if (!o) return entry;
   let mine = overridden.get(entry);
   if (!mine) overridden.set(entry, (mine = new WeakMap()));
-  let made = mine.get(o);
-  if (!made)
-    mine.set(
-      o,
-      (made = {
-        ...entry,
-        ...(o.name ? { projectName: o.name } : {}),
-        ...(o.consoles ? { consoles: o.consoles } : {}),
-        ...withPictures(entry, o),
-      }),
-    );
+  const prev = mine.get(o);
+  const hasRemoteOverride = Boolean(
+    (o.cover && isCacheableArtUrl(o.cover)) ||
+      (o.pictures && Object.values(o.pictures).some(isCacheableArtUrl)),
+  );
+  if (prev && (!hasRemoteOverride || prev.cached === cached)) return prev.made;
+  const made: Entry = {
+    ...entry,
+    ...(o.name ? { projectName: o.name } : {}),
+    ...(o.consoles ? { consoles: o.consoles } : {}),
+    ...withPictures(entry, o, cached),
+  };
+  mine.set(o, { cached, made });
   return made;
 }
 
@@ -139,7 +142,7 @@ export function LibraryPage({
   /** An app's page, beside the sidebar in the Sidebar layout. */
   page?: (entry: Entry) => ReactNode;
 }) {
-  const { client, library: all, catalog, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
+  const { client, library: all, catalog, cachedArt, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
   const { view, groupBy, set: setView } = useLibraryView();
   // The cards' size, on the page (showCardScale), where View options' slider changes it as it moves. Up here, before
   // the sidebar's page returns early, so it's the same hooks either way.
@@ -546,7 +549,7 @@ export function LibraryPage({
   const hidden = new Set(settings.hidden);
   // The apps the Hidden tab lists: library apps the catalog has. Not every id ever hidden, as an app removed from the
   // library since stays hidden (issue 761).
-  const hiddenApps = all.flatMap((i) => (hidden.has(i.id) && catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides)] : []));
+  const hiddenApps = all.flatMap((i) => (hidden.has(i.id) && catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : []));
   const collection = collections.find((c) => c.key === tab);
   // Playlists put away (Playlists: None), and the tabs with them, while another was open: the library goes back to All.
   useEffect(() => {
@@ -611,14 +614,14 @@ export function LibraryPage({
     ? (loaded?.items ?? []).flatMap((i) => {
         if (i.kind !== "entry") return [];
         const item = inLibrary.get(i.entry.id);
-        return [{ entry: item && catalog[item.id] ? withOverrides(catalog[item.id], item.overrides) : i.entry, item }];
+        return [{ entry: item && catalog[item.id] ? withOverrides(catalog[item.id], item.overrides, cachedArt) : i.entry, item }];
       })
     : // A playlist of the player's shows only library apps: one it still names that has left the library (as removing an
       // app left it before issues 555 and 559) would be a card nothing can be done with.
-      shown.flatMap((i) => (catalog[i.id] ? [{ entry: withOverrides(catalog[i.id], i.overrides), item: i }] : []));
+      shown.flatMap((i) => (catalog[i.id] ? [{ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), item: i }] : []));
   // What the filters choose from: every app in the library, hidden ones too, and any the tab adds; the player's own
   // tags as well as the catalog's.
-  const choosable = [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))];
+  const choosable = [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))];
   const ownTags = [...new Set(all.flatMap((i) => i.overrides?.tags ?? []))];
   const inTab = (entry: Entry, item?: LibraryItem) => {
     if (collection?.follows) return true;
@@ -642,7 +645,7 @@ export function LibraryPage({
   const matching = candidates.filter(({ entry, item }) => passes(entry, item));
   // The hidden apps the tab, search and filters would show but for the Hidden apps filter: said, with a way to show them,
   // so a playlist of hidden apps doesn't look empty.
-  const hiddenHere = hiddenChoice && !hiddenToo ? all.filter((i) => hidden.has(i.id) && catalog[i.id] && passes(withOverrides(catalog[i.id], i.overrides), i)).length : 0;
+  const hiddenHere = hiddenChoice && !hiddenToo ? all.filter((i) => hidden.has(i.id) && catalog[i.id] && passes(withOverrides(catalog[i.id], i.overrides, cachedArt), i)).length : 0;
   // Apps for other platforms than the ones picked here, unless installed here; shown for now when the player asks.
   const elsewhere = new Set(matching.flatMap(({ entry }) => (!installs[entry.id] && !forPlatforms(entry, platforms) ? [entry.id] : [])));
   // How many of them each platform not picked would show, by it in the platforms' menu.
@@ -941,8 +944,8 @@ export function LibraryPage({
   const updatedApps = bannerPool
     .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
     .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
-  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides), played: installs[i.id].lastPlayed }));
-  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides) }));
+  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), played: installs[i.id].lastPlayed }));
+  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt) }));
   const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
   const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   if (sidebar && page) {
