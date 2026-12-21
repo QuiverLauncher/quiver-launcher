@@ -3,7 +3,7 @@
  * Pure Tailwind v4 presentation components (zero data fetching or platform IPC).
  */
 import type { ReactNode } from "react";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, BadgeCheck, CircleCheck, CircleX, Cpu, EyeOff, Gamepad2, Globe, MessageSquare, Monitor, PackageCheck, TriangleAlert } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, BadgeCheck, CircleCheck, CircleX, Cpu, EyeOff, Gamepad2, Globe, MessageSquare, Monitor, PackageCheck, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import type { FeedbackSpecs, FeedbackTier } from "@quiverlauncher/api";
@@ -177,13 +177,13 @@ export function SpecsLine({
         </span>
       ))}
       {shortText && (
-        <>
-          {devices.length === 0 && <Cpu size={13} className="shrink-0" aria-hidden="true" />}
-          <span>
+        <span className="inline-flex min-w-0 items-start gap-1.5 leading-snug">
+          {devices.length === 0 && <Cpu size={13} className="mt-0.5 shrink-0" aria-hidden="true" />}
+          <span className="min-w-0">
             <span className="sr-only">{t({ message: "PC specs:", comment: "Before the computer a player tried an app on" })}</span>
             {shortText}
           </span>
-        </>
+        </span>
       )}
       {specsPublic === false && (
         <span className={`${privateBadgeClassName}`}>
@@ -195,8 +195,8 @@ export function SpecsLine({
 }
 
 /**
- * Compact "HOW IT RUNS" panel: score summary, 4-color proportional health bar,
- * clickable tier pills (when `onOpen` is provided), and a link to all feedback.
+ * Compact "HOW IT RUNS" / "OVERALL HEALTH" panel: score summary, optional top-right verdict pill,
+ * 4-color proportional health bar, clickable tier pills (when `onOpen` is provided), and optional CTA link.
  */
 export function HowItRunsCard({
   runs,
@@ -205,6 +205,10 @@ export function HowItRunsCard({
   broken,
   onOpen,
   ctaLabel,
+  heading,
+  verdictBadge = false,
+  activeTier,
+  hideCta = false,
 }: {
   runs: number;
   issues: number;
@@ -214,21 +218,40 @@ export function HowItRunsCard({
   onOpen?: (tier?: ReviewResult) => void;
   /** Optional custom CTA label when reports exist (defaults to "See all player feedback"). */
   ctaLabel?: ReactNode;
+  /** Override eyebrow heading (defaults to "HOW IT RUNS"). */
+  heading?: ReactNode;
+  /** Show an overall verdict badge in the top-right header when reports exist. */
+  verdictBadge?: boolean;
+  /** Highlights the currently active tier filter chip. */
+  activeTier?: ReviewResult | "all";
+  /** Omit the bottom CTA button when rendered directly inside the Reviews tab. */
+  hideCta?: boolean;
 }) {
   const said: Record<ReviewResult, number> = { runs, minor, major: Math.max(0, issues - minor), broken };
   const total = said.runs + issues + said.broken;
   const activeTiers = REVIEW_TIERS.filter((tier) => said[tier] > 0);
+  const verdictTier: ReviewResult | null = (() => {
+    if (!total) return null;
+    const positiveShare = (said.runs + said.minor) / total;
+    if (said.runs / total >= 0.65) return "runs";
+    if (positiveShare >= 0.65) return "minor";
+    if (said.broken / total >= 0.5) return "broken";
+    return "major";
+  })();
   return (
     <section
       className="panel content-panel how-it-runs rounded-xl border border-line bg-panel p-4 [&_.score]:block [&_.score]:text-sm"
       aria-labelledby="how-it-runs-title"
     >
-      <h2 id="how-it-runs-title" className="eyebrow m-0 mb-2.5 text-[11px] font-semibold tracking-[0.08em] text-muted">
-        {t({ message: "HOW IT RUNS", comment: "Heading beside an app's README: what players said of how it runs" })}
-      </h2>
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="how-it-runs-title" className="eyebrow m-0 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+          {heading ?? t({ message: "HOW IT RUNS", comment: "Heading beside an app's README: what players said of how it runs" })}
+        </h2>
+        {verdictBadge && verdictTier && <ResultBadge result={verdictTier} />}
+      </div>
       <Score runs={said.runs} issues={issues} minor={minor} broken={said.broken} />
       {total > 0 && (
-        <div className="runs-bar mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+        <div className="runs-bar mt-2.5 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
           {activeTiers.map((result) => (
             <span
               key={result}
@@ -240,21 +263,29 @@ export function HowItRunsCard({
       )}
       {onOpen && activeTiers.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {activeTiers.map((tier) => (
-            <button
-              key={tier}
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-field/70 px-2.5 py-1 text-[11px] font-medium text-text-2 transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong"
-              onClick={() => onOpen(tier)}
-            >
-              <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
-              <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
-              <span className="tabular-nums text-muted">{said[tier]}</span>
-            </button>
-          ))}
+          {activeTiers.map((tier) => {
+            const selected = activeTier === tier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={activeTier !== undefined ? selected : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  selected
+                    ? "border-accent bg-accent-soft text-strong"
+                    : "border-line bg-field/70 text-text-2 hover:border-line-strong hover:bg-field-hover hover:text-strong"
+                }`}
+                onClick={() => onOpen(selected ? undefined : tier)}
+              >
+                <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
+                <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
+                <span className="tabular-nums text-muted">{said[tier]}</span>
+              </button>
+            );
+          })}
         </div>
       )}
-      {onOpen && (
+      {onOpen && !hideCta && (
         <button type="button" className="text-button text-link mt-2.5 block pt-2 pb-0 text-[13px] text-link hover:underline" onClick={() => onOpen()}>
           {total ? (ctaLabel ?? t`See all player feedback`) : t`Be the first to say how it runs`}
         </button>
@@ -296,6 +327,10 @@ export function FeedbackFilterBar({
   onGlobalFiltersToggle,
   hasAnyFilter,
   onReset,
+  collapsible = false,
+  open = true,
+  onOpenChange,
+  activeCount = 0,
 }: {
   counts: Record<ReviewResult, number>;
   total: number;
@@ -324,164 +359,225 @@ export function FeedbackFilterBar({
   onGlobalFiltersToggle?: () => void;
   hasAnyFilter?: boolean;
   onReset?: () => void;
+  /** Collapse filter pills behind a compact Filters button beside the sort control (right-click clears active filters). */
+  collapsible?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  activeCount?: number;
 }) {
   if (total <= 0) return null;
   const MyOsIcon = (myOs && OS_ICONS[myOs]) || Monitor;
   const myOsLabel = myOs ? OS_NAMES[myOs] : undefined;
 
+  const sortButton = showSmartFilters && sortOrder && onSortChange && (
+    <button
+      type="button"
+      aria-label={t`Sort feedback`}
+      onClick={() => onSortChange(sortOrder === "newest" ? "oldest" : "newest")}
+      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1 text-xs font-medium text-strong transition-colors hover:border-line-strong hover:bg-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    >
+      {sortOrder === "newest" ? (
+        <ArrowDownWideNarrow size={14} className="shrink-0 text-muted" aria-hidden="true" />
+      ) : (
+        <ArrowUpNarrowWide size={14} className="shrink-0 text-muted" aria-hidden="true" />
+      )}
+      <span>{sortOrder === "newest" ? t`Newest first` : t`Oldest first`}</span>
+    </button>
+  );
+
+  const tierPills = (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t`Filter feedback by result`}>
+      <button
+        type="button"
+        aria-pressed={tierFilter === "all"}
+        onClick={() => onTierChange("all")}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+          tierFilter === "all"
+            ? "border-accent bg-accent-soft text-strong"
+            : "border-line bg-panel text-text-2 hover:border-line-strong hover:text-strong"
+        }`}
+      >
+        {t`All`}
+        <span className="tabular-nums text-muted">{total}</span>
+      </button>
+      {REVIEW_TIERS.filter((tier) => counts[tier] > 0).map((tier) => (
+        <button
+          key={tier}
+          type="button"
+          aria-pressed={tierFilter === tier}
+          onClick={() => onTierChange(tierFilter === tier ? "all" : tier)}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+            tierFilter === tier
+              ? "border-accent bg-accent-soft text-strong"
+              : "border-line bg-panel text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
+          <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
+          <span className="tabular-nums text-muted">{counts[tier]}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const smartPills = showSmartFilters && (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t`Additional feedback filters`}>
+      {myOsLabel && onMyOsToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(myOsOnly)}
+          onClick={onMyOsToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            myOsOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <MyOsIcon size={12} aria-hidden="true" />
+          <span>{t`${myOsLabel} only`}</span>
+        </button>
+      )}
+      {myVersionLabel && onMyVersionToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(myVersionOnly)}
+          onClick={onMyVersionToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            myVersionOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <PackageCheck size={12} aria-hidden="true" />
+          <span>{t`My version`}</span>
+          <span className="tabular-nums text-muted">{myVersionLabel}</span>
+        </button>
+      )}
+      {onWrittenToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(writtenOnly)}
+          onClick={onWrittenToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            writtenOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <MessageSquare size={12} aria-hidden="true" />
+          {t`With note`}
+        </button>
+      )}
+      {hasReplies && onRepliedToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(repliedOnly)}
+          onClick={onRepliedToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            repliedOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <BadgeCheck size={12} aria-hidden="true" />
+          {t`Developer replied`}
+        </button>
+      )}
+      {onSimilarPcToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(similarPcOnly)}
+          onClick={onSimilarPcToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            similarPcOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <Cpu size={12} aria-hidden="true" />
+          {myOs === "android" || myOs === "ios" ? t`Similar device` : t`Similar PC`}
+        </button>
+      )}
+      {hasFixed && onHideFixedToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(hideFixed)}
+          onClick={onHideFixedToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            hideFixed ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+        >
+          <EyeOff size={12} aria-hidden="true" />
+          {t`Hide fixed`}
+        </button>
+      )}
+      {onGlobalFiltersToggle && (
+        <button
+          type="button"
+          aria-pressed={Boolean(globalFilters)}
+          onClick={onGlobalFiltersToggle}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+            globalFilters ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
+          }`}
+          title={t`Keep these filters across every app page`}
+        >
+          <Globe size={12} aria-hidden="true" />
+          {t`Remember filters`}
+        </button>
+      )}
+      {hasAnyFilter && onReset && (
+        <button type="button" className="text-button text-link px-1.5 py-1 text-xs" onClick={onReset}>
+          {t`Reset`}
+        </button>
+      )}
+    </div>
+  );
+
+  if (collapsible) {
+    return (
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={open}
+              title={activeCount > 0 && onReset ? t`Filter reviews (right-click to clear)` : t`Filter reviews`}
+              onClick={() => onOpenChange?.(!open)}
+              onContextMenu={(e) => {
+                if (activeCount > 0 && onReset) {
+                  e.preventDefault();
+                  onReset();
+                }
+              }}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                open || activeCount > 0
+                  ? "border-accent bg-accent-soft text-strong hover:bg-field-hover"
+                  : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
+              }`}
+            >
+              <SlidersHorizontal size={13} aria-hidden="true" />
+              <span>{t`Filters`}</span>
+              {activeCount > 0 && (
+                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold tabular-nums text-on-accent">
+                  {activeCount}
+                </span>
+              )}
+            </button>
+            {hasAnyFilter && onReset && !open && (
+              <button type="button" className="text-button text-link py-1 text-xs hover:underline" onClick={onReset}>
+                {t`Reset`}
+              </button>
+            )}
+          </div>
+          {sortButton}
+        </div>
+        {open && (
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
+            {tierPills}
+            {smartPills}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t`Filter feedback by result`}>
-          <button
-            type="button"
-            aria-pressed={tierFilter === "all"}
-            onClick={() => onTierChange("all")}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-              tierFilter === "all"
-                ? "border-accent bg-accent-soft text-strong"
-                : "border-line bg-panel text-text-2 hover:border-line-strong hover:text-strong"
-            }`}
-          >
-            {t`All`}
-            <span className="tabular-nums text-muted">{total}</span>
-          </button>
-          {REVIEW_TIERS.filter((tier) => counts[tier] > 0).map((tier) => (
-            <button
-              key={tier}
-              type="button"
-              aria-pressed={tierFilter === tier}
-              onClick={() => onTierChange(tierFilter === tier ? "all" : tier)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                tierFilter === tier
-                  ? "border-accent bg-accent-soft text-strong"
-                  : "border-line bg-panel text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
-              <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
-              <span className="tabular-nums text-muted">{counts[tier]}</span>
-            </button>
-          ))}
-        </div>
-        {showSmartFilters && sortOrder && onSortChange && (
-          <button
-            type="button"
-            aria-label={t`Sort feedback`}
-            onClick={() => onSortChange(sortOrder === "newest" ? "oldest" : "newest")}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1 text-xs font-medium text-strong transition-colors hover:border-line-strong hover:bg-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {sortOrder === "newest" ? (
-              <ArrowDownWideNarrow size={14} className="shrink-0 text-muted" aria-hidden="true" />
-            ) : (
-              <ArrowUpNarrowWide size={14} className="shrink-0 text-muted" aria-hidden="true" />
-            )}
-            <span>{sortOrder === "newest" ? t`Newest first` : t`Oldest first`}</span>
-          </button>
-        )}
+        {tierPills}
+        {sortButton}
       </div>
-      {showSmartFilters && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t`Additional feedback filters`}>
-          {myOsLabel && onMyOsToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(myOsOnly)}
-              onClick={onMyOsToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                myOsOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <MyOsIcon size={12} aria-hidden="true" />
-              <span>{t`${myOsLabel} only`}</span>
-            </button>
-          )}
-          {myVersionLabel && onMyVersionToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(myVersionOnly)}
-              onClick={onMyVersionToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                myVersionOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <PackageCheck size={12} aria-hidden="true" />
-              <span>{t`My version`}</span>
-              <span className="tabular-nums text-muted">{myVersionLabel}</span>
-            </button>
-          )}
-          {onWrittenToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(writtenOnly)}
-              onClick={onWrittenToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                writtenOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <MessageSquare size={12} aria-hidden="true" />
-              {t`With note`}
-            </button>
-          )}
-          {hasReplies && onRepliedToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(repliedOnly)}
-              onClick={onRepliedToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                repliedOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <BadgeCheck size={12} aria-hidden="true" />
-              {t`Developer replied`}
-            </button>
-          )}
-          {onSimilarPcToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(similarPcOnly)}
-              onClick={onSimilarPcToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                similarPcOnly ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <Cpu size={12} aria-hidden="true" />
-              {t`Similar PC`}
-            </button>
-          )}
-          {hasFixed && onHideFixedToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(hideFixed)}
-              onClick={onHideFixedToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                hideFixed ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <EyeOff size={12} aria-hidden="true" />
-              {t`Hide fixed`}
-            </button>
-          )}
-          {onGlobalFiltersToggle && (
-            <button
-              type="button"
-              aria-pressed={Boolean(globalFilters)}
-              onClick={onGlobalFiltersToggle}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                globalFilters ? "border-accent bg-accent-soft text-strong" : "border-line bg-panel/70 text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-              title={t`Keep these filters across every app page`}
-            >
-              <Globe size={12} aria-hidden="true" />
-              {t`Remember filters`}
-            </button>
-          )}
-          {hasAnyFilter && onReset && (
-            <button type="button" className="text-button text-link px-1.5 py-1 text-xs" onClick={onReset}>
-              {t`Reset`}
-            </button>
-          )}
-        </div>
-      )}
+      {smartPills}
     </div>
   );
 }

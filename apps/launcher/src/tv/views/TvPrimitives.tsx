@@ -4,7 +4,7 @@
  */
 
 export const TV_DIALOG_BACKDROP =
-  "tv-dialog-backdrop fixed inset-0 z-15 grid place-items-center bg-[#05070bcc] pb-[calc(var(--u)*54)] backdrop-blur-[min(calc(var(--u)*8),16px)] animate-[tv-fade_160ms_ease]";
+  "tv-dialog-backdrop fixed inset-0 z-15 grid place-items-center bg-[#05070bcc] pb-[max(44px,calc(var(--u)*54))] backdrop-blur-[min(calc(var(--u)*8),16px)] animate-[tv-fade_160ms_ease]";
 
 export const TV_DIALOG =
   "tv-dialog w-[min(calc(var(--u)*640),92vw)] overflow-hidden rounded-2xl border border-white/12 bg-[linear-gradient(180deg,#1a2232f5,#0f141df5)] shadow-[0_calc(var(--u)*30)_calc(var(--u)*80)_#000c] animate-[tv-pop_220ms_var(--tv-ease)]";

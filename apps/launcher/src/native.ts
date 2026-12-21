@@ -22,6 +22,24 @@ const invoke = <T>(...[command, args, options]: Parameters<typeof tauriInvoke>) 
 /** Where a quiverlauncher:// link goes (links.rs): an app's page by its slug, or just Quiver. */
 export type LinkTarget = { kind: "app"; slug: string } | { kind: "home" };
 
+export type ArtGameMatch = {
+  id: string;
+  name: string;
+  subtitle?: string;
+  thumb?: string;
+};
+
+export type ArtCandidate = {
+  id: string;
+  url: string;
+  thumb: string;
+  width?: number;
+  height?: number;
+  category?: string;
+  region?: string;
+  author?: string;
+};
+
 type StateFile = "library" | "installs" | "catalog" | "settings" | "collections";
 /** An app in a Quiver Launcher 3 library, with its installed copy if any. */
 export type OldApp = {
@@ -671,6 +689,18 @@ export const native = {
   pickArtwork: (title: string, slot: string) => invoke<string | null>("pick_artwork", { title, slot }),
   /** Keeps a copy of a picture on this computer for `slot`, as picking one does: one an app had in Quiver Launcher 3. */
   importArtwork: (path: string, slot: string) => invoke<string>("import_artwork", { path, slot }),
+  /** Saves cropped or edited artwork bytes (base64 data URL or raw base64) for `slot`; returns its `quiverart` filename. */
+  saveArtworkBytes: (slot: string, dataBase64: string) => invoke<string>("save_artwork_bytes", { slot, dataBase64 }),
+  /** Downloads a remote `https://` artwork image in Rust and returns a `data:image/...;base64,...` URL for CORS-free framing/cropping. */
+  fetchArtworkDataUrl: (url: string) => invoke<string>("fetch_artwork_data_url", { url }),
+  /** Searches SteamGridDB for games using the player's own API key (art_sources.rs). */
+  sgdbSearch: (key: string, query: string) => invoke<ArtGameMatch[]>("sgdb_search", { key, query }),
+  /** Lists SteamGridDB artwork candidates for a game and slot (art_sources.rs). */
+  sgdbArtwork: (key: string, gameId: string, slot: string) => invoke<ArtCandidate[]>("sgdb_artwork", { key, gameId, slot }),
+  /** Searches LaunchBox GamesDB for games (no API key needed; art_sources.rs). */
+  launchboxSearch: (query: string) => invoke<ArtGameMatch[]>("launchbox_search", { query }),
+  /** Lists LaunchBox GamesDB artwork candidates for a game, ranked for `slot` (art_sources.rs). */
+  launchboxArtwork: (gameId: string, slot: string) => invoke<ArtCandidate[]>("launchbox_artwork", { gameId, slot }),
   /** Deletes the kept pictures other than these. */
   keepArtwork: (files: string[]) => invoke<void>("keep_artwork", { files }),
   /** Maps each of the library's artwork URLs already kept on disk to its cached filename (library_art.rs). */
@@ -697,6 +727,8 @@ export const native = {
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   /** Android: puts the launcher behind the other apps, as Home does. */
   toBackground: () => invoke<void>("to_background"),
+  /** Android: locks to sensor-landscape (TV mode) or restores normal auto-rotation (`false`). */
+  setOrientation: (landscape: boolean) => invoke<void>("set_orientation", { landscape }),
   checkUpdate: (preview: boolean) => invoke<LauncherUpdate | null>("check_update", { preview }),
   /** Installs the update and restarts on it; this copy closes. */
   installUpdate: (version: string) => invoke<void>("install_update", { version }),

@@ -121,7 +121,7 @@ function cellAt(target: EventTarget) {
 }
 
 export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleName }: Props) {
-  const { bridge, settings, scale, pointer } = useTv();
+  const { bridge, settings, scale, pointer, touch } = useTv();
   const actions = useTileActions(onDownloads);
   const shelves = useMemo(() => homeShelves(bridge.apps, settings.pinned), [bridge.apps, settings.pinned]);
   const lengths = shelves.map(rowLength);
@@ -204,9 +204,10 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
         </div>
       </section>
       <div
-        className="tv-shelves h-[calc(var(--u)*262)] overflow-hidden"
+        className="tv-shelves h-[calc(var(--u)*262)] overflow-x-hidden overflow-y-auto touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         ref={list}
         // The mouse: pointing at a tile focuses it, a click does what A does (X on Update all), a right click opens details.
+        // On touch, first tap focuses an unfocused tile so you can browse shelves; tapping the focused tile starts it.
         onMouseMove={(e) => {
           const at = cellAt(e.target);
           if (pointer && at && (at.row !== nav.row || at.col !== nav.col)) focusCell(at);
@@ -214,7 +215,9 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
         onClick={(e) => {
           const at = cellAt(e.target);
           if (!at) return;
+          const wasFocused = at.row === nav.row && at.col === nav.col;
           focusCell(at);
+          if (touch && !wasFocused) return;
           const s = shelves[at.row];
           const a = appAt(s, at.col);
           if (s.updateAll && !a) actions.updateAll(s.apps);
@@ -232,19 +235,33 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
           const col = row === nav.row ? nav.col : (nav.memory[row] ?? 0);
           // Keep the focused tile a tile away from the right edge while there's more to show.
           const visible = Math.max(1, Math.floor((windowWidth - 96 * scale) / step));
-          const offset = Math.max(0, Math.min(col - visible + 2, length - visible)) * step;
+          const offset = touch ? 0 : Math.max(0, Math.min(col - visible + 2, length - visible)) * step;
           return (
             <section
               key={s.id}
-              className={`tv-shelf pt-2.5 pb-[calc(var(--u)*26)] transition-opacity duration-200 ease-in-out${row === nav.row ? " active opacity-100" : " opacity-50"}`}
+              className={`tv-shelf pt-2.5 pb-[calc(var(--u)*26)] transition-opacity duration-200 ease-in-out${row === nav.row || touch ? " active opacity-100" : " opacity-50"}`}
               data-row={row}
             >
               <h3 className="m-0 mb-3 flex items-center gap-2 pl-12 text-base font-bold text-[#e2e8f0]">
                 {s.title}
                 <span className="tv-shelf-count text-[calc(var(--u)*13)] font-semibold text-[#5c6879]">{s.apps.length}</span>
               </h3>
-              <div className="tv-shelf-row relative overflow-x-clip overflow-y-visible" style={{ height: TILE_H * scale }}>
-                <div className="tv-shelf-track absolute inset-y-0 right-0 left-12 transition-transform duration-280 ease-[var(--tv-ease)]" style={{ transform: `translateX(${-offset}px)` }}>
+              <div
+                className={`tv-shelf-row relative ${
+                  touch
+                    ? "overflow-x-auto overflow-y-visible touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    : "overflow-x-clip overflow-y-visible"
+                }`}
+                style={{ height: TILE_H * scale }}
+              >
+                <div
+                  className={`tv-shelf-track ${touch ? "relative h-full" : "absolute inset-y-0 right-0 left-12 transition-transform duration-280 ease-[var(--tv-ease)]"}`}
+                  style={
+                    touch
+                      ? { width: length * step + 48 * scale, marginLeft: 48 * scale }
+                      : { transform: `translateX(${-offset}px)` }
+                  }
+                >
                   {Array.from({ length }, (_, c) => {
                     const a = appAt(s, c);
                     const focused = row === nav.row && c === nav.col;

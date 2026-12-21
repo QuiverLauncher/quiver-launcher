@@ -50,7 +50,7 @@ export function openPicker(select: HTMLSelectElement, pointer = false) {
   closePicker(false);
   const panel = document.createElement("div");
   panel.className =
-    "menu floating select-picker fixed top-auto left-0 z-20 flex min-w-[180px] max-w-[min(420px,calc(100vw-16px))] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)]";
+    "menu floating select-picker fixed top-auto left-0 z-[40] flex min-w-[180px] max-w-[min(420px,calc(100vw-16px))] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)]";
   panel.setAttribute("role", "listbox");
   panel.setAttribute("aria-label", select.getAttribute("aria-label") ?? select.labels?.[0]?.textContent?.trim() ?? "");
   panel.tabIndex = -1;

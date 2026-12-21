@@ -53,13 +53,20 @@ export type TopBarOverflow = {
   busy: boolean;
 };
 
+/** Content width inside `el`, excluding its horizontal padding (e.g. `.shell`'s Android landscape safe-area insets). */
+function innerWidthOf(el: HTMLElement | null | undefined): number {
+  if (!el) return 0;
+  const cs = getComputedStyle(el);
+  return Math.max(0, el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+}
+
 /**
  * `keep`: no less compact than it is. While a controller's in use (top-bar-look.ts), the shoulder buttons going from page
  * to page change its buttons (the library's own on Library), and the bar's parts changing size with them moved its pages
  * about as they changed; only the window's size lets it loosen again then.
  */
 function fit(bar: HTMLElement, keep = false): TopBarOverflow {
-  const room = bar.parentElement?.clientWidth;
+  const room = innerWidthOf(bar.parentElement);
   // A window still hidden has no width to fit.
   if (!room) return { ids: [], badges: {}, busy: false };
 
@@ -143,14 +150,14 @@ export function useTopBarFit(bar: RefObject<HTMLElement | null>, onOverflow?: (o
     const refit = () => run(false);
     refit();
     let frame = 0;
-    let lastRoom = shell.clientWidth;
+    let lastRoom = innerWidthOf(shell);
     const sized = new ResizeObserver(() => {
-      const room = shell.clientWidth;
+      const room = innerWidthOf(shell);
       if (!room || room === lastRoom) return;
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        lastRoom = shell.clientWidth;
+        lastRoom = innerWidthOf(shell);
         refit();
       });
     });

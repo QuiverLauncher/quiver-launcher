@@ -33,6 +33,7 @@ import { isOwn } from "./custom";
 import { pageArea } from "./spatial";
 import { tvModeOn, useLauncher } from "./store";
 import { useWiderThan } from "./wide";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 
 /** The site's limits (its convex/limits.ts). */
 export const TITLE_LIMIT = 120;
@@ -550,7 +551,7 @@ function Board({ entryId, category, search = "" }: { entryId?: string; category?
             {!user
               ? t`Sign in to start a discussion or comment.`
               : entryId
-                ? t`Ask a question, share a tip or talk about this app. For how it ran, use Player feedback.`
+                ? t`Ask a question, share a tip or talk about this app. For how it ran, use Reviews.`
                 : category && i18n._(CATEGORY_HINTS[category])}
           </p>
           {start}
@@ -1171,6 +1172,7 @@ export function CommunityPage({ asked, back, onBack }: { asked: { thread?: strin
   const [filter, setFilter] = useState<RecentFilter>("all");
   const [search, setSearch] = useState("");
   const [typed, setTyped] = useState("");
+  const titleSearch = useFittingPlaceholder(t`Search titles`);
   useEffect(() => {
     const id = setTimeout(() => setSearch(typed), 300);
     return () => clearTimeout(id);
@@ -1233,10 +1235,11 @@ export function CommunityPage({ asked, back, onBack }: { asked: { thread?: strin
               <label className="community-search flex items-center gap-2 rounded-lg bg-field px-3 py-0 text-muted">
                 <Search size={16} aria-hidden="true" />
                 <input
+                  ref={titleSearch.ref}
                   type="search"
-                  className="h-9 w-[200px] border-0 bg-transparent text-[13px] text-fg"
+                  className="h-9 w-[200px] min-w-0 border-0 bg-transparent text-[13px] text-fg"
                   value={typed}
-                  placeholder={t`Search titles`}
+                  placeholder={titleSearch.placeholder}
                   aria-label={t`Search discussion titles`}
                   onChange={(e) => setTyped(e.target.value)}
                 />

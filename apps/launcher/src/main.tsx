@@ -49,7 +49,11 @@ window.addEventListener("blur", () => void native.pageFocus(false).catch(() => {
 void native
   .config()
   .then((config) => {
-    if (config.os === "android") return onBackButtonPress(() => void (goBack() || native.toBackground().catch(() => {})));
+    if (config.os === "android")
+      return onBackButtonPress(() => {
+        if (!window.dispatchEvent(new CustomEvent("quiver-android-back", { cancelable: true }))) return;
+        void (goBack() || native.toBackground().catch(() => {}));
+      });
   })
   .catch(() => {});
 window.addEventListener("error", (e) => {

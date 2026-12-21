@@ -36,19 +36,14 @@ fn plain(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
 }
 
-/// Keeps a copy of the picture at `from`, for `slot`; returns its name. Transparency stays in a PNG; anything else
-/// is a JPEG, far smaller for a photo.
-pub fn import(from: &Path, data: &Path, slot: &str) -> Result<String, String> {
+/// Keeps a copy of raw picture bytes for `slot`; returns its filename inside `<data>/custom-art/`.
+/// Transparency stays in a PNG; opaque images are saved as JPEG to stay small.
+pub fn import_bytes(bytes: &[u8], data: &Path, slot: &str) -> Result<String, String> {
     let longest = longest_side(slot)?;
-    let kind = from.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
-    if !kind.is_some_and(|k| EXTENSIONS.contains(&k.as_str())) {
-        return Err("That isn't a picture Quiver can show.".into());
-    }
-    if std::fs::metadata(from).map_err(|e| e.to_string())?.len() > MAX_BYTES {
+    if bytes.len() as u64 > MAX_BYTES {
         return Err("That picture is too large to use.".into());
     }
-    let bytes = std::fs::read(from).map_err(|e| e.to_string())?;
-    let image = image::load_from_memory(&bytes).map_err(|_| "That file can't be read as a picture.".to_string())?;
+    let image = image::load_from_memory(bytes).map_err(|_| "That file can't be read as a picture.".to_string())?;
     let (width, height) = image.dimensions();
     let image = if width.max(height) > longest { image.resize(longest, longest, image::imageops::FilterType::Lanczos3) } else { image };
     let dir = folder(data);
@@ -67,6 +62,21 @@ pub fn import(from: &Path, data: &Path, slot: &str) -> Result<String, String> {
         name
     };
     Ok(name)
+}
+
+/// Keeps a copy of the picture at `from`, for `slot`; returns its name. Transparency stays in a PNG; anything else
+/// is a JPEG, far smaller for a photo.
+pub fn import(from: &Path, data: &Path, slot: &str) -> Result<String, String> {
+    let _ = longest_side(slot)?;
+    let kind = from.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+    if !kind.is_some_and(|k| EXTENSIONS.contains(&k.as_str())) {
+        return Err("That isn't a picture Quiver can show.".into());
+    }
+    if std::fs::metadata(from).map_err(|e| e.to_string())?.len() > MAX_BYTES {
+        return Err("That picture is too large to use.".into());
+    }
+    let bytes = std::fs::read(from).map_err(|e| e.to_string())?;
+    import_bytes(&bytes, data, slot)
 }
 
 /// Deletes the pictures other than `keep`: those replaced, or whose app was removed.
@@ -189,5 +199,17 @@ mod tests {
             Some(crate::library_art::folder(root.path()).join(&cached_name))
         );
         assert_eq!(respond(root.path(), "/missing.png").status(), 404);
+    }
+
+    #[test]
+    fn imports_raw_encoded_bytes_directly() {
+        let root = tempfile::tempdir().unwrap();
+        let mut buf = std::io::Cursor::new(Vec::new());
+        DynamicImage::new_rgba8(64, 96).write_to(&mut buf, image::ImageFormat::Png).unwrap();
+        let name = import_bytes(buf.get_ref(), root.path(), "box").unwrap();
+        assert!(name.starts_with("box-") && name.ends_with(".png"), "{name}");
+        assert_eq!(image::open(folder(root.path()).join(&name)).unwrap().dimensions(), (64, 96));
+        assert!(import_bytes(b"not-an-image", root.path(), "box").is_err());
+        assert!(import_bytes(buf.get_ref(), root.path(), "unknown").is_err());
     }
 }

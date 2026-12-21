@@ -29,7 +29,7 @@ import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { native, type ShortcutRequest } from "./native";
 import { track } from "./telemetry";
 import { opensOwnLauncher, ownLauncherAction, useOwnLauncher } from "./launch-options";
-import { bottomInset, boxZoom, windowBox, zoom } from "./zoom";
+import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { haloMoved } from "./spatial";
 import { useTickToggle, useTicked } from "./library-ticking";
 import { CUSTOMISE_CARDS } from "./library-view";
@@ -637,13 +637,13 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
     if (!el || !panel || !item) return;
     const place = () => {
       // The interface size zooms the page; the submenu's place is set in unzoomed pixels (zoom.ts).
-      const [z, box] = [boxZoom(), windowBox()];
+      const [z, box, safe] = [boxZoom(), windowBox(), safeAreaInsets()];
       const p = panel.getBoundingClientRect();
-      const safeTop = 8;
+      const safeTop = safe.top / z + 8;
       const safeBottom = (box.height - bottomInset()) / z - 8;
       const avail = Math.max(120, safeBottom - safeTop);
       const width = el.offsetWidth * z + 8;
-      const side = box.width - p.right >= width ? "right" : p.left >= width ? "left" : "below";
+      const side = box.width - safe.right - p.right >= width ? "right" : p.left - safe.left >= width ? "left" : "below";
       if (side === "below") {
         setPlaces((p0) => (p0[key]?.side === "below" ? p0 : { ...p0, [key]: { side: "below", top: 0 } }));
         return;
@@ -718,12 +718,20 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
     ? "flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] whitespace-nowrap text-white focus:outline-0 disabled:text-white/45 enabled:hover:bg-white/14 enabled:focus-visible:bg-white/14"
     : MENU_ITEM;
   const hrClass = inCard ? "mx-1 my-1 border-0 border-t border-white/15" : MENU_HR;
-  const item = ({ text, act, kind, disabled, note, sub: open, glyph }: Item, inSub = false): ReactNode =>
+  const item = ({ text, act, kind, disabled, note, sub: open, glyph }: Item, inSub: boolean | Sub["key"] = false): ReactNode =>
     open ? (
       <Fragment key={text}>{opens(open, text, glyph)}</Fragment>
     ) : (
       <Fragment key={text}>
-        <button type="button" role="menuitem" data-item className={`${kind ? `${kind} text-danger ` : ""}${itemClass}`} disabled={disabled} onClick={choose(act)} onPointerMove={inSub ? undefined : hover()}>
+        <button
+          type="button"
+          role="menuitem"
+          data-item
+          className={`${kind ? `${kind} text-danger ` : ""}${itemClass}`}
+          disabled={disabled}
+          onClick={choose(act)}
+          onPointerMove={inSub === true ? undefined : hover(inSub === false ? undefined : inSub)}
+        >
           {glyph}
           <span className="truncate">{text}</span>
         </button>
@@ -821,6 +829,7 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
         haloMoved();
       }
       if (!inSub) setSub(null);
+      else if (sub?.key === "steam" && list === subMenu.current) setSub({ key: "manage", by: "click" });
     } else if (e.key === "ArrowRight" && !typing && from.dataset.sub) {
       e.preventDefault();
       setSub({ key: from.dataset.sub as Sub["key"], by: "click", focus: true });
@@ -839,16 +848,16 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
     <>
       {manage.map((i) => (
         <Fragment key={i.text}>
-          {item(i, true)}
+          {item(i, "manage")}
           {!inCard && i.sub === "steam" && steamChoices}
         </Fragment>
       ))}
       <hr className={hrClass} />
-      {leave.map((i) => item(i, true))}
+      {leave.map((i) => item(i, "manage"))}
       {(inLibrary || install) && (
         <>
           <hr className={hrClass} />
-          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, true)}
+          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, "manage")}
         </>
       )}
     </>,

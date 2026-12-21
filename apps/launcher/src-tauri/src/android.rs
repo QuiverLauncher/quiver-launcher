@@ -199,6 +199,16 @@ pub fn to_background() -> Result<(), String> {
     run("toBackground", serde_json::json!({}))
 }
 
+/// Keeps Android's status and navigation bar icons readable against Quiver's light or dark theme (`None` follows system).
+pub fn set_system_bars(light: Option<bool>) {
+    let _ = run::<serde_json::Value>("setSystemBars", serde_json::json!({ "light": light }));
+}
+
+/// Locks Android to sensor-landscape (TV mode) or restores normal auto-rotation (`false`).
+pub fn set_orientation(landscape: bool) {
+    let _ = run::<serde_json::Value>("setOrientation", serde_json::json!({ "landscape": landscape }));
+}
+
 /// The package an app's folder was installed as, if it was installed from an APK.
 pub fn package(dir: &Path) -> Option<String> {
     fs::read_to_string(dir.join(FILE)).ok().map(|p| p.trim().to_string()).filter(|p| !p.is_empty())

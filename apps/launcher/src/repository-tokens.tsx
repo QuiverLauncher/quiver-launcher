@@ -15,7 +15,7 @@ import { useLauncher } from "./store";
 export function RepositoryTokens() {
   const { tokens, saveToken } = useLauncher();
   const hosts = Object.keys(tokens)
-    .filter((host) => host !== "github.com" && host !== "gitlab.com")
+    .filter((host) => host !== "github.com" && host !== "gitlab.com" && host !== "steamgriddb.com")
     .sort();
   const [host, setHost] = useState("");
   const [draft, setDraft] = useState("");

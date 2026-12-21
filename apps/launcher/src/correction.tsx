@@ -270,7 +270,7 @@ function CorrectionForm({
       </label>
       {topic && LAUNCHER_TOPICS.includes(topic) && (
         <p className="muted correction-hint -mt-1 text-xs text-muted">
-          <Trans>For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Player feedback.</Trans>
+          <Trans>For what the listing gets wrong, like the wrong program or game file. To say how it ran, use Reviews.</Trans>
         </p>
       )}
       <label className="field grid gap-1.5 text-[13px] text-muted">

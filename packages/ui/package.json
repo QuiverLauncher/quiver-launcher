@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./markdown": "./src/markdown.tsx",
+    "./readme-chapters": "./src/readme-chapters.tsx",
     "./discover": "./src/discover.tsx",
     "./featured": "./src/featured.ts",
     "./controls": "./src/controls.tsx",

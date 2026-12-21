@@ -12,12 +12,12 @@ import { DEFAULT_KEYS, DEFAULT_PAD, suspendSpatialNavigation, withDefaults } fro
 import { usePadLabels, usePads } from "../pad-hints";
 import { tvNative } from "./tvNative";
 import { useTvSettings } from "./mode";
-import { useWindowHeight } from "./useWindowHeight";
+import { useWindowSize } from "./useWindowHeight";
 import { TvContext, type Tv, type InputFamily } from "./context";
 import { keyAction, padAction, type InputAction } from "./input/actions";
 import { RepeatFilter } from "./input/repeat";
 import { InputGate } from "./input/gate";
-import { InputRouter } from "./input/router";
+import { InputRouter, LAYER } from "./input/router";
 import { closeSound, playFor, suspendSound } from "./sound";
 import { ConsoleCatalog } from "./consoles/consoles";
 import { useBridge } from "./useBridge";
@@ -43,6 +43,8 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
   const family: InputFamily = padLast ? familyOf(labels?.kind) : "keyboard";
   // The player's bindings, read when pressed: rebinding on the desktop applies here at once.
   const linux = launcher.config.os === "linux";
+  const android = launcher.config.os === "android";
+  const touch = android && !padLast && pads.length === 0;
   const { keys: savedKeys, pad: savedPad } = launcher.settings;
   const bindings = useMemo(() => ({ keys: withDefaults(savedKeys, DEFAULT_KEYS), pad: withDefaults(savedPad, DEFAULT_PAD) }), [savedKeys, savedPad]);
   const bound = useRef(bindings);
@@ -53,13 +55,13 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
   const [pointer, setPointer] = useState(false);
   /** A game TV mode started is running: input is closed and animations rest. */
   const [inGame, setInGame] = useState(false);
-  const height = useWindowHeight();
+  const { width, height } = useWindowSize();
   // While the file browser or a question is open, the keys and controllers are its (spatial.ts), not TV mode's. What
   // was held as it opened or closed is forgotten, and a hold given up: a release it took mustn't leave a direction
   // repeating, or the next press ignored.
   const browsing = useRef(picking);
   browsing.current = picking;
-  const scale = Math.max(0.6, (height / 720) * (launcher.settings.scale ?? 1));
+  const scale = Math.max(0.55, Math.min(height / 720, width / 960) * (launcher.settings.scale ?? 1));
 
   const router = useMemo(() => new InputRouter(), []);
   // Each press with its sound (Settings → Sounds), then to whatever is on top.
@@ -86,6 +88,36 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
   useEffect(() => {
     void tvNative.focus().catch(() => {});
   }, []);
+
+  // On Android, lock TV mode to sensor-landscape with light-on-dark system bars, and restore auto-rotation + launcher theme bars on exit.
+  const themeRef = useRef(launcher.settings.theme);
+  themeRef.current = launcher.settings.theme;
+  useEffect(() => {
+    if (!android) return;
+    void native.setOrientation(true).catch(() => {});
+    return () => {
+      void native.setOrientation(false).catch(() => {});
+      const theme = themeRef.current;
+      void native.setTheme(theme === "light" || theme === "dark" ? theme : null).catch(() => {});
+    };
+  }, [android]);
+
+  // Android hardware/gesture Back steps back through TV overlays/tabs, and exits TV mode from top-level Home.
+  useEffect(() => {
+    if (!android) return;
+    const onBack = (e: Event) => {
+      if (browsing.current) return;
+      e.preventDefault();
+      if ((router.topLayer ?? LAYER.view) > LAYER.view || router.hints().some((h) => h.action === "back")) {
+        router.dispatch({ action: "back", phase: "press" });
+        router.dispatch({ action: "back", phase: "release" });
+      } else {
+        exit();
+      }
+    };
+    window.addEventListener("quiver-android-back", onBack);
+    return () => window.removeEventListener("quiver-android-back", onBack);
+  }, [android, router, exit]);
 
   // The chosen monitor (Settings → Screen).
   const monitor = settings.monitor;
@@ -233,17 +265,18 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
       scale,
       pads,
       pointer,
+      touch,
       tap,
       play: flow.play,
       exit,
     }),
-    [bindings, labels, settings, setSettings, router, family, bridge, consoles, scale, pads, pointer, tap, flow.play, exit],
+    [bindings, labels, settings, setSettings, router, family, bridge, consoles, scale, pads, pointer, touch, tap, flow.play, exit],
   );
 
   return (
     <TvContext.Provider value={value}>
       <div
-        className={`tv-root fixed inset-0 z-1000 grid cursor-default select-none grid-cols-[minmax(0,1fr)] grid-rows-[calc(var(--u)*64)_minmax(0,1fr)_calc(var(--u)*54)] overflow-hidden bg-[#090c12] bg-[image:radial-gradient(calc(var(--u)*1100)_calc(var(--u)*640)_at_12%_-12%,#22324b_0%,transparent_62%),radial-gradient(calc(var(--u)*900)_calc(var(--u)*520)_at_100%_110%,#15233a_0%,transparent_60%),linear-gradient(180deg,#111824_0%,#090c12_100%)] font-['Inter_Variable',Inter,'Segoe_UI',system-ui,sans-serif] text-[#f1f5f9]${settings.reduceMotion ? " tv-reduce-motion" : ""}${picking ? " tv-asking" : ""}${pointer ? " tv-pointer" : ""}${inGame ? " tv-in-game" : ""}`}
+        className={`tv-root fixed inset-0 z-1000 box-border grid cursor-default select-none grid-cols-[minmax(0,1fr)] grid-rows-[max(44px,calc(var(--u)*64))_minmax(0,1fr)_max(44px,calc(var(--u)*54))] overflow-hidden bg-[#090c12] bg-[image:radial-gradient(calc(var(--u)*1100)_calc(var(--u)*640)_at_12%_-12%,#22324b_0%,transparent_62%),radial-gradient(calc(var(--u)*900)_calc(var(--u)*520)_at_100%_110%,#15233a_0%,transparent_60%),linear-gradient(180deg,#111824_0%,#090c12_100%)] font-['Inter_Variable',Inter,'Segoe_UI',system-ui,sans-serif] text-[#f1f5f9]${settings.reduceMotion ? " tv-reduce-motion" : ""}${picking ? " tv-asking" : ""}${pointer ? " tv-pointer" : ""}${inGame ? " tv-in-game" : ""}`}
         style={{ "--u": `${scale}px` } as CSSProperties}
         role="application"
         aria-label={t`Quiver Launcher, TV mode`}

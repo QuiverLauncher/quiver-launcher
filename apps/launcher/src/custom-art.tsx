@@ -4,15 +4,11 @@
  * launcher keeps a copy of (custom_art.rs). Only a cover's address syncs: the
  * account has the one field for it.
  */
-import { useState } from "react";
-import { Trans } from "@lingui/react/macro";
-import { msg, t } from "@lingui/core/macro";
+import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { X } from "lucide-react";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
-import { native } from "./native";
 import { resolveCachedArt, type CachedArt } from "./library-art";
 
 export type ArtSlot = "box" | "cover" | "banner" | "icon" | "logo";
@@ -25,7 +21,7 @@ const isFile = (value: string) => value.startsWith(FILE);
 export const artFile = (name: string) => `${FILE}${name}`;
 
 /** The address to show a picture from, preferring a local cached copy for `https://` URLs when available. */
-const artSrc = (value: string, cached?: CachedArt) => (isFile(value) ? convertFileSrc(value.slice(FILE.length), "quiverart") : resolveCachedArt(value, cached));
+export const artSrc = (value: string, cached?: CachedArt) => (isFile(value) ? convertFileSrc(value.slice(FILE.length), "quiverart") : resolveCachedArt(value, cached));
 
 export const isArtAddress = (value: string) => /^https:\/\/\S+$/.test(value);
 
@@ -55,13 +51,14 @@ export function withPictures(entry: Entry, { cover: address, pictures: own = {} 
   };
 }
 
-const SLOTS: { slot: ArtSlot; label: MessageDescriptor; address: MessageDescriptor; hint: MessageDescriptor; shape: string; catalog: (entry: Entry) => string | undefined }[] = [
+export const ART_SLOTS: { slot: ArtSlot; label: MessageDescriptor; address: MessageDescriptor; hint: MessageDescriptor; shape: string; catalog: (entry: Entry) => string | undefined }[] = [
   { slot: "box", label: msg`Box art`, address: msg`Box art address`, hint: msg`Portrait, about 600×900. The library's cards and TV mode.`, shape: "2 / 3", catalog: (e) => e.libraryArt?.capsule },
   { slot: "cover", label: msg`Cover`, address: msg`Cover address`, hint: msg`Wide, about 920×430. The Cover view, and anywhere there's no box art.`, shape: "920 / 430", catalog: (e) => e.libraryArt?.header },
   { slot: "banner", label: msg`Banner`, address: msg`Banner address`, hint: msg`Very wide, about 1920×620. Behind the app's page and Continue playing.`, shape: "1920 / 620", catalog: (e) => e.libraryArt?.hero },
   { slot: "icon", label: msg`Icon`, address: msg`Icon address`, hint: msg`Square, about 512×512. The app's page, the Icon view and its shortcuts.`, shape: "1", catalog: (e) => e.artwork },
   { slot: "logo", label: msg`Logo`, address: msg`Logo address`, hint: msg`A transparent PNG. For its Steam shortcut.`, shape: "16 / 9", catalog: (e) => e.libraryArt?.logo },
 ];
+const SLOTS = ART_SLOTS;
 
 /** A kind of picture's name, where it shows and how big it is, and its shape (a CSS aspect ratio), for a choice of where a picture goes. */
 export function slotWords(slot: ArtSlot) {
@@ -93,92 +90,3 @@ export function fromArtValues(values: ArtValues): Required<Pick<Overrides, "pict
 
 /** Whether every picture is an address that can be used, or a file. */
 export const artValuesOk = (values: ArtValues) => Object.values(values).every((value) => !value.trim() || isFile(value) || isArtAddress(value.trim()));
-
-function ArtField({ field, value, fallback, cached, canPick, onChange }: { field: (typeof SLOTS)[number]; value: string; fallback?: string; cached?: CachedArt; canPick: boolean; onChange: (value: string) => void }) {
-  const [failed, setFailed] = useState<string>();
-  const [problem, setProblem] = useState<string>();
-  const typed = value.trim();
-  const preview = typed && (isFile(typed) || isArtAddress(typed)) ? artSrc(typed, cached) : !typed ? fallback : undefined;
-  const label = i18n._(field.label);
-  return (
-    <div className="art-field grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2.5" data-slot={field.slot}>
-      <div className="art-preview w-16 overflow-hidden rounded-lg border border-line-strong bg-field" style={{ aspectRatio: field.shape }}>
-        {preview && failed !== preview && (
-          <img
-            key={preview}
-            src={preview}
-            alt=""
-            className={`block h-full w-full ${field.slot === "logo" || field.slot === "icon" ? "object-contain" : "object-cover"}`}
-            onError={() => setFailed(preview)}
-          />
-        )}
-      </div>
-      <div className="art-inputs grid min-w-0 gap-[5px]">
-        <span className="field-label text-[13px] font-medium text-text-3">{label}</span>
-        <div className="art-input flex min-w-0 items-center gap-1">
-          {isFile(typed) ? (
-            <span className="art-file min-w-0 flex-1 text-[13px] text-text-2">
-              <Trans>Picture from this computer</Trans>
-            </span>
-          ) : (
-            <input
-              className="min-h-[34px] w-full min-w-0 flex-1 rounded-lg border border-line-strong bg-[var(--input-bg)] px-2.5 py-1.5 text-[13px] text-fg outline-none transition-colors focus:border-accent"
-              aria-label={i18n._(field.address)}
-              placeholder="https://…"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-            />
-          )}
-          {typed && (
-            <button
-              type="button"
-              className="panel-close grid size-7 flex-none place-items-center rounded-lg text-text-3 transition-colors hover:bg-field-hover hover:text-strong"
-              aria-label={t`Clear ${label}`}
-              title={t`Clear ${label}`}
-              onClick={() => onChange("")}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        {canPick && (
-          <button
-            type="button"
-            className="link-button cursor-pointer justify-self-start border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
-            aria-label={t`Choose a file for ${label}`}
-            onClick={() => {
-              setProblem(undefined);
-              native.pickArtwork(t`Choose a picture`, field.slot).then(
-                (file) => file && onChange(`${FILE}${file}`),
-                (e) => setProblem(String(e)),
-              );
-            }}
-          >
-            <Trans>Choose a file…</Trans>
-          </button>
-        )}
-        <p className="muted small m-0 text-xs text-muted">{i18n._(field.hint)}</p>
-        {problem && <p className="job-error m-0 text-[13px] text-danger">{problem}</p>}
-        {preview && failed === preview && (
-          <p className="job-error m-0 text-[13px] text-danger">
-            <Trans>That picture didn&apos;t load.</Trans>
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** A field for each of an app's pictures, showing the catalog's where it has none of the player's. */
-export function ArtFields({ values, catalog, cached, canPick, onChange }: { values: ArtValues; catalog?: Entry; cached?: CachedArt; canPick: boolean; onChange: (values: ArtValues) => void }) {
-  return (
-    <>
-      {SLOTS.map((field) => (
-        <ArtField key={field.slot} field={field} value={values[field.slot]} fallback={catalog && field.catalog(catalog)} cached={cached} canPick={canPick} onChange={(value) => onChange({ ...values, [field.slot]: value })} />
-      ))}
-      <p className="muted small m-0 text-xs text-muted">
-        <Trans>A cover&apos;s address follows your account. The other pictures, and any from a file, stay on this computer.</Trans>
-      </p>
-    </>
-  );
-}

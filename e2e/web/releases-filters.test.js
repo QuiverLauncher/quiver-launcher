@@ -58,7 +58,7 @@ test("Releases filters: collapsible panel, Latest of each bundle, Always show in
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.locator('article[data-slug="test-port"]').first().hover();
     await page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await page.getByRole("tab", { name: /Releases/ }).click();
+    await page.getByRole("tab", { name: /Manage/ }).click();
 
     // Collapsed by default with consecutive nightlies bundled into one expandable row.
     const filtersBtn = page.getByRole("button", { name: /^Filters/ });
@@ -79,6 +79,7 @@ test("Releases filters: collapsible panel, Latest of each bundle, Always show in
 
     // Enable Platform only: Windows asset is hidden inside the expanded 2.0.0 release.
     await page.getByRole("button", { name: "Platform only" }).click();
+    await page.locator(".release-summary", { hasText: "2.0.0" }).first().click();
     await page.getByText(/1 file for another platform hidden by Platform only/).waitFor();
 
     // Collapse Filters: shows active count and plain-words summary.
@@ -95,9 +96,10 @@ test("Releases filters: collapsible panel, Latest of each bundle, Always show in
     await page.getByRole("button", { name: /^Library$/i }).first().click();
     await page.locator('article[data-slug="app-1"]').first().hover();
     await page.locator('article[data-slug="app-1"] .card-open').first().click();
-    await page.getByRole("tab", { name: /Releases/ }).click();
+    await page.getByRole("tab", { name: /Manage/ }).click();
     await page.locator(".release-summary", { hasText: "2.0.0-nightly.2" }).waitFor();
     assert.equal(await page.locator(".release-summary", { hasText: "2.0.0-nightly.1" }).count(), 0);
+    await page.locator(".release-summary", { hasText: "2.0.0" }).first().click();
     await page.getByText(/1 file for another platform hidden by Platform only/).waitFor();
 
     assert.deepEqual(s.errors, []);
@@ -128,7 +130,7 @@ test("Installing an older release while Automatic updates are enabled asks wheth
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.locator('article[data-slug="test-port"]').first().hover();
     await page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await page.getByRole("tab", { name: /Releases/ }).click();
+    await page.getByRole("tab", { name: /Manage/ }).click();
 
     // Expand older 1.0.0 release and click Install.
     await page.locator(".release-summary", { hasText: "1.0.0" }).click();
@@ -173,7 +175,7 @@ test("Player feedback pins your own review cleanly without duplicating it and sh
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.locator('article[data-slug="test-port"]').first().hover();
     await page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await page.getByRole("tab", { name: /Player feedback/ }).click();
+    await page.getByRole("tab", { name: /Reviews/ }).click();
 
     await page.getByRole("button", { name: "Share how it ran" }).click();
     const dialog = page.locator('[role="dialog"]');
@@ -222,6 +224,7 @@ test("Manage tab shows My installation summary with clickable folder path and Up
     const folderBtn = summary.getByRole("button", { name: /\/home\/player\/Games\/Quiver\/test-port/ });
     await folderBtn.click();
     await s.until(() => s.app.execute(() => window.__calls.some((c) => c.cmd === "open_folder")));
+    await summary.locator(".manage-accordion").getByRole("button", { name: "Updates" }).click();
     await page.getByLabel(/Update method/).waitFor();
     assert.deepEqual(s.errors, []);
   } finally {
@@ -272,9 +275,10 @@ test("Setup includes Style your library preview and immediately completable Supp
     await setup.getByRole("radio", { name: /Single row/ }).click();
     assert.equal(await setup.getByRole("radio", { name: /Single row/ }).getAttribute("aria-checked"), "true");
 
-    // Jump to Support step: Start using Quiver is immediately enabled (no wait timer).
-    await page.getByRole("button", { name: "Support" }).click();
-    await setup.getByRole("heading", { name: "Keep Quiver going" }).waitFor();
+    // Jump to Community step: clean community links with zero Patreon/donation copy and immediately enabled finish button.
+    await page.getByLabel("Setup steps").getByRole("button", { name: "Community" }).click();
+    await setup.getByRole("heading", { name: "You're all set" }).waitFor();
+    assert.equal(await setup.getByText(/Patreon|Donate/i).count(), 0, "no donation or Patreon prompts in Setup");
     const startBtn = setup.getByRole("button", { name: "Start using Quiver" });
     assert.ok(await startBtn.isEnabled(), "Start using Quiver is not locked behind a timer");
     await startBtn.click();

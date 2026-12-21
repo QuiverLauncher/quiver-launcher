@@ -120,8 +120,12 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       // Less the 40px the row's box reaches up over its cards, for the big card's border and glow (app.css).
       const room = view.clientHeight - GAP - 12 - HEAD - top - ghost;
       const high = banner?.offsetHeight ?? 0;
-      // The room kept for no banner goes first, all of it if need be, as a banner's height does down to MIN_BANNER.
-      const spare = banner ? Math.max(0, high - MIN_BANNER) : ghost;
+      // Never shrink the banner shorter than its visible title + controls, or narrow phone titles get sliced in half.
+      const bannerInner = banner?.querySelector<HTMLElement>(".banner-slide[data-current] .continue-inner") ?? banner?.querySelector<HTMLElement>(".continue-inner");
+      const contentMin = bannerInner ? Math.ceil(bannerInner.scrollHeight) : 0;
+      const minBanner = Math.max(MIN_BANNER, Math.min(high, contentMin));
+      // The room kept for no banner goes first, all of it if need be, as a banner's height does down to minBanner.
+      const spare = banner ? Math.max(0, high - minBanner) : ghost;
       let grow = Math.min(1.8, room / tall);
       let shorter = 0;
       if (grow < 1.3) {
@@ -129,6 +133,9 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
         grow = Math.max(1, (room + shorter) / tall);
       }
       grow = Math.min(1.8, Math.max(1, grow));
+      // On very short viewports (e.g. phone landscape), let the page scroll rather than clipping the banner or card row.
+      const tight = room + shorter < tall;
+      view.style.overflowY = tight ? "auto" : "hidden";
       if (banner && shorter > 0) {
         banner.style.setProperty("--fit-h", `${high - shorter}px`);
         banner.classList.add("fit-banner");

@@ -4,7 +4,7 @@
  * Also the console picker, used here (Unassigned games) and by Details.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -184,7 +184,7 @@ function Unassigned({ onClose }: { onClose: () => void }) {
   return (
     <>
       <section
-        className="tv-overlay tv-settings fixed inset-0 z-10 flex flex-col bg-[linear-gradient(90deg,#070a10f8_0%,#070a10ee_55%,#070a10cc_100%)] px-[calc(var(--u)*120)] pt-10 pb-[calc(var(--u)*70)] backdrop-blur-[min(calc(var(--u)*10),20px)] animate-[tv-fade_180ms_ease]"
+        className="tv-overlay tv-settings fixed inset-0 z-10 flex flex-col bg-[linear-gradient(90deg,#070a10f8_0%,#070a10ee_55%,#070a10cc_100%)] px-[clamp(24px,8vw,calc(var(--u)*120))] pt-[max(24px,calc(var(--u)*40))] pb-[max(56px,calc(var(--u)*70))] backdrop-blur-[min(calc(var(--u)*10),20px)] animate-[tv-fade_180ms_ease]"
         role="dialog"
         aria-label={title}
       >
@@ -211,7 +211,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
 
   const onOffOptions = onOff();
   const aToZ = t({ message: "A–Z", comment: "TV mode's order of tabs or games: by name" });
+  const android = bridge.config.os === "android";
   const rows: Row[] = [
+    ...(android ? [{ kind: "action" as const, label: t`Exit TV mode`, detail: t`Back to standard view`, run: exit }] : []),
     {
       kind: "choice",
       label: t`Updates when playing`,
@@ -287,23 +289,27 @@ export function Settings({ onClose }: { onClose: () => void }) {
       value: s.sounds,
       set: set("sounds"),
     },
-    {
-      // The launcher's setting (Settings → Controllers): off, or the buttons that close a game.
-      kind: "choice",
-      label: t`Close a game from the controller`,
-      detail: t`Hold these buttons together for a second while a game runs, for games with no way to quit`,
-      options: [
-        onOffOptions[1],
-        ...CLOSE_COMBOS.map((buttons) => ({ value: buttons.join("+"), label: buttons.map((b) => padLabel("pad", b, labels)).join(" + ") })),
-      ],
-      value: launcher.settings.closeComboOff ? false : (launcher.settings.closeCombo ?? CLOSE_COMBOS[0]).join("+"),
-      set: (value) =>
-        launcher.setSettings((settings) =>
-          value === false
-            ? { ...settings, closeComboOff: true }
-            : { ...settings, closeComboOff: false, closeCombo: value === CLOSE_COMBOS[0].join("+") ? undefined : String(value).split("+") },
-        ),
-    },
+    ...(!android
+      ? [
+          {
+            // The launcher's setting (Settings → Controllers): off, or the buttons that close a game.
+            kind: "choice" as const,
+            label: t`Close a game from the controller`,
+            detail: t`Hold these buttons together for a second while a game runs, for games with no way to quit`,
+            options: [
+              onOffOptions[1],
+              ...CLOSE_COMBOS.map((buttons) => ({ value: buttons.join("+"), label: buttons.map((b) => padLabel("pad", b, labels)).join(" + ") })),
+            ],
+            value: launcher.settings.closeComboOff ? false : (launcher.settings.closeCombo ?? CLOSE_COMBOS[0]).join("+"),
+            set: (value: unknown) =>
+              launcher.setSettings((settings) =>
+                value === false
+                  ? { ...settings, closeComboOff: true }
+                  : { ...settings, closeComboOff: false, closeCombo: value === CLOSE_COMBOS[0].join("+") ? undefined : String(value).split("+") },
+              ),
+          },
+        ]
+      : []),
     ...(bridge.config.os === "linux"
       ? [
           {
@@ -316,22 +322,26 @@ export function Settings({ onClose }: { onClose: () => void }) {
           },
         ]
       : []),
-    {
-      kind: "choice",
-      label: t({ message: "Screen", comment: "TV mode setting: the monitor it fills" }),
-      detail: t`Which monitor TV mode fills`,
-      options: [
-        { value: null, label: t({ message: "Where Quiver is", comment: "TV mode setting, Screen: the monitor Quiver's window is on" }) },
-        ...monitors.map((m) => ({ value: m, label: m.replace(/^\\\\\.\\/, "") })),
-      ],
-      value: s.monitor,
-      set: (value) => {
-        set("monitor")(value);
-        void tvNative.useMonitor((value as string | null) ?? null).catch(() => {});
-      },
-    },
+    ...(!android
+      ? [
+          {
+            kind: "choice" as const,
+            label: t({ message: "Screen", comment: "TV mode setting: the monitor it fills" }),
+            detail: t`Which monitor TV mode fills`,
+            options: [
+              { value: null, label: t({ message: "Where Quiver is", comment: "TV mode setting, Screen: the monitor Quiver's window is on" }) },
+              ...monitors.map((m) => ({ value: m, label: m.replace(/^\\\\\.\\/, "") })),
+            ],
+            value: s.monitor,
+            set: (value: unknown) => {
+              set("monitor")(value);
+              void tvNative.useMonitor((value as string | null) ?? null).catch(() => {});
+            },
+          },
+        ]
+      : []),
     { kind: "action", label: t`Unassigned games`, detail: t`Give games under Other their console`, value: String(unassigned), run: () => setScreen("unassigned") },
-    { kind: "action", label: t`Switch to desktop mode`, detail: t`Signing in and accounts are there too`, run: exit },
+    ...(!android ? [{ kind: "action" as const, label: t`Switch to desktop mode`, detail: t`Signing in and accounts are there too`, run: exit }] : []),
     // Steam's Game Mode has no window buttons: the way out of Quiver, back to Steam.
     ...(launcher.config.gameMode
       ? [{ kind: "action" as const, label: t`Close Quiver`, detail: t`Back to Steam`, run: () => void native.closeWindow() }]
@@ -343,11 +353,23 @@ export function Settings({ onClose }: { onClose: () => void }) {
   return (
     <>
       <section
-        className="tv-overlay tv-settings fixed inset-0 z-10 flex flex-col bg-[linear-gradient(90deg,#070a10f8_0%,#070a10ee_55%,#070a10cc_100%)] px-[calc(var(--u)*120)] pt-10 pb-[calc(var(--u)*70)] backdrop-blur-[min(calc(var(--u)*10),20px)] animate-[tv-fade_180ms_ease]"
+        className="tv-overlay tv-settings fixed inset-0 z-10 flex flex-col bg-[linear-gradient(90deg,#070a10f8_0%,#070a10ee_55%,#070a10cc_100%)] px-[clamp(24px,8vw,calc(var(--u)*120))] pt-[max(24px,calc(var(--u)*40))] pb-[max(56px,calc(var(--u)*70))] backdrop-blur-[min(calc(var(--u)*10),20px)] animate-[tv-fade_180ms_ease]"
         role="dialog"
         aria-label={title}
       >
-        <h2 className="m-0 mb-1.5 text-[calc(var(--u)*28)] font-extrabold">{title}</h2>
+        <div className="mb-1.5 flex max-w-[calc(var(--u)*760)] items-center justify-between gap-3">
+          <h2 className="m-0 text-[calc(var(--u)*28)] font-extrabold">{title}</h2>
+          {android && (
+            <button
+              type="button"
+              className="inline-flex h-[32px] w-[32px] shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/14 bg-white/8 text-[#f1f5f9] active:bg-white/20"
+              aria-label={t`Close`}
+              onClick={onClose}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <RowList rows={rows} {...list} />
       </section>
       {screen === "unassigned" && <Unassigned onClose={() => setScreen("main")} />}

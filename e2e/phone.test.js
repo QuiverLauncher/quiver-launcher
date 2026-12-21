@@ -70,6 +70,111 @@ test("an app removed in Android's settings while Quiver stayed in view offers Ge
   }
 });
 
+test("narrow portrait keeps banner Play, Update and Catalog on one row and shortens clipped search placeholders", async () => {
+  const outdated = {
+    library: state.library,
+    installs: {
+      "entry_test-port": { version: "0.9.0", folder: "test-port", executables: [], lastPlayed: Date.now() - 3600_000, playTime: 5400 },
+    },
+  };
+  const s = await openPhone({
+    device: "Galaxy S8",
+    theme: "dark",
+    state: outdated,
+    prepare: (api) =>
+      api.setReleases("test-port", [
+        {
+          id: "release_test-port_1.0.0",
+          version: "1.0.0",
+          releasedAt: Date.UTC(2026, 1, 1),
+          prerelease: false,
+          assets: [
+            {
+              id: "asset_test-port_android",
+              url: `${api.api}/files/test-port-android.apk`,
+              filename: "test-port-android.apk",
+              os: "android",
+              architecture: "arm64",
+              format: "apk",
+              size: 1024,
+              checksum: "sha256:" + "a".repeat(64),
+            },
+          ],
+        },
+      ]),
+  });
+  try {
+    const { page } = s;
+    await page.locator(".continue-play").waitFor();
+    await page.locator(".continue-update").waitFor();
+    await page.locator(".continue-page").waitFor();
+    const boxes = await page.evaluate(() => {
+      const rect = (sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect();
+        return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right) } : null;
+      };
+      return {
+        play: rect(".continue-play"),
+        update: rect(".continue-update"),
+        catalog: rect(".continue-page"),
+        bannerRight: Math.round(document.querySelector(".continue")?.getBoundingClientRect().right ?? 0),
+        libPlaceholder: document.querySelector(".library-search input")?.getAttribute("placeholder"),
+      };
+    });
+    assert.ok(boxes.play && boxes.update && boxes.catalog, "all three banner buttons are present");
+    assert.ok(Math.abs(boxes.play.top - boxes.update.top) <= 2, `Update wrapped onto another row: ${JSON.stringify(boxes)}`);
+    assert.ok(Math.abs(boxes.play.top - boxes.catalog.top) <= 2, `Catalog wrapped onto another row: ${JSON.stringify(boxes)}`);
+    assert.ok(boxes.catalog.right <= boxes.bannerRight + 1, `Catalog overflowed banner: ${JSON.stringify(boxes)}`);
+    assert.equal(boxes.libPlaceholder, "Search…", "clipped library search placeholder shortens to Search…");
+    assert.deepEqual(await sideways(page), { by: 0, elements: [] }, "narrow library scrolls sideways");
+    // Discover's longer placeholder ("Search ports, games and tools") also shortens when it doesn't fit.
+    await page.locator(".topbar nav button", { hasText: "Discover" }).click();
+    await page.locator(".browse-search input").waitFor();
+    await page.waitForFunction(() => document.querySelector(".browse-search input")?.getAttribute("placeholder") === "Search…");
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV mode on Android locks landscape, shows touch Menu/Exit controls, and backs out cleanly", async () => {
+  const s = await openPhone({ device: "Pixel 7", theme: "dark", state });
+  try {
+    const { page } = s;
+    await page.locator('button[aria-label="TV mode"]').click();
+    await page.locator(".tv-root").waitFor();
+    const entered = await page.evaluate(() => ({
+      locked: window.__calls.some((c) => c.cmd === "set_orientation" && c.args.landscape === true),
+      keyGlyphs: document.querySelectorAll(".tv-topbar .tv-glyph-button, .tv-hints .tv-glyph").length,
+      hasMenu: Boolean(document.querySelector(".tv-touch-menu")),
+      hasExit: Boolean(document.querySelector(".tv-touch-exit")),
+    }));
+    assert.equal(entered.locked, true, "requests landscape orientation on Android");
+    assert.equal(entered.keyGlyphs, 0, "hides desktop keyboard keycaps on touch Android");
+    assert.equal(entered.hasMenu, true, "shows touch Menu button in top bar");
+    assert.equal(entered.hasExit, true, "shows touch Exit button in top bar");
+    // Opening Menu puts Exit TV mode right at the top and hides desktop-only Screen / Close combo rows.
+    await page.locator(".tv-touch-menu").click();
+    await page.locator(".tv-settings").waitFor();
+    const rows = await page.locator(".tv-settings-list li .tv-settings-label").allTextContents();
+    assert.match(rows[0], /^Exit TV mode/);
+    assert.ok(!rows.some((r) => /^Screen/.test(r)), "omits desktop monitor picker on Android");
+    assert.ok(!rows.some((r) => /Close a game from the controller/.test(r)), "omits desktop close combo on Android");
+    // Android Back closes Settings first, then exits TV mode from top-level Home.
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("quiver-android-back", { cancelable: true })));
+    await page.waitForFunction(() => !document.querySelector(".tv-settings"));
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("quiver-android-back", { cancelable: true })));
+    await page.waitForFunction(() => !document.querySelector(".tv-root"));
+    const unlocked = await page.evaluate(() => window.__calls.some((c) => c.cmd === "set_orientation" && c.args.landscape === false));
+    assert.equal(unlocked, true, "restores auto-rotation on exit");
+    // Re-entering and tapping the top-bar Exit button leaves TV mode in one tap.
+    await page.locator('button[aria-label="TV mode"]').click();
+    await page.locator(".tv-touch-exit").click();
+    await page.waitForFunction(() => !document.querySelector(".tv-root"));
+  } finally {
+    await s.close();
+  }
+});
+
 for (const [device, theme] of [
   ["Pixel 7", "dark"],
   ["Galaxy S8", "light"],
@@ -181,7 +286,7 @@ for (const [device, theme] of [
       await page.locator(".port-panel .port-open", { hasText: "Test Port" }).click();
       await page.locator(".detail-tabs").waitFor();
       await check("06-app");
-      for (const [i, name] of ["Releases", "Player feedback"].entries()) {
+      for (const [i, name] of ["Manage", "Reviews"].entries()) {
         await page.getByRole("tab", { name }).click();
         await check(`0${7 + i}-app-${name.toLowerCase().replace(" ", "-")}`);
       }

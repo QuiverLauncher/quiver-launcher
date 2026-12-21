@@ -6,15 +6,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.result.ActivityResult
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -39,6 +45,16 @@ class UrlArgs {
   lateinit var url: String
 }
 
+@InvokeArg
+class SystemBarsArgs {
+  var light: Boolean? = null
+}
+
+@InvokeArg
+class OrientationArgs {
+  var landscape: Boolean = false
+}
+
 private const val NEWER_COPY = "A newer copy of this app is already on this device, and Android won't replace it with an older one. To install this version, uninstall that copy in Android's settings first."
 
 /**
@@ -47,6 +63,33 @@ private const val NEWER_COPY = "A newer copy of this app is already on this devi
  */
 @TauriPlugin
 class ApkPlugin(private val activity: Activity) : Plugin(activity) {
+  companion object {
+    @Volatile
+    var immersive: Boolean = false
+
+    fun applyImmersive(activity: Activity) {
+      val window = activity.window ?: return
+      val controller = WindowCompat.getInsetsController(window, window.decorView)
+      if (immersive) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+          }
+        }
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+      } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+      }
+    }
+  }
+
   private val packages get() = activity.packageManager
 
   /**
@@ -193,6 +236,35 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject("Couldn't install the app: ${e.message}")
       }
     }.start()
+  }
+
+  /** Matches Android's status and navigation bar icon contrast to Quiver's light or dark theme (null follows system). */
+  @Command
+  fun setSystemBars(invoke: Invoke) {
+    val args = invoke.parseArgs(SystemBarsArgs::class.java)
+    val light = args.light ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES)
+    activity.runOnUiThread {
+      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      controller.isAppearanceLightStatusBars = light
+      controller.isAppearanceLightNavigationBars = light
+    }
+    invoke.resolve()
+  }
+
+  /** Locks Android to immersive sensor-landscape (TV mode) or restores normal bars and auto-rotation. */
+  @Command
+  fun setOrientation(invoke: Invoke) {
+    val landscape = invoke.parseArgs(OrientationArgs::class.java).landscape
+    immersive = landscape
+    activity.runOnUiThread {
+      activity.requestedOrientation = if (landscape) {
+        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+      } else {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+      applyImmersive(activity)
+    }
+    invoke.resolve()
   }
 
   /** The package installer's answer for one install. */
