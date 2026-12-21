@@ -107,7 +107,7 @@ const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimE
 const SITE = "https://quiverlauncher.com";
 
 const OVERLAY_CLASS =
-  "overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]";
+  "overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))]";
 const DETAIL_CHOOSE_CLASS =
   "detail choose relative max-h-full min-w-0 max-w-full w-[min(480px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]";
 const DETAIL_BODY_CLASS = "detail-body flex flex-col gap-3 px-6 pt-5 pb-6";
@@ -594,7 +594,7 @@ export function App() {
         {/* Unless the player hid it, or kept just its icon (Settings → Top Bar's Home button). */}
         {brandHome !== "none" && (
           <button
-            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 [[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
+            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 min-[521px]:[[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
             tabIndex={-1}
             aria-label={t`Quiver Launcher: go to your library`}
             onClick={() => switchTab("library")}
@@ -987,7 +987,7 @@ function BackToTop() {
   return (
     // A click doesn't take the focus, so it goes up from wherever it was.
     <button
-      className="back-to-top fixed right-[var(--gutter)] bottom-[calc(24px+var(--pad-hints,env(safe-area-inset-bottom,0px)))] z-4 grid size-11 place-items-center rounded-full border border-line-strong bg-panel p-0 text-strong shadow-[0_6px_18px_rgb(0_0_0/0.3)] hover:border-accent hover:text-accent"
+      className="back-to-top fixed right-[calc(var(--gutter)+env(safe-area-inset-right,0px))] bottom-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px)))] z-4 grid size-11 place-items-center rounded-full border border-line-strong bg-panel p-0 text-strong shadow-[0_6px_18px_rgb(0_0_0/0.3)] hover:border-accent hover:text-accent"
       aria-label={t`Back to top`}
       title={t`Back to top`}
       onMouseDown={(e) => e.preventDefault()}
@@ -1776,11 +1776,11 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     </>
   );
   const heroPrimary =
-    "primary inline-flex min-h-[44px] w-auto min-w-[200px] items-center justify-center gap-2 rounded-[10px] bg-accent px-5 text-[15px] font-semibold whitespace-nowrap text-on-accent transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 hover:bg-accent-hover motion-reduce:transition-none [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:rounded-xl [.app-page[data-tv]_&]:px-7 [.app-page[data-tv]_&]:text-lg";
+    "primary inline-flex min-h-[44px] w-auto min-w-[200px] items-center justify-center gap-2 rounded-[10px] bg-accent px-5 text-[15px] font-semibold whitespace-nowrap text-on-accent transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 hover:bg-accent-hover motion-reduce:transition-none max-[600px]:min-w-[120px] max-[600px]:flex-1 [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:rounded-xl [.app-page[data-tv]_&]:px-7 [.app-page[data-tv]_&]:text-lg";
   const heroPrimaryWide = `${heroPrimary} wide`;
   const heroSecondary =
-    "inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--button)_85%,transparent)] px-5 text-[15px] font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line-strong)] backdrop-blur-[6px] transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 hover:bg-[var(--button-hover)] motion-reduce:transition-none [.app-backdrop.has-art_&]:border [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.66)] [.app-backdrop.has-art_&]:text-[#f3f7fb] [.app-backdrop.has-art_&]:shadow-none [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:border-white/34 [.app-backdrop.has-art_&]:hover:bg-[rgb(20_28_40/0.84)] [.app-backdrop.has-art_&]:hover:text-white [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:rounded-xl [.app-page[data-tv]_&]:px-7 [.app-page[data-tv]_&]:text-lg";
-  const heroRow = "row flex flex-nowrap items-center gap-3";
+    "inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--button)_85%,transparent)] px-5 text-[15px] font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line-strong)] backdrop-blur-[6px] transition-[background-color,color,border-color,box-shadow,opacity,transform] duration-150 hover:bg-[var(--button-hover)] motion-reduce:transition-none max-[600px]:flex-initial max-[600px]:px-3.5 [.app-backdrop.has-art_&]:border [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.66)] [.app-backdrop.has-art_&]:text-[#f3f7fb] [.app-backdrop.has-art_&]:shadow-none [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:border-white/34 [.app-backdrop.has-art_&]:hover:bg-[rgb(20_28_40/0.84)] [.app-backdrop.has-art_&]:hover:text-white [.app-page[data-tv]_&]:min-h-[54px] [.app-page[data-tv]_&]:rounded-xl [.app-page[data-tv]_&]:px-7 [.app-page[data-tv]_&]:text-lg";
+  const heroRow = "row flex flex-nowrap items-center gap-3 max-[600px]:flex-wrap max-[600px]:gap-2";
   const cardPrimary =
     "primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover";
   const cardPrimaryWide = `${cardPrimary} wide w-full`;

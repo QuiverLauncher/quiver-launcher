@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { createPortal } from "react-dom";
 import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, Volume2, VolumeX } from "lucide-react";
 import { menuArrows } from "./card-menu";
-import { zoom } from "./zoom";
+import { safeAreaInsets, zoom } from "./zoom";
 import { t } from "@lingui/core/macro";
 import {
   HOME_CHOICE_CLASS,
@@ -772,9 +772,11 @@ function FloatingMenu({ x, y, alignRight = false, className, label: name, onClos
     const el = box.current;
     if (!el) return;
     const z = zoom();
+    const safe = safeAreaInsets();
     const [w, h] = [window.innerWidth / z, window.innerHeight / z];
+    const [minL, maxR, minT, maxB] = [safe.left / z + 8, w - safe.right / z - 8, safe.top / z + 8, h - safe.bottom / z - 8];
     const desiredLeft = alignRight ? x / z - el.offsetWidth : x / z;
-    setAt({ left: Math.max(8, Math.min(desiredLeft, w - el.offsetWidth - 8)), top: Math.max(8, Math.min(y / z, h - el.offsetHeight - 8)) });
+    setAt({ left: Math.max(minL, Math.min(desiredLeft, maxR - el.offsetWidth)), top: Math.max(minT, Math.min(y / z, maxB - el.offsetHeight)) });
     el.querySelector<HTMLElement>("[data-item]")?.focus({ preventScroll: true });
   }, [x, y, alignRight]);
   useEffect(() => {

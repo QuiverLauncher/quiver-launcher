@@ -608,7 +608,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       className={
         inSettings
           ? "view-options grid w-auto min-w-0 max-w-none gap-1.5"
-          : "view-options sectioned grid h-auto w-full grid-cols-2 grid-rows-[auto] content-start gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain min-[601px]:h-[min(540px,calc(100vh-140px))] min-[601px]:w-[min(760px,calc(100vw-60px))] min-[601px]:grid-cols-[200px_minmax(0,1fr)] min-[601px]:grid-rows-[auto_repeat(var(--nav-rows,12),auto)_1fr] min-[601px]:gap-x-4 min-[601px]:gap-y-1"
+          : "view-options sectioned grid h-auto w-full max-w-full grid-cols-2 grid-rows-[auto] content-start gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain min-[601px]:h-[min(540px,calc(100vh-140px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] min-[601px]:min-h-[200px] min-[601px]:w-[min(760px,calc(100vw-60px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] min-[601px]:grid-cols-[200px_minmax(0,1fr)] min-[601px]:grid-rows-[auto_repeat(var(--nav-rows,12),auto)_1fr] min-[601px]:gap-x-4 min-[601px]:gap-y-1"
       }
     >
       {/* The window's title, with its icon, over its sections' buttons (a sheet has its own title bar instead: app.css). */}

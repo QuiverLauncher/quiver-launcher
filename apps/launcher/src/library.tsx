@@ -44,7 +44,7 @@ import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
 import { GameTile, LibraryTile } from "./library-tile";
 import { closesOutside } from "./overlay";
-import { bottomInset, boxZoom, windowBox, zoom } from "./zoom";
+import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { LibraryBackground } from "./library-background";
 import { TickArea } from "./library-ticking";
 
@@ -2227,11 +2227,11 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
           tall ? "min-h-[320px] max-[600px]:min-h-[240px]" : "min-h-[196px] max-[600px]:min-h-[150px]"
         }`}
       >
-        <h2 className="continue-title m-0 flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-strong [text-shadow:var(--hero-shadow)] max-[600px]:text-[32px]">
+        <h2 className="continue-title m-0 flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-strong [text-shadow:var(--hero-shadow)] max-[600px]:text-[26px]">
           {/* Its icon before its name. */}
           <BannerIcon src={entry.artwork ?? entry.libraryArt?.logo} name={name} />
           {name}
-          {install && !install.local && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[18px]">{versionLabel(install.version)}</span>}
+          {install && !install.local && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[16px]">{versionLabel(install.version)}</span>}
         </h2>
         {/* Under the name, not a label over it: what this is, and when it was last played. */}
         <p className="continue-label order-[-1] m-0 mb-1.5 flex flex-wrap items-center gap-1.5 text-sm font-bold tracking-[0.06em] text-strong uppercase [text-shadow:var(--hero-shadow)]">
@@ -2254,14 +2254,14 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
             </>
           )}
         </p>
-        <div className="continue-action mt-auto flex translate-y-1.5 flex-wrap items-stretch gap-2.5 pt-4 opacity-0 transition-[opacity,transform] duration-200 focus-within:translate-y-0 focus-within:opacity-100 group-hover/banner:translate-y-0 group-hover/banner:opacity-100 group-hover/banners:translate-y-0 group-hover/banners:opacity-100 in-[.continue[data-focus='keys']]:translate-y-0 in-[.continue[data-focus='keys']]:opacity-100 [&_.wide]:w-auto [&_.wide]:min-w-[180px] [&_button]:m-0 [&_button]:box-border [&_button]:h-[42px] [&_button]:min-h-[42px] [&_button]:rounded-[10px] [&_button]:border-0 [&_button]:py-0 [&_button]:text-sm [&_button]:leading-none [&_button]:font-semibold">
+        <div className="continue-action mt-auto flex translate-y-1.5 flex-wrap items-stretch gap-2.5 pt-4 opacity-0 transition-[opacity,transform] duration-200 focus-within:translate-y-0 focus-within:opacity-100 group-hover/banner:translate-y-0 group-hover/banner:opacity-100 group-hover/banners:translate-y-0 group-hover/banners:opacity-100 in-[.continue[data-focus='keys']]:translate-y-0 in-[.continue[data-focus='keys']]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100 max-[600px]:gap-2 max-[600px]:pt-3 [&_.wide]:w-auto [&_.wide]:min-w-[180px] [&_button]:m-0 [&_button]:box-border [&_button]:h-[42px] [&_button]:min-h-[42px] [&_button]:rounded-[10px] [&_button]:border-0 [&_button]:py-0 [&_button]:text-sm [&_button]:leading-none [&_button]:font-semibold">
           {install && !jobs[entry.id] ? (
             <>
-              <button type="button" className="primary continue-play inline-flex min-w-[160px] items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover" onClick={() => void play(entry.id)}>
+              <button type="button" className="primary continue-play inline-flex min-w-[160px] items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover max-[600px]:min-w-[110px]" onClick={() => void play(entry.id)}>
                 <Play size={16} fill="currentColor" aria-hidden="true" /> <Trans comment="Button: start the app">Play</Trans>
               </button>
               {update && (
-                <button type="button" className="continue-update inline-flex items-center gap-2 rounded-[10px] border-0 bg-white/16 px-4 text-sm font-semibold text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26" onClick={() => void get(latest)}>
+                <button type="button" className='continue-update inline-flex items-center gap-2 rounded-[10px] border-0 bg-white/16 px-4 text-sm font-semibold text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26 [[data-theme="light"]_&]:bg-white/75 [[data-theme="light"]_&]:text-slate-900 [[data-theme="light"]_&]:hover:bg-white/90 [[data-theme="light"]_&]:focus-visible:bg-white/90' onClick={() => void get(latest)}>
                   <CloudDownload size={16} aria-hidden="true" /> <Trans>Update to {newer}</Trans>
                 </button>
               )}
@@ -2746,20 +2746,20 @@ export function Popover({
   const open = (keys: boolean, place: { above?: true; over?: number } = {}) => {
     const r = button.current!.getBoundingClientRect();
     // The interface size zooms the page; the panel's position is set in unzoomed pixels (zoom.ts).
-    const [z, box] = [boxZoom(), windowBox()];
+    const [z, box, safe] = [boxZoom(), windowBox(), safeAreaInsets()];
     const card = (button.current!.closest(".entry-card") ?? button.current!).getBoundingClientRect();
     const edge = ((alignWith && button.current!.closest(alignWith)) || button.current!).getBoundingClientRect();
     const side = sheet && sheetBeside ? button.current!.closest(sheetBeside)?.getBoundingClientRect() : undefined;
     setAt({
       // Where there's room beside it for the panel (300px wide at least); else at the window's edge as before.
-      ...(side && (box.width - side.right) / z >= 300 + 24 ? { beside: { left: side.right / z + 12, top: Math.max(12, r.top / z) } } : {}),
+      ...(side && (box.width - safe.right - side.right) / z >= 300 + 24 ? { beside: { left: side.right / z + 12, top: Math.max((safe.top + 12) / z, r.top / z) } } : {}),
       center: (card.left + card.width / 2) / z,
       left: r.left / z,
       right: (box.width - edge.right) / z,
       top: r.bottom / z + 6,
       bottom: (box.height - r.top) / z + 6,
       ...(keys ? { keys: true } : {}),
-      ...(place.above ? { above: (r.top - 14) / z } : {}),
+      ...(place.above ? { above: Math.max(120, (r.top - 14 - safe.top) / z) } : {}),
       ...(place.over !== undefined ? { over: place.over } : {}),
     });
   };
@@ -2809,18 +2809,21 @@ export function Popover({
     const p = panel.current;
     if (!at || !p || sheet) return;
     const clamp = () => {
-      // In a box's pixels (zoom.ts).
-      const [z, box] = [boxZoom(), windowBox()];
+      // In a box's pixels (zoom.ts), clear of Android status/nav bars and display cutouts.
+      const [z, box, safe] = [boxZoom(), windowBox(), safeAreaInsets()];
+      const topMin = safe.top + 8;
+      const leftMin = safe.left + 8;
+      const rightMax = box.width - safe.right - 8;
       const bottom = box.height - bottomInset() - 8;
-      const room = box.width - 16;
+      const room = Math.max(160, rightMax - leftMin);
       if (p.getBoundingClientRect().width > room) p.style.width = `${room / z}px`;
       const r = p.getBoundingClientRect();
-      const shift = r.left < 8 ? 8 - r.left : r.right > box.width - 8 ? box.width - 8 - r.right : 0;
+      const shift = r.left < leftMin ? leftMin - r.left : r.right > rightMax ? rightMax - r.right : 0;
       // Its left set outright: no centring on its button left over (align "center"), or that half its width put it out again.
       if (shift) Object.assign(p.style, { left: `${(r.left + shift) / z}px`, right: "auto", transform: "none" });
       const rv = p.getBoundingClientRect();
       if (at.point) {
-        const nextTop = Math.max(8, Math.min(at.top * z, bottom - rv.height)) / z;
+        const nextTop = Math.max(topMin, Math.min(at.top * z, bottom - rv.height)) / z;
         if (Math.abs(rv.top / z - nextTop) > 0.5) {
           Object.assign(p.style, { top: `${nextTop}px`, bottom: "auto" });
           haloMoved();
@@ -2830,17 +2833,17 @@ export function Popover({
       if (isCardMenu && !up) {
         const b = button.current?.getBoundingClientRect();
         if (rv.bottom > bottom) {
-          if (at.above === undefined && at.over === undefined && b && b.top - 14 >= rv.height && b.top - 14 > bottom - b.bottom - 6) {
+          if (at.above === undefined && at.over === undefined && b && b.top - 14 - safe.top >= rv.height && b.top - 14 - safe.top > bottom - b.bottom - 6) {
             open(Boolean(at.keys), { above: true });
             return;
           }
-          const nextTop = Math.max(8, bottom - rv.height) / z;
+          const nextTop = Math.max(topMin, bottom - rv.height) / z;
           if (Math.abs(rv.top / z - nextTop) > 0.5) {
             Object.assign(p.style, { top: `${nextTop}px`, bottom: "auto" });
             haloMoved();
           }
-        } else if (rv.top < 8) {
-          Object.assign(p.style, { top: `${8 / z}px`, bottom: "auto" });
+        } else if (rv.top < topMin) {
+          Object.assign(p.style, { top: `${topMin / z}px`, bottom: "auto" });
           haloMoved();
         }
         return;
@@ -2849,8 +2852,8 @@ export function Popover({
       // With hardly room either way (a card as tall as a phone's screen): over the button, as much as fits in the window.
       const b = button.current?.getBoundingClientRect();
       if (up || at.above !== undefined || at.over !== undefined || !b || (p.scrollHeight <= p.clientHeight + 1 && rv.bottom <= bottom)) return;
-      const [below, above, tall] = [bottom - b.bottom - 6, b.top - 14, p.scrollHeight * z];
-      if (Math.max(below, above) < Math.min(tall, 240)) open(Boolean(at.keys), { over: Math.max(8, Math.min(b.top, bottom - tall)) / z });
+      const [below, above, tall] = [bottom - b.bottom - 6, b.top - 14 - safe.top, p.scrollHeight * z];
+      if (Math.max(below, above) < Math.min(tall, 240)) open(Boolean(at.keys), { over: Math.max(topMin, Math.min(b.top, bottom - tall)) / z });
       else if (above > below) open(Boolean(at.keys), { above: true });
     };
     clamp();
@@ -3082,7 +3085,7 @@ export function Dialog({
   const scrolls = !className?.includes("overflow-hidden");
   return createPortal(
     <div
-      className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
+      className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
       data-over-menu={over ? "" : undefined}
       {...closesOutside(onClose)}
     >

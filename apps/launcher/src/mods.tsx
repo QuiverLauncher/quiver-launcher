@@ -326,7 +326,7 @@ function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; 
   const updateCount = updates.length;
   const modsPath = mods.path;
   return (
-    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-[var(--overlay)] p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(onClose)}>
+    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-[var(--overlay)] pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(onClose)}>
       <section
         className="detail choose mods relative h-[min(760px,100%)] max-h-full min-w-0 max-w-full w-[min(820px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]"
         role="dialog"

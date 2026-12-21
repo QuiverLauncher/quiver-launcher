@@ -4090,9 +4090,14 @@ fn backdrop(theme: tauri::Theme) -> tauri::window::Color {
 #[tauri::command]
 fn set_theme(window: tauri::WebviewWindow, theme: Option<String>) -> Result<(), String> {
     let theme = theme_of(theme.as_deref());
+    #[cfg(not(target_os = "android"))]
     window.set_theme(theme).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "android")]
+    let _ = window.set_theme(theme);
     let shown = theme.or_else(|| window.theme().ok()).unwrap_or(tauri::Theme::Dark);
     let _ = window.set_background_color(Some(backdrop(shown)));
+    #[cfg(target_os = "android")]
+    android::set_system_bars(theme.map(|t| matches!(t, tauri::Theme::Light)));
     Ok(())
 }
 
@@ -4480,6 +4485,8 @@ pub fn run() {
                     let _ = window.set_background_color(Some(backdrop(theme)));
                 }
             }
+            #[cfg(target_os = "android")]
+            android::set_system_bars(theme_of(settings["theme"].as_str()).map(|t| matches!(t, tauri::Theme::Light)));
             #[cfg(windows)]
             if unseen {
                 app.state::<tray::Tray>().wait_to_show(tray::OnShow { maximize, fullscreen: full.then_some(title_bar) });

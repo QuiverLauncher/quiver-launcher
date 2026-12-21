@@ -128,7 +128,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
   const total = steps.length;
   const StepIcon = marks[step][1];
   return (
-    <div className="overlay setup-overlay fixed inset-0 z-10 flex flex-col items-center justify-center gap-3.5 bg-overlay p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))] backdrop-blur-sm">
+    <div className="overlay setup-overlay fixed inset-0 z-10 flex flex-col items-center justify-center gap-3.5 bg-overlay pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] backdrop-blur-sm">
       <div className="setup-frame flex w-[min(760px,100%)] max-h-full flex-col gap-3">
         {/* Clickable horizontal step timeline above the setup window */}
         <ol className="setup-timeline m-0 flex list-none flex-wrap items-center justify-center gap-1.5 p-0" aria-label={t`Setup steps`}>

@@ -48,11 +48,36 @@ export function windowBox() {
   return { width: window.innerWidth * s, height: window.innerHeight * s };
 }
 
-/** Room reserved along the bottom of the window (controller hint bar), in a box's pixels. */
+let safeProbe: HTMLDivElement | null = null;
+/**
+ * Safe-area insets (Android status bar, camera cutout, navigation bar) in a box's pixels.
+ * Zero on desktops and non-edge-to-edge environments.
+ */
+export function safeAreaInsets() {
+  if (typeof document === "undefined" || !document.body) return { top: 0, right: 0, bottom: 0, left: 0 };
+  if (!safeProbe || !safeProbe.isConnected) {
+    safeProbe = document.createElement("div");
+    safeProbe.setAttribute("aria-hidden", "true");
+    safeProbe.style.cssText =
+      "position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)";
+    document.body.appendChild(safeProbe);
+  }
+  const cs = getComputedStyle(safeProbe);
+  const s = boxZoom();
+  return {
+    top: (parseFloat(cs.paddingTop) || 0) * s,
+    right: (parseFloat(cs.paddingRight) || 0) * s,
+    bottom: (parseFloat(cs.paddingBottom) || 0) * s,
+    left: (parseFloat(cs.paddingLeft) || 0) * s,
+  };
+}
+
+/** Room reserved along the bottom of the window (controller hint bar and Android navigation bar), in a box's pixels. */
 export function bottomInset() {
+  const safeBottom = safeAreaInsets().bottom;
   const hints = document.querySelector<HTMLElement>(".pad-hints");
   const h = hints?.getBoundingClientRect().height ?? 0;
-  if (h > 0) return h;
+  if (h > 0) return Math.max(h, safeBottom);
   const raw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pad-hints")) || 0;
-  return raw * boxZoom();
+  return Math.max(raw * boxZoom(), safeBottom);
 }

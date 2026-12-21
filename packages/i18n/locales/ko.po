@@ -2041,6 +2041,10 @@ msgstr "앱"
 msgid "An app moved, but some of its old copy couldn't be deleted. You can delete {path} yourself."
 msgstr "앱을 옮겼지만 이전 사본 일부를 삭제하지 못했어요. {path}를 직접 삭제할 수 있어요."
 
+#: ../../apps/launcher/src/own.tsx
+msgid "An app on this device"
+msgstr ""
+
 #. Linux build format name in a sentence, as 'doesn't offer an AppImage'
 #. Linux build format name in a sentence, as 'doesn't offer an AppImage'
 #: ../../apps/launcher/src/App.tsx

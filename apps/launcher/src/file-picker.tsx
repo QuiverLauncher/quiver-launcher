@@ -53,7 +53,7 @@ function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) 
   const wanted = (name: string) => !ask.extensions.length || ask.extensions.includes(name.split(".").pop()?.toLowerCase() ?? "");
   const shown = listing?.entries.filter((e) => e.folder || (!ask.folder && wanted(e.name))) ?? [];
   return (
-    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay p-6" {...closesOutside(() => onDone(null))}>
+    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(() => onDone(null))}>
       <section
         className="detail choose file-picker relative max-h-full min-w-0 max-w-full w-[min(640px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]"
         role="dialog"

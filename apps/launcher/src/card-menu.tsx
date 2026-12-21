@@ -29,7 +29,7 @@ import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { native, type ShortcutRequest } from "./native";
 import { track } from "./telemetry";
 import { opensOwnLauncher, ownLauncherAction, useOwnLauncher } from "./launch-options";
-import { bottomInset, boxZoom, windowBox, zoom } from "./zoom";
+import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { haloMoved } from "./spatial";
 import { useTickToggle, useTicked } from "./library-ticking";
 import { CUSTOMISE_CARDS } from "./library-view";
@@ -637,13 +637,13 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
     if (!el || !panel || !item) return;
     const place = () => {
       // The interface size zooms the page; the submenu's place is set in unzoomed pixels (zoom.ts).
-      const [z, box] = [boxZoom(), windowBox()];
+      const [z, box, safe] = [boxZoom(), windowBox(), safeAreaInsets()];
       const p = panel.getBoundingClientRect();
-      const safeTop = 8;
+      const safeTop = safe.top / z + 8;
       const safeBottom = (box.height - bottomInset()) / z - 8;
       const avail = Math.max(120, safeBottom - safeTop);
       const width = el.offsetWidth * z + 8;
-      const side = box.width - p.right >= width ? "right" : p.left >= width ? "left" : "below";
+      const side = box.width - safe.right - p.right >= width ? "right" : p.left - safe.left >= width ? "left" : "below";
       if (side === "below") {
         setPlaces((p0) => (p0[key]?.side === "below" ? p0 : { ...p0, [key]: { side: "below", top: 0 } }));
         return;

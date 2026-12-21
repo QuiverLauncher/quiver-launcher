@@ -9,12 +9,14 @@ import android.content.IntentFilter
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.view.WindowCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -37,6 +39,11 @@ class PackageArgs {
 @InvokeArg
 class UrlArgs {
   lateinit var url: String
+}
+
+@InvokeArg
+class SystemBarsArgs {
+  var light: Boolean? = null
 }
 
 private const val NEWER_COPY = "A newer copy of this app is already on this device, and Android won't replace it with an older one. To install this version, uninstall that copy in Android's settings first."
@@ -193,6 +200,19 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject("Couldn't install the app: ${e.message}")
       }
     }.start()
+  }
+
+  /** Matches Android's status and navigation bar icon contrast to Quiver's light or dark theme (null follows system). */
+  @Command
+  fun setSystemBars(invoke: Invoke) {
+    val args = invoke.parseArgs(SystemBarsArgs::class.java)
+    val light = args.light ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES)
+    activity.runOnUiThread {
+      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      controller.isAppearanceLightStatusBars = light
+      controller.isAppearanceLightNavigationBars = light
+    }
+    invoke.resolve()
   }
 
   /** The package installer's answer for one install. */

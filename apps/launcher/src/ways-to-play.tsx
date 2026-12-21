@@ -129,15 +129,15 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
       data-top={top || undefined}
       data-far={far || undefined}
     >
-      <button type="button" className="port-open flex min-w-0 flex-1 items-center gap-3 rounded-lg p-0.5 text-left" aria-current={current ? "page" : undefined} onClick={onOpen}>
+      <button type="button" className="port-open flex min-w-0 flex-1 items-center gap-3 rounded-lg p-0.5 text-left max-[520px]:grid max-[520px]:grid-cols-[44px_minmax(0,1fr)_auto] max-[520px]:gap-x-2.5 max-[520px]:gap-y-1.5" aria-current={current ? "page" : undefined} onClick={onOpen}>
         <CardArt
           entry={entry}
           image="icon"
           sizes="44px"
-          className="size-11 shrink-0 rounded-lg bg-field [&.icon_img]:size-full [&.icon_img]:object-contain [&.icon_img]:filter-none [&.placeholder_svg]:size-6 [&_img]:size-full [&_img]:object-cover"
+          className="size-11 shrink-0 rounded-lg bg-field max-[520px]:row-span-2 max-[520px]:self-center [&.icon_img]:size-full [&.icon_img]:object-contain [&.icon_img]:filter-none [&.placeholder_svg]:size-6 [&_img]:size-full [&_img]:object-cover"
         />
-        <span className="port-names grid min-w-0 leading-[1.3]">
-          <span className="way-title flex min-w-0 items-center gap-1.5">
+        <span className="port-names grid min-w-0 leading-[1.3] max-[520px]:col-start-2 max-[520px]:row-start-1">
+          <span className="way-title flex min-w-0 items-center gap-1.5 max-[520px]:flex-wrap">
             <strong className="min-w-0 truncate text-sm font-semibold text-strong">{entry.projectName}</strong>
             {installed && (
               <span className="way-tag installed inline-flex shrink-0 items-center gap-[3px] rounded-full border border-transparent bg-[color-mix(in_srgb,var(--green)_16%,transparent)] px-[7px] py-px text-[11px] leading-[1.4] font-semibold text-green">
@@ -150,24 +150,26 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
         </span>
         {/* Its feedback on two lines, on the right at a set distance from the edge (app.css). */}
         {share !== undefined && scoreTone ? (
-          <span className={`way-feedback ${scoreTone} ml-auto grid w-[76px] shrink-0 rounded-lg px-2 py-[3px] leading-tight ${TONE_CLASS[scoreTone]}`}>
+          <span className={`way-feedback ${scoreTone} ml-auto grid w-[76px] shrink-0 rounded-lg px-2 py-[3px] leading-tight max-[520px]:col-start-3 max-[520px]:row-start-1 max-[520px]:ml-0 max-[520px]:w-auto max-[520px]:min-w-[68px] ${TONE_CLASS[scoreTone]}`}>
             <strong className="text-[13px] font-bold">{share}%</strong>
             <small className="text-[11px] font-semibold opacity-85">{t({ message: "Runs well", comment: "Under the share of players who said an app runs well, on a list of a game's apps" })}</small>
           </span>
         ) : total ? (
-          <span className="way-feedback muted ml-auto grid w-[76px] shrink-0 rounded-lg bg-field px-2 py-[3px] leading-tight text-muted">
+          <span className="way-feedback muted ml-auto grid w-[76px] shrink-0 rounded-lg bg-field px-2 py-[3px] leading-tight text-muted max-[520px]:col-start-3 max-[520px]:row-start-1 max-[520px]:ml-0 max-[520px]:w-auto max-[520px]:min-w-[68px]">
             <strong className="text-[13px] font-bold">{t({ message: "Too few", comment: "First line of Too few reports, on two lines on a list of a game's apps" })}</strong>
             <small className="text-[11px] font-semibold opacity-85">{t({ message: "reports", comment: "Second line of Too few reports, on two lines on a list of a game's apps" })}</small>
           </span>
         ) : (
-          <span className="way-feedback muted ml-auto grid w-[76px] shrink-0 rounded-lg bg-field px-2 py-[3px] leading-tight text-muted">
+          <span className="way-feedback muted ml-auto grid w-[76px] shrink-0 rounded-lg bg-field px-2 py-[3px] leading-tight text-muted max-[520px]:col-start-3 max-[520px]:row-start-1 max-[520px]:ml-0 max-[520px]:w-auto max-[520px]:min-w-[68px]">
             <strong className="text-[13px] font-bold">{t({ message: "Not rated", comment: "First line of Not rated yet, on two lines on a list of a game's apps" })}</strong>
             <small className="text-[11px] font-semibold opacity-85">{t({ message: "yet", comment: "Second line of Not rated yet, on two lines on a list of a game's apps" })}</small>
           </span>
         )}
         {/* How many reports, right of its feedback. */}
-        <span className="way-reports w-[74px] shrink-0 text-xs leading-[1.3] text-muted">{total ? plural(total, { one: "# report", other: "# reports" }) : t`No reports yet`}</span>
-        <WayPlatforms os={entry.supportedOS} />
+        <span className="way-reports w-[74px] shrink-0 text-xs leading-[1.3] text-muted max-[520px]:col-start-2 max-[520px]:row-start-2 max-[520px]:w-auto">{total ? plural(total, { one: "# report", other: "# reports" }) : t`No reports yet`}</span>
+        <span className="contents max-[520px]:col-start-3 max-[520px]:row-start-2 max-[520px]:flex max-[520px]:justify-end">
+          <WayPlatforms os={entry.supportedOS} />
+        </span>
       </button>
     </div>
   );
@@ -208,7 +210,7 @@ export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onO
       panelLabel={t`Ways to play ${title}`}
       role="group"
       className="group game-chip ways-chip inline-flex items-center gap-2 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:aria-expanded:bg-[rgb(12_17_25/0.84)]"
-      panel="port-panel ways-panel w-[min(640px,calc(100vw-32px))] max-w-[calc(100vw-16px)] p-2"
+      panel="port-panel ways-panel w-[min(640px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
       // The game's name, then the stack's icon and how many ways there are.
       icon={
         <>

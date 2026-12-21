@@ -38,6 +38,8 @@ export function AddApp({ onClose, onOpen }: { onClose: () => void; onOpen: (entr
 }
 
 function Choose({ onPick }: { onPick: (step: Step) => void }) {
+  const { config } = useLauncher();
+  const device = config.os === "android";
   const option = (step: Step, icon: ReactNode, title: string, text: string) => (
     <button
       type="button"
@@ -60,7 +62,7 @@ function Choose({ onPick }: { onPick: (step: Step) => void }) {
         <Trans>For an app the catalog doesn't have. It's yours alone; to add one for everyone, suggest it on quiverlauncher.com.</Trans>
       </p>
       {option("repository", <GitBranch size={22} />, t`From a git repository`, t`Installs from the repository's releases, and updates like other apps.`)}
-      {option("program", <MonitorPlay size={22} />, t`A program on this computer`, t`Starts it where it is. Nothing is downloaded, moved or deleted.`)}
+      {option("program", <MonitorPlay size={22} />, device ? t`An app on this device` : t`A program on this computer`, t`Starts it where it is. Nothing is downloaded, moved or deleted.`)}
       {option("folder", <FolderPlus size={22} />, t`A folder you fill yourself`, t`Makes a folder in your apps folder to put the app in.`)}
     </>
   );
@@ -289,7 +291,7 @@ function FromProgram({ onBack, onDone }: Done) {
         addLocalApp({ kind: "program", path, name: name.trim() }, art ?? undefined).then(onDone, (e) => setError(String(e)));
       }}
     >
-      <Heading title={t`A program on this computer`} onBack={onBack} />
+      <Heading title={config.os === "android" ? t`An app on this device` : t`A program on this computer`} onBack={onBack} />
       <p className="muted m-0 text-[13px] text-muted">
         {i18n._(PROGRAMS[config.os] ?? ANY_PROGRAM)} <Trans>It starts where it is, and removing it from your library leaves it there.</Trans>
       </p>

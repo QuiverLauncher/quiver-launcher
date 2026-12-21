@@ -2040,6 +2040,10 @@ msgstr "An app"
 msgid "An app moved, but some of its old copy couldn't be deleted. You can delete {path} yourself."
 msgstr "An app moved, but some of its old copy couldn't be deleted. You can delete {path} yourself."
 
+#: ../../apps/launcher/src/own.tsx
+msgid "An app on this device"
+msgstr "An app on this device"
+
 #. Linux build format name in a sentence, as 'doesn't offer an AppImage'
 #. Linux build format name in a sentence, as 'doesn't offer an AppImage'
 #: ../../apps/launcher/src/App.tsx
