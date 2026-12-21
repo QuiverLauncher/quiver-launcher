@@ -14,6 +14,7 @@ import { tagLabel } from "@quiverlauncher/ui";
 import { useLauncher, type LibraryItem } from "./store";
 import { catalogTagCounts, hiddenEverywhere, hideAllEverywhere, hideEverywhere, hideNewTags, listedTags, type TagFilter, type TagSort } from "./catalog-tags";
 import { Dialog } from "./library";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 
 /** The tags window's tabs: the player's own tags, and the catalog's. */
 type TagsTab = "yours" | "catalog";
@@ -203,13 +204,14 @@ function useSearchFocus(focus: boolean) {
 
 /** Search and sort, as both tabs have them. */
 function Find({ field, search, setSearch, sort, setSort }: { field: React.RefObject<HTMLInputElement | null>; search: string; setSearch: (s: string) => void; sort: TagSort; setSort: (s: TagSort) => void }) {
+  const tagSearch = useFittingPlaceholder(t`Search tags`, { ref: field });
   return (
     <div className="tags-find flex gap-2">
       <input
-        ref={field}
+        ref={tagSearch.ref}
         type="search"
         className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-sm text-fg outline-none transition-colors focus:border-accent"
-        placeholder={t`Search tags`}
+        placeholder={tagSearch.placeholder}
         aria-label={t`Search tags`}
         value={search}
         onChange={(e) => setSearch(e.target.value)}

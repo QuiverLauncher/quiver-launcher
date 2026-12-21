@@ -8,4 +8,11 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
   }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus && ApkPlugin.immersive) {
+      ApkPlugin.applyImmersive(this)
+    }
+  }
 }

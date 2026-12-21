@@ -208,8 +208,8 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
   .page-tools .filters-tool { padding: 0 9px; }
   .library-tools .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .library-bar:not(.with-panel) > .search-row, .library-bar:not(.with-panel) > .search-row > .search { min-width: 0; }
-  .library-bar.library-bar > .search-row.search-row { display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; padding-inline: 0; translate: none; }
-  .library-bar.library-bar > .search-row.search-row > .search { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
+  .library-bar.library-bar > .search-row.search-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding-inline: 0; translate: none; }
+  .library-bar.library-bar > .search-row.search-row > .search { flex: 1 1 0%; width: auto; min-width: 0; max-width: none; }
 }
 .browse-head { container: browse-bar / inline-size; }
 .browse-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 720px) minmax(max-content, 1fr); align-items: center; gap: 12px 20px; margin-bottom: 24px; }

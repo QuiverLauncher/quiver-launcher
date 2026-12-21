@@ -3605,6 +3605,15 @@ async fn to_background() -> Result<(), String> {
     Ok(())
 }
 
+/// Android: locks to sensor-landscape in TV mode, or restores normal auto-rotation (`false`).
+#[tauri::command]
+fn set_orientation(landscape: bool) {
+    #[cfg(target_os = "android")]
+    android::set_orientation(landscape);
+    #[cfg(not(target_os = "android"))]
+    let _ = landscape;
+}
+
 /// Discord's Rich Presence on or off (discord.rs), and its words in the player's language.
 #[tauri::command]
 fn set_discord_presence(presence: State<discord::Presence>, enabled: bool, texts: discord::Texts) {
@@ -4635,6 +4644,7 @@ pub fn run() {
             shortcut_play::shortcut_window,
             open_url,
             to_background,
+            set_orientation,
             set_tray,
             set_discord_presence,
             start_with_windows,

@@ -727,6 +727,8 @@ export const native = {
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   /** Android: puts the launcher behind the other apps, as Home does. */
   toBackground: () => invoke<void>("to_background"),
+  /** Android: locks to sensor-landscape (TV mode) or restores normal auto-rotation (`false`). */
+  setOrientation: (landscape: boolean) => invoke<void>("set_orientation", { landscape }),
   checkUpdate: (preview: boolean) => invoke<LauncherUpdate | null>("check_update", { preview }),
   /** Installs the update and restarts on it; this copy closes. */
   installUpdate: (version: string) => invoke<void>("install_update", { version }),

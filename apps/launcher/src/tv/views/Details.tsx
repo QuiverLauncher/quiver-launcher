@@ -243,7 +243,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
           onFail={() => {}}
         />
       )}
-      <div className="tv-details-body -mt-[calc(var(--u)*110)] flex min-h-0 flex-col gap-3.5 overflow-y-auto px-16 pb-[calc(var(--u)*70)] [scrollbar-width:none] [&>*]:shrink-0 animate-[tv-rise_260ms_var(--tv-ease)]">
+      <div className="tv-details-body -mt-[calc(var(--u)*110)] flex min-h-0 flex-col gap-3.5 overflow-y-auto px-[clamp(24px,5vw,64px)] pb-[max(56px,calc(var(--u)*70))] [scrollbar-width:none] [&>*]:shrink-0 animate-[tv-rise_260ms_var(--tv-ease)]">
         <GameLogo app={app} className="large" onFallback={setLogoFallback} />
         {hasIdentity && (
           <p className="tv-details-identity -mt-1 m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[calc(var(--u)*15)] leading-snug text-text-2 [text-shadow:0_1px_6px_#000e]">

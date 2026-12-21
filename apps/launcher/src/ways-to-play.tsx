@@ -4,7 +4,7 @@
  * player sees at once whether there's a better one for them.
  */
 import { useEffect, useState } from "react";
-import { Check, Disc3, Layers, SquareArrowOutUpRight } from "lucide-react";
+import { Check, ChevronDown, Disc3, Layers, SquareArrowOutUpRight } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry, GameDetail } from "@quiverlauncher/api";
@@ -14,6 +14,79 @@ import { Popover } from "./library";
 import { availableOn, useLauncher } from "./store";
 import { byPlayerFeedback, feedbackScore, reportCount } from "./catalog";
 import { answer, appKey, keptAnswer } from "./app-memory";
+
+/** At most this many linked games show inline in an app's hero; the rest open from a "+N more" popover. */
+export const MAX_HERO_GAMES = 3;
+
+const GAME_CHIP_CLASS =
+  'game-chip inline-flex max-w-full cursor-pointer items-center rounded-full border border-line bg-field px-2.5 py-0.5 text-xs font-medium text-fg transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong motion-reduce:transition-none [.app-backdrop.has-art_&]:border-white/20 [.app-backdrop.has-art_&]:bg-[rgb(90_90_90/0.6)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(110_110_110/0.75)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(110_110_110/0.75)] [[data-theme="light"]_.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [[data-theme="light"]_.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)]';
+
+/**
+ * Linked games in an app's hero: shows up to `MAX_HERO_GAMES` inline and tucks
+ * the full list behind a "+N more" popover so multi-game engines don't stretch
+ * the hero down the screen.
+ */
+export function LinkedGameChips({
+  games,
+  onOpenGame,
+}: {
+  games: readonly { id: string; slug: string; title: string }[];
+  onOpenGame: (game: { slug: string; title: string }) => void;
+}) {
+  const visible = games.slice(0, MAX_HERO_GAMES);
+  const hiddenCount = Math.max(0, games.length - MAX_HERO_GAMES);
+  return (
+    <>
+      {visible.map((g) => (
+        <button key={g.id} type="button" className={GAME_CHIP_CLASS} data-game={g.slug} onClick={() => onOpenGame(g)}>
+          <Disc3 size={12} className="game-chip-disc mr-1.5 shrink-0 align-[-1px] text-muted" aria-hidden="true" />
+          <span className="truncate">{g.title}</span>
+        </button>
+      ))}
+      {hiddenCount > 0 && (
+        <Popover
+          label={plural(games.length, { one: "Show # linked game", other: "Show all # linked games" })}
+          panelLabel={t`Linked games`}
+          role="group"
+          className='group game-chip game-chip-more inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong/80 bg-panel px-2.5 py-0.5 text-xs font-semibold text-text-2 transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong aria-expanded:border-line-strong aria-expanded:bg-field-hover aria-expanded:text-strong motion-reduce:transition-none [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:aria-expanded:bg-[rgb(12_17_25/0.84)]'
+          panel="linked-games-panel w-[min(360px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
+          icon={
+            <>
+              <span>{plural(hiddenCount, { one: "+# more", other: "+# more" })}</span>
+              <ChevronDown size={12} className="shrink-0 text-muted transition-transform duration-150 group-aria-expanded:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+            </>
+          }
+        >
+          {(close) => (
+            <div className="linked-games-list flex min-h-0 flex-col gap-1">
+              <div className="flex items-center gap-1.5 px-2 pt-1 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+                <Disc3 size={13} className="shrink-0" aria-hidden="true" />
+                {plural(games.length, { one: "# linked game", other: "# linked games" })}
+              </div>
+              <div className="grid max-h-[min(360px,55vh)] gap-0.5 overflow-y-auto overscroll-contain">
+                {games.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="flex min-w-0 items-center gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[13px] font-medium text-fg transition-colors duration-100 hover:bg-field-hover hover:text-strong focus-visible:bg-field-hover focus-visible:text-strong [:root[data-navigating]_&]:focus:bg-field-hover"
+                    data-game={g.slug}
+                    onClick={() => {
+                      close();
+                      onOpenGame(g);
+                    }}
+                  >
+                    <Disc3 size={13} className="shrink-0 text-muted" aria-hidden="true" />
+                    <span className="truncate">{g.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </Popover>
+      )}
+    </>
+  );
+}
 
 /** Fewer reports than this, and an app's share of "runs well" says too little to show, or to rank it top. */
 export const ENOUGH_REPORTS = 5;

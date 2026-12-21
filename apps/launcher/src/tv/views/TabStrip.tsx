@@ -5,8 +5,9 @@
  * console names when the full ones don't fit, and scroll if even those don't.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Gamepad2 } from "lucide-react";
+import { Gamepad2, LogOut, Menu } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import { useTv } from "../context";
 import type { Tab } from "../consoles/tabs";
@@ -80,7 +81,8 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
       onSelect={onSelect}
     />
   );
-  const { pads, tap, scale } = useTv();
+  const { pads, tap, scale, touch, exit, bridge } = useTv();
+  const android = bridge.config.os === "android";
   const clock = useClock();
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -137,18 +139,20 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
           : undefined;
 
   return (
-    <nav className="tv-topbar relative z-1 flex items-center gap-3 bg-[linear-gradient(180deg,#090c12f0,#090c1200)] px-8" aria-label={t`Library`} ref={nav}>
-      <img className="tv-mark mr-2.5 size-7 [filter:drop-shadow(0_0_calc(var(--u)*8)_#38bdf855)]" src="/quiver-icon-96.png" alt="Quiver" />
-      <button
-        type="button"
-        className={glyphBtn}
-        aria-label={t({ message: "Previous tab", comment: "Controller action: the tab before the open one, as on an app's page" })}
-        onClick={() => tap("tabPrev")}
-      >
-        <Glyph action="tabPrev" />
-      </button>
+    <nav className="tv-topbar relative z-1 flex items-center gap-3 bg-[linear-gradient(180deg,#090c12f0,#090c1200)] px-[clamp(14px,3vw,32px)]" aria-label={t`Library`} ref={nav}>
+      <img className="tv-mark mr-2.5 size-7 shrink-0 [filter:drop-shadow(0_0_calc(var(--u)*8)_#38bdf855)]" src="/quiver-icon-96.png" alt="Quiver" />
+      {!touch && (
+        <button
+          type="button"
+          className={glyphBtn}
+          aria-label={t({ message: "Previous tab", comment: "Controller action: the tab before the open one, as on an app's page" })}
+          onClick={() => tap("tabPrev")}
+        >
+          <Glyph action="tabPrev" />
+        </button>
+      )}
       <div
-        className={`tv-tabs flex min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden whitespace-nowrap${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}
+        className={`tv-tabs flex min-w-0 flex-[0_1_auto] items-center gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}
         style={tabMask ? { maskImage: tabMask, WebkitMaskImage: tabMask } : undefined}
         ref={scroller}
         role="tablist"
@@ -157,48 +161,77 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
       </div>
       <div className="tv-tabs-end ml-1 flex flex-none items-center gap-1 border-l border-line pl-2.5 whitespace-nowrap" role="tablist">
         {/* LT / RT go straight between the library tab, Discover and Downloads. */}
-        <button
-          type="button"
-          className={glyphBtn}
-          aria-label={t({ message: "Library, Discover, Downloads: back", comment: "TV mode's button that steps back between the library, Discover and Downloads" })}
-          onClick={() => tap("pagePrev")}
-        >
-          <Glyph action="pagePrev" size={22} />
-        </button>
+        {!touch && (
+          <button
+            type="button"
+            className={glyphBtn}
+            aria-label={t({ message: "Library, Discover, Downloads: back", comment: "TV mode's button that steps back between the library, Discover and Downloads" })}
+            onClick={() => tap("pagePrev")}
+          >
+            <Glyph action="pagePrev" size={22} />
+          </button>
+        )}
         {end.map(tabLabel)}
+        {!touch && (
+          <button
+            type="button"
+            className={glyphBtn}
+            aria-label={t({ message: "Library, Discover, Downloads: forward", comment: "TV mode's button that steps on between the library, Discover and Downloads" })}
+            onClick={() => tap("pageNext")}
+          >
+            <Glyph action="pageNext" size={22} />
+          </button>
+        )}
+      </div>
+      {!touch && (
         <button
           type="button"
           className={glyphBtn}
-          aria-label={t({ message: "Library, Discover, Downloads: forward", comment: "TV mode's button that steps on between the library, Discover and Downloads" })}
-          onClick={() => tap("pageNext")}
+          aria-label={t({ message: "Next tab", comment: "Controller action: the tab after the open one, as on an app's page" })}
+          onClick={() => tap("tabNext")}
         >
-          <Glyph action="pageNext" size={22} />
+          <Glyph action="tabNext" />
         </button>
-      </div>
-      <button
-        type="button"
-        className={glyphBtn}
-        aria-label={t({ message: "Next tab", comment: "Controller action: the tab after the open one, as on an app's page" })}
-        onClick={() => tap("tabNext")}
-      >
-        <Glyph action="tabNext" />
-      </button>
+      )}
       {bar && (
         <span
           className="tv-tab-bar pointer-events-none absolute bottom-3 h-[calc(var(--u)*3)] rounded-[calc(var(--u)*2)] bg-white shadow-[0_0_calc(var(--u)*10)_var(--tv-glow)] transition-[left,width] duration-240 ease-[var(--tv-ease)]"
           style={{ left: bar.left, width: bar.width }}
         />
       )}
-      <div className="tv-status ml-auto flex items-center gap-4 pl-4 text-text-2">
+      <div className="tv-status ml-auto flex shrink-0 items-center gap-3 pl-3 text-text-2">
         <DownloadStatus />
-        <span
-          className={`tv-status-pads inline-flex items-center gap-1 text-xs font-bold [&>svg]:size-5${pads.length ? " on text-[#e2e8f0]" : " text-[#5c6879]"}`}
-          title={pads.join(", ") || t`No controller connected`}
-        >
-          <Gamepad2 aria-hidden="true" />
-          {pads.length > 1 ? pads.length : null}
-        </span>
-        <span className="tv-clock whitespace-nowrap text-[calc(var(--u)*15)] font-semibold tabular-nums">{clock}</span>
+        {!touch && (
+          <span
+            className={`tv-status-pads inline-flex items-center gap-1 text-xs font-bold [&>svg]:size-5${pads.length ? " on text-[#e2e8f0]" : " text-[#5c6879]"}`}
+            title={pads.join(", ") || t`No controller connected`}
+          >
+            <Gamepad2 aria-hidden="true" />
+            {pads.length > 1 ? pads.length : null}
+          </span>
+        )}
+        {android && (
+          <>
+            <button
+              type="button"
+              className="tv-touch-menu inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-full border border-white/14 bg-white/8 text-[#f1f5f9] active:bg-white/20"
+              aria-label={t({ message: "Menu", comment: "TV mode's controller hint: what Start does, opening its menu (Settings)" })}
+              onClick={() => tap("menu")}
+            >
+              <Menu size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="tv-touch-exit inline-flex h-[30px] cursor-pointer items-center gap-[5px] rounded-full border border-white/14 bg-white/8 px-[11px] text-[12px] font-semibold text-[#f1f5f9] active:bg-white/20"
+              aria-label={t`Exit TV mode`}
+              onClick={exit}
+            >
+              <LogOut size={14} aria-hidden="true" />
+              <Trans comment="Button in TV mode top bar on Android: exits TV mode">Exit</Trans>
+            </button>
+          </>
+        )}
+        <span className="tv-clock whitespace-nowrap text-[calc(var(--u)*15)] font-semibold tabular-nums max-[520px]:hidden">{clock}</span>
       </div>
     </nav>
   );

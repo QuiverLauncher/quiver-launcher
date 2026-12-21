@@ -15,6 +15,7 @@ import { useLauncher } from "./store";
 import { closesOutside } from "./overlay";
 import { failureKind, reasonOf, track, trackScreen } from "./telemetry";
 import { i18n } from "@quiverlauncher/i18n";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 
 const PAGE = 30;
 const SORTS = {
@@ -80,6 +81,7 @@ function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; 
   const [installed, setInstalled] = useState<InstalledMod[]>([]);
   const [tab, setTab] = useState<"browse" | "installed">("browse");
   const [search, setSearch] = useState("");
+  const modSearch = useFittingPlaceholder(t`Search mods`);
   const [sort, setSort] = useState<Sort>("installed");
   const [provider, setProvider] = useState<string | null>(null);
   const [nsfw, setNsfw] = useState(false);
@@ -442,9 +444,10 @@ function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; 
             <>
               <div className="mods-filters flex gap-2">
                 <input
+                  ref={modSearch.ref}
                   className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-[9px] text-sm text-fg outline-none transition-colors focus:border-accent"
                   type="search"
-                  placeholder={t`Search mods`}
+                  placeholder={modSearch.placeholder}
                   aria-label={t`Search mods`}
                   value={search}
                   onChange={(e) => (setSearch(e.target.value), setShown(PAGE))}

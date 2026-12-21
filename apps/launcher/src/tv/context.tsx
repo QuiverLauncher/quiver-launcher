@@ -31,6 +31,8 @@ export type Tv = {
   pads: string[];
   /** The mouse is in use: tiles focus on hover and the cursor shows. */
   pointer: boolean;
+  /** Touch-first Android TV mode with no controller active: shows touch controls instead of keyboard keycaps. */
+  touch: boolean;
   /** Presses and lets go of an action, as clicking a hint or a tab arrow does. */
   tap(action: InputAction): void;
   /** Back to desktop mode. */

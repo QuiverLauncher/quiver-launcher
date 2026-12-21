@@ -33,8 +33,9 @@ export const ANNOUNCEMENTS = [
  * installs, settings…); `theme` the phone's light or dark; `computerOnly` the
  * apps (slugs) with no Android release.
  */
-export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}, computerOnly = [] } = {}) {
+export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}, computerOnly = [], prepare } = {}) {
   const mock = process.env.QUIVER_PHONE_API ? null : await startMockApi();
+  if (mock) prepare?.(mock);
   const api = process.env.QUIVER_PHONE_API ?? mock.api;
   const server = await serveLauncher();
   const url = server.url;

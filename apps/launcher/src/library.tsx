@@ -43,6 +43,7 @@ import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, st
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
 import { GameTile, LibraryTile } from "./library-tile";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 import { closesOutside } from "./overlay";
 import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { LibraryBackground } from "./library-background";
@@ -144,6 +145,7 @@ export function LibraryPage({
 }) {
   const { client, library: all, catalog, cachedArt, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
   const { view, groupBy, set: setView } = useLibraryView();
+  const librarySearch = useFittingPlaceholder(t`Search your library`, { watch: view.searchSize });
   // The cards' size, on the page (showCardScale), where View options' slider changes it as it moves. Up here, before
   // the sidebar's page returns early, so it's the same hooks either way.
   useEffect(() => showCardScale(view.cardScale), [view.cardScale]);
@@ -1482,11 +1484,12 @@ export function LibraryPage({
             >
               <Search size={17} className="shrink-0" />
               <input
+                ref={librarySearch.ref}
                 className={`h-full min-w-0 flex-1 border-0 bg-transparent text-fg outline-0 placeholder:text-text-2/80 ${
                   view.searchSize === 2 ? "text-base" : view.searchSize === 0 ? "text-[13px]" : "text-sm"
                 }`}
                 aria-label={t`Search your library`}
-                placeholder={t`Search your library`}
+                placeholder={librarySearch.placeholder}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -1525,7 +1528,7 @@ export function LibraryPage({
             </label>
             {/* Sort beside the search, on its right. */}
             <span className="page-tools search-sort group/sort inline-flex h-11 shrink-0 items-center">
-              <span className="quiet-select library-sort relative inline-flex h-full items-center opacity-30 transition-opacity duration-[400ms] delay-[2000ms] [animation:tools-wake_0.4s_ease_2s_backwards] group-focus-within/sort:opacity-100 group-focus-within/sort:delay-0 group-hover/sort:opacity-100 group-hover/sort:delay-0">
+              <span className="quiet-select library-sort relative inline-flex h-full items-center opacity-30 transition-opacity duration-[400ms] delay-[2000ms] [animation:tools-wake_0.4s_ease_2s_backwards] group-focus-within/sort:opacity-100 group-focus-within/sort:delay-0 group-hover/sort:opacity-100 group-hover/sort:delay-0 [@media(hover:none)]:opacity-85 [@media(hover:none)]:[animation:none]">
                 {/* The sort picked, by its icon (a star for Top rated…), as its row in the list has it. */}
                 {(() => {
                   const Icon = SORT_ICONS[sort] ?? ArrowUpDown;
@@ -1539,7 +1542,7 @@ export function LibraryPage({
                 })()}
                 {/* Its tooltip says what the sort chosen does; each line in its list, what that one does (select-picker.ts). */}
                 <select
-                  className="h-full cursor-pointer appearance-none rounded-lg border-transparent bg-transparent pr-7 pl-8 text-[13px] font-medium text-text-2 shadow-none outline-none [field-sizing:content] transition-[background-color,color,box-shadow,backdrop-filter] duration-200 hover:bg-black/20 hover:text-white hover:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] hover:backdrop-blur-[20px] hover:backdrop-saturate-[1.8] focus:border-transparent focus:shadow-none focus:outline-none focus-visible:bg-black/20 focus-visible:text-white focus-visible:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] focus-visible:backdrop-blur-[20px] focus-visible:backdrop-saturate-[1.8] focus-visible:outline-none max-[600px]:pl-2.5"
+                  className="h-full cursor-pointer appearance-none rounded-lg border-transparent bg-transparent pr-7 pl-8 text-[13px] font-medium text-text-2 shadow-none outline-none [field-sizing:content] transition-[background-color,color,box-shadow,backdrop-filter] duration-200 hover:bg-black/20 hover:text-white hover:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] hover:backdrop-blur-[20px] hover:backdrop-saturate-[1.8] focus:border-transparent focus:shadow-none focus:outline-none focus-visible:bg-black/20 focus-visible:text-white focus-visible:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] focus-visible:backdrop-blur-[20px] focus-visible:backdrop-saturate-[1.8] focus-visible:outline-none max-[600px]:pl-2.5 max-[520px]:max-w-[116px] max-[520px]:truncate max-[520px]:pr-6 max-[520px]:pl-2"
                   aria-label={t({ message: "Sort", comment: "Label of the library's sort order" })}
                   data-tip={i18n._(SORT_TIPS[sort])}
                   value={sort}
@@ -2254,15 +2257,27 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
             </>
           )}
         </p>
-        <div className="continue-action mt-auto flex translate-y-1.5 flex-wrap items-stretch gap-2.5 pt-4 opacity-0 transition-[opacity,transform] duration-200 focus-within:translate-y-0 focus-within:opacity-100 group-hover/banner:translate-y-0 group-hover/banner:opacity-100 group-hover/banners:translate-y-0 group-hover/banners:opacity-100 in-[.continue[data-focus='keys']]:translate-y-0 in-[.continue[data-focus='keys']]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100 max-[600px]:gap-2 max-[600px]:pt-3 [&_.wide]:w-auto [&_.wide]:min-w-[180px] [&_button]:m-0 [&_button]:box-border [&_button]:h-[42px] [&_button]:min-h-[42px] [&_button]:rounded-[10px] [&_button]:border-0 [&_button]:py-0 [&_button]:text-sm [&_button]:leading-none [&_button]:font-semibold">
+        <div className="continue-action mt-auto flex max-w-full translate-y-1.5 flex-wrap items-stretch gap-2.5 pt-4 opacity-0 transition-[opacity,transform] duration-200 focus-within:translate-y-0 focus-within:opacity-100 group-hover/banner:translate-y-0 group-hover/banner:opacity-100 group-hover/banners:translate-y-0 group-hover/banners:opacity-100 in-[.continue[data-focus='keys']]:translate-y-0 in-[.continue[data-focus='keys']]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100 max-[600px]:flex-nowrap max-[600px]:gap-2 max-[600px]:pt-3 [&_.wide]:w-auto [&_.wide]:min-w-[180px] max-[600px]:[&_.wide]:min-w-0 max-[600px]:[&_.wide]:flex-[0_1_auto] [&_button]:m-0 [&_button]:box-border [&_button]:h-[42px] [&_button]:min-h-[42px] [&_button]:rounded-[10px] [&_button]:border-0 [&_button]:py-0 [&_button]:text-sm [&_button]:leading-none [&_button]:font-semibold">
           {install && !jobs[entry.id] ? (
             <>
-              <button type="button" className="primary continue-play inline-flex min-w-[160px] items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover max-[600px]:min-w-[110px]" onClick={() => void play(entry.id)}>
-                <Play size={16} fill="currentColor" aria-hidden="true" /> <Trans comment="Button: start the app">Play</Trans>
+              <button
+                type="button"
+                className={`primary continue-play inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover ${
+                  update ? "min-w-[160px] max-[600px]:min-w-0 max-[600px]:gap-1.5 max-[600px]:px-3.5" : "min-w-[160px] max-[600px]:min-w-[110px]"
+                }`}
+                onClick={() => void play(entry.id)}
+              >
+                <Play size={16} fill="currentColor" className="shrink-0" aria-hidden="true" /> <Trans comment="Button: start the app">Play</Trans>
               </button>
               {update && (
-                <button type="button" className='continue-update inline-flex items-center gap-2 rounded-[10px] border-0 bg-white/16 px-4 text-sm font-semibold text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26 [[data-theme="light"]_&]:bg-white/75 [[data-theme="light"]_&]:text-slate-900 [[data-theme="light"]_&]:hover:bg-white/90 [[data-theme="light"]_&]:focus-visible:bg-white/90' onClick={() => void get(latest)}>
-                  <CloudDownload size={16} aria-hidden="true" /> <Trans>Update to {newer}</Trans>
+                <button
+                  type="button"
+                  title={t`Update to ${newer}`}
+                  className='continue-update inline-flex min-w-0 items-center gap-2 rounded-[10px] border-0 bg-white/16 px-4 text-sm font-semibold text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26 max-[600px]:flex-[0_1_auto] max-[600px]:gap-1.5 max-[600px]:px-2.5 [[data-theme="light"]_&]:bg-white/75 [[data-theme="light"]_&]:text-slate-900 [[data-theme="light"]_&]:hover:bg-white/90 [[data-theme="light"]_&]:focus-visible:bg-white/90'
+                  onClick={() => void get(latest)}
+                >
+                  <CloudDownload size={16} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate"><Trans>Update to {newer}</Trans></span>
                 </button>
               )}
             </>
@@ -2271,7 +2286,7 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
           )}
           <button
             type="button"
-            className='continue-page grid w-[42px] place-items-center rounded-[10px] border-0 bg-white/16 p-0 text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26 [[data-theme="light"]_&]:bg-white/60 [[data-theme="light"]_&]:text-slate-900/80 [[data-theme="light"]_&]:hover:bg-white/85 [[data-theme="light"]_&]:hover:text-slate-900 [[data-theme="light"]_&]:focus-visible:bg-white/85 [[data-theme="light"]_&]:focus-visible:text-slate-900'
+            className='continue-page grid w-[42px] shrink-0 place-items-center rounded-[10px] border-0 bg-white/16 p-0 text-white backdrop-blur-[8px] hover:bg-white/26 focus-visible:bg-white/26 [[data-theme="light"]_&]:bg-white/60 [[data-theme="light"]_&]:text-slate-900/80 [[data-theme="light"]_&]:hover:bg-white/85 [[data-theme="light"]_&]:hover:text-slate-900 [[data-theme="light"]_&]:focus-visible:bg-white/85 [[data-theme="light"]_&]:focus-visible:text-slate-900'
             title={t`See it in the catalog`}
             aria-label={t`See ${name} in the catalog`}
             onClick={onOpen}

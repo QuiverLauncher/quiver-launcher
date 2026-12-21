@@ -172,3 +172,39 @@ test("a decided correction comes to the top bar's announcements, for a controlle
   await s.until(() => !s.api.corrections.find((c) => c.id === "correction_notice").unseen);
   assert.equal(await page.locator(".correction-notice").count(), 0, "gone from the dialog and the banner");
 });
+
+test("an app linked to more than 3 games shows 3 inline and opens the rest from +N more", async () => {
+  const games = [
+    { id: "game_alpha", slug: "alpha", title: "Alpha Arcade" },
+    { id: "game_beta", slug: "beta", title: "Beta Blast" },
+    { id: "game_gamma", slug: "gamma", title: "Gamma Glide" },
+    { id: "game_delta", slug: "delta", title: "Delta Drift" },
+    { id: "game_tampered-port", slug: "tampered-port", title: "Tampered Port (original)" },
+    { id: "game_zeta", slug: "zeta", title: "Zeta Zero" },
+  ];
+  const own = await openApp({
+    width: 390,
+    height: 800,
+    state: installed,
+    prepare: (api) => api.setEntry("test-port", { games }),
+  });
+  try {
+    await own.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await own.page.locator(".app-path-games .game-chip").first().waitFor();
+    const inlineGames = own.page.locator(".app-path-games .game-chip[data-game]");
+    assert.equal(await inlineGames.count(), 3, "shows at most 3 linked game chips inline");
+    const more = own.page.locator(".app-path-games .game-chip-more");
+    assert.equal(await more.count(), 1, "shows the +N more chip");
+    assert.match(await more.textContent(), /\+3 more/);
+    await more.click();
+    const panel = own.page.locator(".linked-games-panel");
+    await panel.waitFor();
+    assert.match(await panel.textContent(), /6 linked games/i);
+    assert.equal(await panel.locator("button[data-game]").count(), 6, "popover lists every linked game");
+    await panel.locator('button[data-game="tampered-port"]').click();
+    assert.equal(await panel.count(), 0, "picking a game closes the popover");
+    await own.page.getByRole("heading", { name: "Tampered Port (original)" }).waitFor();
+  } finally {
+    await own.close();
+  }
+});

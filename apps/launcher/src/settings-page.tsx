@@ -44,6 +44,7 @@ import { SyncFolderSettings } from "./sync-folder-page";
 import { CustomGames } from "./custom-games";
 import { ConsoleFolders } from "./console-folders";
 import type { Theme } from "./theme";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 import type { Entry } from "@quiverlauncher/api";
 import { INTERFACE_SIZES, boxZoom } from "./zoom";
 import { GameCopySettings } from "./own-copy-settings";
@@ -240,6 +241,7 @@ export function SettingsPage({
     let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => root.removeAttribute("data-switching"))));
     return () => cancelAnimationFrame(frame);
   }, [section]);
+  const settingsSearch = useFittingPlaceholder(t`Search settings`, { ref: field });
   return (
     <section
       ref={page}
@@ -281,11 +283,11 @@ export function SettingsPage({
             <label className="search settings-search flex min-w-0 max-w-none items-center gap-2 rounded-lg border border-line bg-field px-3 py-2 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)]">
               <Search size={17} className="shrink-0 text-muted" aria-hidden="true" />
               <input
-                ref={field}
+                ref={settingsSearch.ref}
                 className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
                 type="text"
                 aria-label={t`Search settings`}
-                placeholder={t`Search settings`}
+                placeholder={settingsSearch.placeholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />

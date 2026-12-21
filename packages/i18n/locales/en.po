@@ -133,6 +133,11 @@ msgstr "{0, plural, one {# install} other {# installs}}"
 msgid "{0, plural, one {# installed app isn't in its system folder yet.} other {# installed apps aren't in their system folders yet.}}"
 msgstr "{0, plural, one {# installed app isn't in its system folder yet.} other {# installed apps aren't in their system folders yet.}}"
 
+#. placeholder {0}: games.length
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{0, plural, one {# linked game} other {# linked games}}"
+msgstr "{0, plural, one {# linked game} other {# linked games}}"
+
 #. placeholder {0}: s.fetched
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "{0, plural, one {# new file kept} other {# new files kept}}"
@@ -261,6 +266,11 @@ msgstr "{0, plural, one {Remove # file ({size}) of apps that aren't installed?} 
 #: ../../apps/launcher/src/detail.tsx
 msgid "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
 msgstr "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
+
+#. placeholder {0}: games.length
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{0, plural, one {Show # linked game} other {Show all # linked games}}"
+msgstr "{0, plural, one {Show # linked game} other {Show all # linked games}}"
 
 #. placeholder {0}: others.length
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -728,6 +738,10 @@ msgstr "{hiddenByPlatform, plural, one {No files for this computer (# file for a
 #: ../../apps/launcher/src/detail.tsx
 msgid "{hiddenCatalogCount} hidden"
 msgstr "{hiddenCatalogCount} hidden"
+
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{hiddenCount, plural, one {+# more} other {+# more}}"
+msgstr "{hiddenCount, plural, one {+# more} other {+# more}}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{hiddenHere, plural, one {# app here is hidden.} other {# apps here are hidden.}}"
@@ -2537,6 +2551,10 @@ msgid "Back to results for “{searched}”"
 msgstr "Back to results for “{searched}”"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Back to standard view"
+msgstr "Back to standard view"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Back to Steam"
 msgstr "Back to Steam"
 
@@ -3791,6 +3809,7 @@ msgstr "Clicks and soft motion cues as you move around the launcher."
 #: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
 msgstr "Close"
@@ -5082,10 +5101,20 @@ msgstr "Executable"
 msgid "Executable, runner, own launcher, and arguments"
 msgstr "Executable, runner, own launcher, and arguments"
 
+#. Button in TV mode top bar on Android: exits TV mode
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Exit"
+msgstr "Exit"
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Exit full screen"
 msgstr "Exit full screen"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Exit TV mode"
+msgstr "Exit TV mode"
 
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/readme-chapters.tsx
@@ -7407,6 +7436,10 @@ msgstr "Link copied."
 msgid "Link to a catalog app"
 msgstr "Link to a catalog app"
 
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "Linked games"
+msgstr "Linked games"
+
 #: ../../apps/launcher/src/correction.tsx
 msgid "Linked games, their names or details"
 msgstr "Linked games, their names or details"
@@ -7796,8 +7829,10 @@ msgstr "Medium"
 
 #. Controller hint: what Options does, opening a menu
 #. TV mode's controller hint: what Start does, opening its menu (Settings)
+#. TV mode's controller hint: what Start does, opening its menu (Settings)
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tv/views/HintBar.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Menu"
 msgstr "Menu"
 
@@ -11395,6 +11430,11 @@ msgstr "Search titles"
 #: ../../apps/launcher/src/library.tsx
 msgid "Search your library"
 msgstr "Search your library"
+
+#. Short placeholder for a search field when its full placeholder does not fit
+#: ../../apps/launcher/src/fitting-placeholder.ts
+msgid "Search…"
+msgstr "Search…"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/discussions.tsx

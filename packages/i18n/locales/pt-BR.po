@@ -134,6 +134,11 @@ msgstr ""
 msgid "{0, plural, one {# installed app isn't in its system folder yet.} other {# installed apps aren't in their system folders yet.}}"
 msgstr "{0, plural, one {# app instalado ainda não está na pasta do seu sistema.} other {# apps instalados ainda não estão nas pastas dos seus sistemas.}}"
 
+#. placeholder {0}: games.length
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{0, plural, one {# linked game} other {# linked games}}"
+msgstr ""
+
 #. placeholder {0}: s.fetched
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "{0, plural, one {# new file kept} other {# new files kept}}"
@@ -261,6 +266,11 @@ msgstr "{0, plural, one {Remover # arquivo ({size}) de apps que não estão inst
 #. placeholder {0}: otherAssets.length
 #: ../../apps/launcher/src/detail.tsx
 msgid "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
+msgstr ""
+
+#. placeholder {0}: games.length
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{0, plural, one {Show # linked game} other {Show all # linked games}}"
 msgstr ""
 
 #. placeholder {0}: others.length
@@ -728,6 +738,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "{hiddenCatalogCount} hidden"
+msgstr ""
+
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "{hiddenCount, plural, one {+# more} other {+# more}}"
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
@@ -2538,6 +2552,10 @@ msgid "Back to results for “{searched}”"
 msgstr "Voltar aos resultados de “{searched}”"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Back to standard view"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Back to Steam"
 msgstr "Voltar ao Steam"
 
@@ -3792,6 +3810,7 @@ msgstr ""
 #: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
 msgstr "Fechar"
@@ -5083,10 +5102,20 @@ msgstr "Executável"
 msgid "Executable, runner, own launcher, and arguments"
 msgstr ""
 
+#. Button in TV mode top bar on Android: exits TV mode
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Exit"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Exit full screen"
 msgstr "Sair da tela cheia"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Exit TV mode"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/readme-chapters.tsx
@@ -7408,6 +7437,10 @@ msgstr "Link copiado."
 msgid "Link to a catalog app"
 msgstr "Vincular a um app do catálogo"
 
+#: ../../apps/launcher/src/ways-to-play.tsx
+msgid "Linked games"
+msgstr ""
+
 #: ../../apps/launcher/src/correction.tsx
 msgid "Linked games, their names or details"
 msgstr "Jogos vinculados, seus nomes ou detalhes"
@@ -7797,8 +7830,10 @@ msgstr "Médio"
 
 #. Controller hint: what Options does, opening a menu
 #. TV mode's controller hint: what Start does, opening its menu (Settings)
+#. TV mode's controller hint: what Start does, opening its menu (Settings)
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tv/views/HintBar.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Menu"
 msgstr "Menu"
 
@@ -11396,6 +11431,11 @@ msgstr "Pesquisar títulos"
 #: ../../apps/launcher/src/library.tsx
 msgid "Search your library"
 msgstr "Pesquisar na sua biblioteca"
+
+#. Short placeholder for a search field when its full placeholder does not fit
+#: ../../apps/launcher/src/fitting-placeholder.ts
+msgid "Search…"
+msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/discussions.tsx

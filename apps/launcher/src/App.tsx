@@ -38,7 +38,7 @@ import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, 
 import { useWiderThan } from "./wide";
 import { CorrectionStatusPanel, useReportProblem } from "./correction";
 import { GamePage, GamesSection, type GameLink } from "./game";
-import { WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
+import { LinkedGameChips, WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Discover, MoreLikeThis, launcherHero, prefetchBrowse, prefetchMoreLikeThis, type SeeAll } from "./discover";
 import { prefetchApp, prefetchGame, prefetchReviews } from "./app-memory";
@@ -48,6 +48,7 @@ import { keepGames, keepGrid, keptEntry, keptGames, keptGrid } from "./browse-me
 import { ErrorBoundary } from "./boundary";
 import { FORWARD, focusShownPage, pageArea, toTop } from "./spatial";
 import { StickyBack } from "./sticky-back";
+import { useFittingPlaceholder } from "./fitting-placeholder";
 import { track, trackScreen } from "./telemetry";
 import { reducedMotion, useEnterOnChange } from "./motion";
 import { TelemetryNotice, useTelemetrySetup } from "./telemetry-ui";
@@ -1326,6 +1327,7 @@ function BrowsePage({
   const refresh = () => (only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));
   const typed = search.trim();
   // Stuck at the top of the page once the sentinel above the search has scrolled away: its backing toggles directly on the DOM without re-rendering Discover, as the library's does.
+  const browseSearch = useFittingPlaceholder(t`Search ports, games and tools`, { ref: takeFocus });
   const stickySentinel = useRef<HTMLDivElement>(null);
   const stickyBox = useRef<HTMLDivElement>(null);
   const stickyShade = useRef<HTMLDivElement>(null);
@@ -1409,10 +1411,10 @@ function BrowsePage({
           <label className="search browse-search flex h-[42px] w-[min(460px,100%)] min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-field pr-1.5 pl-3 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)] [&>svg]:shrink-0 [&>svg]:text-muted">
             <Search size={17} />
             <input
-              ref={takeFocus}
+              ref={browseSearch.ref}
               className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
               aria-label={t`Search the catalog`}
-              placeholder={t`Search ports, games and tools`}
+              placeholder={browseSearch.placeholder}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
             />
@@ -2772,18 +2774,7 @@ function AppPage({
       {site && entry.games.length === 1 ? (
         <WaysToPlay entry={entry} onOpenApp={onOpenApp} onOpenGame={onOpenGame} />
       ) : (
-        entry.games.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            className='game-chip inline-flex cursor-pointer items-center rounded-full border border-line bg-field px-2.5 py-0.5 text-xs font-medium text-fg transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong motion-reduce:transition-none [.app-backdrop.has-art_&]:border-white/20 [.app-backdrop.has-art_&]:bg-[rgb(90_90_90/0.6)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(110_110_110/0.75)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(110_110_110/0.75)] [[data-theme="light"]_.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [[data-theme="light"]_.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)]'
-            data-game={g.slug}
-            onClick={() => onOpenGame(g)}
-          >
-            <Disc3 size={12} className="game-chip-disc mr-1.5 align-[-1px] text-muted" aria-hidden="true" />
-            {g.title}
-          </button>
-        ))
+        <LinkedGameChips games={entry.games} onOpenGame={onOpenGame} />
       )}
     </div>
   );
