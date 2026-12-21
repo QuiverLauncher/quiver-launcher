@@ -2808,15 +2808,10 @@ async fn import_artwork(app: tauri::AppHandle, path: String, slot: String) -> Re
 #[tauri::command]
 async fn save_artwork_bytes(app: tauri::AppHandle, slot: String, data_base64: String) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-    let raw = data_base64
-        .split_once(',')
-        .map_or(data_base64.as_str(), |(_, b64)| b64)
-        .trim();
+    let raw = data_base64.split_once(',').map_or(data_base64.as_str(), |(_, b64)| b64).trim();
     let bytes = BASE64.decode(raw).map_err(|_| "That cropped picture couldn't be read.".to_string())?;
     let data = app.state::<Data>().0.clone();
-    tauri::async_runtime::spawn_blocking(move || custom_art::import_bytes(&bytes, &data, &slot))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || custom_art::import_bytes(&bytes, &data, &slot)).await.map_err(|e| e.to_string())?
 }
 
 /// Fetches a remote `https://` artwork image in Rust and returns a data URL for CORS-free framing/cropping.

@@ -46,11 +46,7 @@ pub struct ArtCandidate {
 }
 
 fn http_client() -> Result<reqwest::Client, String> {
-    crate::net::client_builder()
-        .user_agent(USER_AGENT)
-        .timeout(REQUEST_TIMEOUT)
-        .build()
-        .map_err(|e| format!("Couldn't start network client: {e}"))
+    crate::net::client_builder().user_agent(USER_AGENT).timeout(REQUEST_TIMEOUT).build().map_err(|e| format!("Couldn't start network client: {e}"))
 }
 
 fn encode_path_segment(input: &str) -> String {
@@ -81,9 +77,7 @@ fn decode_html_entities(input: &str) -> String {
                 "quot" => Some('"'),
                 "apos" | "#39" | "#x27" | "#X27" => Some('\''),
                 "nbsp" => Some(' '),
-                _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-                    u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32)
-                }
+                _ if entity.starts_with("#x") || entity.starts_with("#X") => u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32),
                 _ if entity.starts_with('#') => entity[1..].parse::<u32>().ok().and_then(char::from_u32),
                 _ => None,
             };
@@ -122,12 +116,7 @@ pub fn validate_remote_image_url(raw: &str) -> Result<reqwest::Url, String> {
                     || v4.is_unspecified()
                     || (v4.octets()[0] == 100 && (v4.octets()[1] & 0b1100_0000) == 64)
             }
-            IpAddr::V6(v6) => {
-                v6.is_loopback()
-                    || v6.is_unspecified()
-                    || (v6.segments()[0] & 0xfe00) == 0xfc00
-                    || (v6.segments()[0] & 0xffc0) == 0xfe80
-            }
+            IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00 || (v6.segments()[0] & 0xffc0) == 0xfe80,
         };
         if blocked {
             return Err("That image address isn't allowed.".into());
@@ -141,11 +130,7 @@ pub fn validate_remote_image_url(raw: &str) -> Result<reqwest::Url, String> {
 pub async fn fetch_artwork_data_url(raw_url: &str) -> Result<String, String> {
     let url = validate_remote_image_url(raw_url)?;
     let client = http_client()?;
-    let resp = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't load that picture: {e}"))?;
+    let resp = client.get(url).send().await.map_err(|e| format!("Couldn't load that picture: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("Couldn't load that picture (HTTP {}).", resp.status().as_u16()));
     }
@@ -185,12 +170,7 @@ pub async fn sgdb_search(key: &str, query: &str) -> Result<Vec<ArtGameMatch>, St
     }
     let client = http_client()?;
     let url = format!("{SGDB_BASE}/search/autocomplete/{}", encode_path_segment(q));
-    let resp = client
-        .get(&url)
-        .bearer_auth(key)
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't reach SteamGridDB: {e}"))?;
+    let resp = client.get(&url).bearer_auth(key).send().await.map_err(|e| format!("Couldn't reach SteamGridDB: {e}"))?;
     if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 {
         return Err("SteamGridDB didn't accept that API key. Check that you copied all of it.".into());
     }
@@ -206,17 +186,8 @@ pub async fn sgdb_search(key: &str, query: &str) -> Result<Vec<ArtGameMatch>, St
         let Some(name) = item.get("name").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) else {
             continue;
         };
-        let year = item
-            .get("release_date")
-            .and_then(|v| v.as_i64())
-            .filter(|&ts| ts > 0)
-            .map(unix_year);
-        out.push(ArtGameMatch {
-            id: id.to_string(),
-            name: name.to_string(),
-            subtitle: year.map(|y| y.to_string()),
-            thumb: None,
-        });
+        let year = item.get("release_date").and_then(|v| v.as_i64()).filter(|&ts| ts > 0).map(unix_year);
+        out.push(ArtGameMatch { id: id.to_string(), name: name.to_string(), subtitle: year.map(|y| y.to_string()), thumb: None });
     }
     Ok(out)
 }
@@ -231,17 +202,16 @@ fn unix_year(secs: i64) -> i64 {
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    if m <= 2 { y + 1 } else { y }
+    if m <= 2 {
+        y + 1
+    } else {
+        y
+    }
 }
 
 async fn sgdb_fetch_assets(client: &reqwest::Client, key: &str, path: &str) -> Result<Vec<ArtCandidate>, String> {
     let url = format!("{SGDB_BASE}{path}");
-    let resp = client
-        .get(&url)
-        .bearer_auth(key)
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't reach SteamGridDB: {e}"))?;
+    let resp = client.get(&url).bearer_auth(key).send().await.map_err(|e| format!("Couldn't reach SteamGridDB: {e}"))?;
     if resp.status().as_u16() == 401 || resp.status().as_u16() == 403 {
         return Err("SteamGridDB didn't accept that API key. Check that you copied all of it.".into());
     }
@@ -257,25 +227,12 @@ async fn sgdb_fetch_assets(client: &reqwest::Client, key: &str, path: &str) -> R
         let Some(img_url) = item.get("url").and_then(|v| v.as_str()).filter(|u| u.starts_with("https://")) else {
             continue;
         };
-        let thumb = item
-            .get("thumb")
-            .and_then(|v| v.as_str())
-            .filter(|u| u.starts_with("https://"))
-            .unwrap_or(img_url);
+        let thumb = item.get("thumb").and_then(|v| v.as_str()).filter(|u| u.starts_with("https://")).unwrap_or(img_url);
         let width = item.get("width").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok());
         let height = item.get("height").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok());
         let style = item.get("style").and_then(|v| v.as_str()).map(str::to_string);
         let author = item.get("author").and_then(|a| a.get("name")).and_then(|v| v.as_str()).map(str::to_string);
-        out.push(ArtCandidate {
-            id: id.to_string(),
-            url: img_url.to_string(),
-            thumb: thumb.to_string(),
-            width,
-            height,
-            category: style,
-            region: None,
-            author,
-        });
+        out.push(ArtCandidate { id: id.to_string(), url: img_url.to_string(), thumb: thumb.to_string(), width, height, category: style, region: None, author });
     }
     Ok(out)
 }
@@ -291,14 +248,10 @@ pub async fn sgdb_artwork(key: &str, game_id: &str, slot: &str) -> Result<Vec<Ar
     }
     let client = http_client()?;
     let (primary, fallback): (String, Option<String>) = match slot {
-        "box" => (
-            format!("/grids/game/{gid}?dimensions=600x900,342x482,660x930&types=static&limit=48"),
-            Some(format!("/grids/game/{gid}?types=static&limit=48")),
-        ),
-        "cover" => (
-            format!("/grids/game/{gid}?dimensions=920x430,460x215&types=static&limit=48"),
-            Some(format!("/heroes/game/{gid}?types=static&limit=48")),
-        ),
+        "box" => {
+            (format!("/grids/game/{gid}?dimensions=600x900,342x482,660x930&types=static&limit=48"), Some(format!("/grids/game/{gid}?types=static&limit=48")))
+        }
+        "cover" => (format!("/grids/game/{gid}?dimensions=920x430,460x215&types=static&limit=48"), Some(format!("/heroes/game/{gid}?types=static&limit=48"))),
         "banner" => (format!("/heroes/game/{gid}?types=static&limit=48"), None),
         "logo" => (format!("/logos/game/{gid}?types=static&limit=48"), None),
         "icon" => (format!("/icons/game/{gid}?types=static&limit=48"), None),
@@ -325,11 +278,7 @@ pub async fn launchbox_search(query: &str) -> Result<Vec<ArtGameMatch>, String> 
     }
     let client = http_client()?;
     let url = format!("{LAUNCHBOX_BASE}/games/results/{}", encode_path_segment(q));
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't reach LaunchBox GamesDB: {e}"))?;
+    let resp = client.get(&url).send().await.map_err(|e| format!("Couldn't reach LaunchBox GamesDB: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("LaunchBox GamesDB returned HTTP {}.", resp.status().as_u16()));
     }
@@ -344,11 +293,7 @@ pub async fn launchbox_artwork(game_id: &str, slot: &str) -> Result<Vec<ArtCandi
     }
     let client = http_client()?;
     let url = format!("{LAUNCHBOX_BASE}/games/images/{gid}");
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Couldn't reach LaunchBox GamesDB: {e}"))?;
+    let resp = client.get(&url).send().await.map_err(|e| format!("Couldn't reach LaunchBox GamesDB: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("LaunchBox GamesDB returned HTTP {}.", resp.status().as_u16()));
     }
@@ -431,7 +376,11 @@ fn parse_dimensions_from_footer(footer: &str) -> (Option<u32>, Option<u32>) {
     let w = parts.next().and_then(|s| s.parse::<u32>().ok());
     let x = parts.next();
     let h = parts.next().and_then(|s| s.parse::<u32>().ok());
-    if matches!(x, Some("x" | "X" | "×")) { (w, h) } else { (None, None) }
+    if matches!(x, Some("x" | "X" | "×")) {
+        (w, h)
+    } else {
+        (None, None)
+    }
 }
 
 fn parse_launchbox_title_meta(raw_title: &str) -> (Option<String>, Option<String>) {
@@ -457,39 +406,69 @@ fn launchbox_slot_rank(category: Option<&str>, slot: &str) -> u8 {
     let c = category.unwrap_or("").to_ascii_lowercase();
     match slot {
         "box" => {
-            if c == "box - front" { 0 }
-            else if c.contains("box - front") { 1 }
-            else if c == "box - 3d" { 2 }
-            else if c.contains("flyer") || c.contains("poster") { 3 }
-            else if c.contains("box") { 4 }
-            else { 9 }
+            if c == "box - front" {
+                0
+            } else if c.contains("box - front") {
+                1
+            } else if c == "box - 3d" {
+                2
+            } else if c.contains("flyer") || c.contains("poster") {
+                3
+            } else if c.contains("box") {
+                4
+            } else {
+                9
+            }
         }
         "cover" => {
-            if c == "banner" || c.contains("steam banner") { 0 }
-            else if c.contains("fanart - background") { 1 }
-            else if c.contains("screenshot - game title") { 2 }
-            else if c.contains("screenshot - gameplay") { 3 }
-            else if c == "box - front" { 4 }
-            else { 9 }
+            if c == "banner" || c.contains("steam banner") {
+                0
+            } else if c.contains("fanart - background") {
+                1
+            } else if c.contains("screenshot - game title") {
+                2
+            } else if c.contains("screenshot - gameplay") {
+                3
+            } else if c == "box - front" {
+                4
+            } else {
+                9
+            }
         }
         "banner" => {
-            if c.contains("fanart - background") { 0 }
-            else if c == "banner" || c.contains("steam banner") { 1 }
-            else if c.contains("screenshot - gameplay") { 2 }
-            else if c.contains("screenshot - game title") { 3 }
-            else { 9 }
+            if c.contains("fanart - background") {
+                0
+            } else if c == "banner" || c.contains("steam banner") {
+                1
+            } else if c.contains("screenshot - gameplay") {
+                2
+            } else if c.contains("screenshot - game title") {
+                3
+            } else {
+                9
+            }
         }
         "logo" => {
-            if c == "clear logo" { 0 }
-            else if c.contains("logo") { 1 }
-            else { 9 }
+            if c == "clear logo" {
+                0
+            } else if c.contains("logo") {
+                1
+            } else {
+                9
+            }
         }
         "icon" => {
-            if c == "clear logo" { 0 }
-            else if c == "box - front" { 1 }
-            else if c.contains("cart - front") || c.contains("disc") { 2 }
-            else if c.contains("box") { 3 }
-            else { 9 }
+            if c == "clear logo" {
+                0
+            } else if c == "box - front" {
+                1
+            } else if c.contains("cart - front") || c.contains("disc") {
+                2
+            } else if c.contains("box") {
+                3
+            } else {
+                9
+            }
         }
         _ => 5,
     }
@@ -520,27 +499,10 @@ pub fn parse_launchbox_images_html(html: &str, slot: &str) -> Vec<ArtCandidate> 
             continue;
         }
         let thumb = extract_launchbox_img_src(inner).unwrap_or_else(|| url.clone());
-        let (category, region) = extract_attr(open_tag, "data-title")
-            .map(parse_launchbox_title_meta)
-            .unwrap_or((None, None));
-        let (width, height) = extract_attr(open_tag, "data-footer")
-            .map(parse_dimensions_from_footer)
-            .unwrap_or((None, None));
+        let (category, region) = extract_attr(open_tag, "data-title").map(parse_launchbox_title_meta).unwrap_or((None, None));
+        let (width, height) = extract_attr(open_tag, "data-footer").map(parse_dimensions_from_footer).unwrap_or((None, None));
         let rank = launchbox_slot_rank(category.as_deref(), slot);
-        ranked.push((
-            rank,
-            order,
-            ArtCandidate {
-                id: id.to_string(),
-                url,
-                thumb,
-                width,
-                height,
-                category,
-                region,
-                author: None,
-            },
-        ));
+        ranked.push((rank, order, ArtCandidate { id: id.to_string(), url, thumb, width, height, category, region, author: None }));
         order += 1;
     }
     ranked.sort_by_key(|(rank, idx, _)| (*rank, *idx));
