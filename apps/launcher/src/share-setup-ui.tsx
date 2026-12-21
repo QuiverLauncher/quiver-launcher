@@ -75,7 +75,8 @@ export function useShareSetup({ entry, install, onSignIn, focusBack }: { entry: 
     open && user && install && canShareSetup(entry, install, os) ? (
       <Dialog
         label={t`Share your setup`}
-        className="correction-dialog share-setup-dialog w-[min(620px,100%)] rounded-xl border border-line bg-raised"
+        size="lg"
+        className="correction-dialog share-setup-dialog"
         onClose={close}
       >
         {sent ? (

@@ -84,7 +84,8 @@ export function useReportProblem({ entry, installed, onSignIn, focusBack }: { en
     open && user ? (
       <Dialog
         label={t`Report a problem`}
-        className="correction-dialog w-[min(560px,100%)] rounded-xl border border-line bg-raised [&_.panel-close]:hidden"
+        size="lg"
+        className="correction-dialog [&_.panel-close]:hidden"
         onClose={close}
       >
         {sent ? (

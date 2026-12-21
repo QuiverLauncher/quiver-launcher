@@ -29,7 +29,7 @@ import { useAccount } from "./account";
 import { correctionClient } from "./corrections";
 import { track } from "./telemetry";
 import { fromKey, isCustom, isLocal } from "./custom";
-import { Dialog, PlaylistChoices } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog, PlaylistChoices } from "./library";
 import { haloMoved } from "./spatial";
 
 export type Source = RepositoryRef & { url: string };
@@ -1637,8 +1637,8 @@ export function NotesDialog({
   useEffect(() => close.current?.focus({ preventScroll: true }), []);
   // Over the page, as Change version's dialog is.
   return createPortal(
-    <Dialog label={title} className="changelog w-[min(680px,100%)] overflow-x-hidden [scroll-padding-block:64px_72px]" onClose={onClose}>
-      <h2 className="changelog-head sticky top-0 z-[1] border-b border-line bg-raised px-6 pt-[18px] pb-3 text-lg">{title}</h2>
+    <Dialog label={title} size="wide" className="changelog overflow-x-hidden [scroll-padding-block:64px_72px]" onClose={onClose}>
+      <h2 className="changelog-head sticky top-0 z-[1] border-b border-line bg-raised px-6 pt-[18px] pb-3 text-lg font-semibold text-strong">{title}</h2>
       <div className="changelog-notes grid min-h-24 min-w-0 grid-cols-[minmax(0,1fr)] gap-6 px-6 pt-4 pb-5 [overflow-wrap:anywhere] [&_.markdown]:min-w-0 [&_.markdown]:max-w-full [&_img]:h-auto [&_img]:max-w-full">
         {releases === undefined ? (
           <div className="more flex justify-center p-6" role="status" aria-label={t`Loading releases`}>
@@ -2309,8 +2309,8 @@ export function Versions({
     return (
       <Dialog label={t`Updates are set to Automatic`} onClose={close}>
         <div className="detail-body unverified-prompt flex flex-col gap-3 px-6 pt-5 pb-6 [&_p]:[overflow-wrap:anywhere]">
-          <h2 className="m-0 flex items-center gap-2 text-base font-semibold text-strong">
-            <History size={18} className="shrink-0 text-accent" aria-hidden="true" />
+          <h2 className={DIALOG_TITLE_CLASS}>
+            <History size={18} className="text-accent" aria-hidden="true" />
             <span>
               <Trans>Updates are set to Automatic</Trans>
             </span>
@@ -2357,8 +2357,9 @@ export function Versions({
     return (
       <Dialog label={withdrawn ? t`Install a withdrawn release` : t`Install a blocked release`} onClose={close}>
         <div className="detail-body unverified-prompt blocked-prompt flex flex-col gap-3 px-6 pt-5 pb-6 [&_p]:[overflow-wrap:anywhere]">
-          <h2>
-            <ShieldX size={18} className="text-danger" /> {withdrawn ? t`Install a withdrawn release?` : t`Install a blocked release?`}
+          <h2 className={DIALOG_TITLE_CLASS}>
+            <ShieldX size={18} className="text-danger" aria-hidden="true" />
+            <span>{withdrawn ? t`Install a withdrawn release?` : t`Install a blocked release?`}</span>
           </h2>
           <p>
             {withdrawn ? t`${version} was withdrawn, so it's not meant to be installed.` : t`Quiver blocked ${version}, so it's not meant to be installed.`}{" "}
@@ -2435,8 +2436,9 @@ export function Versions({
     return (
       <Dialog label={scanned || chose ? title : t`Install a release before Quiver offers it`} onClose={close}>
         <div className="detail-body unverified-prompt flex flex-col gap-3 px-6 pt-5 pb-6 [&_p]:[overflow-wrap:anywhere]">
-          <h2>
-            <ShieldAlert size={18} /> {title}
+          <h2 className={DIALOG_TITLE_CLASS}>
+            <ShieldAlert size={18} aria-hidden="true" />
+            <span>{title}</span>
           </h2>
           <p>
             {version.known
@@ -2560,7 +2562,8 @@ export function Versions({
     onClose ? (
       <Dialog
         label={getting ? t`Install ${app}` : t`Versions`}
-        className="versions-window flex w-[min(600px,100%)] flex-col overflow-hidden"
+        size="lg"
+        className="versions-window flex flex-col overflow-hidden"
         onClose={onClose}
         over={over}
       >

@@ -55,7 +55,7 @@ function Browser({ ask, onDone }: { ask: PickAsk; onDone: (path: string | null) 
   return (
     <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay p-6" {...closesOutside(() => onDone(null))}>
       <section
-        className="detail choose file-picker relative max-h-full w-[min(640px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised"
+        className="detail choose file-picker relative max-h-full min-w-0 max-w-full w-[min(640px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]"
         role="dialog"
         aria-label={ask.title}
         onClick={(e) => e.stopPropagation()}

@@ -97,3 +97,45 @@ test("one there that isn't a copy the game takes says so, and offers I've alread
     await own.close();
   }
 });
+
+test("a long game copy prompt stays within the dialog width and keeps its heading icon inline", async () => {
+  const longFile = {
+    id: "nup",
+    label: "Kirby and the Forgotten Land, Switch 2 Edition",
+    prompt: "Your copy of Kirby and the Forgotten Land, Nintendo Switch 2 Edition + Star-Crossed World (build 395fc326), as a .nup file.",
+    destination: "game.nup",
+    orFolder: true,
+    extensions: ["nup"],
+    accepted: [],
+  };
+  const own = await openApp({
+    state: installed,
+    prepare: (api) => api.setEntry("test-port", { consoles: ["switch2"], launcher: { folderName: "test-port", setupFiles: [longFile] } }),
+  });
+  const { page } = own;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('article[data-slug="test-port"]').first().hover();
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await playButton(page).click();
+    const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Port" });
+    await dialog.waitFor();
+    const layout = await dialog.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const h2 = el.querySelector("h2");
+      const svg = h2?.querySelector("svg")?.getBoundingClientRect();
+      const span = h2?.querySelector("span")?.getBoundingClientRect();
+      return {
+        width: Math.round(box.width),
+        overflowX: el.scrollWidth - el.clientWidth,
+        iconInline: Boolean(svg && span && svg.right <= span.left + 2 && Math.abs(svg.top - span.top) < 12),
+      };
+    });
+    assert.ok(layout.width <= 490, `expected dialog width <= 490px, got ${layout.width}px`);
+    assert.equal(layout.overflowX, 0, "no horizontal overflow inside dialog");
+    assert.equal(layout.iconInline, true, "heading icon sits inline beside title text");
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});

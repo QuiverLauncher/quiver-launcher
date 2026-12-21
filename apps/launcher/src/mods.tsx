@@ -328,7 +328,7 @@ function ModsDialog({ name, slug, folder, dir, mods, onClose }: { name: string; 
   return (
     <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-[var(--overlay)] p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(onClose)}>
       <section
-        className="detail choose mods relative h-[min(760px,100%)] max-h-full w-[min(820px,100%)] overflow-auto rounded-xl border border-line bg-raised"
+        className="detail choose mods relative h-[min(760px,100%)] max-h-full min-w-0 max-w-full w-[min(820px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]"
         role="dialog"
         aria-label={t`Mods for ${name}`}
         onClick={(e) => e.stopPropagation()}

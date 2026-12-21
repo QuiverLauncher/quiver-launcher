@@ -10,7 +10,7 @@ import { Check, Copy, FileText, Minimize2, Play, RotateCcw, Square, TriangleAler
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { OS_NAMES } from "@quiverlauncher/ui";
-import { Dialog } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { native } from "./native";
 import { useLauncher, usePrepareProgress, type Preparing } from "./store";
 
@@ -30,10 +30,11 @@ function Running({ preparing }: { preparing: Preparing }) {
   const title = t`Setting up ${name}`;
   return (
     // It goes on until it ends or is stopped: Escape and a click outside put it aside, still running.
-    <Dialog label={title} className="port-prepare" onClose={preparing.hide}>
+    <Dialog label={title} size="md" className="port-prepare" onClose={preparing.hide}>
       <div className="detail-body port-prepare-body grid gap-3 px-6 pt-5 pb-6">
-        <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-strong [&>svg]:flex-none">
-          <Wrench size={18} aria-hidden="true" /> {title}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Wrench size={18} aria-hidden="true" />
+          <span>{title}</span>
         </h2>
         <p className="muted m-0 text-[13px] text-muted">
           {label ? (
@@ -135,10 +136,11 @@ function Failed({ preparing }: { preparing: Preparing }) {
     );
   };
   return (
-    <Dialog label={title} className="port-prepare" onClose={preparing.close}>
+    <Dialog label={title} size="lg" className="port-prepare" onClose={preparing.close}>
       <div className="detail-body port-prepare-body grid gap-3 px-6 pt-5 pb-6">
-        <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-strong [&>svg]:flex-none">
-          <TriangleAlert size={18} aria-hidden="true" /> {title}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <TriangleAlert size={18} className="text-danger" aria-hidden="true" />
+          <span>{title}</span>
         </h2>
         <p className="m-0">{why}</p>
         {failed.lines.length > 0 && (
