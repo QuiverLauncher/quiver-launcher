@@ -7,7 +7,7 @@
  * The front page's shelves are kept on disk too (SHELVES_KEY), for a week (SHOWN_FOR): Browse's first visit after the
  * launcher starts shows the last ones at once, and asks for them again behind them (useShelves).
  */
-import type { Entry, GameMatch, Page } from "@quiverlauncher/api";
+import type { Entry, GameCatalogItem, GameMatch, Page } from "@quiverlauncher/api";
 
 /** How long an answer is shown again without asking the catalog. */
 export const FRESH_FOR = 5 * 60_000;
@@ -46,6 +46,7 @@ function toDisk() {
   });
 }
 const grids = new Map<string, Kept<{ pages: Page<Entry>[]; owned: string[] }>>();
+const gameGrids = new Map<string, Kept<Page<GameCatalogItem>[]>>();
 const games = new Map<string, Kept<GameMatch[]>>();
 
 /** A shelf's apps for this computer, by its request (discover.tsx's ShelfKey) and the platform asked for. */
@@ -68,6 +69,13 @@ export const keptGrid = (key: string) => fresh(grids.get(key));
 export function keepGrid(key: string, pages: Page<Entry>[], owned: Iterable<string>) {
   const before = grids.get(key);
   grids.set(key, { at: pages.length > 1 && before ? before.at : Date.now(), value: { pages, owned: [...owned] } });
+}
+
+/** The games-mode grid's pages for one search and set of filters (`key`). */
+export const keptGameGrid = (key: string) => fresh(gameGrids.get(key));
+export function keepGameGrid(key: string, pages: Page<GameCatalogItem>[]) {
+  const before = gameGrids.get(key);
+  gameGrids.set(key, { at: pages.length > 1 && before ? before.at : Date.now(), value: pages });
 }
 
 /** The games whose titles match a search. */
@@ -97,5 +105,6 @@ export function forgetBrowse() {
     // Nothing kept.
   }
   grids.clear();
+  gameGrids.clear();
   games.clear();
 }

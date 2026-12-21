@@ -7999,6 +7999,10 @@ msgstr "가장 많이 플레이함"
 msgid "Most relevant"
 msgstr "관련성 높은 순"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Most ways to play"
+msgstr ""
+
 #: ../ui/src/index.tsx
 msgid "Mostly AI"
 msgstr "대부분 AI"
@@ -11391,6 +11395,10 @@ msgstr "토론 제목 검색"
 #: ../../apps/launcher/src/own.tsx
 msgid "Search for a game"
 msgstr "게임 검색"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search games, alternate names and ports"
+msgstr ""
 
 #: ../ui/src/readme-chapters.tsx
 msgid "Search in README"

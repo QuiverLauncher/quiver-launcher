@@ -250,6 +250,11 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating"], ai: ["no-generated", "no-ai"], setup: ["easy"],
       verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", developer: "string", hideDevelopers: "array",
     },
+    "catalog:listGames": {
+      paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
+      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", developer: "string", hideDevelopers: "array",
+    },
     "catalog:detail": { slug: "string!" },
     "catalog:readme": { slug: "string!" },
     "catalog:releases": { slug: "string!", paginationOpts: "page!" },
@@ -298,6 +303,64 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))),
       );
       return page(items.map(withVersion), a.paginationOpts);
+    },
+    "catalog:listGames": (a) => {
+      const search = (a.search ?? "").toLowerCase();
+      const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles.some((c) => brands[c] === m));
+      const anySystem = a.consoles || a.makers;
+      const wantedVerdicts = a.verdicts?.length ? a.verdicts : a.verdict ? [a.verdict] : [];
+      const wantedFormats = a.formats?.length ? a.formats : a.format ? [a.format] : [];
+      const matchingEntries = entries
+        .filter(
+          (e) =>
+            (!a.console || e.consoles.includes(a.console)) &&
+            (!a.maker || made(e)) &&
+            (!anySystem || (a.consoles ?? []).some((c) => e.consoles.includes(c)) || made(e)) &&
+            (!a.os || e.supportedOS?.includes(a.os)) &&
+            (!a.platforms || a.platforms.some((o) => e.supportedOS?.includes(o))) &&
+            (!a.setup || e.launcher?.setupFiles?.length) &&
+            (!wantedVerdicts.length || wantedVerdicts.includes(verdictOf(e))) &&
+            (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))),
+        )
+        .map(withVersion);
+      const allGames = games();
+      const grouped = [];
+      for (const [slug, info] of Object.entries(allGames)) {
+        if (info.malformed) continue;
+        const gameApps = matchingEntries.filter((e) => info.apps.includes(e.slug));
+        if (!gameApps.length) continue;
+        if (search) {
+          const titleHit = titleMatches(info.game.title, search);
+          const altHit = (info.game.alternateTitles ?? []).find((t) => titleMatches(t, search));
+          const appHit = gameApps.some((e) => e.name.toLowerCase().includes(search));
+          if (!titleHit && !altHit && !appHit) continue;
+        }
+        const best = [...gameApps].sort((x, y) => y.recommended - x.recommended)[0];
+        const supportedOS = [...new Set(gameApps.flatMap((e) => e.supportedOS))];
+        grouped.push({
+          id: info.game.id,
+          slug,
+          title: info.game.title,
+          ...(info.game.year ? { year: info.game.year } : {}),
+          ...(info.game.libraryArt ? { libraryArt: info.game.libraryArt } : best.libraryArt ? { libraryArt: best.libraryArt } : {}),
+          ...(info.game.artwork ? { artwork: info.game.artwork } : best.artwork ? { artwork: best.artwork } : {}),
+          originalSystems: info.game.originalSystems ?? [],
+          appCount: gameApps.length,
+          ...(gameApps.length === 1 ? { singleApp: { id: best.id, slug: best.slug, projectName: best.projectName } } : {}),
+          appIds: gameApps.map((e) => e.id),
+          supportedOS,
+          ...(gameApps.some((e) => e.launcher?.setupFiles?.length) ? { easySetup: true } : {}),
+          recommended: best.recommended,
+          reportIssues: best.reportIssues,
+          ...(best.reportMinor !== undefined ? { reportMinor: best.reportMinor } : {}),
+          reportBroken: best.reportBroken,
+          addedAt: Math.max(...gameApps.map((e) => e.addedAt)),
+          ...(best.lastReleaseAt ? { lastReleaseAt: best.lastReleaseAt } : {}),
+        });
+      }
+      if (a.sort === "name") grouped.sort((x, y) => x.title.localeCompare(y.title));
+      else if (a.sort === "ways") grouped.sort((x, y) => y.appCount - x.appCount || x.title.localeCompare(y.title));
+      return page(grouped, a.paginationOpts);
     },
     "catalog:detail": ({ slug }) => {
       const found = entries.find((e) => e.slug === slug);
@@ -762,6 +825,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const route =
         resource === "apps" && !slug
           ? ["catalog:list", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
+          : resource === "games-catalog" && !slug
+            ? ["catalog:listGames", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
           : resource === "apps" && !child ? ["catalog:detail", { slug }]
           : resource === "apps" && child === "readme" ? ["catalog:readme", { slug }]
           : resource === "apps" && child === "releases" ? ["catalog:releases", { slug, paginationOpts }]

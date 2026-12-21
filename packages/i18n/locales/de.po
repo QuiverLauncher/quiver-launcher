@@ -7999,6 +7999,10 @@ msgstr "Meistgespielt"
 msgid "Most relevant"
 msgstr "Relevanteste"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Most ways to play"
+msgstr ""
+
 #: ../ui/src/index.tsx
 msgid "Mostly AI"
 msgstr "Größtenteils KI"
@@ -11391,6 +11395,10 @@ msgstr "Diskussionstitel durchsuchen"
 #: ../../apps/launcher/src/own.tsx
 msgid "Search for a game"
 msgstr "Nach einem Spiel suchen"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search games, alternate names and ports"
+msgstr ""
 
 #: ../ui/src/readme-chapters.tsx
 msgid "Search in README"

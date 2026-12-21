@@ -7999,6 +7999,10 @@ msgstr "遊玩最久"
 msgid "Most relevant"
 msgstr "最相關"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Most ways to play"
+msgstr ""
+
 #: ../ui/src/index.tsx
 msgid "Mostly AI"
 msgstr "主要使用 AI"
@@ -11391,6 +11395,10 @@ msgstr "搜尋討論標題"
 #: ../../apps/launcher/src/own.tsx
 msgid "Search for a game"
 msgstr "搜尋遊戲"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search games, alternate names and ports"
+msgstr ""
 
 #: ../ui/src/readme-chapters.tsx
 msgid "Search in README"

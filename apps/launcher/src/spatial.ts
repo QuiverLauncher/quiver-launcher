@@ -830,6 +830,7 @@ function keepInView(area: Element | null, delta = 0) {
   const from = current.getBoundingClientRect();
   if (shows(from, current)) return;
   const bar = topBar();
+  const stuck = area === null ? stuckBar()?.bar : undefined;
   // Nearest in its column, and all of it showing if one is: not one about to go too, a frame or two of the stick on.
   const whole = (r: DOMRect, el: Element) => {
     const box = viewOf(area, r, el);
@@ -848,7 +849,7 @@ function keepInView(area: Element | null, delta = 0) {
     return shows(r, el) && r.right > from.left && r.left < from.right;
   };
   for (const el of candidates(near)) {
-    if (bar?.contains(el) || takesText(el)) continue;
+    if (bar?.contains(el) || stuck?.contains(el) || takesText(el)) continue;
     const r = boxes.get(el)!;
     const score = Math.abs(r.top - from.top) + (whole(r, el) ? 0 : 1e6);
     if (score >= rank) continue;
