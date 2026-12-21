@@ -855,6 +855,10 @@ export const native = {
   pickProton: (current?: string) => invoke<string | null>("pick_proton", { current }),
   /** A prefix Quiver Launcher 3 kept in an app's folder: where it is, and whether it's Wine's own and not a Proton's. */
   oldPrefix: (folder: string, dir?: string) => invoke<[string, boolean] | null>("old_prefix", { folder, dir }),
+  /** How an app's Proton prefix is laid out: "steam" (Windows files in pfx/), "flat" (what Lutris and winetricks can use), or "other". */
+  prefixLayout: (folder: string, dir?: string, prefix?: string) => invoke<"steam" | "flat" | "other">("prefix_layout", { folder, dir, prefix }),
+  /** Changes an app's Proton prefix from "steam" to "flat"; fails, changing nothing, while a program runs in it. */
+  flattenPrefix: (folder: string, dir?: string, prefix?: string) => invoke<void>("flatten_prefix", { folder, dir, prefix }),
   controllers: () => invoke<string[]>("controllers"),
   onControllers: (handler: (names: string[]) => void) => listen<string[]>("pads", (e) => handler(e.payload)),
   controllerLabels: () => invoke<PadLabels | null>("controller_labels"),

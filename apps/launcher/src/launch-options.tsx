@@ -222,6 +222,21 @@ export function LaunchOptionsButton({ id }: { id: string }) {
   // The executable Quiver starts when the player chooses none, to name it: undefined until known, null when it picks no file.
   const [found, setFound] = useState<string | null>();
   const linux = config.os === "linux";
+  // How the Proton prefix it runs in is laid out ("steam": Lutris and winetricks can't use it as it is), and whether it's being changed.
+  const [layout, setLayout] = useState<"steam" | "flat" | "other">("other");
+  const [changing, setChanging] = useState(false);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (!open || !install || !linux) return;
+    let current = true;
+    setLayout("other");
+    setChanged(false);
+    native.prefixLayout(install.folder, install.dir, prefix.trim() || undefined).then(
+      (found) => current && setLayout(found),
+      () => {},
+    );
+    return () => void (current = false);
+  }, [open, prefix]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !install) return;
     let current = true;
@@ -281,6 +296,14 @@ export function LaunchOptionsButton({ id }: { id: string }) {
     native.pickFolder(t`Choose a Wine prefix folder`, prefix.startsWith("/") ? prefix : undefined).then(
       (path) => path && setPrefix(path),
       (e) => setError(String(e)),
+    );
+  };
+  const flatten = () => {
+    setError(null);
+    setChanging(true);
+    native.flattenPrefix(install.folder, install.dir, prefix.trim() || undefined).then(
+      () => (setLayout("flat"), setChanged(true), setChanging(false)),
+      (e) => (setError(String(e)), setChanging(false)),
     );
   };
   return (
@@ -386,6 +409,30 @@ export function LaunchOptionsButton({ id }: { id: string }) {
               </button>
             )}
           </div>
+        </div>
+      )}
+      {prefixed && (layout === "steam" || changed) && (
+        <div className="launch-prefix-layout grid gap-1.5">
+          <span className="muted small text-xs text-muted">
+            {changed ? (
+              <Trans>This prefix now works with Lutris and winetricks. Point them at the same folder.</Trans>
+            ) : (
+              <Trans>
+                Lutris and winetricks can&apos;t use this prefix as it is, because Proton keeps its Windows files in a pfx folder inside it. This moves them up into the
+                prefix&apos;s folder, and leaves pfx as a link to it, so Proton keeps working. Close the app first.
+              </Trans>
+            )}
+          </span>
+          {!changed && (
+            <button
+              type="button"
+              disabled={changing}
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold hover:bg-field-hover hover:text-strong"
+              onClick={flatten}
+            >
+              <Trans comment="Launch options: changes how the Proton prefix is laid out so Lutris and winetricks can use it">Make this prefix work with Lutris</Trans>
+            </button>
+          )}
         </div>
       )}
       {hasOwnLauncher && (

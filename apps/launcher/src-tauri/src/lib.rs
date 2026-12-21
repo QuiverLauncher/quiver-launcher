@@ -3149,6 +3149,37 @@ fn old_prefix(data: State<'_, Data>, folder: String, dir: Option<String>) -> Opt
     launch::v3_prefix(&dir, None)
 }
 
+/// Which prefix an app runs in on Linux: the one chosen in its launch options, else Quiver's own for it.
+fn app_prefix(data: &Data, folder: &str, dir: Option<String>, prefix: Option<&str>) -> Result<PathBuf, String> {
+    match launch::chosen_prefix(prefix, app_dir(data, folder, dir).ok().as_deref()) {
+        Some(prefix) => Ok(prefix),
+        None => Ok(data.0.join("proton").join(install::plain_name(folder)?)),
+    }
+}
+
+/// How an app's Proton prefix is laid out, for Launch options to offer changing one kept as Steam does (`"steam"`) to
+/// what Lutris and winetricks can use (`"flat"`); `"other"` for anything else, and anywhere but Linux.
+#[tauri::command(async)]
+fn prefix_layout(data: State<'_, Data>, folder: String, dir: Option<String>, prefix: Option<String>) -> &'static str {
+    if OS != "linux" {
+        return "other";
+    }
+    match app_prefix(&data, &folder, dir, prefix.as_deref()).map(|p| launch::prefix_layout(&p)) {
+        Ok(launch::PrefixLayout::Steam) => "steam",
+        Ok(launch::PrefixLayout::Flat) => "flat",
+        _ => "other",
+    }
+}
+
+/// Changes an app's Proton prefix from Steam's layout to the one Lutris and winetricks can use (launch.rs).
+#[tauri::command(async)]
+fn flatten_prefix(data: State<'_, Data>, folder: String, dir: Option<String>, prefix: Option<String>) -> Result<(), String> {
+    if OS != "linux" {
+        return Ok(());
+    }
+    launch::flatten_prefix(&app_prefix(&data, &folder, dir, prefix.as_deref())?)
+}
+
 /// The executable Play starts when the player hasn't chosen one, as `target`
 /// finds it, for Launch options to name: relative to the app's folder when
 /// it's inside, else its full path (one a setup script installed). None when
@@ -4933,6 +4964,8 @@ pub fn run() {
             file_kinds,
             missed_programs,
             list_protons,
+            prefix_layout,
+            flatten_prefix,
             automatic_runner,
             pick_proton,
             gamepad::controllers,
