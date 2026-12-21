@@ -101,9 +101,10 @@ test("custom repo app shows APP DETAILS, cached README, author byline, and Relea
     assert.match(detailsText, /homebrew\.example\.org/);
     assert.match(detailsText, /someone\/homebrew/);
 
-    // Releases tab loads releases from GitHub on demand.
-    await page.getByRole("tab", { name: /Releases/ }).click();
+    // Manage tab loads releases from GitHub on demand in its Releases column.
+    await page.getByRole("tab", { name: /Manage/ }).click();
     await s.until(async () => (await page.locator(".release-section").innerText()).includes("v1.4.0"));
+    await page.locator(".release-summary", { hasText: "v1.4.0" }).click();
     const releaseText = await page.locator(".release-section").innerText();
     assert.match(releaseText, /directly from GitHub/i);
     assert.match(releaseText, /Added controller rumble support/);

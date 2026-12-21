@@ -105,6 +105,14 @@ test("Add to Steam opens beside Manage, with the menu still there", async () => 
     assert.ok(manageBox && steamBox && itemBox);
     assert.ok(steamBox.x >= manageBox.x + manageBox.width - 6, "its choices sit to the side of Manage");
     assert.ok(Math.abs(steamBox.y - itemBox.y) < 20, "level with the Add to Steam item");
+    // Hovering off Add to Steam onto a sibling option inside Manage closes Add to Steam while keeping Manage open.
+    const sibling = manage.locator('[role="menuitem"]', { hasText: "Desktop shortcut" });
+    const sibBox = await sibling.boundingBox();
+    assert.ok(sibBox);
+    await s2.page.mouse.move(sibBox.x + sibBox.width / 2, sibBox.y + sibBox.height / 2);
+    await s2.page.mouse.move(sibBox.x + sibBox.width / 2 + 2, sibBox.y + sibBox.height / 2);
+    await steam.waitFor({ state: "detached" });
+    assert.equal(await manage.isVisible(), true, "Manage stays open after Add to Steam closes");
   } finally {
     await s2.close();
   }

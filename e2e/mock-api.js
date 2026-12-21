@@ -360,7 +360,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       // The verified releases a test listed in place of the app's one, plus any custom unverified/blocked ones.
       if (listedReleases[slug]) {
         const list = [
-          ...listedReleases[slug].map(({ id, ...r }) => ({ ...r, releaseId: id, notes: "", state: "verified", reasons: [] })),
+          ...listedReleases[slug].map(({ id, ...r }) => ({ notes: "", ...r, releaseId: id, state: "verified", reasons: [] })),
           ...(customUnverified[slug]?.map((r) => ({ notes: "", ...r })) ?? []),
         ].sort((a, b) => b.releasedAt - a.releasedAt);
         return page(list, paginationOpts);

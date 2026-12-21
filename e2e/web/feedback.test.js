@@ -20,7 +20,7 @@ async function form(installs) {
   const { page } = s;
   await page.locator('article[data-slug="test-port"]').first().hover();
   await page.locator('article[data-slug="test-port"] .card-open').first().click();
-  await page.getByRole("tab", { name: /Player feedback/ }).click();
+  await page.getByRole("tab", { name: /Reviews/ }).click();
   await page.getByRole("button", { name: "Share how it ran" }).click();
   const dialog = page.locator('[role="dialog"]');
   await dialog.locator('form > button[type="button"]').last().click();
@@ -111,9 +111,9 @@ test("PC specs can be kept from other players, and aren't sent for feedback on a
     await again.getByRole("button", { name: "Share", exact: true }).click();
     await again.waitFor({ state: "detached" });
     assert.equal(s.api.reviews.at(-1).specs, undefined);
-    await page.getByText("You've shared how it ran on Windows and Linux. Has anything changed since?").waitFor();
-    // Updating starts on this computer's platform, with what was said for it.
-    await page.getByRole("button", { name: /Update your notes/ }).click();
+    // Both platform reviews show inside My review once the refresh completes; updating starts on this computer's platform.
+    await page.waitForFunction(() => document.querySelectorAll(".own-review article.review").length === 2);
+    await page.locator(".own-review").getByRole("button", { name: /Change/ }).click();
     const linux = page.locator(".review-editor");
     assert.equal(await linux.locator("select").first().inputValue(), "linux");
     await linux.getByText("This updates your feedback for Linux. What you said for other platforms stays as it is.").waitFor();

@@ -24,5 +24,6 @@ Pure Tailwind CSS v4 presentation primitives and semantic design tokens shared b
 | `@quiverlauncher/ui/ai-use` (`src/ai-use.tsx`) | `AiUseBadge`, `AiUseEvidence` |
 | `@quiverlauncher/ui/kpi` (`src/kpi.tsx`) | `KpiStrip`, `KpiCard` |
 | `@quiverlauncher/ui/markdown` (`src/markdown.tsx`) | `Markdown` (GitHub-flavored Markdown + alert blocks) |
+| `@quiverlauncher/ui/readme-chapters` (`src/readme-chapters.tsx`) | `ReadmeChapters`, `ReadmeSearchInput`, `splitReadmeChapters`, `chapterIconFor`, `slugifyHeading` |
 | `@quiverlauncher/ui/tokens.css` | Shared light/dark CSS custom properties & scales |
 | `@quiverlauncher/ui/theme.css` | Shared Tailwind CSS v4 `@theme inline` semantic token mapping |

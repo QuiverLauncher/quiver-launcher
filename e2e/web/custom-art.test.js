@@ -70,9 +70,12 @@ const FEED = /\/api\/v1\/release-status/;
 test("box art by address shows on the library's card, where the old field never reached", async () => {
   await openPage("Test Remake");
   await page.getByRole("button", { name: "Change name or artwork" }).click();
-  await page.getByLabel("Box art address").fill("https://art.example/box.png");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Change name or artwork" }).waitFor();
+  const dialog = page.locator(".customize-dialog");
+  await dialog.waitFor();
+  await dialog.getByRole("tab", { name: "Image URL" }).click();
+  await dialog.getByLabel("Box art address").fill("https://art.example/box.png");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
   await page.locator(".back-link").click();
   await page.locator(`article img[src*="art.example/box.png"]`).first().waitFor();
 });
@@ -80,14 +83,72 @@ test("box art by address shows on the library's card, where the old field never 
 test("a banner from a file shows behind the app's page, and an address it can't use is refused", async () => {
   await openPage("Test Remake");
   await page.getByRole("button", { name: "Change name or artwork" }).click();
-  await page.getByLabel("Icon address").fill("http://not-https.example/a.png");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByText("Use an https:// image address.").waitFor();
-  await page.getByLabel("Icon address").fill("");
-  await page.getByRole("button", { name: "Choose a file for Banner" }).click();
-  await page.locator('[data-slot="banner"]').getByText("Picture from this computer").waitFor();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const dialog = page.locator(".customize-dialog");
+  await dialog.waitFor();
+  await dialog.getByRole("tab", { name: /Icon/ }).click();
+  await dialog.getByRole("tab", { name: "Image URL" }).click();
+  await dialog.getByLabel("Icon address").fill("http://not-https.example/a.png");
+  await dialog.getByText("Use an https:// image address.").waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Save", exact: true }).isDisabled(), true);
+  await dialog.getByLabel("Icon address").fill("");
+  await dialog.getByRole("tab", { name: /Banner/ }).click();
+  await dialog.getByRole("button", { name: "Choose a file for Banner" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
   await page.locator('.backdrop-art[src^="data:image/png"]').waitFor();
+});
+
+test("SteamGridDB BYOK inline key setup, docked artwork shelf, crop framing, live preview, and save", async () => {
+  await openPage("Test Remake");
+  await page.getByRole("button", { name: "Change name or artwork" }).click();
+  const dialog = page.locator(".customize-dialog");
+  await dialog.waitFor();
+  // Switching the docked shelf to SteamGridDB without a key shows the inline key bar right inside the shelf.
+  await dialog.getByRole("tab", { name: "SteamGridDB" }).click();
+  await dialog.getByLabel("SteamGridDB API key").fill("my-sgdb-key-123");
+  await dialog.getByRole("button", { name: "Save key" }).click();
+  // Clicking a candidate selects it in-place inside the grid (no forced screen switch) so you can rapidly try art.
+  await dialog.locator('button:has(img[src*="sgdb-box-1-thumb.png"])').waitFor();
+  const callsBeforePick = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "sgdb_search" || c.cmd === "sgdb_artwork").length);
+  await dialog.locator('button:has(img[src*="sgdb-box-1-thumb.png"])').click();
+  assert.equal(await dialog.locator('button:has(img[src*="sgdb-box-1-thumb.png"])').getAttribute("aria-pressed"), "true");
+  // Per-slot Reset button and Frame & crop button appear in the slot header.
+  await dialog.getByRole("button", { name: "Reset Box art" }).waitFor();
+  await dialog.getByRole("button", { name: "Frame & crop" }).click();
+  const zoom = dialog.getByLabel("Zoom artwork");
+  await page.waitForFunction(() => !document.querySelector('.customize-dialog input[aria-label="Zoom artwork"]')?.disabled);
+  await dialog.getByRole("button", { name: "Fit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Fill", exact: true }).click();
+  assert.equal(await zoom.isDisabled(), false);
+  // Going back to the grid is instant and makes ZERO extra SteamGridDB search/artwork network calls.
+  await dialog.getByRole("button", { name: "Pick another picture" }).click();
+  await dialog.locator('button:has(img[src*="sgdb-box-1-thumb.png"])').waitFor();
+  const callsAfterBack = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "sgdb_search" || c.cmd === "sgdb_artwork").length);
+  assert.equal(callsAfterBack, callsBeforePick, "returning from crop must not re-fetch SteamGridDB results");
+  await dialog.getByRole("button", { name: "Frame & crop" }).click();
+  await dialog.getByRole("button", { name: "Live preview" }).click();
+  await dialog.getByRole("button", { name: "Back to crop" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  const savedCalls = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "save_artwork_bytes"));
+  assert.equal(savedCalls.length >= 1, true);
+  assert.equal(savedCalls.at(-1).args.slot, "box");
+});
+
+test("LaunchBox GamesDB docked shelf loads immediately, supports slot switching, crop framing, and save", async () => {
+  await openPage("Test Remake");
+  await page.getByRole("button", { name: "Change name or artwork" }).click();
+  const dialog = page.locator(".customize-dialog");
+  await dialog.waitFor();
+  await dialog.getByRole("tab", { name: /Banner/ }).click();
+  // LaunchBox shelf loads immediately; single-click selects in-place and Save works directly without entering cropper.
+  await dialog.locator('button:has(img[src*="lb-banner-1-thumb.png"])').waitFor();
+  await dialog.locator('button:has(img[src*="lb-banner-1-thumb.png"])').click();
+  assert.equal(await dialog.locator('button:has(img[src*="lb-banner-1-thumb.png"])').getAttribute("aria-pressed"), "true");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  const savedCalls = await page.evaluate(() => window.__calls.filter((c) => c.cmd === "save_artwork_bytes" && c.args.slot === "banner"));
+  assert.equal(savedCalls.length >= 1, true);
 });
 
 test("an app the player added takes another game's art and its Based on", async () => {
@@ -116,14 +177,14 @@ test("a repository moved to another owner since it was added still finds the cat
   await page.getByRole("button", { name: "Switch to the catalog's" }).waitFor();
 });
 
-test("an app the player added keeps its README, Releases and Manage as tabs of their own", async () => {
+test("an app the player added keeps its README and Manage (with Releases) as tabs of their own", async () => {
   await card("My Port").hover();
   await card("My Port").locator(".card-open").click();
   await page.locator(".app-page h1").waitFor();
   const tabs = page.locator('[aria-label="App sections"] [role="tab"]');
   await tabs.first().waitFor();
-  // Its releases come straight from its repository, on a tab of their own (App.tsx's ownTabs).
-  assert.deepEqual(await tabs.allInnerTexts(), ["Overview", "Releases", "Manage"]);
+  // Its releases live alongside installation and library controls on Manage (App.tsx's ownTabs).
+  assert.deepEqual(await tabs.allInnerTexts(), ["Overview", "Manage"]);
   // Opened at its README; its setup waits on the other tab.
   await page.locator(".readme").waitFor();
   assert.equal(await page.locator(".computer-panel").count(), 0);

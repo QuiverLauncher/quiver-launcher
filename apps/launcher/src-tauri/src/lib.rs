@@ -1,6 +1,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod apps_folder;
+mod art_sources;
 mod browser;
 mod cache;
 mod custom_art;
@@ -2803,6 +2804,47 @@ async fn import_artwork(app: tauri::AppHandle, path: String, slot: String) -> Re
     tauri::async_runtime::spawn_blocking(move || custom_art::import(Path::new(&path), &data, &slot)).await.map_err(|e| e.to_string())?
 }
 
+/// Saves cropped or fetched artwork bytes (base64-encoded PNG/JPEG/WebP) into `<data>/custom-art/`.
+#[tauri::command]
+async fn save_artwork_bytes(app: tauri::AppHandle, slot: String, data_base64: String) -> Result<String, String> {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    let raw = data_base64
+        .split_once(',')
+        .map_or(data_base64.as_str(), |(_, b64)| b64)
+        .trim();
+    let bytes = BASE64.decode(raw).map_err(|_| "That cropped picture couldn't be read.".to_string())?;
+    let data = app.state::<Data>().0.clone();
+    tauri::async_runtime::spawn_blocking(move || custom_art::import_bytes(&bytes, &data, &slot))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Fetches a remote `https://` artwork image in Rust and returns a data URL for CORS-free framing/cropping.
+#[tauri::command]
+async fn fetch_artwork_data_url(url: String) -> Result<String, String> {
+    art_sources::fetch_artwork_data_url(&url).await
+}
+
+#[tauri::command]
+async fn sgdb_search(key: String, query: String) -> Result<Vec<art_sources::ArtGameMatch>, String> {
+    art_sources::sgdb_search(&key, &query).await
+}
+
+#[tauri::command]
+async fn sgdb_artwork(key: String, game_id: String, slot: String) -> Result<Vec<art_sources::ArtCandidate>, String> {
+    art_sources::sgdb_artwork(&key, &game_id, &slot).await
+}
+
+#[tauri::command]
+async fn launchbox_search(query: String) -> Result<Vec<art_sources::ArtGameMatch>, String> {
+    art_sources::launchbox_search(&query).await
+}
+
+#[tauri::command]
+async fn launchbox_artwork(game_id: String, slot: String) -> Result<Vec<art_sources::ArtCandidate>, String> {
+    art_sources::launchbox_artwork(&game_id, &slot).await
+}
+
 /// Deletes the kept pictures other than `files`.
 #[tauri::command]
 fn keep_artwork(data: State<Data>, files: Vec<String>) {
@@ -4636,6 +4678,12 @@ pub fn run() {
             read_background,
             pick_artwork,
             import_artwork,
+            save_artwork_bytes,
+            fetch_artwork_data_url,
+            sgdb_search,
+            sgdb_artwork,
+            launchbox_search,
+            launchbox_artwork,
             keep_artwork,
             library_art_cached,
             library_art_sync,

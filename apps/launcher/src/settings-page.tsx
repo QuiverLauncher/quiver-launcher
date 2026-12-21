@@ -35,6 +35,7 @@ import { AppUpdatesSetting } from "./app-updates";
 import { GithubTokenSetting } from "./github-token";
 import { GitlabTokenSetting } from "./gitlab-token";
 import { RepositoryTokens } from "./repository-tokens";
+import { SteamGridDbKeySetting } from "./steamgriddb-key";
 import { TelemetrySetting } from "./telemetry-ui";
 import { savesOn, savesOnComputer } from "./saves";
 import { CloudSavesSettings } from "./cloud-saves-page";
@@ -61,6 +62,7 @@ import {
   SettingsDivider,
   SettingsGroup,
   SettingsHeading,
+  revealSettingsSection,
   settingsToggleClass,
 } from "./settings-heading";
 import { dropOwn, forLayout, hasOwn, keepsOwn, ownAllowed, savePart, toggleOwn, type OwnPart } from "./layout-settings";
@@ -404,13 +406,9 @@ export function SettingsPage({
  */
 function GameCopiesPart({ shown }: { shown?: boolean }) {
   const { config } = useLauncher();
-  const part = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (shown) part.current?.scrollIntoView({ block: "start" });
-  }, [shown]);
   if (!foldersOn(config.os)) return null;
   return (
-    <SubSection ref={part} icon={<Disc3 size={17} aria-hidden="true" />} title={t`Game copies`}
+    <SubSection shown={shown} icon={<Disc3 size={17} aria-hidden="true" />} title={t`Game copies`}
       summary={t({ message: "Manage your game files", comment: "Settings: short description under the Game copies heading" })}
       details={t({ message: "When an app needs your own copy of a game, like a ROM or a disc image, Quiver looks for it in these folders, and nowhere else.", comment: "Settings: description under the Game copies heading, while it's open" })}
     >
@@ -425,13 +423,9 @@ function GameCopiesPart({ shown }: { shown?: boolean }) {
  */
 function CloudSavesPart({ shown }: { shown?: boolean }) {
   const { config } = useLauncher();
-  const part = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (shown) part.current?.scrollIntoView({ block: "start" });
-  }, [shown]);
   if (!savesOn(config.os)) return null;
   return (
-    <SubSection ref={part} icon={<Save size={17} aria-hidden="true" />} title={t({ message: "Saves", comment: "Heading in Settings → Apps: where apps' save backups are also kept: with the player's account (Cloud saves), and a sync folder of their own" })}
+    <SubSection shown={shown} icon={<Save size={17} aria-hidden="true" />} title={t({ message: "Saves", comment: "Heading in Settings → Apps: where apps' save backups are also kept: with the player's account (Cloud saves), and a sync folder of their own" })}
       summary={t({ message: "Back up and sync your saves", comment: "Settings: short description under the Saves heading" })}
       details={
         savesOnComputer(config.os)
@@ -448,11 +442,15 @@ function CloudSavesPart({ shown }: { shown?: boolean }) {
   );
 }
 
-/** Apps' App updates (app-updates.tsx). `shown`: opened for it (App updates' banner), so scrolled to. */
+/** Apps' App updates (app-updates.tsx). `shown`: opened for it (App updates' banner), so opened and scrolled to. */
 function AppUpdatesPart({ shown }: { shown?: boolean }) {
   // Found once drawn: no wrapper round it, which would take it out of the pane's own parts (app.css).
   useEffect(() => {
-    if (shown) document.querySelector(".settings-pane .app-updates")?.scrollIntoView({ block: "start" });
+    if (!shown) return;
+    const frame = requestAnimationFrame(() =>
+      revealSettingsSection(document.querySelector<HTMLElement>(".settings-pane .app-updates")),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [shown]);
   return <AppUpdatesSetting />;
 }
@@ -864,17 +862,7 @@ function SubSection({ icon, title, summary, details, children, ref, startFolded,
   const own = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!shown) return;
-    const frame = requestAnimationFrame(() => {
-      const el = own.current;
-      if (!el) return;
-      const h = el.querySelector<HTMLElement>(":scope > h3");
-      const name = (h?.querySelector(".heading-title") ?? h)?.textContent ?? "";
-      const side = [...document.querySelectorAll<HTMLElement>(".settings-side-item")].find((b) => b.dataset.key?.endsWith(`/${name}`));
-      if (side) {
-        if (!el.hasAttribute("data-side-open")) side.click();
-      } else if (el.dataset.folded === "true") h?.click();
-      (side ?? el).scrollIntoView({ block: "start" });
-    });
+    const frame = requestAnimationFrame(() => revealSettingsSection(own.current));
     return () => cancelAnimationFrame(frame);
   }, [shown]);
   const refs = (el: HTMLElement | null) => {
@@ -1310,6 +1298,7 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
     case "advanced":
       return (
         <>
+          <SteamGridDbKeySetting />
           <GithubTokenSetting />
           <GitlabTokenSetting />
           <RepositoryTokens />

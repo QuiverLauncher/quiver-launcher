@@ -165,12 +165,13 @@ test("Player feedback shows Steam Deck chip from review text and persists Rememb
   try {
     await page.locator('article[data-slug="test-port"]').first().hover();
     await page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await page.getByRole("tab", { name: /Player feedback/ }).click();
+    await page.getByRole("tab", { name: /Reviews/ }).click();
 
     // Steam Deck chip renders inside ada's seeded review ("Smooth on my Steam Deck.").
     await page.locator(".review-device-pill", { hasText: "Steam Deck" }).waitFor();
 
-    // Toggle With note & Remember filters and confirm localStorage persistence.
+    // Expand Filters, toggle With note & Remember filters, and confirm localStorage persistence.
+    await page.getByRole("button", { name: /^Filters/ }).click();
     const withNote = page.getByRole("button", { name: /With note/ });
     await withNote.click();
     assert.equal(await withNote.getAttribute("aria-pressed"), "true");

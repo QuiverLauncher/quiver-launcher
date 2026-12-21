@@ -181,7 +181,7 @@ for (const [device, theme] of [
       await page.locator(".port-panel .port-open", { hasText: "Test Port" }).click();
       await page.locator(".detail-tabs").waitFor();
       await check("06-app");
-      for (const [i, name] of ["Releases", "Player feedback"].entries()) {
+      for (const [i, name] of ["Manage", "Reviews"].entries()) {
         await page.getByRole("tab", { name }).click();
         await check(`0${7 + i}-app-${name.toLowerCase().replace(" ", "-")}`);
       }

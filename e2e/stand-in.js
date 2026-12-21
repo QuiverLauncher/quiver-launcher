@@ -134,6 +134,60 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     },
     // A picture brought over from Quiver Launcher 3: the copy's name, for its kind.
     import_artwork: ({ slot }) => `${slot}-v3.png`,
+    // Cropped/edited artwork bytes saved from the Customize Artwork canvas.
+    save_artwork_bytes: ({ slot }) => {
+      files.savedArtworkCount = (files.savedArtworkCount ?? 0) + 1;
+      return `${slot}-crop-${files.savedArtworkCount}.png`;
+    },
+    // CORS-free data URL preview for remote SteamGridDB/LaunchBox/URL images.
+    fetch_artwork_data_url: ({ url }) => {
+      if (files.fetchArtworkProblem) throw files.fetchArtworkProblem;
+      if (!/^https:\/\//.test(url)) throw "Use an https:// image address.";
+      return files.artworkDataUrl ?? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==";
+    },
+    // SteamGridDB BYOK search & artwork mocks for web E2E tests.
+    sgdb_search: ({ key, query }) => {
+      if (!key?.trim()) throw "Add a SteamGridDB API key first.";
+      if (files.sgdbBadKey && key.trim() === files.sgdbBadKey) throw "SteamGridDB didn't accept that API key.";
+      if (Array.isArray(files.sgdbGames)) return files.sgdbGames;
+      return query?.trim() ? [{ id: "42", name: query.trim(), subtitle: "1998" }] : [];
+    },
+    sgdb_artwork: ({ key, gameId, slot }) => {
+      if (!key?.trim()) throw "Add a SteamGridDB API key first.";
+      if (files.sgdbArtwork?.[slot]) return files.sgdbArtwork[slot];
+      if (Array.isArray(files.sgdbArtwork)) return files.sgdbArtwork;
+      return [
+        {
+          id: `sgdb-${gameId}-${slot}-1`,
+          url: `https://art.example/sgdb-${slot}-1.png`,
+          thumb: `https://art.example/sgdb-${slot}-1-thumb.png`,
+          width: slot === "box" ? 600 : 1920,
+          height: slot === "box" ? 900 : 620,
+          category: "alternate",
+          author: "artist",
+        },
+      ];
+    },
+    // LaunchBox GamesDB public search & artwork mocks for web E2E tests.
+    launchbox_search: ({ query }) => {
+      if (Array.isArray(files.launchboxGames)) return files.launchboxGames;
+      return query?.trim() ? [{ id: "3", name: query.trim(), subtitle: "Nintendo 64", thumb: "https://art.example/lb-thumb.png" }] : [];
+    },
+    launchbox_artwork: ({ gameId, slot }) => {
+      if (files.launchboxArtwork?.[slot]) return files.launchboxArtwork[slot];
+      if (Array.isArray(files.launchboxArtwork)) return files.launchboxArtwork;
+      return [
+        {
+          id: `lb-${gameId}-${slot}-1`,
+          url: `https://art.example/lb-${slot}-1.png`,
+          thumb: `https://art.example/lb-${slot}-1-thumb.png`,
+          width: 1400,
+          height: 2100,
+          category: slot === "logo" ? "Clear Logo" : slot === "banner" ? "Fanart - Background" : "Box - Front",
+          region: "North America",
+        },
+      ];
+    },
     // Locally cached library artwork (library_art.rs): seeded via `state.cachedArt` (`url -> filename`), and when
     // `state.cacheLibraryArt` is enabled, `library_art_sync` simulates downloading missing URLs and pruning orphans.
     library_art_cached: ({ urls }) => {

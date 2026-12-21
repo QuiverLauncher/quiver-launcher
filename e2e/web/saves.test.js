@@ -42,7 +42,8 @@ const calls = (cmd) => page.evaluate((cmd) => window.__calls.filter((c) => c.cmd
 async function openSaves() {
   await page.locator("article[data-slug]").first().hover();
   await page.locator("article[data-slug] .card-open").first().click();
-  await page.getByRole("tab", { name: "Saves" }).click();
+  await page.getByRole("tab", { name: "Manage" }).click();
+  await page.locator(".manage-accordion").getByRole("button", { name: "Saves" }).click();
   const panel = page.locator(".saves-panel");
   await panel.waitFor();
   return panel;
@@ -169,4 +170,32 @@ test("uninstalling backs the saves up first", async () => {
   const order = await page.evaluate(() => window.__calls.map((c) => c.cmd).filter((c) => c === "saves_backup" || c === "uninstall"));
   assert.deepEqual(order, ["saves_backup", "uninstall"]);
   assert.equal((await calls("saves_backup"))[0].reason, "uninstall");
+});
+
+test("collapses uncreated save folders behind a toggle and switches cleanly between This PC, Cloud, and Sync folder tabs", async () => {
+  await savesAre({
+    places: [
+      place,
+      { template: "app/saves-eur", path: "/apps/test-port/saves-eur", exists: false },
+      { template: "app/saves-jpn", path: "/apps/test-port/saves-jpn", exists: false },
+    ],
+    from: "catalog",
+    backups: [backup(2000, "played")],
+  });
+  const panel = await openSaves();
+  await panel.getByText("/apps/test-port/saves").waitFor();
+  // Uncreated folders stay collapsed until expanded.
+  assert.equal(await panel.getByText("/apps/test-port/saves-eur").count(), 0);
+  await panel.getByRole("button", { name: "2 other folders not created yet" }).click();
+  await panel.getByText("/apps/test-port/saves-eur").waitFor();
+  await panel.getByText("/apps/test-port/saves-jpn").waitFor();
+
+  // Segmented backup source tabs switch cleanly between This PC, Cloud, and Sync folder.
+  await panel.getByRole("tab", { name: /Cloud/ }).click();
+  await panel.getByText(/Sign in to keep your saves with your Quiver account/).waitFor();
+  await panel.getByRole("tab", { name: /Sync folder/ }).click();
+  await panel.getByText(/Dropbox, OneDrive or Syncthing/).waitFor();
+  await panel.getByRole("button", { name: "Choose sync folder in Settings" }).click();
+  await page.locator(".settings-page").waitFor();
+  await page.locator(".settings-pane").getByRole("button", { name: "Choose folder" }).waitFor({ state: "visible" });
 });

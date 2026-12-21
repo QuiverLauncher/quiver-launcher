@@ -67,6 +67,7 @@ test("an app's Launch options choice wins over Settings, and is saved with it", 
     const { page } = own;
     await openPage(page);
     await page.getByRole("tab", { name: "Manage" }).click();
+    await page.getByRole("button", { name: "Setup", exact: true }).click();
     await page.getByRole("button", { name: "Launch options" }).click();
     const choice = page.locator("form.launch-options select").filter({ has: page.locator('option[value="own"]') });
     assert.match(await choice.locator('option[value=""]').innerText(), /Use my default \(open the app's own launcher first\)/);

@@ -83,15 +83,15 @@ test("app page shows rich App Details spec rows, hero play time, no duplicate KP
     const heroText = await s.page.locator(".app-hero").innerText();
     assert.match(heroText, /1\.5 hours/i);
 
-    // Clicking the Releases count in App Details jumps to the Releases tab.
-    await details.getByRole("button", { name: "27" }).click();
-    await s.until(async () => (await s.page.getByRole("tab", { name: /Releases/ }).getAttribute("aria-selected")) === "true");
-
     // Collapsing App Details hides its spec list cleanly.
     await details.getByRole("button", { name: /APP DETAILS/i }).click();
     assert.equal(await details.locator("dl").count(), 0);
     await details.getByRole("button", { name: /APP DETAILS/i }).click();
     assert.equal(await details.locator("dl").count(), 1);
+
+    // Clicking the Releases count in App Details jumps to the Manage tab (where Releases live for library apps).
+    await details.getByRole("button", { name: "27" }).click();
+    await s.until(async () => (await s.page.getByRole("tab", { name: /Manage/ }).getAttribute("aria-selected")) === "true");
 
     assert.deepEqual(s.errors, []);
   } finally {

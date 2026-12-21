@@ -176,7 +176,7 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
       "Play music in the background?",
       "Usage data",
       "Sign in to sync your library",
-      "Keep Quiver going",
+      "You're all set",
     ].filter((t) => total === 10 || t !== "Usage data");
     assert.equal(titles.length, total);
     for (const [i, title] of titles.entries()) {

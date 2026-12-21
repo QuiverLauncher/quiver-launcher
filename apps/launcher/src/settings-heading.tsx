@@ -105,3 +105,23 @@ export function SettingsHeading({ icon, title, summary, details }: { icon: React
     </h3>
   );
 }
+
+/**
+ * Opens a Settings subsection when jumped to from a banner or quick link:
+ * in 3-column mode (`data-side-mode`) clicks its side-list button so its panel opens on the right;
+ * in 2-column mode unfolds its heading if collapsed; then scrolls it into view.
+ */
+export function revealSettingsSection(el: HTMLElement | null) {
+  if (!el) return;
+  const h = el.querySelector<HTMLElement>(":scope > h3");
+  const name = (h?.querySelector(".heading-title") ?? h)?.textContent ?? "";
+  const side = [...document.querySelectorAll<HTMLElement>(".settings-side-item")].find((b) =>
+    b.dataset.key?.endsWith(`/${name}`),
+  );
+  if (side) {
+    if (!el.hasAttribute("data-side-open")) side.click();
+  } else if (el.dataset.folded === "true") {
+    h?.click();
+  }
+  (side ?? el).scrollIntoView({ block: "start" });
+}

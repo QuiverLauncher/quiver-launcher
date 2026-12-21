@@ -2629,6 +2629,7 @@ export function Popover({
   tipMouse,
   tipKey2,
   tipHint2,
+  noTip,
   children,
 }: {
   label: string;
@@ -2665,6 +2666,8 @@ export function Popover({
   /** Set to a function that handles Escape or Back inside the panel first (a submenu closing), true when it did. */
   escape?: { current: (() => boolean) | null };
   bare?: boolean;
+  /** Suppresses the hover/focus tooltip when the trigger already renders visible button text. */
+  noTip?: boolean;
   /** Its contents, with a way to close it that puts focus back where it was. */
   children: (close: () => void) => ReactNode;
 }) {
@@ -2871,7 +2874,7 @@ export function Popover({
           type="button"
           className={buttonClass}
           aria-label={label}
-          title={label}
+          title={noTip ? undefined : label}
           data-tip-key={tipKey}
           data-tip-hint={tipHint}
           data-tip-mouse={tipMouse}

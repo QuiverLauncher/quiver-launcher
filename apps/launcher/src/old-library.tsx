@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArchiveRestore, Check, FolderInput, History, LoaderCircle, SettingsIcon, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
-import { SETTINGS_SECTION_CLASS, SettingsHeading } from "./settings-heading";
+import { SETTINGS_SECTION_CLASS, SettingsHeading, revealSettingsSection } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { bringsAlong, useLauncher } from "./store";
 import { native, type V3Library } from "./native";
@@ -268,8 +268,11 @@ export function FindOldLibrary({ shown }: { shown?: boolean }) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!shown) return;
-    section.current?.scrollIntoView({ block: "start" });
-    section.current?.querySelector<HTMLElement>("button.primary, button")?.focus({ preventScroll: true });
+    const frame = requestAnimationFrame(() => {
+      revealSettingsSection(section.current);
+      section.current?.querySelector<HTMLElement>("button.primary, button")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [shown]);
   return (
     <section

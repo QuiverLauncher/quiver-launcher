@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, BadgeCheck, Ban, Check, ChevronDown, CircleCheck, CircleX, Copy, Download, ExternalLink, GitBranch, Github, Gitlab, History, Monitor, Package, Pin, ShieldAlert, ShieldCheck, ShieldX, ThumbsUp, TriangleAlert, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Ban, BookOpen, Check, ChevronDown, CircleCheck, CircleX, Copy, Download, ExternalLink, FlaskConical, Gamepad2, GitBranch, Github, Gitlab, History, ListMusic, Maximize2, Monitor, Moon, Package, Pin, Plus, RotateCcw, Search, ShieldAlert, ShieldCheck, ShieldX, Sparkles, Tag, ThumbsUp, TriangleAlert, X } from "lucide-react";
 import { FaSteam } from "react-icons/fa6";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -17,6 +17,7 @@ import { AppDetailsCard } from "@quiverlauncher/ui/app-details";
 import { ReleaseFilterBar, ReleaseRunGroup, ReleaseTimelineItem, buildReleaseTimeline, groupReleaseRuns, releaseKindOf, type ReleaseKind } from "@quiverlauncher/ui/releases";
 import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { Markdown, readmeImages } from "@quiverlauncher/ui/markdown";
+import { ReadmeChapters, ReadmeSearchInput, splitReadmeChapters } from "@quiverlauncher/ui/readme-chapters";
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
@@ -29,7 +30,7 @@ import { useAccount } from "./account";
 import { correctionClient } from "./corrections";
 import { track } from "./telemetry";
 import { fromKey, isCustom, isLocal } from "./custom";
-import { DIALOG_TITLE_CLASS, Dialog, PlaylistChoices } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog, Popover, newKey } from "./library";
 import { haloMoved } from "./spatial";
 
 export type Source = RepositoryRef & { url: string };
@@ -463,8 +464,11 @@ export function Readme({
         : (keptAnswer<ReadmeText | null>(appKey.readme(entry.slug)) ?? undefined),
   );
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  useEffect(() => setSearch(""), [entry.id]);
   const start = useRef<HTMLSpanElement>(null);
   const arrived = readme !== undefined;
+  const hasChapters = useMemo(() => (readme ? splitReadmeChapters(readme.markdown).chapters.length >= 2 : false), [readme]);
   useEffect(() => {
     if (!asked || !arrived) return;
     start.current?.parentElement?.scrollIntoView({ block: "start" });
@@ -566,23 +570,50 @@ export function Readme({
   }
   if (!readme) return null;
   return (
-    <section className="readme rounded-lg border border-line bg-panel px-[30px] py-[26px]">
+    <section className="readme rounded-xl border border-line bg-panel px-6 py-5 sm:px-7 sm:py-6">
       {top}
-      <div className="readme-top mb-2.5 flex flex-wrap items-baseline justify-between gap-x-[15px] gap-y-1.5">
-        <h2 className="mb-0 text-lg font-semibold">README</h2>
-        {/* The whole README, store badges included, as its host shows it. */}
-        {source && (
-          <a className="readme-full inline-flex items-center gap-[3px] text-[13px] text-link no-underline hover:underline" href={source.url}>
-            <Trans>View full README on {host}</Trans>
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </a>
-        )}
+      <div className="readme-top mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line/70 pb-3">
+        <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+          <BookOpen size={14} aria-hidden="true" />
+          <span>README</span>
+        </h2>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
+          <ReadmeSearchInput value={search} onChange={setSearch} />
+          {/* The whole README, store badges included, as its host shows it. */}
+          {source && (
+            <a className="readme-full inline-flex shrink-0 items-center gap-[3px] text-xs font-medium text-link no-underline hover:underline" href={source.url}>
+              <Trans>View full</Trans>
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </a>
+          )}
+        </div>
       </div>
       <div className="readme-body relative -m-[5px] overflow-hidden p-[5px]">
-        <Clipped height={tall ? Math.max(320, Math.round(windowHeight * 0.6)) : 320} opened={asked}>
-          {readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />}
-          <Markdown text={readme.markdown} rawBase={readme.rawBase} htmlBase={readme.htmlBase} alertTitles={alertTitles()} images={readme.images} />
-        </Clipped>
+        {readme.keptAt !== undefined && <KeptReadmeNote at={readme.keptAt} />}
+        {hasChapters ? (
+          <ReadmeChapters
+            key={entry.id}
+            text={readme.markdown}
+            rawBase={readme.rawBase}
+            htmlBase={readme.htmlBase}
+            alertTitles={alertTitles()}
+            images={readme.images}
+            query={search}
+            defaultExpanded={Boolean(asked)}
+          />
+        ) : (
+          <Clipped height={tall ? Math.max(320, Math.round(windowHeight * 0.6)) : 320} opened={asked || Boolean(search.trim())}>
+            <ReadmeChapters
+              key={entry.id}
+              text={readme.markdown}
+              rawBase={readme.rawBase}
+              htmlBase={readme.htmlBase}
+              alertTitles={alertTitles()}
+              images={readme.images}
+              query={search}
+            />
+          </Clipped>
+        )}
       </div>
     </section>
   );
@@ -635,6 +666,8 @@ function ReleaseCard({
   platformOnly = false,
   matchesPlatform,
   unchecked = false,
+  compact = false,
+  onExpandNotes,
 }: {
   entryId: string;
   /** A withdrawn one is blocked (withdrawnAsBlocked), with why. */
@@ -663,6 +696,10 @@ function ReleaseCard({
   matchesPlatform?: (asset: Asset) => boolean;
   /** True for manually added repository apps whose releases aren't verified by Quiver. */
   unchecked?: boolean;
+  /** Compact density for the Manage tab's side column. */
+  compact?: boolean;
+  /** Opens this release's full notes in a wide modal dialog for comfortable reading. */
+  onExpandNotes?: () => void;
 }) {
   const { state, scan, withdrawn, version } = release;
   const keepForPlatform = matchesPlatform ?? runsHere;
@@ -688,33 +725,56 @@ function ReleaseCard({
     ? t({ message: "Switch", comment: "Button on the currently installed release that switches to a different download file of the same version" })
     : t({ message: "Install", comment: "Button that installs this version" });
   const hasGetMain = Boolean(mainInstall || (state === "blocked" && install && onPickFile));
+  const releaseKind = releaseKindOf(release);
+  const KindIcon = releaseKind === "nightly" ? Moon : releaseKind === "beta" ? FlaskConical : Tag;
+  const kindTone = releaseKind === "nightly" ? "text-violet-400" : releaseKind === "beta" ? "text-caution" : "text-green";
+  const kindLabel = releaseKind === "nightly" ? t`Nightly` : releaseKind === "beta" ? t`Beta` : t`Stable`;
+  const waitHoursLabel = state === "unverified" && !offered && !checking && release.checkEndsAt !== undefined ? t`Unverified · ${hours}h` : undefined;
+  const waitHoursTitle =
+    waitHoursLabel !== undefined
+      ? plural(hours, {
+          one: "In its 48-hour waiting period — available in about # hour.",
+          other: "In its 48-hour waiting period — available in about # hours.",
+        })
+      : undefined;
   const releaseToneClass =
     state === "blocked"
       ? "[--release-tone:var(--danger)] [--get-tone:var(--danger)] border-[color-mix(in_srgb,var(--danger)_45%,var(--line))] bg-[color-mix(in_srgb,var(--danger)_9%,var(--panel))]"
       : state === "unverified"
         ? "[--release-tone:var(--unverified)] [--get-tone:var(--unverified)] border-line bg-panel"
-        : "[--get-tone:var(--accent)] border-line bg-panel";
+        : installed && compact
+          ? "[--get-tone:var(--accent)] border-accent/45 bg-accent-soft/35"
+          : "[--get-tone:var(--accent)] border-line bg-panel";
   const releaseDividerClass = "border-t border-[color-mix(in_srgb,var(--get-tone)_18%,var(--line))] pt-3";
   return (
     <article className={`panel release release-${state}${open ? " open mb-[15px]" : " mb-2"} overflow-hidden rounded-lg border ${releaseToneClass}`}>
       <button
         type="button"
-        className={`release-summary group flex w-full flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 rounded-none bg-strong/4 py-3.5 pr-4 pl-[22px] text-left transition-[background-color] duration-120 hover:bg-strong/8 focus-visible:bg-strong/8 focus-visible:-outline-offset-[3px]${open ? " border-b border-line" : ""}`}
+        className={`release-summary group flex w-full flex-wrap items-center justify-between rounded-none bg-strong/4 text-left transition-[background-color] duration-120 hover:bg-strong/8 focus-visible:bg-strong/8 focus-visible:-outline-offset-[3px]${
+          compact ? " gap-x-2.5 gap-y-1.5 px-3.5 py-2.5" : " gap-x-3.5 gap-y-2.5 py-3.5 pr-4 pl-[22px]"
+        }${open ? " border-b border-line" : ""}`}
         aria-expanded={open}
         onClick={onToggle}
       >
-        <span className="flex flex-[1_0_auto] flex-col gap-[3px]">
-          <strong className="flex items-center gap-2.5 text-lg text-strong">
-            {release.version}
-            {release.prerelease && <PrereleaseTag />}
+        <span className="flex min-w-0 flex-[1_0_auto] flex-col gap-[3px]">
+          <strong className={`flex flex-wrap items-center gap-2 text-strong ${compact ? "text-sm" : "text-lg"}`}>
+            {installed && compact && <Check size={14} strokeWidth={3} className="shrink-0 text-accent" aria-hidden="true" />}
+            {compact && (
+              <span className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-medium ${kindTone}`}>
+                <KindIcon size={12} aria-hidden="true" />
+                <span>{kindLabel}</span>
+              </span>
+            )}
+            <span className="truncate">{release.version}</span>
+            {!compact && release.prerelease && <PrereleaseTag />}
           </strong>
           <small className="muted text-xs text-muted">
-            {fullDate(release.releasedAt)} · {plural(files, { one: "# file", other: "# files" })}
+            {compact ? plural(files, { one: "# file", other: "# files" }) : `${fullDate(release.releasedAt)} · ${plural(files, { one: "# file", other: "# files" })}`}
           </small>
         </span>
         {/* Everything right of the name, together: on a narrow screen it goes under the name as one. */}
-        <span className="release-side ml-auto flex min-w-0 items-center justify-end gap-x-3.5 gap-y-2 [&>.release-badge]:flex-none [&>.release-badge]:flex-row [&>.release-badge]:whitespace-nowrap">
-          <span className="release-tags flex min-w-0 flex-[0_1_auto] flex-wrap items-center justify-end gap-x-3.5 gap-y-1.5">
+        <span className={`release-side ml-auto flex min-w-0 items-center justify-end gap-y-1.5 [&>.release-badge]:flex-none [&>.release-badge]:flex-row [&>.release-badge]:whitespace-nowrap ${compact ? "gap-x-2" : "gap-x-3.5"}`}>
+          <span className="release-tags flex min-w-0 flex-[0_1_auto] flex-wrap items-center justify-end gap-x-2.5 gap-y-1.5">
             {said && <SaidLine said={said} />}
             {withdrawn && (
               <span
@@ -742,16 +802,24 @@ function ReleaseCard({
                   <span className="release-checking inline-block first-letter:uppercase">
                     <CheckingStatus checking={checking} />
                   </span>
-                ) : undefined
+                ) : (
+                  waitHoursLabel
+                )
               }
-              title={offered ? t`Apps are set to update to the newest release right away, so Quiver Launcher offers this one now` : undefined}
+              title={
+                offered
+                  ? t`Apps are set to update to the newest release right away, so Quiver Launcher offers this one now`
+                  : waitHoursTitle
+              }
             />
           )}
           <span
-            className="release-chevron grid size-[34px] flex-none place-items-center rounded-full bg-field-hover text-text-2 transition-[background-color,color] duration-120 group-hover:bg-accent-soft group-hover:text-accent group-focus-visible:bg-accent-soft group-focus-visible:text-accent"
+            className={`release-chevron grid flex-none place-items-center rounded-full bg-field-hover text-text-2 transition-[background-color,color] duration-120 group-hover:bg-accent-soft group-hover:text-accent group-focus-visible:bg-accent-soft group-focus-visible:text-accent ${
+              compact ? "size-7" : "size-[34px]"
+            }`}
             aria-hidden="true"
           >
-            <ChevronDown size={20} className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+            <ChevronDown size={compact ? 16 : 20} className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
           </span>
         </span>
       </button>
@@ -797,7 +865,7 @@ function ReleaseCard({
         </div>
       )}
       {open && (
-        <div className="release-details px-[22px] pt-5 pb-[22px]">
+        <div className={`release-details ${compact ? "px-3.5 pt-3.5 pb-4" : "px-[22px] pt-5 pb-[22px]"}`}>
           {state === "blocked" ? (
             <p className="release-files-note mt-0 mb-3 rounded-lg bg-[color-mix(in_srgb,var(--release-tone)_12%,transparent)] px-3 py-2.5 text-[13px] leading-normal">
               {withdrawn
@@ -986,9 +1054,23 @@ function ReleaseCard({
             </section>
           )}
           {/* Its notes after its files, cut to their start: a long changelog doesn't push them out of sight. */}
-          <h4 className="release-notes-title mt-[22px] mb-0 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <Trans comment="Over a release's notes">Release notes</Trans>
-          </h4>
+          <div className="mt-[22px] flex items-center justify-between gap-2">
+            <h4 className="release-notes-title m-0 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+              <Trans comment="Over a release's notes">Release notes</Trans>
+            </h4>
+            {release.notes.trim() && onExpandNotes && (
+              <button
+                type="button"
+                className="release-notes-expand inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 py-0.5 text-xs font-medium text-link transition-colors hover:bg-field-hover hover:underline"
+                onClick={onExpandNotes}
+              >
+                <Maximize2 size={12} aria-hidden="true" />
+                <span>
+                  <Trans comment="Button on an expanded release card to read its release notes in a full-width dialog">Expand notes</Trans>
+                </span>
+              </button>
+            )}
+          </div>
           {release.notes.trim() ? (
             <div className="release-notes mt-2 text-[13px] [overflow-wrap:anywhere] [&_.markdown]:[--ql-md-text:var(--text-3)] [&_.markdown_strong]:text-text-2 [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:mt-[1.6em] [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:mb-[0.7em] [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:border-0 [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:pb-0 [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:font-bold [&_.markdown_:is(h1,h2,h3,h4,h5,h6)]:text-strong [&_.markdown_:is(.md-h1,.md-h2)]:text-[1.55em] [&_.markdown_.md-h3]:text-[1.35em] [&_.markdown_:is(.md-h4,.md-h5,.md-h6)]:text-[1.15em] [&_.markdown_:is(h1,h2,h3,h4,h5,h6)~:not(h1,h2,h3,h4,h5,h6)]:ml-4">
               <Clipped height={180}>
@@ -1265,6 +1347,7 @@ export function ReleasesTab({
   history,
   checking,
   openVersion,
+  compact = false,
 }: {
   entry: Entry;
   detail: Detail | null | undefined;
@@ -1273,9 +1356,12 @@ export function ReleasesTab({
   checking?: Checking;
   /** A version whose notes start open too, as the one just installed (Downloads' See changelog). */
   openVersion?: string;
+  /** Compact panel layout for the Manage tab's side column. */
+  compact?: boolean;
 }) {
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [expandedRuns, setExpandedRuns] = useState<Set<string>>(new Set());
+  const [expandedNotes, setExpandedNotes] = useState<HistoryRelease | null>(null);
   const [filters, setFiltersState] = useState<StoredReleaseFilters>(() => readReleaseFilters(entry.id));
   const [filtersOpen, setFiltersOpenState] = useState(() => {
     try {
@@ -1413,8 +1499,11 @@ export function ReleasesTab({
   const isInstalledRelease = (release: HistoryRelease) => Boolean(install && !install.local && bare(install.version) === bare(release.version));
 
   const renderReleaseCard = (release: HistoryRelease & { withdrawn?: Withdrawn }) => {
-    // The newest verified release (or newest release for custom repos) starts open; the others fold.
-    const open = (release === newestOpen || (openVersion !== undefined && bare(release.version) === bare(openVersion))) !== toggled.has(release.releaseId);
+    // In compact Manage view, releases start collapsed unless explicitly requested via openVersion; in standalone Releases view, the newest verified release starts open.
+    const defaultOpen = compact
+      ? openVersion !== undefined && bare(release.version) === bare(openVersion)
+      : release === newestOpen || (openVersion !== undefined && bare(release.version) === bare(openVersion));
+    const open = defaultOpen !== toggled.has(release.releaseId);
     // A fresh set each time: React may run this twice, so it mustn't change the one it's given.
     const flip = () =>
       setToggled((prev) => {
@@ -1442,16 +1531,37 @@ export function ReleasesTab({
         canInstallFile={canInstallFile}
         platformOnly={filters.platformOnly}
         unchecked={unchecked}
+        compact={compact}
+        onExpandNotes={() => setExpandedNotes(release)}
         {...facts}
       />
     );
   };
 
   return (
-    <section className="release-section flex flex-col">
+    <section
+      className={`release-section flex flex-col ${compact ? "rounded-xl border border-line bg-panel p-5" : ""}`.trim()}
+      aria-label={t({ message: "Releases", comment: "Tab of an app's page" })}
+    >
+      {compact && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+            <Package size={14} aria-hidden="true" />
+            <span>
+              <Trans comment="Heading over the Releases panel inside Manage">Releases</Trans>
+            </span>
+          </h2>
+          {releases && releases.length > 0 && (
+            <span className="text-xs tabular-nums text-muted">
+              {releases.length}
+              {history.more ? "+" : ""}
+            </span>
+          )}
+        </div>
+      )}
       {/* As on the website: a newer release the site is still checking. */}
       {/* How releases are offered, first: the notices under it are about this app's own. */}
-      {releases && releases.length > 0 && (
+      {(!compact || unchecked) && releases && releases.length > 0 && (
         <p className="muted release-intro mt-0 mb-3 text-[13px] text-muted">
           {unchecked ? (
             <Trans>These releases come directly from {host}. Quiver hasn&apos;t checked them, so install only from sources you trust.</Trans>
@@ -1599,6 +1709,24 @@ export function ReleasesTab({
         </div>
       )}
       {chosen && <VersionsDialog entry={catalog[entry.id] ?? entry} start={chosen} onClose={() => setChosen(null)} />}
+      {expandedNotes && (
+        <NotesDialog
+          title={t`${entry.projectName} ${versionLabel(expandedNotes.version)}`}
+          releases={[{ version: expandedNotes.version, releasedAt: expandedNotes.releasedAt, notes: expandedNotes.notes }]}
+          other={
+            expandedNotes.upstreamUrl ? (
+              <a
+                className="changelog-other mr-auto inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg no-underline hover:bg-field-hover hover:text-strong"
+                href={expandedNotes.upstreamUrl}
+              >
+                <Trans>View on {host}</Trans>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+            ) : null
+          }
+          onClose={() => setExpandedNotes(null)}
+        />
+      )}
       {history.more && (
         <button
           className="button secondary mt-2 inline-flex items-center justify-center gap-[9px] self-center rounded-lg border border-line-strong bg-field px-[18px] py-[11px] text-xs font-semibold text-fg hover:border-muted hover:bg-field-hover"
@@ -2773,56 +2901,59 @@ export function Consoles({ id }: { id: string }) {
   const { consoleNames } = useLauncher();
   const { chosen, brands, own, toggle, reset } = useConsolePicks(id);
   return (
-    <section className="tags mt-1.5 mb-0 grid gap-3.5" aria-label={t`Consoles`}>
-      <div className="tag-field grid gap-[7px]">
-        <span className="field-label text-[13px] font-medium text-text-3">
+    <section className="tags grid gap-2" aria-label={t`Consoles`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="field-label inline-flex items-center gap-1.5 text-xs font-semibold text-text-2">
+          <Gamepad2 size={13} className="text-muted" aria-hidden="true" />
           <Trans>Consoles</Trans>
         </span>
-        <div className="chips flex flex-wrap items-center gap-1.5">
-          {chosen.map((c) => {
-            const name = consoleNames[c] ?? c.toUpperCase();
-            return (
-              <button
-                type="button"
-                key={c}
-                className="chip on inline-flex h-7 items-center rounded-full border border-chip-line bg-chip-bg px-3 py-0 text-[13px] text-chip-fg"
-                aria-label={t`Remove console ${name}`}
-                onClick={() => toggle(c)}
-              >
-                {name} ×
-              </button>
-            );
-          })}
-          {/* Picking one adds it; the choice goes back to the prompt. */}
-          <select
-            className="add-console h-7 rounded-full border border-dashed border-line-strong bg-transparent px-2.5 py-0 text-[13px] text-chip-muted outline-none hover:border-solid hover:border-accent hover:text-strong focus-visible:border-solid focus-visible:border-accent focus-visible:text-strong"
-            aria-label={t`Add a console`}
-            value=""
-            onChange={(e) => e.target.value && toggle(e.target.value)}
-          >
-            <option value="">{t`Add a console…`}</option>
-            {brands.map(({ brand, label, consoles }) => (
-              <optgroup key={brand} label={label}>
-                {consoles
-                  .filter((c) => !chosen.includes(c.id))
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {consoleNames[c.id] ?? c.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
         {own && (
           <button
             type="button"
-            className="link-button cursor-pointer justify-self-start border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
             onClick={reset}
           >
+            <RotateCcw size={11} aria-hidden="true" />
             <Trans>Use the catalog&apos;s consoles</Trans>
           </button>
         )}
+      </div>
+      <div className="chips flex flex-wrap items-center gap-1.5">
+        {chosen.map((c) => {
+          const name = consoleNames[c] ?? c.toUpperCase();
+          return (
+            <button
+              type="button"
+              key={c}
+              className="chip on inline-flex h-7 items-center gap-1 rounded-md border border-chip-line bg-chip-bg px-2.5 text-xs font-medium text-chip-fg transition-colors hover:border-line-strong"
+              aria-label={t`Remove console ${name}`}
+              onClick={() => toggle(c)}
+            >
+              <span>{name}</span>
+              <X size={11} className="opacity-70" aria-hidden="true" />
+            </button>
+          );
+        })}
+        {/* Picking one adds it; the choice goes back to the prompt. */}
+        <select
+          className="add-console h-7 rounded-md border border-dashed border-line-strong bg-transparent px-2.5 text-xs text-muted outline-none transition-colors hover:border-solid hover:border-accent hover:text-strong focus-visible:border-solid focus-visible:border-accent focus-visible:text-strong"
+          aria-label={t`Add a console`}
+          value=""
+          onChange={(e) => e.target.value && toggle(e.target.value)}
+        >
+          <option value="">{t`Add a console…`}</option>
+          {brands.map(({ brand, label, consoles }) => (
+            <optgroup key={brand} label={label}>
+              {consoles
+                .filter((c) => !chosen.includes(c.id))
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {consoleNames[c.id] ?? c.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
     </section>
   );
@@ -2834,84 +2965,407 @@ export const withTag = (tags: string[], input: string) => {
   return tag && !tags.some((t) => t.toLowerCase() === tag.toLowerCase()) && tags.length < 20 ? [...tags, tag] : tags;
 };
 
-/** The player's playlists the app is on (or a new one), and their own tags on it. */
+const VISIBLE_USER_TAGS_CAP = 8;
+const VISIBLE_CATALOG_TAGS_CAP = 6;
+
+/**
+ * Clean, scalable Playlists, Your tags, and Catalog tags rows inside the Manage → Library entry card:
+ * - Playlists: shows ONLY active playlists this app belongs to, with a searchable "+ Add to playlist" popover
+ *   (and inline "+ New playlist…" creation) so having 20+ playlists stays crisp and tidy.
+ * - Your tags: compact accented chips + inline "+ Add a tag…" input with quick autocomplete suggestions.
+ * - From the catalog: deduplicated by display label, quieter muted style, capped at 6 visible with "Show all"
+ *   and one-click "Restore hidden" when any are hidden.
+ */
 export function Tags({ id }: { id: string }) {
-  const { library, collections, setTags, catalog, settings, setSettings, consoleNames } = useLauncher();
+  const { library, collections, saveCollection, setTags, catalog, settings, setSettings, consoleNames } = useLauncher();
   const tags = library.find((i) => i.id === id)?.overrides?.tags ?? [];
-  const theirs = hideableTags(catalog[id], settings.hiddenTags, consoleNames);
-  const [input, setInput] = useState("");
-  const has = (tag: string) => tags.some((t) => t.toLowerCase() === tag.toLowerCase());
-  const toggle = (tag: string) => setTags(id, has(tag) ? tags.filter((t) => t.toLowerCase() !== tag.toLowerCase()) : [...tags, tag]);
+  const rawTheirs = hideableTags(catalog[id], settings.hiddenTags, consoleNames);
+  // Deduplicate catalog tags case-insensitively and across hyphen/space variants (e.g. "source-port" vs "Source port"),
+  // keeping all raw variants grouped so hiding/restoring affects every duplicate at once.
+  const theirs = useMemo(() => {
+    const groups: { key: string; label: string; rawTags: string[] }[] = [];
+    const byKey = new Map<string, number>();
+    for (const raw of rawTheirs) {
+      const label = tagLabel(raw).trim();
+      const key = label.toLowerCase().replace(/[-_\s]+/g, " ");
+      if (!key) continue;
+      const existingIdx = byKey.get(key);
+      if (existingIdx !== undefined) {
+        const group = groups[existingIdx];
+        if (!group.rawTags.includes(raw)) group.rawTags.push(raw);
+        if (group.label.includes("-") && !label.includes("-")) group.label = label;
+        continue;
+      }
+      byKey.set(key, groups.length);
+      groups.push({ key, label, rawTags: [raw] });
+    }
+    return groups;
+  }, [rawTheirs]);
+
+  const ownPlaylists = useMemo(() => collections.filter((c) => !c.follows), [collections]);
+  const memberPlaylists = useMemo(
+    () => ownPlaylists.filter((c) => c.apps?.includes(id)),
+    [ownPlaylists, id],
+  );
+
+  const [playlistFilter, setPlaylistFilter] = useState("");
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [tagInput, setTagInput] = useState("");
+  const [showAllUserTags, setShowAllUserTags] = useState(false);
+  const [showAllCatalogTags, setShowAllCatalogTags] = useState(false);
+
+  const togglePlaylist = (key: string) => {
+    const c = ownPlaylists.find((p) => p.key === key);
+    if (!c) return;
+    const isOn = Boolean(c.apps?.includes(id));
+    saveCollection({ ...c, apps: isOn ? c.apps!.filter((a) => a !== id) : [...(c.apps ?? []), id] });
+  };
+
+  const createPlaylist = () => {
+    const trimmed = newPlaylistName.trim().slice(0, 60);
+    if (!trimmed) return;
+    saveCollection({
+      key: newKey(),
+      name: trimmed,
+      tags: [],
+      consoles: [],
+      apps: [id],
+      order: collections.length,
+    });
+    setNewPlaylistName("");
+  };
+
+  const hasTag = (tag: string) => tags.some((x) => x.toLowerCase() === tag.toLowerCase());
+  const toggleTag = (tag: string) =>
+    setTags(id, hasTag(tag) ? tags.filter((x) => x.toLowerCase() !== tag.toLowerCase()) : [...tags, tag]);
+
+  // Existing library tags not yet on this app, suggested while typing.
+  const tagSuggestions = useMemo(() => {
+    const q = tagInput.trim().toLowerCase();
+    if (!q) return [];
+    const seen = new Set(tags.map((x) => x.toLowerCase()));
+    const matches: string[] = [];
+    for (const item of library) {
+      for (const existing of item.overrides?.tags ?? []) {
+        const low = existing.toLowerCase();
+        if (seen.has(low) || !low.includes(q)) continue;
+        seen.add(low);
+        matches.push(existing);
+        if (matches.length >= 6) return matches;
+      }
+    }
+    return matches;
+  }, [library, tags, tagInput]);
+
+  const hiddenCatalogCount = useMemo(
+    () => theirs.filter((group) => group.rawTags.every((tag) => hiddenOnApp(settings.hiddenTags, id, tag))).length,
+    [theirs, settings.hiddenTags, id],
+  );
+
+  const visibleUserTags = showAllUserTags ? tags : tags.slice(0, VISIBLE_USER_TAGS_CAP);
+  const hiddenUserTagCount = tags.length - visibleUserTags.length;
+
+  const visibleCatalogTags = showAllCatalogTags ? theirs : theirs.slice(0, VISIBLE_CATALOG_TAGS_CAP);
+  const collapsedCatalogCount = theirs.length - visibleCatalogTags.length;
+
+  const filteredPlaylists = useMemo(() => {
+    const q = playlistFilter.trim().toLowerCase();
+    if (!q) return ownPlaylists;
+    return ownPlaylists.filter((c) => c.name.toLowerCase().includes(q));
+  }, [ownPlaylists, playlistFilter]);
+
   return (
-    <section className="tags mt-1.5 mb-0 grid gap-3.5" aria-label={t`Playlists and tags`}>
-      <div className="tag-field grid gap-[7px]">
-        <span className="field-label text-[13px] font-medium text-text-3">
-          <Trans>Playlists</Trans>
-        </span>
-        <div className="chips flex flex-wrap items-center gap-1.5 [&>.chip]:inline-flex [&>.chip]:h-7 [&>.chip]:items-center [&>.chip]:px-3 [&>.chip]:py-0 [&>.chip]:text-[13px] [&>.chip:not(.on):hover]:border-accent [&>.chip:not(.on):hover]:text-strong [&_.new-playlist]:contents [&_.new-playlist_input]:h-7 [&_.new-playlist_input]:w-auto [&_.new-playlist_input]:min-w-[110px] [&_.new-playlist_input]:flex-[1_1_110px] [&_.new-playlist_input]:rounded-full [&_.new-playlist_input]:border [&_.new-playlist_input]:border-dashed [&_.new-playlist_input]:border-line-strong [&_.new-playlist_input]:bg-transparent [&_.new-playlist_input]:px-3 [&_.new-playlist_input]:py-0 [&_.new-playlist_input]:text-[13px] [&_.new-playlist_input]:outline-none [&_.new-playlist_input:focus]:border-solid [&_.new-playlist_input:focus]:border-accent">
-          <PlaylistChoices id={id} playlists={collections.filter((c) => !c.follows)} />
+    <section className="tags flex flex-col divide-y divide-line" aria-label={t`Playlists and tags`}>
+      {/* Playlists row: only active memberships shown inline; searchable Popover manages all playlists cleanly */}
+      <div className="tag-field grid gap-2 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="field-label inline-flex items-center gap-1.5 text-xs font-semibold text-text-2">
+            <ListMusic size={13} className="text-muted" aria-hidden="true" />
+            <Trans>Playlists</Trans>
+            {memberPlaylists.length > 0 && (
+              <span className="rounded-full bg-field px-1.5 py-px text-[10px] font-medium tabular-nums text-muted">
+                {memberPlaylists.length}
+              </span>
+            )}
+          </span>
+          <Popover
+            role="group"
+            label={t`Add to playlist`}
+            noTip
+            icon={
+              <span className="inline-flex items-center gap-1 text-xs font-medium">
+                <Plus size={12} aria-hidden="true" />
+                <Trans>Playlists</Trans>
+                <ChevronDown size={12} className="text-muted" aria-hidden="true" />
+              </span>
+            }
+            className="inline-flex h-7 items-center rounded-md border border-line bg-field px-2.5 text-fg transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong"
+            panel="w-[260px] p-2.5"
+            align="end"
+          >
+            {() => (
+              <div className="flex flex-col gap-2">
+                {ownPlaylists.length > 5 && (
+                  <div className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-[var(--input-bg)] px-2 focus-within:border-accent">
+                    <Search size={12} className="shrink-0 text-muted" aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label={t`Filter playlists`}
+                      placeholder={t`Filter playlists…`}
+                      value={playlistFilter}
+                      onChange={(e) => setPlaylistFilter(e.target.value)}
+                      className="h-7 min-w-0 flex-1 bg-transparent text-xs text-fg outline-none placeholder:text-muted"
+                    />
+                  </div>
+                )}
+                <div className="flex max-h-[200px] flex-col gap-0.5 overflow-y-auto pr-0.5 [&::-webkit-scrollbar]:w-3 [&::-webkit-scrollbar]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-line-strong [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted [&::-webkit-scrollbar-thumb:active]:bg-accent [&::-webkit-scrollbar-button]:hidden">
+                  {filteredPlaylists.length === 0 ? (
+                    <p className="m-0 px-2 py-2 text-center text-xs text-muted">
+                      {ownPlaylists.length === 0 ? <Trans>No playlists yet.</Trans> : <Trans>No matching playlists.</Trans>}
+                    </p>
+                  ) : (
+                    filteredPlaylists.map((c) => {
+                      const active = Boolean(c.apps?.includes(id));
+                      return (
+                        <button
+                          key={c.key}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={active}
+                          onClick={() => togglePlaylist(c.key)}
+                          className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors ${
+                            active
+                              ? "bg-accent-soft font-medium text-strong"
+                              : "text-text-2 hover:bg-field hover:text-strong"
+                          }`}
+                        >
+                          <span
+                            className={`grid size-4 shrink-0 place-items-center rounded border ${
+                              active ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-transparent"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {active && <Check size={11} strokeWidth={2.5} />}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+                <form
+                  className="flex items-center gap-1.5 border-t border-line pt-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createPlaylist();
+                  }}
+                >
+                  <input
+                    className="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-[var(--input-bg)] px-2 text-xs text-fg outline-none placeholder:text-muted focus:border-accent"
+                    aria-label={t`New playlist`}
+                    placeholder={t`+ New playlist…`}
+                    value={newPlaylistName}
+                    onChange={(e) => setNewPlaylistName(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newPlaylistName.trim()}
+                    className="inline-flex h-7 items-center rounded-md bg-accent px-2.5 text-xs font-semibold text-on-accent transition-colors hover:enabled:bg-accent-hover disabled:opacity-45"
+                  >
+                    <Trans>Add</Trans>
+                  </button>
+                </form>
+              </div>
+            )}
+          </Popover>
         </div>
+
+        {memberPlaylists.length > 0 ? (
+          <div className="chips flex flex-wrap items-center gap-1.5">
+            {memberPlaylists.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                aria-label={t`Remove from playlist ${c.name}`}
+                onClick={() => togglePlaylist(c.key)}
+                className="chip on inline-flex h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent-soft px-2.5 text-xs font-medium text-strong transition-colors hover:border-accent"
+              >
+                <span className="max-w-[180px] truncate">{c.name}</span>
+                <X size={11} className="opacity-70" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="m-0 text-xs text-muted">
+            <Trans>Not in any playlist yet.</Trans>
+          </p>
+        )}
       </div>
+
+      {/* Your tags row: compact accent chips + sleek inline add input with library autocomplete */}
       <form
-        className="tag-field grid gap-[7px]"
+        className="tag-field grid gap-2 py-3.5"
         onSubmit={(e) => {
           e.preventDefault();
-          const next = withTag(tags, input);
+          const next = withTag(tags, tagInput);
           if (next !== tags) setTags(id, next);
-          setInput("");
+          setTagInput("");
         }}
       >
-        <span className="field-label text-[13px] font-medium text-text-3">
-          <Trans>Your tags</Trans>
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="field-label inline-flex items-center gap-1.5 text-xs font-semibold text-text-2">
+            <Tag size={13} className="text-muted" aria-hidden="true" />
+            <Trans>Your tags</Trans>
+            {tags.length > 0 && (
+              <span className="rounded-full bg-field px-1.5 py-px text-[10px] font-medium tabular-nums text-muted">
+                {tags.length}
+              </span>
+            )}
+          </span>
+          {tags.length > VISIBLE_USER_TAGS_CAP && (
+            <button
+              type="button"
+              onClick={() => setShowAllUserTags((v) => !v)}
+              className="text-[11px] font-medium text-accent hover:underline"
+            >
+              {showAllUserTags ? <Trans>Show less</Trans> : <Trans>Show all ({tags.length})</Trans>}
+            </button>
+          )}
+        </div>
         <div className="chips flex flex-wrap items-center gap-1.5">
-          {tags.map((tag) => (
+          {visibleUserTags.map((tag) => (
             <button
               type="button"
               key={tag}
-              className="chip on inline-flex h-7 items-center rounded-full border border-chip-line bg-chip-bg px-3 py-0 text-[13px] text-chip-fg"
+              className="chip on inline-flex h-7 items-center gap-1 rounded-md border border-accent/35 bg-accent-soft px-2.5 text-xs font-medium text-strong transition-colors hover:border-accent"
               aria-label={t`Remove tag ${tag}`}
-              onClick={() => toggle(tag)}
+              onClick={() => toggleTag(tag)}
             >
-              {tag} ×
+              <span>{tag}</span>
+              <X size={11} className="opacity-70" aria-hidden="true" />
             </button>
           ))}
+          {hiddenUserTagCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAllUserTags(true)}
+              className="inline-flex h-7 items-center rounded-md border border-line bg-field px-2 text-xs font-medium text-muted hover:text-strong"
+            >
+              +{hiddenUserTagCount}
+            </button>
+          )}
           <input
-            className="h-7 w-auto min-w-[110px] flex-[1_1_110px] rounded-full border border-dashed border-line-strong bg-transparent px-3 py-0 text-[13px] outline-none focus:border-solid focus:border-accent"
+            className="h-7 w-[148px] rounded-md border border-dashed border-line-strong bg-transparent px-2.5 text-xs text-fg outline-none transition-colors placeholder:text-muted focus:w-[190px] focus:border-solid focus:border-accent"
             aria-label={t`Add a tag`}
-            placeholder={t`Add a tag…`}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
+            placeholder={t`+ Add a tag…`}
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
           />
         </div>
+        {tagSuggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {tagSuggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => {
+                  setTags(id, withTag(tags, s));
+                  setTagInput("");
+                }}
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-bg/70 px-2 text-[11px] text-text-2 transition-colors hover:border-accent hover:text-strong"
+              >
+                <Plus size={10} aria-hidden="true" />
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
       </form>
+
+      {/* Catalog tags row: quieter muted chips, deduplicated, capped cleanly at 6 with expand toggle */}
       {theirs.length > 0 && (
-        <div className="tag-field grid gap-[7px]">
-          <span className="field-label text-[13px] font-medium text-text-3">
-            <Trans comment="Label on an app's page, over the tags the catalog gave it">From the catalog</Trans>
-          </span>
+        <div className="tag-field grid gap-2 pt-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="field-label inline-flex items-center gap-1.5 text-xs font-semibold text-text-2">
+              <Sparkles size={13} className="text-muted" aria-hidden="true" />
+              <Trans comment="Label on an app's page, over the tags the catalog gave it">From the catalog</Trans>
+              <span className="rounded-full bg-field px-1.5 py-px text-[10px] font-medium tabular-nums text-muted">
+                {theirs.length}
+              </span>
+              {hiddenCatalogCount > 0 && (
+                <span className="text-[11px] font-normal text-muted">
+                  · <Trans>{hiddenCatalogCount} hidden</Trans>
+                </span>
+              )}
+            </span>
+            <div className="inline-flex items-center gap-2.5">
+              {hiddenCatalogCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((s) => {
+                      let next = s.hiddenTags;
+                      for (const group of theirs) {
+                        for (const tag of group.rawTags) {
+                          if (hiddenOnApp(next, id, tag)) next = hideOnApp(next, id, tag, false);
+                        }
+                      }
+                      return { ...s, hiddenTags: next };
+                    })
+                  }
+                  className="text-[11px] font-medium text-accent hover:underline"
+                >
+                  <Trans>Restore hidden</Trans>
+                </button>
+              )}
+              {theirs.length > VISIBLE_CATALOG_TAGS_CAP && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCatalogTags((v) => !v)}
+                  className="text-[11px] font-medium text-muted hover:text-strong"
+                >
+                  {showAllCatalogTags ? <Trans>Show less</Trans> : <Trans>Show all</Trans>}
+                </button>
+              )}
+            </div>
+          </div>
           <div className="chips flex flex-wrap items-center gap-1.5">
-            {theirs.map((tag) => {
-              const off = hiddenOnApp(settings.hiddenTags, id, tag);
-              const name = tagLabel(tag);
+            {visibleCatalogTags.map((group) => {
+              const off = group.rawTags.every((tag) => hiddenOnApp(settings.hiddenTags, id, tag));
+              const name = group.label;
               return (
                 <button
                   type="button"
-                  key={tag}
+                  key={group.key}
                   className={
                     off
-                      ? "chip inline-flex h-7 items-center rounded-full border border-chip-line px-3 py-0 text-[13px] text-chip-muted hover:border-accent hover:text-strong"
-                      : "chip on inline-flex h-7 items-center rounded-full border border-chip-line bg-chip-bg px-3 py-0 text-[13px] text-chip-fg"
+                      ? "chip inline-flex h-6 items-center gap-1 rounded-md border border-dashed border-line bg-transparent px-2 text-[11px] text-muted line-through transition-colors hover:border-accent hover:text-strong hover:no-underline"
+                      : "chip on inline-flex h-6 items-center gap-1 rounded-md border border-line bg-bg/60 px-2 text-[11px] text-text-2 transition-colors hover:border-line-strong hover:text-strong"
                   }
                   aria-pressed={!off}
                   aria-label={off ? t`Show the catalog's tag ${name} on this app` : t`Hide the catalog's tag ${name} on this app`}
-                  onClick={() => setSettings((s) => ({ ...s, hiddenTags: hideOnApp(s.hiddenTags, id, tag, !off) }))}
+                  onClick={() =>
+                    setSettings((s) => {
+                      let next = s.hiddenTags;
+                      for (const tag of group.rawTags) next = hideOnApp(next, id, tag, !off);
+                      return { ...s, hiddenTags: next };
+                    })
+                  }
                 >
-                  {name}
-                  {!off && " ×"}
+                  <span>{name}</span>
+                  {!off && <X size={10} className="opacity-55" aria-hidden="true" />}
                 </button>
               );
             })}
+            {collapsedCatalogCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAllCatalogTags(true)}
+                className="inline-flex h-6 items-center rounded-md border border-line bg-field px-2 text-[11px] font-medium text-muted transition-colors hover:text-strong"
+              >
+                +{collapsedCatalogCount} <Trans>more</Trans>
+              </button>
+            )}
           </div>
         </div>
       )}

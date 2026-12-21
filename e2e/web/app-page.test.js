@@ -41,11 +41,12 @@ test("Play finding no program in an app's folder lets the player choose it, and 
 test("an app's page and its dialogs", async () => {
   assert.equal(await appPage(), "page: Test Port");
   await everything("the app's page");
-  await section("Media");
-  await everything("its Media");
-  // Its setup, Mods among it, on its own tab.
+  // Media now sits cleanly in Overview's right rail.
+  await page.locator(".media-rail-card").waitFor();
+  // Its setup, Mods among it, inside Manage → Setup.
   await section("Manage");
   await everything("its Manage tab");
+  await page.locator(".manage-accordion").getByRole("button", { name: "Setup" }).click();
   assert.equal(await open("button", { text: "Mods" }), "dialog: Mods for Test Port");
   await everything("Mods");
   assert.equal(await back(), "page: Test Port");
@@ -65,8 +66,8 @@ test("an app's page and its dialogs", async () => {
 
 test("Up goes through a long page to its top before the top bar", async () => {
   await appPage();
-  await section("Player feedback");
-  await everything("its Player feedback");
+  await section("Reviews");
+  await everything("its Reviews");
   // From the bottom, Up alone.
   for (let i = 0; i < 30; i++) await reach.press(app, "DPadDown");
   const ups = [];
@@ -79,15 +80,16 @@ test("Up goes through a long page to its top before the top bar", async () => {
   assert.ok(ups.some((u) => /^button "(LIBRARY|[0-9]+ ways to play)" in Test Port$/.test(u)), `up gets to the page's top line: ${ups.join(", ")}`);
   assert.ok(await app.execute(() => Boolean(document.activeElement?.closest(".topbar"))), "and then the top bar");
   await s.until(async () => (await app.execute(() => document.querySelector(".shell > main").scrollTop)) === 0);
-  await section("Releases");
-  await everything("its Releases");
+  await section("Manage");
+  await everything("its Manage");
 });
 
 test("a page opened with A has the focus in it, and a button that changes as it's pressed keeps it near", async () => {
   assert.equal(await appPage(), "page: Test Port");
   assert.equal(await reach.focused(app), 'button "LIBRARY" in Test Port');
-  // The app's setup is on its Manage tab.
-  await page.locator("[aria-label=\"App sections\"] button", { hasText: "Manage" }).click();
+  // The app's setup and updates live on its Manage tab.
+  await page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
+  await page.locator(".manage-accordion").getByRole("button", { name: "Updates" }).click();
   await open("button", { text: "Change version" });
   assert.doesNotMatch(await reach.focused(app), /^body/);
 });
@@ -131,7 +133,7 @@ test("Report a problem, in the app's More menu: signing in opens its dialog, B c
   await s.until(onMore);
   assert.equal(await report(), "dialog: Report a problem");
   await form.locator("select").selectOption("quiver");
-  await page.getByText("To say how it ran, use Player feedback.").waitFor();
+  await page.getByText("To say how it ran, use Reviews.").waitFor();
   await form.locator("textarea").fill("It starts the level editor, not the game.");
   await form.getByRole("button", { name: "Send" }).click();
   await page.getByText("Thanks! A maintainer will take a look.").waitFor();

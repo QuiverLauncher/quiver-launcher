@@ -331,6 +331,9 @@ type Launcher = {
   gitlabToken?: string;
   saveGitlabToken: (token: string | undefined) => Promise<void>;
   gitlab: Gitlab;
+  /** The player's SteamGridDB API key (kept locally in the keychain, never sent to Quiver servers). */
+  steamGridDbKey?: string;
+  saveSteamGridDbKey: (key: string | undefined) => Promise<void>;
   /** The player's tokens, by repository host. */
   tokens: Record<string, string>;
   /** Saves a token for a host; none removes it. */
@@ -3698,6 +3701,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     gitlab,
     gitlabToken,
     saveGitlabToken: async (token) => saveToken("gitlab.com", token),
+    steamGridDbKey: tokens["steamgriddb.com"],
+    saveSteamGridDbKey: async (key) => saveToken("steamgriddb.com", key),
     tokens,
     saveToken,
     providers,

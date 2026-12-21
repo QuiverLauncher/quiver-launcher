@@ -9,8 +9,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { ArrowUpDown, BadgeCheck, BarChart3, Bug, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, Cloud, Code, Disc3, Download, FolderDown, FolderSearch, Gamepad, Globe, Gamepad2, Hand, Heart, History, Languages, Laptop, LayoutGrid, List, ListPlus, ListVideo, Maximize, MessageSquare, Monitor, Music, Palette, RefreshCw, Save, Server, Share2, ShieldCheck, SkipForward, Sofa, Sparkles, Tv, UserRound, Users, VolumeX, type LucideIcon } from "lucide-react";
-import { FaDiscord, FaGithub, FaPatreon } from "react-icons/fa6";
+import { ArrowUpDown, ArrowUpRight, BarChart3, Bug, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, Cloud, Code, Disc3, Download, FolderDown, FolderSearch, Gamepad, Globe, Gamepad2, Hand, History, Languages, Laptop, LayoutGrid, List, ListPlus, ListVideo, Maximize, MessageSquare, Monitor, Music, Palette, RefreshCw, Save, Share2, ShieldCheck, SkipForward, Sofa, Sparkles, Tv, UserRound, Users, VolumeX, type LucideIcon } from "lucide-react";
+import { FaDiscord, FaGithub } from "react-icons/fa6";
 import { useLauncher, type Settings } from "./store";
 import { useAccount } from "./account";
 import { AppsFolder, LanguageSetting, MoveOldApps } from "./settings-page";
@@ -23,7 +23,7 @@ import { BUILT_IN_MUSIC } from "./music";
 import { native } from "./native";
 import { viewOf, type Layout } from "./view";
 
-type Step = "welcome" | "apps" | "v3" | "copies" | "updates" | "look" | "music" | "usage" | "account" | "support";
+type Step = "welcome" | "apps" | "v3" | "copies" | "updates" | "look" | "music" | "usage" | "account" | "community";
 
 /** Whether a start shows the setup: the first on this computer, until it's done. */
 export const showsSetup = (settings: Pick<Settings, "launched" | "setupDone">) => !settings.launched && !settings.setupDone;
@@ -36,7 +36,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
   // Quiver Launcher 3, an apps folder and game copies are a computer's; usage data only where it's sent.
   // Where apps install comes before Quiver Launcher 3, whose apps can then move there.
   // Music only on a computer: a phone's Settings have no Sounds to turn it off again.
-  const steps = (["welcome", !phone && "apps", !phone && "v3", !phone && "copies", "updates", !phone && "look", !phone && "music", available && "usage", "account", "support"] as const).filter(Boolean) as Step[];
+  const steps = (["welcome", !phone && "apps", !phone && "v3", !phone && "copies", "updates", !phone && "look", !phone && "music", available && "usage", "account", "community"] as const).filter(Boolean) as Step[];
   const [at, setAt] = useState(0);
   const step = steps[Math.min(at, steps.length - 1)];
   const [offering, setOffering] = useState(false);
@@ -97,7 +97,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
     music: t({ message: "Play music in the background?", comment: "The first start's setup: the step that asks whether Quiver plays its own music" }),
     usage: t`Usage data`,
     account: t`Sign in to sync your library`,
-    support: t({ message: "Keep Quiver going", comment: "The first start's setup: the final step with links and optional Patreon support" }),
+    community: t({ message: "You're all set", comment: "The first start's setup: the final step with community links" }),
   };
   const marks: Record<Step, [string, LucideIcon]> = {
     welcome: [t({ message: "Welcome", comment: "The setup's timeline: the first step" }), Hand],
@@ -109,7 +109,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
     music: [t({ message: "Music", comment: "The setup's timeline: background music" }), Music],
     usage: [t({ message: "Usage data", comment: "The setup's timeline: usage data" }), BarChart3],
     account: [t({ message: "Account", comment: "The setup's timeline: signing in" }), UserRound],
-    support: [t({ message: "Support", comment: "The setup's timeline: final links and support step" }), Heart],
+    community: [t({ message: "Community", comment: "The setup's timeline: final step with community links" }), Users],
   };
   const jumpTo = (index: number) => {
     if (busy || index === at) return;
@@ -211,7 +211,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
               {step === "music" && <MusicStep />}
               {step === "usage" && <TelemetrySetting inSetup />}
               {step === "account" && <AccountStep onSignIn={onSignIn} />}
-              {step === "support" && <SupportStep />}
+              {step === "community" && <CommunityStep />}
             </div>
             <div className="setup-nav mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
               <div className="flex items-center gap-2">
@@ -225,7 +225,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
                     <Trans comment="The setup's previous step">Back</Trans>
                   </button>
                 )}
-                {step !== "support" && (
+                {step !== "community" && (
                   <button
                     className="setup-skip inline-flex items-center gap-1.5 bg-transparent px-2 py-2 text-sm font-normal text-muted shadow-none transition-colors hover:text-strong"
                     disabled={busy}
@@ -716,55 +716,59 @@ function LookStep() {
   );
 }
 
-/** Final step: transparent overview of what keeps Quiver running + optional Patreon and community links. */
-function SupportStep() {
-  const costs: [LucideIcon, ReactNode][] = [
-    [Server, <Trans>Servers behind the website, app catalog, and account sync</Trans>],
-    [Cloud, <Trans>Storage for everyone&apos;s cloud saves</Trans>],
-    [ShieldCheck, <Trans>Automated release checks so harmful files are caught early</Trans>],
-    [BadgeCheck, <Trans>Code signing certificates so Windows and macOS trust Quiver</Trans>],
-  ];
-  const links: [string, ReactNode, string][] = [
-    ["https://quiverlauncher.com", <Globe size={14} aria-hidden="true" />, t({ message: "Website", comment: "Setup Support step link" })],
-    ["https://discord.gg/5XRThpWHGk", <FaDiscord size={14} aria-hidden="true" />, t({ message: "Discord", comment: "Setup Support step link" })],
-    ["https://github.com/QuiverLauncher/quiver-launcher", <FaGithub size={14} aria-hidden="true" />, t({ message: "GitHub", comment: "Setup Support step link" })],
-    ["https://quiverlauncher.com/developers/", <Code size={14} aria-hidden="true" />, t({ message: "For developers", comment: "Setup Support step link" })],
+/** Final step: clean wrap-up with community and project links (no donation asks). */
+function CommunityStep() {
+  const links: { url: string; icon: ReactNode; name: string; description: string }[] = [
+    {
+      url: "https://quiverlauncher.com",
+      icon: <Globe size={18} aria-hidden="true" />,
+      name: t({ message: "Website", comment: "Setup Community step link" }),
+      description: t`Browse the catalog, player reviews, and discussions on the web.`,
+    },
+    {
+      url: "https://discord.gg/5XRThpWHGk",
+      icon: <FaDiscord size={18} aria-hidden="true" />,
+      name: t({ message: "Discord", comment: "Setup Community step link" }),
+      description: t`Chat with players, get help with ports, and share what you're playing.`,
+    },
+    {
+      url: "https://github.com/QuiverLauncher/quiver-launcher",
+      icon: <FaGithub size={18} aria-hidden="true" />,
+      name: t({ message: "GitHub", comment: "Setup Community step link" }),
+      description: t`Report bugs, suggest features, or follow development.`,
+    },
+    {
+      url: "https://quiverlauncher.com/developer",
+      icon: <Code size={18} aria-hidden="true" />,
+      name: t({ message: "For developers", comment: "Setup Community step link" }),
+      description: t`Submit a port, fan project, or tool to Quiver's catalog.`,
+    },
   ];
   return (
     <>
       <p className="m-0 text-sm leading-relaxed text-text-2">
-        <Trans>Quiver is free and funded by its developers and supporters. Donations help cover the ongoing costs of keeping it running:</Trans>
+        <Trans>Everything is ready. Browse Discover to add apps to your library, or connect with the Quiver community anytime:</Trans>
       </p>
-      <ul className="m-0 grid list-none gap-2 rounded-xl border border-line bg-panel p-3.5">
-        {costs.map(([Icon, text], i) => (
-          <li key={i} className="flex items-center gap-2.5 text-[13px] text-fg">
-            <Icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
-            <span>{text}</span>
-          </li>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {links.map((item) => (
+          <button
+            key={item.url}
+            type="button"
+            className="group flex items-start gap-3 rounded-xl border border-line bg-panel px-4 py-3.5 text-left transition-colors hover:border-accent hover:bg-field focus-visible:border-accent"
+            onClick={() => void native.openUrl(item.url)}
+          >
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent">
+              {item.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1 text-sm font-semibold text-strong">
+                <span>{item.name}</span>
+                <ArrowUpRight size={13} className="shrink-0 text-muted transition-colors group-hover:text-accent" aria-hidden="true" />
+              </span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted">{item.description}</span>
+            </span>
+          </button>
         ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-2 pt-1">
-        <button
-          type="button"
-          className="inline-flex h-9 items-center gap-2 rounded-lg border border-accent bg-accent-soft px-4 text-[13px] font-semibold text-strong transition-colors hover:bg-field-hover"
-          onClick={() => void native.openUrl("https://www.patreon.com/c/quiverlauncher")}
-        >
-          <FaPatreon size={14} aria-hidden="true" />
-          <Trans>Support us on Patreon</Trans>
-        </button>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {links.map(([url, icon, name]) => (
-            <button
-              key={url}
-              type="button"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-field px-3 text-xs font-medium text-text-2 transition-colors hover:border-line-strong hover:text-strong"
-              onClick={() => void native.openUrl(url)}
-            >
-              {icon}
-              <span>{name}</span>
-            </button>
-          ))}
-        </div>
       </div>
     </>
   );
