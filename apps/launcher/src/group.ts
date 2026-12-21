@@ -8,6 +8,7 @@ import { msg, t } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
+import type { LibraryEntry } from "./packs";
 import { letterOf } from "./letters";
 
 /** Consoles' short names, for Group by's "Shorten names". */
@@ -122,23 +123,24 @@ export function sections(entries: Entry[], by: GroupBy, facts: ConsoleFacts): [s
 }
 
 /** A game in the library, by its ports there: the one to play first, then the rest. */
-export type Stack = { game: Entry["games"][number]; ports: Entry[] };
-export const isStack = (card: Entry | Stack): card is Stack => "ports" in card;
+export type Stack = { game: Entry["games"][number]; ports: LibraryEntry[] };
+export const isStack = (card: LibraryEntry | Stack): card is Stack => "ports" in card;
 
 /** What a game's card knows of its ports on this computer. */
 export type PortFacts = { lastPlayed?: number; installedAt?: number; installed: boolean };
 
 /**
- * The apps as the grid's cards: a game's ports as one card, where the first of them is, and apps of no game, or the
- * only port of their game, as they are. Each app goes under its first game, so none shows twice. In a game, the port played last comes first, or one
- * installed since, not played yet, as the one the player just chose; then those installed, then the best recommended;
- * else in the order given.
+ * The apps as the grid's cards: a game's ports as one card, where the first of them is, and apps of no game,
+ * multi-game apps (when not split), or the only port of their game, as they are. In a game, the port played last
+ * comes first, or one installed since, not played yet, as the one the player just chose; then those installed,
+ * then the best recommended; else in the order given.
  */
-export function stacks(entries: Entry[], facts: (entry: Entry) => PortFacts): (Entry | Stack)[] {
-  const cards: (Entry | Stack)[] = [];
+export function stacks(entries: LibraryEntry[], facts: (entry: LibraryEntry) => PortFacts): (LibraryEntry | Stack)[] {
+  const cards: (LibraryEntry | Stack)[] = [];
   const games = new Map<string, Stack>();
   for (const e of entries) {
-    const game = e.games[0];
+    // Unsplit multi-game apps represent a pack of several games, not solely games[0].
+    const game = e.games.length === 1 ? e.games[0] : undefined;
     const stack = game && games.get(game.id);
     if (stack) stack.ports.push(e);
     else if (game) {

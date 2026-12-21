@@ -19,6 +19,7 @@ Pure Tailwind CSS v4 presentation primitives and semantic design tokens shared b
 | `@quiverlauncher/ui/releases` (`src/releases.tsx`) | `ReleaseFilterBar`, `ReleaseTimelineItem`, `ReleaseRunGroup`, `releaseKindOf`, `buildReleaseTimeline`, `groupReleaseRuns` |
 | `@quiverlauncher/ui/discussions` (`src/discussions.tsx`) | `DiscussionAvatar`, `DiscussionFlags`, `DiscussionHiddenNotice`, `DiscussionName`, `DiscussionBodyText` |
 | `@quiverlauncher/ui/game` (`src/game.tsx`) | `GameRatingBadge`, `GameCredits`, `GameFacts`, `formatGameReleaseDate` |
+| `@quiverlauncher/ui/included-games` (`src/included-games.tsx`) | `IncludedGamesGrid`, `IncludedGameItem` |
 | `@quiverlauncher/ui/app-details` (`src/app-details.tsx`) | `AppDetailsCard`, `AppDetailsRow`, `PlatformBadges`, `formatCompactCount`, `formatByteSize`, `formatShortDate`, `repoHostLabel`, `pickInstalledSize`, `MIN_ACTIVE_PLAYERS` |
 | `@quiverlauncher/ui/media` (`src/media.tsx`) | `MediaGallery`, `MEDIA_KIND_LABELS`, `thumbnailUrl`, `youtubeUrl`, `youtubeNoCookieEmbedUrl` |
 | `@quiverlauncher/ui/ai-use` (`src/ai-use.tsx`) | `AiUseBadge`, `AiUseEvidence` |

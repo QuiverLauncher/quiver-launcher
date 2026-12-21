@@ -15,14 +15,14 @@ import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
-import { CARD_DETAILS, EntryCardContent, OS_ICONS, OS_NAMES, blurSource, boxOf, cardSources, coverOf, imageLoading, type CardDetail, type CardLook } from "@quiverlauncher/ui";
+import { CARD_DETAILS, EntryCardContent, OS_ICONS, OS_NAMES, PackCollage, blurSource, boxOf, cardSources, coverOf, imageLoading, packCollageArts, type CardDetail, type CardLook } from "@quiverlauncher/ui";
 import { LauncherOverride, catalogOs, useLauncher, type CatalogEntry, type Settings, type Install } from "./store";
 import { PICTURE_OPACITY, backgroundFollows, backgroundLevel, backgroundMode, backgroundSpeed, backgroundTint, useBackgroundImage } from "./library-background";
 import { CARD_LOOKS, DETAIL_NAMES, browseCardsOf, sampleEntry, savedBrowseCards, type BrowseCards } from "./browse-cards";
 import { PLATFORMS, platformsOf, savedPlatforms, type Platform } from "./platforms";
 import { SIDEBAR_SIZES } from "./sidebar";
 import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type GroupBy } from "./group";
-import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
+import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
 import { padUsed, setPadUsed, watchPadUsed } from "./pad-used";
 import { enterLibrary } from "./library-entrance";
@@ -554,7 +554,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       options={NAME_ORDERS}
       value={view.nameOrder}
       onChange={(nameOrder) => set({ nameOrder })}
-      tip={t({ message: "Which name is the large one on a card, and the one sorting by name goes by: the game's or the app's. Cards that combine a game's apps show the selected app's name, else the game's.", comment: "Tooltip in the library's View options: Large name" })}
+      tip={t({ message: "Which name is the large one on a card, and the one sorting by name goes by: the game's or the app's. Cards that combine several ports of one game keep the game's name and show the selected app beneath it.", comment: "Tooltip in the library's View options: Large name" })}
     />
   );
   // The font of the cards' names, in a dropdown: each choice written in its own font.
@@ -764,6 +764,16 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
               <Trans comment="Library view option: a game's ports (apps that play it) share one card, which lists them">Combine same game</Trans>
             </span>
           </label>
+          {view.byGame && (
+            <Choice
+              labelIcon={<Layers2 size={15} aria-hidden="true" />}
+              label={t({ message: "Multi-game apps", comment: "Library view option under Combine same game: how multi-game packs appear" })}
+              options={SPLIT_PACKS}
+              value={view.splitPacks}
+              onChange={(splitPacks) => set({ splitPacks })}
+              tip={t({ message: "How multi-game packs appear in your library: One card keeps the pack together; Smart splits 2–3 game packs and shows set-up or pinned games for larger packs; Every game shows every included game separately.", comment: "Tooltip in the library's View options: Multi-game apps" })}
+            />
+          )}
           <label className={viewToggleClass(view.fadeUninstalled)} data-tip={t({ message: "Apps in your library that aren't installed on this computer are see-through, names and all, until you point at or select them, so the ones ready to play stand out.", comment: "Tooltip in the library's View options: Uninstalled transparency" })}>
             <input className={VIEW_SWITCH_CLASS} type="checkbox" checked={view.fadeUninstalled} onChange={(e) => set({ fadeUninstalled: e.target.checked })} />
             <span className="toggle-text inline-flex min-w-0 items-center gap-[9px] [&>svg]:shrink-0 [&>svg]:text-muted">
@@ -1898,13 +1908,25 @@ const LOOK_ICONS: Record<CardLook, ReactNode> = { box: <RectangleVertical size={
  * A card's box art or icon, at about the size it shows (cardSources: a resized copy, else SteamGridDB's thumbnail,
  * else the picture itself); the next picture when one doesn't load, then the placeholder.
  */
-export function CardArt({ entry, image, sizes = artSizes(image, "medium"), className }: { entry: Pick<Entry, "projectName" | "libraryArt" | "artwork">; image: Exclude<CardImage, "cover">; sizes?: string; className?: string }) {
+export function CardArt({ entry, image, sizes = artSizes(image, "medium"), className }: { entry: Pick<Entry, "projectName" | "libraryArt" | "artwork"> & { games?: Entry["games"]; remoteArt?: { libraryArt?: Entry["libraryArt"] } }; image: Exclude<CardImage, "cover">; sizes?: string; className?: string }) {
+  const isCachedLocal = (url?: string) => Boolean(url && (url.startsWith("quiverart://") || /^https?:\/\/quiverart\.localhost\//i.test(url)));
+  const collageLibraryArt =
+    entry.remoteArt?.libraryArt && (isCachedLocal(entry.libraryArt?.capsule) || isCachedLocal(entry.libraryArt?.header))
+      ? entry.remoteArt.libraryArt
+      : entry.libraryArt;
+  const collage = image === "box" && entry.games ? packCollageArts({ games: entry.games, libraryArt: collageLibraryArt }) : [];
   const tries = artFor(entry, image).flatMap((art) => cardSources(art.src, sizes).map((source) => ({ ...source, fit: art.fit, art: art.src })));
   const key = tries.map((a) => a.src).join(" ");
   const [failed, setFailed] = useState({ key, count: 0 });
+  const sized = Boolean(className && /\b(?:size|w|h)-/.test(className));
+  if (collage.length >= 2)
+    return (
+      <div className={`card-art fill relative grid ${sized ? "" : "size-full "}place-items-center overflow-hidden bg-field text-muted${className ? ` ${className}` : ""}`} data-fit="fill">
+        <PackCollage arts={collage} name={entry.projectName} sizes={sizes} />
+      </div>
+    );
   const art = tries[failed.key === key ? failed.count : 0];
   const name = entry.projectName;
-  const sized = Boolean(className && /\b(?:size|w|h)-/.test(className));
   if (!art)
     return (
       <div className={`card-art placeholder relative grid ${sized ? "" : "size-full "}place-items-center overflow-hidden bg-field text-muted${className ? ` ${className}` : ""}`} data-fit="none">

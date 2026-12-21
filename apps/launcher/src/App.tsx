@@ -19,6 +19,9 @@ import { i18n } from "@quiverlauncher/i18n";
 import type { MessageDescriptor } from "@lingui/core";
 import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, warmImage } from "@quiverlauncher/ui";
 import { CatalogViewToggle, GameCard, type CatalogView } from "@quiverlauncher/ui/game";
+import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/included-games";
+import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
+import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
 import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
@@ -479,15 +482,24 @@ export function App() {
   // The top bar's List, Grid and Simple buttons: one on at a time, its layout taking over; turned off, the layout before
   // it comes back (or, none known, Grid, or for Grid itself List, or Simple where List doesn't fit).
   const lastLayout = useRef<Layout | null>(null);
+  const [sidebarPick, setSidebarPick] = useState<{ id: string; seq: number }>();
+  const applyLayout = (l: Layout) => {
+    if (l === "sidebar" && top?.kind === "app") {
+      setSidebarPick((prev) => ({ id: top.entry.id, seq: (prev?.seq ?? 0) + 1 }));
+    }
+    if (tab !== "library" || stack.length > 0) switchTab("library");
+    setLibraryView({ layout: l });
+  };
   const toggleLayout = (l: Layout) => {
     if (pickedLayout !== l) {
       lastLayout.current = pickedLayout;
-      return setLibraryView({ layout: l });
+      return applyLayout(l);
     }
+    if (tab !== "library" || stack.length > 0) return applyLayout(l);
     let back = lastLayout.current && lastLayout.current !== l ? lastLayout.current : l === "grid" ? "sidebar" : "grid";
     if (back === "sidebar" && !sidebarFits) back = l === "grid" ? "row" : "grid";
     lastLayout.current = l;
-    setLibraryView({ layout: back });
+    applyLayout(back);
   };
   const strip = !(tab === "library" && libraryView.layout === "sidebar" && sidebarFits);
   const action = useCallback((entry: Entry) => <Action entry={entry} />, []);
@@ -508,8 +520,8 @@ export function App() {
     [openGame, openApp, signIn, openSavesSettings],
   );
   const libraryScreen = useMemo(
-    () => <LibraryPage onOpen={openApp} onBrowse={toBrowse} onAdd={addApp} onSignIn={signIn} downloads={sidebarDownloads} action={action} page={libraryPage} />,
-    [openApp, toBrowse, addApp, signIn, sidebarDownloads, action, libraryPage],
+    () => <LibraryPage onOpen={openApp} onBrowse={toBrowse} onAdd={addApp} onSignIn={signIn} downloads={sidebarDownloads} action={action} page={libraryPage} selectedApp={sidebarPick} />,
+    [openApp, toBrowse, addApp, signIn, sidebarDownloads, action, libraryPage, sidebarPick],
   );
   const browseScreen = useMemo(
     () => <BrowsePage onOpen={openApp} onOpenGame={openGame} search={search} onSearch={setSearch} kept={browseKept} onKeep={setBrowseKept} />,
@@ -552,7 +564,7 @@ export function App() {
   const toggleSoundMute = () => setSettings({ ...settings, soundMuted: settings.soundMuted ? undefined : true });
   const topBarAct = (b: TopBarButton) => {
     if (b === "account") return signedIn ? void native.openUrl(`${SITE}/account`) : setSigningIn(true);
-    if (b === "layout" || b === "grid" || b === "row") return (switchTab("library"), toggleLayout(LAYOUT_OF[b]));
+    if (b === "layout" || b === "grid" || b === "row") return toggleLayout(LAYOUT_OF[b]);
     if (b === "tv") return setTv(true);
     if (b === "fullscreen") return toggleFullscreen();
     if (b === "sound") return toggleSoundMute();
@@ -665,7 +677,7 @@ export function App() {
                     aria-pressed={pickedLayout === layout}
                     aria-label={says}
                     title={says}
-                    onClick={() => setLibraryView({ layout })}
+                    onClick={() => applyLayout(layout)}
                   >
                     {icon}
                   </button>
@@ -2344,7 +2356,7 @@ function AppPage({
   /** Opens Settings directly to Saves / Sync folder. */
   onOpenSyncSettings?: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
@@ -2876,12 +2888,121 @@ function AppPage({
       )}
     </section>
   );
+  useEffect(() => {
+    void loadManifestGames(entry);
+  }, [entry.id, install?.version, loadManifestGames]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missingArtSlugs = useMemo(
+    () => (entry.games.length > 1 ? entry.games.flatMap((g) => (!g.art && g.slug ? [g.slug] : [])) : []),
+    [entry.games],
+  );
+  const gameArts = useGameArts(client, missingArtSlugs, missingArtSlugs.length > 0);
+  const resolvedPack = useMemo(
+    () => resolvePackGames(entry, manifestGames[entry.id], install, gameArts),
+    [entry, manifestGames, install, gameArts],
+  );
+  const includedGameItems: IncludedGameItem[] = useMemo(() => {
+    if (resolvedPack.games.length < 2) return [];
+    const pinnedSet = new Set(settings.packGames?.[entry.id] ?? []);
+    const hiddenSet = new Set(settings.hiddenPackGames?.[entry.id] ?? []);
+    const isSmallPack = resolvedPack.eligibleToSplit && resolvedPack.games.length <= SMALL_PACK_LIMIT;
+    return resolvedPack.games.map((g) => {
+      const ready = isSubGameReady(entry, install, g);
+      const pinned = pinnedSet.has(g.gameId);
+      const hidden = hiddenSet.has(g.gameId);
+      const shownInLibrary = resolvedPack.eligibleToSplit && !hidden && (isSmallPack || pinned || ready);
+      const consoleLabel = g.console ? (consoleNames[g.console] ?? g.console.toUpperCase()) : undefined;
+      return {
+        key: g.gameId,
+        title: g.title,
+        art: g.art,
+        consoleLabel,
+        subtitle: install && !g.hasDirectArgs && resolvedPack.eligibleToSplit ? t`Pick in ${entry.projectName}` : undefined,
+        badge: ready ? t`Ready` : shownInLibrary && item ? t`In Library` : undefined,
+        badgeTone: ready ? "green" : "default",
+        onOpen: g.slug ? () => onOpenGame({ slug: g.slug!, title: g.title }) : undefined,
+        actions:
+          install || (item && resolvedPack.eligibleToSplit) ? (
+            <>
+              {install && (
+                <button
+                  type="button"
+                  className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1 text-[11px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+                  onClick={() => void play(entry.id, undefined, undefined, undefined, undefined, { portGameId: g.portGameId, gameId: g.gameId })}
+                >
+                  <Play size={11} fill="currentColor" aria-hidden="true" />
+                  <span className="truncate">{ready || g.inputs.length === 0 ? t`Play` : t`Set up`}</span>
+                </button>
+              )}
+              {item && resolvedPack.eligibleToSplit && (
+                <button
+                  type="button"
+                  title={shownInLibrary ? t`Remove from library shelf` : t`Show as its own card in library`}
+                  aria-label={shownInLibrary ? t`Remove ${g.title} from library shelf` : t`Show ${g.title} in library`}
+                  className={`inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border text-xs transition-colors ${
+                    shownInLibrary
+                      ? "border-accent/50 bg-accent-soft text-accent hover:bg-accent/20"
+                      : "border-line bg-field text-muted hover:border-line-strong hover:text-strong"
+                  }`}
+                  onClick={() => {
+                    if (shownInLibrary) {
+                      if (pinned) pinPackGame(entry.id, g.gameId, false);
+                      else hidePackGame(entry.id, g.gameId, true);
+                    } else {
+                      pinPackGame(entry.id, g.gameId, true);
+                    }
+                  }}
+                >
+                  <Pin size={12} aria-hidden="true" />
+                </button>
+              )}
+            </>
+          ) : undefined,
+      };
+    });
+  }, [resolvedPack, entry, install, item, settings.packGames, settings.hiddenPackGames, consoleNames, onOpenGame, play, pinPackGame, hidePackGame]);
+
   const panel = (
     <>
       {tab === "overview" && (
         <>
           {/* A Linux build came out since the player installed Windows' through Wine: first, as it changes how it plays. */}
           {site && <LinuxBuildNotice entry={entry} />}
+          {includedGameItems.length > 1 && (
+            <IncludedGamesGrid
+              games={includedGameItems}
+              description={
+                install && resolvedPack.eligibleToSplit
+                  ? t`Pick a game to set up or launch directly. They share one download.`
+                  : t`One download covers every game listed here.`
+              }
+            />
+          )}
+          {install && resolvedPack.kind === "editions" && resolvedPack.games[0]?.editions.length >= 2 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <strong className="font-semibold text-strong">{t`Console edition`}</strong>
+                <span className="ml-2 text-muted">
+                  {(() => {
+                    const lead = resolvedPack.games[0];
+                    const leadId = lead.leadPortGameId ?? lead.portGameId ?? lead.gameId;
+                    const active = lead.editions.find((e) => e.id === install.editions?.[leadId]);
+                    return active ? `${active.name} (${consoleNames[active.console] ?? active.console.toUpperCase()})` : t`Not chosen yet`;
+                  })()}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="cursor-pointer rounded-lg border border-line bg-field px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong"
+                onClick={() => {
+                  const lead = resolvedPack.games[0];
+                  const leadId = lead.leadPortGameId ?? lead.portGameId ?? lead.gameId;
+                  setUpCopy({ id: entry.id, leadPortGameId: leadId, editions: lead.editions });
+                }}
+              >
+                {t`Change edition…`}
+              </button>
+            </div>
+          )}
           {/* Narrow screens: Media + App Details stack cleanly over the README; wide screens show them in the right rail. */}
           {site && !rail && media.length > 0 && <MediaCard videos={media} slug={entry.slug} name={entry.projectName} />}
           {(site || hasRepo) && !rail && (
@@ -4447,6 +4568,14 @@ function UninstallPrompt() {
                 ? t`Its files go to the trash.`
                 : t`Its files go to the trash. ${name} stays in your library, so you can get it again.`}
         </p>
+        {entry.games.length > 1 && (
+          <p className="rounded-lg border border-line bg-field px-3 py-2 text-xs text-muted">
+            {plural(entry.games.length, {
+              one: "This removes # included game with it.",
+              other: "This removes all # games included in this pack.",
+            })}
+          </p>
+        )}
         {portable && (
           <p>
             {keepable ? (

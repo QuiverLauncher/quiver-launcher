@@ -9,6 +9,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Archive, ArrowUpCircle, Download, History, Layers, MoreHorizontal, Play, Puzzle, SlidersHorizontal } from "lucide-react";
 import type { Release } from "@quiverlauncher/api";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
+import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
+import { resolvePackGames } from "../../packs";
+import { useGameArts } from "../../game-art";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -136,7 +139,7 @@ function VersionPicker({ app, onClose }: { app: TvApp; onClose: () => void }) {
 /** `app` as it was opened; shown live from the library when it's in it (a game from Discover may not be). */
 export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose: () => void; onMenu?: () => void }) {
   const { bridge, play, consoles } = useTv();
-  const { installs, config } = useLauncher();
+  const { client, installs, config, play: playPack, manifestGames, loadManifestGames, consoleNames } = useLauncher();
   const [stack, setStack] = useState<TvApp[]>([opened]);
   useEffect(() => {
     setStack([opened]);
@@ -158,6 +161,18 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
     [installed, install, config.os, app.entry],
   );
   const features = useMemo(() => portFeatures(app.entry), [app.entry]);
+  useEffect(() => {
+    void loadManifestGames(app.entry);
+  }, [app.entry.id, install?.version, loadManifestGames]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missingArtSlugs = useMemo(
+    () => (app.entry.games.length > 1 ? app.entry.games.flatMap((g) => (!g.art && g.slug ? [g.slug] : [])) : []),
+    [app.entry.games],
+  );
+  const gameArts = useGameArts(client, missingArtSlugs, missingArtSlugs.length > 0);
+  const resolvedPack = useMemo(
+    () => resolvePackGames(app.entry, manifestGames[app.entry.id], install, gameArts),
+    [app.entry, manifestGames, install, gameArts],
+  );
   const game = app.entry.games.length === 1 ? app.entry.games[0] : undefined;
   const gameData = useGameApps(game?.slug);
   const waysCount = gameData?.entries.length ?? 0;
@@ -332,6 +347,27 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
           )}
         </dl>
         <p className="tv-description m-0 max-w-[calc(var(--u)*760)] text-[calc(var(--u)*15)] leading-[1.55] text-text-2">{app.entry.description}</p>
+        {resolvedPack.games.length > 1 && (
+          <IncludedGamesGrid
+            className="max-w-[calc(var(--u)*960)]"
+            games={resolvedPack.games.map((g) => ({
+              key: g.gameId,
+              title: g.title,
+              art: g.art,
+              consoleLabel: g.console ? (consoleNames[g.console] ?? g.console.toUpperCase()) : undefined,
+              actions: installed ? (
+                <button
+                  type="button"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-accent px-2 py-1 text-xs font-semibold text-on-accent hover:bg-accent-hover"
+                  onClick={() => void playPack(app.id, undefined, undefined, undefined, undefined, { portGameId: g.portGameId, gameId: g.gameId })}
+                >
+                  <Play size={12} fill="currentColor" aria-hidden="true" />
+                  <span>{t`Play`}</span>
+                </button>
+              ) : undefined,
+            }))}
+          />
+        )}
         {app.error && <p className={TV_ERROR}>{app.error}</p>}
       </div>
       {sub === "options" && (

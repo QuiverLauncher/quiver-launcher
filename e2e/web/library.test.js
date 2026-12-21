@@ -367,3 +367,37 @@ test("at another interface size, the focus box is on what has the focus and a ga
     await game.close();
   }
 });
+
+test("switching from a Grid App Page to List view shows the sidebar with that app selected and no Continue Playing banner", async () => {
+  const now = Date.now();
+  const s = await openApp({
+    state: {
+      settings: { library: { layout: "grid", byGame: false, continuePlaying: true } },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: now - 10_000 },
+        { id: "entry_test-remake", slug: "test-remake", addedAt: now - 5_000 },
+      ],
+      installs: {
+        "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [], lastPlayed: now - 1000 },
+        "entry_test-remake": { version: "1.0.0", folder: "test-remake", executables: [], lastPlayed: now - 2000 },
+      },
+    },
+  });
+  try {
+    const { page } = s;
+    // Grid view shows the Continue Playing banner.
+    await page.locator(".banner-slides").waitFor();
+    // Open the second app's standalone App Page from Grid view.
+    await page.locator('article[data-slug="test-remake"] .card-open').click();
+    await page.locator(".page-layer .app-page").waitFor();
+    // Switch to List view via the top bar button while on the App Page.
+    await page.locator(".layout-button").click();
+    await page.locator(".library-sidebar").waitFor();
+    // The sidebar is visible, the opened app is selected, and List view renders no Continue Playing banner.
+    await s.until(() => page.locator('.sidebar-row[data-slug="test-remake"].selected').count().then((n) => n === 1));
+    assert.equal(await page.locator(".banner-slides").count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

@@ -29,6 +29,7 @@ import { CardMenu } from "./card-menu";
 import { gameVersionLabel } from "./game";
 import { openGamePage, useGameApps } from "./ways-to-play";
 import type { Stack } from "./group";
+import type { LibraryEntry } from "./packs";
 import { useTicked } from "./library-ticking";
 import type { CardImage, CardSize, LibraryDetail, NameOrder } from "./view";
 
@@ -61,9 +62,16 @@ function clickPlays(e: ReactMouseEvent<HTMLElement>) {
 }
 
 export function namesOf(entry: Entry, order: NameOrder): [string, string | undefined] {
-  const games = entry.games.map((g) => g.title).join(", ");
-  if (!games || games === entry.projectName) return [entry.projectName, undefined];
-  return order === "game" ? [games, entry.projectName] : [entry.projectName, games];
+  if (entry.games.length > 1) {
+    const summary =
+      entry.games.length > 2
+        ? plural(entry.games.length, { one: "# game", other: "# games" })
+        : entry.games.map((g) => g.title).join(", ");
+    return [entry.projectName, summary];
+  }
+  const game = entry.games[0]?.title ?? "";
+  if (!game || game === entry.projectName) return [entry.projectName, undefined];
+  return order === "game" ? [game, entry.projectName] : [entry.projectName, game];
 }
 
 export type Copy = "missing" | "ready" | "update" | "withdrawn" | "busy" | "failed";
@@ -160,7 +168,7 @@ function TileLines({ entry, details, version, update }: { entry?: Entry; details
 }
 
 type TileProps = {
-  entry: Entry;
+  entry: LibraryEntry;
   /** The picture (view.ts): box art, an icon, or the catalog's cover; and the cards' size, for the copy of it to load. */
   image: CardImage;
   size: CardSize;
@@ -281,9 +289,10 @@ const Tile = memo(function Tile({
   const gettable = canGet(entry, os);
   // Play, or Get, as the large round button in the card's corner, which the names make room for (app.css).
   const round = !busy && !pulled && Boolean(install || gettable);
-  const open = () => onOpen(entry);
-  const get = (e: Entry) => void now.current.get(e);
-  const play = () => void now.current.play(entry.id);
+  const open = () => onOpen(entry.packParent ?? entry);
+  const get = (e: Entry) => void now.current.get(entry.packParent ?? e);
+  const pack = entry.packGame ? { portGameId: entry.packGame.portGameId, gameId: entry.packGame.gameId } : undefined;
+  const play = () => void now.current.play(entry.id, undefined, undefined, undefined, undefined, pack);
   // Plain names for the sentences below to put in place.
   const name = entry.projectName;
   const updateTo = updateFor(latest, install)?.version;
@@ -340,6 +349,12 @@ const Tile = memo(function Tile({
       <button type="button" className="card-open" onClick={open} aria-label={pulled ? t`${name}, ${pulledLabel} was withdrawn` : name} aria-pressed={ticking ? ticked : undefined}>
         <span className="card-cover">
           {cover}
+          {entry.games.length > 1 && !hidden && !ticking && image !== "icon" && (
+            <span className="pack-count-badge pointer-events-none absolute top-2 left-2 z-[2] inline-flex items-center gap-1 rounded-[5px] bg-[rgb(5_9_16/0.78)] px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-white backdrop-blur-xs">
+              <Layers size={11} aria-hidden="true" />
+              <span>{plural(entry.games.length, { one: "# game", other: "# games" })}</span>
+            </span>
+          )}
           {hidden && <HiddenMark />}
           {ticking && <TickMark ticked={ticked} />}
         </span>
@@ -556,7 +571,7 @@ function PortList({
   card,
 }: {
   title: string;
-  ports: Entry[];
+  ports: LibraryEntry[];
   consoleNames: Record<string, string>;
   inLibrary: (id: string) => boolean;
   action: (entry: Entry) => ReactNode;
@@ -599,7 +614,7 @@ function PortList({
         const about = [port.basedOn && gameVersionLabel(port.basedOn, consoleNames), port.developer?.name].filter(Boolean).join(" · ");
         return (
           <div key={port.id} className="port-row flex items-center gap-2 rounded-lg p-1 hover:bg-field-hover focus-within:bg-field-hover" data-slug={port.slug}>
-            <button type="button" className="port-open flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left" onClick={() => (close(), onOpen(port))}>
+            <button type="button" className="port-open flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left" onClick={() => (close(), onOpen(port.packParent ?? port))}>
               <CardArt
                 entry={port}
                 image="icon"
@@ -625,7 +640,7 @@ function PortList({
 }
 
 /** A game's ways to play, to choose the one its card's Play starts: each with its icon, name and what this computer has of it. */
-function PortChoice({ game, ports, chosen, onPick, onOpen, close }: { game: { slug: string; title: string }; ports: Entry[]; chosen?: Entry; onPick: (port: Entry) => void; onOpen: (port: Entry) => void; close: () => void }) {
+function PortChoice({ game, ports, chosen, onPick, onOpen, close }: { game: { slug: string; title: string }; ports: LibraryEntry[]; chosen?: LibraryEntry; onPick: (port: LibraryEntry) => void; onOpen: (port: Entry) => void; close: () => void }) {
   const { installs, jobs, catalog } = useLauncher();
   // The game's ways to play on Discover that aren't here: one line under these opens the game's page, with them all.
   const known = useGameApps(game.slug);
@@ -667,7 +682,7 @@ function PortChoice({ game, ports, chosen, onPick, onOpen, close }: { game: { sl
               type="button"
               className="tile-icon port-choice-info grid size-[30px] shrink-0 place-items-center rounded-lg p-0 text-text-2 hover:bg-field-hover hover:text-strong focus-visible:bg-field-hover focus-visible:text-strong"
               title={t`App page`}
-              onClick={() => onOpen(port)}
+              onClick={() => onOpen(port.packParent ?? port)}
             >
               <Info size={17} />
             </button>
@@ -764,7 +779,7 @@ const Game = memo(
     chosen,
     chosenReady,
     folders,
-  }: GameTileProps & { folders: boolean; chosen?: Entry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: Entry; busy?: Entry; installed: boolean; version?: string; update?: string; state: string; consoleNames: Record<string, string> }) {
+  }: GameTileProps & { folders: boolean; chosen?: LibraryEntry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: LibraryEntry; busy?: LibraryEntry; installed: boolean; version?: string; update?: string; state: string; consoleNames: Record<string, string> }) {
     const now = useLauncherNow();
     // Read as the launcher is when it is pressed (the card is kept while its own ports don't change).
     const choose = (port: Entry) => {
@@ -773,26 +788,29 @@ const Game = memo(
     };
     const article = useRef<HTMLElement>(null);
     const first = ports[0];
-    const coverArt = coverOf(first);
-    const wide = Boolean(first.libraryArt?.header || first.libraryArt?.capsule);
+    // Prefer a port with this game's own libraryArt/art (e.g. a standalone port or hydrated split game) over one still loading its art.
+    const artPort = ports.find((p) => p.libraryArt?.capsule || p.libraryArt?.header) ?? first;
+    const coverArt = coverOf(artPort);
+    const wide = Boolean(artPort.libraryArt?.header || artPort.libraryArt?.capsule);
     const cover =
       image === "cover" ? (
         <Artwork src={coverArt} sources={coverArt ? cardSources(coverArt, artSizes("cover", size)) : undefined} name={game.title} className={wide ? "cover-photo" : ""} />
       ) : (
-        <CardArt entry={first} image={image} sizes={artSizes(image, size)} />
+        <CardArt entry={artPort} image={image} sizes={artSizes(image, size)} />
       );
     const apps = ports.length;
     // The port its details are of: its only one (a game's ports differ in theirs).
     const one = apps === 1 ? first : undefined;
-    // Under the game's name, its one port's, or how many it has.
-    const small = apps === 1 ? first.projectName : plural(apps, { one: "# way to play", other: "# ways to play" });
+    // Under the game's name, its one port's, or how many it has (with the chosen app named when Large name is App).
+    const waysLabel = plural(apps, { one: "# way to play", other: "# ways to play" });
+    const small = apps === 1 ? first.projectName : nameOrder === "app" && chosen ? `${chosen.projectName} · ${waysLabel}` : waysLabel;
     const title = game.title;
     const name = ready?.projectName ?? "";
     // The app its menu is for: the one Play starts, else the first; named over the menu where there are others.
     const mine = ready ?? first;
     const menu = inLibrary(mine.id);
     const heading = apps > 1 ? mine.projectName : undefined;
-    const openMine = () => onOpen(mine);
+    const openMine = () => onOpen(mine.packParent ?? mine);
     const cardButton = () => article.current?.querySelector<HTMLElement>(".card-open");
     // App page (the grid's usual click): a mouse's click on a card of several ports opens the chosen one's page, not
     // their list (which the stack button, keys, a controller and a finger still open). Play / Install and Nothing as clickPlays has them.
@@ -802,7 +820,7 @@ const Game = memo(
       if (e.currentTarget.closest("[data-ticking], .click-play, .click-none")) return;
       e.preventDefault();
       e.stopPropagation();
-      onOpen(chosen ?? mine);
+      onOpen((chosen ?? mine).packParent ?? (chosen ?? mine));
     };
     return (
       <article ref={article} className="entry-card library-tile game-tile" data-game={game.slug} data-hero={heroOf(chosen ?? first) || undefined} data-letter={letter} data-copy={copy} data-installed={installed} data-busy={busy ? "" : undefined} data-round={(!busy && (apps > 1 || Boolean(ready))) || undefined} data-tick={tick || undefined} data-ticked={ticked || undefined} onClickCapture={clickGame}>
@@ -824,7 +842,7 @@ const Game = memo(
                   <>
                     <TileTags entry={one} ports={ports} details={details} consoleNames={consoleNames} />
                     <span className="tile-name">
-                      <TileTitle text={nameOrder === "app" && chosen ? chosen.projectName : title} entry={one ?? chosen ?? first} details={details} image={image} />
+                      <TileTitle text={apps === 1 && nameOrder === "app" ? first.projectName : title} entry={one ?? chosen ?? first} details={details} image={image} />
                       <Mark copy={copy} marks={marks} installed={installedMarks} gettable={gettable} />
                     </span>
                     {details.includes("subtitle") && (
@@ -901,7 +919,21 @@ const Game = memo(
               chosen ? (
                 // Its Play (or Install), as any card's; the ports button at the top left chooses another.
                 chosenReady ? (
-                  <button type="button" className="tile-play" title={t`Play ${chosen.projectName}`} onClick={() => void now.current.play(chosen.id)}>
+                  <button
+                    type="button"
+                    className="tile-play"
+                    title={t`Play ${chosen.projectName}`}
+                    onClick={() =>
+                      void now.current.play(
+                        chosen.id,
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                        chosen.packGame ? { portGameId: chosen.packGame.portGameId, gameId: chosen.packGame.gameId } : undefined,
+                      )
+                    }
+                  >
                     <Play size={26} fill="currentColor" />
                     <span className="tile-label">
                       <Trans comment="Button: start the app">Play</Trans>
@@ -929,7 +961,21 @@ const Game = memo(
             ) : (
               ready && (
                 // Which port it starts, where there's more than one: its words, a controller's hint (spatial.ts) too.
-                <button type="button" className="tile-play" title={apps > 1 ? t`Play ${name}` : undefined} onClick={() => void now.current.play(ready.id)}>
+                <button
+                  type="button"
+                  className="tile-play"
+                  title={apps > 1 ? t`Play ${name}` : undefined}
+                  onClick={() =>
+                    void now.current.play(
+                      ready.id,
+                      undefined,
+                      undefined,
+                      undefined,
+                      undefined,
+                      ready.packGame ? { portGameId: ready.packGame.portGameId, gameId: ready.packGame.gameId } : undefined,
+                    )
+                  }
+                >
                   <Play size={26} fill="currentColor" />
                   <span className="tile-label">{apps > 1 ? t`Play ${name}` : <Trans comment="Button: start the app">Play</Trans>}</span>
                 </button>

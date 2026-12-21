@@ -41,6 +41,9 @@ pub struct LaunchOptions {
     /// own choice, unset following Settings.
     #[serde(default)]
     pub own_launcher: Option<bool>,
+    /// Specific game or edition `id` from `recomplauncher.json`'s `games[]` to boot directly (appends `game.args`).
+    #[serde(default)]
+    pub port_game_id: Option<String>,
 }
 
 /// One copy of the game, and how the game is told where it is.

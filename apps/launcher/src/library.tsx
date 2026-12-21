@@ -31,6 +31,7 @@ import { isCacheableArtUrl, type CachedArt } from "./library-art";
 import { forLayout } from "./layout-settings";
 import { LIBRARY_SORTS, SORT_TIPS, byRelease, compareApps, isLibrarySort, type LibrarySort } from "./sort";
 import { useGameYears } from "./game-years";
+import { useGameArts } from "./game-art";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
 import { native } from "./native";
@@ -39,6 +40,7 @@ import { PLATFORMS, forPlatforms, type Platform } from "./platforms";
 import { GroupRow } from "./group-row";
 /** The Single row layout's cards drawn at first, and added each time it nears the last of them (about two screens). */
 const ROW_MORE = 24;
+import { libraryEntryKey, projectLibraryEntries, type LibraryEntry } from "./packs";
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
@@ -131,6 +133,7 @@ export function LibraryPage({
   downloads,
   action,
   page,
+  selectedApp,
 }: {
   onOpen: (e: Entry) => void;
   onBrowse: () => void;
@@ -142,8 +145,10 @@ export function LibraryPage({
   action: (entry: Entry) => ReactNode;
   /** An app's page, beside the sidebar in the Sidebar layout. */
   page?: (entry: Entry) => ReactNode;
+  /** Selects this app in the sidebar when switching into List view from a standalone App Page. */
+  selectedApp?: { id: string; seq: number };
 }) {
-  const { client, library: all, catalog, cachedArt, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache } = useLauncher();
+  const { client, library: all, catalog, cachedArt, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache, manifestGames } = useLauncher();
   const { view, groupBy, set: setView } = useLibraryView();
   const librarySearch = useFittingPlaceholder(t`Search your library`, { watch: view.searchSize });
   // The cards' size, on the page (showCardScale), where View options' slider changes it as it moves. Up here, before
@@ -395,6 +400,9 @@ export function LibraryPage({
   };
   // The app open beside the sidebar; the first one until the player picks one.
   const [selected, setSelected] = useState<string>();
+  useEffect(() => {
+    if (selectedApp) setSelected(selectedApp.id);
+  }, [selectedApp]);
   const { user, unshareList } = useAccount();
   // The tab and filters as the player left them, across Browse and restarts (kept below).
   // The Single row layout's cards, only those near the screen: more as it slides on (group-row.tsx). All of a large
@@ -602,15 +610,27 @@ export function LibraryPage({
   });
   // The year each game first came out, looked up while a release date sort is on (game-years.ts).
   const years = useGameYears(client, all.flatMap((item) => { const slug = catalog[item.id]?.games[0]?.slug; return slug ? [slug] : []; }), byRelease(sort));
-  const sortFacts = (e: Entry) => ({
-    lastPlayed: installs[e.id]?.lastPlayed,
-    installedAt: installs[e.id]?.installedAt,
-    updatedAt: installs[e.id]?.updatedAt,
-    playTime: installs[e.id]?.playTime,
-    year: e.games[0] && years[e.games[0].slug],
-    addedAt: inLibrary.get(e.id)?.addedAt,
-    installed: Boolean(installs[e.id]),
+  // Per-game artwork for multi-game packs' split cards and collages (fetched from static CDN when catalog entries don't carry `games[].art` yet).
+  const multiGameSlugs = all.flatMap((item) => {
+    const e = catalog[item.id];
+    if (!e || e.games.length < 2) return [];
+    return e.games.flatMap((g) => (!g.art && g.slug ? [g.slug] : []));
   });
+  const gameArts = useGameArts(client, multiGameSlugs, multiGameSlugs.length > 0);
+  const sortFacts = (e: LibraryEntry) => {
+    const install = installs[e.id];
+    const subKey = e.packGame ? (e.packGame.portGameId ?? e.packGame.gameId) : undefined;
+    const subStats = subKey ? install?.gameStats?.[subKey] : undefined;
+    return {
+      lastPlayed: subStats?.lastPlayed ?? install?.lastPlayed,
+      installedAt: install?.installedAt,
+      updatedAt: install?.updatedAt,
+      playTime: subStats?.playTime ?? install?.playTime,
+      year: e.games[0] && years[e.games[0].slug],
+      addedAt: inLibrary.get(e.id)?.addedAt,
+      installed: Boolean(install),
+    };
+  };
   // What the tab holds before the search and filters: library apps, or a followed playlist's apps.
   const candidates: { entry: Entry; item?: LibraryItem }[] = collection?.follows
     ? (loaded?.items ?? []).flatMap((i) => {
@@ -656,10 +676,18 @@ export function LibraryPage({
   );
   // A grid of games is by the games' names, where it would be by the apps'; its letters too.
   const order: LibrarySort = !sidebar && view.byGame && sort === "name" ? "game" : sort;
-  const items = matching
-    .filter(({ entry }) => everywhere || !elsewhere.has(entry.id))
-    .sort((a, b) => compareApps(order, a.entry, b.entry, sortFacts))
-    .map(({ entry }) => entry);
+  const items: LibraryEntry[] = projectLibraryEntries(
+    matching.filter(({ entry }) => everywhere || !elsewhere.has(entry.id)).map(({ entry }) => entry),
+    {
+      byGame: view.byGame && !sidebar,
+      splitPacks: view.splitPacks,
+      manifests: manifestGames,
+      installs,
+      pinned: settings.packGames ?? {},
+      hidden: settings.hiddenPackGames ?? {},
+      gameArts,
+    },
+  ).sort((a, b) => compareApps(order, a, b, sortFacts));
   // The platforms say so while they hide apps, or are the player's own pick, or are set aside for now.
   const platformMenu = (elsewhere.size > 0 || everywhere || pickedPlatforms) && (
     <Popover
@@ -939,17 +967,6 @@ export function LibraryPage({
   );
   const on = Object.entries(filters).filter(([key, value]) => value && applies(key)).length;
   const empty = hiddenNote ? hiddenNote : collection && !search && !filtering ? (collection.follows ? t`Nothing in this playlist.` : t`No apps in this playlist yet. Add some from each app's menu, or edit its filters.`) : t`Nothing here.`;
-  // Compute banners before the Sidebar branch so List layout can show banners above the sidebar too.
-  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
-  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
-  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
-  const updatedApps = bannerPool
-    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
-    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
-  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), played: installs[i.id].lastPlayed }));
-  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt) }));
-  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
-  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   if (sidebar && page) {
     // Under headings by console, or by when they were played or added; else one list.
     const pinnedNow = new Set(settings.pinnedGroups ?? []);
@@ -979,11 +996,6 @@ export function LibraryPage({
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
-      {banners.length > 0 && (
-        <div className="sidebar-banners px-[var(--gutter)] pt-3">
-          <BannerSlides banners={banners} onOpen={cardOpen} action={action} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onMenu={(x, y) => bannerMenu.current?.(x, y)} />
-        </div>
-      )}
       <SidebarLayout
         side={
           <>
@@ -1237,7 +1249,7 @@ export function LibraryPage({
   const byLetter = !shelvesBy && (order === "name" || order === "game");
   const letterFor = (e: Entry) => letterOf(order === "game" ? (e.games[0]?.title ?? e.projectName) : e.projectName);
   const letters = byLetter ? jumpLetters(items, order).map((l) => l.letter) : [];
-  const card = (entry: Entry | Stack) =>
+  const card = (entry: LibraryEntry | Stack) =>
     isStack(entry) ? (
       <GameTile
         key={`game:${entry.game.id}`}
@@ -1256,7 +1268,7 @@ export function LibraryPage({
       />
     ) : (
       <LibraryTile
-        key={entry.id}
+        key={libraryEntryKey(entry)}
         entry={entry}
         letter={byLetter ? letterFor(entry) : undefined}
         image={view.image}
@@ -1296,7 +1308,7 @@ export function LibraryPage({
       fold(name);
     }, 180);
   };
-  const grid = (entries: Entry[], limit?: number) => {
+  const grid = (entries: LibraryEntry[], limit?: number) => {
     const all = view.byGame ? stacks(entries, sortFacts) : entries;
     const cards = limit === undefined ? all : all.slice(0, limit);
     return (
@@ -1334,6 +1346,17 @@ export function LibraryPage({
       </div>
     </>
   );
+  // Continue playing / updates banners (Grid and Simple layouts only; List layout has none).
+  const bannerPool = all.filter((i) => !hidden.has(i.id) && catalog[i.id]);
+  const playedApps = bannerPool.filter((i) => installs[i.id]?.lastPlayed).sort((a, b) => installs[b.id].lastPlayed! - installs[a.id].lastPlayed!);
+  const updateWaiting = (i: LibraryItem) => !!installs[i.id] && hasUpdate(catalog[i.id], installs[i.id]);
+  const updatedApps = bannerPool
+    .filter((i) => installs[i.id] && (updateWaiting(i) || Date.now() - (catalog[i.id].lastReleaseAt ?? 0) < RECENT_UPDATE))
+    .sort((a, b) => Number(updateWaiting(b)) - Number(updateWaiting(a)) || (catalog[b.id].lastReleaseAt ?? 0) - (catalog[a.id].lastReleaseAt ?? 0));
+  const playedBanners: Banner[] = playedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), played: installs[i.id].lastPlayed }));
+  const updateBanners: Banner[] = updatedApps.map((i) => ({ entry: withOverrides(catalog[i.id], i.overrides, cachedArt) }));
+  const bannerList = view.bannerShows === "playing" ? playedBanners : view.bannerShows === "updates" ? updateBanners : alternate(playedBanners, updateBanners);
+  const banners = view.continuePlaying ? bannerList.slice(0, Number(view.bannerSlides)) : [];
   // The library under the tabs, or beside the panel.
   const body = (
     <>

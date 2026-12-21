@@ -32,7 +32,7 @@ export const SECTION_KEYS: Record<LookSection, { view: (keyof LibraryView)[]; ow
   "search-bar": { view: ["searchAlign", "searchSize", "searchShadow", "searchLook"], own: [] },
   "search-bar-grid": { view: ["stickySearch"], own: [] },
   playlists: { view: ["playlists"], own: [] },
-  "card-shape": { view: ["image", "cardScale", "byGame", "fadeUninstalled"], own: [] },
+  "card-shape": { view: ["image", "cardScale", "byGame", "splitPacks", "fadeUninstalled"], own: [] },
   "card-names": { view: ["nameOrder", "cardFont"], own: [] },
   "card-names-grid": { view: ["names", "namesInside", "nameLines", "wrapNames"], own: [] },
   "card-names-list": { view: ["bothNames"], own: [] },

@@ -17,7 +17,8 @@ describe("a game's ports as one card", () => {
     expect(stacks([app("Ship of Harkinian", ["Zelda"])], () => ({ installed: false })).some(isStack)).toBe(false);
   });
 
-  it("puts an app of several games under its first, once", () => {
+  it("keeps unsplit multi-game apps on their own card instead of merging into their first game", () => {
+    expect(cards([app("G1R Deluxe", ["Pokemon Red", "Pokemon Blue"]), app("PokeRed", ["Pokemon Red"])])).toEqual(["G1R Deluxe", "PokeRed"]);
     expect(cards([app("Collection", ["Sonic 1", "Sonic 2"]), app("Sonic 2 PC", ["Sonic 2"])])).toEqual(["Collection", "Sonic 2 PC"]);
   });
 

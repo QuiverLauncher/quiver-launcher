@@ -120,7 +120,10 @@ msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}"
 
 #. placeholder {0}: apps.length
+#. placeholder {0}: entry.games.length
+#: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
+#: ../ui/src/index.tsx
 msgid "{0, plural, one {# game} other {# games}}"
 msgstr ""
 
@@ -221,6 +224,11 @@ msgstr ""
 msgid "{0, plural, one {If you already installed it somewhere else, show Quiver the folder.} other {If you already installed them somewhere else, show Quiver the folder.}}"
 msgstr "{0, plural, one {Если вы уже установили его в другом месте, покажите Quiver эту папку.} few {Если вы уже установили их в другом месте, покажите Quiver эту папку.} many {Если вы уже установили их в другом месте, покажите Quiver эту папку.} other {Если вы уже установили их в другом месте, покажите Quiver эту папку.}}"
 
+#. placeholder {0}: games.length
+#: ../ui/src/included-games.tsx
+msgid "{0, plural, one {Includes # game} other {Includes # games}}"
+msgstr ""
+
 #. placeholder {0}: gettable.length
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{0, plural, one {Install # app} other {Install # apps}}"
@@ -273,6 +281,11 @@ msgstr "{0, plural, one {Удалить # файл ({size}) приложений
 msgid "{0, plural, one {Show # file Quiver doesn't offer} other {Show # files Quiver doesn't offer}}"
 msgstr ""
 
+#. placeholder {0}: filtered.length
+#: ../ui/src/included-games.tsx
+msgid "{0, plural, one {Show # game} other {Show all # games}}"
+msgstr ""
+
 #. placeholder {0}: games.length
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "{0, plural, one {Show # linked game} other {Show all # linked games}}"
@@ -292,6 +305,11 @@ msgstr "{0, plural, one {Показано # приложение для друг
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {This one couldn't move. It's still where it was, with all its files, and plays from there:} other {These couldn't move. They're still where they were, with all their files, and play from there:}}"
 msgstr "{0, plural, one {Это приложение не удалось переместить. Оно осталось на месте со всеми файлами и запускается оттуда:} few {Эти приложения не удалось переместить. Они остались на месте со всеми файлами и запускаются оттуда:} many {Эти приложения не удалось переместить. Они остались на месте со всеми файлами и запускаются оттуда:} other {Эти приложения не удалось переместить. Они остались на месте со всеми файлами и запускаются оттуда:}}"
+
+#. placeholder {0}: entry.games.length
+#: ../../apps/launcher/src/App.tsx
+msgid "{0, plural, one {This removes # included game with it.} other {This removes all # games included in this pack.}}"
+msgstr ""
 
 #. placeholder {0}: hidden.size
 #: ../../apps/launcher/src/App.tsx
@@ -3200,6 +3218,10 @@ msgstr "Изменить"
 msgid "Change default…"
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Change edition…"
+msgstr ""
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Change game"
 msgstr "Сменить игру"
@@ -3534,6 +3556,11 @@ msgstr "Нажмите «Создать токен на GitHub» и войдит
 msgid "Choose Create a token on GitLab, and sign in to GitLab."
 msgstr "Нажмите «Создать токен на GitLab» и войдите в GitLab."
 
+#. placeholder {0}: entry.projectName
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Choose edition for {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose executable…"
@@ -3602,6 +3629,11 @@ msgstr ""
 #: ../../apps/launcher/src/setup.tsx
 msgid "Choose the apps you want in your playlists and arrange them your way. Share them too, and add other people's that stay synced."
 msgstr "Выбирайте, какие приложения будут в ваших плейлистах, и упорядочивайте их как удобно. Делитесь ими и добавляйте чужие — они остаются синхронизированными."
+
+#. placeholder {0}: entry.projectName
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Choose the console copy you own for {0}. You can switch editions later."
+msgstr ""
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Choose the executable you want Quiver to run. It can be in any folder or drive."
@@ -4042,6 +4074,10 @@ msgstr ""
 #: ../../apps/launcher/src/library-view.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Console"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Console edition"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
@@ -5063,6 +5099,11 @@ msgstr ""
 msgid "Every console"
 msgstr "Все консоли"
 
+#. Library view option for multi-game packs: show every included game as its own card
+#: ../../apps/launcher/src/view.ts
+msgid "Every game"
+msgstr ""
+
 #. Download cache mode: the newest release of every app in the catalog
 #: ../../apps/launcher/src/cache.ts
 msgid "Every latest"
@@ -5227,6 +5268,14 @@ msgstr "Фильтр"
 
 #: ../ui/src/feedback.tsx
 msgid "Filter feedback by result"
+msgstr ""
+
+#: ../ui/src/included-games.tsx
+msgid "Filter games…"
+msgstr ""
+
+#: ../ui/src/included-games.tsx
+msgid "Filter included games"
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
@@ -5955,6 +6004,10 @@ msgstr "Скрыто в вашей библиотеке"
 msgid "Hide"
 msgstr "Скрыть"
 
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Hide {subTitle} from library"
+msgstr ""
+
 #: ../../apps/launcher/src/port-settings.tsx
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Hide advanced options"
@@ -6208,6 +6261,11 @@ msgstr ""
 msgid "How many banners slide by. With the pointer on them, the mouse wheel goes to the next or previous one. It needs Banners."
 msgstr ""
 
+#. Tooltip in the library's View options: Multi-game apps
+#: ../../apps/launcher/src/library-view.tsx
+msgid "How multi-game packs appear in your library: One card keeps the pack together; Smart splits 2–3 game packs and shows set-up or pinned games for larger packs; Every game shows every included game separately."
+msgstr ""
+
 #. Settings: description under the Behavior heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "How Quiver starts and runs, and how it works with other apps."
@@ -6358,6 +6416,10 @@ msgstr "Полные (Nintendo 64, Game Boy Color, PlayStation 2)"
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 msgid "In library"
 msgstr "В библиотеке"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "In Library"
+msgstr ""
 
 #. Background music: the music list plays in order
 #. Background music: the music list plays in order
@@ -8194,6 +8256,11 @@ msgstr "Перемещение…"
 msgid "MSI"
 msgstr ""
 
+#. Library view option under Combine same game: how multi-game packs appear
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Multi-game apps"
+msgstr ""
+
 #. The setup's timeline: background music
 #: ../../apps/launcher/src/setup.tsx
 msgid "Music"
@@ -8625,6 +8692,10 @@ msgstr ""
 msgid "No matching games found. Try a shorter or alternate title."
 msgstr ""
 
+#: ../ui/src/included-games.tsx
+msgid "No matching games."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "No matching playlists."
 msgstr ""
@@ -8824,6 +8895,10 @@ msgstr "Quiver не проверял"
 #: ../ui/src/ai-use.tsx
 msgid "Not checked yet"
 msgstr "Ещё не проверено"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Not chosen yet"
+msgstr ""
 
 #: ../ui/src/app-details.tsx
 #: ../ui/src/index.tsx
@@ -9179,6 +9254,16 @@ msgstr ""
 msgid "Once it's approved, Quiver sets the next player up the same way."
 msgstr ""
 
+#. Library view option for multi-game packs: show as one card for the app
+#: ../../apps/launcher/src/view.ts
+msgid "One card"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/included-games.tsx
+msgid "One download covers every game listed here."
+msgstr ""
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "One focused horizontal row — great with a controller or handheld."
 msgstr ""
@@ -9529,6 +9614,10 @@ msgstr "Выберите назначение, затем нажмите кла�
 msgid "Pick a console to sort by release date"
 msgstr "Выберите консоль, чтобы сортировать по дате выхода"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Pick a game to set up or launch directly. They share one download."
+msgstr ""
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Pick a picture first to frame and crop it here."
 msgstr ""
@@ -9547,6 +9636,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Pick how your library starts. You can fine-tune every detail anytime in Settings or the Library view menu."
+msgstr ""
+
+#. placeholder {0}: entry.projectName
+#: ../../apps/launcher/src/App.tsx
+msgid "Pick in {0}"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
@@ -9689,6 +9783,7 @@ msgstr "Платформы"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tooltips.ts
+#: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 msgid "Play"
 msgstr "Играть"
@@ -10464,6 +10559,7 @@ msgstr ""
 msgid "README sections"
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Ready"
 msgstr "Готово"
@@ -10641,6 +10737,16 @@ msgstr "Убрать «{tag}» у {count}?"
 msgid "Remove {0}"
 msgstr ""
 
+#. placeholder {0}: g.title
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove {0} from library shelf"
+msgstr ""
+
+#. placeholder {0}: parentEntry.projectName
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Remove {0}…"
+msgstr ""
+
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
 msgid "Remove {name}"
@@ -10701,6 +10807,10 @@ msgstr "Убрать из «{0}»"
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Remove from library"
 msgstr "Убрать из библиотеки"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove from library shelf"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -11632,6 +11742,7 @@ msgstr "Выбрать папку для другой системы"
 msgid "Set a folder for another system…"
 msgstr "Выбрать папку для другой системы…"
 
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Set up"
 msgstr ""
@@ -11836,6 +11947,11 @@ msgstr ""
 msgid "Show"
 msgstr "Показать"
 
+#. placeholder {0}: g.title
+#: ../../apps/launcher/src/App.tsx
+msgid "Show {0} in library"
+msgstr ""
+
 #. A dot under the featured apps: shows that app's slide
 #: ../ui/src/discover.tsx
 msgid "Show {name}"
@@ -11902,6 +12018,10 @@ msgstr "Показывать приложения для"
 #: ../../apps/launcher/src/App.tsx
 msgid "Show apps in your library"
 msgstr "Показать приложения из библиотеки"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Show as its own card in library"
+msgstr ""
 
 #. Moves the library's playlist tabs to a panel down the left
 #: ../../apps/launcher/src/library.tsx
@@ -12337,6 +12457,11 @@ msgstr ""
 #: ../../apps/launcher/src/view.ts
 msgid "Small"
 msgstr "Маленький"
+
+#. Library view option for multi-game packs: auto-split small packs, and show set-up or pinned games for larger packs
+#: ../../apps/launcher/src/view.ts
+msgid "Smart"
+msgstr ""
 
 #. Setting: the mouse wheel and a controller's steps ease the page there, rather than jumping
 #: ../../apps/launcher/src/settings-page.tsx
@@ -13943,6 +14068,11 @@ msgstr "Не отслеживать"
 msgid "Uninstall"
 msgstr "Удалить"
 
+#. placeholder {0}: parentEntry.projectName
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Uninstall {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Uninstall {name}"
 msgstr "Удалить {name}"
@@ -14917,6 +15047,10 @@ msgstr ""
 msgid "Which download?"
 msgstr "Какую загрузку?"
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "Which edition do you have?"
+msgstr ""
+
 #. placeholder {0}: pkg.name
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Which file of {0}?"
@@ -14933,7 +15067,7 @@ msgstr "Какой монитор занимает режим ТВ"
 
 #. Tooltip in the library's View options: Large name
 #: ../../apps/launcher/src/library-view.tsx
-msgid "Which name is the large one on a card, and the one sorting by name goes by: the game's or the app's. Cards that combine a game's apps show the selected app's name, else the game's."
+msgid "Which name is the large one on a card, and the one sorting by name goes by: the game's or the app's. Cards that combine several ports of one game keep the game's name and show the selected app beneath it."
 msgstr ""
 
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx

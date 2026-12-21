@@ -15,6 +15,7 @@ import { AppWindow, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ci
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
+import type { LibraryEntry } from "./packs";
 import { canAdd, canGet, earlyGetOffer, earlyOffer, filesAddable, hasUpdate, locatable, movable, pulledVerified, renamable, updateFor, useJob, useLauncher } from "./store";
 import { Popover, newKey } from "./library";
 import { manageTags } from "./tag-settings";
@@ -49,7 +50,7 @@ const SUBMENU_SCROLL =
 const SUBMENU_FOOT = "game-submenu-foot flex shrink-0 flex-col";
 
 /** At the top of a library card, opening below its ⋯ button; the card around it opens it too. `heading` and `pad`, as GameMenu's. */
-export function CardMenu({ entry, onOpen, heading, pad }: { entry: Entry; onOpen: () => void; heading?: string; pad?: boolean }) {
+export function CardMenu({ entry, onOpen, heading, pad }: { entry: LibraryEntry; onOpen: () => void; heading?: string; pad?: boolean }) {
   const anchor = useRef<HTMLSpanElement>(null);
   return (
     <span ref={anchor} className="card-menu">
@@ -74,7 +75,7 @@ export function GameMenu({
   heading,
   pad = true,
 }: {
-  entry: Entry;
+  entry: LibraryEntry;
   onOpen: () => void;
   target: () => Element | null;
   bare?: boolean;
@@ -393,7 +394,7 @@ type Place = { side: "right" | "left" | "below"; top: number; maxHeight?: number
 export const fileName = (path: string) => path.split(/[/\\]/).pop() || path;
 
 /** An app's main action, as its page has it, and what goes with it at the top of its menus. */
-function useMainItems(entry: Entry, onOpen: () => void): { main?: Item; top: Item[] } {
+function useMainItems(entry: LibraryEntry, onOpen: () => void): { main?: Item; top: Item[] } {
   const { config, library, installs, catalog, settings, get, play, cancel, dismiss, declineUpdate, addToLibrary } = useLauncher();
   const install = installs[entry.id];
   const ownLauncher = useOwnLauncher(entry.slug, install);
@@ -402,13 +403,14 @@ function useMainItems(entry: Entry, onOpen: () => void): { main?: Item; top: Ite
   const busy = job && !failed;
   const latest = catalog[entry.id] ?? entry;
   const percent = busy && job.total ? Math.round((job.received / job.total) * 100) : null;
+  const pack = entry.packGame ? { portGameId: entry.packGame.portGameId, gameId: entry.packGame.gameId } : undefined;
   const main: Item | undefined = failed
     ? // A local app has nothing to download: Try again plays it again.
-      { glyph: <RotateCw size={15} aria-hidden="true" />, text: t`Try again`, act: () => (install?.local ? (dismiss(entry.id), void play(entry.id)) : void get(entry)) }
+      { glyph: <RotateCw size={15} aria-hidden="true" />, text: t`Try again`, act: () => (install?.local ? (dismiss(entry.id), void play(entry.id, undefined, undefined, undefined, undefined, pack)) : void get(entry.packParent ?? entry)) }
     : busy
       ? { glyph: <Loader size={15} aria-hidden="true" />, text: job.phase === "installing" ? t`Installing…` : job.phase === "waiting" ? t`Waiting to download…` : percent === null ? t`Downloading…` : t`Downloading ${percent}%`, act: () => {}, disabled: true }
       : install
-        ? { text: t({ message: "Play", comment: "Menu item that starts an installed app" }), act: () => void play(entry.id), icon: "play" }
+        ? { text: t({ message: "Play", comment: "Menu item that starts an installed app" }), act: () => void play(entry.id, undefined, undefined, undefined, undefined, pack), icon: "play" }
         : // As its button: Add puts it in the library without downloading it, one for another platform too, then Install
           // takes its place where it can install.
           !library.some((i) => i.id === entry.id)
@@ -477,8 +479,8 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 export const SCROLL_SETTINGS = "quiver-scroll-settings";
 
 /** `card`: a library card's, ending with Customise cards. */
-function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean; inCard?: boolean }) {
-  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames } = useLauncher();
+function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean; inCard?: boolean }) {
+  const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames, hidePackGame } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // More, unfolded: everything past the main items.
   const [more, setMore] = useState(false);
@@ -586,9 +588,32 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Entr
     act: () => setSettings({ ...settings, hidden: hidden ? settings.hidden!.filter((h) => h !== entry.id) : [...(settings.hidden ?? []), entry.id] }),
   });
   const leave: Item[] = [];
-  if (install && !install.local && !busy) leave.push({ glyph: <Trash2 size={15} aria-hidden="true" />, text: t`Uninstall`, act: () => confirmUninstall({ entry }), kind: "danger" });
-  if (install && !install.local) leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library…`, act: () => confirmUninstall({ entry, remove: true }), kind: "danger" });
-  else leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library`, act: () => void remove(entry.id), kind: "danger" });
+  const parentEntry = entry.packParent ?? entry;
+  if (entry.packGame) {
+    const subTitle = entry.packGame.title;
+    const subId = entry.packGame.gameId;
+    leave.push({
+      glyph: <EyeOff size={15} aria-hidden="true" />,
+      text: t`Hide ${subTitle} from library`,
+      act: () => hidePackGame(entry.id, subId, true),
+    });
+  }
+  if (install && !install.local && !busy)
+    leave.push({
+      glyph: <Trash2 size={15} aria-hidden="true" />,
+      text: entry.packGame ? t`Uninstall ${parentEntry.projectName}` : t`Uninstall`,
+      act: () => confirmUninstall({ entry: parentEntry }),
+      kind: "danger",
+    });
+  if (install && !install.local)
+    leave.push({
+      glyph: <CircleMinus size={15} aria-hidden="true" />,
+      text: entry.packGame ? t`Remove ${parentEntry.projectName}…` : t`Remove from library…`,
+      act: () => confirmUninstall({ entry: parentEntry, remove: true }),
+      kind: "danger",
+    });
+  else if (!entry.packGame)
+    leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library`, act: () => void remove(entry.id), kind: "danger" });
 
   const picked = install?.launch?.programs ?? [];
   const pick = (programs: string[]) => install && setLaunch(entry.id, { ...install.launch, programs: programs.length ? programs : undefined });

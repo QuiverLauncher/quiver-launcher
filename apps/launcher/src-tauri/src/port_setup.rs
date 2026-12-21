@@ -3,8 +3,8 @@
 //! own setup (setupFiles, start programs, saves) comes first; from this file Quiver takes only what the catalog can't
 //! say: the arguments and environment the port's program starts with. The player's copies are left to the catalog's
 //! setupFiles (own_copy.rs), so an argument that carries one is never passed from here.
-use serde::Deserialize;
-use std::collections::BTreeMap;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// The file's name, at the top of the app's folder.
@@ -40,6 +40,275 @@ pub struct Manifest {
     /// The player's copy as older files write it, before `inputs`.
     #[serde(default)]
     pub game: serde_json::Value,
+    /// Several games in one release (a pack) or one game from several consoles' copies (`edition_of`).
+    #[serde(default)]
+    pub games: serde_json::Value,
+}
+
+/// One raw game entry declared in `recomplauncher.json`'s `games[]`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortGame {
+    pub id: String,
+    pub name: String,
+    pub args: Vec<String>,
+    pub inputs: Vec<String>,
+    pub saves: Vec<String>,
+    pub console: Option<String>,
+    pub edition_of: Option<String>,
+    pub title_id: Option<String>,
+}
+
+/// One console edition of a game (`edition_of` group, including its lead entry).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditionInfo {
+    pub id: String,
+    pub name: String,
+    pub console: String,
+    pub has_args: bool,
+    pub inputs: Vec<String>,
+    pub saves: Vec<String>,
+}
+
+/// One playable game resolved from `recomplauncher.json`'s `games[]`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedGame {
+    pub id: String,
+    pub name: String,
+    pub console: Option<String>,
+    pub has_args: bool,
+    pub inputs: Vec<String>,
+    pub saves: Vec<String>,
+    /// Populated when this game has 2+ console editions (`edition_of`); empty otherwise.
+    pub editions: Vec<EditionInfo>,
+}
+
+/// Classified `games[]` manifest structure exposed to the UI.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestGames {
+    /// `"pack"` (2+ distinct games), `"editions"` (1 game with 2+ console editions), or `"single"`.
+    pub kind: String,
+    pub games: Vec<ResolvedGame>,
+}
+
+fn valid_game_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 16 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+fn json_strings(v: Option<&serde_json::Value>) -> Vec<String> {
+    v.and_then(|x| x.as_array()).into_iter().flatten().filter_map(|s| s.as_str().map(str::to_string)).collect()
+}
+
+fn json_text(v: &serde_json::Value, key: &str) -> Option<String> {
+    v.get(key).and_then(|x| x.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// Validated `games[]` entries from `recomplauncher.json`. Empty when fewer than 2 valid entries exist.
+pub fn games(m: &Manifest) -> Vec<PortGame> {
+    let Some(items) = m.games.as_array() else { return Vec::new() };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for raw in items.iter().take(512) {
+        let Some(id) = json_text(raw, "id").filter(|id| valid_game_id(id)) else { continue };
+        let Some(name) = json_text(raw, "name") else { continue };
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        out.push(PortGame {
+            id,
+            name: name.chars().take(200).collect(),
+            args: json_strings(raw.get("args")),
+            inputs: json_strings(raw.get("inputs")),
+            saves: json_strings(raw.get("saves")),
+            console: json_text(raw, "console").map(|c| c.to_ascii_lowercase()),
+            edition_of: json_text(raw, "edition_of").filter(|id| valid_game_id(id)),
+            title_id: json_text(raw, "title_id"),
+        });
+    }
+    if out.len() < 2 {
+        return Vec::new();
+    }
+    out
+}
+
+/// Resolves `games[]` into a pack and/or console-edition groups according to the `recomplauncher.json` spec.
+pub fn resolved_games(m: &Manifest) -> ManifestGames {
+    let all = games(m);
+    if all.len() < 2 {
+        return ManifestGames { kind: "single".into(), games: Vec::new() };
+    }
+    // Map lead candidates: entries without `edition_of`.
+    let lead_consoles: BTreeMap<&str, Option<&str>> = all.iter().filter(|g| g.edition_of.is_none()).map(|g| (g.id.as_str(), g.console.as_deref())).collect();
+    let mut editions_by_lead: BTreeMap<String, Vec<&PortGame>> = BTreeMap::new();
+    let mut used_consoles: BTreeMap<String, HashSet<String>> = BTreeMap::new();
+    for g in &all {
+        if g.edition_of.is_none() {
+            if let Some(c) = &g.console {
+                used_consoles.entry(g.id.clone()).or_default().insert(c.clone());
+            }
+        }
+    }
+    let mut attached: HashSet<&str> = HashSet::new();
+    for g in &all {
+        let Some(lead_id) = g.edition_of.as_deref() else { continue };
+        let Some(Some(_lead_console)) = lead_consoles.get(lead_id) else { continue };
+        let Some(console) = g.console.as_deref() else { continue };
+        let consoles = used_consoles.entry(lead_id.to_string()).or_default();
+        if consoles.insert(console.to_string()) {
+            editions_by_lead.entry(lead_id.to_string()).or_default().push(g);
+            attached.insert(g.id.as_str());
+        }
+    }
+    let mut resolved = Vec::new();
+    for g in &all {
+        if attached.contains(g.id.as_str()) {
+            continue;
+        }
+        let mut editions = Vec::new();
+        if let Some(others) = editions_by_lead.get(&g.id) {
+            if let Some(lead_console) = &g.console {
+                editions.push(EditionInfo {
+                    id: g.id.clone(),
+                    name: g.name.clone(),
+                    console: lead_console.clone(),
+                    has_args: !g.args.is_empty(),
+                    inputs: g.inputs.clone(),
+                    saves: g.saves.clone(),
+                });
+                for e in others {
+                    if let Some(c) = &e.console {
+                        editions.push(EditionInfo {
+                            id: e.id.clone(),
+                            name: e.name.clone(),
+                            console: c.clone(),
+                            has_args: !e.args.is_empty(),
+                            inputs: e.inputs.clone(),
+                            saves: e.saves.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        resolved.push(ResolvedGame {
+            id: g.id.clone(),
+            name: g.name.clone(),
+            console: g.console.clone(),
+            has_args: !g.args.is_empty(),
+            inputs: g.inputs.clone(),
+            saves: g.saves.clone(),
+            editions,
+        });
+    }
+    let kind = if resolved.len() >= 2 {
+        "pack"
+    } else if resolved.first().is_some_and(|g| g.editions.len() >= 2) {
+        "editions"
+    } else {
+        "single"
+    };
+    ManifestGames { kind: kind.into(), games: resolved }
+}
+
+/// Looks up one entry (a lead game or a console edition) in `games[]` by its `id`.
+pub fn find_game(m: &Manifest, game_id: &str) -> Option<PortGame> {
+    games(m).into_iter().find(|g| g.id == game_id)
+}
+
+/// All input ids referenced by any entry in `games[]`. Inputs outside this set are shared across every game.
+pub fn claimed_input_ids(m: &Manifest) -> HashSet<String> {
+    let mut claimed = HashSet::new();
+    for g in games(m) {
+        for id in g.inputs {
+            claimed.insert(id);
+        }
+        for arg in &g.args {
+            for id in named_input_placeholders(arg) {
+                claimed.insert(id);
+            }
+        }
+    }
+    claimed
+}
+
+/// Extract `{input:<id>}` and `{game}` placeholder names from an argument string.
+pub fn named_input_placeholders(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        let Some(close_rel) = rest[open..].find('}') else { break };
+        let name = &rest[open + 1..open + close_rel];
+        if let Some(id) = name.strip_prefix("input:").filter(|id| !id.is_empty()) {
+            out.push(id.to_string());
+        } else if name == "game" {
+            out.push("game".to_string());
+        }
+        rest = &rest[open + close_rel + 1..];
+    }
+    out
+}
+
+/// Input ids that apply to `game_id` (its own inputs + all inputs not claimed by any game in `games[]`).
+/// Returns `None` when `m` has no `games[]` list or `game_id` is unset/unknown.
+pub fn scoped_input_ids(m: &Manifest, game_id: Option<&str>, all_input_ids: &[String]) -> Option<Vec<String>> {
+    let gid = game_id?;
+    let game = find_game(m, gid)?;
+    let claimed = claimed_input_ids(m);
+    let mut own: HashSet<String> = game.inputs.into_iter().collect();
+    for arg in &game.args {
+        for id in named_input_placeholders(arg) {
+            own.insert(id);
+        }
+    }
+    let mut out = Vec::new();
+    for id in all_input_ids {
+        if own.contains(id) || !claimed.contains(id) {
+            out.push(id.clone());
+        }
+    }
+    // Include any input explicitly named by the game even if not in `all_input_ids`.
+    for id in own {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    Some(out)
+}
+
+fn fill_with_inputs(text: &str, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows: bool) -> Option<String> {
+    let mut out = text.to_string();
+    for id in named_input_placeholders(text) {
+        let path = for_game(inputs.get(&id)?, windows);
+        out = out.replace(&format!("{{input:{id}}}"), &path);
+        if id == "game" {
+            out = out.replace("{game}", &path);
+        }
+    }
+    fill(&out, app_dir, windows)
+}
+
+/// Substitutes `game.args` for `game_id`, omitting any arg (and preceding bare flag) whose `{input:<id>}` isn't given.
+pub fn game_args(m: &Manifest, game_id: &str, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows: bool) -> Vec<String> {
+    let Some(game) = find_game(m, game_id) else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut flag_before = false;
+    for arg in &game.args {
+        match fill_with_inputs(arg, app_dir, inputs, windows) {
+            Some(filled) => {
+                flag_before = arg.starts_with('-');
+                out.push(filled);
+            }
+            None => {
+                let alone = arg.starts_with('{') && arg.ends_with('}');
+                if alone && flag_before && !named_input_placeholders(arg).is_empty() {
+                    out.pop();
+                }
+                flag_before = false;
+            }
+        }
+    }
+    out
 }
 
 #[derive(Deserialize, Default, Debug)]
@@ -183,7 +452,22 @@ pub fn launcher_env(app_dir: &Path, windows: bool) -> Vec<(String, String)> {
 /// The words for `exe`, when it's one of the programs the file starts (a settings tool the player picked isn't).
 /// `windows`: it runs through Wine or Proton. Any other program
 /// of the port's gets only `launcher_env`.
+#[cfg(test)]
 pub fn start_words(m: &Manifest, app_dir: &Path, exe: &Path, windows: bool, picks: &crate::port_config::Picks) -> Words {
+    start_words_for_game(m, app_dir, exe, windows, picks, None, &BTreeMap::new())
+}
+
+/// Like `start_words`, additionally appending `games[game_id].args` (with `{input:<id>}` and path substitution)
+/// when launching a specific game or edition of a multi-game/multi-edition port.
+pub fn start_words_for_game(
+    m: &Manifest,
+    app_dir: &Path,
+    exe: &Path,
+    windows: bool,
+    picks: &crate::port_config::Picks,
+    game_id: Option<&str>,
+    inputs: &BTreeMap<String, PathBuf>,
+) -> Words {
     if !starts(m, app_dir, exe) {
         return Words { args: Vec::new(), env: launcher_env(app_dir, windows) };
     }
@@ -198,6 +482,10 @@ pub fn start_words(m: &Manifest, app_dir: &Path, exe: &Path, windows: bool, pick
         if let Some(filled) = fill(arg, app_dir, windows) {
             args.push(filled);
         }
+    }
+    // Per-game / per-edition launch arguments come directly after `start.args`.
+    if let Some(gid) = game_id {
+        args.extend(game_args(m, gid, app_dir, inputs, windows));
     }
     // Then the command-line settings the player picked on the Settings tab.
     args.extend(crate::port_config::picked_args(m, app_dir, windows, picks));
@@ -422,5 +710,65 @@ mod tests {
         if cfg!(unix) {
             assert_eq!(words.args, vec![expected]);
         }
+    }
+
+    #[test]
+    fn resolves_packs_editions_and_mixed_lists() {
+        let pack = manifest(
+            r#"{"format":1,"games":[
+                {"id":"red","name":"Pokemon Red","args":["--game=red","--rom={input:romred}"],"inputs":["romred"]},
+                {"id":"gold","name":"Pokemon Gold","args":["--game=gold","--rom={input:romgold}"],"inputs":["romgold"],"console":"gbc"}
+            ]}"#,
+        );
+        let res = resolved_games(&pack);
+        assert_eq!(res.kind, "pack");
+        assert_eq!(res.games.len(), 2);
+        assert!(res.games[0].has_args);
+        assert_eq!(res.games[1].console.as_deref(), Some("gbc"));
+
+        // Pure single-game editions.
+        let editions = manifest(
+            r#"{"format":1,"games":[
+                {"id":"sw","name":"My Game","console":"switch","inputs":["sw"]},
+                {"id":"ps4","name":"My Game Complete","console":"ps4","inputs":["ps4"],"edition_of":"sw"}
+            ]}"#,
+        );
+        let res = resolved_games(&editions);
+        assert_eq!(res.kind, "editions");
+        assert_eq!(res.games.len(), 1);
+        assert_eq!(res.games[0].editions.len(), 2);
+
+        // Invalid edition_of (duplicate console) falls back to standalone entry in pack.
+        let dup = manifest(
+            r#"{"format":1,"games":[
+                {"id":"a","name":"Game A","console":"switch"},
+                {"id":"b","name":"Game B","console":"switch","edition_of":"a"}
+            ]}"#,
+        );
+        let res = resolved_games(&dup);
+        assert_eq!(res.kind, "pack");
+        assert_eq!(res.games.len(), 2);
+    }
+
+    #[test]
+    fn appends_game_args_with_input_and_data_substitution() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let m = manifest(
+            r#"{"format":1,
+                "start":{"program":["g1r.exe"],"args":["--play"]},
+                "games":[
+                    {"id":"red","name":"Pokemon Red","args":["--game=red","--rom","{input:romred}","--opt={input:opt}","--saves={data}/red"],"inputs":["romred"]},
+                    {"id":"gold","name":"Pokemon Gold","args":["--game=gold","--rom={input:romgold}"],"inputs":["romgold"]}
+                ]}"#,
+        );
+        let inputs = BTreeMap::from([("romred".into(), app.join("red.gb"))]);
+        let words = start_words_for_game(&m, app, &app.join("g1r.exe"), false, &Default::default(), Some("red"), &inputs);
+        let data = app.join(DATA).to_string_lossy().into_owned();
+        let rom = app.join("red.gb").to_string_lossy().into_owned();
+        assert_eq!(words.args, vec!["--play", "--game=red", "--rom", &rom, &format!("--saves={data}/red")]);
+        // Without a game_id (e.g. own launcher window), no per-game args are added.
+        let menu = start_words_for_game(&m, app, &app.join("g1r.exe"), false, &Default::default(), None, &inputs);
+        assert_eq!(menu.args, vec!["--play"]);
     }
 }
