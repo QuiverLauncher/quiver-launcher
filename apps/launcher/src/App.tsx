@@ -21,7 +21,7 @@ import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSourc
 import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
-import { Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
 import { ChangelogDialog, DeveloperLink, VersionsDialog, PanelFormHead, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
@@ -76,7 +76,6 @@ import { PortSettingsTab, usePortSettings } from "./port-settings";
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
-import { closesOutside } from "./overlay";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
@@ -109,7 +108,7 @@ const SITE = "https://quiverlauncher.com";
 const OVERLAY_CLASS =
   "overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]";
 const DETAIL_CHOOSE_CLASS =
-  "detail choose relative max-h-full w-[min(480px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised";
+  "detail choose relative max-h-full min-w-0 max-w-full w-[min(480px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]";
 const DETAIL_BODY_CLASS = "detail-body flex flex-col gap-3 px-6 pt-5 pb-6";
 const BTN_SECONDARY =
   "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold hover:bg-field-hover hover:text-strong";
@@ -3556,25 +3555,19 @@ function SignIn({ onClose }: { onClose: () => void }) {
   // The GitHub or Discord sign-in started last. Another started, or the dialog closing, lets go of it, and its result is ignored.
   const attempt = useRef(0);
   useEffect(() => () => void native.browserSignInCancel(), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <div className={OVERLAY_CLASS} {...closesOutside(onClose)}>
-      <section className={DETAIL_CHOOSE_CLASS} role="dialog" aria-label={t`Sign in`} onClick={(e) => e.stopPropagation()}>
-        <form
-          className={DETAIL_BODY_CLASS}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setBusy(true);
-            signIn(username.trim(), password, create)
-              .then((message) => (message ? setError(message) : (track("signed_in", { method: "password", created: create }), onClose())))
-              .finally(() => setBusy(false));
-          }}
-        >
-          <h2>{create ? t`Create your Quiver account` : t`Sign in to Quiver`}</h2>
+    <Dialog label={t`Sign in`} onClose={onClose}>
+      <form
+        className={DETAIL_BODY_CLASS}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setBusy(true);
+          signIn(username.trim(), password, create)
+            .then((message) => (message ? setError(message) : (track("signed_in", { method: "password", created: create }), onClose())))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <h2 className={DIALOG_TITLE_CLASS}>{create ? t`Create your Quiver account` : t`Sign in to Quiver`}</h2>
           <p className="muted text-[13px] text-muted">
             <Trans>Your library syncs across your devices, and you can review apps. Everything works without an account too.</Trans>
           </p>
@@ -3670,8 +3663,7 @@ function SignIn({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </form>
-      </section>
-    </div>
+    </Dialog>
   );
 }
 
@@ -3773,8 +3765,11 @@ export function SavesFullPrompt({ onFreeUp }: { onFreeUp: () => void }) {
   return (
     <Dialog label={t`Your cloud saves are full`} onClose={close}>
       <div className={`${DETAIL_BODY_CLASS} program-prompt saves-full`}>
-        <h2>
-          <Cloud size={18} aria-hidden="true" /> <Trans>Your cloud saves are full</Trans>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Cloud size={18} aria-hidden="true" />
+          <span>
+            <Trans>Your cloud saves are full</Trans>
+          </span>
         </h2>
         <p className="muted text-[13px] text-muted">
           {usage ? t`${used} of ${limit} used.` : null} {(android ? t`The newest backup of ${name} is on this device only, and so is each one after it until there's room. Quiver sends it by itself then.` : t`The newest backup of ${name} is on this computer only, and so is each one after it until there's room. Quiver sends it by itself then.`)}
@@ -3852,8 +3847,9 @@ export function SavesConflictPrompt() {
   return (
     <Dialog label={t`Which saves of ${name}?`} onClose={() => conflict.answer(null)}>
       <div className={`${DETAIL_BODY_CLASS} program-prompt saves-conflict`}>
-        <h2>
-          {folder ? <FolderSync size={18} aria-hidden="true" /> : <Cloud size={18} aria-hidden="true" />} {t`Which saves of ${name} do you want to keep?`}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          {folder ? <FolderSync size={18} aria-hidden="true" /> : <Cloud size={18} aria-hidden="true" />}
+          <span>{t`Which saves of ${name} do you want to keep?`}</span>
         </h2>
         {conflict.places?.length ? (
           <>
@@ -3973,8 +3969,9 @@ export function SavesPlacesPrompt() {
   return (
     <Dialog label={t`Restore to this folder?`} onClose={() => asked.answer(false)}>
       <div className={`${DETAIL_BODY_CLASS} program-prompt saves-conflict`}>
-        <h2>
-          <Cloud size={18} aria-hidden="true" /> {t`Restore ${name}'s saves to this folder?`}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Cloud size={18} aria-hidden="true" />
+          <span>{t`Restore ${name}'s saves to this folder?`}</span>
         </h2>
         <p className="muted text-[13px] text-muted">
           {android ? <Trans>This backup&apos;s saves were in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this device. Only restore it if this is where the app saves:</Trans> : <Trans>This backup&apos;s saves were in a folder Quiver hasn&apos;t kept this app&apos;s saves in on this computer. Only restore it if this is where the app saves:</Trans>}
@@ -4009,8 +4006,9 @@ function ProgramPrompt() {
   return (
     <Dialog label={name ? t`Play ${name}` : t({ message: "Play", comment: "Button that starts an app" })} onClose={close}>
       <div className={`${DETAIL_BODY_CLASS} program-prompt`}>
-        <h2>
-          <Play size={18} aria-hidden="true" /> {name ? t`Start which of ${name}'s programs?` : t`Start which program?`}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Play size={18} aria-hidden="true" />
+          <span>{name ? t`Start which of ${name}'s programs?` : t`Start which program?`}</span>
         </h2>
         <div className="choices flex flex-col gap-2">
           {programs.map((p, i) => (
@@ -4074,8 +4072,9 @@ function UninstallPrompt() {
   return (
     <Dialog label={keepable ? t`Remove ${name}` : t`Uninstall ${name}`} onClose={close}>
       <div className={`${DETAIL_BODY_CLASS} uninstall-prompt`}>
-        <h2>
-          <Trash2 size={18} className="text-danger" /> {keepable ? t`Remove ${name} from your library?` : leaves ? t`Uninstall ${name} and remove it from your library?` : t`Uninstall ${name}?`}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Trash2 size={18} className="text-danger" aria-hidden="true" />
+          <span>{keepable ? t`Remove ${name} from your library?` : leaves ? t`Uninstall ${name} and remove it from your library?` : t`Uninstall ${name}?`}</span>
         </h2>
         <p>
           {keepable
@@ -4113,7 +4112,7 @@ function UninstallPrompt() {
             >
               <Trash2 size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
               <span className="grid gap-0.5">
-                <span className="text-[13.5px] font-semibold text-danger">{t`Uninstall and remove`}</span>
+                <span className="text-[13px] font-semibold text-danger">{t`Uninstall and remove`}</span>
                 <span className="text-[12px] text-muted">{t`Moves installed files to the trash and removes this app from your library.`}</span>
               </span>
             </button>
@@ -4124,7 +4123,7 @@ function UninstallPrompt() {
             >
               <FolderOpen size={16} className="mt-0.5 shrink-0 text-text-2" aria-hidden="true" />
               <span className="grid gap-0.5">
-                <span className="text-[13.5px] font-semibold text-strong">
+                <span className="text-[13px] font-semibold text-strong">
                   <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
                 </span>
                 <span className="text-[12px] text-muted">{t`Removes only the library entry. Installed files stay on disk.`}</span>
@@ -4195,8 +4194,11 @@ function RenameFolderPrompt() {
           );
         }}
       >
-        <h2>
-          <FolderPen size={18} /> <Trans>Rename {app}&apos;s folder</Trans>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <FolderPen size={18} aria-hidden="true" />
+          <span>
+            <Trans>Rename {app}&apos;s folder</Trans>
+          </span>
         </h2>
         <input className={DIALOG_INPUT_CLASS} autoFocus required aria-label={t`Folder name`} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
         <p className="muted text-[13px] text-muted">
@@ -4248,8 +4250,11 @@ function RenamePrompt() {
   return (
     <Dialog label={t`Rename ${app}`} onClose={close}>
       <form className={`${DETAIL_BODY_CLASS} rename-folder`} onSubmit={(e) => (e.preventDefault(), save(name))}>
-        <h2>
-          <Pencil size={18} /> <Trans>Rename {app}</Trans>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Pencil size={18} aria-hidden="true" />
+          <span>
+            <Trans>Rename {app}</Trans>
+          </span>
         </h2>
         <input className={DIALOG_INPUT_CLASS} autoFocus aria-label={t`Name`} maxLength={200} placeholder={original} value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.currentTarget.select()} />
         <p className="muted text-[13px] text-muted">
@@ -4348,8 +4353,11 @@ export function PlaceAppPrompt() {
   return (
     <Dialog label={install ? t`Move ${app}` : also.length ? plural(count, { one: "Install # app to", other: "Install # apps to" }) : version ? t`Install ${app} ${version} to` : t`Install ${app} to`} onClose={close}>
       <div className={`${DETAIL_BODY_CLASS} place-app`}>
-        <h2>
-          <FolderOpen size={18} /> {install ? <Trans>Move {app}</Trans> : also.length ? <Plural value={count} one="Install # app to" other="Install # apps to" /> : version ? <Trans>Install {app} {version} to</Trans> : <Trans>Install {app} to</Trans>}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <FolderOpen size={18} aria-hidden="true" />
+          <span>
+            {install ? <Trans>Move {app}</Trans> : also.length ? <Plural value={count} one="Install # app to" other="Install # apps to" /> : version ? <Trans>Install {app} {version} to</Trans> : <Trans>Install {app} to</Trans>}
+          </span>
         </h2>
         <div className="move-choice grid gap-1.5" role="radiogroup" aria-label={t`Folder`}>
           {options.map((path) => {
@@ -4527,7 +4535,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
     <div className={OVERLAY_CLASS}>
       <section className={DETAIL_CHOOSE_CLASS} role="dialog" aria-label={t`Choose a download`}>
         <div className={DETAIL_BODY_CLASS}>
-          <h2>
+          <h2 className={DIALOG_TITLE_CLASS}>
             <Trans>Which download?</Trans>
           </h2>
           <p className="muted text-[13px] text-muted">{intro}</p>
@@ -4639,8 +4647,9 @@ function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnType<typ
   return (
     <Dialog label={unchecked || unapproved || scanned ? title : t`Install a release before Quiver offers it`} onClose={() => resolve(false)}>
       <div className={`${DETAIL_BODY_CLASS} unverified-prompt${flaggedUnapproved ? " blocked-prompt" : ""} [&_p]:[overflow-wrap:anywhere]`}>
-        <h2>
-          {flaggedUnapproved ? <ShieldX size={18} className="text-danger" /> : <ShieldAlert size={18} />} {title}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          {flaggedUnapproved ? <ShieldX size={18} className="text-danger" aria-hidden="true" /> : <ShieldAlert size={18} aria-hidden="true" />}
+          <span>{title}</span>
         </h2>
         <p>
           {!file
@@ -4724,8 +4733,9 @@ function SetupPromptDialog({ question }: { question: SetupAsking }) {
   return (
     <Dialog label={title} onClose={() => resolve(false)}>
       <div className={`${DETAIL_BODY_CLASS} setup-prompt`}>
-        <h2>
-          <Package size={18} /> {title}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Package size={18} aria-hidden="true" />
+          <span>{title}</span>
         </h2>
         <p>
           {count > 1

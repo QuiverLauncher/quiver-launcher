@@ -16,7 +16,7 @@ import { useAccount, type OwnCorrection } from "./account";
 import { dayLabel } from "./sidebar";
 import { track, trackScreen } from "./telemetry";
 import { bannerAnnouncement, keptDismissals, sorted, useAnnouncementList } from "./announcements";
-import { closesOutside } from "./overlay";
+import { Dialog } from "./library";
 import { TOPBAR_ACTION_NAME_CLASS, topbarIconClass } from "./top-bar-buttons";
 
 /** Dismissing and showing again, saved on this computer. */
@@ -190,11 +190,6 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
   const count = hidden.length;
   const { correctionNotices: notices = [], markCorrectionsSeen } = useAccount();
   useEffect(() => void trackScreen({ screen: "announcements" }), []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   const item = (a: Announcement, gone: boolean) => (
     <li
       key={a.id}
@@ -235,14 +230,8 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
     </li>
   );
   return (
-    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(onClose)}>
-      <section
-        className="detail choose announcements relative max-h-full w-[min(480px,100%)] overflow-auto rounded-xl border border-line bg-raised"
-        role="dialog"
-        aria-label={t`Announcements`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="detail-body flex flex-col gap-3 px-6 pb-6 pt-5">
+    <Dialog label={t`Announcements`} className="announcements" onClose={onClose}>
+      <div className="detail-body flex flex-col gap-3 px-6 pb-6 pt-5">
           <h2 className="m-0 inline-flex items-center gap-2 text-lg font-semibold text-strong">
             <Megaphone size={20} className="text-accent" aria-hidden="true" />
             <Trans>Announcements</Trans>
@@ -310,7 +299,6 @@ export function AnnouncementsDialog({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
-      </section>
-    </div>
+    </Dialog>
   );
 }

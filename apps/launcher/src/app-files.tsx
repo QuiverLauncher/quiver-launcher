@@ -12,6 +12,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { PanelFormHead } from "./detail";
+import { DIALOG_TITLE_CLASS } from "./library";
 import { native } from "./native";
 import { PORTABLE_FILE, uniqueFiles, useLauncher } from "./store";
 import { installPreference, type InstallPreference } from "./assets";
@@ -193,8 +194,11 @@ export function AddFilesDialogBody({ entry, onClose }: { entry: Entry; onClose: 
       className="detail-body px-6 pt-5 pb-6"
       onClose={onClose}
       head={
-        <h2>
-          <FilePlus size={18} /> <Trans>Add files to folder</Trans>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <FilePlus size={18} aria-hidden="true" />
+          <span>
+            <Trans>Add files to folder</Trans>
+          </span>
         </h2>
       }
     />

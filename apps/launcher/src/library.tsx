@@ -3029,11 +3029,39 @@ export function PlaylistChoices({ id, playlists }: { id: string; playlists: Coll
   );
 }
 
+export type DialogSize = "sm" | "md" | "lg" | "wide" | "xl";
+
+const DIALOG_WIDTH: Record<DialogSize, string> = {
+  sm: "w-[min(440px,100%)]",
+  md: "w-[min(480px,100%)]",
+  lg: "w-[min(600px,100%)]",
+  wide: "w-[min(680px,100%)]",
+  xl: "w-[min(860px,100%)]",
+};
+
+/** Shared dialog heading styling: keeps leading icons aligned on the first line even when titles wrap. */
+export const DIALOG_TITLE_CLASS =
+  "m-0 flex items-start gap-2 text-lg font-semibold leading-snug text-strong [overflow-wrap:anywhere] [&>svg]:mt-[3px] [&>svg]:shrink-0";
+
 /**
  * A dialog: closes on Escape or outside. With `over`, opened from a floating panel (Popover) that stays open under it:
  * shown over the panel, which leaves its clicks, focus and Escape to it; closed, the focus goes back to what had it.
  */
-export function Dialog({ label, className, onClose, over, children }: { label: string; className?: string; onClose: () => void; over?: boolean; children: ReactNode }) {
+export function Dialog({
+  label,
+  size = "md",
+  className,
+  onClose,
+  over,
+  children,
+}: {
+  label: string;
+  size?: DialogSize;
+  className?: string;
+  onClose: () => void;
+  over?: boolean;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -3048,6 +3076,7 @@ export function Dialog({ label, className, onClose, over, children }: { label: s
       if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
     };
   }, [over]);
+  const scrolls = !className?.includes("overflow-hidden");
   return createPortal(
     <div
       className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
@@ -3055,7 +3084,7 @@ export function Dialog({ label, className, onClose, over, children }: { label: s
       {...closesOutside(onClose)}
     >
       <section
-        className={`detail choose relative max-h-full ${className?.includes("versions-window") ? "flex flex-col overflow-hidden" : "overflow-auto"} overscroll-contain rounded-xl border border-line bg-raised ${className ? className : "w-[min(480px,100%)]"}`}
+        className={`detail choose relative max-h-full min-w-0 max-w-full ${DIALOG_WIDTH[size]} ${scrolls ? "overflow-auto" : "flex flex-col overflow-hidden"} overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
@@ -3121,7 +3150,7 @@ function PlaylistEditor({
           onClose(saved);
         }}
       >
-        <h2>{isNew ? t`New playlist` : t`Edit playlist`}</h2>
+        <h2 className={DIALOG_TITLE_CLASS}>{isNew ? t`New playlist` : t`Edit playlist`}</h2>
         <input className="rounded-lg border border-line bg-panel px-3 py-[9px] text-fg outline-0 focus:border-accent" autoFocus aria-label={t`Playlist name`} placeholder={t`Name, like Favourites`} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
         <p className="muted text-[13px] text-muted">
           {picked ? (
@@ -3259,7 +3288,7 @@ function ShareDialog({ collection: opened, entries, onSignIn, onClose }: { colle
   return (
     <Dialog label={t`Share a playlist`} onClose={onClose}>
       <div className="detail-body share flex flex-col gap-3 px-6 pt-5 pb-6">
-        <h2>{slug ? t`${name} is shared` : t`Share ${name}`}</h2>
+        <h2 className={DIALOG_TITLE_CLASS}>{slug ? t`${name} is shared` : t`Share ${name}`}</h2>
         {!user ? (
           <>
             <p className="muted text-[13px] text-muted">
@@ -3354,7 +3383,7 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
             );
           }}
         >
-          <h2>
+          <h2 className={DIALOG_TITLE_CLASS}>
             <Trans>Add a shared playlist</Trans>
           </h2>
           <p className="muted text-[13px] text-muted">
@@ -3376,7 +3405,7 @@ function FollowDialog({ onClose }: { onClose: (key?: string) => void }) {
   return (
     <Dialog label={t`Add a shared playlist`} onClose={() => onClose()}>
       <div className="detail-body flex flex-col gap-3 px-6 pt-5 pb-6">
-        <h2>{list.name}</h2>
+        <h2 className={DIALOG_TITLE_CLASS}>{list.name}</h2>
         <p className="muted text-[13px] text-muted">{t`A playlist by ${owner} · ${plural(count, { one: "# app", other: "# apps" })}`}</p>
         {list.description && <p>{list.description}</p>}
         <ul className="list-preview m-0 pl-[18px] text-[13px] text-text-2">

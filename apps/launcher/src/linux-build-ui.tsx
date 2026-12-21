@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
-import { Dialog } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { linuxBuildNow } from "./linux-build";
 import { useLauncher } from "./store";
 
@@ -114,7 +114,7 @@ export function LinuxBuildStrip() {
         createPortal(
           <Dialog label={t`Linux versions`} onClose={() => setListed(false)}>
             <div className="detail-body program-prompt linux-build-dialog flex flex-col gap-3 px-6 pt-5 pb-6">
-              <h2>
+              <h2 className={DIALOG_TITLE_CLASS}>
                 <Trans>Linux versions</Trans>
               </h2>
               <p className="muted text-[13px] text-muted">

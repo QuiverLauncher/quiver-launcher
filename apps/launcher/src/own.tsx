@@ -16,31 +16,24 @@ import { useLauncher, type GameArt, type RepositoryPreview } from "./store";
 import { native } from "./native";
 import { assetFilterFor } from "./assets";
 import { gameArt, gamesNamed } from "./custom";
-import { closesOutside } from "./overlay";
+import { Dialog } from "./library";
 import { PanelFormHead } from "./detail";
 
 type Step = "choose" | "repository" | "program" | "folder";
 
 export function AddApp({ onClose, onOpen }: { onClose: () => void; onOpen: (entry: Entry) => void }) {
   const [step, setStep] = useState<Step>("choose");
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   const done = (entry: Entry) => (onClose(), onOpen(entry));
   const back = () => setStep("choose");
   return (
-    <div className="overlay fixed inset-0 z-10 flex items-center justify-center bg-[var(--overlay)] p-6 pb-[calc(24px+max(var(--pad-hints,0px),var(--steam-keyboard,0px)))]" {...closesOutside(onClose)}>
-      <section className="detail choose add-app w-[min(580px,100%)] rounded-xl border border-line bg-raised" role="dialog" aria-label={t`Add an app`} onClick={(e) => e.stopPropagation()}>
-        <div className="detail-body flex flex-col gap-3 px-6 pb-6 pt-5">
-          {step === "choose" && <Choose onPick={setStep} />}
-          {step === "repository" && <FromRepository onBack={back} onDone={done} />}
-          {step === "program" && <FromProgram onBack={back} onDone={done} />}
-          {step === "folder" && <FromFolder onBack={back} onDone={done} />}
-        </div>
-      </section>
-    </div>
+    <Dialog label={t`Add an app`} size="lg" className="add-app" onClose={onClose}>
+      <div className="detail-body flex flex-col gap-3 px-6 pb-6 pt-5">
+        {step === "choose" && <Choose onPick={setStep} />}
+        {step === "repository" && <FromRepository onBack={back} onDone={done} />}
+        {step === "program" && <FromProgram onBack={back} onDone={done} />}
+        {step === "folder" && <FromFolder onBack={back} onDone={done} />}
+      </div>
+    </Dialog>
   );
 }
 

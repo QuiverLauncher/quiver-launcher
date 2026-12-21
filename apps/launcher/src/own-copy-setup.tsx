@@ -10,7 +10,7 @@ import { Trans } from "@lingui/react/macro";
 import type { Entry, SetupFile } from "@quiverlauncher/api";
 import { native, type CheckedCopy, type CopyProgress } from "./native";
 import { useLauncher, type Install, type OwnCopy } from "./store";
-import { Dialog } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { copiesNeeded, copyFoldersFor, copyNeeded, delivered, EVERY_CONSOLE, ezPillsHidden, ezSetupOff, rankCopies, setupFiles, sizeText, withCopyFolder } from "./own-copy";
 
 /** Shortens very long setup-file labels for compact hero chips. */
@@ -363,14 +363,17 @@ export function OwnCopyPrompt() {
   const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
 
   return (
-    <Dialog label={t`Set up your copy for ${name}`} className="own-copy-prompt" onClose={busy ? () => {} : cancel}>
+    <Dialog label={t`Set up your copy for ${name}`} size="md" className="own-copy-prompt" onClose={busy ? () => {} : cancel}>
       <div className="detail-body flex flex-col gap-3 px-6 pt-5 pb-6">
         {phase.kind === "done" ? (
           <>
-            <h2>
-              <CircleCheck size={18} aria-hidden="true" /> <Trans>Ready to play</Trans>
+            <h2 className={DIALOG_TITLE_CLASS}>
+              <CircleCheck size={18} className="text-green" aria-hidden="true" />
+              <span>
+                <Trans>Ready to play</Trans>
+              </span>
             </h2>
-            <p>
+            <p className="m-0 text-sm text-fg">
               {placed.length > 1 && placed.every((p) => p.copy.verified) ? (
                 <Trans>Your copies are good ones.</Trans>
               ) : !delivered(file) ? (
@@ -418,16 +421,16 @@ export function OwnCopyPrompt() {
                 {t`Starting ${name}…`}
               </p>
             ) : (
-              <div className="row flex flex-wrap items-center gap-2">
+              <div className="row mt-1 grid grid-cols-2 gap-2">
                 <button
-                  className="primary inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
+                  className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
                   autoFocus
                   onClick={() => (close(), void play(entry.id, undefined, false, asking.shortcut))}
                 >
                   <Play size={16} aria-hidden="true" /> {t({ message: "Play", comment: "Button that starts an app" })}
                 </button>
                 <button
-                  className="inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
                   onClick={cancel}
                 >
                   {t`Close`}
@@ -437,25 +440,29 @@ export function OwnCopyPrompt() {
           </>
         ) : (
           <>
-            <h2>
-              <Disc3 size={18} aria-hidden="true" /> {t`Your copy: ${file.label}`}
+            <h2 className={DIALOG_TITLE_CLASS}>
+              <Disc3 size={18} className="text-accent" aria-hidden="true" />
+              <span>{t`Your copy: ${file.label}`}</span>
             </h2>
-            <p>{file.prompt ?? intro(file, name)}</p>
+            <p className="m-0 text-sm text-fg">{file.prompt ?? intro(file, name)}</p>
             {copy?.wrong !== undefined && phase.kind !== "problem" && (
-              <div className="own-copy-problem my-2.5 rounded-lg border border-danger px-3 py-2.5 [&_p]:mt-0 [&_p]:mb-1" role="alert">
-                <p>
-                  <TriangleAlert size={15} aria-hidden="true" /> {wrongText(copy.wrong)}
+              <div className="own-copy-problem my-1 grid gap-1 rounded-lg border border-danger px-3 py-2.5" role="alert">
+                <p className="m-0 flex items-start gap-2 text-sm text-fg [&>svg]:mt-[3px] [&>svg]:shrink-0 [&>svg]:text-danger">
+                  <TriangleAlert size={15} aria-hidden="true" />
+                  <span>{wrongText(copy.wrong)}</span>
                 </p>
-                {copy.path && <p className="muted small own-copy-path font-mono text-xs text-muted [overflow-wrap:anywhere]">{copy.path}</p>}
+                {copy.path && <p className="muted small own-copy-path m-0 font-mono text-xs text-muted [overflow-wrap:anywhere]">{copy.path}</p>}
               </div>
             )}
             {file.accepted.length > 0 && (
-              <p className="muted small text-xs text-muted">
-                <ShieldCheck size={14} aria-hidden="true" />{" "}
-                {file.accepted.some((d) => d.label) ? t`It takes: ${file.accepted.map((d) => d.label).filter(Boolean).join(", ")}` : t`Quiver checks it's a copy the game takes.`}
+              <p className="muted small m-0 flex items-start gap-1.5 text-xs text-muted [&>svg]:mt-[2px] [&>svg]:shrink-0">
+                <ShieldCheck size={14} aria-hidden="true" />
+                <span>
+                  {file.accepted.some((d) => d.label) ? t`It takes: ${file.accepted.map((d) => d.label).filter(Boolean).join(", ")}` : t`Quiver checks it's a copy the game takes.`}
+                </span>
               </p>
             )}
-            <p className="muted small text-xs text-muted">
+            <p className="muted small m-0 text-xs text-muted">
               <Trans>Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files.</Trans>
             </p>
             {phase.kind === "looking" && (
@@ -471,7 +478,7 @@ export function OwnCopyPrompt() {
                 return (
                   <>
                     {shown.length > 0 && (
-                      <div className="choices own-copy-choices my-2.5 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
+                      <div className="choices own-copy-choices my-1 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
                         {shown.map((f, i) => (
                           <button
                             key={f.path}
@@ -488,23 +495,28 @@ export function OwnCopyPrompt() {
                         ))}
                       </div>
                     )}
-                    {!folders.length ? (
-                      <p className="muted text-[13px] text-muted">{consoleName ? t`Tell Quiver where you keep your ${consoleName} games, and it finds this copy and the next ones for you.` : t`Tell Quiver where you keep your game copies, and it finds this one and the next ones for you.`}</p>
-                    ) : (
-                      !phase.found.length && <p className="muted text-[13px] text-muted">{t`Quiver didn't find one in your game folders.`}</p>
+                    {(!folders.length || !phase.found.length || !likely.length) && (
+                      <div className="flex flex-col items-start gap-1.5">
+                        {!folders.length ? (
+                          <p className="muted m-0 text-[13px] text-muted">{consoleName ? t`Tell Quiver where you keep your ${consoleName} games, and it finds this copy and the next ones for you.` : t`Tell Quiver where you keep your game copies, and it finds this one and the next ones for you.`}</p>
+                        ) : (
+                          !phase.found.length && <p className="muted m-0 text-[13px] text-muted">{t`Quiver didn't find one in your game folders.`}</p>
+                        )}
+                        {!likely.length && (
+                          <button
+                            className="link-button own-copy-add-folder flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-[13px] text-link underline underline-offset-2 hover:text-strong focus-visible:text-strong"
+                            onClick={() => void addFolder()}
+                          >
+                            <FolderPlus size={14} className="shrink-0" aria-hidden="true" />
+                            <span>{folders.length ? t`Add another folder…` : consoleName ? t`Add your ${consoleName} games folder…` : t`Add your games folder…`}</span>
+                          </button>
+                        )}
+                        {phase.found.length > 0 && !likely.length && <p className="muted m-0 text-[13px] text-muted">{t`None of the files Quiver found look like ${game}.`}</p>}
+                      </div>
                     )}
-                    {!likely.length && (
-                      <button
-                        className="link-button own-copy-add-folder mt-0 mr-auto mb-3 ml-0 flex min-h-0 w-auto cursor-pointer items-center gap-1.5 self-start justify-self-start border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
-                        onClick={() => void addFolder()}
-                      >
-                        <FolderPlus size={14} aria-hidden="true" /> {folders.length ? t`Add another folder…` : consoleName ? t`Add your ${consoleName} games folder…` : t`Add your games folder…`}
-                      </button>
-                    )}
-                    {phase.found.length > 0 && !likely.length && <p className="muted text-[13px] text-muted">{t`None of the files Quiver found look like ${game}.`}</p>}
                     {others.length > 0 && (
                       <button
-                        className="link-button own-copy-others mt-0 mb-2.5 block cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
+                        className="link-button own-copy-others self-start cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] text-link underline underline-offset-2 hover:text-strong focus-visible:text-strong"
                         onClick={() => setShowOthers(!showOthers)}
                       >
                         {showOthers ? t`Hide the other files` : plural(others.length, { one: "Show # other file", other: "Show # other files" })}
@@ -514,7 +526,7 @@ export function OwnCopyPrompt() {
                 );
               })()}
             {busy && (
-              <div className="progress relative my-2.5 h-8 overflow-hidden rounded-lg bg-field" role="status">
+              <div className="progress relative my-1 h-8 overflow-hidden rounded-lg bg-field" role="status">
                 <div className="bar absolute inset-y-0 left-0 bg-accent/33 transition-[width] duration-200" style={{ width: `${pct ?? 0}%` }} />
                 <span className="relative block size-full overflow-hidden px-2 text-center text-xs leading-8 text-ellipsis whitespace-nowrap">
                   {phase.kind === "unpacking"
@@ -529,8 +541,8 @@ export function OwnCopyPrompt() {
             )}
             {phase.kind === "inside" && (
               <>
-                <p>{t`${fileName(phase.archive)} has more than one file in it that could be your copy. Choose the one ${name} needs.`}</p>
-                <div className="choices own-copy-choices my-2.5 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
+                <p className="m-0 text-sm text-fg">{t`${fileName(phase.archive)} has more than one file in it that could be your copy. Choose the one ${name} needs.`}</p>
+                <div className="choices own-copy-choices my-1 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
                   {phase.found.map((f, i) => (
                     <button
                       key={f.path}
@@ -546,20 +558,21 @@ export function OwnCopyPrompt() {
               </>
             )}
             {phase.kind === "problem" && (
-              <div className="own-copy-problem my-2.5 rounded-lg border border-danger px-3 py-2.5 [&_p]:mt-0 [&_p]:mb-1" role="alert">
-                <p>
-                  <TriangleAlert size={15} aria-hidden="true" /> {phase.text}
+              <div className="own-copy-problem my-1 grid gap-1 rounded-lg border border-danger px-3 py-2.5" role="alert">
+                <p className="m-0 flex items-start gap-2 text-sm text-fg [&>svg]:mt-[3px] [&>svg]:shrink-0 [&>svg]:text-danger">
+                  <TriangleAlert size={15} aria-hidden="true" />
+                  <span>{phase.text}</span>
                 </p>
-                <p className="muted small own-copy-path font-mono text-xs text-muted [overflow-wrap:anywhere]">{phase.path}</p>
-                {phase.checked?.sha1 && <p className="muted small own-copy-path font-mono text-xs text-muted [overflow-wrap:anywhere]">SHA-1 {phase.checked.sha1}</p>}
-                {phase.inPlace && <p className="muted small text-xs text-muted">{t`If ${name} plays fine with it, choose I've already set it up below, and Quiver won't ask again.`}</p>}
+                <p className="muted small own-copy-path m-0 font-mono text-xs text-muted [overflow-wrap:anywhere]">{phase.path}</p>
+                {phase.checked?.sha1 && <p className="muted small own-copy-path m-0 font-mono text-xs text-muted [overflow-wrap:anywhere]">SHA-1 {phase.checked.sha1}</p>}
+                {phase.inPlace && <p className="muted small m-0 text-xs text-muted">{t`If ${name} plays fine with it, choose I've already set it up below, and Quiver won't ask again.`}</p>}
               </div>
             )}
             {copy?.yours && (
               <p className="muted own-copy-yours flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
-                <CircleCheck size={14} aria-hidden="true" /> {t`You set it up yourself, so Quiver doesn't ask for it when you play.`}{" "}
+                <CircleCheck size={14} className="shrink-0 text-green" aria-hidden="true" /> {t`You set it up yourself, so Quiver doesn't ask for it when you play.`}{" "}
                 <button
-                  className="link-button inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
+                  className="link-button inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[13px] text-link underline underline-offset-2 hover:text-strong focus-visible:text-strong"
                   disabled={busy}
                   onClick={askAgain}
                 >
@@ -567,66 +580,80 @@ export function OwnCopyPrompt() {
                 </button>
               </p>
             )}
-            <div className="row flex flex-wrap items-center gap-2">
-              {/* Made anew as the dialog moves on, so autoFocus takes again: a found copy takes focus in its place. */}
-              <button
-                key={`${file.id}-${phase.kind}`}
-                className={
-                  chooseNext
-                    ? "primary inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
-                    : "inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
-                }
-                autoFocus={chooseNext}
-                disabled={busy}
-                onClick={() => void choose()}
-              >
-                <FolderOpen size={16} aria-hidden="true" /> {folder ? t`Choose a folder…` : t`Choose a file…`}
-              </button>
-              {file.orFolder && !folder && (
-                <button
-                  className="inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
-                  disabled={busy}
-                  onClick={() => void choose(true)}
-                >
-                  <FolderOpen size={16} aria-hidden="true" /> {t`Choose a folder…`}
-                </button>
-              )}
-              {asking.fileId && queue.length > 1 && !busy && (
-                <button
-                  className="inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
-                  onClick={skip}
-                >
-                  {t({ message: "Skip", comment: "Button: don't set up this copy of the game now, go on to the next one" })}
-                </button>
-              )}
-              {asking.play && !busy && (
-                <button
-                  className="inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
-                  onClick={() => (close(), void play(entry.id, undefined, true, asking.shortcut))}
-                >
-                  {t`Play without it`}
-                </button>
-              )}
-              <button
-                className="inline-flex min-h-9 flex-auto items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
-                disabled={busy}
-                onClick={cancel}
-              >
-                {t`Cancel`}
-              </button>
-            </div>
+            {(() => {
+              const hasFolder = Boolean(file.orFolder && !folder);
+              const hasSkip = Boolean(asking.fileId && queue.length > 1 && !busy);
+              const hasPlayWithout = Boolean(asking.play && !busy);
+              const count = 2 + Number(hasFolder) + Number(hasSkip) + Number(hasPlayWithout);
+              const twoByTwo = count >= 4;
+              const btnFlex = twoByTwo || count === 2 ? "w-full" : "flex-auto";
+              const primaryBtn = chooseNext
+                ? `primary inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover`
+                : `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+              const pickerBtn = `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+              const secondaryBtn = twoByTwo
+                ? "inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-transparent px-4 py-[7px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:border-line-strong hover:bg-field/60 hover:text-strong"
+                : `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+              const pickers = (
+                <>
+                  {/* Made anew as the dialog moves on, so autoFocus takes again: a found copy takes focus in its place. */}
+                  <button key={`${file.id}-${phase.kind}`} className={primaryBtn} autoFocus={chooseNext} disabled={busy} onClick={() => void choose()}>
+                    <FolderOpen size={16} aria-hidden="true" /> {folder ? t`Choose a folder…` : t`Choose a file…`}
+                  </button>
+                  {hasFolder && (
+                    <button className={pickerBtn} disabled={busy} onClick={() => void choose(true)}>
+                      <FolderOpen size={16} aria-hidden="true" /> {t`Choose a folder…`}
+                    </button>
+                  )}
+                </>
+              );
+              const secondary = (
+                <>
+                  {hasSkip && (
+                    <button className={secondaryBtn} onClick={skip}>
+                      {t({ message: "Skip", comment: "Button: don't set up this copy of the game now, go on to the next one" })}
+                    </button>
+                  )}
+                  {hasPlayWithout && (
+                    <button className={secondaryBtn} onClick={() => (close(), void play(entry.id, undefined, true, asking.shortcut))}>
+                      {t`Play without it`}
+                    </button>
+                  )}
+                  <button className={secondaryBtn} disabled={busy} onClick={cancel}>
+                    {t`Cancel`}
+                  </button>
+                </>
+              );
+              if (twoByTwo) {
+                return (
+                  <div className="mt-1 flex flex-col gap-3">
+                    <div className="row grid grid-cols-2 gap-2 max-[420px]:grid-cols-1">{pickers}</div>
+                    <div className="row grid grid-cols-2 gap-2">{secondary}</div>
+                  </div>
+                );
+              }
+              return (
+                <div className={`row mt-1 ${count === 2 ? "grid grid-cols-2" : "flex flex-wrap items-center"} gap-2`}>
+                  {pickers}
+                  {secondary}
+                </div>
+              );
+            })()}
             {/* Set up the game's own way already, or disable Easy setup for this app only. */}
             {!copy?.yours && !busy && (
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-1 flex flex-col items-start gap-1.5 border-t border-line pt-3">
                 <button
-                  className="link-button own-copy-already inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[13px] text-accent underline hover:text-strong focus-visible:text-strong"
+                  className="link-button own-copy-already inline-flex min-h-0 w-auto cursor-pointer items-start gap-1.5 border-0 bg-transparent p-0 text-left text-[13px] text-link underline underline-offset-2 hover:text-strong focus-visible:text-strong [&>svg]:mt-[3px] [&>svg]:shrink-0"
                   onClick={setUpAlready}
                 >
-                  <CircleCheck size={14} aria-hidden="true" /> {t({ message: "I've already set it up / I'll do it myself, don't ask again", comment: "Button: the player set up their copy of the game themselves, or will do it themselves" })}
+                  <CircleCheck size={14} aria-hidden="true" />
+                  <span>
+                    {t({ message: "I've already set it up / I'll do it myself, don't ask again", comment: "Button: the player set up their copy of the game themselves, or will do it themselves" })}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  className="link-button inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs text-muted hover:text-strong hover:underline"
+                  className="link-button inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs text-muted hover:text-strong hover:underline"
                   onClick={() => {
                     setSettings((s) => ({ ...s, easySetupOff: [...new Set([...(s.easySetupOff ?? []), entry.id])] }));
                     close();
@@ -636,7 +663,7 @@ export function OwnCopyPrompt() {
                 </button>
               </div>
             )}
-            {handled.length + queue.length > 1 && <p className="muted small text-xs text-muted">{t`${handled.length + 1} of ${handled.length + queue.length}`}</p>}
+            {handled.length + queue.length > 1 && <p className="muted small m-0 text-xs text-muted">{t`${handled.length + 1} of ${handled.length + queue.length}`}</p>}
           </>
         )}
       </div>

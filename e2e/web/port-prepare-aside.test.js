@@ -34,8 +34,10 @@ test("the setup step can be put aside, and the launcher used meanwhile", async (
   const own = await openApp({ state: installed });
   try {
     await playWithSetup(own);
-    await own.emit("port-prepare-progress", { id: "entry_test-port", fraction: 0.57, text: "Reading the game code..." });
+    await own.emit("port-prepare-progress", { id: "entry_test-port", fraction: 0.57, text: "Reading the game code from a very long path or description that should wrap instead of stretching the dialog wide..." });
     await own.page.getByRole("dialog").getByText("57%").waitFor();
+    const runningWidth = await own.page.getByRole("dialog").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    assert.ok(runningWidth <= 490, `expected running setup dialog width <= 490px, got ${runningWidth}px`);
     await own.page.getByRole("button", { name: "Keep using Quiver" }).click();
     assert.equal(await own.page.getByRole("dialog").count(), 0, "no dialog in the way");
     const aside = own.page.locator(".port-prepare-aside");
@@ -76,8 +78,11 @@ test("a setup step that fails while put aside is shown", async () => {
     await playWithSetup(own);
     await own.page.getByRole("button", { name: "Keep using Quiver" }).click();
     await own.page.locator(".port-prepare-aside").waitFor();
-    await own.page.evaluate(() => window.__prepare.reject({ code: 2, lines: ["boom"], stuck: false, stopped: false, hint: null, problem: null }));
-    await own.page.getByRole("dialog", { name: "Test Port couldn't be set up" }).waitFor();
+    await own.page.evaluate(() => window.__prepare.reject({ code: 2, lines: ["boom: " + "x".repeat(200)], stuck: false, stopped: false, hint: null, problem: null }));
+    const failedDialog = own.page.getByRole("dialog", { name: "Test Port couldn't be set up" });
+    await failedDialog.waitFor();
+    const failedWidth = await failedDialog.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    assert.ok(failedWidth <= 610, `expected failed setup dialog width <= 610px, got ${failedWidth}px`);
     assert.equal(await own.page.locator(".port-prepare-aside").count(), 0);
     assert.equal(await own.page.evaluate(() => window.__launches), 0);
   } finally {

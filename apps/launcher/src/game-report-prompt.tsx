@@ -11,7 +11,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { codeText, endOf, failureLine, ownMessage, reportText, type GameFailure, type ReportDetails } from "./game-report";
-import { Dialog } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { native } from "./native";
 import { appRef, useLauncher, type CatalogEntry } from "./store";
 import { playerReportsAvailable, scrub, sendPlayerReport, track } from "./telemetry";
@@ -89,10 +89,11 @@ function GameFailed({ failure, entry, onClose }: { failure: GameFailure; entry: 
 
   const title = message ? t`${app} closed with a message` : failure.kind === "crashed" ? t`${app} crashed` : t`${app} closed right after starting`;
   return (
-    <Dialog label={title} className="game-failed w-[min(600px,100%)]" onClose={onClose}>
+    <Dialog label={title} size="lg" className="game-failed" onClose={onClose}>
       <div className="detail-body game-failed-body grid gap-3 px-6 pt-5 pb-6">
-        <h2 className="m-0 flex items-center gap-2 text-lg font-semibold text-strong [&>svg]:flex-none [&>svg]:text-danger">
-          <TriangleAlert size={18} aria-hidden="true" /> {title}
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <TriangleAlert size={18} className="text-danger" aria-hidden="true" />
+          <span>{title}</span>
         </h2>
         {message ? (
           <>

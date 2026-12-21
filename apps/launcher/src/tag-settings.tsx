@@ -156,7 +156,8 @@ export function TagsDialog({ tab: first, onClose }: { tab: TagsTab; onClose: () 
   return (
     <Dialog
       label={t`Manage tags`}
-      className="tags-window flex h-[min(760px,100%)] w-[min(860px,100%)] flex-col overflow-hidden rounded-xl border border-line bg-raised"
+      size="xl"
+      className="tags-window flex h-[min(760px,100%)] flex-col overflow-hidden"
       onClose={onClose}
     >
       <div className="tags-head flex items-center justify-between gap-3 px-6 pt-[18px]">
