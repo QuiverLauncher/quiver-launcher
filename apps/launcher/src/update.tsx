@@ -11,6 +11,7 @@ import { native, type LauncherUpdate } from "./native";
 import { useLauncher } from "./store";
 import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
+import { SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { versionLabel } from "./versions";
 
 type State = {
@@ -221,7 +222,7 @@ export function UpdateSettings() {
   };
   return (
     <>
-      <div className="version-row mr-[-12px] ml-5 flex min-h-12 items-center justify-between gap-4 px-3 text-sm text-text-2">
+      <div className="version-row flex min-h-12 items-center justify-between gap-4 text-sm text-text-2">
         {/* Not text to select, but to click: three times, and something falls (icon-rain.tsx). */}
         <button
           ref={versionButton}
@@ -252,8 +253,9 @@ export function UpdateSettings() {
           {checking ? t`Checking…` : t`Check for updates`}
         </button>
       </div>
-      <label className="toggle flex items-center gap-2">
+      <label className={settingsToggleClass(Boolean(settings.previewUpdates))}>
         <input
+          className={SETTINGS_SWITCH_CLASS}
           type="checkbox"
           checked={Boolean(settings.previewUpdates)}
           onChange={(e) => setSettings({ ...settings, previewUpdates: e.target.checked })}

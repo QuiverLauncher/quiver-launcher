@@ -4460,7 +4460,6 @@ msgid "Discover apps"
 msgstr "Открыть каталог"
 
 #. Settings section: which rows Discover shows, and in what order
-#. Settings section: which rows Discover shows, and in what order
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Discover rows"
 msgstr ""
@@ -14437,16 +14436,6 @@ msgstr "Пока вы в аккаунте, копии сохранений хр�
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "While you're signed in, backups of your saves are also kept with your Quiver account, so they follow you to another device. Each app's Saves tab has its own switch."
 msgstr "Пока вы в аккаунте, копии сохранений хранятся и в аккаунте Quiver, чтобы они были доступны на другом устройстве. На вкладке «Сохранения» каждого приложения есть свой переключатель."
-
-#. Settings: description under the Cloud saves heading, while it's open
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "While you're signed in, backups of your saves are kept with your Quiver account too, so they follow you to another computer. See how much space they use."
-msgstr ""
-
-#. Settings on Android: description under the Cloud saves heading, while it's open
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "While you're signed in, backups of your saves are kept with your Quiver account too, so they follow you to another device. See how much space they use."
-msgstr ""
 
 #. Settings → Sounds, Advanced: a sound to pick
 #: ../../apps/launcher/src/settings-page.tsx

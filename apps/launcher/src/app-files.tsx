@@ -11,9 +11,11 @@ import { FilePlus } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
+import { Field } from "@quiverlauncher/ui/controls";
 import { PanelFormHead } from "./detail";
 import { DIALOG_TITLE_CLASS } from "./library";
 import { native } from "./native";
+import { OptionText, SETTINGS_FIELD_CLASS, SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { PORTABLE_FILE, uniqueFiles, useLauncher } from "./store";
 import { installPreference, type InstallPreference } from "./assets";
 
@@ -210,42 +212,58 @@ export function PortableDefaultSetting() {
   const { config, settings, setSettings } = useLauncher();
   if (config.os === "android" || config.os === "ios") return null;
   return (
-    <section className="settings-section" aria-label={t`New installs`}>
-      <label className="toggle">
-        <input type="checkbox" checked={Boolean(settings.portableByDefault)} onChange={(e) => setSettings({ ...settings, portableByDefault: e.target.checked || undefined })} />
-        <span>
-          <Trans comment="Setting: new installs get a portable.txt file">
-            Add <code>portable.txt</code>
-          </Trans>
-        </span>
+    <section className="settings-section grid grid-cols-[minmax(0,1fr)] gap-3 border-t-0 pt-0" aria-label={t`New installs`}>
+      <label className={settingsToggleClass(Boolean(settings.portableByDefault))}>
+        <input
+          className={SETTINGS_SWITCH_CLASS}
+          type="checkbox"
+          checked={Boolean(settings.portableByDefault)}
+          onChange={(e) => setSettings({ ...settings, portableByDefault: e.target.checked || undefined })}
+        />
+        <OptionText
+          name={
+            <Trans comment="Setting: new installs get a portable.txt file">
+              Add <code>portable.txt</code>
+            </Trans>
+          }
+          description={
+            <Trans>Apps that support it keep their saves and settings in their own folder. Apps you&apos;ve already installed don&apos;t change.</Trans>
+          }
+        />
       </label>
-      <p className="muted">
-        <Trans>Apps that support it keep their saves and settings in their own folder. Apps you&apos;ve already installed don&apos;t change.</Trans>
-      </p>
       {config.os === "windows" && (
-        <>
-          <label className="toggle">
-            <input type="checkbox" checked={Boolean(settings.runSetupPrograms)} onChange={(e) => setSettings({ ...settings, runSetupPrograms: e.target.checked || undefined })} />
-            <span>
-              <Trans comment="Setting: a download that's a Windows setup program runs while it installs">Run setup programs</Trans>
-            </span>
-          </label>
-          <p className="muted">
-            {settings.runSetupPrograms ? (
-              <Trans>When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed.</Trans>
-            ) : (
-              <Trans>A download that&apos;s a setup program stays in the app&apos;s folder as it is, and Play starts it, so you install the app yourself.</Trans>
-            )}
-          </p>
-        </>
+        <label className={settingsToggleClass(Boolean(settings.runSetupPrograms))}>
+          <input
+            className={SETTINGS_SWITCH_CLASS}
+            type="checkbox"
+            checked={Boolean(settings.runSetupPrograms)}
+            onChange={(e) => setSettings({ ...settings, runSetupPrograms: e.target.checked || undefined })}
+          />
+          <OptionText
+            name={<Trans comment="Setting: a download that's a Windows setup program runs while it installs">Run setup programs</Trans>}
+            description={
+              settings.runSetupPrograms ? (
+                <Trans>When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed.</Trans>
+              ) : (
+                <Trans>A download that&apos;s a setup program stays in the app&apos;s folder as it is, and Play starts it, so you install the app yourself.</Trans>
+              )
+            }
+          />
+        </label>
       )}
       {config.os === "linux" && (
-        <label className="panel-field grid gap-[5px]">
-          <span className="field-label text-[13px] font-medium text-text-3">
-            <Trans>Download format</Trans>
-          </span>
+        <Field
+          className={SETTINGS_FIELD_CLASS}
+          label={
+            <OptionText
+              name={<Trans>Download format</Trans>}
+              description={
+                <Trans>When a release has the same Linux build as an archive, an AppImage or a Flatpak, new installs take this one. Each app keeps its own on updates, and you can change it on its Manage tab.</Trans>
+              }
+            />
+          }
+        >
           <select
-            className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px]"
             value={installPreference(settings)}
             onChange={(e) => {
               const { preferFlatpak: _, ...rest } = settings;
@@ -258,10 +276,7 @@ export function PortableDefaultSetting() {
             <option value="appimage">AppImage</option>
             <option value="flatpak">Flatpak</option>
           </select>
-          <small className="muted text-[13px] text-muted">
-            <Trans>When a release has the same Linux build as an archive, an AppImage or a Flatpak, new installs take this one. Each app keeps its own on updates, and you can change it on its Manage tab.</Trans>
-          </small>
-        </label>
+        </Field>
       )}
     </section>
   );

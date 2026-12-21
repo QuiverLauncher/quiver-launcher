@@ -34,7 +34,7 @@ export function CustomGames() {
     return changed.length ? [{ item, changed, entry: catalog[item.id] }] : [];
   });
   return (
-    <div className="custom-games grid gap-3" role="group" aria-label={t`Custom games`}>
+    <>
       <SettingsGroup icon={<SlidersHorizontal size={16} aria-hidden="true" />} title={<Trans comment="Heading in Settings → Saves: the apps the player changed on their pages">Custom games</Trans>} />
       <p className="muted m-0 text-[13px] text-muted">
         {games.length ? (
@@ -69,6 +69,6 @@ export function CustomGames() {
           })}
         </ul>
       )}
-    </div>
+    </>
   );
 }

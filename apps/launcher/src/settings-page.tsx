@@ -48,7 +48,21 @@ import { INTERFACE_SIZES, boxZoom } from "./zoom";
 import { GameCopySettings } from "./own-copy-settings";
 import { foldersOn, shortcutsOn, useConsolePicks } from "./detail";
 import { filterSettings, highlightMatches } from "./settings-search";
-import { OptionText, SettingsDivider, SettingsGroup, SettingsHeading } from "./settings-heading";
+import {
+  HOME_CHOICE_CLASS,
+  HOME_CHOICE_LABEL_CLASS,
+  HOME_CHOICE_ROW_CLASS,
+  HOME_SEG_BTN_CLASS,
+  HOME_SEGMENTED_CLASS,
+  OptionText,
+  SETTINGS_FIELD_CLASS,
+  SETTINGS_SECTION_CLASS,
+  SETTINGS_SWITCH_CLASS,
+  SettingsDivider,
+  SettingsGroup,
+  SettingsHeading,
+  settingsToggleClass,
+} from "./settings-heading";
 import { dropOwn, forLayout, hasOwn, keepsOwn, ownAllowed, savePart, toggleOwn, type OwnPart } from "./layout-settings";
 import { CustomDot } from "./look-dot";
 import { BANNER_SCROLLS, type Layout } from "./view";
@@ -67,37 +81,6 @@ const SECTIONS: [Section, MessageDescriptor, ReactNode][] = [
 ];
 /** The narrowest window, in CSS pixels at the interface size, the list fits beside a section in. */
 const SIDE_BY_SIDE_WIDTH = 720;
-
-const SETTINGS_SWITCH_CLASS =
-  "m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full bg-line-strong bg-[image:radial-gradient(circle,#fff_6px,transparent_6.5px)] bg-size-[20px_20px] bg-left bg-no-repeat transition-[background-position,background-color] duration-150 ease-in-out checked:bg-[color-mix(in_srgb,var(--accent)_85%,#000)] checked:bg-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45";
-
-function settingsToggleClass(checked: boolean, opts?: { disabled?: boolean; dependent?: boolean }) {
-  const base =
-    "toggle box-border ml-5 -mr-3 flex min-h-12 max-w-none flex-row-reverse flex-nowrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-3 py-0 text-[14px] font-[550] transition-[background-color,color] duration-180 [.settings-section_.settings-section>&]:-ml-3 [.toggle+&]:-mt-3 [.ql-field+&]:-mt-3";
-  const dep = opts?.dependent ? " settings-dependent [&>.option-text]:ml-5" : "";
-  if (opts?.disabled) {
-    return `${base}${dep} cursor-not-allowed opacity-40 grayscale hover:bg-transparent`;
-  }
-  const tone = checked
-    ? 'cursor-pointer text-[color-mix(in_srgb,var(--text-2)_50%,#fff)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [[data-theme="light"]_&]:text-fg [[data-theme="light"]_&]:hover:text-strong'
-    : 'cursor-pointer text-[color-mix(in_srgb,var(--text-2)_66%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [&_.option-description]:text-[color-mix(in_srgb,var(--muted)_76%,transparent)] hover:[&_.option-description]:text-muted [[data-theme="light"]_&]:text-[color-mix(in_srgb,var(--text-2)_70%,transparent)] [[data-theme="light"]_&]:hover:text-strong [[data-theme="light"]_&_.option-description]:text-[color-mix(in_srgb,var(--muted)_85%,transparent)]';
-  return `${base}${dep} ${tone}`;
-}
-
-const SETTINGS_FIELD_CLASS =
-  'box-border ml-5 -mr-3 flex min-h-12 max-w-none cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-3 py-0 text-[14px] text-text-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [[data-theme="light"]_&]:hover:text-strong [.settings-section_.settings-section>&]:-ml-3 [.toggle+&]:-mt-3 [.ql-field+&]:-mt-3 [&>.ql-field-label]:text-[14px] [&>.ql-field-label]:font-[550] [&>.ql-field-label]:text-inherit [&>select]:w-auto [&>select]:min-w-0 [&>select]:max-w-full [&>select]:flex-[0_1_220px] [&>select]:cursor-pointer [&>select]:transition-[background-color,color] [&>select]:duration-200 [&>select]:hover:border-line [&[data-on-control]>select]:bg-[color-mix(in_srgb,var(--accent)_5%,var(--field))] [&>.ql-field-hint]:basis-full [&>.ql-field-error]:basis-full';
-
-const SETTINGS_SECTION_CLASS =
-  "settings-section -mx-[min(18px,var(--gutter))] -mt-[7px] grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border-t-0 bg-strong/[0.046] p-[18px] pt-[25px] transition-[background-color] duration-180 motion-reduce:transition-none data-[folded=true]:mt-0 data-[folded=true]:pt-[18px] data-[folded=true]:not-data-[side-open]:bg-transparent data-[side-open]:bg-strong/[0.092] in-[.settings-results]:m-0 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 in-[[data-side-mode]]:mx-[-18px] in-[[data-side-mode]]:my-0 in-[[data-side-mode]]:px-[18px] in-[[data-side-mode]]:py-3 in-[[data-side-mode]]:not-data-[side-open]:hidden! in-[[data-side-mode]]:data-[side-open]:col-start-2 in-[[data-side-mode]]:data-[side-open]:row-start-1 in-[[data-side-mode]]:data-[side-open]:content-start in-[[data-side-mode]]:data-[side-open]:[&>h3]:hidden! in-[[data-side-closing]]:data-[side-open]:bg-transparent in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:opacity-0 in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:transition-opacity in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:duration-180 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:relative in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:top-0 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:left-[calc(-1*var(--side-pull,0px))] in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:col-start-1 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:transition-opacity in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:delay-[80ms] in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:duration-180 motion-reduce:in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:transition-none [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden [&:not([data-folded='true'])>h3+*]:mt-3 in-[[data-side-mode]]:data-[side-open]:[&>h3+*]:mt-0 [&>:not(h3,.settings-group-title,.settings-divider,.toggle,.ql-field,.home-choice)]:ml-8 [&_.settings-section>:not(h3)]:ml-0 [&>button]:justify-self-start";
-
-const HOME_CHOICE_CLASS = "view-options home-choice mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0";
-const HOME_CHOICE_ROW_CLASS =
-  "view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5";
-const HOME_CHOICE_LABEL_CLASS = "view-label text-[14px] font-[550] tracking-normal normal-case text-inherit";
-const HOME_SEGMENTED_CLASS =
-  "segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap";
-const HOME_SEG_BTN_CLASS =
-  "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-[pressed=false]:hover:[&>svg]:text-text-2 aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] aria-pressed:[&>svg]:text-accent in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal [&>svg]:shrink-0 [&>svg]:text-muted [&>svg]:transition-colors [&>svg]:duration-180";
 
 const SETTINGS_RANGE_CLASS =
   "m-0 h-1 cursor-pointer appearance-none rounded-full border-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--accent)_70%,white)_var(--fill,50%),color-mix(in_srgb,var(--strong)_16%,transparent)_var(--fill,50%))] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent";
@@ -458,11 +441,6 @@ function CloudSavesPart({ shown }: { shown?: boolean }) {
     >
       {/* Its places, each a group under its title, as Interface's: Cloud saves, Sync folder (not on Android), and the apps given settings of their own. */}
       <SettingsGroup icon={<Cloud size={16} aria-hidden="true" />} title={<Trans>Cloud saves</Trans>} />
-      <p className="muted m-0 text-[13px] text-muted">
-        {config.os === "android"
-          ? t({ message: "While you're signed in, backups of your saves are kept with your Quiver account too, so they follow you to another device. See how much space they use.", comment: "Settings on Android: description under the Cloud saves heading, while it's open" })
-          : t({ message: "While you're signed in, backups of your saves are kept with your Quiver account too, so they follow you to another computer. See how much space they use.", comment: "Settings: description under the Cloud saves heading, while it's open" })}
-      </p>
       <CloudSavesSettings />
       {savesOnComputer(config.os) && <SyncFolderSettings />}
       <CustomGames />
@@ -1015,7 +993,7 @@ function useFolding(page: { current: HTMLElement | null }) {
         const b = document.createElement("button");
         b.type = "button";
         b.className =
-          'settings-side-item relative mr-0 -ml-[18px] grid min-h-0 cursor-pointer grid-cols-[20px_auto_auto_1fr] items-center justify-stretch gap-x-2.5 gap-y-0.5 rounded-[10px] border-0 bg-transparent px-[18px] py-3 text-left text-[19px] font-bold text-text-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] hover:text-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[open]:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] data-[open]:text-strong in-[[data-side-closing]]:data-[open]:bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] motion-reduce:transition-none [[data-theme="light"]_&]:text-[#536175] [[data-theme="light"]_&]:hover:text-[#334155] [[data-theme="light"]_&]:data-[open]:text-[#334155] after:absolute after:top-1/2 after:left-[5px] after:h-[22px] after:w-[3px] after:-translate-y-1/2 after:scale-y-0 after:rounded-[3px] after:bg-accent after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[\'\'] data-[open]:after:scale-y-100 data-[open]:after:opacity-100 in-[[data-side-closing]]:data-[open]:after:scale-y-0 in-[[data-side-closing]]:data-[open]:after:opacity-0 [&>svg]:col-start-1 [&>svg]:block [&>svg]:h-5 [&>svg]:w-5 [&>svg]:min-w-5 [&>svg]:transition-colors [&>svg]:duration-180 data-[open]:[&>svg]:text-accent in-[[data-side-closing]]:data-[open]:[&>svg]:text-inherit';
+          'settings-side-item relative mr-0 -ml-[18px] grid min-h-0 cursor-pointer grid-cols-[20px_auto_auto_1fr] items-center justify-stretch gap-x-2.5 gap-y-0.5 rounded-[10px] border-0 bg-transparent py-3 pr-9 pl-[18px] text-left text-[19px] font-bold text-text-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] hover:text-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[open]:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] data-[open]:text-strong in-[[data-side-closing]]:data-[open]:bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] motion-reduce:transition-none [[data-theme="light"]_&]:text-[#536175] [[data-theme="light"]_&]:hover:text-[#334155] [[data-theme="light"]_&]:data-[open]:text-[#334155] after:absolute after:top-1/2 after:left-[5px] after:h-[22px] after:w-[3px] after:-translate-y-1/2 after:scale-y-0 after:rounded-[3px] after:bg-accent after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[\'\'] data-[open]:after:scale-y-100 data-[open]:after:opacity-100 in-[[data-side-closing]]:data-[open]:after:scale-y-0 in-[[data-side-closing]]:data-[open]:after:opacity-0 [&>svg]:col-start-1 [&>svg]:block [&>svg]:h-5 [&>svg]:w-5 [&>svg]:min-w-5 [&>svg]:transition-colors [&>svg]:duration-180 data-[open]:[&>svg]:text-accent in-[[data-side-closing]]:data-[open]:[&>svg]:text-inherit';
         b.dataset.key = keyOf(h);
         const icon = h.querySelector(":scope > svg");
         if (icon) b.append(icon.cloneNode(true));
@@ -1832,17 +1810,13 @@ function AddQuiverToSteam() {
     ).finally(() => setBusy(false));
   };
   return (
-    <div className="settings-section steam-row -mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 border-t-0 pt-0">
+    <div className="steam-row grid grid-cols-[minmax(0,1fr)] gap-2">
       {/* One row as a setting's: its name and a short line on the left, the button on the right. */}
-      <div className="steam-row-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 transition-colors duration-180">
-        <span className="steam-row-text grid min-w-0 gap-0.5">
-          <span className="steam-row-name inline-flex items-center gap-2 text-[14px] font-[550] text-text-2">
-            <Trans comment="Setting: adds Quiver Launcher to Steam">Add to Steam</Trans>
-          </span>
-          <span className="muted text-[12.5px] font-normal text-muted">
-            <Trans comment="Settings → Behavior: under Add Quiver Launcher to Steam">Start Quiver from Steam and its Big Picture.</Trans>
-          </span>
-        </span>
+      <div className="steam-row-line -mx-3 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-1 transition-colors duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]">
+        <OptionText
+          name={<Trans comment="Setting: adds Quiver Launcher to Steam">Add to Steam</Trans>}
+          description={<Trans comment="Settings → Behavior: under Add Quiver Launcher to Steam">Start Quiver from Steam and its Big Picture.</Trans>}
+        />
         <Button className="flex-none" disabled={blocked} busy={busy} onClick={add} data-search={t({ message: "shortcut big picture game mode steam deck non-steam", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Add Quiver Launcher to Steam" })}>
           <Trans comment="Button: adds Quiver Launcher to Steam">Add</Trans>
           <FaSteam size={15} className="steam-logo text-[#1a9fff]" aria-hidden="true" />
@@ -1971,10 +1945,8 @@ function LibrarySettings() {
       <PlatformChoice inSettings />
       <TagSettings />
       {/* The same list as Discover's View menu: untick a row to hide it, and move rows up or down. */}
-      <section aria-label={t({ message: "Discover rows", comment: "Settings section: which rows Discover shows, and in what order" })}>
-        <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
-        <DiscoverRowOptions />
-      </section>
+      <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
+      <DiscoverRowOptions />
     </SubSection>
   );
 }
@@ -3635,7 +3607,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
               <Trans>Name system folders</Trans>
             </span>
             <select
-              className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px] text-[13px] text-fg focus:border-accent"
+              className="h-9 min-w-0 max-w-full rounded-lg border border-line bg-field px-3 text-[13px] text-fg transition-colors hover:border-muted focus:border-accent"
               value={settings.systemFolderNames ?? "short"}
               onChange={(e) => setSettings({ ...settings, systemFolderNames: e.target.value === "full" ? "full" : undefined })}
             >

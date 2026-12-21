@@ -1482,7 +1482,7 @@ export function useBrowseCards() {
 export function BrowseCardOptions() {
   const { look, details, wrap, set } = useBrowseCards();
   return (
-    <div className="view-options card-options grid max-w-[460px] gap-1.5">
+    <div className="view-options card-options grid max-w-[460px] gap-1.5 in-[.settings-pane]:max-w-none">
       <Choice label={t({ message: "Card style", comment: "Browse view option" })} options={CARD_LOOKS} icons={LOOK_ICONS} value={look} onChange={(look) => set({ look })} />
       <WrapNamesToggle value={wrap} onChange={(wrap) => set({ wrap })} />
       <div className="card-preview grid grid-cols-[max-content_minmax(170px,1fr)] items-start gap-4 max-[520px]:grid-cols-[max-content_minmax(150px,1fr)] max-[520px]:gap-2.5 max-[359px]:grid-cols-[minmax(0,1fr)] [&>:only-child]:col-span-full">

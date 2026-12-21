@@ -6,7 +6,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { usePadLabels, usePads } from "./pad-hints";
 import { useLauncher } from "./store";
-import { OptionText } from "./settings-heading";
+import { HOME_CHOICE_CLASS, HOME_CHOICE_LABEL_CLASS, HOME_CHOICE_ROW_CLASS, HOME_SEG_BTN_CLASS, HOME_SEGMENTED_CLASS, OptionText, SETTINGS_FIELD_CLASS, SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { Field } from "@quiverlauncher/ui/controls";
 import { useLibraryView } from "./library-view";
 import { ACTIONS, ACTION_NAMES, DEFAULT_KEYS, DEFAULT_PAD, assign, captureNext, confirmBackSwapped, label, swapConfirmBack, withDefaults, type Action } from "./spatial";
@@ -35,9 +35,12 @@ export function ControlSettings() {
   return (
     <>
       {pads.length ? (
-        <ol className="pads m-0 pl-5 text-[13px] text-fg">
+        <ol className="pads m-0 grid list-none gap-1 p-0 text-[13px] text-muted">
           {pads.map((name, i) => (
-            <li key={i}>{name}</li>
+            <li key={i} className="inline-flex items-center gap-2 text-fg">
+              <Gamepad2 size={14} className="shrink-0 text-accent" aria-hidden="true" />
+              <span>{name}</span>
+            </li>
           ))}
         </ol>
       ) : (
@@ -45,17 +48,17 @@ export function ControlSettings() {
           <Trans>No controllers detected. Connect one and it appears here.</Trans>
         </p>
       )}
-      <label className="toggle flex items-center gap-2">
-        <input type="checkbox" checked={!settings.padOff} onChange={(e) => setSettings({ ...settings, padOff: !e.target.checked })} />
+      <label className={settingsToggleClass(!settings.padOff)}>
+        <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.padOff} onChange={(e) => setSettings({ ...settings, padOff: !e.target.checked })} />
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller">Use controllers</Trans>} description={<Trans>Use controllers to move around Quiver</Trans>} />
       </label>
       {/* The library's Simple layout with a controller: never, as soon as one connects, or once one is pressed (library-view.tsx). */}
-      <div className="view-options home-choice settings-dependent mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0">
-        <div className="view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5">
-          <span className="view-label text-[14px] font-[550] tracking-normal normal-case text-inherit">
+      <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
+        <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
+          <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
             <Trans comment="Setting: the library's Simple layout with a controller">Controller activates Simple mode</Trans>
           </span>
-          <div className="segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap" role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
+          <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
             {(
               [
                 ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" }), <CircleOff size={14} aria-hidden="true" />],
@@ -66,7 +69,7 @@ export function ControlSettings() {
               <button
                 key={v}
                 type="button"
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] aria-pressed:[&>svg]:text-accent in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal [&>svg]:shrink-0 [&>svg]:text-muted"
+                className={HOME_SEG_BTN_CLASS}
                 aria-pressed={view.rowOnPad === v}
                 disabled={settings.padOff}
                 onClick={() => set({ rowOnPad: v })}
@@ -78,8 +81,9 @@ export function ControlSettings() {
           </div>
         </div>
       </div>
-      <label className="toggle settings-dependent flex items-center gap-2">
+      <label className={settingsToggleClass(!settings.padHintsOff, { disabled: Boolean(settings.padOff), dependent: true })}>
         <input
+          className={SETTINGS_SWITCH_CLASS}
           type="checkbox"
           checked={!settings.padHintsOff}
           disabled={settings.padOff}
@@ -87,8 +91,9 @@ export function ControlSettings() {
         />
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: what the buttons do, along the bottom">Button hints</Trans>} description={<Trans>Show what the buttons do along the bottom while a controller is connected</Trans>} />
       </label>
-      <label className="toggle settings-dependent flex items-center gap-2">
+      <label className={settingsToggleClass(!settings.padHintIconsOff, { disabled: Boolean(settings.padOff || settings.padHintsOff), dependent: true })}>
         <input
+          className={SETTINGS_SWITCH_CLASS}
           type="checkbox"
           checked={!settings.padHintIconsOff}
           disabled={settings.padOff || settings.padHintsOff}
@@ -97,12 +102,12 @@ export function ControlSettings() {
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: small action icons beside button hints">Action icons</Trans>} description={<Trans>Show a small icon beside each button hint</Trans>} />
       </label>
       {/* As the controller used last names its buttons, or drawn by their places, the same for every controller (pad-glyph.tsx). */}
-      <div className="view-options home-choice settings-dependent mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0">
-        <div className="view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5">
-          <span className="view-label text-[14px] font-[550] tracking-normal normal-case text-inherit">
+      <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
+        <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
+          <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
             <Trans comment="Setting: how the controller's buttons are shown in the hints and prompts">Button prompts</Trans>
           </span>
-          <div className="segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap" role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
+          <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
             {(
               [
                 [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" }), <Gamepad2 size={14} aria-hidden="true" />],
@@ -113,7 +118,7 @@ export function ControlSettings() {
               <button
                 key={says}
                 type="button"
-                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] aria-pressed:[&>svg]:text-accent in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal [&>svg]:shrink-0 [&>svg]:text-muted"
+                className={HOME_SEG_BTN_CLASS}
                 aria-pressed={settings.padPrompts === v}
                 disabled={settings.padOff}
                 onClick={() => setSettings({ ...settings, padPrompts: v })}
@@ -125,8 +130,9 @@ export function ControlSettings() {
           </div>
         </div>
       </div>
-      <label className="toggle settings-dependent flex items-center gap-2">
+      <label className={settingsToggleClass(confirmBackSwapped(bindings.pad), { disabled: Boolean(settings.padOff), dependent: true })}>
         <input
+          className={SETTINGS_SWITCH_CLASS}
           type="checkbox"
           checked={confirmBackSwapped(bindings.pad)}
           disabled={settings.padOff}
@@ -138,11 +144,14 @@ export function ControlSettings() {
         />
       </label>
       {/* Heard while a game runs in front of Quiver, which otherwise lets go of the controllers (gamepad.rs). */}
-      <label className="toggle flex items-center gap-2">
-        <input type="checkbox" checked={!settings.closeComboOff} onChange={(e) => setSettings({ ...settings, closeComboOff: !e.target.checked })} />
+      <label className={settingsToggleClass(!settings.closeComboOff)}>
+        <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.closeComboOff} onChange={(e) => setSettings({ ...settings, closeComboOff: !e.target.checked })} />
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: holding buttons closes the game">Close games with buttons</Trans>} description={<Trans>Close a game by holding buttons together for a second, for games with no way to quit</Trans>} />
       </label>
-      <Field className="settings-dependent" label={<Trans>Buttons that close a game</Trans>}>
+      <Field
+        className={`${SETTINGS_FIELD_CLASS} settings-dependent [&>.ql-field-label]:ml-5${settings.closeComboOff ? " cursor-not-allowed opacity-40 grayscale hover:bg-transparent" : ""}`}
+        label={<Trans>Buttons that close a game</Trans>}
+      >
         <select
           disabled={settings.closeComboOff}
           value={closeCombo.join("+")}
@@ -156,8 +165,8 @@ export function ControlSettings() {
         </select>
       </Field>
       {config.os === "linux" && (
-        <label className="toggle flex items-center gap-2">
-          <input type="checkbox" checked={Boolean(settings.selectPointer)} onChange={(e) => setSettings({ ...settings, selectPointer: e.target.checked || undefined })} />
+        <label className={settingsToggleClass(Boolean(settings.selectPointer))}>
+          <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={Boolean(settings.selectPointer)} onChange={(e) => setSettings({ ...settings, selectPointer: e.target.checked || undefined })} />
           <OptionText
             name={<Trans comment="Setting in Settings → Controllers → Controller, Linux only">Mouse pointer with Select</Trans>}
             description={<Trans>While a game runs, hold Select for a mouse pointer: the right stick moves it, RT clicks, LT right-clicks, the left stick scrolls</Trans>}

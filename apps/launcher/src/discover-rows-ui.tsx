@@ -32,7 +32,7 @@ export function DiscoverRowOptions() {
     change((saved) => movedRow(usual, saved, key, by));
   };
   return (
-    <div className="view-options discover-rows grid max-w-[460px] gap-1.5">
+    <div className="view-options discover-rows grid max-w-[460px] gap-1.5 in-[.settings-pane]:max-w-none">
       <ol ref={list} className="discover-row-list m-0 grid list-none gap-0.5 p-0">
         {rows.map(({ key, hidden }, i) => {
           const name = names[key] ?? key;

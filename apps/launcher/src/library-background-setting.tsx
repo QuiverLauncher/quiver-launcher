@@ -4,7 +4,7 @@
  * Background section (library-view.tsx).
  */
 import { useContext, useState } from "react";
-import { FileImage } from "lucide-react";
+import { Droplets, FileImage, SunDim } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { Button } from "@quiverlauncher/ui/controls";
@@ -37,8 +37,8 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
   const blurPx = BLURS[settings.libraryBackgroundBlur ?? 0];
   const brightness = 1 - DARKENS[settings.libraryBackgroundDarken ?? 0];
   return (
-    <fieldset className="view-fieldset m-0 grid min-w-0 gap-2 border-0 bg-transparent p-0 transition-opacity duration-150 disabled:opacity-40 in-[.view-options.sectioned]:py-0.5" disabled={disabled}>
-      <div className="steam-row-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 transition-colors duration-180">
+    <fieldset className="view-fieldset m-0 grid min-w-0 gap-1.5 border-0 bg-transparent p-0 transition-opacity duration-150 disabled:opacity-40 in-[.view-options.sectioned]:py-0.5" disabled={disabled}>
+      <div className="steam-row-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg p-2 transition-colors duration-180 in-[.view-section-body]:mr-0 in-[.view-section-body]:ml-1">
         <OptionText
           name={
             <span className="inline-flex items-center gap-1.5">
@@ -66,12 +66,13 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
       </div>
       {(
         [
-          ["libraryBackgroundDarken", t({ message: "Darken", comment: "Setting under the library's background Picture: how dark it's made" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
-          ["libraryBackgroundBlur", t({ message: "Blur", comment: "Setting under the library's background Picture: how blurred it is" }), [t`None`, t`Light`, t`Medium`, t`Strong`]],
+          ["libraryBackgroundDarken", t({ message: "Darken", comment: "Setting under the library's background Picture: how dark it's made" }), <SunDim size={15} aria-hidden="true" />, [t`None`, t`Light`, t`Medium`, t`Strong`]],
+          ["libraryBackgroundBlur", t({ message: "Blur", comment: "Setting under the library's background Picture: how blurred it is" }), <Droplets size={15} aria-hidden="true" />, [t`None`, t`Light`, t`Medium`, t`Strong`]],
         ] as const
-      ).map(([key, label, steps]) => (
-        <div key={key} className="view-choice -mx-2 flex min-h-11 items-center justify-between gap-4 rounded-lg px-2 py-1.5 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] max-[520px]:flex-wrap max-[520px]:gap-y-1.5">
-          <span className="view-label inline-flex items-center text-[13px] font-medium text-fg">
+      ).map(([key, label, icon, steps]) => (
+        <div key={key} className='view-choice inline-choice -mx-2 flex min-w-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 rounded-lg p-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.view-section-body]:mr-0 in-[.view-section-body]:ml-1 in-[.view-section-body]:hover:bg-transparent in-[.view-options.sectioned]:m-0 in-[.view-options.sectioned]:bg-transparent in-[.view-options.sectioned]:px-2.5 in-[.view-options.sectioned]:py-2 in-[.view-options.sectioned]:hover:bg-black/18 in-[.view-options.sectioned]:[[data-theme="light"]_&]:hover:bg-[color-mix(in_srgb,var(--strong)_6%,transparent)] in-[.view-options.sectioned]:in-[fieldset:disabled]:hover:bg-transparent'>
+          <span className="view-label with-icon inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase [&>svg]:shrink-0">
+            {icon}
             {label}
             <LookDot keys={[key]} />
           </span>

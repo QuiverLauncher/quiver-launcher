@@ -7,7 +7,7 @@ import { useAccount } from "./account";
 import { native, type PadLabels } from "./native";
 import { captureFailure, setTelemetryAccount, setTelemetryEnabled, setTelemetryLocal, startTelemetry, telemetryAvailable, track, useTelemetryChoice } from "./telemetry";
 import { settingsSummary } from "./usage-summary";
-import { OptionText, SettingsGroup } from "./settings-heading";
+import { OptionText, SETTINGS_SWITCH_CLASS, SettingsGroup, settingsToggleClass } from "./settings-heading";
 import { ChartNoAxesColumn } from "lucide-react";
 
 let started = false;
@@ -78,8 +78,14 @@ export function TelemetrySetting({ inSetup = false }: { inSetup?: boolean }) {
   return (
     <>
       {!inSetup && <SettingsGroup icon={<ChartNoAxesColumn size={16} aria-hidden="true" />} title={t`Usage data`} />}
-      <label className="toggle flex items-center gap-2">
-        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+      <label
+        className={
+          inSetup
+            ? "toggle flex cursor-pointer flex-row-reverse items-center justify-between gap-4 rounded-xl border border-line bg-panel px-4 py-3 text-[14px] font-[550] text-fg transition-colors hover:border-line-strong"
+            : settingsToggleClass(enabled)
+        }
+      >
+        <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         <OptionText
           name={<Trans>Send usage data</Trans>}
           description={

@@ -9,6 +9,7 @@ import { ArchiveRestore } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
+import { Button } from "@quiverlauncher/ui/controls";
 import type { MessageDescriptor } from "@lingui/core";
 import { native, type Snapshot, type StateProblem } from "./native";
 
@@ -110,12 +111,12 @@ export function Snapshots() {
   const [error, setError] = useState<string | null>(null);
   if (!snapshots)
     return (
-      <button
-        className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-line bg-field px-3.5 py-2 text-sm font-medium text-fg transition-colors hover:bg-field-hover hover:text-strong"
+      <Button
+        className="justify-self-start"
         onClick={() => native.listSnapshots().then(setSnapshots, (e) => setError(String(e)))}
       >
         <ArchiveRestore size={15} aria-hidden="true" /> <Trans>Choose a backup…</Trans>
-      </button>
+      </Button>
     );
   const taken = asking ? when(asking.at) : "";
   const count = asking?.apps ?? 0;
@@ -127,18 +128,12 @@ export function Snapshots() {
             {t`Replace your library with the one from ${taken} (${plural(count, { one: "# app", other: "# apps" })})? Your library as it is now is kept as a backup too.`}
           </p>
           <div className="row flex flex-wrap items-center gap-2">
-            <button
-              className="primary inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-              onClick={() => restore(asking.id).catch((e) => setError(String(e)))}
-            >
+            <Button variant="main" className="flex-1" onClick={() => restore(asking.id).catch((e) => setError(String(e)))}>
               <Trans>Restore</Trans>
-            </button>
-            <button
-              className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-field px-3.5 py-1.5 text-sm font-medium text-fg transition-colors hover:bg-field-hover hover:text-strong"
-              onClick={() => setAsking(null)}
-            >
+            </Button>
+            <Button className="flex-1" onClick={() => setAsking(null)}>
               <Trans>Cancel</Trans>
-            </button>
+            </Button>
           </div>
         </div>
       ) : snapshots.length ? (
