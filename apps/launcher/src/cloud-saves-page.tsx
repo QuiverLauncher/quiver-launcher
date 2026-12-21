@@ -16,6 +16,7 @@ import { onSavesChanged, savesChanged, savesOf } from "./saves";
 import { fetchCopy, sendBackup, type CloudCopy, type CloudUsage } from "./cloud-saves";
 import { SYSTEM_NAMES, when } from "./saves-tab";
 import { useAccount } from "./account";
+import { OptionText, SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { useLauncher } from "./store";
 
 type App = CloudUsage["apps"][number];
@@ -117,30 +118,24 @@ export function CloudSavesSettings() {
 
   const cloudOn = !settings.cloudSavesOff;
   const toggle = (
-    <div className="telemetry-setting grid gap-1">
-      <label
-        className={`toggle flex cursor-pointer items-center gap-2 text-[14px] font-[550] transition-colors duration-180 ${
-          cloudOn
-            ? 'text-[color-mix(in_srgb,var(--text-2)_50%,#fff)] hover:text-white [[data-theme="light"]_&]:text-fg [[data-theme="light"]_&]:hover:text-strong'
-            : 'text-[color-mix(in_srgb,var(--text-2)_66%,transparent)] hover:text-white [[data-theme="light"]_&]:text-[color-mix(in_srgb,var(--text-2)_70%,transparent)] [[data-theme="light"]_&]:hover:text-strong'
-        }`}
-      >
-        <input
-          type="checkbox"
-          className="m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full bg-line-strong bg-[image:radial-gradient(circle,#fff_6px,transparent_6.5px)] bg-size-[20px_20px] bg-left bg-no-repeat transition-[background-position,background-color] duration-150 ease-in-out checked:bg-[color-mix(in_srgb,var(--accent)_85%,#000)] checked:bg-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45"
-          checked={cloudOn}
-          onChange={(e) => setSettings({ ...settings, cloudSavesOff: e.target.checked ? undefined : true })}
-        />
-        <Trans>Cloud saves</Trans>
-      </label>
-      <p className="muted m-0 text-[13px] text-muted">
-        {android ? (
-          <Trans>While you&apos;re signed in, backups of your saves are also kept with your Quiver account, so they follow you to another device. Each app&apos;s Saves tab has its own switch.</Trans>
-        ) : (
-          <Trans>While you&apos;re signed in, backups of your saves are also kept with your Quiver account, so they follow you to another computer. Each app&apos;s Saves tab has its own switch.</Trans>
-        )}
-      </p>
-    </div>
+    <label className={settingsToggleClass(cloudOn)}>
+      <input
+        type="checkbox"
+        className={SETTINGS_SWITCH_CLASS}
+        checked={cloudOn}
+        onChange={(e) => setSettings({ ...settings, cloudSavesOff: e.target.checked ? undefined : true })}
+      />
+      <OptionText
+        name={<Trans>Cloud saves</Trans>}
+        description={
+          android ? (
+            <Trans>While you&apos;re signed in, backups of your saves are also kept with your Quiver account, so they follow you to another device. Each app&apos;s Saves tab has its own switch.</Trans>
+          ) : (
+            <Trans>While you&apos;re signed in, backups of your saves are also kept with your Quiver account, so they follow you to another computer. Each app&apos;s Saves tab has its own switch.</Trans>
+          )
+        }
+      />
+    </label>
   );
   if (!account.user || !api)
     return (

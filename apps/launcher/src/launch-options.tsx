@@ -8,7 +8,8 @@ import { useEffect, useState } from "react";
 import { SlidersHorizontal, SquareMenu } from "lucide-react";
 import { FaWindows } from "react-icons/fa6";
 import { t } from "@lingui/core/macro";
-import { SettingsHeading } from "./settings-heading";
+import { Field } from "@quiverlauncher/ui/controls";
+import { OptionText, SETTINGS_FIELD_CLASS, SETTINGS_SECTION_CLASS, SettingsHeading } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { PanelFormHead } from "./detail";
 import { native, type LaunchOptions, type Proton, type WindowsRunner } from "./native";
@@ -40,7 +41,7 @@ const folderName = (path: string) => path.replace(/[/\\]+$/, "").split(/[/\\]/).
  * What runs a program, as a dropdown: Automatic first, saying what it runs Windows programs with (`automatic`), then
  * Wine, each Proton found, and another Proton the player picks. `direct`: running the program itself, for one app.
  */
-export function RunnerSelect({ value, onChange, onError, automatic, direct }: { value: Runner; onChange: (runner: Runner) => void; onError: (error: string) => void; automatic: string; direct?: boolean }) {
+export function RunnerSelect({ value, onChange, onError, automatic, direct, className = "min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px]" }: { value: Runner; onChange: (runner: Runner) => void; onError: (error: string) => void; automatic: string; direct?: boolean; className?: string }) {
   const [protons, setProtons] = useState<Proton[]>([]);
   useEffect(() => {
     native.listProtons().then(setProtons, () => setProtons([]));
@@ -54,7 +55,7 @@ export function RunnerSelect({ value, onChange, onError, automatic, direct }: { 
   };
   const listed = value?.kind === "proton" && !protons.some((p) => p.path === value.path) ? [...protons, { name: folderName(value.path), path: value.path }] : protons;
   return (
-    <select className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px]" aria-label={t`Run with`} value={runnerValue(value)} onChange={(e) => pick(e.target.value)}>
+    <select className={className} aria-label={t`Run with`} value={runnerValue(value)} onChange={(e) => pick(e.target.value)}>
       <option value="">{automatic}</option>
       {direct && <option value="direct">{t`Nothing, run it directly`}</option>}
       <option value="wine">Wine</option>
@@ -140,29 +141,30 @@ export function OwnLauncherSetting() {
   const { config, settings, setSettings } = useLauncher();
   if (config.os === "android" || config.os === "ios") return null;
   return (
-    <section className="settings-section -mx-[min(18px,var(--gutter))] -mt-[7px] grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] pt-[25px] transition-[background-color] duration-180 data-[folded=true]:mt-0 data-[folded=true]:pt-[18px] data-[folded=true]:not-data-[side-open]:bg-transparent data-[side-open]:bg-strong/[0.092] in-[.settings-results]:m-0 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden" aria-label={t`When you press Play`}>
+    <section className={SETTINGS_SECTION_CLASS} aria-label={t`When you press Play`}>
       <SettingsHeading
         icon={<SquareMenu size={16} aria-hidden="true" />}
         title={<Trans>When you press Play</Trans>}
         summary={t({ message: "Skip or open an app's own launcher", comment: "Settings: short description under the When you press Play heading" })}
         details={t({ message: "Whether Play skips an app's own launcher window or opens it first. Each app's launch options can choose otherwise.", comment: "Settings: description under the When you press Play heading, while it's open" })}
       />
-      <label className="panel-field grid gap-[5px]">
-        <span className="field-label text-[13px] font-medium text-text-3">
-          <Trans>When you press Play</Trans>
-        </span>
+      <Field
+        className={SETTINGS_FIELD_CLASS}
+        label={
+          <OptionText
+            name={<Trans>When you press Play</Trans>}
+            description={<Trans>Some apps have their own launcher window for settings, controllers and mods.</Trans>}
+          />
+        }
+      >
         <select
-          className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px]"
           value={settings.openOwnLauncher !== false ? "own" : "straight"}
           onChange={(e) => setSettings({ ...settings, openOwnLauncher: e.target.value === "own" ? undefined : false })}
         >
           <option value="straight">{t`Go straight into the app`}</option>
           <option value="own">{t`Open the app's own launcher first`}</option>
         </select>
-      </label>
-      <p className="muted">
-        <Trans>Some apps have their own launcher window for settings, controllers and mods.</Trans>
-      </p>
+      </Field>
     </section>
   );
 }
@@ -174,25 +176,30 @@ export function WindowsRunnerSetting() {
   const [error, setError] = useState<string | null>(null);
   if (config.os !== "linux") return null;
   return (
-    <section className="settings-section -mx-[min(18px,var(--gutter))] -mt-[7px] grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] pt-[25px] transition-[background-color] duration-180 data-[folded=true]:mt-0 data-[folded=true]:pt-[18px] data-[folded=true]:not-data-[side-open]:bg-transparent data-[side-open]:bg-strong/[0.092] in-[.settings-results]:m-0 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden" aria-label={t`Windows apps`}>
+    <section className={SETTINGS_SECTION_CLASS} aria-label={t`Windows apps`}>
       <SettingsHeading
         icon={<FaWindows size={16} aria-hidden="true" />}
         title={<Trans>Windows apps</Trans>}
         summary={t({ message: "Run Windows apps on this computer", comment: "Settings: short description under the Windows apps heading" })}
         details={t({ message: "How apps made for Windows run on this computer: with a Proton that Steam has, with Wine, or with another runner. Each app's own launch options can choose another.", comment: "Settings: description under the Windows apps heading, while it's open" })}
       />
-      <label>
-        <Trans>Run with</Trans>{" "}
+      <Field
+        className={SETTINGS_FIELD_CLASS}
+        label={
+          <OptionText
+            name={<Trans>Run with</Trans>}
+            description={<Trans>Automatic uses a Proton that Steam has, which comes with what most games need, or Wine where there's no Proton. An app's own launch options can choose another.</Trans>}
+          />
+        }
+      >
         <RunnerSelect
+          className=""
           value={settings.windowsRunner}
           onChange={(runner) => (setError(null), setSettings({ ...settings, windowsRunner: runner?.kind === "direct" ? undefined : runner }))}
           onError={setError}
           automatic={automaticLine(automatic)}
         />
-      </label>
-      <p className="muted">
-        <Trans>Automatic uses a Proton that Steam has, which comes with what most games need, or Wine where there's no Proton. An app's own launch options can choose another.</Trans>
-      </p>
+      </Field>
       {error && <p className="job-error m-0 text-[13px] text-danger">{error}</p>}
     </section>
   );

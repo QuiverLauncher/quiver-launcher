@@ -74,7 +74,7 @@ export function GameCopySettings({ inSetup: _inSetup = false }: { inSetup?: bool
             <Trans>Add folders for a console</Trans>
           </span>
           <select
-            className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-2.5 py-[7px] text-[13px] text-fg focus:border-accent"
+            className="h-9 min-w-0 max-w-full rounded-lg border border-line bg-field px-3 text-[13px] text-fg transition-colors hover:border-muted focus:border-accent"
             value={adding}
             onChange={(e) => {
               const id = e.target.value;

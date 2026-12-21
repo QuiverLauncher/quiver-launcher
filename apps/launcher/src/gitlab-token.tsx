@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { FaGitlab } from "react-icons/fa6";
 import { t } from "@lingui/core/macro";
-import { SettingsHeading } from "./settings-heading";
+import { SETTINGS_SECTION_CLASS, SettingsHeading } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import { ApiError, createGitlab, type RateLimit } from "@quiverlauncher/api";
@@ -67,7 +67,7 @@ export function GitlabTokenSetting() {
   const most = limit?.limit.toLocaleString(i18n.locale);
   return (
     <section
-      className="settings-section gitlab-token grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] transition-[background-color] duration-180 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 data-[folded=true]:bg-transparent data-[side-open]:bg-strong/[0.092] [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden"
+      className={`${SETTINGS_SECTION_CLASS} gitlab-token`}
       aria-label={t`GitLab token`}
     >
       <SettingsHeading
@@ -83,19 +83,19 @@ export function GitlabTokenSetting() {
           </Trans>
         </p>
       )}
-      <input
-        className="min-h-[38px] w-full max-w-[380px] min-w-0 rounded-lg border border-line-strong bg-[var(--input-bg)] px-[11px] py-[7px] text-sm text-fg outline-none placeholder:text-muted focus:border-accent"
-        type="password"
-        aria-label={t`GitLab token`}
-        placeholder="glpat-…"
-        autoComplete="off"
-        spellCheck={false}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-      />
       <div className="row flex flex-wrap items-center gap-2">
+        <input
+          className="min-h-[38px] min-w-[200px] flex-1 rounded-lg border border-line-strong bg-[var(--input-bg)] px-[11px] py-[7px] text-sm text-fg outline-none placeholder:text-muted focus:border-accent"
+          type="password"
+          aria-label={t`GitLab token`}
+          placeholder="glpat-…"
+          autoComplete="off"
+          spellCheck={false}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
         <button
-          className="primary inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent transition-colors hover:enabled:bg-accent-hover"
+          className="primary inline-flex min-h-9 flex-none items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent transition-colors hover:enabled:bg-accent-hover"
           disabled={checking || !draft.trim() || draft.trim() === saved}
           onClick={() => void save(draft.trim())}
         >
@@ -103,7 +103,7 @@ export function GitlabTokenSetting() {
         </button>
         {saved && (
           <button
-            className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg transition-colors hover:enabled:bg-field-hover hover:enabled:text-strong"
+            className="inline-flex min-h-9 flex-none items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg transition-colors hover:enabled:bg-field-hover hover:enabled:text-strong"
             disabled={checking}
             onClick={() => void save("")}
           >

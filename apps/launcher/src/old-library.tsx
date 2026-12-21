@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArchiveRestore, Check, FolderInput, History, LoaderCircle, SettingsIcon, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
-import { SettingsHeading } from "./settings-heading";
+import { SETTINGS_SECTION_CLASS, SettingsHeading } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { bringsAlong, useLauncher } from "./store";
 import { native, type V3Library } from "./native";
@@ -274,7 +274,7 @@ export function FindOldLibrary({ shown }: { shown?: boolean }) {
   return (
     <section
       ref={section}
-      className="settings-section grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] transition-[background-color] duration-180 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 data-[folded=true]:bg-transparent data-[side-open]:bg-strong/[0.092] [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden"
+      className={SETTINGS_SECTION_CLASS}
       aria-label={t`Quiver Launcher 3`}
     >
       <SettingsHeading
@@ -299,7 +299,7 @@ export function FindOldLibrary({ shown }: { shown?: boolean }) {
       )}
       {library && !done && (
         <>
-          <p className="m-0 text-[13.5px] text-fg" role="status">{t`Found in ${library.folder}. This comes over:`}</p>
+          <p className="m-0 text-[13px] text-fg" role="status">{t`Found in ${library.folder}. This comes over:`}</p>
           <Brings library={library} />
           {movedHint(library) && <p className="muted m-0 text-[13px] text-muted">{movedHint(library)}</p>}
           <KeepNote library={library} />

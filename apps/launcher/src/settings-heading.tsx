@@ -5,6 +5,38 @@
  */
 import type { ReactNode, Ref } from "react";
 
+export const SETTINGS_SWITCH_CLASS =
+  "m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full bg-line-strong bg-[image:radial-gradient(circle,#fff_6px,transparent_6.5px)] bg-size-[20px_20px] bg-left bg-no-repeat transition-[background-position,background-color] duration-150 ease-in-out checked:bg-[color-mix(in_srgb,var(--accent)_85%,#000)] checked:bg-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45";
+
+export function settingsToggleClass(checked: boolean, opts?: { disabled?: boolean; dependent?: boolean }) {
+  const base =
+    "toggle box-border ml-5 -mr-3 flex min-h-12 max-w-none flex-row-reverse flex-nowrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-3 py-0 text-[14px] font-[550] transition-[background-color,color] duration-180 [.settings-section_.settings-section>&]:-ml-3 [.toggle+&]:-mt-3 [.ql-field+&]:-mt-3 in-[[data-side-mode]]:in-[[data-side-open]]:mr-[calc(-12px-var(--side-pull,0px))]";
+  const dep = opts?.dependent ? " settings-dependent [&>.option-text]:ml-5" : "";
+  if (opts?.disabled) {
+    return `${base}${dep} cursor-not-allowed opacity-40 grayscale hover:bg-transparent`;
+  }
+  const tone = checked
+    ? 'cursor-pointer text-[color-mix(in_srgb,var(--text-2)_50%,#fff)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [[data-theme="light"]_&]:text-fg [[data-theme="light"]_&]:hover:text-strong'
+    : 'cursor-pointer text-[color-mix(in_srgb,var(--text-2)_66%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [&_.option-description]:text-[color-mix(in_srgb,var(--muted)_76%,transparent)] hover:[&_.option-description]:text-muted [[data-theme="light"]_&]:text-[color-mix(in_srgb,var(--text-2)_70%,transparent)] [[data-theme="light"]_&]:hover:text-strong [[data-theme="light"]_&_.option-description]:text-[color-mix(in_srgb,var(--muted)_85%,transparent)]';
+  return `${base}${dep} ${tone}`;
+}
+
+export const SETTINGS_FIELD_CLASS =
+  'box-border ml-5 -mr-3 flex min-h-12 max-w-none cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-3 py-0 text-[14px] text-text-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [[data-theme="light"]_&]:hover:text-strong [.settings-section_.settings-section>&]:-ml-3 [.toggle+&]:-mt-3 [.ql-field+&]:-mt-3 in-[[data-side-mode]]:in-[[data-side-open]]:mr-[calc(-12px-var(--side-pull,0px))] [&>.ql-field-label]:min-w-0 [&>.ql-field-label]:flex-[1_1_180px] [&>.ql-field-label]:text-[14px] [&>.ql-field-label]:font-[550] [&>.ql-field-label]:text-inherit [&>select]:w-auto [&>select]:min-w-[min(100%,220px)] [&>select]:max-w-full [&>select]:flex-[0_1_auto] [&>select]:cursor-pointer [&>select]:transition-[background-color,color] [&>select]:duration-200 [&>select]:hover:border-line [&[data-on-control]>select]:bg-[color-mix(in_srgb,var(--accent)_5%,var(--field))] [&>.ql-field-hint]:basis-full [&>.ql-field-error]:basis-full';
+
+export const SETTINGS_SECTION_CLASS =
+  "settings-section -mx-[min(18px,var(--gutter))] -mt-[7px] grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border-t-0 bg-strong/[0.046] p-[18px] pt-[25px] transition-[background-color] duration-180 motion-reduce:transition-none data-[folded=true]:mt-0 data-[folded=true]:pt-[18px] data-[folded=true]:not-data-[side-open]:bg-transparent data-[side-open]:bg-strong/[0.092] in-[.settings-results]:m-0 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 in-[[data-side-mode]]:mx-[-18px] in-[[data-side-mode]]:my-0 in-[[data-side-mode]]:px-[18px] in-[[data-side-mode]]:py-3 in-[[data-side-mode]]:not-data-[side-open]:hidden! in-[[data-side-mode]]:data-[side-open]:col-start-2 in-[[data-side-mode]]:data-[side-open]:row-start-1 in-[[data-side-mode]]:data-[side-open]:content-start in-[[data-side-mode]]:data-[side-open]:[&>h3]:hidden! in-[[data-side-closing]]:data-[side-open]:bg-transparent in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:opacity-0 in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:transition-opacity in-[[data-side-closing]]:data-[side-open]:[&>:not(h3)]:duration-180 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:relative in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:top-0 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:left-[calc(-1*var(--side-pull,0px))] in-[[data-side-mode]]:data-[side-open]:[&>:not(h3,.toggle,.ql-field,.home-choice,button)]:mr-[calc(-1*var(--side-pull,0px))] in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:col-start-1 in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:transition-opacity in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:delay-[80ms] in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:duration-180 motion-reduce:in-[[data-side-mode]]:data-[side-open]:[&>:not(h3)]:transition-none [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden [&:not([data-folded='true'])>h3+*]:mt-3 in-[[data-side-mode]]:data-[side-open]:[&>h3+*]:mt-0 [&>:not(h3,.settings-group-title,.settings-divider,.toggle,.ql-field,.home-choice)]:ml-8 [&_.settings-section>:not(h3)]:ml-0 [&>button]:justify-self-start";
+
+export const HOME_CHOICE_CLASS =
+  "view-options home-choice mr-[-12px] ml-5 grid w-auto max-w-none gap-1.5 px-3 py-0 in-[[data-side-mode]]:in-[[data-side-open]]:mr-[calc(-12px-var(--side-pull,0px))]";
+export const HOME_CHOICE_ROW_CLASS =
+  'view-choice -mx-2 flex min-h-12 items-center justify-between gap-4 rounded-lg px-2 py-2 text-text-2 transition-[background-color,color] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:text-white [[data-theme="light"]_&]:hover:text-strong max-[520px]:flex-wrap max-[520px]:gap-y-1.5';
+export const HOME_CHOICE_LABEL_CLASS = "view-label text-[14px] font-[550] tracking-normal normal-case text-inherit";
+export const HOME_SEGMENTED_CLASS =
+  "segmented relative isolate inline-flex flex-none gap-0.5 rounded-lg bg-field p-[3px] max-[520px]:min-w-0 max-[520px]:max-w-full max-[520px]:flex-[0_1_auto] max-[520px]:flex-wrap";
+export const HOME_SEG_BTN_CLASS =
+  "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-[pressed=false]:hover:[&>svg]:text-text-2 aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] aria-pressed:[&>svg]:text-accent in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed max-[520px]:min-w-0 max-[520px]:px-1.5 max-[520px]:whitespace-normal [&>svg]:shrink-0 [&>svg]:text-muted [&>svg]:transition-colors [&>svg]:duration-180";
+
 /**
  * A setting's text: its short name (three words or so), and under it, smaller and softer, a line saying more. For a
  * switch's or a dropdown's row, beside its control (app.css).

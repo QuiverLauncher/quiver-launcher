@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { t } from "@lingui/core/macro";
-import { SettingsHeading } from "./settings-heading";
+import { SETTINGS_SECTION_CLASS, SettingsHeading } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { defaultHost, providerById, providerForHost } from "@quiverlauncher/api";
 import { native } from "./native";
@@ -45,7 +45,7 @@ export function RepositoryTokens() {
 
   return (
     <section
-      className="settings-section grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] transition-[background-color] duration-180 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 data-[folded=true]:bg-transparent data-[side-open]:bg-strong/[0.092] [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden"
+      className={SETTINGS_SECTION_CLASS}
       aria-label={t`Other repository tokens`}
     >
       <SettingsHeading

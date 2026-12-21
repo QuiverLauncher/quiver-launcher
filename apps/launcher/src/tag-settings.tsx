@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plural, t } from "@lingui/core/macro";
-import { OptionText, SettingsGroup } from "./settings-heading";
+import { OptionText, SETTINGS_SWITCH_CLASS, SettingsGroup, settingsToggleClass } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { Pencil, Tags, Trash2 } from "lucide-react";
 import { Button } from "@quiverlauncher/ui/controls";
@@ -85,9 +85,13 @@ export function TagSettings() {
   const any = own.length > 0 || theirs.length > 0;
   return (
     // A group in Settings → General → Library + Discover.
-    <section ref={section} className="settings-tags flex flex-col gap-3" aria-label={t`Tags`}>
+    <section
+      ref={section}
+      className="settings-tags ml-0! grid grid-cols-[minmax(0,1fr)] gap-3 [&>.settings-group-title]:mt-1.5 [&>.settings-group-title]:-mr-3 [&>.settings-group-title]:-ml-2.5 [&>.settings-group-title]:px-3 [&>:not(.settings-group-title,.toggle)]:ml-8 [&>.toggle]:mr-[-12px]!"
+      aria-label={t`Tags`}
+    >
       <SettingsGroup icon={<Tags size={16} aria-hidden="true" />} title={<Trans comment="Settings section: the player's own tags and the catalog's">Tags</Trans>} />
-      <p className="muted m-0 text-sm text-muted">
+      <p className="muted m-0 text-[13px] text-muted">
         {any ? (
           <Trans>Your own tags, which you can rename or delete on every app at once, and the tags your apps have from the catalog, which you can hide on this computer.</Trans>
         ) : (
@@ -117,16 +121,10 @@ export function TagSettings() {
         </div>
       )}
       {(theirs.length > 0 || hidden?.hideNew) && (
-        <label
-          className={`toggle flex cursor-pointer flex-row-reverse items-center justify-between gap-4 rounded-lg py-1.5 text-sm font-[550] transition-colors duration-180 ${
-            hidden?.hideNew
-              ? 'text-[color-mix(in_srgb,var(--text-2)_50%,#fff)] hover:text-white [[data-theme="light"]_&]:text-fg [[data-theme="light"]_&]:hover:text-strong'
-              : 'text-[color-mix(in_srgb,var(--text-2)_66%,transparent)] hover:text-white [[data-theme="light"]_&]:text-[color-mix(in_srgb,var(--text-2)_70%,transparent)] [[data-theme="light"]_&]:hover:text-strong'
-          }`}
-        >
+        <label className={settingsToggleClass(Boolean(hidden?.hideNew))}>
           <input
             type="checkbox"
-            className="m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full bg-line-strong bg-[image:radial-gradient(circle,#fff_6px,transparent_6.5px)] bg-size-[20px_20px] bg-left bg-no-repeat transition-[background-position,background-color] duration-150 ease-in-out checked:bg-[color-mix(in_srgb,var(--accent)_85%,#000)] checked:bg-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45"
+            className={SETTINGS_SWITCH_CLASS}
             checked={Boolean(hidden?.hideNew)}
             onChange={(e) => setSettings((s) => ({ ...s, hiddenTags: hideNewTags(s.hiddenTags, e.target.checked, known()) }))}
           />

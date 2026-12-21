@@ -18,7 +18,7 @@ import { Artwork, cardSources, coverOf } from "@quiverlauncher/ui";
 import { useLauncher } from "./store";
 import { pageArea } from "./spatial";
 import { boxZoom } from "./zoom";
-import { SettingsGroup, SettingsHeading } from "./settings-heading";
+import { OptionText, SETTINGS_FIELD_CLASS, SETTINGS_SECTION_CLASS, SETTINGS_SWITCH_CLASS, SettingsGroup, SettingsHeading, settingsToggleClass } from "./settings-heading";
 
 const ICONS: Record<CacheMode, ReactNode> = {
   none: <Ban size={22} aria-hidden="true" />,
@@ -92,7 +92,7 @@ export function CacheSettingsSection({ onOpen }: { onOpen: (entry: Entry) => voi
   const mode = CACHE_MODES.find((m) => m.mode === cache.mode)!;
   return (
     <section
-      className="settings-section download-cache grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] transition-[background-color] duration-180 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 data-[folded=true]:bg-transparent data-[side-open]:bg-strong/[0.092] [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden"
+      className={`${SETTINGS_SECTION_CLASS} download-cache`}
       aria-label={t({ message: "Archive apps", comment: "Heading in Settings → Apps: a folder of downloaded release files, kept to install again and as a backup (the download cache)" })}
     >
       <SettingsHeading
@@ -128,25 +128,32 @@ export function CacheSettingsSection({ onOpen }: { onOpen: (entry: Entry) => voi
       {cache.on && (
         <>
           <SettingsGroup icon={<ListChecks size={16} aria-hidden="true" />} title={<Trans comment="Settings → Archive apps: the group of keeping every system's files and source code">What to keep</Trans>} />
-          <label className="toggle flex items-center gap-2">
-            <input type="checkbox" checked={cache.allPlatforms} onChange={(e) => set((c) => ({ ...c, allPlatforms: e.target.checked || undefined }))} />
+          <label className={settingsToggleClass(cache.allPlatforms)}>
+            <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={cache.allPlatforms} onChange={(e) => set((c) => ({ ...c, allPlatforms: e.target.checked || undefined }))} />
             <Trans comment="Download cache setting: keep a release's builds for Windows, Linux, macOS and Android, not only this computer's">Keep every system's files</Trans>
           </label>
-          <label className="toggle flex items-center gap-2">
-            <input type="checkbox" checked={cache.sources} onChange={(e) => set((c) => ({ ...c, sources: e.target.checked || undefined }))} />
-            <Trans comment="Download cache setting: also keep the source code of each app's release it keeps">Keep source code</Trans>
+          <label className={settingsToggleClass(cache.sources)}>
+            <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={cache.sources} onChange={(e) => set((c) => ({ ...c, sources: e.target.checked || undefined }))} />
+            <OptionText
+              name={<Trans comment="Download cache setting: also keep the source code of each app's release it keeps">Keep source code</Trans>}
+              description={
+                cache.sources ? (
+                  <Trans>
+                    Each app's source code as its host archives the release's tag, beside its files. Only the latest is kept. Release feeds have no source archive.
+                  </Trans>
+                ) : undefined
+              }
+            />
           </label>
-          {cache.sources && (
-            <p className="muted cache-note m-0 text-[13px] text-muted">
-              <Trans>
-                Each app's source code as its host archives the release's tag, beside its files. Only the latest is kept. Release feeds have no source archive.
-              </Trans>
-            </p>
-          )}
           <SettingsGroup icon={<HardDrive size={16} aria-hidden="true" />} title={<Trans comment="Settings → Archive apps: the group of its storage limit, where it is and what's in it">Storage</Trans>} />
           <Field
-            label={<Trans comment="Download cache setting: the most storage it uses">Storage limit</Trans>}
-            hint={<Trans>When it's full, the files used longest ago make room. The files of the versions you have installed always stay.</Trans>}
+            className={SETTINGS_FIELD_CLASS}
+            label={
+              <OptionText
+                name={<Trans comment="Download cache setting: the most storage it uses">Storage limit</Trans>}
+                description={<Trans>When it's full, the files used longest ago make room. The files of the versions you have installed always stay.</Trans>}
+              />
+            }
           >
             <select value={cache.limitGb === null ? "unlimited" : String(cache.limitGb)} onChange={(e) => setLimit(e.target.value === "unlimited" ? null : Number(e.target.value))}>
               {(LIMITS_GB.includes(cache.limitGb) ? LIMITS_GB : [...LIMITS_GB, cache.limitGb]).map((gb) =>

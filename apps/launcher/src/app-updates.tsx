@@ -10,10 +10,11 @@ import { Download, Clock, PackageCheck, Rocket, ShieldCheck, ShieldQuestion } fr
 import type { ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { Field } from "@quiverlauncher/ui/controls";
 import { useLauncher, type Settings } from "./store";
 import { track } from "./telemetry";
 import { DOWNLOADS_AT_ONCE, DOWNLOADS_AT_ONCE_CHOICES } from "./download-slots";
-import { SettingsGroup, SettingsHeading } from "./settings-heading";
+import { OptionText, SETTINGS_FIELD_CLASS, SETTINGS_SECTION_CLASS, SETTINGS_SWITCH_CLASS, SettingsGroup, SettingsHeading, settingsToggleClass } from "./settings-heading";
 
 type Mode = "wait" | "newest";
 
@@ -54,7 +55,7 @@ export function AppUpdatesSetting({ inSetup = false }: { inSetup?: boolean }) {
       className={
         inSetup
           ? "settings-section app-updates grid grid-cols-[minmax(0,1fr)] gap-3 pt-0"
-          : "settings-section app-updates grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-strong/[0.046] p-[18px] transition-[background-color] duration-180 in-[.settings-results]:rounded-none in-[.settings-results]:bg-transparent in-[.settings-results]:p-0 data-[folded=true]:bg-transparent data-[side-open]:bg-strong/[0.092] [&[data-folded='true']:not([data-side-open])>*:not(h3)]:hidden"
+          : `${SETTINGS_SECTION_CLASS} app-updates`
       }
       aria-label={t`App updates`}
     >
@@ -94,61 +95,63 @@ export function AppUpdatesSetting({ inSetup = false }: { inSetup?: boolean }) {
 /** Whether apps install their updates by themselves by default; each app can say otherwise in its own settings. */
 function AutoUpdatesSetting() {
   const { settings, setSettings } = useLauncher();
+  const checked = Boolean(settings.autoUpdates);
   return (
-    <div className="prereleases-setting mt-3.5 grid gap-1.5 pt-3.5">
-      <label className="toggle flex items-center gap-2 text-[14px] text-strong">
-        <input
-          type="checkbox"
-          checked={Boolean(settings.autoUpdates)}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setSettings((s) => {
-              const { autoUpdates: _, ...rest } = s;
-              return on ? { ...rest, autoUpdates: true } : rest;
-            });
-            track("app_auto_updates_set", { on });
-          }}
-        />
-        <Trans comment="Setting: apps install their updates by themselves, without asking">Install updates automatically</Trans>
-      </label>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        {appUpdatesMode(settings) === "newest" ? (
-          <Trans>Apps install each new release as soon as it's out, without asking. Apps installed with a Windows installer still ask, as their setup needs you.</Trans>
-        ) : (
-          <Trans>Apps install each new release once its 48 hours are up, without asking. Apps installed with a Windows installer still ask, as their setup needs you.</Trans>
-        )}
-      </p>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        <Trans>Each app can update by itself, ask first, or stay on its version, whatever this says, from its own settings.</Trans>
-      </p>
-    </div>
+    <label className={settingsToggleClass(checked)}>
+      <input
+        className={SETTINGS_SWITCH_CLASS}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          const on = e.target.checked;
+          setSettings((s) => {
+            const { autoUpdates: _, ...rest } = s;
+            return on ? { ...rest, autoUpdates: true } : rest;
+          });
+          track("app_auto_updates_set", { on });
+        }}
+      />
+      <OptionText
+        name={<Trans comment="Setting: apps install their updates by themselves, without asking">Install updates automatically</Trans>}
+        description={
+          <>
+            {appUpdatesMode(settings) === "newest" ? (
+              <Trans>Apps install each new release as soon as it's out, without asking. Apps installed with a Windows installer still ask, as their setup needs you.</Trans>
+            ) : (
+              <Trans>Apps install each new release once its 48 hours are up, without asking. Apps installed with a Windows installer still ask, as their setup needs you.</Trans>
+            )}{" "}
+            <Trans>Each app can update by itself, ask first, or stay on its version, whatever this says, from its own settings.</Trans>
+          </>
+        }
+      />
+    </label>
   );
 }
 
 /** Whether the strip above the library offers the updates waiting, with Update all and Not now (downloads-page.tsx). */
 function UpdatesBannerSetting() {
   const { settings, setSettings } = useLauncher();
+  const checked = !settings.updatesBannerOff;
   return (
-    <div className="prereleases-setting mt-3.5 grid gap-1.5 pt-3.5">
-      <label className="toggle flex items-center gap-2 text-[14px] text-strong">
-        <input
-          type="checkbox"
-          checked={!settings.updatesBannerOff}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setSettings((s) => {
-              const { updatesBannerOff: _, ...rest } = s;
-              return on ? rest : { ...rest, updatesBannerOff: true };
-            });
-            track("updates_banner_set", { on });
-          }}
-        />
-        <Trans comment="Setting: a banner over the library says how many app updates are waiting">Updates banner</Trans>
-      </label>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        <Trans>When it&apos;s off, the library doesn&apos;t show it. The Downloads button still counts the updates waiting, and its page has Update all.</Trans>
-      </p>
-    </div>
+    <label className={settingsToggleClass(checked)}>
+      <input
+        className={SETTINGS_SWITCH_CLASS}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          const on = e.target.checked;
+          setSettings((s) => {
+            const { updatesBannerOff: _, ...rest } = s;
+            return on ? rest : { ...rest, updatesBannerOff: true };
+          });
+          track("updates_banner_set", { on });
+        }}
+      />
+      <OptionText
+        name={<Trans comment="Setting: a banner over the library says how many app updates are waiting">Updates banner</Trans>}
+        description={<Trans>When it&apos;s off, the library doesn&apos;t show it. The Downloads button still counts the updates waiting, and its page has Update all.</Trans>}
+      />
+    </label>
   );
 }
 
@@ -157,67 +160,68 @@ function DownloadsAtOnceSetting() {
   const { settings, setSettings } = useLauncher();
   const atOnce = settings.downloadsAtOnce ?? DOWNLOADS_AT_ONCE;
   return (
-    <div className="prereleases-setting mt-3.5 grid gap-1.5 pt-3.5">
-      <label className="panel-field flex flex-wrap items-center justify-between gap-3 text-[14px]">
-        <span className="field-label font-medium text-strong">
-          <Trans comment="Setting: how many apps download and install at the same time">Downloads at once</Trans>
-        </span>
-        <select
-          className="rounded-lg border border-line bg-panel px-2.5 py-[7px] text-[13px] text-fg focus:border-accent"
-          value={atOnce}
-          onChange={(e) => {
-            const count = Number(e.target.value);
-            setSettings((s) => {
-              const { downloadsAtOnce: _, ...rest } = s;
-              return count === DOWNLOADS_AT_ONCE ? rest : { ...rest, downloadsAtOnce: count };
-            });
-            track("downloads_at_once_set", { count });
-          }}
-        >
-          {DOWNLOADS_AT_ONCE_CHOICES.map((n) => (
-            <option key={n} value={n}>
-              {n === DOWNLOADS_AT_ONCE ? t({ message: `${n} (default)`, comment: "Downloads at once: the number Quiver uses unless the player picks another" }) : String(n)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        <Trans>When you install or update several apps together, this many download at a time and the rest wait their turn.</Trans>
-      </p>
-    </div>
+    <Field
+      className={SETTINGS_FIELD_CLASS}
+      label={
+        <OptionText
+          name={<Trans comment="Setting: how many apps download and install at the same time">Downloads at once</Trans>}
+          description={<Trans>When you install or update several apps together, this many download at a time and the rest wait their turn.</Trans>}
+        />
+      }
+    >
+      <select
+        value={atOnce}
+        onChange={(e) => {
+          const count = Number(e.target.value);
+          setSettings((s) => {
+            const { downloadsAtOnce: _, ...rest } = s;
+            return count === DOWNLOADS_AT_ONCE ? rest : { ...rest, downloadsAtOnce: count };
+          });
+          track("downloads_at_once_set", { count });
+        }}
+      >
+        {DOWNLOADS_AT_ONCE_CHOICES.map((n) => (
+          <option key={n} value={n}>
+            {n === DOWNLOADS_AT_ONCE ? t({ message: `${n} (default)`, comment: "Downloads at once: the number Quiver uses unless the player picks another" }) : String(n)}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 
 /** Whether apps get pre-releases by default; each app can say otherwise in its own settings. */
 function PrereleasesSetting() {
   const { settings, setSettings } = useLauncher();
+  const checked = Boolean(settings.prereleases);
   return (
-    <div className="prereleases-setting mt-3.5 grid gap-1.5 pt-3.5">
-      <label className="toggle flex items-center gap-2 text-[14px] text-strong">
-        <input
-          type="checkbox"
-          checked={Boolean(settings.prereleases)}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setSettings((s) => {
-              const { prereleases: _, ...rest } = s;
-              return on ? { ...rest, prereleases: true } : rest;
-            });
-            track("app_prereleases_set", { on });
-          }}
-        />
-        <Trans comment="Setting: apps also update to releases their developers marked as pre-releases">Include pre-releases</Trans>
-      </label>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        <Trans>
-          Developers mark some releases as pre-releases: early or experimental builds, such as betas and nightlies. They can bring new features sooner, but they may
-          change how things work, break saves or settings, or leave out builds for some systems. Most players should use main releases.
-        </Trans>
-      </p>
-      <p className="muted m-0 text-[13px] leading-[1.5] text-muted">
-        <Trans>Each app can include pre-releases or not, whatever this says, from its own settings.</Trans>
-      </p>
-    </div>
+    <label className={settingsToggleClass(checked)}>
+      <input
+        className={SETTINGS_SWITCH_CLASS}
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          const on = e.target.checked;
+          setSettings((s) => {
+            const { prereleases: _, ...rest } = s;
+            return on ? { ...rest, prereleases: true } : rest;
+          });
+          track("app_prereleases_set", { on });
+        }}
+      />
+      <OptionText
+        name={<Trans comment="Setting: apps also update to releases their developers marked as pre-releases">Include pre-releases</Trans>}
+        description={
+          <>
+            <Trans>
+              Developers mark some releases as pre-releases: early or experimental builds, such as betas and nightlies. They can bring new features sooner, but they may
+              change how things work, break saves or settings, or leave out builds for some systems. Most players should use main releases.
+            </Trans>{" "}
+            <Trans>Each app can include pre-releases or not, whatever this says, from its own settings.</Trans>
+          </>
+        }
+      />
+    </label>
   );
 }
 
