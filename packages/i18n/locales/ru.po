@@ -184,6 +184,11 @@ msgstr ""
 msgid "{0, plural, one {# update} other {# updates}}"
 msgstr ""
 
+#. placeholder {0}: game.appCount
+#: ../ui/src/game.tsx
+msgid "{0, plural, one {# way to play} other {# ways to play}}"
+msgstr ""
+
 #. placeholder {0}: folders.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Add # folder as:} other {Add # folders as:}}"
@@ -2017,6 +2022,11 @@ msgstr ""
 msgid "Allow in Android settings"
 msgstr "Разрешить в настройках Android"
 
+#. placeholder {0}: game.matched
+#: ../ui/src/game.tsx
+msgid "Also known as {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/game.tsx
 msgid "Also known as {matched}"
 msgstr "Также известна как {matched}"
@@ -2248,11 +2258,13 @@ msgstr ""
 msgid "Apply to all {0} ports of {1}"
 msgstr ""
 
+#. Catalog view showing individual ports and apps
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
+#: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "Приложения"
 
@@ -5579,12 +5591,14 @@ msgstr "Геймплей"
 msgid "Gameplay video"
 msgstr ""
 
+#. Catalog view grouping results by original game
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
+#: ../ui/src/game.tsx
 msgid "Games"
 msgstr "Игры"
 
@@ -11806,9 +11820,11 @@ msgstr ""
 #. Makes a hidden post visible again
 #. Picks which library tab or playlist the library shows, where the tabs don't fit
 #. Picks which library tab or playlist the sidebar lists
+#. Toggle between Apps and Games in the catalog
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../ui/src/game.tsx
 msgid "Show"
 msgstr "Показать"
 

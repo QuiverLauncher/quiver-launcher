@@ -183,6 +183,11 @@ msgstr "{0, plural, one {# track} other {# tracks}}"
 msgid "{0, plural, one {# update} other {# updates}}"
 msgstr "{0, plural, one {# update} other {# updates}}"
 
+#. placeholder {0}: game.appCount
+#: ../ui/src/game.tsx
+msgid "{0, plural, one {# way to play} other {# ways to play}}"
+msgstr "{0, plural, one {# way to play} other {# ways to play}}"
+
 #. placeholder {0}: folders.length
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{0, plural, one {Add # folder as:} other {Add # folders as:}}"
@@ -2016,6 +2021,11 @@ msgstr "Allow 3-column layout"
 msgid "Allow in Android settings"
 msgstr "Allow in Android settings"
 
+#. placeholder {0}: game.matched
+#: ../ui/src/game.tsx
+msgid "Also known as {0}"
+msgstr "Also known as {0}"
+
 #: ../../apps/launcher/src/game.tsx
 msgid "Also known as {matched}"
 msgstr "Also known as {matched}"
@@ -2247,11 +2257,13 @@ msgstr "Applied to all apps"
 msgid "Apply to all {0} ports of {1}"
 msgstr "Apply to all {0} ports of {1}"
 
+#. Catalog view showing individual ports and apps
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
+#: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "Apps"
 
@@ -5578,12 +5590,14 @@ msgstr "Gameplay"
 msgid "Gameplay video"
 msgstr "Gameplay video"
 
+#. Catalog view grouping results by original game
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
+#: ../ui/src/game.tsx
 msgid "Games"
 msgstr "Games"
 
@@ -11805,9 +11819,11 @@ msgstr "Shorten names"
 #. Makes a hidden post visible again
 #. Picks which library tab or playlist the library shows, where the tabs don't fit
 #. Picks which library tab or playlist the sidebar lists
+#. Toggle between Apps and Games in the catalog
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../ui/src/game.tsx
 msgid "Show"
 msgstr "Show"
 
