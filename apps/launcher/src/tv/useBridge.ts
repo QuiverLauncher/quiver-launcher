@@ -16,8 +16,8 @@ export function useBridge() {
   const latest = useRef(launcher);
   latest.current = launcher;
   const queued = useSyncExternalStore(queue.subscribe, () => queue.queued);
-  const { library, installs, jobs, catalog } = launcher;
-  const input: BridgeInput = useMemo(() => ({ library, installs, jobs, catalog, queued }), [library, installs, jobs, catalog, queued]);
+  const { library, installs, jobs, catalog, cachedArt } = launcher;
+  const input: BridgeInput = useMemo(() => ({ library, installs, jobs, catalog, cachedArt, queued }), [library, installs, jobs, catalog, cachedArt, queued]);
   const apps = useMemo(() => libraryApps(input), [input]);
 
   const { config, consoles, consoleNames, choice, oldLibrary, client } = launcher;

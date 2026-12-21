@@ -140,7 +140,7 @@ export function App() {
   useTray();
   useDiscordPresence();
   useDownloadCache();
-  const { library, client, settings, setSettings, config, catalog, catalogTotal, consoles, remember, setNotice } = useLauncher();
+  const { library, client, settings, setSettings, config, catalog, cachedArt, catalogTotal, consoles, remember, setNotice } = useLauncher();
   // TV mode (tv/TvHost.tsx) shows over all this once turned on, or by itself in Steam's Game Mode.
   const setTv = (on: boolean) => setSettings({ ...settings, tvMode: on ? "on" : "off" });
   useAnnouncementsCheck(client);
@@ -343,8 +343,8 @@ export function App() {
   // too. Not one the player added, which has no page on the site. Its discussion count and its developer's badges
   // come with its details, so nothing is watched live for a card. The pointer rests 150 ms; the focus longer
   // (FOCUS_REST), so a controller or the keys going along a row ask for the card they stop on, not each one passed.
-  const known = useRef({ catalog, library, remember, os: config.os });
-  known.current = { catalog, library, remember, os: config.os };
+  const known = useRef({ catalog, cachedArt, library, remember, os: config.os });
+  known.current = { catalog, cachedArt, library, remember, os: config.os };
   useEffect(() => {
     let slug: string | undefined;
     let later = 0;
@@ -360,7 +360,7 @@ export function App() {
       if (game) later = window.setTimeout(() => prefetchGame(client, game), wait);
       if (!at || game) return;
       later = window.setTimeout(() => {
-        const { catalog, library, remember, os } = known.current;
+        const { catalog, cachedArt, library, remember, os } = known.current;
         // Browse's cards are all the catalog's; the library's may be the player's own.
         const item = library.find((i) => i.slug === at);
         if (item && isOwn(item.id)) return;
@@ -368,7 +368,7 @@ export function App() {
         const listed = (item && catalog[item.id]) || keptEntry(at);
         if (!listed) return;
         // As the page shows it: with the player's own name and artwork.
-        const entry = withOverrides(listed, item?.overrides);
+        const entry = withOverrides(listed, item?.overrides, cachedArt);
         const hero = entry.libraryArt?.hero || entry.libraryArt?.header;
         if (hero) warmImage(launcherHero(hero)[0]);
         const icon = entry.artwork ?? entry.libraryArt?.logo;
@@ -2104,12 +2104,12 @@ function AppPage({
   onOpenApp: (entry: Entry, at?: PageAt) => void;
   onSignIn: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
   // The player's own name and artwork, live as they change them.
-  const entry = withOverrides(catalog[id] ?? opened, item?.overrides);
+  const entry = withOverrides(catalog[id] ?? opened, item?.overrides, cachedArt);
   const switchable = useListed(entry).filter((app) => !library.some((i) => i.id === app.id));
   const install = installs[entry.id];
   const job = jobs[entry.id];
@@ -2225,7 +2225,7 @@ function AppPage({
       .filter((i) => !hidden.has(i.id))
       .map((i) => {
         const base = catalog[i.id];
-        return base ? withOverrides(base, i.overrides) : null;
+        return base ? withOverrides(base, i.overrides, cachedArt) : null;
       })
       .filter((e): e is Entry => Boolean(e))
       .sort((a, b) => a.projectName.localeCompare(b.projectName, i18n.locale));
@@ -2235,7 +2235,7 @@ function AppPage({
       prev: ordered[(idx - 1 + ordered.length) % ordered.length],
       next: ordered[(idx + 1) % ordered.length],
     };
-  }, [onReplaceApp, toLibrary, library, catalog, settings.hidden, entry.id]);
+  }, [onReplaceApp, toLibrary, library, catalog, cachedArt, settings.hidden, entry.id]);
   const features = useMemo(() => portFeatures(entry), [entry]);
   const developer = detail?.entry.developer ?? entry.developer;
   const said = entry.recommended + entry.reportIssues + entry.reportBroken;
@@ -3394,7 +3394,7 @@ function MoreActions({ entry, discover, installed, install, onSignIn, onHidden }
 
 /** Overrides the catalog's name and artwork for this player; empty shows the catalog's again. */
 function Customize({ id }: { id: string }) {
-  const { config, library, catalog, customize } = useLauncher();
+  const { config, library, catalog, cachedArt, customize } = useLauncher();
   const current = library.find((i) => i.id === id)?.overrides ?? {};
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(current.name ?? "");
@@ -3427,7 +3427,7 @@ function Customize({ id }: { id: string }) {
         <input className={PANEL_INPUT_CLASS} aria-label={t`Name`} maxLength={200} placeholder={catalog[id]?.projectName} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {/* Android's file picker gives no path to copy a picture from. */}
-      <ArtFields values={art} catalog={catalog[id]} canPick={foldersOn(config.os)} onChange={setArt} />
+      <ArtFields values={art} catalog={catalog[id]} cached={cachedArt} canPick={foldersOn(config.os)} onChange={setArt} />
       {bad && (
         <p className="job-error text-[13px] text-danger">
           <Trans>Use an https:// image address.</Trans>

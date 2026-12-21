@@ -80,13 +80,22 @@ pub fn keep_only(data: &Path, keep: &[String]) {
 }
 
 /// The kept picture a `quiverart` address's path names, if it's one.
+/// Cached library artwork (`lib-<hash>.<ext>`) lives in `<data>/library-art/`;
+/// the player's own picked files live in `<data>/custom-art/`.
 fn file_at(data: &Path, path: &str) -> Option<PathBuf> {
     let name = path.trim_start_matches('/');
+    if name.starts_with(crate::library_art::PREFIX) {
+        return crate::library_art::file_at(data, name);
+    }
     plain(name).then(|| folder(data).join(name))
 }
 
 /// The page's request for a kept picture. Already local on disk, so WebView2 needn't duplicate it in its HTTP cache.
 pub fn respond(data: &Path, path: &str) -> tauri::http::Response<Vec<u8>> {
+    let name = path.trim_start_matches('/');
+    if name.starts_with(crate::library_art::PREFIX) {
+        return crate::library_art::respond(data, name);
+    }
     let file = file_at(data, path);
     let bytes = file.as_ref().and_then(|file| std::fs::read(file).ok());
     let builder = tauri::http::Response::builder();
@@ -94,6 +103,7 @@ pub fn respond(data: &Path, path: &str) -> tauri::http::Response<Vec<u8>> {
         (Some(file), Some(bytes)) => builder
             .header("Content-Type", if file.extension().is_some_and(|e| e == "png") { "image/png" } else { "image/jpeg" })
             .header("Cache-Control", "no-store")
+            .header("Access-Control-Allow-Origin", "*")
             .body(bytes),
         _ => builder.status(404).body(Vec::new()),
     }
@@ -169,6 +179,15 @@ mod tests {
         for bad in ["../secret.png", "..%2Fsecret.png", ".hidden", "a/b.png", "a\\b.png", ""] {
             assert_eq!(file_at(root.path(), bad), None, "{bad}");
         }
+        let cached_name = format!("{}.webp", crate::library_art::stem_of("https://cdn.quiverlauncher.com/art/v1/a.webp"));
+        assert_eq!(
+            file_of_address(root.path(), &format!("quiverart://localhost/{cached_name}")),
+            Some(crate::library_art::folder(root.path()).join(&cached_name))
+        );
+        assert_eq!(
+            file_of_address(root.path(), &format!("http://quiverart.localhost/{cached_name}")),
+            Some(crate::library_art::folder(root.path()).join(&cached_name))
+        );
         assert_eq!(respond(root.path(), "/missing.png").status(), 404);
     }
 }

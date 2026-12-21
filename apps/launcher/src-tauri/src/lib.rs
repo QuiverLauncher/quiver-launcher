@@ -15,6 +15,7 @@ mod host;
 mod install;
 mod keyboard;
 mod launch;
+mod library_art;
 mod links;
 mod mods;
 mod move_journal;
@@ -2808,6 +2809,20 @@ fn keep_artwork(data: State<Data>, files: Vec<String>) {
     custom_art::keep_only(&data.0, &files);
 }
 
+/// Maps each of the library's artwork URLs already kept on disk to its cached filename (library_art.rs).
+#[tauri::command]
+async fn library_art_cached(data: State<'_, Data>, urls: Vec<String>) -> Result<std::collections::HashMap<String, String>, String> {
+    let dir = data.0.clone();
+    tauri::async_runtime::spawn_blocking(move || library_art::cached(&dir, &urls)).await.map_err(|e| e.to_string())
+}
+
+/// Downloads any missing library artwork URLs to `<data>/library-art/`, prunes unreferenced files when `prune` is true,
+/// and returns every requested URL now kept on disk mapped to its cached filename.
+#[tauri::command]
+async fn library_art_sync(data: State<'_, Data>, urls: Vec<String>, prune: bool) -> Result<std::collections::HashMap<String, String>, String> {
+    Ok(library_art::sync(data.0.clone(), urls, prune).await)
+}
+
 /// A newer Quiver Launcher, if there is one. Debug builds only look when
 /// `QUIVER_UPDATE_API` says where; `QUIVER_SKIP_UPDATES` turns checking off.
 #[tauri::command]
@@ -4622,6 +4637,8 @@ pub fn run() {
             pick_artwork,
             import_artwork,
             keep_artwork,
+            library_art_cached,
+            library_art_sync,
             mod_packages,
             mod_files,
             installed_mods,

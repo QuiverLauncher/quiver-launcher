@@ -134,6 +134,30 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     },
     // A picture brought over from Quiver Launcher 3: the copy's name, for its kind.
     import_artwork: ({ slot }) => `${slot}-v3.png`,
+    // Locally cached library artwork (library_art.rs): seeded via `state.cachedArt` (`url -> filename`), and when
+    // `state.cacheLibraryArt` is enabled, `library_art_sync` simulates downloading missing URLs and pruning orphans.
+    library_art_cached: ({ urls }) => {
+      const store = files.cachedArt;
+      if (!store) return {};
+      return Object.fromEntries(urls.filter((u) => Object.hasOwn(store, u)).map((u) => [u, store[u]]));
+    },
+    library_art_sync: ({ urls, prune }) => {
+      if (!files.cacheLibraryArt && !files.cachedArt) return {};
+      files.cachedArt ??= {};
+      const store = files.cachedArt;
+      const wanted = new Set(urls);
+      if (files.cacheLibraryArt) {
+        for (const u of wanted) {
+          if (!Object.hasOwn(store, u) && /^https:\/\//.test(u)) store[u] = `lib-${String(Object.keys(store).length + 1).padStart(32, "0")}.png`;
+        }
+      }
+      if (prune) {
+        for (const key of Object.keys(store)) {
+          if (!wanted.has(key)) delete store[key];
+        }
+      }
+      return Object.fromEntries(urls.filter((u) => Object.hasOwn(store, u)).map((u) => [u, store[u]]));
+    },
     read_background: ({ path }) => {
       if (path.includes("missing")) throw new Error("os error 2");
       const png = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAFklEQVR4nGP8z8DAwMDAxMDAwMAAAAwuAQ8pwYnLAAAAAElFTkSuQmCC";

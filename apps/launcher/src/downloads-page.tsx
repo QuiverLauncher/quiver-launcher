@@ -27,11 +27,11 @@ import { TOPBAR_PAGE_NAME_CLASS, topbarPageBtnClass } from "./top-bar-buttons";
 
 /** What's downloading and waiting, and the apps by the player's names for them. */
 function useDownloads() {
-  const { library, catalog, installs, settings } = useLauncher();
+  const { library, catalog, cachedArt, installs, settings } = useLauncher();
   const jobs = useJobs();
   const launcher = useLauncherUpdate();
   const downloads = downloadsOf(library, jobs, installs, catalog, settings.hidden);
-  const entryOf = (id: string): Entry | undefined => catalog[id] && withOverrides(catalog[id], library.find((i) => i.id === id)?.overrides);
+  const entryOf = (id: string): Entry | undefined => catalog[id] && withOverrides(catalog[id], library.find((i) => i.id === id)?.overrides, cachedArt);
   // What downloads is the app, so it goes by its own name, not its game's.
   const name = (id: string) => entryOf(id)?.projectName ?? t`An app`;
   // Things waiting on the player: updates, downloads that didn't finish, and Quiver Launcher's own update.
