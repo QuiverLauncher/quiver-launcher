@@ -352,6 +352,8 @@ export function App() {
     let later = 0;
     let scrolling = false;
     let scrollSettle = 0;
+    let lastX = -1;
+    let lastY = -1;
     const pauseForScroll = () => {
       scrolling = true;
       slug = undefined;
@@ -362,7 +364,10 @@ export function App() {
       }, 300);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (scrolling && (e.movementX || e.movementY)) {
+      const moved = Boolean(e.movementX || e.movementY) || (lastX >= 0 && Math.hypot(e.clientX - lastX, e.clientY - lastY) >= 2);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (scrolling && moved) {
         scrolling = false;
         window.clearTimeout(scrollSettle);
         rest(e);
