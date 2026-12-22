@@ -3822,7 +3822,7 @@ msgid "Clear README search"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/library-search.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
@@ -11668,6 +11668,7 @@ msgstr "搜索目录"
 msgid "Search titles"
 msgstr "搜索标题"
 
+#: ../../apps/launcher/src/library-search.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Search your library"
 msgstr "搜索你的游戏库"

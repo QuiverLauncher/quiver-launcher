@@ -7,9 +7,9 @@
  * layout (saved as "sidebar") shows the same library as a list down the left,
  * with the app picked in it open beside it.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, SlidersHorizontal, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -50,8 +50,13 @@ import { useFittingPlaceholder } from "./fitting-placeholder";
 import { closesOutside } from "./overlay";
 import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { LibraryBackground } from "./library-background";
+import { LibrarySearchInput, buildSearchHaystack } from "./library-search";
 import { useStickyShade } from "./sticky-shade";
 import { TickArea } from "./library-ticking";
+
+const SidebarPage = memo(function SidebarPage({ entry, render }: { entry: Entry; render: (entry: Entry) => ReactNode }) {
+  return <div>{render(entry)}</div>;
+});
 
 type Tab = "all" | "updates" | "hidden" | string;
 /** The library's filters, as the catalog's: one choice of each. */
@@ -425,6 +430,10 @@ export function LibraryPage({
   const [sharing, setSharing] = useState<Collection | null>(null);
   const [following, setFollowing] = useState(false);
   const [search, setSearch] = useState("");
+  const liveSearch = useRef("");
+  const lastOpenId = useRef<string | undefined>(selectedApp?.id);
+  const handleSidebarSelect = useCallback((e: Entry) => (setSelected(e.id), pageArea().scrollTo(0, 0)), []);
+  const withSidebarMenu = useCallback((e: Entry) => inLibraryRef.current.has(e.id), []);
   // Kept with this computer's other preferences.
   const sort: LibrarySort = isLibrarySort(settings.librarySort) ? settings.librarySort : "recent";
   const setSort = (librarySort: LibrarySort) => setSettings({ ...settings, librarySort: librarySort === "recent" ? undefined : librarySort });
@@ -633,19 +642,37 @@ export function LibraryPage({
     };
   };
   // What the tab holds before the search and filters: library apps, or a followed playlist's apps.
-  const candidates: { entry: Entry; item?: LibraryItem }[] = collection?.follows
-    ? (loaded?.items ?? []).flatMap((i) => {
-        if (i.kind !== "entry") return [];
-        const item = inLibrary.get(i.entry.id);
-        return [{ entry: item && catalog[item.id] ? withOverrides(catalog[item.id], item.overrides, cachedArt) : i.entry, item }];
-      })
-    : // A playlist of the player's shows only library apps: one it still names that has left the library (as removing an
-      // app left it before issues 555 and 559) would be a card nothing can be done with.
-      shown.flatMap((i) => (catalog[i.id] ? [{ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), item: i }] : []));
+  const candidates = useMemo<{ entry: Entry; item?: LibraryItem }[]>(
+    () =>
+      collection?.follows
+        ? (loaded?.items ?? []).flatMap((i) => {
+            if (i.kind !== "entry") return [];
+            const item = inLibrary.get(i.entry.id);
+            return [{ entry: item && catalog[item.id] ? withOverrides(catalog[item.id], item.overrides, cachedArt) : i.entry, item }];
+          })
+        : // A playlist of the player's shows only library apps: one it still names that has left the library (as removing an
+          // app left it before issues 555 and 559) would be a card nothing can be done with.
+          shown.flatMap((i) => (catalog[i.id] ? [{ entry: withOverrides(catalog[i.id], i.overrides, cachedArt), item: i }] : [])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [collection?.follows, loaded, all, catalog, cachedArt, hiddenToo, settings.hidden],
+  );
+  // Pre-lowercased search haystacks per entry so filtering across hundreds of apps never reallocates strings while typing.
+  const searchIndex = useMemo(() => {
+    const index = new Map<string, string>();
+    for (const { entry, item } of candidates) index.set(entry.id, buildSearchHaystack(entry, item));
+    for (const item of all) {
+      if (index.has(item.id) || !catalog[item.id]) continue;
+      index.set(item.id, buildSearchHaystack(withOverrides(catalog[item.id], item.overrides, cachedArt), item));
+    }
+    return index;
+  }, [candidates, all, catalog, cachedArt]);
   // What the filters choose from: every app in the library, hidden ones too, and any the tab adds; the player's own
   // tags as well as the catalog's.
-  const choosable = [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))];
-  const ownTags = [...new Set(all.flatMap((i) => i.overrides?.tags ?? []))];
+  const choosable = useMemo(
+    () => [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))],
+    [all, catalog, cachedArt, candidates],
+  );
+  const ownTags = useMemo(() => [...new Set(all.flatMap((i) => i.overrides?.tags ?? []))], [all]);
   const inTab = (entry: Entry, item?: LibraryItem) => {
     if (collection?.follows) return true;
     if (tab === "updates") return Boolean(item && updates.includes(item));
@@ -656,16 +683,26 @@ export function LibraryPage({
   // What a playlist saved from them would hold: not the hidden apps' choice, nor whether they're on a playlist.
   const toSave = Object.entries(filters).some(([key, value]) => value && key !== "hidden" && key !== "playlists");
   const onPlaylist = (entry: Entry, item?: LibraryItem) => ownPlaylists.some((c) => inCollection(c, facts(entry, item), makers));
-  const passes = (entry: Entry, item?: LibraryItem) => {
-    const text = [entry.projectName, ...entry.games.map((g) => g.title), ...entry.tags, ...(item?.overrides?.tags ?? [])].join(" ").toLowerCase();
-    return (
-      words.every((w) => text.includes(w)) &&
-      inTab(entry, item) &&
-      (!filtering || matches(toPlaylist(filters), facts(entry, item), makers)) &&
-      (!playlistChoice || !filters.playlists || onPlaylist(entry, item) === (filters.playlists === "some"))
-    );
+  const matchesNonSearch = (entry: Entry, item?: LibraryItem) =>
+    inTab(entry, item) &&
+    (!filtering || matches(toPlaylist(filters), facts(entry, item), makers)) &&
+    (!playlistChoice || !filters.playlists || onPlaylist(entry, item) === (filters.playlists === "some"));
+  const matchesWords = (entry: Entry, item?: LibraryItem) => {
+    if (!words.length) return true;
+    const text = searchIndex.get(entry.id) ?? buildSearchHaystack(entry, item);
+    return words.every((w) => text.includes(w));
   };
-  const matching = candidates.filter(({ entry, item }) => passes(entry, item));
+  const passes = (entry: Entry, item?: LibraryItem) => matchesWords(entry, item) && matchesNonSearch(entry, item);
+  const baseMatches = useMemo(
+    () => candidates.filter(({ entry, item }) => matchesNonSearch(entry, item)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [candidates, tab, collection, filters, filtering, playlistChoice, ownPlaylists, installs, jobs, makers, updates.length],
+  );
+  const matching = useMemo(
+    () => (words.length ? baseMatches.filter(({ entry, item }) => matchesWords(entry, item)) : baseMatches),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseMatches, search, searchIndex],
+  );
   // Per-game artwork from static CDN: needed for multi-game pack cards/collages and for single-game cards when Card artwork is Game.
   const wantGameArt = !sidebar && view.artSource === "game";
   const wantedGameArtSlugs = [
@@ -927,7 +964,10 @@ export function LibraryPage({
       (key === "genres" && picked.length >= GENRES.length);
     setFilters({ ...filters, [key]: !allPicked && picked.length ? picked : undefined });
   };
-  const savePlaylist = () => setEditing({ key: newKey(), name: "", order: collections.length, ...toPlaylist(filters), ...(search.trim() ? { search: search.trim() } : {}) });
+  const savePlaylist = () => {
+    const q = (liveSearch.current || search).trim();
+    setEditing({ key: newKey(), name: "", order: collections.length, ...toPlaylist(filters), ...(q ? { search: q } : {}) });
+  };
   const owner = loaded?.owner.name;
   const unavailable = loaded?.unavailable ?? 0;
   const notes = (
@@ -1008,7 +1048,12 @@ export function LibraryPage({
       isNarrowed && listed.length !== tabTotal
         ? `${listed.length} / ${tabTotal}`
         : plural(listed.length, { one: "# app", other: "# apps" });
-    const open = listed.find((e) => e.id === selected) ?? listed[0];
+    const activeId = selected ?? lastOpenId.current;
+    const open =
+      listed.find((e) => e.id === activeId) ??
+      (search.trim() && activeId ? candidates.find((c) => c.entry.id === activeId)?.entry : undefined) ??
+      listed[0];
+    if (open) lastOpenId.current = open.id;
     const installedOnly = filters.installed === "yes";
     return (
       <TickArea shown={listed.flatMap((e) => (inLibrary.has(e.id) ? [e.id] : []))} playlist={ownPlaylist}>
@@ -1036,21 +1081,17 @@ export function LibraryPage({
               </div>
               {/* Dedicated full-width Search + Funnel row when narrow; merges with quick toggles when dragged wide. */}
               <div className="sidebar-search-bar flex flex-col gap-1.5 @min-[460px]/sidebar-top:flex-row @min-[460px]/sidebar-top:items-center">
-                <label
-                  className={`search library-search sidebar-search flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-line pr-1 pl-2.5 text-text-2 transition-colors duration-150 @min-[460px]/sidebar-top:w-auto @min-[460px]/sidebar-top:flex-1 ${
-                    search
-                      ? "bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
-                      : "bg-field hover:bg-field-hover focus-within:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
-                  }`}
-                  onPointerDown={(e) => void ((e.target as Element).closest("button") && e.preventDefault())}
+                <LibrarySearchInput
+                  value={search}
+                  onCommit={setSearch}
+                  liveValueRef={liveSearch}
+                  variant="sidebar"
+                  placeholder={t({ message: "Search", comment: "Placeholder of the library's search field" })}
+                  labelClassName="search library-search sidebar-search flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-line pr-1 pl-2.5 text-text-2 transition-colors duration-150 @min-[460px]/sidebar-top:w-auto @min-[460px]/sidebar-top:flex-1"
+                  activeClassName="bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
+                  inactiveClassName="bg-field hover:bg-field-hover focus-within:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
+                  inputClassName="h-full min-w-0 flex-1 border-0 bg-transparent text-[13px] text-fg outline-0 placeholder:text-text-2/80"
                 >
-                  <Search size={15} className="shrink-0" />
-                  <input className="h-full min-w-0 flex-1 border-0 bg-transparent text-[13px] text-fg outline-0 placeholder:text-text-2/80" aria-label={t`Search your library`} placeholder={t({ message: "Search", comment: "Placeholder of the library's search field" })} value={search} onChange={(e) => setSearch(e.target.value)} />
-                  {search && (
-                    <button type="button" className="search-clear grid size-[22px] shrink-0 place-items-center rounded-full text-muted hover:bg-field hover:text-strong focus-visible:bg-field focus-visible:text-strong" aria-label={t`Clear search`} onClick={() => setSearch("")}>
-                      <X size={13} />
-                    </button>
-                  )}
                   <GroupBySelect inSearch compact />
                   <button
                     type="button"
@@ -1072,7 +1113,7 @@ export function LibraryPage({
                       </span>
                     )}
                   </button>
-                </label>
+                </LibrarySearchInput>
                 <div className="sidebar-row-tools page-tools flex items-center gap-1 @min-[460px]/sidebar-top:shrink-0">
                   <button
                     className={`tool icon-only inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
@@ -1166,9 +1207,9 @@ export function LibraryPage({
                 folded={folded}
                 onFold={fold}
                 selected={open?.id}
-                onSelect={(e) => (setSelected(e.id), pageArea().scrollTo(0, 0))}
+                onSelect={handleSidebarSelect}
                 actions={{ [LOOSE]: addAll("sidebar-group-action flex min-h-[30px] w-full items-center gap-[9px] bg-transparent py-[3px] pr-3.5 pl-6 text-left text-[13px] font-medium text-link hover:bg-panel focus-visible:bg-panel", t`Add all to library`) }}
-                withMenu={(e) => inLibrary.has(e.id)}
+                withMenu={withSidebarMenu}
                 pinned={isSidebarPinned}
                 shorten={groupBy === "console"}
                 onHeadingMenu={(heading, x, y) => {
@@ -1247,7 +1288,7 @@ export function LibraryPage({
           </>
         }
       >
-        {open ? <div key={open.id}>{page(open)}</div> : <p className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">{empty}</p>}
+        {open ? <SidebarPage key={open.id} entry={open} render={page} /> : <p className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">{empty}</p>}
         {dialogs}
       </SidebarLayout>
       </TickArea>
@@ -1500,43 +1541,41 @@ export function LibraryPage({
           {/* The search under the tabs, centred and larger, so it's seen first; the tools on its row, at its right (app.css). */}
           <div className={`search-row flex items-center ${view.searchAlign === "left" ? "justify-start" : "justify-center"} gap-2.5${view.searchSize === 0 ? " -mb-1" : view.searchSize === 2 ? " py-1.5" : ""}`}>
             {/* A click on one of its buttons (Groups, Filters…) leaves the focus where it was: the search tinted only while you type in it (app.css). */}
-            <label
-              className={`search library-search flex items-center gap-2.5 rounded-lg border pr-2.5 pl-[15px] text-text-2 ${
+            <LibrarySearchInput
+              value={search}
+              onCommit={setSearch}
+              liveValueRef={liveSearch}
+              variant="bar"
+              inputRef={librarySearch.ref}
+              placeholder={librarySearch.placeholder}
+              onContextMenu={menuAt(searchMenu)}
+              labelClassName={`search library-search flex items-center gap-2.5 rounded-lg border pr-2.5 pl-[15px] text-text-2 ${
                 view.searchSize === 0 ? "h-[38px]" : view.searchSize === 2 ? "h-[52px]" : "h-11"
               } ${
                 view.searchLook === "clear"
                   ? "border-transparent bg-transparent transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[color-mix(in_srgb,var(--strong)_6%,transparent)] focus-within:bg-field"
                   : view.searchLook === "acrylic"
                     ? "border-transparent bg-[color-mix(in_srgb,var(--field)_45%,transparent)] backdrop-blur-[20px] backdrop-saturate-[1.8] transition-[background-color,border-color,box-shadow] duration-200"
-                    : `border-line transition-colors duration-150 ${
-                        search
-                          ? "bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))] hover:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
-                          : "bg-field hover:bg-field-hover focus-within:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
-                      }`
+                    : "border-line transition-colors duration-150"
               } ${
                 view.searchShadow
                   ? 'shadow-[0_4px_14px_-4px_rgb(0_0_0/0.5)]! [[data-theme="light"]_&]:shadow-[0_3px_10px_-4px_rgb(0_0_0/0.16)]!'
                   : ""
               }`}
-              onPointerDown={(e) => void ((e.target as Element).closest("button") && e.preventDefault())}
-              onContextMenu={menuAt(searchMenu)}
+              activeClassName={
+                view.searchLook === "clear" || view.searchLook === "acrylic"
+                  ? ""
+                  : "bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))] hover:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
+              }
+              inactiveClassName={
+                view.searchLook === "clear" || view.searchLook === "acrylic"
+                  ? ""
+                  : "bg-field hover:bg-field-hover focus-within:bg-[color-mix(in_srgb,var(--accent)_12%,var(--field))]"
+              }
+              inputClassName={`h-full min-w-0 flex-1 border-0 bg-transparent text-fg outline-0 placeholder:text-text-2/80 ${
+                view.searchSize === 2 ? "text-base" : view.searchSize === 0 ? "text-[13px]" : "text-sm"
+              }`}
             >
-              <Search size={17} className="shrink-0" />
-              <input
-                ref={librarySearch.ref}
-                className={`h-full min-w-0 flex-1 border-0 bg-transparent text-fg outline-0 placeholder:text-text-2/80 ${
-                  view.searchSize === 2 ? "text-base" : view.searchSize === 0 ? "text-[13px]" : "text-sm"
-                }`}
-                aria-label={t`Search your library`}
-                placeholder={librarySearch.placeholder}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
-                <button type="button" className="search-clear grid size-[26px] shrink-0 place-items-center rounded-full text-muted hover:bg-field hover:text-strong focus-visible:bg-field focus-visible:text-strong" aria-label={t`Clear search`} onClick={() => setSearch("")}>
-                  <X size={14} />
-                </button>
-              )}
               {/* Group by, then Filters, their icons alone, at the search's end: each filled in blue while on. */}
               {/* Before it, only while there are groups: fold them all, or open them all. */}
               {/* With groups on: fold them all, then how they're grouped, in a word, by Group by's icon, all on one faint blue box (app.css). */}
@@ -1564,7 +1603,7 @@ export function LibraryPage({
                 <Filter size={16} />
                 {filtering && <span className="tool-count absolute -top-1 -right-1 inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-[5px] text-[11px] leading-none font-bold text-on-accent">{on}</span>}
               </button>
-            </label>
+            </LibrarySearchInput>
             {/* Sort beside the search, on its right. */}
             <span className="page-tools search-sort group/sort inline-flex h-11 shrink-0 items-center">
               <span className="quiet-select library-sort relative inline-flex h-full items-center opacity-30 transition-opacity duration-[400ms] delay-[2000ms] [animation:tools-wake_0.4s_ease_2s_backwards] group-focus-within/sort:opacity-100 group-focus-within/sort:delay-0 group-hover/sort:opacity-100 group-hover/sort:delay-0 [@media(hover:none)]:opacity-85 [@media(hover:none)]:[animation:none]">

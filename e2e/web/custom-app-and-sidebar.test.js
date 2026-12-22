@@ -659,3 +659,53 @@ test("main content overlay scrollbar stays visible on scrollable pages and immed
     await s.close();
   }
 });
+
+test("library search accepts rapid typing smoothly, debounces filtering, keeps open sidebar app stable, and clears immediately", async () => {
+  const count = 100;
+  const s = await openApp({
+    width: 1280,
+    height: 720,
+    state: {
+      library: Array.from({ length: count }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 })),
+      settings: { library: { layout: "sidebar" } },
+    },
+    prepare: (api) => api.addApps(count),
+  });
+  try {
+    const { page } = s;
+    await page.locator(".sidebar-row").nth(20).waitFor();
+    const initialHeading = (await page.locator(".library-pane h1").first().textContent())?.trim();
+    assert.ok(initialHeading, "sidebar has an open app page");
+
+    const input = page.locator(".sidebar-search input");
+    await input.click();
+    await input.pressSequentially("App 42", { delay: 10 });
+    assert.equal(await input.inputValue(), "App 42", "every character appears immediately in the search field");
+
+    // After the 150ms debounce, the sidebar narrows cleanly to App 42 while keeping the open app page stable.
+    await s.until(async () => (await page.locator(".sidebar-row").count()) === 1);
+    assert.equal(await page.locator(".sidebar-row").first().getAttribute("data-slug"), "app-42");
+    assert.equal((await page.locator(".library-pane h1").first().textContent())?.trim(), initialHeading, "open app page does not thrash while typing in search");
+
+    // Clicking Clear immediately restores all 100 apps.
+    await page.locator(".sidebar-search .search-clear").click();
+    assert.equal(await input.inputValue(), "");
+    await s.until(async () => (await page.locator(".sidebar-row").count()) === count);
+
+    // Switch to Grid layout and verify rapid typing + Enter flush + Clear works identically there too.
+    await page.locator(".topbar .layout-button").click();
+    const gridInput = page.locator(".library-bar .library-search input");
+    await gridInput.waitFor();
+    await gridInput.click();
+    await gridInput.pressSequentially("App 77", { delay: 10 });
+    await page.keyboard.press("Enter");
+    await s.until(async () => (await page.locator("article[data-slug]").count()) === 1);
+    assert.equal(await page.locator("article[data-slug]").first().getAttribute("data-slug"), "app-77");
+    await page.locator(".library-bar .library-search .search-clear").click();
+    await s.until(async () => (await page.locator("article[data-slug]").count()) === count);
+
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

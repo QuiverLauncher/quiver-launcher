@@ -3,7 +3,7 @@
  * the left, under headings, and the app picked in it open beside it. The
  * sidebar stays in place under the top bar as the app's page scrolls.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { lookSettingsFor } from "./look-own";
 import { Check, EyeOff, Folder, Pin, X } from "lucide-react";
 import { t } from "@lingui/core/macro";
@@ -149,7 +149,7 @@ export function FiltersPanel({ onClose, children }: { onClose: () => void; child
 }
 
 /** The sidebar's apps under their headings, each heading folding its apps away. */
-export function SidebarList({
+export const SidebarList = memo(function SidebarList({
   groups,
   selected,
   onSelect,
@@ -212,14 +212,26 @@ export function SidebarList({
           )}
           {!folded.has(heading) && actions[heading]}
           {!folded.has(heading) &&
-            entries.map((entry) => (
-              <SidebarRow key={entry.id} entry={entry} names={namesOf(entry, view.nameOrder)} both={view.bothNames} selected={entry.id === selected} menu={withMenu(entry)} onSelect={() => onSelect(entry)} />
-            ))}
+            entries.map((entry) => {
+              const [name, other] = namesOf(entry, view.nameOrder);
+              return (
+                <SidebarRow
+                  key={entry.id}
+                  entry={entry}
+                  name={name}
+                  other={other}
+                  both={view.bothNames}
+                  selected={entry.id === selected}
+                  menu={withMenu(entry)}
+                  onSelect={onSelect}
+                />
+              );
+            })}
         </section>
       ))}
     </nav>
   );
-}
+});
 
 /**
  * One app in the sidebar: its icon and name (the app's or its game's), dimmed
@@ -227,21 +239,24 @@ export function SidebarList({
  * under it when both show. With `menu`, a right-click or a controller's
  * Options button opens the app's menu, as on a library card.
  */
-function SidebarRow({
+const SidebarRow = memo(function SidebarRow({
   entry,
-  names: [name, other],
+  name,
+  other,
   both,
   selected,
   menu,
   onSelect,
 }: {
   entry: Entry;
-  /** The name shown, and the other one (none when the app has no game, or one of its own name). */
-  names: [string, string | undefined];
+  /** The primary name shown for this row. */
+  name: string;
+  /** The secondary name shown under it (none when the app has no game, or one of its own name). */
+  other?: string;
   both: boolean;
   selected: boolean;
   menu: boolean;
-  onSelect: () => void;
+  onSelect: (entry: Entry) => void;
 }) {
   const { installs, catalog, play, settings } = useLauncher();
   // Selecting many at once (library-ticking.tsx): only an app in the library, which has its menu.
@@ -249,6 +264,8 @@ function SidebarRow({
   const install = installs[entry.id];
   const job = useJob(entry.id);
   const row = useRef<HTMLButtonElement>(null);
+  const handleSelect = useCallback(() => onSelect(entry), [onSelect, entry]);
+  const getTarget = useCallback(() => row.current, []);
   // The app picked elsewhere (its page opened from a game's, say) scrolls into view.
   useLayoutEffect(() => {
     if (selected) row.current?.scrollIntoView?.({ block: "nearest" });
@@ -287,7 +304,7 @@ function SidebarRow({
         data-ticked={ticked || undefined}
         aria-pressed={ticking && menu ? ticked : undefined}
         title={other ? `${name}\n${other}` : name}
-        onClick={onSelect}
+        onClick={handleSelect}
         // As in a file list: a double click plays an installed app.
         onDoubleClick={() => install && !job && void play(entry.id)}
       >
@@ -318,7 +335,7 @@ function SidebarRow({
         </span>
       </button>
       {/* Its page is the one beside the sidebar: App page picks it. */}
-      {menu && <GameMenu entry={entry} onOpen={onSelect} target={() => row.current} bare where="sidebar" />}
+      {menu && <GameMenu entry={entry} onOpen={handleSelect} target={getTarget} bare where="sidebar" />}
     </>
   );
-}
+});
