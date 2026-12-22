@@ -208,3 +208,22 @@ test("an app linked to more than 3 games shows 3 inline and opens the rest from 
     await own.close();
   }
 });
+
+test("a broken hero banner image unmounts cleanly instead of showing a broken image icon", async () => {
+  const own = await openApp({
+    state: {
+      library: installed.library,
+      installs: { "entry_test-port": { version: "1.0.0", folder: "test-port", executables: [] } },
+    },
+  });
+  try {
+    await own.page.route("**/art/hero.png", (route) => route.fulfill({ status: 404 }));
+    await own.page.route("**/art/test-port-header.png", (route) => route.fulfill({ status: 404 }));
+    await own.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await own.page.locator(".app-page").waitFor();
+    await own.until(() => own.page.locator(".app-hero-art").count().then((n) => n === 0));
+    assert.equal(await own.page.locator(".app-hero-art img").count(), 0);
+  } finally {
+    await own.close();
+  }
+});

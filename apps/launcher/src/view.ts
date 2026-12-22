@@ -20,6 +20,10 @@ export type Layout = "grid" | "row" | "sidebar";
 export type PlaylistsPlace = "top" | "side" | "none";
 /** Cover: the wide library art, as the catalog shows it. Box art: the portrait capsule. Icon: the app's icon on a plain tile. */
 export type CardImage = "cover" | "box" | "icon";
+/** Whose artwork a library card shows: the original game's box art/cover, or the app's (port's) own cover. */
+export type CardArtSource = "game" | "app";
+/** One-click shelf preset: Games (combine ports, split packs, game names & game art) or Apps (one card per app, app names & port art). */
+export type LibraryMode = "games" | "apps";
 /** The size the cards' finer points go by (app.css's size-*): the slider's scale, in three steps. */
 export type CardSize = "small" | "medium" | "large";
 /** Which name is the large one on a card: the game's, or the app's (the port's). */
@@ -31,6 +35,8 @@ export type LibraryView = {
   /** The grid's playlists: along the top, or a side panel (wide windows only, not TV mode), or nowhere ("none"). */
   playlists: PlaylistsPlace;
   image: CardImage;
+  /** Whether box/cover cards prefer the original game's artwork or the app's (port's) own artwork. */
+  artSource: CardArtSource;
   /** How big the cards are, from the slider: their width over a Medium card's. */
   cardScale: number;
   /** The step of it the cards' finer points go by (sizeOf), and what older launchers read. */
@@ -178,7 +184,7 @@ export const libraryGridStyle = (view: LibraryView) => ({
 
 export type RowOnPad = "off" | "connection" | "input";
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, splitPacks: "smart", details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", artSource: "app", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, splitPacks: "smart", details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 
 // The choices' names put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const LAYOUTS: [Layout, MessageDescriptor][] = [
@@ -232,6 +238,20 @@ export const CARD_IMAGES: [CardImage, MessageDescriptor][] = [
   ["box", msg({ message: "Box art", comment: "Library card image: the portrait capsule" })],
   ["icon", msg({ message: "Icon", comment: "Library card image" })],
 ];
+export const ART_SOURCES: [CardArtSource, MessageDescriptor][] = [
+  ["game", msg({ message: "Game", comment: "Library card artwork source: show the original game's box art" })],
+  ["app", msg({ message: "App", comment: "Library card artwork source: show the app/port's own artwork" })],
+];
+export const LIBRARY_MODES: [LibraryMode, MessageDescriptor][] = [
+  ["games", msg({ message: "Games", comment: "Library view preset: organize library as games (combined ports, split packs, game names and game artwork)" })],
+  ["apps", msg({ message: "Apps", comment: "Library view preset: organize library as individual apps/ports (app names and port artwork)" })],
+];
+/** Whether the current view matches the pure Games or Apps preset, or null for a custom mix. */
+export function libraryModeOf(view: Pick<LibraryView, "byGame" | "nameOrder" | "artSource">): LibraryMode | null {
+  if (view.byGame && view.nameOrder === "game" && view.artSource === "game") return "games";
+  if (!view.byGame && view.nameOrder === "app" && view.artSource === "app") return "apps";
+  return null;
+}
 export const NAME_ORDERS: [NameOrder, MessageDescriptor][] = [
   ["game", msg({ message: "Game", comment: "Which name is the large one on a library card: the game's" })],
   ["app", msg({ message: "App", comment: "Which name is the large one on a library card: the app's (the port's)" })],
@@ -273,6 +293,7 @@ export function viewOf(saved?: Partial<LibraryView>): LibraryView {
     layout: pick(LAYOUTS, saved?.layout, DEFAULT_VIEW.layout),
     playlists: pick(PLAYLISTS_PLACES, saved?.playlists, DEFAULT_VIEW.playlists),
     image: pick(CARD_IMAGES, saved?.image, DEFAULT_VIEW.image),
+    artSource: pick(ART_SOURCES, saved?.artSource, DEFAULT_VIEW.artSource),
     // A library saved before the slider keeps the size it had.
     cardScale: scale,
     size: sizeOf(scale),

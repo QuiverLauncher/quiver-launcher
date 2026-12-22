@@ -39,7 +39,7 @@ export type SubGameTarget = {
 
 export type ResolvedPack = {
   kind: "pack" | "editions" | "single";
-  /** True only for real multi-game packs (manifest `games[]` pack or catalog `multiGamePack`), never generic tools/emulators. */
+  /** True for multi-game packs/ports (unless opted out via `multiGamePack: false`), never generic tools/emulators. */
   eligibleToSplit: boolean;
   games: SubGameTarget[];
 };
@@ -114,7 +114,7 @@ export function resolvePackGames(
     });
     return {
       kind: manifest.kind,
-      eligibleToSplit: manifest.kind === "pack" && !isEngineOrTool(entry),
+      eligibleToSplit: manifest.kind === "pack" && entry.launcher?.multiGamePack !== false && !isEngineOrTool(entry),
       games,
     };
   }
@@ -122,7 +122,7 @@ export function resolvePackGames(
   if (catalogGames.length > 1) {
     return {
       kind: "pack",
-      eligibleToSplit: Boolean(entry.launcher?.multiGamePack && !isEngineOrTool(entry)),
+      eligibleToSplit: entry.launcher?.multiGamePack !== false && !isEngineOrTool(entry),
       games: catalogGames.map((g) => {
         const media = artOf(g);
         return {
@@ -171,6 +171,48 @@ export function withHydratedGameArts(entry: Entry, gameArts?: Readonly<Record<st
     return { ...g, art };
   });
   return changed ? { ...entry, games } : entry;
+}
+
+/**
+ * Replaces a single-game library entry's box/cover/hero artwork with its linked original game's
+ * official artwork (when `Card artwork: Game` is active), while preserving any custom artwork
+ * override set by the player and falling back gracefully to the app's own art when the game has none.
+ */
+export function withGameArtwork(
+  entry: LibraryEntry,
+  opts: {
+    hasCustomArt: boolean;
+    gameArts?: Readonly<Record<string, GameArtEntry | null | undefined>>;
+  },
+): LibraryEntry {
+  if (opts.hasCustomArt || entry.games.length !== 1) return entry;
+  const game = entry.games[0];
+  const hydrated = game.slug ? opts.gameArts?.[game.slug] : undefined;
+  const gameLib = hydrated?.libraryArt;
+  const nextCapsule = gameLib?.capsule || game.art || entry.libraryArt?.capsule;
+  const nextHeader = gameLib?.header || entry.libraryArt?.header;
+  const nextHero = gameLib?.hero || entry.libraryArt?.hero;
+  const nextLogo = gameLib?.logo || entry.libraryArt?.logo;
+  if (
+    nextCapsule === entry.libraryArt?.capsule &&
+    nextHeader === entry.libraryArt?.header &&
+    nextHero === entry.libraryArt?.hero &&
+    nextLogo === entry.libraryArt?.logo
+  ) {
+    return entry;
+  }
+  const { remoteArt: _parentRemoteArt, ...base } = entry as LibraryEntry & { remoteArt?: unknown };
+  void _parentRemoteArt;
+  const nextLibraryArt: LibraryArt = {
+    ...(nextCapsule ? { capsule: nextCapsule } : {}),
+    ...(nextHeader ? { header: nextHeader } : {}),
+    ...(nextHero ? { hero: nextHero } : {}),
+    ...(nextLogo ? { logo: nextLogo } : {}),
+  };
+  return {
+    ...base,
+    libraryArt: Object.keys(nextLibraryArt).length ? nextLibraryArt : entry.libraryArt,
+  };
 }
 
 /** Projects one sub-game of a multi-game pack into a single-game LibraryEntry for stacks(), sorting, and grouping. */

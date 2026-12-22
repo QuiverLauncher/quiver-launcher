@@ -97,7 +97,8 @@ test("scrolling the library with the mouse wheel does not trigger hover prefetch
     const before = prefetchedReadmes().length;
     const box = await s.page.locator('article[data-slug="app-1"]').boundingBox();
     assert.ok(box, "first library card is visible");
-    await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // Position the pointer over the grid margin just above the first card, then wheel-scroll so cards slide underneath it.
+    await s.page.mouse.move(box.x + box.width / 2, Math.max(80, box.y - 10));
     // Keep scrolling with the wheel so cards pass under the resting cursor for longer than POINTER_REST (150ms).
     for (let i = 0; i < 6; i++) {
       await s.page.mouse.wheel(0, 140);
@@ -107,15 +108,14 @@ test("scrolling the library with the mouse wheel does not trigger hover prefetch
     // Once scrolling stops and the pointer intentionally moves onto a visible card, prefetch resumes.
     await s.page.waitForTimeout(350);
     const target = await s.page.evaluate(() => {
+      const sticky = document.querySelector(".library-sticky")?.getBoundingClientRect().bottom ?? 160;
       const el = [...document.querySelectorAll('article[data-slug^="app-"]')].find((c) => {
         const r = c.getBoundingClientRect();
-        return r.height > 0 && r.bottom > 140 && r.top < window.innerHeight - 60;
+        return r.height > 0 && r.top >= sticky + 8 && r.bottom <= window.innerHeight - 20;
       });
       if (!el) return null;
       const r = el.getBoundingClientRect();
-      const top = Math.max(120, r.top);
-      const bottom = Math.min(window.innerHeight - 20, r.bottom);
-      return { slug: el.getAttribute("data-slug"), x: r.x + r.width / 2, y: (top + bottom) / 2 };
+      return { slug: el.getAttribute("data-slug"), x: r.x + r.width / 2, y: r.top + r.height / 2 };
     });
     assert.ok(target, "a library card is visible after scrolling");
     await s.page.mouse.move(target.x - 30, target.y - 30);

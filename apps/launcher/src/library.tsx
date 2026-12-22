@@ -40,7 +40,7 @@ import { PLATFORMS, forPlatforms, type Platform } from "./platforms";
 import { GroupRow } from "./group-row";
 /** The Single row layout's cards drawn at first, and added each time it nears the last of them (about two screens). */
 const ROW_MORE = 24;
-import { libraryEntryKey, projectLibraryEntries, type LibraryEntry } from "./packs";
+import { libraryEntryKey, projectLibraryEntries, withGameArtwork, type LibraryEntry } from "./packs";
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
@@ -613,13 +613,6 @@ export function LibraryPage({
   });
   // The year each game first came out, looked up while a release date sort is on (game-years.ts).
   const years = useGameYears(client, all.flatMap((item) => { const slug = catalog[item.id]?.games[0]?.slug; return slug ? [slug] : []; }), byRelease(sort));
-  // Per-game artwork for multi-game packs' split cards and collages (fetched from static CDN when catalog entries don't carry `games[].art` yet).
-  const multiGameSlugs = all.flatMap((item) => {
-    const e = catalog[item.id];
-    if (!e || e.games.length < 2) return [];
-    return e.games.flatMap((g) => (!g.art && g.slug ? [g.slug] : []));
-  });
-  const gameArts = useGameArts(client, multiGameSlugs, multiGameSlugs.length > 0);
   const sortFacts = (e: LibraryEntry) => {
     const install = installs[e.id];
     const subKey = e.packGame ? (e.packGame.portGameId ?? e.packGame.gameId) : undefined;
@@ -668,6 +661,25 @@ export function LibraryPage({
     );
   };
   const matching = candidates.filter(({ entry, item }) => passes(entry, item));
+  // Per-game artwork from static CDN: needed for multi-game pack cards/collages and for single-game cards when Card artwork is Game.
+  const wantGameArt = !sidebar && view.artSource === "game";
+  const wantedGameArtSlugs = [
+    ...(wantGameArt
+      ? matching.flatMap(({ entry, item }) => {
+          const o = item?.overrides;
+          if (o?.cover || o?.pictures?.box || o?.pictures?.cover || o?.pictures?.banner) return [];
+          const g = entry.games.length === 1 ? entry.games[0] : undefined;
+          // In Box art mode, skip fetching when catalog already gave us games[0].art; in Cover mode also hydrate header/hero.
+          return g?.slug && (view.image === "cover" || !g.art) ? [g.slug] : [];
+        })
+      : []),
+    ...all.flatMap((item) => {
+      const e = catalog[item.id];
+      if (!e || e.games.length < 2) return [];
+      return e.games.flatMap((g) => (!g.art && g.slug ? [g.slug] : []));
+    }),
+  ];
+  const gameArts = useGameArts(client, wantedGameArtSlugs, wantedGameArtSlugs.length > 0);
   // The hidden apps the tab, search and filters would show but for the Hidden apps filter: said, with a way to show them,
   // so a playlist of hidden apps doesn't look empty.
   const hiddenHere = hiddenChoice && !hiddenToo ? all.filter((i) => hidden.has(i.id) && catalog[i.id] && passes(withOverrides(catalog[i.id], i.overrides, cachedArt), i)).length : 0;
@@ -679,7 +691,7 @@ export function LibraryPage({
   );
   // A grid of games is by the games' names, where it would be by the apps'; its letters too.
   const order: LibrarySort = !sidebar && view.byGame && sort === "name" ? "game" : sort;
-  const items: LibraryEntry[] = projectLibraryEntries(
+  const projectedItems: LibraryEntry[] = projectLibraryEntries(
     matching.filter(({ entry }) => everywhere || !elsewhere.has(entry.id)).map(({ entry }) => entry),
     {
       byGame: view.byGame && !sidebar,
@@ -690,6 +702,15 @@ export function LibraryPage({
       hidden: settings.hiddenPackGames ?? {},
       gameArts,
     },
+  );
+  const items: LibraryEntry[] = (
+    wantGameArt
+      ? projectedItems.map((entry) => {
+          const o = inLibrary.get(entry.id)?.overrides;
+          const hasCustomArt = Boolean(o?.cover || o?.pictures?.box || o?.pictures?.cover || o?.pictures?.banner);
+          return withGameArtwork(entry, { hasCustomArt, gameArts });
+        })
+      : projectedItems
   ).sort((a, b) => compareApps(order, a, b, sortFacts));
   // The platforms say so while they hide apps, or are the player's own pick, or are set aside for now.
   const platformMenu = (elsewhere.size > 0 || everywhere || pickedPlatforms) && (

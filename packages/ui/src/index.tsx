@@ -192,7 +192,10 @@ export function SourcedImage({
       alt={alt}
       {...imageLoading(source, priority)}
       fetchPriority={priority ? "high" : undefined}
-      onError={() => (index + 1 < sources.length ? setIndex(index + 1) : onFail())}
+      onError={() => {
+        setIndex(index + 1);
+        if (index + 1 >= sources.length) onFail();
+      }}
     />
   );
 }

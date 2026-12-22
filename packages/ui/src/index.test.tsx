@@ -15,6 +15,7 @@ import {
   badgeState,
   Score,
   ScrollingText,
+  SourcedImage,
   isNew,
   isStale,
   platformList,
@@ -447,5 +448,29 @@ describe("ReleaseBadge", () => {
     ]);
     expect(badges.every((b) => b.querySelector("svg[aria-hidden=true]"))).toBe(true);
     expect(badges[2]?.getAttribute("title")).toBe("Pulled by a maintainer");
+  });
+});
+
+describe("SourcedImage", () => {
+  it("unmounts the img and calls onFail once every source errors so no broken image icon remains", () => {
+    let failed = 0;
+    const { container } = render(
+      <SourcedImage
+        sources={[{ src: "https://example.com/first.webp" }, { src: "https://example.com/second.webp" }]}
+        alt=""
+        onFail={() => {
+          failed += 1;
+        }}
+      />,
+    );
+    const first = container.querySelector("img");
+    expect(first?.getAttribute("src")).toBe("https://example.com/first.webp");
+    fireEvent.error(first!);
+    expect(failed).toBe(0);
+    const second = container.querySelector("img");
+    expect(second?.getAttribute("src")).toBe("https://example.com/second.webp");
+    fireEvent.error(second!);
+    expect(failed).toBe(1);
+    expect(container.querySelector("img")).toBeNull();
   });
 });

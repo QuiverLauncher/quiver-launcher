@@ -22,7 +22,7 @@ import { CARD_LOOKS, DETAIL_NAMES, browseCardsOf, sampleEntry, savedBrowseCards,
 import { PLATFORMS, platformsOf, savedPlatforms, type Platform } from "./platforms";
 import { SIDEBAR_SIZES } from "./sidebar";
 import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type GroupBy } from "./group";
-import { libraryGridClass, libraryGridStyle, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, artFor, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
+import { libraryGridClass, libraryGridStyle, ART_SOURCES, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, LIBRARY_MODES, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, artFor, libraryModeOf, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
 import { padUsed, setPadUsed, watchPadUsed } from "./pad-used";
 import { enterLibrary } from "./library-entrance";
@@ -188,7 +188,7 @@ const LOOK_GROUPS = {
     ["libraryBackground", "libraryBackgroundOpacity", "libraryBackgroundLevel", "libraryBackgroundSpeed", "libraryBackgroundColor", "libraryBackgroundGames", "libraryBackgroundEffect"],
   ],
   cards: [
-    ["image", "cardScale", "size", "names", "nameOrder", "bothNames", "marks", "installedMarks", "hoverColour", "fadeUninstalled", "cardButton", "cardClick", "cardFont", "hoverDarken", "hoverBlur", "details", "wrapNames", "nameLines", "namesInside"],
+    ["image", "artSource", "cardScale", "size", "byGame", "splitPacks", "names", "nameOrder", "bothNames", "marks", "installedMarks", "hoverColour", "fadeUninstalled", "cardButton", "cardClick", "cardFont", "hoverDarken", "hoverBlur", "details", "wrapNames", "nameLines", "namesInside"],
     [],
   ],
 } as const satisfies Record<string, readonly [readonly (keyof LibraryView)[], readonly string[]]>;
@@ -755,7 +755,29 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       {/* Card shape: the cards' picture and their size, for the grid (the sidebar has no cards). */}
       {showCards && cards && (
         <ViewSection id="card-shape" icon={<RectangleVertical size={15} aria-hidden="true" />} title={t({ message: "Card shape", comment: "Library View options: heading over the card picture (Cover, Box art, Icon) and the card size" })} short={t({ message: "Shape", comment: "Library look window: the short name of its Card shape section's button, under Cards or General" })}>
+          <Choice
+            labelIcon={<Gamepad2 size={15} aria-hidden="true" />}
+            label={t({ message: "Show as", comment: "Library view preset: organize library as Games or Apps in one click" })}
+            options={LIBRARY_MODES}
+            value={libraryModeOf(view)}
+            onChange={(mode) =>
+              mode === "games"
+                ? set({ byGame: true, splitPacks: view.splitPacks === "none" ? "smart" : view.splitPacks, nameOrder: "game", artSource: "game" })
+                : set({ byGame: false, nameOrder: "app", artSource: "app" })
+            }
+            tip={t({ message: "One-click switch between a games shelf (combines ports, splits packs, game names and game box art) and an apps shelf (one card per port with app names and port artwork).", comment: "Tooltip in the library's View options: Show as Games or Apps" })}
+          />
           <Choice labelIcon={<ImageIcon size={15} aria-hidden="true" />} label={t`Card image`} options={CARD_IMAGES} icons={IMAGE_ICONS} value={view.image} onChange={(image) => set({ image })} tip={t({ message: "The picture the cards show, and how big they are.", comment: "Tooltip in the library's View options: the Card shape box" })} />
+          {view.image !== "icon" && (
+            <Choice
+              labelIcon={<Sparkles size={15} aria-hidden="true" />}
+              label={t({ message: "Card artwork", comment: "Library view option: show original game artwork or the app/port's own artwork on cards" })}
+              options={ART_SOURCES}
+              value={view.artSource}
+              onChange={(artSource) => set({ artSource })}
+              tip={t({ message: "Game shows the original game's official box art instead of a port's custom cover (your own custom artwork overrides always stay). App shows each port's own artwork.", comment: "Tooltip in the library's View options: Card artwork" })}
+            />
+          )}
           <CardSizeSlider value={view.cardScale} onChange={(cardScale) => set({ cardScale })} />
           <label className={viewToggleClass(view.byGame)} data-tip={t({ message: "Apps that play the same game share one card, which lists them.", comment: "Tooltip in the library's View options: Combine same game" })}>
             <input className={VIEW_SWITCH_CLASS} type="checkbox" checked={view.byGame} onChange={(e) => set({ byGame: e.target.checked })} />

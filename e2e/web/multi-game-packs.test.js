@@ -208,3 +208,93 @@ test("edition_of port prompts Which edition do you have and launches the chosen 
     await own.close();
   }
 });
+
+test("catalog multi-game ports without recomplauncher.json split and stack into one card per game", async () => {
+  const oracleGames = [
+    { id: "ooa", slug: "oracle-of-ages", title: "The Legend of Zelda: Oracle of Ages" },
+    { id: "oos", slug: "oracle-of-seasons", title: "The Legend of Zelda: Oracle of Seasons" },
+  ];
+  const own = await openApp({
+    state: {
+      settings: { library: { byGame: true, nameOrder: "game" } },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: 2 },
+        { id: "entry_test-remake", slug: "test-remake", addedAt: 1 },
+      ],
+      installs: {},
+    },
+    prepare: (api) => {
+      const origin = new URL(api.api).origin;
+      const withArt = oracleGames.map((g) => ({ ...g, art: `${origin}/art/${g.slug}.png` }));
+      api.setEntry("test-port", { projectName: "Oracle Portable", games: withArt });
+      api.setEntry("test-remake", { projectName: "Oracles Decomp", games: withArt });
+    },
+  });
+  try {
+    const { page } = own;
+    await page.locator(".library-grid article").first().waitFor();
+    // Both 2-game ports split and stack into 2 combined game cards (Oracle of Ages + Oracle of Seasons), each with 2 ways to play.
+    await own.until(() => page.locator(".library-grid article").count().then((n) => n === 2));
+    const agesCard = page.locator('.library-grid article[data-game="oracle-of-ages"]');
+    const seasonsCard = page.locator('.library-grid article[data-game="oracle-of-seasons"]');
+    await agesCard.waitFor();
+    await seasonsCard.waitFor();
+    assert.ok((await agesCard.textContent()).includes("2 ways to play"));
+    assert.ok((await seasonsCard.textContent()).includes("2 ways to play"));
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
+test("Show as Games switches port cards to original game artwork and names in one click, and Show as Apps restores port art", async () => {
+  const own = await openApp({
+    state: {
+      settings: { library: { byGame: false, nameOrder: "app", artSource: "app" } },
+      library: [{ id: "entry_test-port", slug: "test-port", addedAt: 1 }],
+      installs: {},
+    },
+  });
+  try {
+    const { page } = own;
+    const card = page.locator('article[data-slug="test-port"]');
+    await card.waitFor();
+    // In Apps mode: shows the port's own box art (test-port-capsule.png) and port name.
+    assert.ok((await card.locator("img").first().getAttribute("src"))?.endsWith("/art/test-port-capsule.png"));
+    assert.ok((await card.textContent()).includes("Test Port"));
+
+    // Open Library Look -> Card shape and click Show as: Games.
+    await page.getByRole("button", { name: /^Library look/ }).first().click();
+    const panel = page.locator(".view-panel:has(.view-section)");
+    await panel.waitFor();
+    const shapeHead = panel.locator(".view-section[data-section='card-shape'] > .view-section-head");
+    if ((await shapeHead.getAttribute("aria-expanded")) !== "true") {
+      await shapeHead.click();
+      await page.waitForTimeout(250);
+    }
+    const shapeBody = panel.locator(".view-section[data-section='card-shape'] > .view-section-body");
+    await shapeBody.getByRole("button", { name: "Games", exact: true }).click();
+    // Card now displays the original game's artwork (capsule.png) and game title.
+    await own.until(() =>
+      page
+        .locator(".library-grid article img")
+        .first()
+        .getAttribute("src")
+        .then((src) => Boolean(src?.endsWith("/art/capsule.png"))),
+    );
+    assert.ok((await page.locator(".library-grid article").first().textContent()).includes("Test Port (original)"));
+
+    // Clicking Show as: Apps restores the port's own artwork.
+    await shapeBody.getByRole("button", { name: "Apps", exact: true }).click();
+    await own.until(() =>
+      page
+        .locator(".library-grid article img")
+        .first()
+        .getAttribute("src")
+        .then((src) => Boolean(src?.endsWith("/art/test-port-capsule.png"))),
+    );
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
