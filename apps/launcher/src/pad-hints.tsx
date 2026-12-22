@@ -241,9 +241,9 @@ export function PadHints() {
   const [foot, setFoot] = useState(0);
   useLayoutEffect(() => {
     if (!shown) return;
-    const side = document.querySelector<HTMLElement>(".library-sidebar");
-    const strip = side?.querySelector<HTMLElement>(".sidebar-foot");
     const measure = () => {
+      const side = document.querySelector<HTMLElement>(".library-sidebar");
+      const strip = side?.querySelector<HTMLElement>(".sidebar-foot");
       const showing = Boolean(side?.getClientRects().length);
       // The interface size zooms the page; the bar's place is set in unzoomed pixels (zoom.ts).
       setLeft(showing ? Math.round(side!.getBoundingClientRect().right / boxZoom()) : 0);
@@ -253,13 +253,17 @@ export function PadHints() {
     };
     measure();
     // As it's dragged wider or narrower, and as the window changes size.
+    const side = document.querySelector<HTMLElement>(".library-sidebar");
+    const strip = side?.querySelector<HTMLElement>(".sidebar-foot");
     const resized = side ? new ResizeObserver(measure) : undefined;
     if (side) resized?.observe(side);
     if (strip) resized?.observe(strip);
     window.addEventListener("resize", measure);
+    window.addEventListener("quiver-layout-swap", measure);
     return () => {
       resized?.disconnect();
       window.removeEventListener("resize", measure);
+      window.removeEventListener("quiver-layout-swap", measure);
     };
   });
   if (!shown) return null;
