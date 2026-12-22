@@ -7,7 +7,8 @@
 import { msg, t } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import type { Entry } from "@quiverlauncher/api";
+import { primaryGenre, type Entry } from "@quiverlauncher/api";
+import { genreLabel } from "@quiverlauncher/ui/game";
 import type { LibraryEntry } from "./packs";
 import { letterOf } from "./letters";
 
@@ -49,13 +50,14 @@ export const shortName = (name: string) => SHORT_NAMES[name] ?? name;
 export const abbreviatedConsole = (name: string) =>
   name.length <= 12 ? name : name.replace(/^Nintendo /, "N ").replace(/^PlayStation/, "PS").replace(/^Sega /, "S ");
 
-export type GroupBy = "console" | "maker" | "game" | "developer" | "letter" | "status";
+export type GroupBy = "console" | "maker" | "genre" | "game" | "developer" | "letter" | "status";
 
 // Put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const GROUP_BYS: [GroupBy | "", MessageDescriptor][] = [
   ["", msg`No groups`],
   ["console", msg`Group by console`],
   ["maker", msg`Group by console maker`],
+  ["genre", msg({ message: "Group by genre", comment: "Library Group by: a section for each game's primary genre" })],
   ["game", msg`Group by game`],
   ["developer", msg`Group by developer`],
   ["letter", msg({ message: "Group by letter", comment: "Library Group by: a section for each first letter of the names" })],
@@ -101,6 +103,10 @@ function sectionOf(entry: Entry, by: GroupBy, { names, makers, status }: Console
   if (by === "maker") {
     const maker = id && makers[id];
     return !maker || maker === "OtherPlatforms" ? other : maker;
+  }
+  if (by === "genre") {
+    const genre = primaryGenre(entry.genres);
+    return genre ? genreLabel(genre) : other;
   }
   if (by === "game") return entry.games[0]?.title ?? other;
   if (by === "letter") return letterOf(entry.games[0]?.title ?? entry.projectName);

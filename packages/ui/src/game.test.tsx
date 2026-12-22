@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { i18n } from "@lingui/core";
+import { i18n } from "@quiverlauncher/i18n";
 import type { GameCatalogItem } from "@quiverlauncher/api";
 import { CatalogViewToggle, GameCard, GameCredits, GameFacts, GameRatingBadge, formatGameReleaseDate } from "./game";
 
@@ -48,6 +48,17 @@ describe("GameCredits & GameFacts", () => {
     expect(screen.getByText("Atari, Infogrames")).toBeTruthy();
     expect(screen.getByText("Shooter")).toBeTruthy();
     expect(screen.getByText("Single player")).toBeTruthy();
+  });
+
+  it("renders clickable canonical genre chips including gameplay themes", () => {
+    const onGenreClick = vi.fn();
+    wrap(<GameFacts genres={["Platform", "Role-playing (RPG)"]} themes={["Horror", "Fantasy"]} onGenreClick={onGenreClick} />);
+    expect(screen.queryByText("Fantasy")).toBeNull();
+    const horror = screen.getByRole("button", { name: "Horror" });
+    expect(screen.getByRole("button", { name: "Platformer" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "RPG" })).toBeTruthy();
+    fireEvent.click(horror);
+    expect(onGenreClick).toHaveBeenCalledWith("horror");
   });
 
   it("formats UTC release dates without local timezone shift", () => {

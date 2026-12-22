@@ -6,7 +6,7 @@
  */
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
-import { RELEASE_FORMATS, VERDICTS, type Entry, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
+import { GENRES, RELEASE_FORMATS, VERDICTS, type Entry, type Genre, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
 import { CARD_DETAILS, coverOf, type CardDetail } from "@quiverlauncher/ui";
 import type { SplitPacksMode } from "./packs";
 
@@ -394,6 +394,8 @@ export type LibraryFilters = {
   verdicts?: Verdict[];
   /** Apps offering any of these downloadable release formats (archive, exe, msi, appimage, flatpak, dmg, apk). */
   formats?: ReleaseFormat[];
+  /** Apps matching any of these canonical genres (action, adventure, horror, rpg, ...). */
+  genres?: Genre[];
   ai?: "no-generated" | "no-ai";
   tag?: string;
   installed?: "yes" | "no";
@@ -427,12 +429,15 @@ export function keptFilters(saved: Record<string, string | string[]> = {}, tab?:
   const verdicts = VERDICTS.filter((v): v is Verdict => Boolean(rawVerdicts?.includes(v)));
   const rawFormats = many(saved.formats, saved.format);
   const formats = RELEASE_FORMATS.filter((f): f is ReleaseFormat => Boolean(rawFormats?.includes(f)));
+  const rawGenres = many(saved.genres, saved.genre);
+  const genres = GENRES.filter((g): g is Genre => Boolean(rawGenres?.includes(g)));
   return Object.fromEntries(
     Object.entries({
       consoles: many(saved.consoles, saved.console),
       projectTypes: many(saved.projectTypes, saved.projectType),
       verdicts: verdicts.length && verdicts.length < VERDICTS.length ? verdicts : undefined,
       formats: formats.length && formats.length < RELEASE_FORMATS.length ? formats : undefined,
+      genres: genres.length && genres.length < GENRES.length ? genres : undefined,
       tag: one(tag),
       ai: ai === "no-generated" || ai === "no-ai" ? ai : undefined,
       installed: installed === "yes" || installed === "no" ? installed : undefined,

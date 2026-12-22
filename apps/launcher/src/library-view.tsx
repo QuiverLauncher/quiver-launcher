@@ -261,6 +261,7 @@ function LookLink({ group }: { group: "general" | "cards" }) {
 const GROUP_WORDS: Record<GroupBy, MessageDescriptor> = {
   console: msg({ message: "Console", comment: "Beside the library's Group by icon, one word: grouped by console" }),
   maker: msg({ message: "Maker", comment: "Beside the library's Group by icon, one word: grouped by console maker" }),
+  genre: msg({ message: "Genre", comment: "Beside the library's Group by icon, one word: grouped by primary genre" }),
   game: msg({ message: "Game", comment: "Beside the library's Group by icon, one word: grouped by game" }),
   developer: msg({ message: "Dev", comment: "Beside the library's Group by icon, one word: grouped by developer (short for developer)" }),
   letter: msg({ message: "Letter", comment: "Beside the library's Group by icon, one word: grouped by first letter" }),

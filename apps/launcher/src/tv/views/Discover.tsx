@@ -9,7 +9,8 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import type { Entry, Sort } from "@quiverlauncher/api";
+import { GENRES, type Entry, type Genre, type Sort } from "@quiverlauncher/api";
+import { GENRE_LABELS } from "@quiverlauncher/ui/game";
 import { useLauncher } from "../../store";
 import { useAccount } from "../../account";
 import { savedNarrowing, savedSort } from "../../catalog-defaults";
@@ -41,12 +42,14 @@ export type DiscoverState = {
   /** The makers (the catalog's brands) and kinds the consoles are narrowed to; none is any. */
   makers: string[];
   forms: ConsoleForm[];
+  /** Canonical genres narrowed to; empty is any. */
+  genres: Genre[];
   consoleId: string | null;
   /** Catalog pages loaded, per question asked of the catalog. */
   pages: Map<string, { entries: Entry[]; cursor: string | null; done: boolean; loading: boolean; error: string | null }>;
 };
 
-export const newDiscoverState = (): DiscoverState => ({ filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], consoleId: null, pages: new Map() });
+export const newDiscoverState = (): DiscoverState => ({ filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], genres: [], consoleId: null, pages: new Map() });
 
 /** The catalog's orders, and by release date, which Discover does itself (the catalog can't). */
 type DiscoverSort = Sort | "released" | "released-new";
@@ -107,7 +110,28 @@ type Props = {
  * Filter's list: the library (one of three, left / right), then makers and kinds, each ticked or not with A, any
  * number of them; B closes it.
  */
-function ConsoleFilter({ filter, setFilter, sort, setSort, makers, picked, forms, toggleMaker, toggleForm, clear, onClose, left }: {
+function FilterRows({ rows, onBack, hint }: { rows: Row[]; onBack: () => void; hint: string }) {
+  const list = useRows(rows, onBack, LAYER.overlay, true, hint);
+  return <RowList rows={rows} {...list} />;
+}
+
+function ConsoleFilter({
+  filter,
+  setFilter,
+  sort,
+  setSort,
+  makers,
+  picked,
+  forms,
+  genres,
+  toggleMaker,
+  toggleForm,
+  toggleGenre,
+  clearGenres,
+  clear,
+  onClose,
+  left,
+}: {
   filter: LibraryFilter;
   setFilter: (filter: LibraryFilter) => void;
   sort: DiscoverSort;
@@ -115,38 +139,50 @@ function ConsoleFilter({ filter, setFilter, sort, setSort, makers, picked, forms
   makers: string[];
   picked: string[];
   forms: ConsoleForm[];
+  genres: Genre[];
   toggleMaker: (brand: string) => void;
   toggleForm: (form: ConsoleForm) => void;
+  toggleGenre: (genre: Genre) => void;
+  clearGenres: () => void;
   clear: () => void;
   onClose: () => void;
   left: number;
 }) {
+  const [pickingGenres, setPickingGenres] = useState(false);
   const tick = (on: boolean) => (on ? "✓" : "");
-  const rows: Row[] = [
-    {
-      kind: "choice",
-      label: t({ message: "Sort", comment: "Label of the library's sort order" }),
-      options: CATALOG_SORTS.map((s) => ({ value: s.id, label: i18n._(s.label) })),
-      value: sort,
-      set: (value) => setSort(value as DiscoverSort),
-    },
-    {
-      kind: "choice",
-      label: t({ message: "Games", comment: "Discover's Filter: whether it shows games in the library, games not in it, or both" }),
-      options: LIBRARY_FILTERS.map((f) => ({ value: f.id, label: i18n._(f.label) })),
-      value: filter,
-      set: (value) => setFilter(value as LibraryFilter),
-    },
-    { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
-    ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
-    ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
-  ];
-  const list = useRows(rows, onClose, LAYER.overlay, true, t({ message: "Pick", comment: "Controller hint in Discover's Filter list: ticks or unticks the focused maker or kind" }));
+  const genreSummary = genres.length ? genres.map((g) => i18n._(GENRE_LABELS[g])).join(", ") : t`Any genre`;
+  const rows: Row[] = pickingGenres
+    ? [
+        { kind: "action", label: t`Any genre`, value: tick(!genres.length), run: clearGenres },
+        ...GENRES.map((g): Row => ({ kind: "action", label: i18n._(GENRE_LABELS[g]), value: tick(genres.includes(g)), run: () => toggleGenre(g) })),
+      ]
+    : [
+        {
+          kind: "choice",
+          label: t({ message: "Sort", comment: "Label of the library's sort order" }),
+          options: CATALOG_SORTS.map((s) => ({ value: s.id, label: i18n._(s.label) })),
+          value: sort,
+          set: (value) => setSort(value as DiscoverSort),
+        },
+        {
+          kind: "choice",
+          label: t({ message: "Games", comment: "Discover's Filter: whether it shows games in the library, games not in it, or both" }),
+          options: LIBRARY_FILTERS.map((f) => ({ value: f.id, label: i18n._(f.label) })),
+          value: filter,
+          set: (value) => setFilter(value as LibraryFilter),
+        },
+        { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
+        ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
+        ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
+        { kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPickingGenres(true) },
+      ];
+  const backAction = pickingGenres ? () => setPickingGenres(false) : onClose;
+  const hint = t({ message: "Pick", comment: "Controller hint in Discover's Filter list: ticks or unticks the focused filter" });
   return (
     <>
       <div className="fixed inset-0 z-19" onClick={onClose} aria-hidden="true" />
-      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)]`} role="dialog" aria-label={filterName()} style={{ left }}>
-        <RowList rows={rows} {...list} />
+      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={pickingGenres ? t`Genre` : filterName()} style={{ left }}>
+        <FilterRows key={pickingGenres ? "genres" : "main"} rows={rows} onBack={backAction} hint={hint} />
       </div>
     </>
   );
@@ -166,6 +202,7 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const sort = picked ?? usual;
   const [makers, setMakers] = useState(state.makers);
   const [forms, setForms] = useState(state.forms);
+  const [genres, setGenres] = useState(state.genres);
   const [consoleId, setConsoleId] = useState(state.consoleId);
   const [zone, setZone] = useState<"consoles" | "grid">("grid");
   const [choosing, setChoosing] = useState(false);
@@ -186,13 +223,16 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const narrowed = makers.length > 0 || forms.length > 0;
   /** The consoles the games are for: the one chosen, or those the filter leaves; null is any. */
   const onConsoles = useMemo(() => (consoleId ? new Set([consoleId]) : narrowed ? new Set(shown.map((c) => c.id)) : null), [consoleId, narrowed, shown]);
+  const effectiveGenres = genres.length ? genres : narrowing.genres;
+  const onGenres = useMemo(() => (effectiveGenres?.length ? new Set(effectiveGenres) : null), [effectiveGenres]);
   /** What the catalog is asked: as narrow as it takes (a few consoles, or the makers'); onConsoles narrows the rest here. */
   const query = useMemo(() => {
-    if (consoleId) return { ...narrowing, console: consoleId };
-    if (!narrowed) return narrowing;
-    if (shown.length <= MAX_CONSOLES) return { ...narrowing, consoles: shown.map((c) => c.id) };
-    return makers.length ? { ...narrowing, consoles: makers.map((m) => `maker:${m}`) } : narrowing;
-  }, [consoleId, narrowed, shown, makers, narrowing]);
+    const base = genres.length ? { ...narrowing, genres } : narrowing;
+    if (consoleId) return { ...base, console: consoleId };
+    if (!narrowed) return base;
+    if (shown.length <= MAX_CONSOLES) return { ...base, consoles: shown.map((c) => c.id) };
+    return makers.length ? { ...base, consoles: makers.map((m) => `maker:${m}`) } : base;
+  }, [consoleId, narrowed, shown, makers, narrowing, genres]);
   /** No console is of those makers and kinds (an Xbox handheld): nothing to ask for. */
   const none = onConsoles !== null && onConsoles.size === 0;
   /**
@@ -240,10 +280,10 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   // Memoized: the grid reports the focused app up on every change of identity, so a new copy each render would loop.
   const listed = useMemo(
     () =>
-      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, onConsoles, kept, keptMine).map((a) =>
+      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, onConsoles, kept, keptMine, onGenres).map((a) =>
         kept.has(a.id) && isInstalled(a) ? { ...a, fresh: true } : a,
       ),
-    [bridge.apps, catalog, filter, onConsoles, kept, keptMine, search],
+    [bridge.apps, catalog, filter, onConsoles, kept, keptMine, onGenres, search],
   );
 
   // Pages of games already in the library leave little to show: keep loading until there's a screenful. By release
@@ -262,6 +302,7 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const picks = [
     i18n._(CATALOG_SORTS.find((s) => s.id === sort)!.label),
     i18n._(LIBRARY_FILTERS.find((f) => f.id === filter)!.label),
+    ...GENRES.filter((g) => genres.includes(g)).map((g) => i18n._(GENRE_LABELS[g])),
     ...brands.filter((b) => makers.includes(b)).map(makerName),
     ...CONSOLE_FORMS.filter((f) => forms.includes(f)).map((f) => i18n._(FORM_NAMES[f])),
   ];
@@ -336,7 +377,7 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
 
   const loading = filter !== "inLibrary" && page.loading && !page.entries.length;
   /** What the grid shows: each its own place to come back to. */
-  const view = `${filter}:${sort}:${makers.join(",") || "*"}:${forms.join(",") || "*"}:${consoleId ?? "*"}|${search}`;
+  const view = `${filter}:${sort}:${makers.join(",") || "*"}:${forms.join(",") || "*"}:${genres.join(",") || "*"}:${consoleId ?? "*"}|${search}`;
   const emptyText = none
     ? { title: t`No consoles match this filter`, text: t`Change the filter, or choose Every console.` }
     : pickConsole
@@ -353,7 +394,7 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
 
   const filterChipBase =
     "tv-filter flex-none border font-[inherit] text-[calc(var(--u)*13)] font-semibold transition-[background-color,box-shadow] duration-140 [.tv-root.tv-pointer_&]:cursor-pointer";
-  const filterBtnChosen = narrowed || filter !== "all" || sort !== usual;
+  const filterBtnChosen = narrowed || genres.length > 0 || filter !== "all" || sort !== usual;
 
   return (
     <div className="tv-discover relative grid h-full grid-rows-[calc(var(--u)*50)_calc(var(--u)*52)_minmax(0,1fr)]">
@@ -428,8 +469,11 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
           makers={brands}
           picked={makers}
           forms={forms}
+          genres={genres}
           toggleMaker={(brand) => narrow(toggled(makers, brand), forms)}
           toggleForm={(f) => narrow(makers, toggled(forms, f))}
+          toggleGenre={(g) => setGenres((state.genres = toggled(genres, g)))}
+          clearGenres={() => setGenres((state.genres = []))}
           clear={() => narrow([], [])}
           onClose={() => setChoosing(false)}
           left={dropLeft}

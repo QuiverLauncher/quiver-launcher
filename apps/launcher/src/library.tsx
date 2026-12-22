@@ -14,8 +14,9 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import { RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
+import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
 import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel } from "@quiverlauncher/ui";
+import { GENRE_LABELS, genreLabel } from "@quiverlauncher/ui/game";
 import { hasUpdate, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
 import { haloMoved, pageArea, readyFocus } from "./spatial";
@@ -87,6 +88,7 @@ const toPlaylist = (f: Filters) => ({
   projectTypes: f.projectTypes?.length ? f.projectTypes : undefined,
   verdicts: f.verdicts?.length ? f.verdicts : undefined,
   formats: f.formats?.length ? f.formats : undefined,
+  genres: f.genres?.length ? f.genres : undefined,
   ai: f.ai,
   installed: f.installed,
   managed: f.managed,
@@ -97,6 +99,7 @@ const fromPlaylist = (c: Collection): Filters => ({
   projectTypes: c.projectTypes?.length ? c.projectTypes : undefined,
   verdicts: c.verdicts?.length ? c.verdicts : undefined,
   formats: c.formats?.length ? c.formats : undefined,
+  genres: c.genres?.length ? c.genres : undefined,
   ai: c.ai,
   installed: c.installed,
   managed: c.managed,
@@ -609,6 +612,7 @@ export function LibraryPage({
     platforms: entry.supportedOS,
     verdict: isOwn(entry.id) ? undefined : ratingVerdict(entry),
     releaseFormats: isOwn(entry.id) ? undefined : entry.releaseFormats,
+    genres: isOwn(entry.id) ? undefined : entry.genres,
     names: [entry.projectName, ...entry.games.map((g) => g.title)],
   });
   // The year each game first came out, looked up while a release date sort is on (game-years.ts).
@@ -691,6 +695,7 @@ export function LibraryPage({
   );
   // A grid of games is by the games' names, where it would be by the apps'; its letters too.
   const order: LibrarySort = !sidebar && view.byGame && sort === "name" ? "game" : sort;
+  const activeGenres = filters.genres?.length ? filters.genres : collection?.genres?.length ? collection.genres : undefined;
   const projectedItems: LibraryEntry[] = projectLibraryEntries(
     matching.filter(({ entry }) => everywhere || !elsewhere.has(entry.id)).map(({ entry }) => entry),
     {
@@ -702,7 +707,7 @@ export function LibraryPage({
       hidden: settings.hiddenPackGames ?? {},
       gameArts,
     },
-  );
+  ).filter((entry) => !activeGenres?.length || !entry.packGame || !entry.packGame.genres?.length || entry.packGame.genres.some((g) => activeGenres.includes(g)));
   const items: LibraryEntry[] = (
     wantGameArt
       ? projectedItems.map((entry) => {
@@ -932,7 +937,10 @@ export function LibraryPage({
   const set = (key: keyof Filters) => (e: { target: { value: string } }) => setFilters({ ...filters, [key]: e.target.value || undefined });
   const clearFilter = (key: keyof Filters) => setFilters({ ...filters, [key]: undefined });
   const many = (key: ManyFilter, picked: string[]) => {
-    const allPicked = (key === "verdicts" && picked.length >= VERDICTS.length) || (key === "formats" && picked.length >= RELEASE_FORMATS.length);
+    const allPicked =
+      (key === "verdicts" && picked.length >= VERDICTS.length) ||
+      (key === "formats" && picked.length >= RELEASE_FORMATS.length) ||
+      (key === "genres" && picked.length >= GENRES.length);
     setFilters({ ...filters, [key]: !allPicked && picked.length ? picked : undefined });
   };
   const savePlaylist = () => setEditing({ key: newKey(), name: "", order: collections.length, ...toPlaylist(filters), ...(search.trim() ? { search: search.trim() } : {}) });
@@ -2363,7 +2371,7 @@ const SORT_ICONS: Record<LibrarySort, typeof Clock> = {
 };
 
 /** How a filter reads on its chip, here and in the catalog's. */
-export function filterLabel(key: "console" | "projectType" | "verdict" | "format" | OneFilter, value: string, consoleNames: Record<string, string>) {
+export function filterLabel(key: "console" | "projectType" | "verdict" | "format" | "genre" | OneFilter, value: string, consoleNames: Record<string, string>) {
   if (key === "console") {
     if (!value.startsWith("maker:")) return consoleNames[value] ?? value.toUpperCase();
     const brand = value.slice(6);
@@ -2372,6 +2380,7 @@ export function filterLabel(key: "console" | "projectType" | "verdict" | "format
   if (key === "projectType") return PROJECT_TYPES[value] ? i18n._(PROJECT_TYPES[value]) : value;
   if (key === "verdict") return VERDICT_LABELS[value as Verdict] ? i18n._(VERDICT_LABELS[value as Verdict]) : value;
   if (key === "format") return RELEASE_FORMAT_LABELS[value as ReleaseFormat] ? i18n._(RELEASE_FORMAT_LABELS[value as ReleaseFormat]) : value;
+  if (key === "genre") return GENRE_LABELS[value as Genre] ? i18n._(GENRE_LABELS[value as Genre]) : genreLabel(value);
   if (key === "ai") return AI[value] && i18n._(AI[value]);
   if (key === "installed") return value === "yes" ? t`Installed` : t`Not installed`;
   if (key === "managed") return value === "manual" ? t`Manually managed` : t`Managed by Quiver`;
@@ -2388,7 +2397,7 @@ export function filterLabel(key: "console" | "projectType" | "verdict" | "format
 /** The library's filters with one choice each, a dropdown's. */
 type OneFilter = "ai" | "tag" | "installed" | "managed" | "hidden" | "playlists";
 /** The library's filters with several choices, a list to tick. */
-type ManyFilter = "consoles" | "projectTypes" | "verdicts" | "formats";
+type ManyFilter = "consoles" | "projectTypes" | "verdicts" | "formats" | "genres";
 
 /** The consoles to pick from, each maker's under its name, its "All Nintendo" first, as Browse's and the website's are. */
 export function consoleOptions(consoles: { id: string; name: string; brand: string }[], consoleNames: Record<string, string>): MultiOption[] {
@@ -2411,8 +2420,11 @@ export const verdictOptions = (): MultiOption[] => VERDICTS.map((value) => ({ va
 /** The downloadable release formats to pick from (Browse and Library). */
 export const releaseFormatOptions = (): MultiOption[] => RELEASE_FORMATS.map((value) => ({ value, label: i18n._(RELEASE_FORMAT_LABELS[value]) }));
 
+/** The canonical game genres to pick from (Browse and Library). */
+export const genreOptions = (): MultiOption[] => GENRES.map((value) => ({ value, label: i18n._(GENRE_LABELS[value]) }));
+
 /** Several picks on a pill: each one's name, as its chip reads. */
-export const pickedLabel = (key: "console" | "projectType" | "verdict" | "format", picked: readonly string[] | undefined, consoleNames: Record<string, string>) =>
+export const pickedLabel = (key: "console" | "projectType" | "verdict" | "format" | "genre", picked: readonly string[] | undefined, consoleNames: Record<string, string>) =>
   picked?.length ? picked.map((v) => filterLabel(key, v, consoleNames)).join(", ") : undefined;
 
 function FilterFields({
@@ -2457,13 +2469,15 @@ function FilterFields({
   const list = (key: ManyFilter, label: string, any: string, options: MultiOption[]) => {
     const picked = value[key] ?? [];
     if (pills && !picked.length && !pills.all) return null;
-    const labelKey = key === "consoles" ? "console" : key === "projectTypes" ? "projectType" : key === "verdicts" ? "verdict" : "format";
+    const labelKey =
+      key === "consoles" ? "console" : key === "projectTypes" ? "projectType" : key === "verdicts" ? "verdict" : key === "formats" ? "format" : "genre";
     const on = pickedLabel(labelKey, picked, consoleNames);
     return <MultiPill key={key} split={Boolean(pills)} label={label} text={pills ? label : (on ?? any)} on={on} onClear={() => many(key, [])} options={options} picked={picked} onChange={(next) => many(key, next)} />;
   };
   return (
     <>
       {list("consoles", t({ message: "System", comment: "Filter by the console or system an app is for" }), none(t`All systems`, t`System`), consoleOptions(present, consoleNames))}
+      {list("genres", t({ message: "Genre", comment: "Filter by game genre" }), none(t`Any genre`, t({ message: "Genre", comment: "Filter by game genre" })), genreOptions())}
       {list("projectTypes", t`Project type`, none(t`All project types`, t`Project type`), projectTypeOptions())}
       {list("verdicts", t({ message: "Player reports", comment: "Catalog filter for what players say about an app" }), none(t`Any player reports`, t({ message: "Player reports", comment: "Catalog filter for what players say about an app" })), verdictOptions())}
       {list("formats", t({ message: "Download format", comment: "Catalog filter for the file formats an app's releases provide" }), none(t`Any format`, t({ message: "Download format", comment: "Catalog filter for the file formats an app's releases provide" })), releaseFormatOptions())}
@@ -3192,7 +3206,10 @@ function PlaylistEditor({
   const platforms = platform === collection.platforms?.[0] ? collection.platforms : platform && [platform];
   const set = (key: keyof Filters) => (e: { target: { value: string } }) => setFilters({ ...filters, [key]: e.target.value || undefined });
   const many = (key: ManyFilter, picked: string[]) => {
-    const allPicked = (key === "verdicts" && picked.length >= VERDICTS.length) || (key === "formats" && picked.length >= RELEASE_FORMATS.length);
+    const allPicked =
+      (key === "verdicts" && picked.length >= VERDICTS.length) ||
+      (key === "formats" && picked.length >= RELEASE_FORMATS.length) ||
+      (key === "genres" && picked.length >= GENRES.length);
     setFilters({ ...filters, [key]: !allPicked && picked.length ? picked : undefined });
   };
   return (

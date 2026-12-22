@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Compass, Library } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import type { BasedOn, Entry, Game, GameDetail, GameMatch } from "@quiverlauncher/api";
+import type { BasedOn, Entry, Game, GameDetail, GameMatch, Genre } from "@quiverlauncher/api";
 import { Artwork, EntryCard, ScrollingText, SourcedImage, cardSources } from "@quiverlauncher/ui";
 import { GameCredits, GameFacts, GameRatingBadge, formatGameReleaseDate } from "@quiverlauncher/ui/game";
 import { launcherHero } from "./discover";
@@ -127,6 +127,7 @@ export function GamePage({
   toDiscover,
   onBack,
   onOpenApp,
+  onGenreClick,
   action,
 }: {
   game: GameLink;
@@ -135,6 +136,7 @@ export function GamePage({
   toDiscover?: boolean;
   onBack: () => void;
   onOpenApp: (entry: Entry) => void;
+  onGenreClick?: (genre: Genre) => void;
   action: (entry: Entry) => ReactNode;
 }) {
   const { client, library, consoleNames, remember, withShownTags } = useLauncher();
@@ -289,7 +291,7 @@ export function GamePage({
                     {game && <GameCredits developers={game.developers} publishers={game.publishers} />}
                   </div>
                 )}
-                {game && <GameFacts genres={game.genres} gameModes={game.gameModes} />}
+                {game && <GameFacts genres={game.genres} themes={game.themes} gameModes={game.gameModes} onGenreClick={onGenreClick} />}
               </div>
             </div>
           </div>

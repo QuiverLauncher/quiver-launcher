@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { GRID_GROUP_BYS, gridGroupBy, isStack, stacks, type PortFacts } from "./group";
+import { i18n } from "@quiverlauncher/i18n";
+import { GRID_GROUP_BYS, gridGroupBy, isStack, sections, stacks, type PortFacts } from "./group";
+
+i18n.load("en", {});
+i18n.activate("en");
 
 const app = (projectName: string, games: string[] = [], recommended = 0) =>
   ({ id: projectName, projectName, recommended, games: games.map((g) => ({ id: g, slug: g, title: g })) }) as unknown as Entry;
@@ -40,5 +44,20 @@ describe("a game's ports as one card", () => {
     expect(GRID_GROUP_BYS.map(([key]) => key)).not.toContain("game");
     expect(gridGroupBy("game")).toBeUndefined();
     expect(gridGroupBy("console")).toBe("console");
+    expect(gridGroupBy("genre")).toBe("genre");
+  });
+
+  it("groups entries by primary genre, preferring specific genres over Action and placing untagged entries in Other", () => {
+    const mario = { ...app("SM64"), genres: ["action", "platformer"] } as Entry;
+    const re = { ...app("RE2"), genres: ["horror", "survival"] } as Entry;
+    const act = { ...app("ActionOnly"), genres: ["action"] } as Entry;
+    const none = app("Tool");
+    const grouped = sections([none, act, mario, re], "genre", { names: {}, makers: {} });
+    expect(grouped.map(([name, list]) => [name, list.map((e) => e.projectName)])).toEqual([
+      ["Action", ["ActionOnly"]],
+      ["Horror", ["RE2"]],
+      ["Platformer", ["SM64"]],
+      ["Other", ["Tool"]],
+    ]);
   });
 });

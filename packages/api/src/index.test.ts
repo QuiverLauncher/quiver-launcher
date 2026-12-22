@@ -251,6 +251,11 @@ describe("@quiverlauncher/api client", () => {
     expect(await first({ limit: 20 })).toBe("site");
     expect(await first({ limit: 24 })).toBe("cdn");
     expect(calls.at(-1)).toBe(`${DEFAULT_CDN}/v1/shelves/name-24.json`);
+    // Genre-filtered queries bypass static CDN shelves and serialize genre/genres cleanly.
+    expect(await first({ limit: 24, genres: ["horror"] })).toBe("site");
+    expect(calls.at(-1)).toBe(`${DEFAULT_API}/apps?limit=24&genre=horror`);
+    expect(await first({ limit: 24, genres: ["horror", "rpg"] })).toBe("site");
+    expect(calls.at(-1)).toBe(`${DEFAULT_API}/apps?limit=24&genres=horror%2Crpg`);
   });
 
   it("cuts short release lists from the CDN file and pages through it before asking the site", async () => {
