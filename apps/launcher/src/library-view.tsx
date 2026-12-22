@@ -62,7 +62,7 @@ function viewToggleClass(checked: boolean, opts?: { disabled?: boolean; detail?:
 /** The library page's own boxes, not its background (nor what holds it): what fades as its layout changes. */
 function libraryBoxes(el: Element): HTMLElement[] {
   return [...el.children].flatMap((c) =>
-    c.matches(".library-background, .svg-defs, [hidden]")
+    c.matches(".library-background, .svg-defs, .page-layer, [hidden]")
       ? []
       : c.querySelector(".library-background") || getComputedStyle(c).display === "contents"
         ? libraryBoxes(c)
@@ -70,29 +70,132 @@ function libraryBoxes(el: Element): HTMLElement[] {
   );
 }
 
+const SWAP_MS = 220;
+
 let fadedBoxes: HTMLElement[] = [];
+let swapShown: LibraryView["layout"] | null = null;
+let swapTarget: LibraryView["layout"] | null = null;
+let swapPhase: "idle" | "out" | "committing" | "in" = "idle";
+let swapTimer: number | undefined;
+let swapFrame = 0;
+let swapFrame2 = 0;
+let swapCleanTimer: number | undefined;
+const swapListeners = new Set<() => void>();
+
+function notifySwap() {
+  for (const fn of swapListeners) fn();
+}
+
+function clearSwapTimers() {
+  if (swapTimer !== undefined) {
+    clearTimeout(swapTimer);
+    swapTimer = undefined;
+  }
+  if (swapFrame) {
+    cancelAnimationFrame(swapFrame);
+    swapFrame = 0;
+  }
+  if (swapFrame2) {
+    cancelAnimationFrame(swapFrame2);
+    swapFrame2 = 0;
+  }
+  if (swapCleanTimer !== undefined) {
+    clearTimeout(swapCleanTimer);
+    swapCleanTimer = undefined;
+  }
+}
+
+function subscribeSwap(fn: () => void) {
+  swapListeners.add(fn);
+  return () => {
+    swapListeners.delete(fn);
+    if (!swapListeners.size) {
+      clearSwapTimers();
+      swapShown = null;
+      swapTarget = null;
+      swapPhase = "idle";
+      fadedBoxes = [];
+      if (typeof document !== "undefined") delete document.documentElement.dataset.librarySwap;
+    }
+  };
+}
 
 /**
- * The library's contents fading out (and [data-library-swap] on the root, which keeps what the new layout brings
- * hidden, app.css), or back in once it's changed: each box's opacity, so the background behind them stays.
+ * The library's contents fading out, then swapping while hidden (`data-library-swap` keeps the newly mounted layout
+ * at opacity 0 until its DOM commits), then fading back in: each box's opacity, so the background behind them stays.
  */
-function fadeLibrary(way: "out" | "in") {
+function fadeLibrary(way: "out" | "in", enteringRow = false) {
   const root = document.documentElement;
-  const main = document.querySelector(".shell > main");
+  const main = document.querySelector<HTMLElement>(".shell > main");
   const boxes = main ? libraryBoxes(main) : [];
   if (way === "out") {
     fadedBoxes = boxes;
-    for (const box of boxes) Object.assign(box.style, { transition: "opacity 0.25s ease", opacity: "0" });
-    return void (root.dataset.librarySwap = "");
+    for (const box of boxes) Object.assign(box.style, { transition: `opacity ${SWAP_MS}ms ease`, opacity: "0" });
+    return;
   }
-  const restore = [...new Set([...fadedBoxes, ...boxes])];
+  const current = new Set(boxes);
+  for (const box of boxes) Object.assign(box.style, { transition: "none", opacity: "0" });
+  for (const old of fadedBoxes) {
+    if (!current.has(old)) Object.assign(old.style, { transition: "", opacity: "" });
+  }
   fadedBoxes = [];
-  for (const box of restore) Object.assign(box.style, { transition: "opacity 0.25s ease", opacity: "0" });
   delete root.dataset.librarySwap;
-  requestAnimationFrame(() => {
-    for (const box of restore) box.style.opacity = "";
-    setTimeout(() => restore.forEach((box) => box.style.opacity || (box.style.transition = "")), 300);
+  swapFrame = requestAnimationFrame(() => {
+    swapFrame = 0;
+    swapFrame2 = requestAnimationFrame(() => {
+      swapFrame2 = 0;
+      if (enteringRow && main) enterLibrary(main);
+      for (const box of boxes) {
+        box.style.transition = `opacity ${SWAP_MS}ms ease`;
+        box.style.opacity = "";
+      }
+      swapPhase = "idle";
+      swapCleanTimer = window.setTimeout(() => {
+        swapCleanTimer = undefined;
+        for (const box of boxes) if (!box.style.opacity) box.style.transition = "";
+      }, SWAP_MS + 60);
+    });
   });
+}
+
+function requestLayoutSwap(target: LibraryView["layout"]) {
+  if (swapTarget === target) return;
+  swapTarget = target;
+  if (target === swapShown) {
+    clearSwapTimers();
+    if (swapPhase !== "idle") {
+      swapPhase = "in";
+      fadeLibrary("in");
+    }
+    return;
+  }
+  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    clearSwapTimers();
+    delete document.documentElement.dataset.librarySwap;
+    fadedBoxes = [];
+    swapShown = target;
+    swapPhase = "idle";
+    notifySwap();
+    return;
+  }
+  clearSwapTimers();
+  if (swapPhase !== "out") {
+    swapPhase = "out";
+    fadeLibrary("out");
+  }
+  swapTimer = window.setTimeout(() => {
+    swapTimer = undefined;
+    document.documentElement.dataset.librarySwap = "";
+    swapPhase = "committing";
+    swapShown = target;
+    notifySwap();
+  }, SWAP_MS);
+}
+
+function finishLayoutSwap(committed: LibraryView["layout"]) {
+  if (swapPhase !== "committing" || committed !== swapTarget) return;
+  swapPhase = "in";
+  fadeLibrary("in", committed === "row");
 }
 
 /** Another layout picked while a controller's Simple was showing: that one kept, until a controller connects again. */
@@ -114,33 +217,18 @@ export function useLibraryView() {
   if (!pads.length && pressed) queueMicrotask(() => setPadUsed(false));
   const byPad = saved.rowOnPad === "connection" || (saved.rowOnPad === "input" && pressed);
   const target: LibraryView["layout"] = byPad && pads.length > 0 && !rowLeft ? "row" : saved.layout;
-  const [layoutNow, setLayoutNow] = useState(target);
+  const layoutNow = useSyncExternalStore(subscribeSwap, () => swapShown ?? target);
   useEffect(() => {
-    if (target === layoutNow) return;
-    // Into any other layout, the page fading out and in again.
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setLayoutNow(target);
-    // One fade for the page, however many of this hook change their layout with it.
-    const lead = !document.documentElement.hasAttribute("data-library-swap");
-    if (lead) fadeLibrary("out");
-    let done = false;
-    const timer = setTimeout(() => {
-      done = true;
-      setLayoutNow(target);
-      if (lead)
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            // Into Single row: its cards come in as the library's do opening (library-entrance.ts).
-            const main = document.querySelector<HTMLElement>(".shell > main");
-            if (target === "row" && main) enterLibrary(main);
-            fadeLibrary("in");
-          }),
-        );
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      if (lead && !done) fadeLibrary("in");
-    };
-  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (swapShown === null) {
+      swapShown = target;
+      swapTarget = target;
+      return;
+    }
+    requestLayoutSwap(target);
+  }, [target]);
+  useLayoutEffect(() => {
+    finishLayoutSwap(layoutNow);
+  }, [layoutNow]);
   const shown = layoutNow === saved.layout ? saved : { ...saved, layout: layoutNow };
   const view = lookViewFor(settings, layoutNow, shown);
   return {
