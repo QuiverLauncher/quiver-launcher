@@ -2200,6 +2200,7 @@ msgstr ""
 msgid "APK"
 msgstr ""
 
+#. Library card artwork source: show the app/port's own artwork
 #. Which name is the large one on a library card: the app's (the port's)
 #: ../../apps/launcher/src/own.tsx
 #: ../../apps/launcher/src/view.ts
@@ -2277,11 +2278,13 @@ msgid "Apply to all {0} ports of {1}"
 msgstr ""
 
 #. Catalog view showing individual ports and apps
+#. Library view preset: organize library as individual apps/ports (app names and port artwork)
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
+#: ../../apps/launcher/src/view.ts
 #: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "Apps"
@@ -3086,6 +3089,11 @@ msgstr "Cancelar la descarga de {name}"
 #. The background's colour: the colours of the card the pointer or the controller is on
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Card"
+msgstr ""
+
+#. Library view option: show original game artwork or the app/port's own artwork on cards
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Card artwork"
 msgstr ""
 
 #. On Row Scroll option: step one card at a time
@@ -5578,6 +5586,7 @@ msgid "Fullscreen"
 msgstr ""
 
 #. Beside the library's Group by icon, one word: grouped by game
+#. Library card artwork source: show the original game's box art
 #. Which name is the large one on a library card: the game's
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/game.tsx
@@ -5626,6 +5635,11 @@ msgstr ""
 msgid "Game settings"
 msgstr ""
 
+#. Tooltip in the library's View options: Card artwork
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Game shows the original game's official box art instead of a port's custom cover (your own custom artwork overrides always stay). App shows each port's own artwork."
+msgstr ""
+
 #: ../../apps/launcher/src/port-settings.tsx
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Game's own"
@@ -5644,9 +5658,11 @@ msgstr ""
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
+#. Library view preset: organize library as games (combined ports, split packs, game names and game artwork)
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
+#: ../../apps/launcher/src/view.ts
 #: ../ui/src/game.tsx
 msgid "Games"
 msgstr "Juegos"
@@ -9268,6 +9284,11 @@ msgstr ""
 msgid "One focused horizontal row — great with a controller or handheld."
 msgstr ""
 
+#. Tooltip in the library's View options: Show as Games or Apps
+#: ../../apps/launcher/src/library-view.tsx
+msgid "One-click switch between a games shelf (combines ports, splits packs, game names and game box art) and an apps shelf (one card per port with app names and port artwork)."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online co-op"
 msgstr ""
@@ -12018,6 +12039,11 @@ msgstr "Mostrar apps para"
 #: ../../apps/launcher/src/App.tsx
 msgid "Show apps in your library"
 msgstr "Mostrar las apps de tu biblioteca"
+
+#. Library view preset: organize library as Games or Apps in one click
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Show as"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Show as its own card in library"

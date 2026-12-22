@@ -246,3 +246,55 @@ test("catalog multi-game ports without recomplauncher.json split and stack into 
     await own.close();
   }
 });
+
+test("Show as Games switches port cards to original game artwork and names in one click, and Show as Apps restores port art", async () => {
+  const own = await openApp({
+    state: {
+      settings: { library: { byGame: false, nameOrder: "app", artSource: "app" } },
+      library: [{ id: "entry_test-port", slug: "test-port", addedAt: 1 }],
+      installs: {},
+    },
+  });
+  try {
+    const { page } = own;
+    const card = page.locator('article[data-slug="test-port"]');
+    await card.waitFor();
+    // In Apps mode: shows the port's own box art (test-port-capsule.png) and port name.
+    assert.ok((await card.locator("img").first().getAttribute("src"))?.endsWith("/art/test-port-capsule.png"));
+    assert.ok((await card.textContent()).includes("Test Port"));
+
+    // Open Library Look -> Card shape and click Show as: Games.
+    await page.getByRole("button", { name: /^Library look/ }).first().click();
+    const panel = page.locator(".view-panel:has(.view-section)");
+    await panel.waitFor();
+    const shapeHead = panel.locator(".view-section[data-section='card-shape'] > .view-section-head");
+    if ((await shapeHead.getAttribute("aria-expanded")) !== "true") {
+      await shapeHead.click();
+      await page.waitForTimeout(250);
+    }
+    const shapeBody = panel.locator(".view-section[data-section='card-shape'] > .view-section-body");
+    await shapeBody.getByRole("button", { name: "Games", exact: true }).click();
+    // Card now displays the original game's artwork (capsule.png) and game title.
+    await own.until(() =>
+      page
+        .locator(".library-grid article img")
+        .first()
+        .getAttribute("src")
+        .then((src) => Boolean(src?.endsWith("/art/capsule.png"))),
+    );
+    assert.ok((await page.locator(".library-grid article").first().textContent()).includes("Test Port (original)"));
+
+    // Clicking Show as: Apps restores the port's own artwork.
+    await shapeBody.getByRole("button", { name: "Apps", exact: true }).click();
+    await own.until(() =>
+      page
+        .locator(".library-grid article img")
+        .first()
+        .getAttribute("src")
+        .then((src) => Boolean(src?.endsWith("/art/test-port-capsule.png"))),
+    );
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});

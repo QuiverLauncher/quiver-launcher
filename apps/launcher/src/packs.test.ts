@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
 import type { ManifestGames } from "./native";
 import type { Install } from "./store";
-import { projectLibraryEntries, projectSubGame, resolvePackGames, withHydratedGameArts } from "./packs";
+import { projectLibraryEntries, projectSubGame, resolvePackGames, withGameArtwork, withHydratedGameArts } from "./packs";
+import { libraryModeOf } from "./view";
 import { packCollageArts } from "@quiverlauncher/ui";
 import { isStack, stacks } from "./group";
 
@@ -266,5 +267,32 @@ describe("multi-game pack projection and Combine same game", () => {
     ]);
     // Opted-out port stays on its own unsplit card.
     expect(cards.some((c) => !isStack(c) && c.id === "opted-out")).toBe(true);
+  });
+
+  it("withGameArtwork uses the original game's box art when Card artwork is Game, preserving player custom art overrides", () => {
+    const soh = makeEntry(
+      "soh",
+      "Ship of Harkinian",
+      [{ id: "oot", title: "The Legend of Zelda: Ocarina of Time" }],
+      { libraryArt: { capsule: "https://cdn/soh-capsule.webp", header: "https://cdn/soh-header.webp" } },
+    );
+    const gameArts = {
+      oot: {
+        libraryArt: { capsule: "https://cdn/oot-capsule.webp", header: "https://cdn/oot-header.webp" },
+      },
+    };
+    const asGame = withGameArtwork(soh, { hasCustomArt: false, gameArts });
+    expect(asGame.libraryArt?.capsule).toBe("https://cdn/oot-capsule.webp");
+    expect(asGame.libraryArt?.header).toBe("https://cdn/oot-header.webp");
+
+    // Player's manual custom override always wins.
+    const withCustom = withGameArtwork(soh, { hasCustomArt: true, gameArts });
+    expect(withCustom).toBe(soh);
+    expect(withCustom.libraryArt?.capsule).toBe("https://cdn/soh-capsule.webp");
+
+    // libraryModeOf detects pure Games, pure Apps, and custom hybrids.
+    expect(libraryModeOf({ byGame: true, nameOrder: "game", artSource: "game" })).toBe("games");
+    expect(libraryModeOf({ byGame: false, nameOrder: "app", artSource: "app" })).toBe("apps");
+    expect(libraryModeOf({ byGame: true, nameOrder: "game", artSource: "app" })).toBeNull();
   });
 });
