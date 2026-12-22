@@ -108,15 +108,14 @@ test("scrolling the library with the mouse wheel does not trigger hover prefetch
     // Once scrolling stops and the pointer intentionally moves onto a visible card, prefetch resumes.
     await s.page.waitForTimeout(350);
     const target = await s.page.evaluate(() => {
+      const sticky = document.querySelector(".library-sticky")?.getBoundingClientRect().bottom ?? 160;
       const el = [...document.querySelectorAll('article[data-slug^="app-"]')].find((c) => {
         const r = c.getBoundingClientRect();
-        return r.height > 0 && r.bottom > 140 && r.top < window.innerHeight - 60;
+        return r.height > 0 && r.top >= sticky + 8 && r.bottom <= window.innerHeight - 20;
       });
       if (!el) return null;
       const r = el.getBoundingClientRect();
-      const top = Math.max(120, r.top);
-      const bottom = Math.min(window.innerHeight - 20, r.bottom);
-      return { slug: el.getAttribute("data-slug"), x: r.x + r.width / 2, y: (top + bottom) / 2 };
+      return { slug: el.getAttribute("data-slug"), x: r.x + r.width / 2, y: r.top + r.height / 2 };
     });
     assert.ok(target, "a library card is visible after scrolling");
     await s.page.mouse.move(target.x - 30, target.y - 30);
