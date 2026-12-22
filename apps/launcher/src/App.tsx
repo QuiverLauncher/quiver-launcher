@@ -365,6 +365,7 @@ export function App() {
       if (scrolling && (e.movementX || e.movementY)) {
         scrolling = false;
         window.clearTimeout(scrollSettle);
+        rest(e);
       }
     };
     const rest = (e: Event) => {

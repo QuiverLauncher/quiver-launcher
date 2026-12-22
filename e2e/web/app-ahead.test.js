@@ -97,7 +97,8 @@ test("scrolling the library with the mouse wheel does not trigger hover prefetch
     const before = prefetchedReadmes().length;
     const box = await s.page.locator('article[data-slug="app-1"]').boundingBox();
     assert.ok(box, "first library card is visible");
-    await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // Position the pointer over the grid margin just above the first card, then wheel-scroll so cards slide underneath it.
+    await s.page.mouse.move(box.x + box.width / 2, Math.max(80, box.y - 10));
     // Keep scrolling with the wheel so cards pass under the resting cursor for longer than POINTER_REST (150ms).
     for (let i = 0; i < 6; i++) {
       await s.page.mouse.wheel(0, 140);
