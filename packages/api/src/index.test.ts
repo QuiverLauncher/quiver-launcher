@@ -355,6 +355,62 @@ describe("@quiverlauncher/api client", () => {
     await expect(client.gamesCatalog({ search: "mario", signal: controller.signal })).rejects.toThrow();
     expect(onFallback).not.toHaveBeenCalled();
   });
+
+  it("reads catalogSnapshot strictly from static CDN, follows cdn cursors, stops early once all ids are found, and never falls back to API", async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === `${DEFAULT_CDN}/v1/catalog/added/1.json`) {
+        return jsonResponse({
+          items: [
+            { id: "a1", slug: "a1", genres: ["rpg"] },
+            { id: "other", slug: "other", genres: ["puzzle"] },
+          ],
+          nextCursor: "cdn-run123-2",
+          isDone: false,
+        });
+      }
+      if (url === `${DEFAULT_CDN}/v1/catalog/added/run123/2.json`) {
+        return jsonResponse({
+          items: [{ id: "a2", slug: "a2", genres: ["horror"] }],
+          nextCursor: "cdn-run123-3",
+          isDone: false,
+        });
+      }
+      return jsonResponse({ error: { message: "should not be requested" } }, 500);
+    });
+
+    const client = createClient(DEFAULT_API, { fetch: fetchMock });
+    const entries = await client.catalogSnapshot(new Set(["a1", "a2"]));
+    expect(entries?.map((e) => e.id)).toEqual(["a1", "a2"]);
+    // Stopped early once both requested IDs were found; never touched file 3 or DEFAULT_API.
+    expect(calls).toEqual([
+      `${DEFAULT_CDN}/v1/catalog/added/1.json`,
+      `${DEFAULT_CDN}/v1/catalog/added/run123/2.json`,
+    ]);
+
+    // Returns null without touching the API when CDN is disabled or misses.
+    const noCdnCalls: string[] = [];
+    const noCdn = createClient("https://custom.local/api/v1", {
+      fetch: vi.fn(async (u: RequestInfo | URL) => {
+        noCdnCalls.push(String(u));
+        return jsonResponse({}, 500);
+      }),
+    });
+    expect(await noCdn.catalogSnapshot(new Set(["a1"]))).toBeNull();
+    expect(noCdnCalls).toEqual([]);
+
+    const missCalls: string[] = [];
+    const missClient = createClient(DEFAULT_API, {
+      fetch: vi.fn(async (u: RequestInfo | URL) => {
+        missCalls.push(String(u));
+        return jsonResponse({}, 404);
+      }),
+    });
+    expect(await missClient.catalogSnapshot(new Set(["a1"]))).toBeNull();
+    expect(missCalls).toEqual([`${DEFAULT_CDN}/v1/catalog/added/1.json`]);
+  });
 });
 
 describe("ratingVerdict", () => {

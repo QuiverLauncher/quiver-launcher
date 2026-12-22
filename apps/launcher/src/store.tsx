@@ -1447,6 +1447,57 @@ export const older = (e: Entry, was: Entry | undefined) => e.changedAt !== undef
 export const withNewer = <T extends Entry>(was: CatalogEntry | undefined, e: T): CatalogEntry => (was && older(e, was) ? was : { ...was, ...e });
 const sameValue = (a: unknown, b: unknown) => a === b || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
 
+const CATALOG_META_SYNC_KEY = "quiver.catalogMetaSync";
+/** Bump when a new catalog Entry field (like `genres`) warrants a one-time static-CDN metadata catch-up for large libraries. */
+export const CATALOG_META_VERSION = 1;
+export const CATALOG_META_MAX_AGE_MS = 24 * 60 * 60_000;
+
+/** Whether large-library static-CDN metadata catch-up is due (first run on a new schema version, or 24h elapsed). */
+export function catalogMetaDue(now = Date.now()): boolean {
+  try {
+    const raw = localStorage.getItem(CATALOG_META_SYNC_KEY);
+    if (!raw) return true;
+    const saved = JSON.parse(raw) as { v?: unknown; at?: unknown };
+    return saved.v !== CATALOG_META_VERSION || typeof saved.at !== "number" || now - saved.at >= CATALOG_META_MAX_AGE_MS;
+  } catch {
+    return true;
+  }
+}
+
+export function markCatalogMetaSynced(now = Date.now()): void {
+  try {
+    localStorage.setItem(CATALOG_META_SYNC_KEY, JSON.stringify({ v: CATALOG_META_VERSION, at: now }));
+  } catch {
+    // Private/restricted storage: skip persisting the stamp.
+  }
+}
+
+/**
+ * Merges fresh Entry metadata from the hourly static CDN catalog snapshot into `catalog`
+ * without reverting fresher release/verification timestamps already fetched from `release-status`.
+ */
+export function mergeCatalogSnapshot(catalog: Record<string, CatalogEntry>, entries: Entry[]) {
+  const adjusted = entries.map((e) => {
+    const was = catalog[e.id];
+    if (!was) return e;
+    const keepUpstream =
+      was.lastReleaseAt !== undefined && (e.lastReleaseAt === undefined || was.lastReleaseAt > e.lastReleaseAt);
+    const keepVerified =
+      was.verified && (!e.verified || was.verified.releasedAt > e.verified.releasedAt);
+    const keepVerifiedPre =
+      was.verifiedPrerelease &&
+      (!e.verifiedPrerelease || was.verifiedPrerelease.releasedAt > e.verifiedPrerelease.releasedAt);
+    if (!keepUpstream && !keepVerified && !keepVerifiedPre) return e;
+    return {
+      ...e,
+      ...(keepUpstream ? { lastReleaseAt: was.lastReleaseAt, lastReleaseVersion: was.lastReleaseVersion } : {}),
+      ...(keepVerified ? { verified: was.verified } : {}),
+      ...(keepVerifiedPre ? { verifiedPrerelease: was.verifiedPrerelease } : {}),
+    };
+  });
+  return mergedInto(catalog, adjusted);
+}
+
 /** Entries as they're kept: each the site's own. The same object when none had the player's choice in it. */
 function keptAsSent(catalog: Record<string, CatalogEntry>) {
   if (!Object.values(catalog).some((e) => e.verifiedMain || e.allTags || e.remoteArt)) return catalog;
@@ -2935,6 +2986,41 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       for (const id of pending) fetched.current.delete(id);
     };
   }, [library, client, github, gitlab, providers, round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Large libraries (> 15 cached catalog entries) refresh release/withdrawal state from `release-status` above
+  // rather than fetching hundreds of individual `/apps/<slug>` endpoints. To keep full Entry metadata (genres,
+  // linked games, formats, artwork, ratings) current without touching Convex or Cloudflare Workers, pull the
+  // static R2 CDN catalog snapshot (5 edge-cached files, stopping early once all library IDs are found) in the
+  // background once per schema version and at most once every 24 hours.
+  const largeCachedLibrary = library.filter((i) => !i.local && !i.custom && Boolean(rawCatalog[i.id])).length > 15;
+  const libraryItemsNow = useRef(library);
+  libraryItemsNow.current = library;
+  useEffect(() => {
+    if (!largeCachedLibrary || !catalogMetaDue()) return;
+    let live = true;
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => {
+      const ids = new Set(
+        libraryItemsNow.current
+          .filter((i) => !i.local && !i.custom && Boolean(rawCatalogNow.current[i.id]))
+          .map((i) => i.id),
+      );
+      if (ids.size <= 15) return;
+      void client
+        .catalogSnapshot(ids, stop.signal)
+        .then((entries) => {
+          if (!live || entries === null) return;
+          if (entries.length) setCatalog((c) => mergeCatalogSnapshot(c, entries));
+          markCatalogMetaSynced();
+        })
+        .catch(() => {});
+    }, 1500);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [largeCachedLibrary, client, round]);
 
   // Signed in: fold the account's library in, live.
   const userId = account.user?.id;
