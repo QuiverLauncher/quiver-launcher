@@ -2600,7 +2600,9 @@ function AppPage({
     const side = to > from ? 40 : -40;
     el.animate([{ opacity: 0, translate: `${side}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hero = entry.libraryArt?.hero || entry.libraryArt?.header;
+  const heroCandidates = [entry.libraryArt?.hero, entry.libraryArt?.header].filter((s, i, a): s is string => Boolean(s) && a.indexOf(s) === i);
+  const [failedHeroes, setFailedHeroes] = useState<string[]>([]);
+  const hero = heroCandidates.find((s) => !failedHeroes.includes(s));
   const [problem, setProblem] = useState<string | null>(null);
   // The installed release was withdrawn: why, over the way off it.
   const pulled = install && catalog[entry.id]?.withdrawn?.find((w) => w.version === install.version);
@@ -3152,7 +3154,7 @@ function AppPage({
               sources={launcherHero(hero)}
               alt=""
               priority
-              onFail={() => {}}
+              onFail={() => setFailedHeroes((prev) => (hero && !prev.includes(hero) ? [...prev, hero] : prev))}
             />
             <div
               className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgb(0_0_0/0.16)_0%,transparent_20%,transparent_44%,color-mix(in_srgb,var(--bg)_78%,transparent)_76%,var(--bg)_100%)]"
