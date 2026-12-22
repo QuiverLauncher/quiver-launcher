@@ -127,7 +127,8 @@ function subscribeSwap(fn: () => void) {
 function fadeLibrary(way: "out" | "in", enteringRow = false) {
   const root = document.documentElement;
   const main = document.querySelector<HTMLElement>(".shell > main");
-  const boxes = main ? libraryBoxes(main) : [];
+  const hints = document.querySelector<HTMLElement>(".pad-hints");
+  const boxes = [...(main ? libraryBoxes(main) : []), ...(hints ? [hints] : [])];
   if (way === "out") {
     fadedBoxes = boxes;
     for (const box of boxes) Object.assign(box.style, { transition: `opacity ${SWAP_MS}ms ease`, opacity: "0" });
@@ -195,6 +196,7 @@ function requestLayoutSwap(target: LibraryView["layout"]) {
 function finishLayoutSwap(committed: LibraryView["layout"]) {
   if (swapPhase !== "committing" || committed !== swapTarget) return;
   swapPhase = "in";
+  window.dispatchEvent(new Event("quiver-layout-swap"));
   fadeLibrary("in", committed === "row");
 }
 

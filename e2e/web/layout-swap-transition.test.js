@@ -25,6 +25,9 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
   const { page } = s;
   try {
     await page.locator(".library-grid article[data-slug='test-port']").waitFor();
+    // Connect a controller so the bottom hint bar (.pad-hints) is shown and tested during layout swaps.
+    await s.emit("pads", ["Xbox Controller"]);
+    await page.locator(".pad-hints").waitFor();
 
     // Record opacity & mounted layout both on every DOM/style mutation (deterministic even on slow CI runners)
     // and on every animation frame while switching.
@@ -56,6 +59,7 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
             hasSidebar: Boolean(document.querySelector(".library-sidebar")),
             gridFadingOut: inlineOpacityZero(".library-grid"),
             sidebarFadingOut: inlineOpacityZero(".library-sidebar"),
+            hintsFadingOut: inlineOpacityZero(".pad-hints"),
             gridOpacity: computedOpacity(".library-grid"),
             sidebarOpacity: computedOpacity(".library-sidebar"),
             swapAttr: document.documentElement.hasAttribute("data-library-swap"),
@@ -128,10 +132,13 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
 
     const sidebarFadeIdx = toGridEvents.findIndex((e) => e.hasSidebar && !e.hasGrid && e.sidebarFadingOut);
     assert.ok(sidebarFadeIdx >= 0, "expected List to start fading out before swapping to Grid");
+    assert.ok(toGridEvents.some((e) => e.hintsFadingOut), "expected controller hint bar (.pad-hints) to fade out during List -> Grid swap");
     const sidebarCameBack = toGridEvents
       .slice(sidebarFadeIdx)
       .some((e) => e.hasSidebar && !e.hasGrid && !e.sidebarFadingOut && !e.swapAttr);
     assert.equal(sidebarCameBack, false, "List must not fade back in before switching to Grid");
+    const hintsLeftInGrid = await page.locator(".pad-hints").evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    assert.equal(hintsLeftInGrid, 0, "controller hint bar should span full width in Grid view");
 
     // Rapid toggle back mid-fade (Grid -> List -> Grid within 60ms) restores Grid at full opacity.
     await page.locator(".topbar").getByRole("button", { name: /^List\b/ }).click();
