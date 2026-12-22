@@ -2512,18 +2512,49 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // Its tags are those the player hasn't hidden; never a console's, which says what the app is for.
   const hiddenTags = settings.hiddenTags;
   const isConsole = (tag: string) => Object.hasOwn(consoleNames, tag);
+  const prevDerived = useRef<{
+    prereleasesOn: boolean;
+    hiddenTags: typeof hiddenTags;
+    consoleNames: typeof consoleNames;
+    cachedArt: typeof cachedArt;
+    byId: Map<string, { raw: CatalogEntry; install: Install | undefined; derived: CatalogEntry }>;
+  }>({ prereleasesOn, hiddenTags, consoleNames, cachedArt, byId: new Map() });
   const catalog = useMemo(() => {
+    const prev = prevDerived.current;
+    const sameGlobal = prev.prereleasesOn === prereleasesOn && prev.hiddenTags === hiddenTags && prev.consoleNames === consoleNames;
+    const sameArt = sameGlobal && prev.cachedArt === cachedArt;
+    const nextById = new Map<string, { raw: CatalogEntry; install: Install | undefined; derived: CatalogEntry }>();
     let shown = rawCatalog;
     for (const [id, entry] of Object.entries(rawCatalog)) {
-      const wants = wantsPrereleases({ prereleases: prereleasesOn }, installs[id]);
+      const install = installs[id];
+      const hit = sameGlobal ? prev.byId.get(id) : undefined;
+      if (hit && sameArt && hit.raw === entry && hit.install === install) {
+        nextById.set(id, hit);
+        if (hit.derived === entry) continue;
+        if (shown === rawCatalog) shown = { ...rawCatalog };
+        shown[id] = hit.derived;
+        continue;
+      }
+      const wants = wantsPrereleases({ prereleases: prereleasesOn }, install);
       const released = withEarlyFor(entry.verifiedPrerelease && wants ? withPrereleases(entry, true) : entry, wants);
       const tags = shownTags(hiddenTags, id, entry.tags, isConsole);
       const tagged = tags === entry.tags ? released : { ...released, tags: [...tags], allTags: entry.tags };
-      const now = withCachedArt(tagged, cachedArt);
+      let now = withCachedArt(tagged, cachedArt);
+      if (
+        hit &&
+        hit.raw === entry &&
+        hit.install === install &&
+        hit.derived.artwork === now.artwork &&
+        sameValue(hit.derived.libraryArt, now.libraryArt)
+      ) {
+        now = hit.derived;
+      }
+      nextById.set(id, { raw: entry, install, derived: now });
       if (now === entry) continue;
       if (shown === rawCatalog) shown = { ...rawCatalog };
       shown[id] = now;
     }
+    prevDerived.current = { prereleasesOn, hiddenTags, consoleNames, cachedArt, byId: nextById };
     return shown;
   }, [rawCatalog, installs, prereleasesOn, hiddenTags, consoleNames, cachedArt]); // eslint-disable-line react-hooks/exhaustive-deps
   const withShownTags = useMemo(() => {

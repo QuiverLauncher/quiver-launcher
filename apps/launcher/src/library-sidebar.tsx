@@ -183,7 +183,7 @@ export function SidebarList({
   const { ticking } = useTicked([]);
   const fold = onFold;
   return (
-    <nav className={`sidebar-list min-h-0 flex-1 overflow-y-auto pt-1.5 [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] ${ticking ? "pb-[84px]" : "pb-3"}`} aria-label={t`Your apps`}>
+    <nav className={`sidebar-list min-h-0 flex-1 overflow-y-auto pt-1.5 ${ticking ? "pb-[84px]" : "pb-3"}`} aria-label={t`Your apps`}>
       {groups.map(([heading, entries]) => (
         <section key={heading || "all"} className="sidebar-group" aria-label={heading || undefined}>
           {heading && (

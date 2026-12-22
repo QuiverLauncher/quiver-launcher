@@ -87,3 +87,42 @@ test("the focus going along a row asks for the card it stops on, not each one it
     await s.close();
   }
 });
+
+test("scrolling the library with the mouse wheel does not trigger hover prefetches for cards sliding under the cursor", async () => {
+  const apps = Array.from({ length: 30 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 }));
+  const s = await openApp({ state: { library: apps, installs: {} }, prepare: (api) => api.addApps(30) });
+  try {
+    await s.page.locator('article[data-slug="app-30"]').waitFor();
+    const prefetchedReadmes = () => s.api.apiRequests().filter((r) => /^\/api\/v1\/apps\/app-\d+\/readme$/.test(r));
+    const before = prefetchedReadmes().length;
+    const box = await s.page.locator('article[data-slug="app-1"]').boundingBox();
+    assert.ok(box, "first library card is visible");
+    await s.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // Keep scrolling with the wheel so cards pass under the resting cursor for longer than POINTER_REST (150ms).
+    for (let i = 0; i < 6; i++) {
+      await s.page.mouse.wheel(0, 140);
+      await s.page.waitForTimeout(70);
+    }
+    assert.deepEqual(prefetchedReadmes().slice(before), [], "no card prefetches fired while wheel scrolling");
+    // Once scrolling stops and the pointer intentionally moves onto a visible card, prefetch resumes.
+    await s.page.waitForTimeout(350);
+    const target = await s.page.evaluate(() => {
+      const el = [...document.querySelectorAll('article[data-slug^="app-"]')].find((c) => {
+        const r = c.getBoundingClientRect();
+        return r.height > 0 && r.bottom > 140 && r.top < window.innerHeight - 60;
+      });
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const top = Math.max(120, r.top);
+      const bottom = Math.min(window.innerHeight - 20, r.bottom);
+      return { slug: el.getAttribute("data-slug"), x: r.x + r.width / 2, y: (top + bottom) / 2 };
+    });
+    assert.ok(target, "a library card is visible after scrolling");
+    await s.page.mouse.move(target.x - 30, target.y - 30);
+    await s.page.mouse.move(target.x, target.y, { steps: 3 });
+    await s.until(() => prefetchedReadmes().includes(`/api/v1/apps/${target.slug}/readme`));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

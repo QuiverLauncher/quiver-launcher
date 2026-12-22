@@ -1190,7 +1190,7 @@ function ringUnder(on: boolean) {
   ringed = el;
 }
 const glideBox = (a: HaloBox, b: HaloBox, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
-const queueHalo = () => void (suspended || (wakeHalo(), (haloFrame ||= requestAnimationFrame(placeHalo))));
+const queueHalo = () => void (suspended || (!watched() && haloOff() && !ringed && !haloWas) || (wakeHalo(), (haloFrame ||= requestAnimationFrame(placeHalo))));
 /** What has the focus moved (a panel placed again under its button): the box with it, this frame rather than at the watch's next look. */
 export const haloMoved = queueHalo;
 /**
@@ -1236,6 +1236,7 @@ function keepWatching() {
 }
 /** Something that may move the page: each frame looked at for the next second, from now rather than from the idle look's turn. */
 function wakeHalo() {
+  if (!watched()) return;
   haloBusyTill = performance.now() + HALO_BUSY;
   if (haloWatch === "idle") {
     clearTimeout(haloIdleTimer);
@@ -1846,7 +1847,7 @@ export function startSpatialNavigation() {
       else (document.activeElement as HTMLElement).blur();
     });
   }, true);
-  window.addEventListener("wheel", () => navigating(false), { passive: true, capture: true });
+  window.addEventListener("wheel", () => (navigating(false), pointing || ((pointing = true), queueHalo())), { passive: true, capture: true });
   // Back in front (from minimised, or another window) as a controller or the keys left it: the focus's ring
   // shows again, which the browser doesn't always put back. Focus put on what has it does nothing, so it's
   // let go and put back; not from a text field (Steam's keyboard would go) or a menu (it'd close), which

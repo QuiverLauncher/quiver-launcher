@@ -3118,7 +3118,7 @@ export function Tags({ id }: { id: string }) {
                     />
                   </div>
                 )}
-                <div className="flex max-h-[200px] flex-col gap-0.5 overflow-y-auto pr-0.5 [&::-webkit-scrollbar]:w-3 [&::-webkit-scrollbar]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-line-strong [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted [&::-webkit-scrollbar-thumb:active]:bg-accent [&::-webkit-scrollbar-button]:hidden">
+                <div className="flex max-h-[200px] flex-col gap-0.5 overflow-y-auto pr-0.5">
                   {filteredPlaylists.length === 0 ? (
                     <p className="m-0 px-2 py-2 text-center text-xs text-muted">
                       {ownPlaylists.length === 0 ? <Trans>No playlists yet.</Trans> : <Trans>No matching playlists.</Trans>}

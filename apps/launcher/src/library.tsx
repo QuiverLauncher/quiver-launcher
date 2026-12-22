@@ -594,6 +594,9 @@ export function LibraryPage({
   const updates = shown.filter((i) => !jobs[i.id] && hasUpdate(catalog[i.id], installs[i.id]));
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const inLibrary = new Map(all.map((i) => [i.id, i]));
+  const inLibraryRef = useRef(inLibrary);
+  inLibraryRef.current = inLibrary;
+  const hasInLibrary = useCallback((id: string) => inLibraryRef.current.has(id), []);
   const facts = (entry: Entry, item?: LibraryItem): AppFacts => ({
     id: entry.id,
     tags: [...entry.tags, ...(item?.overrides?.tags ?? [])],
@@ -1262,7 +1265,7 @@ export function LibraryPage({
         marks={view.marks}
         installedMarks={view.installedMarks}
         details={view.details}
-        inLibrary={(id) => inLibrary.has(id)}
+        inLibrary={hasInLibrary}
         action={cardAction}
         onOpen={cardOpen}
       />
@@ -1369,7 +1372,7 @@ export function LibraryPage({
           {!stacked && !panel && !noPlaylists && (
             <nav
               ref={tabRow}
-              className="playlists -m-[5px] flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto p-[5px] [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--line-strong)_transparent]"
+              className="playlists -m-[5px] flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto p-[5px] [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-line-strong"
               aria-label={t`Playlists`}
               onContextMenu={openPlaceMenu}
               onKeyDown={placeMenuKey}
@@ -1798,7 +1801,7 @@ export function LibraryPage({
   };
   const playlistPanel = panel && (
     <nav
-      className="playlist-panel sticky -top-3 -mt-3 -ml-3 flex max-h-[calc(100vh-96px)] flex-col gap-0.5 overflow-y-auto py-3 pr-1.5 pl-0 [scrollbar-color:transparent_transparent] [scrollbar-width:thin] hover:[scrollbar-color:var(--line-strong)_transparent]"
+      className="playlist-panel sticky -top-3 -mt-3 -ml-3 flex max-h-[calc(100vh-96px)] flex-col gap-0.5 overflow-y-auto py-3 pr-1.5 pl-0 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-line-strong"
       aria-label={t`Playlists`}
       onContextMenu={openPlaceMenu}
       onKeyDown={placeMenuKey}
