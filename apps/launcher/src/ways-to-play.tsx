@@ -8,7 +8,7 @@ import { Check, ChevronDown, Disc3, Layers, SquareArrowOutUpRight } from "lucide
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry, GameDetail } from "@quiverlauncher/api";
-import { OS_ICONS, OS_NAMES } from "@quiverlauncher/ui";
+import { OS_ICONS, OS_NAMES, WAYS_TO_PLAY_PILL_CLASS, WaysToPlayPillContent } from "@quiverlauncher/ui";
 import { CardArt } from "./library-view";
 import { Popover } from "./library";
 import { availableOn, useLauncher } from "./store";
@@ -19,7 +19,7 @@ import { answer, appKey, keptAnswer } from "./app-memory";
 export const MAX_HERO_GAMES = 3;
 
 const GAME_CHIP_CLASS =
-  'game-chip inline-flex max-w-full cursor-pointer items-center rounded-full border border-line bg-field px-2.5 py-0.5 text-xs font-medium text-fg transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong motion-reduce:transition-none [.app-backdrop.has-art_&]:border-white/20 [.app-backdrop.has-art_&]:bg-[rgb(90_90_90/0.6)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(110_110_110/0.75)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(110_110_110/0.75)] [[data-theme="light"]_.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [[data-theme="light"]_.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)]';
+  "game-chip inline-flex max-w-full cursor-pointer items-center rounded-full border border-line bg-field px-2.5 py-[3px] text-xs leading-[1.4] font-medium text-fg transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong motion-reduce:transition-none";
 
 /**
  * Linked games in an app's hero: shows up to `MAX_HERO_GAMES` inline and tucks
@@ -48,7 +48,7 @@ export function LinkedGameChips({
           label={plural(games.length, { one: "Show # linked game", other: "Show all # linked games" })}
           panelLabel={t`Linked games`}
           role="group"
-          className='group game-chip game-chip-more inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong/80 bg-panel px-2.5 py-0.5 text-xs font-semibold text-text-2 transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong aria-expanded:border-line-strong aria-expanded:bg-field-hover aria-expanded:text-strong motion-reduce:transition-none [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:aria-expanded:bg-[rgb(12_17_25/0.84)]'
+          className="group game-chip game-chip-more inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong/80 bg-panel px-2.5 py-[3px] text-xs leading-[1.4] font-semibold text-text-2 transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong aria-expanded:border-line-strong aria-expanded:bg-field-hover aria-expanded:text-strong motion-reduce:transition-none"
           panel="linked-games-panel w-[min(360px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
           icon={
             <>
@@ -192,11 +192,16 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
   const total = reportCount(entry);
   const share = runsWellShare(entry);
   const scoreTone = share !== undefined ? tone(share) : undefined;
+  const rowHighlight = top
+    ? "border-[color-mix(in_srgb,var(--accent)_55%,transparent)] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] focus-within:bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]"
+    : current
+      ? "border-transparent bg-[color-mix(in_srgb,var(--muted)_24%,transparent)]"
+      : "border-transparent hover:bg-field-hover focus-within:bg-field-hover";
   return (
     <div
-      className={`port-row way-row flex items-center gap-2 rounded-lg p-1 ${
-        current ? "bg-[color-mix(in_srgb,var(--muted)_24%,transparent)]" : "hover:bg-field-hover focus-within:bg-field-hover"
-      }${far ? " opacity-50 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100" : ""}`}
+      className={`port-row way-row flex items-center gap-2 rounded-lg border p-1 ${rowHighlight}${
+        far ? " opacity-50 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100" : ""
+      }`}
       data-slug={entry.slug}
       data-current={current || undefined}
       data-top={top || undefined}
@@ -210,8 +215,13 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
           className="size-11 shrink-0 rounded-lg bg-field max-[520px]:row-span-2 max-[520px]:self-center [&.icon_img]:size-full [&.icon_img]:object-contain [&.icon_img]:filter-none [&.placeholder_svg]:size-6 [&_img]:size-full [&_img]:object-cover"
         />
         <span className="port-names grid min-w-0 leading-[1.3] max-[520px]:col-start-2 max-[520px]:row-start-1">
-          <span className="way-title flex min-w-0 items-center gap-1.5 max-[520px]:flex-wrap">
+          <span className="way-title flex min-w-0 flex-wrap items-center gap-1.5">
             <strong className="min-w-0 truncate text-sm font-semibold text-strong">{entry.projectName}</strong>
+            {top && (
+              <span className="way-tag top inline-flex shrink-0 items-center rounded-full border border-accent bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-[7px] py-px text-[11px] leading-[1.4] font-semibold text-accent">
+                {t({ message: "Top rated", context: "one app", comment: "On the one app players rate best of a game's apps" })}
+              </span>
+            )}
             {installed && (
               <span className="way-tag installed inline-flex shrink-0 items-center gap-[3px] rounded-full border border-transparent bg-[color-mix(in_srgb,var(--green)_16%,transparent)] px-[7px] py-px text-[11px] leading-[1.4] font-semibold text-green">
                 <Check size={11} strokeWidth={3} className="shrink-0 text-green" aria-hidden="true" />
@@ -249,8 +259,9 @@ function Way({ entry, current, top, installed, far, onOpen }: { entry: Entry; cu
 }
 
 /**
- * The game's name, for an app based on one game: with other apps playing it too, one button with how many there are,
- * whose list starts with the game's page (all its ports); else just the game's name, which opens its page.
+ * The game's name and, when other apps play it too, a standout "N ways to play"
+ * pill right beside it (matching quiverlauncher.com) that opens the ranked list
+ * of ports for that game.
  */
 export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onOpenApp: (entry: Entry) => void; onOpenGame: (game: { slug: string; title: string }) => void }) {
   const { config, installs } = useLauncher();
@@ -258,75 +269,72 @@ export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onO
   const data = useGameApps(game?.slug);
   const entries = data?.entries ?? [];
   if (!game) return null;
-  if (entries.length < 2)
-    return (
-      <button
-        type="button"
-        className='game-chip [.app-backdrop.has-art_&]:bg-[rgb(90_90_90/0.6)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(110_110_110/0.75)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(110_110_110/0.75)] [[data-theme="light"]_.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [[data-theme="light"]_.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)]'
-        data-game={game.slug}
-        onClick={() => onOpenGame(game)}
-      >
-        {/* A disc: one game, where a stack would say there are more ways to play it. In the name's colour, with it under the pointer. */}
-        <Disc3 size={13} className="game-chip-disc mr-1.5 align-[-2px]" aria-hidden="true" />
-        {game.title}
-      </button>
-    );
+
+  const gameChip = (
+    <button type="button" className={GAME_CHIP_CLASS} data-game={game.slug} onClick={() => onOpenGame(game)}>
+      <Disc3 size={12} className="game-chip-disc mr-1.5 shrink-0 align-[-1px] text-muted" aria-hidden="true" />
+      <span className="truncate">{game.title}</span>
+    </button>
+  );
+
+  if (entries.length < 2) return gameChip;
+
   const { here, elsewhere, top } = waysToPlay(entries, config.os);
   const apps = entries.length;
   const title = game.title;
+  const waysLabel = plural(apps, { one: "# way to play", other: "# ways to play" });
   const way = (close: () => void) => (e: Entry) => (
     <Way key={e.id} entry={e} current={e.id === entry.id} top={e.id === top} installed={Boolean(installs[e.id])} far={!availableOn(e, config.os)} onOpen={() => (close(), e.id !== entry.id && onOpenApp(e))} />
   );
   return (
-    <Popover
-      label={plural(apps, { one: "# way to play", other: "# ways to play" })}
-      panelLabel={t`Ways to play ${title}`}
-      role="group"
-      className="group game-chip ways-chip inline-flex items-center gap-2 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.62)] [.app-backdrop.has-art_&]:text-white [.app-backdrop.has-art_&]:shadow-[0_2px_10px_rgb(0_0_0/0.28)] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&]:hover:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:focus-visible:bg-[rgb(12_17_25/0.84)] [.app-backdrop.has-art_&]:aria-expanded:bg-[rgb(12_17_25/0.84)]"
-      panel="port-panel ways-panel w-[min(640px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
-      // The game's name, then the stack's icon and how many ways there are.
-      icon={
-        <>
-          <span className="ways-game max-[520px]:truncate">{title}</span>
-          <span
-            className="ways-count inline-flex shrink-0 items-center gap-1 font-bold text-muted transition-colors duration-150 motion-reduce:transition-none group-hover:text-inherit group-focus-visible:text-inherit group-aria-expanded:text-inherit [.app-backdrop.has-art_&]:text-white/82 [.app-backdrop.has-art_&]:group-hover:text-inherit [.app-backdrop.has-art_&]:group-focus-visible:text-inherit [.app-backdrop.has-art_&]:group-aria-expanded:text-inherit"
-            aria-hidden="true"
-          >
-            <Layers size={13} />
-            {apps}
-          </span>
-        </>
-      }
-    >
-      {(close) => (
-        <div className="port-list grid gap-0.5">
-          <div className="ways-heading flex items-center gap-1.5 px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
-            <Layers size={13} className="shrink-0" aria-hidden="true" />
-            {plural(apps, { one: "# result for this game", other: "# results for this game" })}
-            {/* On the right of the same line: the game's page, with all its ports. */}
-            <button
-              type="button"
-              className="ways-all-button ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[7px] border-0 bg-accent px-2.5 py-1 text-xs font-semibold tracking-normal text-on-accent normal-case transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-px hover:bg-accent-hover hover:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] focus-visible:-translate-y-px focus-visible:bg-accent-hover focus-visible:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] active:translate-y-0 active:shadow-none"
-              data-game={game.slug}
-              onClick={() => (close(), onOpenGame(game))}
-            >
-              {t({ message: "Show all ports", comment: "First line of an app page's list of the apps that play its game: opens the game's page, with all of them" })}
-              <SquareArrowOutUpRight size={14} aria-hidden="true" />
-            </button>
-          </div>
-          {/* The open app in its place, on a highlight (app.css). */}
-          {here.map(way(close))}
-          {elsewhere.length > 0 && (
-            <div className="ways-group px-2 pt-4 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase" role="presentation">
-              {config.os === "android" ? <Trans>Not for this device</Trans> : <Trans>Not for this computer</Trans>}
+    <>
+      {gameChip}
+      <Popover
+        label={waysLabel}
+        panelLabel={t`Ways to play ${title}`}
+        role="group"
+        noTip
+        className={`ways-chip ${WAYS_TO_PLAY_PILL_CLASS}`}
+        panel="port-panel ways-panel w-[min(640px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
+        icon={<WaysToPlayPillContent label={waysLabel} />}
+      >
+        {(close) => (
+          <div className="port-list grid gap-0.5">
+            <div className="ways-heading flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2 pt-1.5 pb-1.5">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <strong className="inline-flex items-center gap-1.5 text-sm font-bold text-strong">
+                  <Layers size={14} className="shrink-0 text-accent" aria-hidden="true" />
+                  <span>{t`Ways to play ${title}`}</span>
+                </strong>
+                <span className="text-xs text-muted">
+                  <Trans>Best first, by player feedback</Trans>
+                </span>
+              </div>
+              {/* On the right of the same line: the game's page, with all its ports. */}
+              <button
+                type="button"
+                className="ways-all-button ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-[7px] border-0 bg-accent px-2.5 py-1 text-xs font-semibold tracking-normal text-on-accent normal-case transition-[background-color,transform,box-shadow] duration-150 hover:-translate-y-px hover:bg-accent-hover hover:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] focus-visible:-translate-y-px focus-visible:bg-accent-hover focus-visible:shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--accent)_70%,transparent)] active:translate-y-0 active:shadow-none"
+                data-game={game.slug}
+                onClick={() => (close(), onOpenGame(game))}
+              >
+                {t({ message: "Show all ports", comment: "First line of an app page's list of the apps that play its game: opens the game's page, with all of them" })}
+                <SquareArrowOutUpRight size={14} aria-hidden="true" />
+              </button>
             </div>
-          )}
-          {elsewhere.map(way(close))}
-          <div className="ways-foot mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 border-t border-line px-2 pt-2.5 pb-1 text-xs">
-            <span className="muted text-xs text-muted">{t`"Runs well" is the share of players who said it runs great, or runs well with minor issues, for them.`}</span>
+            {/* The open app in its place, on a highlight (app.css). */}
+            {here.map(way(close))}
+            {elsewhere.length > 0 && (
+              <div className="ways-group px-2 pt-4 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase" role="presentation">
+                {config.os === "android" ? <Trans>Not for this device</Trans> : <Trans>Not for this computer</Trans>}
+              </div>
+            )}
+            {elsewhere.map(way(close))}
+            <div className="ways-foot mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1.5 border-t border-line px-2 pt-2.5 pb-1 text-xs">
+              <span className="muted text-xs text-muted">{t`"Runs well" is the share of players who said it runs great, or runs well with minor issues, for them.`}</span>
+            </div>
           </div>
-        </div>
-      )}
-    </Popover>
+        )}
+      </Popover>
+    </>
   );
 }

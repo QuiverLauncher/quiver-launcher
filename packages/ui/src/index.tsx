@@ -6,7 +6,7 @@
  * README rendering is `@quiverlauncher/ui/markdown`, kept apart because it's large.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Clock, Gamepad2, PackageX, ShieldAlert, ShieldCheck, ShieldX, WandSparkles, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Clock, Gamepad2, Layers, PackageX, ShieldAlert, ShieldCheck, ShieldX, WandSparkles, type LucideIcon } from "lucide-react";
 import type { IconType } from "react-icons";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa6";
 import { SiIos } from "react-icons/si";
@@ -931,5 +931,25 @@ export function EntryCard({
       </button>
       {action && <div className="card-action">{action}</div>}
     </article>
+  );
+}
+
+/**
+ * Standout accent pill styling for the "N ways to play" trigger shared by
+ * Quiver Launcher and quiverlauncher.com. Uses a 12% accent tint over `--bg`
+ * so text contrast stays WCAG AA (>= 4.5:1) in both Dark and Light themes even
+ * near hero artwork fades.
+ */
+export const WAYS_TO_PLAY_PILL_CLASS =
+  "group inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent bg-[color-mix(in_srgb,var(--accent)_12%,var(--bg))] px-2.5 py-[3px] text-xs leading-[1.4] font-semibold text-accent transition-[background-color,color,border-color] duration-150 hover:bg-[color-mix(in_srgb,var(--accent)_22%,var(--bg))] hover:text-strong focus-visible:bg-[color-mix(in_srgb,var(--accent)_22%,var(--bg))] focus-visible:text-strong aria-expanded:bg-accent aria-expanded:text-on-accent motion-reduce:transition-none";
+
+/** Inner contents (layers icon, label, animated chevron) for a Ways to Play pill button. */
+export function WaysToPlayPillContent({ label }: { label: string }) {
+  return (
+    <>
+      <Layers size={13} className="shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+      <ChevronDown size={13} className="shrink-0 transition-transform duration-150 group-aria-expanded:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+    </>
   );
 }

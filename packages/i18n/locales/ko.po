@@ -482,10 +482,6 @@ msgstr "{app} 폴더 이름이 {renamed}(으)로 바뀌었어요."
 msgid "{apps, plural, one {# app} other {# apps}}"
 msgstr ""
 
-#: ../../apps/launcher/src/ways-to-play.tsx
-msgid "{apps, plural, one {# result for this game} other {# results for this game}}"
-msgstr ""
-
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/ways-to-play.tsx
@@ -2790,6 +2786,7 @@ msgstr "이 기기 외에도 Quiver는 앱의 세이브 백업을 Quiver 계정�
 
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
+#: ../../apps/launcher/src/ways-to-play.tsx
 msgid "Best first, by player feedback"
 msgstr "플레이어 피드백 기준 좋은 순"
 
@@ -14067,6 +14064,8 @@ msgid "Top rated"
 msgstr "평점 높은 순"
 
 #. On a featured app's slide: it's among the apps players rated best
+#. On the one app players rate best of a game's apps
+#: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/discover.tsx
 msgctxt "one app"
 msgid "Top rated"

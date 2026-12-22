@@ -81,3 +81,72 @@ test("a card the d-pad moves to stays below Discover's search, not under it", as
   }));
   assert.ok(card >= edge - 1, `the focus's card at ${card} is below the search's backing, which ends at ${edge}`);
 });
+
+test("Discover's sticky search bar keeps its solid backdrop across tab switches and stacked page returns", async () => {
+  const own = await openApp({
+    width: 1440,
+    height: 850,
+    state: {
+      library: Array.from({ length: 24 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 })),
+      settings: { library: { layout: "grid", stickySearch: true } },
+    },
+    prepare: (api) => api.addApps(30),
+  });
+  try {
+    const p = own.page;
+    const shadeState = () =>
+      p.evaluate(() => {
+        const shade = document.querySelector(".browse-sticky .sticky-shade");
+        const box = document.querySelector(".browse-sticky");
+        if (!shade || !box) return null;
+        const cs = getComputedStyle(shade);
+        return { opacity: Number(cs.opacity), bg: cs.backgroundColor, stuck: box.hasAttribute("data-stuck") };
+      });
+    const scrollMain = (top) =>
+      p.evaluate(async (y) => {
+        document.querySelector(".shell > main").scrollTop = y;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }, top);
+
+    await p.getByRole("button", { name: /^Discover/ }).click();
+    await p.locator(".browse-sticky .sticky-shade").waitFor({ state: "attached" });
+
+    // Unstuck at top
+    const atTop = await shadeState();
+    assert.equal(atTop.opacity, 0, "shade starts hidden at scrollTop 0");
+
+    // Scrolled down -> solid opaque backdrop
+    await scrollMain(400);
+    const stuck = await shadeState();
+    assert.equal(stuck.opacity, 1, "Discover sticky shade is opaque when scrolled");
+    assert.notEqual(stuck.bg, "rgba(0, 0, 0, 0)", "Discover sticky shade has a solid background color");
+    assert.equal(stuck.stuck, true);
+
+    // Switch to Library, scroll Library to the EXACT same scrollTop (400), and switch back to Discover:
+    // returning when scrollTop already matches fires no scroll event, so the shade must still be opaque.
+    await p.getByRole("button", { name: /^Library/ }).click();
+    await p.locator(".entry-card").first().waitFor();
+    await scrollMain(400);
+    await p.getByRole("button", { name: /^Discover/ }).click();
+    await p.locator(".browse-sticky").waitFor();
+    await own.until(async () => (await shadeState())?.opacity === 1);
+    const afterTabReturn = await shadeState();
+    assert.equal(afterTabReturn.opacity, 1, "Discover sticky shade stays opaque after Library -> Discover at same scrollTop");
+    assert.equal(afterTabReturn.stuck, true);
+
+    // Open an app page from scrolled Discover, scroll the app page, and return via Escape:
+    // scrolling while tabLayer is hidden must never clear Discover's sticky shade.
+    await p.locator(".discover .shelf-row article .card-open").first().click();
+    await p.locator(".app-page").waitFor();
+    await scrollMain(400);
+    await p.keyboard.press("Escape");
+    await p.locator(".browse-sticky").waitFor();
+    await own.until(async () => (await shadeState())?.opacity === 1);
+    const afterBack = await shadeState();
+    assert.equal(afterBack.opacity, 1, "Discover sticky shade stays opaque after returning from an app page");
+
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});

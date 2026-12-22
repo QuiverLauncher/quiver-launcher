@@ -482,10 +482,6 @@ msgstr "{app} 的文件夹现已重命名为 {renamed}。"
 msgid "{apps, plural, one {# app} other {# apps}}"
 msgstr ""
 
-#: ../../apps/launcher/src/ways-to-play.tsx
-msgid "{apps, plural, one {# result for this game} other {# results for this game}}"
-msgstr ""
-
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/ways-to-play.tsx
@@ -2790,6 +2786,7 @@ msgstr "除了此设备，Quiver 还可以把你的应用的存档备份保存�
 
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
+#: ../../apps/launcher/src/ways-to-play.tsx
 msgid "Best first, by player feedback"
 msgstr "按玩家反馈从优到劣排序"
 
@@ -14067,6 +14064,8 @@ msgid "Top rated"
 msgstr "评分最高"
 
 #. On a featured app's slide: it's among the apps players rated best
+#. On the one app players rate best of a game's apps
+#: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/discover.tsx
 msgctxt "one app"
 msgid "Top rated"

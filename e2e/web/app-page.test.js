@@ -227,3 +227,34 @@ test("a broken hero banner image unmounts cleanly instead of showing a broken im
     await own.close();
   }
 });
+
+test("Ways to play stands out beside the linked game chip and opens both the ports list and the game page", async () => {
+  const own = await openApp({ state: installed });
+  try {
+    await own.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const gameChip = own.page.locator('.app-path-games .game-chip[data-game="test-port"]');
+    const waysPill = own.page.locator(".app-path-games .ways-chip");
+    await gameChip.waitFor();
+    await waysPill.waitFor();
+
+    assert.equal((await gameChip.textContent()).trim(), "Test Port (original)");
+    assert.match((await waysPill.textContent()).trim(), /^2 ways to play$/);
+    assert.equal(await waysPill.locator('svg[aria-hidden="true"]').count(), 2, "pill renders layers and chevron icons");
+
+    // Clicking the standout Ways to play pill opens the ranked ports popover and lets you switch to another port.
+    await waysPill.click();
+    const panel = own.page.locator(".ways-panel");
+    await panel.waitFor();
+    assert.match(await panel.textContent(), /Ways to play Test Port \(original\)/);
+    assert.equal(await panel.locator(".way-row").count(), 2, "popover lists both ports for the game");
+    await panel.locator('.way-row[data-slug="test-remake"] .port-open').click();
+    await own.page.getByRole("heading", { name: "Test Remake" }).waitFor();
+
+    // Clicking the game chip opens the game page directly without going through the popover.
+    await own.page.locator('section.app-page[aria-label="Test Remake"] .app-path-games .game-chip[data-game="test-port"]').click();
+    await own.page.locator(".game-page").waitFor();
+    await own.page.getByRole("heading", { name: "Test Port (original)" }).waitFor();
+  } finally {
+    await own.close();
+  }
+});

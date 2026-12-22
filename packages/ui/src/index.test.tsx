@@ -16,6 +16,8 @@ import {
   Score,
   ScrollingText,
   SourcedImage,
+  WAYS_TO_PLAY_PILL_CLASS,
+  WaysToPlayPillContent,
   isNew,
   isStale,
   platformList,
@@ -472,5 +474,20 @@ describe("SourcedImage", () => {
     fireEvent.error(second!);
     expect(failed).toBe(1);
     expect(container.querySelector("img")).toBeNull();
+  });
+});
+
+describe("WaysToPlayPillContent", () => {
+  it("renders the label with layers and chevron icons and exports accent pill styling", () => {
+    const { container } = render(
+      <button type="button" className={WAYS_TO_PLAY_PILL_CLASS}>
+        <WaysToPlayPillContent label="6 ways to play" />
+      </button>,
+    );
+    const btn = container.querySelector("button")!;
+    expect(btn.textContent).toBe("6 ways to play");
+    expect(btn.className).toContain("border-accent");
+    expect(btn.className).toContain("text-accent");
+    expect(btn.querySelectorAll('svg[aria-hidden="true"]').length).toBe(2);
   });
 });
