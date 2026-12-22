@@ -80,7 +80,7 @@ describe("CatalogViewToggle & GameCard", () => {
     expect(onChange).toHaveBeenCalledWith("games");
   });
 
-  it("renders multi-port GameCard with ways count, consoles, easy setup, and opens on click", () => {
+  it("renders multi-port GameCard with uniform genres subtitle, ways count footer, and no per-port ratings", () => {
     const onOpen = vi.fn();
     const game: GameCatalogItem = {
       id: "g_oot",
@@ -88,6 +88,7 @@ describe("CatalogViewToggle & GameCard", () => {
       title: "The Legend of Zelda: Ocarina of Time",
       year: 1998,
       originalSystems: ["n64"],
+      genres: ["Adventure", "Role-playing (RPG)"],
       appCount: 3,
       supportedOS: ["windows", "linux", "macos"],
       easySetup: true,
@@ -100,19 +101,22 @@ describe("CatalogViewToggle & GameCard", () => {
     wrap(<GameCard game={game} consoleNames={{ n64: "Nintendo 64" }} badge="In library" onOpen={onOpen} />);
     expect(screen.getByText("The Legend of Zelda: Ocarina of Time")).toBeTruthy();
     expect(screen.getByText("Nintendo 64 · 1998")).toBeTruthy();
+    expect(screen.getByText("Adventure · RPG")).toBeTruthy();
     expect(screen.getByText("3 ways to play")).toBeTruthy();
+    expect(screen.queryByText(/Runs great/)).toBeNull();
     expect(screen.getByText("In library")).toBeTruthy();
     expect(screen.getByText("Easy setup")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "The Legend of Zelda: Ocarina of Time" }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("shows singleApp project name on single-port GameCard and matched alias when searching", () => {
+  it("renders single-port GameCard with the same uniform genres + ways-to-play layout and shows matched alias when searching", () => {
     const single: GameCatalogItem = {
       id: "g_mm",
       slug: "majoras-mask",
       title: "Majora's Mask",
       originalSystems: ["n64"],
+      genres: ["Puzzle", "Adventure"],
       appCount: 1,
       singleApp: { id: "e_2ship", slug: "2ship2harkinian", projectName: "2Ship2Harkinian" },
       supportedOS: ["windows"],
@@ -122,10 +126,14 @@ describe("CatalogViewToggle & GameCard", () => {
       addedAt: 1000,
     };
     wrap(<GameCard game={single} consoleNames={{ n64: "Nintendo 64" }} onOpen={() => {}} />);
-    expect(screen.getByText("2Ship2Harkinian")).toBeTruthy();
+    expect(screen.getByText("Puzzle · Adventure")).toBeTruthy();
+    expect(screen.getByText("1 way to play")).toBeTruthy();
+    expect(screen.queryByText("2Ship2Harkinian")).toBeNull();
+    expect(screen.queryByText(/Runs great|Not rated yet/)).toBeNull();
 
     cleanup();
     wrap(<GameCard game={{ ...single, matched: "Zelda Gaiden (Japan)" }} onOpen={() => {}} />);
     expect(screen.getByText("Also known as Zelda Gaiden (Japan)")).toBeTruthy();
+    expect(screen.getByText("1 way to play")).toBeTruthy();
   });
 });
