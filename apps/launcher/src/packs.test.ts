@@ -230,4 +230,41 @@ describe("multi-game pack projection and Combine same game", () => {
     const projectedBlue = projectSubGame(withCachedParent, resolvePackGames(legacyG1r, undefined, undefined, gameArts).games[1]);
     expect("remoteArt" in projectedBlue).toBe(false);
   });
+
+  it("splits multi-game catalog ports without recomplauncher.json and stacks matching games across ports, honoring multiGamePack: false", () => {
+    const oracleGames = [
+      { id: "ooa", title: "The Legend of Zelda: Oracle of Ages", art: "https://cdn/ooa.webp" },
+      { id: "oos", title: "The Legend of Zelda: Oracle of Seasons", art: "https://cdn/oos.webp" },
+    ];
+    const oraclePortable = makeEntry("oracle-portable", "Oracle Portable", oracleGames);
+    const oraclesDecomp = makeEntry("oracles-decomp", "Oracles Decomp", oracleGames);
+    const oraclesProject = makeEntry("oracles-project", "The Oracles Project", oracleGames);
+    const optedOut = makeEntry("opted-out", "Opted Out Pack", oracleGames, {
+      launcher: { folderName: "opted-out", filesToAdd: [], multiGamePack: false },
+    });
+
+    const projected = projectLibraryEntries([oraclePortable, oraclesDecomp, oraclesProject, optedOut], {
+      byGame: true,
+      splitPacks: "smart",
+      manifests: {},
+      installs: {},
+      pinned: {},
+      hidden: {},
+    });
+    const cards = stacks(projected, () => ({ installed: false }));
+    const agesStack = cards.find((c) => isStack(c) && c.game.id === "ooa");
+    const seasonsStack = cards.find((c) => isStack(c) && c.game.id === "oos");
+    expect(agesStack && isStack(agesStack) ? agesStack.ports.map((p) => p.projectName) : []).toEqual([
+      "Oracle Portable",
+      "Oracles Decomp",
+      "The Oracles Project",
+    ]);
+    expect(seasonsStack && isStack(seasonsStack) ? seasonsStack.ports.map((p) => p.projectName) : []).toEqual([
+      "Oracle Portable",
+      "Oracles Decomp",
+      "The Oracles Project",
+    ]);
+    // Opted-out port stays on its own unsplit card.
+    expect(cards.some((c) => !isStack(c) && c.id === "opted-out")).toBe(true);
+  });
 });

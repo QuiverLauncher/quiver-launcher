@@ -39,7 +39,7 @@ export type SubGameTarget = {
 
 export type ResolvedPack = {
   kind: "pack" | "editions" | "single";
-  /** True only for real multi-game packs (manifest `games[]` pack or catalog `multiGamePack`), never generic tools/emulators. */
+  /** True for multi-game packs/ports (unless opted out via `multiGamePack: false`), never generic tools/emulators. */
   eligibleToSplit: boolean;
   games: SubGameTarget[];
 };
@@ -114,7 +114,7 @@ export function resolvePackGames(
     });
     return {
       kind: manifest.kind,
-      eligibleToSplit: manifest.kind === "pack" && !isEngineOrTool(entry),
+      eligibleToSplit: manifest.kind === "pack" && entry.launcher?.multiGamePack !== false && !isEngineOrTool(entry),
       games,
     };
   }
@@ -122,7 +122,7 @@ export function resolvePackGames(
   if (catalogGames.length > 1) {
     return {
       kind: "pack",
-      eligibleToSplit: Boolean(entry.launcher?.multiGamePack && !isEngineOrTool(entry)),
+      eligibleToSplit: entry.launcher?.multiGamePack !== false && !isEngineOrTool(entry),
       games: catalogGames.map((g) => {
         const media = artOf(g);
         return {
