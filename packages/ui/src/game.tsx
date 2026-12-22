@@ -5,8 +5,10 @@
  */
 import { useState, type ReactNode } from "react";
 import { Layers } from "lucide-react";
-import { plural, t } from "@lingui/core/macro";
-import type { GameCatalogItem } from "@quiverlauncher/api";
+import { msg, plural, t } from "@lingui/core/macro";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@quiverlauncher/i18n";
+import { canonicalGenre, canonicalGenres, type GameCatalogItem, type Genre } from "@quiverlauncher/api";
 import {
   Artwork,
   EasySetupChip,
@@ -109,16 +111,99 @@ export function GameCredits({ developers, publishers }: { developers?: string[];
   );
 }
 
+/** Localized player-facing labels for every canonical genre (shared by website and launcher). */
+export const GENRE_LABELS: Record<Genre, MessageDescriptor> = {
+  action: msg({ message: "Action", comment: "Game genre filter label" }),
+  adventure: msg({ message: "Adventure", comment: "Game genre filter label" }),
+  arcade: msg({ message: "Arcade", comment: "Game genre filter label" }),
+  "card-board": msg({ message: "Card & Board", comment: "Game genre filter label" }),
+  fighting: msg({ message: "Fighting", comment: "Game genre filter label" }),
+  "hack-and-slash": msg({ message: "Hack & Slash", comment: "Game genre filter label" }),
+  horror: msg({ message: "Horror", comment: "Game genre filter label" }),
+  music: msg({ message: "Music & Rhythm", comment: "Game genre filter label" }),
+  party: msg({ message: "Party", comment: "Game genre filter label" }),
+  platformer: msg({ message: "Platformer", comment: "Game genre filter label" }),
+  puzzle: msg({ message: "Puzzle", comment: "Game genre filter label" }),
+  racing: msg({ message: "Racing", comment: "Game genre filter label" }),
+  rpg: msg({ message: "RPG", comment: "Game genre filter label" }),
+  sandbox: msg({ message: "Sandbox & Open World", comment: "Game genre filter label" }),
+  shooter: msg({ message: "Shooter", comment: "Game genre filter label" }),
+  simulator: msg({ message: "Simulator", comment: "Game genre filter label" }),
+  sports: msg({ message: "Sports", comment: "Game genre filter label" }),
+  stealth: msg({ message: "Stealth", comment: "Game genre filter label" }),
+  strategy: msg({ message: "Strategy", comment: "Game genre filter label" }),
+  survival: msg({ message: "Survival", comment: "Game genre filter label" }),
+  "visual-novel": msg({ message: "Visual Novel", comment: "Game genre filter label" }),
+};
+
+/** Localized label for a canonical genre ID or raw IGDB genre/theme string. */
+export function genreLabel(value: string): string {
+  const canonical = canonicalGenre(value);
+  return canonical ? i18n._(GENRE_LABELS[canonical]) : value;
+}
+
+const GENRE_CHIP_CLASS =
+  "rounded-full border border-chip-line bg-chip-bg px-2.5 py-0.5 text-[11px] text-chip-fg";
+const GENRE_CHIP_INTERACTIVE_CLASS =
+  `${GENRE_CHIP_CLASS} cursor-pointer no-underline transition-colors duration-150 hover:border-accent hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
+
 /** Genre and play-mode pill chips shown in the solid lower band of the game hero. */
-export function GameFacts({ genres, gameModes }: { genres?: string[]; gameModes?: string[] }) {
-  if (!genres?.length && !gameModes?.length) return null;
+export function GameFacts({
+  genres,
+  themes,
+  gameModes,
+  onGenreClick,
+  genreHref,
+}: {
+  genres?: string[];
+  themes?: string[];
+  gameModes?: string[];
+  /** Clicking a canonical genre chip navigates to Discover/Catalog filtered by that genre. */
+  onGenreClick?: (genre: Genre) => void;
+  /** Optional href for anchor-based navigation (supports middle-click / open-in-new-tab on the website). */
+  genreHref?: (genre: Genre) => string;
+}) {
+  const chips = canonicalGenres(genres, themes);
+  if (!chips.length && !gameModes?.length) return null;
   return (
     <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={t`Genres and play modes`}>
-      {genres?.map((genre) => (
-        <span key={genre} className="rounded-full border border-chip-line bg-chip-bg px-2.5 py-0.5 text-[11px] text-chip-fg">
-          {genre}
-        </span>
-      ))}
+      {chips.map((genre) => {
+        const label = i18n._(GENRE_LABELS[genre]);
+        const href = genreHref?.(genre);
+        if (href) {
+          return (
+            <a
+              key={genre}
+              href={href}
+              className={GENRE_CHIP_INTERACTIVE_CLASS}
+              onClick={
+                onGenreClick
+                  ? (e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        onGenreClick(genre);
+                      }
+                    }
+                  : undefined
+              }
+            >
+              {label}
+            </a>
+          );
+        }
+        if (onGenreClick) {
+          return (
+            <button key={genre} type="button" className={GENRE_CHIP_INTERACTIVE_CLASS} onClick={() => onGenreClick(genre)}>
+              {label}
+            </button>
+          );
+        }
+        return (
+          <span key={genre} className={GENRE_CHIP_CLASS}>
+            {label}
+          </span>
+        );
+      })}
       {gameModes?.map((mode) => (
         <span key={mode} className="rounded-full border border-line bg-field px-2.5 py-0.5 text-[11px] text-muted">
           {mode}
@@ -225,7 +310,10 @@ export function GameCardContent({
   const Body = Title === "span" ? "span" : "div";
   const os = game.supportedOS.filter((id) => Object.hasOwn(OS_ICONS, id));
   const systems = game.originalSystems.slice(0, 2).map((id) => consoleName?.(id) ?? id.toUpperCase());
-  const eyebrow = [...systems, ...(game.year ? [String(game.year)] : [])].join(" · ") || game.genres?.slice(0, 2).join(" · ") || "";
+  const eyebrow =
+    [...systems, ...(game.year ? [String(game.year)] : [])].join(" · ") ||
+    canonicalGenres(game.genres).slice(0, 2).map((g) => i18n._(GENRE_LABELS[g])).join(" · ") ||
+    "";
   const waysLabel = plural(game.appCount, { one: "# way to play", other: "# ways to play" });
   const multiPort = game.appCount > 1;
   const subtitle = game.matched

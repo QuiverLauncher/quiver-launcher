@@ -12,7 +12,7 @@ import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
 import { Gamepad, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
-import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Os, type Page } from "@quiverlauncher/api";
+import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -26,7 +26,7 @@ import { releaseKindOf } from "@quiverlauncher/ui/releases";
 import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
-import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
+import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
 import { ChangelogDialog, DeveloperLink, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
@@ -153,6 +153,7 @@ export function App() {
   const [search, setSearch] = useState("");
   // Browse's filters as the player picked them, kept while they're in the library: Browse starts again from them.
   const [browseKept, setBrowseKept] = useState<KeptBrowse | null>(null);
+  const [browseJump, setBrowseJump] = useState<{ genre: Genre; seq: number } | null>(null);
   // Browse, once shown, is kept while the player is in the library, as the library is while they're in Browse (kept-screen.tsx).
   const [browseShown, setBrowseShown] = useState(tab === "browse");
   const [signingIn, setSigningIn] = useState(false);
@@ -188,6 +189,15 @@ export function App() {
     pageArea().scrollTo({ top: 0 });
   }, []);
   const openGame = useCallback((game: GameLink) => open({ kind: "game", game }), [open]);
+  const openGenre = useCallback((genre: Genre) => {
+    ahead.current = [];
+    setStack([]);
+    setSearch("");
+    setBrowseJump({ genre, seq: Date.now() });
+    setTab("browse");
+    setBrowseShown(true);
+    requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
+  }, []);
   const openDownloads = useCallback(() => open({ kind: "downloads" }), [open]);
   const openSettings = useCallback(() => open({ kind: "settings" }), [open]);
   const openSavesSettings = useCallback(() => open({ kind: "settings", section: "cloud" }), [open]);
@@ -556,8 +566,8 @@ export function App() {
     [openApp, toBrowse, addApp, signIn, sidebarDownloads, action, libraryPage, sidebarPick],
   );
   const browseScreen = useMemo(
-    () => <BrowsePage onOpen={openApp} onOpenGame={openGame} search={search} onSearch={setSearch} kept={browseKept} onKeep={setBrowseKept} />,
-    [openApp, openGame, search, browseKept],
+    () => <BrowsePage onOpen={openApp} onOpenGame={openGame} search={search} onSearch={setSearch} kept={browseKept} onKeep={setBrowseKept} genreJump={browseJump} />,
+    [openApp, openGame, search, browseKept, browseJump],
   );
   const downloadAction = (entry: Entry) => <Action entry={entry} reasonElsewhere />;
   // Without the system's title bar, the top bar's empty space moves the window.
@@ -934,6 +944,7 @@ export function App() {
                       toDiscover={!stack[i - 1] && tab === "browse" && !query}
                       onBack={goBack}
                       onOpenApp={openApp}
+                      onGenreClick={openGenre}
                       action={action}
                     />
                   )}
@@ -1095,6 +1106,7 @@ function BrowsePage({
   onSearch,
   kept,
   onKeep,
+  genreJump,
 }: {
   onOpen: (e: Entry, at?: PageAt) => void;
   onOpenGame: (game: GameLink) => void;
@@ -1103,6 +1115,8 @@ function BrowsePage({
   /** The filters the player picked when Browse was last open. */
   kept: KeptBrowse | null;
   onKeep: (kept: KeptBrowse) => void;
+  /** Clicking a genre chip on a Game page jumps straight to Discover filtered by that genre. */
+  genreJump?: { genre: Genre; seq: number } | null;
 }) {
   const { client, config, library, catalog, remember, consoles, consoleNames, settings, setSettings, jobs } = useLauncher();
   const saved = useAccount().user?.catalogDefaults;
@@ -1152,10 +1166,22 @@ function BrowsePage({
     consoles: d?.console ? [d.console] : undefined,
     ...savedNarrowing(d),
   });
-  const [filters, setFilters] = useState(() => kept?.filters ?? fromSaved(saved));
-  const [catalogView, setCatalogViewState] = useState<CatalogView>(() => kept?.view ?? "apps");
+  const [filters, setFilters] = useState(() =>
+    genreJump ? { platforms: ["here"] as (Os | "here")[], sort: savedSort(saved) ?? "added", genres: [genreJump.genre] } : (kept?.filters ?? fromSaved(saved)),
+  );
+  const [catalogView, setCatalogViewState] = useState<CatalogView>(() => (genreJump ? "games" : (kept?.view ?? "apps")));
   const gamesMode = catalogView === "games";
   const [gameSort, setGameSort] = useState<GameCatalogSort>(() => kept?.gameSort ?? filters.sort ?? "added");
+  const lastJump = useRef<number | null>(genreJump?.seq ?? null);
+  useEffect(() => {
+    if (!genreJump || genreJump.seq === lastJump.current) return;
+    lastJump.current = genreJump.seq;
+    picked.current = true;
+    setFilters({ platforms: ["here"], sort: savedSort(saved) ?? "added", genres: [genreJump.genre] });
+    setCatalogViewState("games");
+    setSorted(false);
+    requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
+  }, [genreJump]); // eslint-disable-line react-hooks/exhaustive-deps
   const setCatalogView = (nextView: CatalogView) => {
     if (nextView === catalogView) return;
     picked.current = true;
@@ -1170,7 +1196,7 @@ function BrowsePage({
   const [rememberedGames] = useState(() => keptGameGrid(gameGridKey(filters, gameSort, search)));
   const [owned, setOwned] = useState<Set<string>>(() => new Set(remembered?.owned));
   // The account can load after Browse opens: its saved filters apply until the player picks their own.
-  const picked = useRef(Boolean(kept));
+  const picked = useRef(Boolean(kept || genreJump));
   useEffect(() => {
     if (!picked.current) setFilters(fromSaved(saved));
   }, [JSON.stringify(saved)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1426,7 +1452,7 @@ function BrowsePage({
   // Only what this computer runs: the platforms' default.
   const here = filters.platforms?.length === 1 && filters.platforms[0] === "here";
   // How many filters differ from the defaults: any platforms but what this computer runs count.
-  const filtering = [filters.projectTypes?.length, filters.consoles?.length, filters.ai, filters.setup, filters.verdicts?.length, filters.formats?.length, !here].filter(Boolean).length;
+  const filtering = [filters.projectTypes?.length, filters.consoles?.length, filters.genres?.length, filters.ai, filters.setup, filters.verdicts?.length, filters.formats?.length, !here].filter(Boolean).length;
   // An order the player picked (the sort, or a shelf's See all): the whole list in it, in place of the front page, as a
   // search or a filter has it; its pill goes back to the front page.
   const [sorted, setSorted] = useState(kept?.sorted ?? false);
@@ -1450,6 +1476,7 @@ function BrowsePage({
   const filterCount = filtering + (showOwned ? 1 : 0) + (hiddenView !== "hide" ? 1 : 0);
   // What each filter of several choices has picked, as its pill reads: unset while it's none.
   const consolesOn = pickedLabel("console", filters.consoles, consoleNames);
+  const genresOn = pickedLabel("genre", filters.genres, consoleNames);
   const typesOn = pickedLabel("projectType", filters.projectTypes, consoleNames);
   const verdictsOn = pickedLabel("verdict", filters.verdicts, consoleNames);
   const formatsOn = pickedLabel("format", filters.formats, consoleNames);
@@ -1461,7 +1488,7 @@ function BrowsePage({
       </FilterPill>
     );
   /** A filter of several choices, as the website's: removing it goes back to the default, `none` picked when it's unset. */
-  const list = <K extends "platforms" | "consoles" | "projectTypes" | "verdicts" | "formats">(
+  const list = <K extends "platforms" | "consoles" | "genres" | "projectTypes" | "verdicts" | "formats">(
     key: K,
     label: string,
     text: string,
@@ -1716,6 +1743,14 @@ function BrowsePage({
               { none: ["here"] },
             )}
             {list("consoles", t({ message: "System", comment: "Filter by the console or system an app is for" }), consolesOn ?? t`Any system`, consolesOn, consoleOptions(consoles, consoleNames), { max: MAX_SYSTEMS })}
+            {list(
+              "genres",
+              t({ message: "Genre", comment: "Catalog filter for game genre" }),
+              genresOn ?? t`Any genre`,
+              genresOn,
+              genreOptions(),
+              { collapseAll: true },
+            )}
             {list("projectTypes", t`Project type`, typesOn ?? t`Any project type`, typesOn, projectTypeOptions())}
             {pill(
               "ai",
@@ -3781,7 +3816,7 @@ const PROJECT_TYPES: Record<string, MessageDescriptor> = {
 };
 /** Browse's catalog filters; several kinds of project come from saved filters. */
 /** The catalog's filters, with "here" for the platforms this computer runs (catalogOs). */
-type BrowseFilters = Omit<AppQuery, "search" | "cursor" | "limit" | "projectType" | "os" | "console" | "platforms" | "verdict" | "format"> & { platforms?: (Os | "here")[] };
+type BrowseFilters = Omit<AppQuery, "search" | "cursor" | "limit" | "projectType" | "os" | "console" | "platforms" | "verdict" | "format" | "genre"> & { platforms?: (Os | "here")[] };
 /** The most consoles and makers the catalog takes at once (the site's catalogFilters.ts). */
 const MAX_SYSTEMS = 8;
 /** Browse's filters as the player left them, whether they picked its sort, and whether they were in Games view. */

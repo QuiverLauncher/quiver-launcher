@@ -10,11 +10,19 @@ describe("the account's saved catalog filters", () => {
         setup: "easy",
         verdicts: ["minor", "runs", "bogus"],
         formats: ["flatpak", "appimage", "unknown"],
+        genres: ["rpg", "horror", "unknown"],
         console: "n64",
         sort: "name",
       }),
-    ).toEqual({ projectTypes: ["tool", "port"], ai: "no-ai", setup: "easy", verdicts: ["runs", "minor"], formats: ["appimage", "flatpak"] });
-    expect(savedNarrowing({ projectTypes: ["mod"], ai: "maybe", setup: "hard", verdicts: ["bogus"], formats: ["bogus"] })).toEqual({});
+    ).toEqual({
+      projectTypes: ["tool", "port"],
+      ai: "no-ai",
+      setup: "easy",
+      verdicts: ["runs", "minor"],
+      formats: ["appimage", "flatpak"],
+      genres: ["horror", "rpg"],
+    });
+    expect(savedNarrowing({ projectTypes: ["mod"], ai: "maybe", setup: "hard", verdicts: ["bogus"], formats: ["bogus"], genres: ["bogus"] })).toEqual({});
     expect(savedNarrowing({ verdicts: ["runs", "minor", "major", "broken", "unrated"], formats: ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] })).toEqual({});
     expect(savedNarrowing(undefined)).toEqual({});
   });

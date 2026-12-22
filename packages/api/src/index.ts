@@ -19,6 +19,8 @@ export type ProjectType = "port" | "tool" | "emulator" | "game";
 /** Player-report verdicts in the catalog's canonical order (quiverlauncher.com convex/verdicts.ts). */
 export const VERDICTS = ["runs", "minor", "major", "broken", "unrated"] as const;
 export type Verdict = (typeof VERDICTS)[number];
+export { GENRES, canonicalGenre, canonicalGenres, genreBits, primaryGenre, type Genre } from "./genres";
+import type { Genre } from "./genres";
 /** Downloadable release asset formats in canonical order (quiverlauncher.com convex/releaseFormats.ts). */
 export const RELEASE_FORMATS = ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] as const;
 export type ReleaseFormat = (typeof RELEASE_FORMATS)[number];
@@ -174,6 +176,8 @@ export type LinkedGame = {
   art?: string;
   /** Identifier matching this game in the port's `recomplauncher.json` `games[]` list, when mapped. */
   portGameId?: string;
+  /** Canonical genres of this game (including gameplay themes like horror/stealth), for per-game Library filtering. */
+  genres?: Genre[];
 };
 
 export type Entry = {
@@ -191,6 +195,8 @@ export type Entry = {
   games: LinkedGame[];
   /** Original consoles of the games it's based on, as console ids (see facets). */
   consoles?: string[];
+  /** Canonical genres aggregated from the app's linked games (genres + gameplay themes). */
+  genres?: Genre[];
   /** The version of its game it's based on: the PlayStation version, a Director's Cut. */
   basedOn?: BasedOn;
   libraryArt?: LibraryArt;
@@ -244,6 +250,8 @@ export type Game = {
   originalSystems: string[];
   /** Genres of the original game. */
   genres?: string[];
+  /** Themes of the original game (e.g. Horror, Stealth, Action). */
+  themes?: string[];
   /** Companies credited as developers of the original game. */
   developers?: string[];
   /** Companies credited as publishers of the original game. */
@@ -682,6 +690,10 @@ export type AppQuery = {
   format?: ReleaseFormat;
   /** Apps offering any of these downloadable release formats; replaces `format`. */
   formats?: ReleaseFormat[];
+  /** Only apps whose linked games include this canonical genre (quiverlauncher.com genres.ts). */
+  genre?: Genre;
+  /** Apps whose linked games include any of these canonical genres; replaces `genre`. */
+  genres?: Genre[];
   /** Only this developer's apps (an app's `developer.key`). */
   developer?: string;
   /** Leaves out these developers' apps (keys); the site takes at most 50. Ignored with `developer`. */
@@ -696,7 +708,7 @@ export type AppQuery = {
 export type GameCatalogQuery = Omit<AppQuery, "sort"> & { sort?: GameCatalogSort };
 
 export type Console = { id: string; name: string; brand: string };
-export type Facets = { total: number; consoles: Console[] };
+export type Facets = { total: number; consoles: Console[]; genres?: Genre[] };
 
 /** A README in Markdown, and what its relative images and links resolve against. */
 /** A project's README: quiverlauncher.com's copy, with when it last read it from the project's host (`fetchedAt`, missing from an older site). */
@@ -803,6 +815,8 @@ function cdnShelfKey(q: AppQuery): string | null {
     q.verdicts?.length ||
     q.format ||
     q.formats?.length ||
+    q.genre ||
+    q.genres?.length ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -861,6 +875,8 @@ function cdnGamesShelfKey(q: GameCatalogQuery): string | null {
     q.verdicts?.length ||
     q.format ||
     q.formats?.length ||
+    q.genre ||
+    q.genres?.length ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -899,6 +915,9 @@ function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
   const formats = q.formats ?? (q.format ? [q.format] : []);
   if (formats.length > 1) params.set("formats", formats.join(","));
   else if (formats[0]) params.set("format", formats[0]);
+  const genres = q.genres ?? (q.genre ? [q.genre] : []);
+  if (genres.length > 1) params.set("genres", genres.join(","));
+  else if (genres[0]) params.set("genre", genres[0]);
   if (q.developer) params.set("developer", q.developer);
   else if (q.hideDevelopers?.length) params.set("hideDevelopers", q.hideDevelopers.slice(0, 50).join(","));
   if (q.cursor) params.set("cursor", q.cursor);

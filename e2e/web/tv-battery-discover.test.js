@@ -336,7 +336,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await toDiscover(s);
     await s.until(async () => appsAsked(s).some((r) => r.includes("sort=added")));
     await openFilter(s);
-    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Every console", "Nintendo", "Home consoles", "Handhelds"]);
+    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre"]);
     assert.equal(await focusedRow(s), "Sort");
     // Under its button.
     const [drop, button] = await Promise.all([s.page.locator(".tv-dropdown").boundingBox(), s.page.locator(".tv-filter-button").boundingBox()]);
@@ -366,7 +366,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await s.until(async () => (await picks(s)).startsWith("Recently added"));
     // Up from the first row goes round to the last; down round to the first.
     await press(s, "DPadUp");
-    await s.until(async () => (await focusedRow(s)) === "Handhelds");
+    await s.until(async () => (await focusedRow(s)) === "Genre");
     await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Sort");
     // While it's open, LB/RB don't change the console underneath.
@@ -516,7 +516,7 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
       assert.ok(box.y + box.height <= height + 1, `${width}x${height}: its bottom in the window (${box.y + box.height})`);
       // Its last row reachable: scrolled to when focused.
       await press(s, "DPadUp");
-      await s.until(async () => (await focusedRow(s)) === "Handhelds");
+      await s.until(async () => (await focusedRow(s)) === "Genre");
       const after = await s.page.locator(".tv-dropdown li.focused").boundingBox();
       assert.ok(after.y + after.height <= Math.min(height, box.y + box.height) + 1, `${width}x${height}: the focused last row shows (${after.y + after.height}; list was ${last.y + last.height})`);
       // Not under the hint bar.
@@ -525,6 +525,30 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
     } finally {
       await s.close();
     }
+  }
+});
+
+test("Filter/Sort's Genre submenu filters the catalog by one or more genres and clears with Any genre", async () => {
+  const s = await tv();
+  try {
+    await toDiscover(s);
+    await openFilter(s);
+    await press(s, "DPadUp");
+    await s.until(async () => (await focusedRow(s)) === "Genre");
+    await press(s, "South");
+    await s.until(async () => (await focusedRow(s)) === "Any genre");
+    // Pick RPG directly (via click or d-pad) and verify catalog is queried with genre=rpg.
+    const before = appsAsked(s).length;
+    await s.page.locator(".tv-dropdown li", { hasText: /^RPG/ }).click();
+    await s.until(() => appsAsked(s).slice(before).some((r) => /[?&]genre=rpg\b/.test(r)));
+    await s.until(async () => (await picks(s)).includes("RPG"));
+    // B goes back to main Filter/Sort menu, second B closes it.
+    await press(s, "East");
+    await s.until(async () => (await focusedRow(s)) === "Sort");
+    await closeFilter(s);
+    await s.until(async () => (await s.page.locator(".tv-tile").count()) === 1);
+  } finally {
+    await s.close();
   }
 });
 

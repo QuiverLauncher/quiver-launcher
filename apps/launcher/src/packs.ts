@@ -4,7 +4,7 @@
  * eligible packs into individual library entries according to the player's `Multi-game apps` setting
  * (`One card` | `Smart` | `Every game`).
  */
-import type { Entry, LibraryArt, LinkedGame } from "@quiverlauncher/api";
+import type { Entry, Genre, LibraryArt, LinkedGame } from "@quiverlauncher/api";
 import type { GameArtEntry } from "./game-art";
 import { bestGameCardArt } from "./game-art";
 import type { EditionInfo, ManifestGames } from "./native";
@@ -31,6 +31,7 @@ export type SubGameTarget = {
   /** Lead `games[].id` when this game has `edition_of` console editions. */
   leadPortGameId?: string;
   console?: string;
+  genres?: Genre[];
   hasDirectArgs: boolean;
   editions: EditionInfo[];
   inputs: string[];
@@ -106,6 +107,7 @@ export function resolvePackGames(
         portGameId: activeEdition?.id ?? mg.id,
         leadPortGameId: mg.editions.length >= 2 ? mg.id : undefined,
         console: activeEdition?.console ?? mg.console ?? undefined,
+        ...(linked?.genres?.length ? { genres: linked.genres } : {}),
         hasDirectArgs: activeEdition ? activeEdition.hasArgs : mg.hasArgs,
         editions: mg.editions,
         inputs: activeEdition ? activeEdition.inputs : mg.inputs,
@@ -133,6 +135,7 @@ export function resolvePackGames(
           libraryArt: media.libraryArt,
           artwork: media.artwork,
           portGameId: g.portGameId,
+          ...(g.genres?.length ? { genres: g.genres } : {}),
           hasDirectArgs: false,
           editions: [],
           inputs: [],
@@ -238,11 +241,13 @@ export function projectSubGame(entry: Entry, sub: SubGameTarget): LibraryEntry {
         title: sub.title,
         ...(sub.art ? { art: sub.art } : {}),
         ...(sub.portGameId ? { portGameId: sub.portGameId } : {}),
+        ...(sub.genres?.length ? { genres: sub.genres } : {}),
       },
     ],
     libraryArt: nextLibraryArt,
     ...(sub.artwork && entry.artworkFromGame ? { artwork: sub.artwork } : {}),
     ...(sub.console ? { consoles: [sub.console], basedOn: { console: sub.console } } : {}),
+    ...(sub.genres?.length ? { genres: sub.genres } : {}),
     packGame: sub,
     packParent: entry,
   };

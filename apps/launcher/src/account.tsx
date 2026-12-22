@@ -144,6 +144,7 @@ export type CatalogDefaults = {
   setup?: string;
   verdicts?: string[];
   formats?: string[];
+  genres?: string[];
   sort?: string;
 };
 

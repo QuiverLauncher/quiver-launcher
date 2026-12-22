@@ -1,4 +1,5 @@
 /** What Discover and Downloads list, and the remembered release file. Pure. */
+import { canonicalGenres, type Genre } from "@quiverlauncher/api";
 import { inLibraryView, isInstalled, type TvApp } from "../bridge";
 import { isBusy } from "./tileActions";
 import { compareApps, type LibrarySort, type SortFacts } from "../../sort";
@@ -45,12 +46,14 @@ export function discoverApps(
   consoles: ReadonlySet<string> | null,
   kept: ReadonlySet<string> = new Set(),
   keptMine: ReadonlySet<string> = new Set(),
+  genres: ReadonlySet<Genre> | null = null,
 ): TvApp[] {
   const ids = new Set(library.map((a) => a.id));
   const onConsole = (a: TvApp) => !consoles || (a.basedOn !== undefined && consoles.has(a.basedOn)) || a.consoles.some((c) => consoles.has(c));
+  const onGenre = (a: TvApp) => !genres || canonicalGenres(a.entry.genres).some((g) => genres.has(g));
   // The library's: not in its tabs, or got here from among them. The catalog's: not in the library, or got here from it.
-  const mine = library.filter((a) => onConsole(a) && (keptMine.has(a.id) || (!kept.has(a.id) && !inLibraryView(a))));
-  const theirs = catalog.filter((a) => onConsole(a) && (!ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id))));
+  const mine = library.filter((a) => onConsole(a) && onGenre(a) && (keptMine.has(a.id) || (!kept.has(a.id) && !inLibraryView(a))));
+  const theirs = catalog.filter((a) => onConsole(a) && onGenre(a) && (!ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id))));
   if (filter === "inLibrary") return mine;
   if (filter === "notInLibrary") return theirs;
   return [...mine, ...theirs];

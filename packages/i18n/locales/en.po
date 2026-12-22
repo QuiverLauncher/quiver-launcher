@@ -1639,8 +1639,10 @@ msgstr "Account: {name}"
 msgid "Acrylic"
 msgstr "Acrylic"
 
+#. Game genre filter label
 #. Heading of the bindings table's column of things to do
 #: ../../apps/launcher/src/controls.tsx
+#: ../ui/src/game.tsx
 msgid "Action"
 msgstr "Action"
 
@@ -1922,6 +1924,11 @@ msgstr "Additional feedback filters"
 msgid "Advanced"
 msgstr "Advanced"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Adventure"
+msgstr "Adventure"
+
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "After getting a game"
 msgstr "After getting a game"
@@ -2156,6 +2163,12 @@ msgstr "Any AI use"
 #: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr "Any format"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Any genre"
+msgstr "Any genre"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -2409,6 +2422,11 @@ msgstr "Apps you don't have yet show with Get; nothing downloads until you press
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Apps you install from now on are kept as they install. Check now keeps the version you have installed of every app."
 msgstr "Apps you install from now on are kept as they install. Check now keeps the version you have installed of every app."
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Arcade"
+msgstr "Arcade"
 
 #. Download format filter: compressed archive files
 #: ../../apps/launcher/src/library.tsx
@@ -3089,6 +3107,11 @@ msgstr "Cancel downloading {name}"
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Card"
 msgstr "Card"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Card & Board"
+msgstr "Card & Board"
 
 #. Library view option: show original game artwork or the app/port's own artwork on cards
 #: ../../apps/launcher/src/library-view.tsx
@@ -5237,6 +5260,11 @@ msgstr "Features"
 msgid "FEATURES"
 msgstr "FEATURES"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Fighting"
+msgstr "Fighting"
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "File"
 msgstr "File"
@@ -5702,6 +5730,18 @@ msgstr "General UI"
 msgid "Generic"
 msgstr "Generic"
 
+#. Beside the library's Group by icon, one word: grouped by primary genre
+#. Catalog filter for game genre
+#. Discover's Filter: pick one or more game genres
+#. Filter by game genre
+#. Filter by game genre
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library-view.tsx
+#: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Genre"
+msgstr "Genre"
+
 #: ../ui/src/game.tsx
 msgid "Genres and play modes"
 msgstr "Genres and play modes"
@@ -5905,6 +5945,11 @@ msgstr "Group by developer"
 msgid "Group by game"
 msgstr "Group by game"
 
+#. Library Group by: a section for each game's primary genre
+#: ../../apps/launcher/src/group.ts
+msgid "Group by genre"
+msgstr "Group by genre"
+
 #. Library Group by: Has updates, Installed and Not installed
 #: ../../apps/launcher/src/group.ts
 msgid "Group by installed status"
@@ -5942,6 +5987,11 @@ msgstr "Groups"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Groups & tracks"
 msgstr "Groups & tracks"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Hack & Slash"
+msgstr "Hack & Slash"
 
 #. Discover's filter: handheld consoles, such as the Game Boy or PSP
 #: ../../apps/launcher/src/tv/views/Discover.tsx
@@ -6209,6 +6259,11 @@ msgstr "Home consoles"
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Home tab"
 msgstr "Home tab"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Horror"
+msgstr "Horror"
 
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Host"
@@ -8281,6 +8336,11 @@ msgstr "Multi-game apps"
 msgid "Music"
 msgstr "Music"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Music & Rhythm"
+msgstr "Music & Rhythm"
+
 #. Settings → Sounds: the music list's files
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Music files"
@@ -9587,6 +9647,11 @@ msgstr "Padding"
 msgid "Page changes"
 msgstr "Page changes"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Party"
+msgstr "Party"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Password"
 msgstr "Password"
@@ -9621,7 +9686,7 @@ msgstr "Paused (pinned)"
 msgid "PC specs:"
 msgstr "PC specs:"
 
-#. Controller hint in Discover's Filter list: ticks or unticks the focused maker or kind
+#. Controller hint in Discover's Filter list: ticks or unticks the focused filter
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Pick"
 msgstr "Pick"
@@ -9775,6 +9840,11 @@ msgstr "Platform only"
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Platform unspecified"
 msgstr "Platform unspecified"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Platformer"
+msgstr "Platformer"
 
 #. Browse card detail: icons for Windows, Linux, macOS, Android
 #: ../../apps/launcher/src/browse-cards.ts
@@ -10176,6 +10246,11 @@ msgstr "Put your library back as it was in one of its backups, or run the first 
 msgid "Putting it in place…"
 msgstr "Putting it in place…"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Puzzle"
+msgstr "Puzzle"
+
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Queued for download cache."
 msgstr "Queued for download cache."
@@ -10543,6 +10618,11 @@ msgstr "Quiver's own folder for this app"
 #: ../../apps/launcher/src/detail.tsx
 msgid "quiverlauncher.com can't be reached, so this is the copy saved in your download cache on {when}."
 msgstr "quiverlauncher.com can't be reached, so this is the copy saved in your download cache on {when}."
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Racing"
+msgstr "Racing"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Re-run this game's setup installer"
@@ -11210,6 +11290,11 @@ msgstr "Row slides"
 msgid "Rows"
 msgstr "Rows"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "RPG"
+msgstr "RPG"
+
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Run directly"
 msgstr "Run directly"
@@ -11281,6 +11366,11 @@ msgstr "Runs well, minor issues"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Same as the system"
 msgstr "Same as the system"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Sandbox & Open World"
+msgstr "Sandbox & Open World"
 
 #. Saves a playlist
 #. Saves the files for an app's folder
@@ -11931,6 +12021,11 @@ msgstr "Shared playlist link"
 msgid "Sharing…"
 msgstr "Sharing…"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Shooter"
+msgstr "Shooter"
+
 #. Banners: the banners at their usual height
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Short"
@@ -12406,6 +12501,11 @@ msgstr "Simple on or off"
 msgid "Simpler protection"
 msgstr "Simpler protection"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Simulator"
+msgstr "Simulator"
+
 #. Library view option: a card's name on one line, cut short with …
 #: ../../apps/launcher/src/view.ts
 msgid "Single line"
@@ -12611,6 +12711,11 @@ msgstr "Split screen"
 msgid "Split-screen co-op"
 msgstr "Split-screen co-op"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Sports"
+msgstr "Sports"
+
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Square, about 512×512. The app's page, the Icon view and its shortcuts."
 msgstr "Square, about 512×512. The app's page, the Icon view and its shortcuts."
@@ -12775,6 +12880,11 @@ msgstr "Stay signed in"
 msgid "Staying on {installedLabel}"
 msgstr "Staying on {installedLabel}"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Stealth"
+msgstr "Stealth"
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Steam is running Quiver, so it can't add games now. Close Steam and start Quiver on its own, then add it from there."
 msgstr "Steam is running Quiver, so it can't add games now. Close Steam and start Quiver on its own, then add it from there."
@@ -12874,6 +12984,11 @@ msgstr "Storage"
 msgid "Storage limit"
 msgstr "Storage limit"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Strategy"
+msgstr "Strategy"
+
 #: ../../apps/launcher/src/library-background-setting.tsx
 msgid "Strong"
 msgstr "Strong"
@@ -12922,6 +13037,11 @@ msgstr "Submitter: the project says no AI was used"
 #: ../../apps/launcher/src/App.tsx
 msgid "Suggest an app for the catalog, on quiverlauncher.com"
 msgstr "Suggest an app for the catalog, on quiverlauncher.com"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Survival"
+msgstr "Survival"
 
 #. Setting: south and east are a controller's buttons as it labels them, like A and B or ✕ and ○
 #: ../../apps/launcher/src/controls.tsx
@@ -14732,6 +14852,11 @@ msgstr "VirusTotal warning"
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "VirusTotal warning ({engines})"
 msgstr "VirusTotal warning ({engines})"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Visual Novel"
+msgstr "Visual Novel"
 
 #. Background music's volume
 #. Background music's volume

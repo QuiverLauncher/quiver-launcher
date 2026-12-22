@@ -113,6 +113,7 @@ export function Playlists({
         projectType: isOwn(app.id) ? undefined : app.projectType,
         aiLevel: app.entry.aiLevel,
         platforms: app.entry.supportedOS,
+        genres: isOwn(app.id) ? undefined : app.entry.genres,
         names: [app.title, ...app.entry.games.map((g) => g.title)],
       });
     }

@@ -1640,8 +1640,10 @@ msgstr "帐户：{name}"
 msgid "Acrylic"
 msgstr ""
 
+#. Game genre filter label
 #. Heading of the bindings table's column of things to do
 #: ../../apps/launcher/src/controls.tsx
+#: ../ui/src/game.tsx
 msgid "Action"
 msgstr "操作"
 
@@ -1923,6 +1925,11 @@ msgstr ""
 msgid "Advanced"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Adventure"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "After getting a game"
 msgstr "获取游戏后"
@@ -2156,6 +2163,12 @@ msgstr "任意 AI 使用情况"
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Any format"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Any genre"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -2410,6 +2423,11 @@ msgstr "尚未拥有的应用会显示“获取”；只有按下按钮后才会
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Apps you install from now on are kept as they install. Check now keeps the version you have installed of every app."
 msgstr "从现在起安装的应用会在安装时保留。“立即检查”会保留每个应用已安装的版本。"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Arcade"
+msgstr ""
 
 #. Download format filter: compressed archive files
 #: ../../apps/launcher/src/library.tsx
@@ -3089,6 +3107,11 @@ msgstr "取消下载 {name}"
 #. The background's colour: the colours of the card the pointer or the controller is on
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Card"
+msgstr ""
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Card & Board"
 msgstr ""
 
 #. Library view option: show original game artwork or the app/port's own artwork on cards
@@ -5238,6 +5261,11 @@ msgstr ""
 msgid "FEATURES"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Fighting"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "File"
 msgstr "文件"
@@ -5703,6 +5731,18 @@ msgstr ""
 msgid "Generic"
 msgstr ""
 
+#. Beside the library's Group by icon, one word: grouped by primary genre
+#. Catalog filter for game genre
+#. Discover's Filter: pick one or more game genres
+#. Filter by game genre
+#. Filter by game genre
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library-view.tsx
+#: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Genre"
+msgstr ""
+
 #: ../ui/src/game.tsx
 msgid "Genres and play modes"
 msgstr ""
@@ -5906,6 +5946,11 @@ msgstr "按开发者分组"
 msgid "Group by game"
 msgstr "按游戏分组"
 
+#. Library Group by: a section for each game's primary genre
+#: ../../apps/launcher/src/group.ts
+msgid "Group by genre"
+msgstr ""
+
 #. Library Group by: Has updates, Installed and Not installed
 #: ../../apps/launcher/src/group.ts
 msgid "Group by installed status"
@@ -5942,6 +5987,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Groups & tracks"
+msgstr ""
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Hack & Slash"
 msgstr ""
 
 #. Discover's filter: handheld consoles, such as the Game Boy or PSP
@@ -6210,6 +6260,11 @@ msgstr "家用主机"
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Home tab"
 msgstr "主页标签页"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Horror"
+msgstr ""
 
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Host"
@@ -8282,6 +8337,11 @@ msgstr ""
 msgid "Music"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Music & Rhythm"
+msgstr ""
+
 #. Settings → Sounds: the music list's files
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Music files"
@@ -9588,6 +9648,11 @@ msgstr ""
 msgid "Page changes"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Party"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Password"
 msgstr "密码"
@@ -9622,7 +9687,7 @@ msgstr ""
 msgid "PC specs:"
 msgstr "电脑配置："
 
-#. Controller hint in Discover's Filter list: ticks or unticks the focused maker or kind
+#. Controller hint in Discover's Filter list: ticks or unticks the focused filter
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Pick"
 msgstr "勾选"
@@ -9776,6 +9841,11 @@ msgstr ""
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Platform unspecified"
 msgstr "未指定平台"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Platformer"
+msgstr ""
 
 #. Browse card detail: icons for Windows, Linux, macOS, Android
 #: ../../apps/launcher/src/browse-cards.ts
@@ -10177,6 +10247,11 @@ msgstr ""
 msgid "Putting it in place…"
 msgstr "正在将其放置到位…"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Puzzle"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Queued for download cache."
 msgstr ""
@@ -10544,6 +10619,11 @@ msgstr "Quiver 为此应用准备的文件夹"
 #: ../../apps/launcher/src/detail.tsx
 msgid "quiverlauncher.com can't be reached, so this is the copy saved in your download cache on {when}."
 msgstr "无法连接 quiverlauncher.com，这是 {when} 保存在你的下载缓存中的副本。"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Racing"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Re-run this game's setup installer"
@@ -11211,6 +11291,11 @@ msgstr ""
 msgid "Rows"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "RPG"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Run directly"
 msgstr ""
@@ -11282,6 +11367,11 @@ msgstr "运行良好，有小问题"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Same as the system"
 msgstr "与系统相同"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Sandbox & Open World"
+msgstr ""
 
 #. Saves a playlist
 #. Saves the files for an app's folder
@@ -11932,6 +12022,11 @@ msgstr "共享播放列表链接"
 msgid "Sharing…"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Shooter"
+msgstr ""
+
 #. Banners: the banners at their usual height
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Short"
@@ -12407,6 +12502,11 @@ msgstr ""
 msgid "Simpler protection"
 msgstr "更简单的保护"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Simulator"
+msgstr ""
+
 #. Library view option: a card's name on one line, cut short with …
 #: ../../apps/launcher/src/view.ts
 msgid "Single line"
@@ -12612,6 +12712,11 @@ msgstr ""
 msgid "Split-screen co-op"
 msgstr ""
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Sports"
+msgstr ""
+
 #: ../../apps/launcher/src/custom-art.tsx
 msgid "Square, about 512×512. The app's page, the Icon view and its shortcuts."
 msgstr "方形，约 512×512。应用页面、图标视图及其快捷方式。"
@@ -12776,6 +12881,11 @@ msgstr "保持登录状态"
 msgid "Staying on {installedLabel}"
 msgstr "正在保留在 {installedLabel}"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Stealth"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Steam is running Quiver, so it can't add games now. Close Steam and start Quiver on its own, then add it from there."
 msgstr "Quiver 是由 Steam 启动的，现在无法把游戏添加到 Steam。请关闭 Steam，单独启动 Quiver，再从那里添加。"
@@ -12875,6 +12985,11 @@ msgstr ""
 msgid "Storage limit"
 msgstr "存储上限"
 
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Strategy"
+msgstr ""
+
 #: ../../apps/launcher/src/library-background-setting.tsx
 msgid "Strong"
 msgstr ""
@@ -12923,6 +13038,11 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 msgid "Suggest an app for the catalog, on quiverlauncher.com"
 msgstr "在 quiverlauncher.com 上为目录推荐应用"
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Survival"
+msgstr ""
 
 #. Setting: south and east are a controller's buttons as it labels them, like A and B or ✕ and ○
 #: ../../apps/launcher/src/controls.tsx
@@ -14732,6 +14852,11 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "VirusTotal warning ({engines})"
+msgstr ""
+
+#. Game genre filter label
+#: ../ui/src/game.tsx
+msgid "Visual Novel"
 msgstr ""
 
 #. Background music's volume

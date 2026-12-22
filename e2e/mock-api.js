@@ -128,6 +128,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const entries = [
     entry("test-port", "Test Port", {
       consoles: ["n64"],
+      genres: ["adventure", "horror", "action"],
       releaseFormats: ["archive", "appimage"],
       launcher: {
         folderName: "test-port",
@@ -141,10 +142,11 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         },
       },
     }),
-    entry("tampered-port", "Tampered Port", { consoles: ["snes"], tags: ["snes", "port"], releaseFormats: ["archive", "flatpak"] }),
+    entry("tampered-port", "Tampered Port", { consoles: ["snes"], genres: ["rpg"], tags: ["snes", "port"], releaseFormats: ["archive", "flatpak"] }),
     // A second way to play Test Port's game, which players say doesn't run.
     entry("test-remake", "Test Remake", {
       consoles: ["n64"],
+      genres: ["adventure", "horror", "action"],
       releaseFormats: ["exe"],
       games: [{ id: "game_test-port", slug: "test-port", title: "Test Port (original)" }],
       recommended: 0,
@@ -193,6 +195,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         developers: ["Quiver Studio"],
         publishers: ["Quiver Games"],
         genres: ["Action", "Adventure"],
+        themes: ["Horror"],
         gameModes: ["Single player"],
         igdbRating: 86,
         igdbRatingCount: 142,
@@ -202,7 +205,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       apps: ["test-remake", "test-port"],
     },
     "tampered-port": {
-      game: { id: "game_tampered-port", slug: "tampered-port", title: "Tampered Port (original)", description: "", originalSystems: ["snes"] },
+      game: { id: "game_tampered-port", slug: "tampered-port", title: "Tampered Port (original)", description: "", originalSystems: ["snes"], genres: ["Role-playing (RPG)"] },
       apps: ["tampered-port"],
     },
     // Answered malformed on purpose, to see a page fail.
@@ -232,6 +235,18 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const OS = ["windows", "linux", "macos", "android", "ios"];
   const VERDICTS = ["runs", "minor", "major", "broken", "unrated"];
   const FORMATS = ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"];
+  const GENRES = [
+    "action", "adventure", "arcade", "card-board", "fighting", "hack-and-slash", "horror",
+    "music", "party", "platformer", "puzzle", "racing", "rpg", "sandbox", "shooter",
+    "simulator", "sports", "stealth", "strategy", "survival", "visual-novel",
+  ];
+  const GENRE_MAP = {
+    action: "action", adventure: "adventure", horror: "horror", rpg: "rpg", "role-playing (rpg)": "rpg",
+    platform: "platformer", platformer: "platformer", shooter: "shooter", racing: "racing",
+    fighting: "fighting", sport: "sports", sports: "sports", puzzle: "puzzle", strategy: "strategy",
+    stealth: "stealth", survival: "survival", party: "party", sandbox: "sandbox", "open world": "sandbox",
+  };
+  const gameGenresOf = (g) => [...new Set([...(g.genres ?? []), ...(g.themes ?? [])].map((v) => GENRE_MAP[v.toLowerCase()] ?? v.toLowerCase()).filter((v) => GENRES.includes(v)))];
   const verdictOf = (e) => {
     const runs = e.recommended ?? 0;
     const minor = e.reportMinor ?? 0;
@@ -248,12 +263,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     "catalog:list": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:listGames": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:detail": { slug: "string!" },
     "catalog:readme": { slug: "string!" },
@@ -291,6 +306,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const anySystem = a.consoles || a.makers;
       const wantedVerdicts = a.verdicts?.length ? a.verdicts : a.verdict ? [a.verdict] : [];
       const wantedFormats = a.formats?.length ? a.formats : a.format ? [a.format] : [];
+      const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
       const items = entries.filter(
         (e) =>
           e.name.toLowerCase().includes(search) &&
@@ -300,7 +316,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           (!a.platforms || a.platforms.some((o) => e.supportedOS?.includes(o))) &&
           (!a.setup || e.launcher?.setupFiles?.length) &&
           (!wantedVerdicts.length || wantedVerdicts.includes(verdictOf(e))) &&
-          (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))),
+          (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))) &&
+          (!wantedGenres.length || Boolean(e.genres?.some((g) => wantedGenres.includes(g)))),
       );
       return page(items.map(withVersion), a.paginationOpts);
     },
@@ -310,6 +327,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const anySystem = a.consoles || a.makers;
       const wantedVerdicts = a.verdicts?.length ? a.verdicts : a.verdict ? [a.verdict] : [];
       const wantedFormats = a.formats?.length ? a.formats : a.format ? [a.format] : [];
+      const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
       const matchingEntries = entries
         .filter(
           (e) =>
@@ -327,6 +345,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const grouped = [];
       for (const [slug, info] of Object.entries(allGames)) {
         if (info.malformed) continue;
+        const gGenres = gameGenresOf(info.game);
+        if (wantedGenres.length && !gGenres.some((g) => wantedGenres.includes(g))) continue;
         const gameApps = matchingEntries.filter((e) => info.apps.includes(e.slug));
         if (!gameApps.length) continue;
         if (search) {
@@ -345,6 +365,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           ...(info.game.libraryArt ? { libraryArt: info.game.libraryArt } : best.libraryArt ? { libraryArt: best.libraryArt } : {}),
           ...(info.game.artwork ? { artwork: info.game.artwork } : best.artwork ? { artwork: best.artwork } : {}),
           originalSystems: info.game.originalSystems ?? [],
+          ...(gGenres.length ? { genres: gGenres } : {}),
           appCount: gameApps.length,
           ...(gameApps.length === 1 ? { singleApp: { id: best.id, slug: best.slug, projectName: best.projectName } } : {}),
           appIds: gameApps.map((e) => e.id),
@@ -824,9 +845,9 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const given = (...names) => Object.fromEntries(names.flatMap((n) => (p.get(n) ? [[n, p.get(n)]] : [])));
       const route =
         resource === "apps" && !slug
-          ? ["catalog:list", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
+          ? ["catalog:list", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
           : resource === "games-catalog" && !slug
-            ? ["catalog:listGames", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
+            ? ["catalog:listGames", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
           : resource === "apps" && !child ? ["catalog:detail", { slug }]
           : resource === "apps" && child === "readme" ? ["catalog:readme", { slug }]
           : resource === "apps" && child === "releases" ? ["catalog:releases", { slug, paginationOpts }]
