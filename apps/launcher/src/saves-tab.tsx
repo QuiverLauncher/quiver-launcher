@@ -43,10 +43,6 @@ const NOTHING: SavesInfo = { places: [], from: "none", backups: [] };
 
 type BackupTab = "local" | "cloud" | "sync";
 
-/** Matches Quiver's rounded pill dialog/menu scrollbar without growing app.css. */
-const QUIVER_SCROLLBAR =
-  "[&::-webkit-scrollbar]:w-3 [&::-webkit-scrollbar]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-line-strong [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted [&::-webkit-scrollbar-thumb:active]:bg-accent [&::-webkit-scrollbar-button]:hidden";
-
 const SAVE_ROW_CLASS =
   "save-row flex min-h-[42px] items-center gap-2.5 rounded-lg border border-line bg-bg/50 px-3 py-2 text-xs transition-colors hover:border-line-strong/80 max-[520px]:has-[.save-button.primary]:flex-wrap max-[520px]:has-[.save-button.primary]:[&_.save-main]:basis-full";
 const SAVE_MAIN_CLASS = "save-main flex min-w-0 flex-1 flex-col gap-0.5";
@@ -420,7 +416,7 @@ export function SavesTab({
         )}
 
         {cloud.copies.length > 0 ? (
-          <div className={`flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5 ${QUIVER_SCROLLBAR}`}>
+          <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {cloud.copies.map((copy) => {
               const files = plural(copy.files, { one: "# file", other: "# files" });
               const version = copy.version ?? "";
@@ -552,7 +548,7 @@ export function SavesTab({
         )}
 
         {kept.copies.length > 0 ? (
-          <div className={`flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5 ${QUIVER_SCROLLBAR}`}>
+          <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {kept.copies.map((copy) => {
               const files = plural(copy.files, { one: "# file", other: "# files" });
               const version = copy.version ?? "";
@@ -849,7 +845,7 @@ export function SavesTab({
               )}
             </p>
             {info.backups.length > 0 ? (
-              <div className={`flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5 ${QUIVER_SCROLLBAR}`}>
+              <div className="flex max-h-[260px] flex-col gap-1.5 overflow-y-auto pr-0.5">
                 {info.backups.map((backup, idx) => {
                   const files = plural(backup.files, { one: "# file", other: "# files" });
                   const version = backup.version ?? "";

@@ -46,7 +46,7 @@ const MENU_HEADING = "game-menu-heading max-w-[260px] truncate px-2.5 pt-1.5 pb-
 const MENU_NOTE = "game-menu-note px-2.5 py-1.5 text-[13px] text-muted";
 const MENU_NEW = "game-menu-new mt-0.5 rounded-lg border border-line bg-transparent px-2.5 py-[7px] text-[13px] text-inherit outline-0 focus:border-accent";
 const SUBMENU_SCROLL =
-  "game-submenu-list flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin]";
+  "game-submenu-list flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain";
 const SUBMENU_FOOT = "game-submenu-foot flex shrink-0 flex-col";
 
 /** At the top of a library card, opening below its ⋯ button; the card around it opens it too. `heading` and `pad`, as GameMenu's. */

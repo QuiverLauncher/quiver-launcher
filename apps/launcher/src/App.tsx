@@ -350,7 +350,26 @@ export function App() {
   useEffect(() => {
     let slug: string | undefined;
     let later = 0;
+    let scrolling = false;
+    let scrollSettle = 0;
+    const pauseForScroll = () => {
+      scrolling = true;
+      slug = undefined;
+      window.clearTimeout(later);
+      window.clearTimeout(scrollSettle);
+      scrollSettle = window.setTimeout(() => {
+        scrolling = false;
+      }, 300);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (scrolling && (e.movementX || e.movementY)) {
+        scrolling = false;
+        window.clearTimeout(scrollSettle);
+      }
+    };
     const rest = (e: Event) => {
+      // Ignore synthetic pointerover fired as cards slide under a resting cursor during wheel/scroll.
+      if (e.type === "pointerover" && scrolling) return;
       const wait = e.type === "focusin" ? FOCUS_REST : POINTER_REST;
       // A game's page too, from a link to it (an app's "Based on", its ways to play).
       const game = e.target instanceof Element ? e.target.closest("button[data-game]")?.getAttribute("data-game") : null;
@@ -381,10 +400,17 @@ export function App() {
     };
     document.addEventListener("pointerover", rest);
     document.addEventListener("focusin", rest);
+    window.addEventListener("wheel", pauseForScroll, { capture: true, passive: true });
+    window.addEventListener("scroll", pauseForScroll, { capture: true, passive: true });
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
     return () => {
       window.clearTimeout(later);
+      window.clearTimeout(scrollSettle);
       document.removeEventListener("pointerover", rest);
       document.removeEventListener("focusin", rest);
+      window.removeEventListener("wheel", pauseForScroll, { capture: true });
+      window.removeEventListener("scroll", pauseForScroll, { capture: true });
+      window.removeEventListener("pointermove", onPointerMove);
     };
   }, [client]);
   // The cards of the screen that shows come in (motion.ts): Discover or a stacked page, NOT when returning to Library
@@ -984,17 +1010,35 @@ function BackToTop() {
   const tv = tvModeOn(settings, config);
   useEffect(() => {
     if (tv) return;
-    const check = () => {
-      const page = pageArea();
-      setShown(page.scrollTop > page.clientHeight);
+    let page = pageArea();
+    let threshold = page.clientHeight;
+    let was = false;
+    const sync = () => {
+      if (!page.isConnected) {
+        page = pageArea();
+        threshold = page.clientHeight;
+      }
+      const next = page.scrollTop > threshold;
+      if (next !== was) {
+        was = next;
+        setShown(next);
+      }
     };
-    check();
+    const onScroll = (e: Event) => {
+      if (e.target === page || (page === document.documentElement && e.target === document) || !page.isConnected) sync();
+    };
+    const onResize = () => {
+      if (!page.isConnected) page = pageArea();
+      threshold = page.clientHeight;
+      sync();
+    };
+    sync();
     // The page scrolls in its own area (app.css), whose scroll events don't bubble: caught on the way down.
-    window.addEventListener("scroll", check, { capture: true, passive: true });
-    window.addEventListener("resize", check);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
-      window.removeEventListener("scroll", check, { capture: true });
-      window.removeEventListener("resize", check);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", onResize);
     };
   }, [tv]);
   if (!shown) return null;

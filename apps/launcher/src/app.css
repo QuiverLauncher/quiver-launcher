@@ -31,13 +31,13 @@ main:has(> div:not([hidden]) > .kept-screen > .kept-box > .library-split) > div 
 main:has(.tick-bar) { scroll-padding-bottom: 96px; }
 .library-split:has(~ .tick-space) .sidebar-list { padding-bottom: 84px; }
 
-/* Custom scrollbars for scrolling dialogs and menus */
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar { width: 12px; background: transparent; }
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar-track { background: transparent; }
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
-:is(.versions ul, .overlay .detail, .menu.view-panel, .menu.port-panel, .game-submenu-list)::-webkit-scrollbar-button { display: none; }
+/* Custom rounded pill scrollbars for all scrolling panes, dialogs, and menus */
+::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+::-webkit-scrollbar-button { display: none; }
 
 /* Range slider thumbs */
 :is(.card-size, .settings-pane .ql-field, .port-slider) input[type="range"]::-webkit-slider-thumb {
@@ -425,20 +425,16 @@ span.tile-mark[data-copy="failed"] { background: #ff6b6b; }
 .library-grid:not(.blue-buttons) .library-tile :is(.tile-versions, .tile-get-more) { border-left-color: rgb(255 255 255 / 0.18); }
 .library-grid.blue-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary) { color: var(--on-accent); background: var(--accent); }
 .library-grid.blue-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary):is(:hover, :focus-visible) { background: var(--accent-hover); }
-.library-grid:not(.blue-buttons) .library-tile .tile-overlay button:not(.tile-ports),
-.library-grid.blue-buttons .library-tile .tile-overlay :is(.tile-icon, .tile-icons .menu-button),
-:where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover .tile-overlay > .tile-ports,
-.library-grid .library-tile[data-focus] .tile-overlay > .tile-ports {
-  backdrop-filter: blur(12px) saturate(0.7) !important; -webkit-backdrop-filter: blur(12px) saturate(0.7) !important;
-  box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 14px rgb(0 0 0 / 0.18) !important;
-}
+.library-grid:not(.blue-buttons) .library-tile .tile-overlay button:not(.tile-ports), .library-grid.blue-buttons .library-tile .tile-overlay :is(.tile-icon, .tile-icons .menu-button), :where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover .tile-overlay > .tile-ports, .library-grid .library-tile[data-focus] .tile-overlay > .tile-ports { box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0), inset 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 14px rgb(0 0 0 / 0.18) !important; }
+.library-grid:not(.blue-buttons) .library-tile:is(:hover, [data-focus], [data-busy]) .tile-overlay button:not(.tile-ports), .library-grid.blue-buttons .library-tile:is(:hover, [data-focus], [data-busy]) .tile-overlay :is(.tile-icon, .tile-icons .menu-button), :where(:root:not([data-navigating], [data-hover-off])) .library-grid .library-tile:hover .tile-overlay > .tile-ports, .library-grid .library-tile[data-focus] .tile-overlay > .tile-ports { backdrop-filter: blur(12px) saturate(0.7) !important; -webkit-backdrop-filter: blur(12px) saturate(0.7) !important; }
 .library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)) { background: rgb(120 126 136 / 0.42) !important; color: #fff !important; }
 .library-grid:not(.light-buttons) .library-tile .tile-overlay button:not(.blue-buttons *:is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .primary)):is(:hover, :focus-visible, [aria-expanded="true"]),
 .library-grid:not(.light-buttons) .library-tile .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: rgb(120 126 136 / 0.42) !important;
   box-shadow: inset 0 0 0 100px rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 4px 14px rgb(0 0 0 / 0.18) !important;
 }
-.library-grid.light-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button, .tile-overlay > .tile-ports) { color: #15171c; backdrop-filter: blur(8px) saturate(1.4); }
+.library-grid.light-buttons .library-tile :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button, .tile-overlay > .tile-ports) { color: #15171c; }
+.library-grid.light-buttons .library-tile:is(:hover, [data-focus], [data-busy]) :is(.tile-play, .tile-versions, .tile-get-more, .tile-fix, .tile-main .primary, .tile-icon, .tile-icons .menu-button, .tile-overlay > .tile-ports) { backdrop-filter: blur(8px) saturate(1.4); }
 .library-grid.light-buttons .library-tile .tile-overlay button { background: rgb(255 255 255 / 0.55) !important; }
 .library-grid.light-buttons .library-tile .tile-overlay button:is(:hover, :focus-visible, [aria-expanded="true"]),
 .library-grid.light-buttons .library-tile .tile-overlay > .tile-ports:is(:hover, :focus-visible, [aria-expanded="true"]) { color: #000; background: rgb(255 255 255 / 0.66) !important; }

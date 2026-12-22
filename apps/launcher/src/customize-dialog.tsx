@@ -56,10 +56,6 @@ import { SETTINGS_SWITCH_CLASS } from "./settings-heading";
 type SourceTab = "launchbox" | "sgdb" | "url";
 type RightMode = "browse" | "crop";
 
-/** Matches Quiver's rounded pill dialog/menu scrollbar from app.css without growing legacy CSS. */
-const QUIVER_SCROLLBAR =
-  "[&::-webkit-scrollbar]:w-3 [&::-webkit-scrollbar]:bg-transparent [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-line-strong [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted [&::-webkit-scrollbar-thumb:active]:bg-accent [&::-webkit-scrollbar-button]:hidden";
-
 type BrowserCache = {
   searches: Map<string, ArtGameMatch[]>;
   artwork: Map<string, ArtCandidate[]>;
@@ -589,7 +585,7 @@ function ArtworkBrowserPane({
       )}
 
       {/* Spacious full-width artwork grid with Quiver's rounded pill scrollbar */}
-      <div className={`min-h-0 flex-1 overflow-y-auto pr-1 ${QUIVER_SCROLLBAR}`}>
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {searching || loadingArt ? (
           <div className="grid h-full min-h-[240px] place-items-center text-xs text-muted">
             {searching ? <Trans>Searching…</Trans> : <Trans>Loading artwork…</Trans>}
@@ -1005,9 +1001,9 @@ export function CustomizeDialog({
         </div>
 
         {/* Calm 2-pane studio: Left Slot Rail | Right Single-Task Workspace */}
-        <div className={`grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[228px_minmax(0,1fr)] md:overflow-hidden ${QUIVER_SCROLLBAR}`}>
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[228px_minmax(0,1fr)] md:overflow-hidden">
           {/* LEFT RAIL: Display name + 5 artwork slots */}
-          <aside className={`flex flex-col gap-3 border-b border-line bg-bg/55 p-3.5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0 ${QUIVER_SCROLLBAR}`}>
+          <aside className="flex flex-col gap-3 border-b border-line bg-bg/55 p-3.5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
             <label className="grid gap-1">
               <span className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
                 <Trans>Display name</Trans>
