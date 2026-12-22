@@ -26,12 +26,21 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
   try {
     await page.locator(".library-grid article[data-slug='test-port']").waitFor();
 
-    // Record opacity & mounted layout on every animation frame while switching.
+    // Record opacity & mounted layout both on every DOM/style mutation (deterministic even on slow CI runners)
+    // and on every animation frame while switching.
     const startWatch = () =>
       page.evaluate(() => {
-        window.__swapFrames = [];
+        window.__swapEvents = [];
         window.__swapWatching = true;
-        const opacityOf = (sel) => {
+        const inlineOpacityZero = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return false;
+          for (let cur = el; cur && cur !== document.documentElement; cur = cur.parentElement) {
+            if (cur.style.opacity === "0") return true;
+          }
+          return false;
+        };
+        const computedOpacity = (sel) => {
           const el = document.querySelector(sel);
           if (!el) return null;
           let o = 1;
@@ -40,14 +49,28 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
           }
           return o;
         };
-        const tick = () => {
-          window.__swapFrames.push({
+        const snap = (source) => {
+          window.__swapEvents.push({
+            source,
             hasGrid: Boolean(document.querySelector(".library-grid")),
             hasSidebar: Boolean(document.querySelector(".library-sidebar")),
-            gridOpacity: opacityOf(".library-grid"),
-            sidebarOpacity: opacityOf(".library-sidebar"),
+            gridFadingOut: inlineOpacityZero(".library-grid"),
+            sidebarFadingOut: inlineOpacityZero(".library-sidebar"),
+            gridOpacity: computedOpacity(".library-grid"),
+            sidebarOpacity: computedOpacity(".library-sidebar"),
             swapAttr: document.documentElement.hasAttribute("data-library-swap"),
           });
+        };
+        const observer = new MutationObserver(() => snap("mutation"));
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["style", "data-library-swap"],
+          childList: true,
+          subtree: true,
+        });
+        window.__swapObserver = observer;
+        const tick = () => {
+          snap("raf");
           if (window.__swapWatching) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
@@ -56,7 +79,8 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
     const stopWatch = () =>
       page.evaluate(() => {
         window.__swapWatching = false;
-        return window.__swapFrames;
+        window.__swapObserver?.disconnect();
+        return window.__swapEvents;
       });
 
     // Grid -> List
@@ -74,12 +98,15 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
         return o > 0.99;
       }),
     );
-    const toListFrames = await stopWatch();
+    const toListEvents = await stopWatch();
 
-    // Once Grid drops below 0.5 opacity during fade-out, Grid must never rise back above 0.5 before unmounting.
-    const firstDimGrid = toListFrames.findIndex((f) => f.hasGrid && f.gridOpacity !== null && f.gridOpacity < 0.5);
-    assert.ok(firstDimGrid >= 0, "expected Grid to fade out before swapping to List");
-    const gridCameBack = toListFrames.slice(firstDimGrid).some((f) => f.hasGrid && f.gridOpacity !== null && f.gridOpacity > 0.5);
+    // Grid must enter fade-out (inline opacity: 0) before List mounts, and once fading out must never
+    // clear its opacity back to visible while still mounted.
+    const gridFadeIdx = toListEvents.findIndex((e) => e.hasGrid && !e.hasSidebar && e.gridFadingOut);
+    assert.ok(gridFadeIdx >= 0, "expected Grid to start fading out before swapping to List");
+    const gridCameBack = toListEvents
+      .slice(gridFadeIdx)
+      .some((e) => e.hasGrid && !e.hasSidebar && !e.gridFadingOut && !e.swapAttr);
     assert.equal(gridCameBack, false, "Grid must not fade back in before switching to List");
 
     // List -> Grid
@@ -97,11 +124,13 @@ test("switching between Grid and List fades out, swaps to the new layout, and fa
         return o > 0.99;
       }),
     );
-    const toGridFrames = await stopWatch();
+    const toGridEvents = await stopWatch();
 
-    const firstDimSidebar = toGridFrames.findIndex((f) => f.hasSidebar && f.sidebarOpacity !== null && f.sidebarOpacity < 0.5);
-    assert.ok(firstDimSidebar >= 0, "expected List to fade out before swapping to Grid");
-    const sidebarCameBack = toGridFrames.slice(firstDimSidebar).some((f) => f.hasSidebar && f.sidebarOpacity !== null && f.sidebarOpacity > 0.5);
+    const sidebarFadeIdx = toGridEvents.findIndex((e) => e.hasSidebar && !e.hasGrid && e.sidebarFadingOut);
+    assert.ok(sidebarFadeIdx >= 0, "expected List to start fading out before swapping to Grid");
+    const sidebarCameBack = toGridEvents
+      .slice(sidebarFadeIdx)
+      .some((e) => e.hasSidebar && !e.hasGrid && !e.sidebarFadingOut && !e.swapAttr);
     assert.equal(sidebarCameBack, false, "List must not fade back in before switching to Grid");
 
     // Rapid toggle back mid-fade (Grid -> List -> Grid within 60ms) restores Grid at full opacity.
