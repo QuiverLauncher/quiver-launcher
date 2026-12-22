@@ -12,7 +12,7 @@ Pure Tailwind CSS v4 presentation primitives and semantic design tokens shared b
 
 | Entrypoint | Exports |
 |---|---|
-| `@quiverlauncher/ui` (`src/index.tsx`) | `Artwork`, `Card`, `PlatformIcons`, `Score`, `ReleaseBadge`, `BasedOn`, `AiChip`, `SourcedImage`, `OS_ICONS`, `OS_NAMES`, `fullDate`, `relativeDate`, artwork source helpers |
+| `@quiverlauncher/ui` (`src/index.tsx`) | `Artwork`, `Card`, `PlatformIcons`, `Score`, `ReleaseBadge`, `BasedOn`, `AiChip`, `SourcedImage`, `WAYS_TO_PLAY_PILL_CLASS`, `WaysToPlayPillContent`, `OS_ICONS`, `OS_NAMES`, `fullDate`, `relativeDate`, artwork source helpers |
 | `@quiverlauncher/ui/controls` (`src/controls.tsx`) | `Button`, `Field`, `Panel`, `Dialog` |
 | `@quiverlauncher/ui/discover` (`src/discover.tsx`) | `Featured`, `Shelf` |
 | `@quiverlauncher/ui/feedback` (`src/feedback.tsx`) | `FeedbackFilterBar`, `HowItRunsCard`, `ResultBadge`, `ReviewAvatar`, `ReviewSpecsLine`, `REVIEW_TIERS`, `REVIEW_RESULTS`, `SHORT_REVIEW_RESULTS`, `REVIEW_DOT_CLASS`, `REVIEW_TONE_CLASS` |

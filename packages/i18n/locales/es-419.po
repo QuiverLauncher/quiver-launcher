@@ -482,10 +482,6 @@ msgstr "La carpeta de {app} ahora se llama {renamed}."
 msgid "{apps, plural, one {# app} other {# apps}}"
 msgstr ""
 
-#: ../../apps/launcher/src/ways-to-play.tsx
-msgid "{apps, plural, one {# result for this game} other {# results for this game}}"
-msgstr ""
-
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/ways-to-play.tsx
@@ -2790,6 +2786,7 @@ msgstr "Además de este dispositivo, Quiver puede conservar los respaldos de las
 
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
+#: ../../apps/launcher/src/ways-to-play.tsx
 msgid "Best first, by player feedback"
 msgstr "Los mejores primero, según las opiniones de los jugadores"
 
@@ -14067,6 +14064,8 @@ msgid "Top rated"
 msgstr "Mejor calificados"
 
 #. On a featured app's slide: it's among the apps players rated best
+#. On the one app players rate best of a game's apps
+#: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/discover.tsx
 msgctxt "one app"
 msgid "Top rated"

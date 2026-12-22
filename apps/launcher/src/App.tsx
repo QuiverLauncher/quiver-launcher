@@ -52,6 +52,7 @@ import { keepGameGrid, keepGames, keepGrid, keptEntry, keptGameGrid, keptGames, 
 import { ErrorBoundary } from "./boundary";
 import { FORWARD, focusShownPage, pageArea, toTop } from "./spatial";
 import { StickyBack } from "./sticky-back";
+import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
 import { track, trackScreen } from "./telemetry";
 import { reducedMotion, useEnterOnChange } from "./motion";
@@ -309,8 +310,9 @@ export function App() {
     // Braces matter: scrollTo returns a Promise in newer WebView2, and an effect's return value is its cleanup.
     pageArea().scrollTo(0, at?.y ?? scrollTo.current ?? 0);
     scrollTo.current = null;
+    notifyScreenShown();
     if (at?.focus instanceof HTMLElement && at.focus.isConnected) at.focus.focus({ preventScroll: true });
-  }, [stack]);
+  }, [stack, tab]);
   // Escape, or a controller's Back, goes back a page; an open dialog takes it instead.
   // Listening from the start puts this ahead of any dialog's own listener, so a dialog closing on the same Escape still counts.
   const pages = useRef(0);
@@ -1551,29 +1553,7 @@ function BrowsePage({
   const stickySentinel = useRef<HTMLDivElement>(null);
   const stickyBox = useRef<HTMLDivElement>(null);
   const stickyShade = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = stickySentinel.current;
-    const box = stickyBox.current;
-    const shade = stickyShade.current;
-    if (!sentinel || !box || !shade) return;
-    const root = sentinel.closest("main");
-    if (!root) return;
-    let was: boolean | undefined;
-    const sync = () => {
-      const stuck = box.getBoundingClientRect().top > sentinel.getBoundingClientRect().top + 0.5;
-      if (stuck === was) return;
-      was = stuck;
-      shade.style.opacity = stuck ? "1" : "0";
-      box.toggleAttribute("data-stuck", stuck);
-    };
-    sync();
-    root.addEventListener("scroll", sync, { passive: true });
-    window.addEventListener("resize", sync, { passive: true });
-    return () => {
-      root.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
-    };
-  }, []);
+  useStickyShade({ sentinelRef: stickySentinel, boxRef: stickyBox, shadeRef: stickyShade });
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
     <BrowseTickArea shown={entries.map((e) => e.id)}>
@@ -3329,7 +3309,7 @@ function AppPage({
                           {eyebrowText}
                         </div>
                       )}
-                      {eyebrowText && gameChips && <span className="text-muted/50" aria-hidden="true">·</span>}
+                      {eyebrowText && gameChips && <span className="hidden text-muted/50 @min-[480px]/hero:inline" aria-hidden="true">·</span>}
                       {gameChips}
                     </div>
                   )}

@@ -50,6 +50,7 @@ import { useFittingPlaceholder } from "./fitting-placeholder";
 import { closesOutside } from "./overlay";
 import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { LibraryBackground } from "./library-background";
+import { useStickyShade } from "./sticky-shade";
 import { TickArea } from "./library-ticking";
 
 type Tab = "all" | "updates" | "hidden" | string;
@@ -822,32 +823,15 @@ export function LibraryPage({
   const sticky = view.stickySearch;
   const stickySentinel = useRef<HTMLDivElement>(null);
   const stickyShade = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = stickySentinel.current;
-    const box = stickyBox.current;
-    const shade = stickyShade.current;
-    if (!sticky || !sentinel || !box || !shade) return;
-    const root = sentinel.closest("main");
-    if (!root) return;
-    let was: boolean | undefined;
-    const sync = () => {
-      // Exact pixel stick detection without IntersectionObserver or React re-render delay:
-      // sentinel sits directly above stickyBox with no gap, so box.top > sentinel.top the exact frame it pins.
-      const stuck = box.getBoundingClientRect().top > sentinel.getBoundingClientRect().top + 0.5;
-      if (stuck === was) return;
-      was = stuck;
-      shade.style.opacity = stuck ? "1" : "0";
-      box.toggleAttribute("data-stuck", stuck);
-    };
-    sync();
-    root.addEventListener("scroll", sync, { passive: true });
-    window.addEventListener("resize", sync, { passive: true });
-    return () => {
-      root.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
-    };
-  }, [sticky, sidebar, panel]);
-  if (!all.length && !loose.length && !collections.length)
+  const hasLibraryContent = all.length > 0 || loose.length > 0 || collections.length > 0;
+  useStickyShade({
+    enabled: sticky,
+    sentinelRef: stickySentinel,
+    boxRef: stickyBox,
+    shadeRef: stickyShade,
+    deps: [sidebar, panel, hasLibraryContent],
+  });
+  if (!hasLibraryContent)
     return (
       <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">
         <Library size={40} strokeWidth={1.2} />

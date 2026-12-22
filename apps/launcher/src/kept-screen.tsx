@@ -12,6 +12,7 @@
  */
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { notifyScreenShown } from "./sticky-shade";
 
 export function KeptScreen({ shown, children }: { shown: boolean; children: ReactNode }) {
   const [box] = useState(() => {
@@ -40,7 +41,10 @@ export function KeptScreen({ shown, children }: { shown: boolean; children: Reac
         ref={(spot) => {
           if (!spot) return;
           if (!shown) box.remove();
-          else if (box.parentNode !== spot) spot.append(box);
+          else if (box.parentNode !== spot) {
+            spot.append(box);
+            notifyScreenShown();
+          }
         }}
       />
       {createPortal(now, box)}
