@@ -4,7 +4,6 @@
  * Game catalog cards) shared between Quiver Launcher and quiverlauncher.com.
  */
 import { useState, type ReactNode } from "react";
-import { Layers } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
@@ -14,7 +13,6 @@ import {
   EasySetupChip,
   OS_ICONS,
   PlatformIcons,
-  Score,
   ScrollingText,
   blurSource,
   boxOf,
@@ -282,10 +280,10 @@ function GameBoxArt({
 }
 
 /**
- * What a catalog Game card shows: box/wide cover, supported platforms, Easy setup and
- * multi-port count pill, console/year eyebrow, title, ways-to-play or direct port subtitle,
- * and best player-feedback score. Router-free so website wraps it in `<Link>` and launcher
- * wraps it in `<GameCard>`'s `<button>`.
+ * What a catalog Game card shows (uniform across single-port and multi-port games):
+ * box/wide cover, supported platforms, Easy setup badge, console/year eyebrow, game title,
+ * genres (or matched alternate title when searching), and ways-to-play count in the footer.
+ * Router-free so website wraps it in `<Link>` and launcher wraps it in `<GameCard>`'s `<button>`.
  */
 export function GameCardContent({
   game,
@@ -310,21 +308,17 @@ export function GameCardContent({
   const Body = Title === "span" ? "span" : "div";
   const os = game.supportedOS.filter((id) => Object.hasOwn(OS_ICONS, id));
   const systems = game.originalSystems.slice(0, 2).map((id) => consoleName?.(id) ?? id.toUpperCase());
-  const eyebrow =
-    [...systems, ...(game.year ? [String(game.year)] : [])].join(" · ") ||
-    canonicalGenres(game.genres).slice(0, 2).map((g) => i18n._(GENRE_LABELS[g])).join(" · ") ||
-    "";
+  const eyebrow = [...systems, ...(game.year ? [String(game.year)] : [])].join(" · ");
+  const genresLabel = canonicalGenres(game.genres)
+    .slice(0, 2)
+    .map((g) => i18n._(GENRE_LABELS[g]))
+    .join(" · ");
   const waysLabel = plural(game.appCount, { one: "# way to play", other: "# ways to play" });
   const multiPort = game.appCount > 1;
-  const subtitle = game.matched
-    ? t`Also known as ${game.matched}`
-    : game.appCount === 1 && game.singleApp
-      ? game.singleApp.projectName
-      : waysLabel;
+  const subtitle = game.matched ? t`Also known as ${game.matched}` : genresLabel;
   const badgeClass = `cover-badge absolute rounded-[var(--radius-4)] bg-[var(--ql-badge-bg)] px-[7px] py-[3px] text-[length:var(--size-11)] font-semibold tracking-[0.06em] text-[var(--ql-badge-fg)] uppercase ${
     look === "box" ? "top-2 left-2" : "top-3 right-3"
   }`;
-  const score = <Score runs={game.recommended} issues={game.reportIssues} minor={game.reportMinor} broken={game.reportBroken} scroll />;
 
   if (look === "box") {
     return (
@@ -337,18 +331,9 @@ export function GameCardContent({
               <PlatformIcons os={os} />
             </span>
           )}
-          {(game.easySetup || multiPort) && (
+          {game.easySetup && (
             <span className="cover-strip absolute inset-x-0 bottom-0 flex items-center justify-between gap-1.5 px-[7px] pt-5 pb-[7px] text-[var(--ql-on-art-fg,#fff)] [background:linear-gradient(transparent,rgb(5_9_16/0.86)_62%)] [&_.ai-chip]:border-0 [&_.ai-chip]:p-0 [&_.ai-chip]:text-[length:var(--size-11)] [&_.ai-chip]:font-semibold [&_.ai-chip]:tracking-[0.06em] [&_.ai-chip]:text-inherit [&_.ai-chip]:uppercase [&_.ai-chip.easy-chip]:text-[var(--ql-easy-chip-on-art,inherit)]">
-              <span>{game.easySetup && <EasySetupChip />}</span>
-              {multiPort && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-4)] bg-[rgb(5_9_16/0.72)] px-1.5 py-0.5 text-[length:var(--size-11)] leading-none font-semibold text-white tabular-nums"
-                  title={waysLabel}
-                >
-                  <Layers size={11} aria-hidden="true" />
-                  {game.appCount}
-                </span>
-              )}
+              <EasySetupChip />
             </span>
           )}
         </span>
@@ -361,15 +346,17 @@ export function GameCardContent({
           <Title className="card-title text-[length:var(--size-14)] tracking-[-0.01em]">
             <ScrollingText text={game.title} onCut={setCut} />
           </Title>
+          {subtitle && (
+            <span className="card-subtitle mt-0.5 block overflow-hidden text-[length:var(--size-12)] text-ellipsis whitespace-nowrap text-[var(--ql-card-meta)] in-[.wrap-names]:whitespace-normal in-[.wrap-names]:[overflow-wrap:anywhere]">
+              <ScrollingText text={subtitle} />
+            </span>
+          )}
           <span
-            className={`card-subtitle mt-0.5 block overflow-hidden text-[length:var(--size-12)] text-ellipsis whitespace-nowrap in-[.wrap-names]:whitespace-normal in-[.wrap-names]:[overflow-wrap:anywhere] ${
-              multiPort && !game.matched ? "font-medium text-link" : "text-[var(--ql-card-meta)]"
+            className={`card-bottom order-2 mt-2 block overflow-hidden pt-[7px] text-[length:var(--size-12)] text-ellipsis whitespace-nowrap ${
+              multiPort ? "font-medium text-link" : "text-[var(--ql-card-meta)]"
             }`}
           >
-            <ScrollingText text={subtitle} />
-          </span>
-          <span className="card-bottom order-2 mt-2 flex-col items-start gap-[1px] pt-[7px] [&_.score]:text-[length:var(--size-12)] [&_.score_small]:text-[length:var(--size-11)] [&>.score]:max-w-full [&>.score]:min-w-0 [&>.score]:truncate">
-            {score}
+            <ScrollingText text={waysLabel} />
           </span>
         </Body>
       </>
@@ -382,15 +369,6 @@ export function GameCardContent({
       <span className="card-cover flex-none" title={cut ? game.title : undefined}>
         {artwork ?? <Artwork src={coverOf(game)} sources={coverSources} name={game.title} className={wide ? "cover-photo" : ""} priority={priority} />}
         {badge && <span className={badgeClass}>{badge}</span>}
-        {multiPort && (
-          <span
-            className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-[var(--radius-4)] bg-[rgb(5_9_16/0.76)] px-2 py-1 text-[length:var(--size-11)] leading-none font-semibold text-white tabular-nums"
-            title={waysLabel}
-          >
-            <Layers size={11} aria-hidden="true" />
-            {waysLabel}
-          </span>
-        )}
       </span>
       <Body className="card-body flex flex-1 flex-col before:order-1 before:flex-1 before:content-['']">
         <span className="card-tags [&>.ai-chip]:box-border [&>.ai-chip]:inline-flex [&>.ai-chip]:min-h-4 [&>.ai-chip]:items-center [&>.platform-icons]:box-border [&>.platform-icons]:min-h-4">
@@ -405,15 +383,17 @@ export function GameCardContent({
         <Title className="card-title">
           <ScrollingText text={game.title} onCut={setCut} />
         </Title>
+        {subtitle && (
+          <span className="card-subtitle mt-1 block overflow-hidden text-[length:var(--size-12)] text-ellipsis whitespace-nowrap text-[var(--ql-card-meta)]">
+            <ScrollingText text={subtitle} />
+          </span>
+        )}
         <span
-          className={`card-subtitle mt-1 block overflow-hidden text-[length:var(--size-12)] text-ellipsis whitespace-nowrap ${
-            multiPort && !game.matched ? "font-medium text-link" : "text-[var(--ql-card-meta)]"
+          className={`card-bottom order-2 block overflow-hidden text-[length:var(--size-12)] text-ellipsis whitespace-nowrap ${
+            multiPort ? "font-medium text-link" : "text-[var(--ql-card-meta)]"
           }`}
         >
-          <ScrollingText text={subtitle} />
-        </span>
-        <span className="card-bottom order-2 [&_.score]:text-[length:var(--size-12)] [&_.score_small]:text-[length:var(--size-11)] [&>.score]:min-w-0 [&>.score]:truncate">
-          {score}
+          <ScrollingText text={waysLabel} />
         </span>
       </Body>
     </>
