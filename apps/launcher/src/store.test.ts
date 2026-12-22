@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -1226,5 +1226,55 @@ describe("mergedInto", () => {
     expect(withNewer(setup, newer).launcher.setupFiles).toBeUndefined();
     expect(mergedInto(known, [entry])[entry.id].launcher.setupFiles).toBeUndefined();
     expect(withNewer(entry, stale).changedAt).toBe(100);
+  });
+});
+
+describe("large-library static CDN metadata sync", () => {
+  it("merges new metadata fields like genres while keeping fresher release-status timestamps and local fields", () => {
+    const existing = {
+      ...entry,
+      lastReleaseVersion: "v2.0.0",
+      lastReleaseAt: 500,
+      verified: { version: "v2.0.0", releasedAt: 500 },
+      withdrawn: [{ version: "v1.0.0", reason: "unsafe" }],
+    };
+    const snapshotEntry = {
+      ...entry,
+      genres: ["platformer", "action"],
+      lastReleaseVersion: "v1.9.0",
+      lastReleaseAt: 400,
+      verified: { version: "v1.9.0", releasedAt: 400 },
+    } as unknown as Entry;
+
+    const merged = mergeCatalogSnapshot({ [entry.id]: existing as never }, [snapshotEntry]);
+    expect(merged[entry.id].genres).toEqual(["platformer", "action"]);
+    expect(merged[entry.id].lastReleaseVersion).toBe("v2.0.0");
+    expect(merged[entry.id].lastReleaseAt).toBe(500);
+    expect(merged[entry.id].verified).toEqual({ version: "v2.0.0", releasedAt: 500 });
+    expect(merged[entry.id].withdrawn).toEqual(existing.withdrawn);
+  });
+
+  it("tracks 24-hour TTL and schema version via localStorage", () => {
+    const store = new Map<string, string>();
+    const prev = globalThis.localStorage;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+      },
+    });
+    try {
+      const t0 = 1_700_000_000_000;
+      expect(catalogMetaDue(t0)).toBe(true);
+      markCatalogMetaSynced(t0);
+      expect(catalogMetaDue(t0 + 1000)).toBe(false);
+      expect(catalogMetaDue(t0 + CATALOG_META_MAX_AGE_MS - 1)).toBe(false);
+      expect(catalogMetaDue(t0 + CATALOG_META_MAX_AGE_MS)).toBe(true);
+      store.set("quiver.catalogMetaSync", JSON.stringify({ v: CATALOG_META_VERSION - 1, at: t0 }));
+      expect(catalogMetaDue(t0 + 1000)).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, "localStorage", { configurable: true, value: prev });
+    }
   });
 });

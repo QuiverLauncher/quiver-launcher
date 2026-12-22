@@ -937,6 +937,14 @@ export type Client = {
   setupFile(slug: string): Promise<PortSetupFile | null>;
   releaseStatus(cursor?: string | null): Promise<Page<ReleaseStatus>>;
   /**
+   * Reads matching entries from the static R2 CDN whole-catalog snapshot
+   * (`v1/catalog/added/1.json` and its chained `cdn-<run>-<n>` files) with zero
+   * Worker or Convex calls. Stops early once every requested `ids` entry is found;
+   * returns `null` if the static CDN is unconfigured or unavailable (never falls
+   * back to the API).
+   */
+  catalogSnapshot(ids: ReadonlySet<string>, signal?: AbortSignal): Promise<Entry[] | null>;
+  /**
    * Approved releases, newest first: the first is what a player gets. Pre-releases newer than the newest main release
    * are left out unless `prereleases` asks for them (a project with no main release lists them either way).
    */
@@ -1203,6 +1211,22 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
       return get<Page<ReleaseStatus>>(`/release-status?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, (d) =>
         expectPage<ReleaseStatus>(d, "release-status"),
       );
+    },
+    catalogSnapshot: async (ids: ReadonlySet<string>, signal?: AbortSignal) => {
+      if (!ids.size || !cdn) return null;
+      const found: Entry[] = [];
+      let key: string | null = "v1/catalog/added/1.json";
+      for (let step = 0; step < 25 && key && found.length < ids.size; step++) {
+        const hit = await tryCdn(key, (d) => expectPage<Entry>(d, "apps"), signal);
+        if (!hit.hit) return null;
+        for (const item of hit.value.items) {
+          if (ids.has(item.id)) found.push(item);
+        }
+        if (hit.value.isDone || !hit.value.nextCursor) break;
+        const m = /^cdn-([0-9a-z]{1,12})-([2-9]|[1-9]\d{1,3})$/.exec(hit.value.nextCursor);
+        key = m ? `v1/catalog/added/${m[1]}/${m[2]}.json` : null;
+      }
+      return found;
     },
     releases: (slug: string, limit = 5, cursor?: string | null, prereleases?: boolean) =>
       filePage(`v1/apps/${encodeURIComponent(slug)}/${prereleases ? "releases-prereleases.json" : "releases.json"}`, "releases", (r) => r.id, limit, cursor, (n, c) =>
