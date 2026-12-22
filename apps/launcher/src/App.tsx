@@ -1245,13 +1245,6 @@ function BrowsePage({
   const askedPages = useRef(new Set<string>());
   const askedGamePages = useRef(new Set<string>());
 
-  useEffect(() => {
-    return () => {
-      appsAbort.current?.abort();
-      gamesAbort.current?.abort();
-    };
-  }, []);
-
   // The platforms to ask the catalog for: "here" as catalogOs has it, which on Linux is every one (its apps and
   // Windows' run there), narrowed to what runs here once they come (`runs`).
   const askedOs = filters.platforms?.map((p) => (p === "here" ? catalogOs(config.os) : p));
@@ -1285,6 +1278,7 @@ function BrowsePage({
       // A search orders by relevance.
       .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, limit: BROWSE_PAGE, signal: controller.signal })
       .then((page) => {
+        if (appsAbort.current === controller) appsAbort.current = null;
         if (request !== latest.current) return;
         nextUp.current = page.isDone || !page.nextCursor ? null : { key, cursor: page.nextCursor };
         remember(page.items);
@@ -1307,6 +1301,7 @@ function BrowsePage({
         });
       })
       .catch(() => {
+        if (appsAbort.current === controller) appsAbort.current = null;
         if (controller.signal.aborted || request !== latest.current) return;
         // Show more asks for it again.
         if (cursor) askedPages.current.delete(cursor);
@@ -1348,6 +1343,7 @@ function BrowsePage({
         signal: controller.signal,
       })
       .then((page) => {
+        if (gamesAbort.current === controller) gamesAbort.current = null;
         if (request !== latestGames.current) return;
         nextGamesUp.current = page.isDone || !page.nextCursor ? null : { key, cursor: page.nextCursor };
         startTransition(() => {
@@ -1362,6 +1358,7 @@ function BrowsePage({
         });
       })
       .catch(() => {
+        if (gamesAbort.current === controller) gamesAbort.current = null;
         if (controller.signal.aborted || request !== latestGames.current) return;
         if (cursor) askedGamePages.current.delete(cursor);
         setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
@@ -1389,6 +1386,21 @@ function BrowsePage({
     askedGames.current = { key, client };
     loadGames();
   }, [gamesMode, query, gameSort, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Abort any in-flight first-page fetch on unmount and clear its `asked` guard so a React StrictMode remount retries instead of stranding the spinner.
+  useEffect(() => {
+    return () => {
+      if (appsAbort.current) {
+        appsAbort.current.abort();
+        appsAbort.current = null;
+        asked.current = null;
+      }
+      if (gamesAbort.current) {
+        gamesAbort.current.abort();
+        gamesAbort.current = null;
+        askedGames.current = null;
+      }
+    };
+  }, []);
   // Kept for the next time Browse opens, once a page is in.
   useEffect(() => {
     if (!loading && !error && pages.length && pagesFor) keepGrid(pagesFor, pages, owned);
