@@ -3,13 +3,13 @@
  * the left, under headings, and the app picked in it open beside it. The
  * sidebar stays in place under the top bar as the app's page scrolls.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { lookSettingsFor } from "./look-own";
 import { Check, EyeOff, Folder, Pin, X } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
-import { hasUpdate, useJob, useLauncher } from "./store";
+import { hasUpdate, useJob, useLauncher, useLauncherNow, type Install } from "./store";
 import { CardArt, useLibraryView } from "./library-view";
 import { namesOf } from "./library-tile";
 import { SIDEBAR_WIDTHS, sidebarWidth } from "./sidebar";
@@ -30,11 +30,13 @@ export function SidebarLayout({ side, children }: { side: ReactNode; children: R
   // While dragging, the width so far; saved when let go.
   const [dragged, setDragged] = useState<number>();
   const width = dragged ?? lookSettingsFor(settings, "sidebar").sidebarWidth;
-  const [height, setHeight] = useState(0);
   useLayoutEffect(() => {
-    // What the page scrolls in: under the top bar, to the window's bottom.
+    // Update `--under-height` directly on the DOM node so window resizes and initial mount never re-render SidebarLayout/AppPage.
     const page = pageArea();
-    const measure = () => setHeight(page.clientHeight);
+    const measure = () => {
+      const h = page.clientHeight;
+      if (split.current) split.current.style.setProperty("--under-height", h ? `${h}px` : "100vh");
+    };
     measure();
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined;
     observer?.observe(page);
@@ -48,7 +50,7 @@ export function SidebarLayout({ side, children }: { side: ReactNode; children: R
     <div
       ref={split}
       className="library-split grid grid-cols-[clamp(220px,var(--sidebar-width,clamp(270px,24vw,340px)),min(640px,100%-560px))_minmax(0,1fr)] items-start [&[data-focus-side='list']>.library-pane]:opacity-[0.42] [&[data-focus-side='page']>.library-sidebar]:opacity-[0.42]"
-      style={{ "--under-height": height ? `${height}px` : "100vh", ...(width ? { "--sidebar-width": `${width}px` } : {}) } as CSSProperties}
+      style={{ "--under-height": "100vh", ...(width ? { "--sidebar-width": `${width}px` } : {}) } as CSSProperties}
     >
       <aside className="library-sidebar sticky top-0 flex h-[var(--under-height)] flex-col border-r border-line bg-raised transition-opacity duration-150" aria-label={t`Library`}>
         {side}
@@ -148,6 +150,19 @@ export function FiltersPanel({ onClose, children }: { onClose: () => void; child
   );
 }
 
+/** Above this count, SidebarList virtualizes off-screen rows so 490+ app libraries mount in milliseconds. */
+const VIRTUAL_THRESHOLD = 60;
+const VIRTUAL_OVERSCAN = 14;
+const ROW_HEIGHT_1 = 34;
+const ROW_HEIGHT_2 = 42;
+const HEADING_HEIGHT = 28;
+const ACTION_HEIGHT = 30;
+
+type FlatSidebarItem =
+  | { kind: "heading"; key: string; heading: string; count: number; top: number; height: number }
+  | { kind: "action"; key: string; node: ReactNode; top: number; height: number }
+  | { kind: "row"; key: string; entry: Entry; name: string; other?: string; top: number; height: number };
+
 /** The sidebar's apps under their headings, each heading folding its apps away. */
 export const SidebarList = memo(function SidebarList({
   groups,
@@ -179,37 +194,167 @@ export const SidebarList = memo(function SidebarList({
   /** Right-click handler on a group heading for List-mode group options. */
   onHeadingMenu?: (heading: string, x: number, y: number) => void;
 }) {
+  const { installs, catalog, settings } = useLauncher();
+  const hiddenSet = useMemo(() => new Set(settings.hidden ?? []), [settings.hidden]);
   const { view } = useLibraryView();
   const { ticking } = useTicked([]);
   const fold = onFold;
+  const navRef = useRef<HTMLElement>(null);
+  const [viewport, setViewport] = useState({ scrollTop: 0, height: 900 });
+
+  const { flat, totalHeight, selectedIndex } = useMemo(() => {
+    const list: FlatSidebarItem[] = [];
+    let y = 0;
+    let selIdx = -1;
+    for (const [heading, entries] of groups) {
+      if (heading) {
+        list.push({ kind: "heading", key: `h:${heading}`, heading, count: entries.length, top: y, height: HEADING_HEIGHT });
+        y += HEADING_HEIGHT;
+      }
+      if (!folded.has(heading)) {
+        if (actions[heading]) {
+          list.push({ kind: "action", key: `a:${heading}`, node: actions[heading], top: y, height: ACTION_HEIGHT });
+          y += ACTION_HEIGHT;
+        }
+        for (const entry of entries) {
+          const [name, other] = namesOf(entry, view.nameOrder);
+          const height = view.bothNames && other ? ROW_HEIGHT_2 : ROW_HEIGHT_1;
+          if (entry.id === selected) selIdx = list.length;
+          list.push({ kind: "row", key: entry.id, entry, name, other, top: y, height });
+          y += height;
+        }
+      }
+    }
+    return { flat: list, totalHeight: y, selectedIndex: selIdx };
+  }, [groups, folded, actions, view.nameOrder, view.bothNames, selected]);
+
+  const virtual = flat.length > VIRTUAL_THRESHOLD;
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!virtual || !nav) return;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const top = nav.scrollTop;
+      const h = nav.clientHeight || 900;
+      setViewport((prev) => (Math.abs(prev.scrollTop - top) < 20 && prev.height === h ? prev : { scrollTop: top, height: h }));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    nav.addEventListener("scroll", onScroll, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : undefined;
+    ro?.observe(nav);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      nav.removeEventListener("scroll", onScroll);
+      ro?.disconnect();
+    };
+  }, [virtual]);
+
+  // If the selected app is outside the currently scrolled window in virtual mode, scroll it into view.
+  const prevSelected = useRef<string | undefined>(selected);
+  useLayoutEffect(() => {
+    if (!virtual || selectedIndex < 0 || selected === prevSelected.current) {
+      prevSelected.current = selected;
+      return;
+    }
+    prevSelected.current = selected;
+    const nav = navRef.current;
+    const item = flat[selectedIndex];
+    if (!nav || !item) return;
+    const viewTop = nav.scrollTop;
+    const viewBottom = viewTop + (nav.clientHeight || 900);
+    if (item.top < viewTop || item.top + item.height > viewBottom) {
+      const nextTop = Math.max(0, item.top - (nav.clientHeight || 900) / 3);
+      nav.scrollTop = nextTop;
+      setViewport((prev) => ({ ...prev, scrollTop: nextTop }));
+    }
+  }, [virtual, selected, selectedIndex, flat]);
+
+  const renderHeading = (heading: string, count: number) => (
+    <button
+      type="button"
+      className="sidebar-heading flex w-full items-center gap-1.5 bg-transparent px-3.5 pt-2.5 pb-1 text-left text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase hover:text-strong focus-visible:text-strong focus-visible:-outline-offset-2"
+      aria-expanded={!folded.has(heading)}
+      onClick={() => fold(heading)}
+      onContextMenu={
+        onHeadingMenu
+          ? (e) => {
+              e.preventDefault();
+              onHeadingMenu(heading, e.clientX, e.clientY);
+            }
+          : undefined
+      }
+    >
+      <span className="sidebar-fold w-2.5 text-muted" aria-hidden="true">
+        {folded.has(heading) ? "+" : "–"}
+      </span>
+      {view.groupIcons && <Folder size={12} className="sidebar-group-icon shrink-0 text-muted" aria-hidden="true" />}
+      <span className="sidebar-heading-name min-w-0 truncate">{shorten && view.shortNames ? shortName(heading) : heading}</span>
+      {pinned?.(heading) && <Pin size={11} className="sidebar-group-pin shrink-0 text-link" aria-hidden="true" />}
+      {view.groupCounts && <span className="sidebar-count shrink-0 font-medium tracking-normal text-muted">({count})</span>}
+    </button>
+  );
+
+  if (virtual) {
+    // Binary search for first item whose bottom >= scrollTop
+    let lo = 0;
+    let hi = flat.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (flat[mid].top + flat[mid].height < viewport.scrollTop) lo = mid + 1;
+      else hi = mid;
+    }
+    const start = Math.max(0, lo - VIRTUAL_OVERSCAN);
+    const maxY = viewport.scrollTop + viewport.height;
+    let end = lo;
+    while (end < flat.length && flat[end].top <= maxY) end++;
+    end = Math.min(flat.length, end + VIRTUAL_OVERSCAN);
+    const visible = flat.slice(start, end);
+    const padTop = visible.length ? visible[0].top : 0;
+    const last = visible.at(-1);
+    const padBottom = last ? Math.max(0, totalHeight - (last.top + last.height)) : 0;
+    return (
+      <nav ref={navRef} className={`sidebar-list min-h-0 flex-1 overflow-y-auto pt-1.5 ${ticking ? "pb-[84px]" : "pb-3"}`} aria-label={t`Your apps`}>
+        <div className="sidebar-virtual" style={{ paddingTop: padTop, paddingBottom: padBottom }}>
+          {visible.map((item) =>
+            item.kind === "heading" ? (
+              <div key={item.key} style={{ height: item.height }}>
+                {renderHeading(item.heading, item.count)}
+              </div>
+            ) : item.kind === "action" ? (
+              <div key={item.key} style={{ height: item.height }}>
+                {item.node}
+              </div>
+            ) : (
+              <SidebarRow
+                key={item.key}
+                entry={item.entry}
+                name={item.name}
+                other={item.other}
+                both={view.bothNames}
+                selected={item.entry.id === selected}
+                menu={withMenu(item.entry)}
+                install={installs[item.entry.id]}
+                updateAvailable={Boolean(installs[item.entry.id] && hasUpdate(catalog[item.entry.id] ?? item.entry, installs[item.entry.id]))}
+                hidden={hiddenSet.has(item.entry.id)}
+                onSelect={onSelect}
+              />
+            ),
+          )}
+        </div>
+      </nav>
+    );
+  }
+
   return (
-    <nav className={`sidebar-list min-h-0 flex-1 overflow-y-auto pt-1.5 ${ticking ? "pb-[84px]" : "pb-3"}`} aria-label={t`Your apps`}>
+    <nav ref={navRef} className={`sidebar-list min-h-0 flex-1 overflow-y-auto pt-1.5 ${ticking ? "pb-[84px]" : "pb-3"}`} aria-label={t`Your apps`}>
       {groups.map(([heading, entries]) => (
         <section key={heading || "all"} className="sidebar-group" aria-label={heading || undefined}>
-          {heading && (
-            <button
-              type="button"
-              className="sidebar-heading flex w-full items-center gap-1.5 bg-transparent px-3.5 pt-2.5 pb-1 text-left text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase hover:text-strong focus-visible:text-strong focus-visible:-outline-offset-2"
-              aria-expanded={!folded.has(heading)}
-              onClick={() => fold(heading)}
-              onContextMenu={
-                onHeadingMenu
-                  ? (e) => {
-                      e.preventDefault();
-                      onHeadingMenu(heading, e.clientX, e.clientY);
-                    }
-                  : undefined
-              }
-            >
-              <span className="sidebar-fold w-2.5 text-muted" aria-hidden="true">
-                {folded.has(heading) ? "+" : "–"}
-              </span>
-              {view.groupIcons && <Folder size={12} className="sidebar-group-icon shrink-0 text-muted" aria-hidden="true" />}
-              <span className="sidebar-heading-name min-w-0 truncate">{shorten && view.shortNames ? shortName(heading) : heading}</span>
-              {pinned?.(heading) && <Pin size={11} className="sidebar-group-pin shrink-0 text-link" aria-hidden="true" />}
-              {view.groupCounts && <span className="sidebar-count shrink-0 font-medium tracking-normal text-muted">({entries.length})</span>}
-            </button>
-          )}
+          {heading && renderHeading(heading, entries.length)}
           {!folded.has(heading) && actions[heading]}
           {!folded.has(heading) &&
             entries.map((entry) => {
@@ -223,6 +368,9 @@ export const SidebarList = memo(function SidebarList({
                   both={view.bothNames}
                   selected={entry.id === selected}
                   menu={withMenu(entry)}
+                  install={installs[entry.id]}
+                  updateAvailable={Boolean(installs[entry.id] && hasUpdate(catalog[entry.id] ?? entry, installs[entry.id]))}
+                  hidden={hiddenSet.has(entry.id)}
                   onSelect={onSelect}
                 />
               );
@@ -246,6 +394,9 @@ const SidebarRow = memo(function SidebarRow({
   both,
   selected,
   menu,
+  install,
+  updateAvailable,
+  hidden,
   onSelect,
 }: {
   entry: Entry;
@@ -256,12 +407,14 @@ const SidebarRow = memo(function SidebarRow({
   both: boolean;
   selected: boolean;
   menu: boolean;
+  install?: Install;
+  updateAvailable: boolean;
+  hidden: boolean;
   onSelect: (entry: Entry) => void;
 }) {
-  const { installs, catalog, play, settings } = useLauncher();
+  const launcherNow = useLauncherNow();
   // Selecting many at once (library-ticking.tsx): only an app in the library, which has its menu.
   const { ticking, ticked } = useTicked(menu ? [entry.id] : []);
-  const install = installs[entry.id];
   const job = useJob(entry.id);
   const row = useRef<HTMLButtonElement>(null);
   const handleSelect = useCallback(() => onSelect(entry), [onSelect, entry]);
@@ -276,7 +429,7 @@ const SidebarRow = memo(function SidebarRow({
       ? ["error", t`Couldn't install`]
       : job
         ? ["busy", job.phase === "installing" ? t`Installing` : job.phase === "waiting" ? t`Waiting to download` : percent !== undefined ? t`Downloading ${percent}%` : t`Downloading`]
-        : install && hasUpdate(catalog[entry.id] ?? entry, install)
+        : updateAvailable
           ? ["update", t`Update available`]
           : install
             ? ["ready", undefined]
@@ -287,7 +440,7 @@ const SidebarRow = memo(function SidebarRow({
         ref={row}
         type="button"
         className={`sidebar-row${selected ? " selected" : ""} flex w-full items-center gap-[9px] rounded-none py-[3px] pr-3.5 pl-5 text-left text-sm focus-visible:-outline-offset-2 [[data-focus-side="list"]_&]:focus-visible:rounded-lg [[data-focus-side="list"]_&]:focus-visible:bg-accent-soft [[data-focus-side="list"]_&]:focus-visible:text-strong ${
-          both && other ? "min-h-10" : "min-h-[30px]"
+          both && other ? "h-[42px]" : "h-[34px]"
         } ${
           ticked
             ? "bg-accent-soft text-fg"
@@ -306,7 +459,7 @@ const SidebarRow = memo(function SidebarRow({
         title={other ? `${name}\n${other}` : name}
         onClick={handleSelect}
         // As in a file list: a double click plays an installed app.
-        onDoubleClick={() => install && !job && void play(entry.id)}
+        onDoubleClick={() => install && !job && void launcherNow.current.play(entry.id)}
       >
         {ticking && menu && (
           <span
@@ -326,7 +479,7 @@ const SidebarRow = memo(function SidebarRow({
           <span className="sidebar-line flex min-w-0 items-baseline">
             <span className={`sidebar-name min-w-0 truncate${!install ? " text-muted" : ""}`}>{name}</span>
             {install?.updates === "pinned" && <Pin className="sidebar-pin ml-[5px] shrink-0 self-center text-muted" size={12} strokeWidth={2.5} aria-hidden="true" />}
-            {menu && settings.hidden?.includes(entry.id) && (
+            {menu && hidden && (
               <EyeOff className="sidebar-pin ml-[5px] shrink-0 self-center text-muted" size={12} strokeWidth={2.5} aria-label={t({ message: "Hidden from your library", comment: "Mark on an app's card the player hid" })} />
             )}
             {note && <span className={`sidebar-note ml-[0.3em] shrink-0 text-xs whitespace-nowrap ${state === "error" ? "text-danger" : "text-link"}`}> – {note}</span>}

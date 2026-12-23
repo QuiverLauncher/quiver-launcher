@@ -7,7 +7,7 @@
  * layout (saved as "sidebar") shows the same library as a list down the left,
  * with the app picked in it open beside it.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, SlidersHorizontal, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -41,6 +41,11 @@ import { PLATFORMS, forPlatforms, type Platform } from "./platforms";
 import { GroupRow } from "./group-row";
 /** The Single row layout's cards drawn at first, and added each time it nears the last of them (about two screens). */
 const ROW_MORE = 24;
+/** Grid layout: mount up to 48 cards synchronously so FCP is instant, then stream remaining cards in non-blocking transitions. */
+const GRID_INITIAL = 48;
+const GRID_STEP = 64;
+const EMPTY_ENTRIES: Entry[] = [];
+const EMPTY_TAGS: string[] = [];
 import { libraryEntryKey, projectLibraryEntries, withGameArtwork, type LibraryEntry } from "./packs";
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
@@ -160,9 +165,9 @@ export function LibraryPage({
   const { client, library: all, catalog, cachedArt, installs, jobs, get, add, settings, setSettings, collections, saveCollection, reorderCollections, consoles, consoleNames, cache, manifestGames } = useLauncher();
   const { view, groupBy, set: setView } = useLibraryView();
   const librarySearch = useFittingPlaceholder(t`Search your library`, { watch: view.searchSize });
-  // The cards' size, on the page (showCardScale), where View options' slider changes it as it moves. Up here, before
-  // the sidebar's page returns early, so it's the same hooks either way.
-  useEffect(() => showCardScale(view.cardScale), [view.cardScale]);
+  // Apply `--card-scale` in a layout effect (child runs before App's enterLibrary layout effect)
+  // so startup entrance measures cards at their actual saved size instead of default 1.0.
+  useLayoutEffect(() => showCardScale(view.cardScale), [view.cardScale]);
   // Ctrl+F (⌘F) goes to the library's search, from anywhere in the library, as on Settings: with the sticky search
   // bar, without scrolling back up to it.
   useEffect(() => {
@@ -417,15 +422,17 @@ export function LibraryPage({
   // The Single row layout's cards, only those near the screen: more as it slides on (group-row.tsx). All of a large
   // library at once took the best part of a second to draw, going into it.
   const [rowShown, setRowShown] = useState(ROW_MORE);
+  const [gridShown, setGridShown] = useState(GRID_INITIAL);
   useEffect(() => {
     if (view.layout !== "row") setRowShown(ROW_MORE);
   }, [view.layout]);
   const [tab, setTab] = useState<Tab>(() => (keepsTab(settings.libraryTab, collections) ? settings.libraryTab! : "all"));
   // A controller there as the library comes, or TV mode: ready to play.
   const pads = usePads();
+  const hasPads = pads.length > 0;
   useEffect(() => {
-    if (pads.length && !settings.padOff) readyFocus();
-  });
+    if (hasPads && !settings.padOff) readyFocus();
+  }, [hasPads, settings.padOff, sidebar, tab]);
   const [editing, setEditing] = useState<Collection | null>(null);
   const [sharing, setSharing] = useState<Collection | null>(null);
   const [following, setFollowing] = useState(false);
@@ -463,7 +470,7 @@ export function LibraryPage({
     };
     row.addEventListener("wheel", wheel, { passive: false });
     return () => row.removeEventListener("wheel", wheel);
-  });
+  }, [sidebar, panel, noPlaylists]);
   // The tabs share the tools' row only while every tab fits beside them; otherwise they fold into a menu at the
   // tools' start, rather than take a row of their own from a short screen (a Steam Deck's).
   const bar = useRef<HTMLDivElement>(null);
@@ -658,8 +665,10 @@ export function LibraryPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [collection?.follows, loaded, all, catalog, cachedArt, hiddenToo, settings.hidden],
   );
-  // Pre-lowercased search haystacks per entry so filtering across hundreds of apps never reallocates strings while typing.
+  // Build pre-lowercased search haystacks lazily on first search so cold startup never lowercases hundreds of entries unnecessarily.
+  const hasSearch = words.length > 0;
   const searchIndex = useMemo(() => {
+    if (!hasSearch) return null;
     const index = new Map<string, string>();
     for (const { entry, item } of candidates) index.set(entry.id, buildSearchHaystack(entry, item));
     for (const item of all) {
@@ -667,14 +676,17 @@ export function LibraryPage({
       index.set(item.id, buildSearchHaystack(withOverrides(catalog[item.id], item.overrides, cachedArt), item));
     }
     return index;
-  }, [candidates, all, catalog, cachedArt]);
-  // What the filters choose from: every app in the library, hidden ones too, and any the tab adds; the player's own
-  // tags as well as the catalog's.
+  }, [hasSearch, candidates, all, catalog, cachedArt]);
+  // What the filters choose from: computed lazily only when Filters or PlaylistEditor is active.
+  const needFilterMeta = Boolean(filtersOpen || editing || Object.values(filters).some(Boolean));
   const choosable = useMemo(
-    () => [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))],
-    [all, catalog, cachedArt, candidates],
+    () =>
+      needFilterMeta
+        ? [...all.flatMap((i) => (catalog[i.id] ? [withOverrides(catalog[i.id], i.overrides, cachedArt)] : [])), ...candidates.flatMap((c) => (c.item ? [] : [c.entry]))]
+        : EMPTY_ENTRIES,
+    [needFilterMeta, all, catalog, cachedArt, candidates],
   );
-  const ownTags = useMemo(() => [...new Set(all.flatMap((i) => i.overrides?.tags ?? []))], [all]);
+  const ownTags = useMemo(() => (needFilterMeta ? [...new Set(all.flatMap((i) => i.overrides?.tags ?? []))] : EMPTY_TAGS), [needFilterMeta, all]);
   const inTab = (entry: Entry, item?: LibraryItem) => {
     if (collection?.follows) return true;
     if (tab === "updates") return Boolean(item && updates.includes(item));
@@ -691,7 +703,7 @@ export function LibraryPage({
     (!playlistChoice || !filters.playlists || onPlaylist(entry, item) === (filters.playlists === "some"));
   const matchesWords = (entry: Entry, item?: LibraryItem) => {
     if (!words.length) return true;
-    const text = searchIndex.get(entry.id) ?? buildSearchHaystack(entry, item);
+    const text = searchIndex?.get(entry.id) ?? buildSearchHaystack(entry, item);
     return words.every((w) => text.includes(w));
   };
   const passes = (entry: Entry, item?: LibraryItem) => matchesWords(entry, item) && matchesNonSearch(entry, item);
@@ -870,6 +882,15 @@ export function LibraryPage({
     shadeRef: stickyShade,
     deps: [sidebar, panel, hasLibraryContent],
   });
+  // Stream off-screen grid cards in non-blocking transition frames after the initial viewport paints.
+  const progressiveGrid = !sidebar && view.layout !== "row" && !gridGroupBy(groupBy);
+  useEffect(() => {
+    if (!progressiveGrid || gridShown >= items.length) return;
+    const frame = requestAnimationFrame(() => {
+      startTransition(() => setGridShown((n) => Math.min(items.length, n + GRID_STEP)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [progressiveGrid, gridShown, items.length]);
   if (!hasLibraryContent)
     return (
       <div className="empty flex flex-col items-center gap-3 px-5 py-20 text-center text-muted">
@@ -1787,11 +1808,11 @@ export function LibraryPage({
             : byLetter && letters.length > 1
             ? (
                 <div className="letters-wrap grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3.5 min-[1150px]:grid-cols-[minmax(0,1fr)_0] min-[1150px]:gap-x-0">
-                  {grid(items)}
+                  {grid(items, gridShown < items.length ? gridShown : undefined)}
                   <LetterIndex grid={letterGrid} letters={letters} />
                 </div>
               )
-            : grid(items)}
+            : grid(items, gridShown < items.length ? gridShown : undefined)}
         {!nothing && platformNote()}
         {loose.length > 0 && tab === "all" && !search && !filtering && (
           <section className="loose mt-8">
@@ -2731,6 +2752,8 @@ export function Popover({
   tipKey2,
   tipHint2,
   noTip,
+  initialOpen,
+  onClose,
   children,
 }: {
   label: string;
@@ -2769,6 +2792,10 @@ export function Popover({
   bare?: boolean;
   /** Suppresses the hover/focus tooltip when the trigger already renders visible button text. */
   noTip?: boolean;
+  /** Opens immediately on mount (for lazily mounted card/sidebar menus). */
+  initialOpen?: { kind: "point"; x: number; y: number; back?: HTMLElement | null } | { kind: "button"; keys: boolean };
+  /** Called once the panel has closed (for lazily mounted menus to unmount). */
+  onClose?: () => void;
   /** Its contents, with a way to close it that puts focus back where it was. */
   children: (close: () => void) => ReactNode;
 }) {
@@ -2782,14 +2809,21 @@ export function Popover({
   const back = useRef<HTMLElement | null>(null);
   // Library look's window slides out to the right as it fades (down on phones, matching app.css's view-panel-in-phone), then goes.
   const leaving = useRef<Animation | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const close = () => {
     const el = panel.current;
-    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (reopen && (reopen.pin = null), setAt(null));
+    if (!el?.classList.contains("view-panel") || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (reopen) reopen.pin = null;
+      setAt(null);
+      onCloseRef.current?.();
+      return;
+    }
     if (leaving.current) return;
     const out = matchMedia("(max-width: 600px)").matches ? "0 12px" : "24px 0";
     const going = el.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: out }], { duration: 160, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" });
     leaving.current = going;
-    const done = () => leaving.current === going && ((leaving.current = null), reopen && (reopen.pin = null), setAt(null));
+    const done = () => leaving.current === going && ((leaving.current = null), reopen && (reopen.pin = null), setAt(null), onCloseRef.current?.());
     going.finished.then(done, done);
   };
   // Opened again as it slides out (its button pressed again at once, after Escape): it stays, rather than the press
@@ -2879,6 +2913,19 @@ export function Popover({
     });
     return () => cancelAnimationFrame(frame);
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!initialOpen) return;
+    if (initialOpen.kind === "point") {
+      stay();
+      back.current = initialOpen.back ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      const z = zoom();
+      const { x, y } = initialOpen;
+      setAt({ center: x / z, left: x / z, right: (window.innerWidth - x) / z, top: y / z, bottom: (window.innerHeight - y) / z, point: true });
+    } else if (button.current) {
+      stay();
+      open(initialOpen.keys);
+    }
+  }, [initialOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!reopen || performance.now() - reopen.at > 1000 || !button.current?.getClientRects().length) return;
     reopen.at = -Infinity;

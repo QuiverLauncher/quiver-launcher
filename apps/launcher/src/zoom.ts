@@ -8,7 +8,7 @@
 export const zoom = () => Number(getComputedStyle(document.documentElement).zoom) || 1;
 
 /** The interface sizes to pick from (Settings), the page's zoom at each. */
-export const INTERFACE_SIZES = [0.9, 1, 1.25, 1.5, 1.75, 2];
+export const INTERFACE_SIZES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
 /**
  * The fewest of the page's pixels across that the zoom leaves it, where the top bar still fits in every language

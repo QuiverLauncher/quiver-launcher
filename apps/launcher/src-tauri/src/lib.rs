@@ -142,8 +142,7 @@ const ARCH: &str = match std::env::consts::ARCH.as_bytes() {
     _ => "arm",
 };
 
-#[tauri::command]
-fn config(app: tauri::AppHandle, data: State<Data>) -> Config {
+fn build_config(app: &tauri::AppHandle, data: &Data) -> Config {
     Config {
         api: std::env::var("QUIVER_API").unwrap_or_else(|_| "https://api.quiverlauncher.com/api/v1".into()),
         convex: std::env::var("QUIVER_CONVEX").unwrap_or_else(|_| "https://convex.quiverlauncher.com".into()),
@@ -170,6 +169,11 @@ fn config(app: tauri::AppHandle, data: State<Data>) -> Config {
     }
 }
 
+#[tauri::command]
+fn config(app: tauri::AppHandle, data: State<Data>) -> Config {
+    build_config(&app, &data)
+}
+
 /// The computer's processor, graphics card and memory, for feedback (specs.rs). Read off the main thread: on Linux and
 /// macOS it reads files and runs sysctl.
 #[tauri::command(async)]
@@ -185,17 +189,24 @@ fn state_file(data: &Data, name: &str) -> Result<PathBuf, String> {
     }
 }
 
-#[tauri::command]
-fn read_state(data: State<Data>, name: String) -> Result<Option<serde_json::Value>, String> {
-    match std::fs::read(state_file(&data, &name)?) {
+/// Serializes atomic state writes off the main thread so concurrent saves to the same file never collide.
+static STATE_WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static SNAPSHOT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn read_state_sync(dir: &Path, apps: &Path, name: &str) -> Result<Option<serde_json::Value>, String> {
+    let path = match name {
+        "library" | "installs" | "catalog" | "settings" | "collections" => dir.join(format!("{name}.json")),
+        _ => return Err(format!("Unknown state file {name}")),
+    };
+    match std::fs::read(path) {
         Ok(bytes) => {
             let Some(mut value) = serde_json::from_slice::<serde_json::Value>(&bytes).ok() else {
                 return Ok(None);
             };
-            match name.as_str() {
-                "installs" => portable_paths::resolve_installs(&mut value, &data.0, &data.apps()),
-                "library" => portable_paths::resolve_library(&mut value, &data.0),
-                "settings" => portable_paths::resolve_settings(&mut value, &data.0),
+            match name {
+                "installs" => portable_paths::resolve_installs(&mut value, dir, apps),
+                "library" => portable_paths::resolve_library(&mut value, dir),
+                "settings" => portable_paths::resolve_settings(&mut value, dir),
                 _ => {}
             }
             Ok(Some(value))
@@ -205,37 +216,176 @@ fn read_state(data: State<Data>, name: String) -> Result<Option<serde_json::Valu
 }
 
 #[tauri::command]
-fn write_state(app: tauri::AppHandle, data: State<Data>, snapshotted: State<Snapshotted>, name: String, value: serde_json::Value) -> Result<(), String> {
+async fn read_state(data: State<'_, Data>, name: String) -> Result<Option<serde_json::Value>, String> {
+    let dir = data.0.clone();
+    let apps = data.apps();
+    tauri::async_runtime::spawn_blocking(move || read_state_sync(&dir, &apps, &name)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn write_state(
+    app: tauri::AppHandle,
+    data: State<'_, Data>,
+    snapshotted: State<'_, Snapshotted>,
+    name: String,
+    value: serde_json::Value,
+) -> Result<(), String> {
     let path = state_file(&data, &name)?;
-    let temp = path.with_extension("json.tmp");
-    std::fs::create_dir_all(&data.0).map_err(|e| e.to_string())?;
-    let mut to_disk = value.clone();
-    match name.as_str() {
-        "installs" => portable_paths::relativize_installs(&mut to_disk, &data.0),
-        "library" => portable_paths::relativize_library(&mut to_disk, &data.0),
-        "settings" => portable_paths::relativize_settings(&mut to_disk, &data.0),
-        _ => {}
-    }
-    let bytes = serde_json::to_vec_pretty(&to_disk).map_err(|e| e.to_string())?;
-    (|| -> std::io::Result<()> {
-        use std::io::Write;
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        std::fs::rename(&temp, &path)
-    })()
-    .map_err(|e| e.to_string())?;
-    // A moved app's old copy goes only now its new place is saved.
-    if name == "installs" {
-        delete_moved(Some(app), &data.0, move_journal::recorded(&data.0, &value, &data.apps()));
-    }
-    if snapshots::FILES.contains(&name.as_str()) {
-        let first = !snapshotted.0.swap(true, std::sync::atomic::Ordering::Relaxed);
-        if let Err(e) = snapshots::take(&data.0, first) {
-            append_log(&data.0.join("quiver.log"), &format!("Couldn't take a library snapshot: {e}"));
+    let dir = data.0.clone();
+    let apps = data.apps();
+    let take_snap = snapshots::FILES.contains(&name.as_str());
+    let first_snap = if take_snap { !snapshotted.0.swap(true, std::sync::atomic::Ordering::Relaxed) } else { false };
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let _guard = STATE_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let temp = path.with_extension("json.tmp");
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let mut to_disk = value.clone();
+        match name.as_str() {
+            "installs" => portable_paths::relativize_installs(&mut to_disk, &dir),
+            "library" => portable_paths::relativize_library(&mut to_disk, &dir),
+            "settings" => portable_paths::relativize_settings(&mut to_disk, &dir),
+            _ => {}
+        }
+        // `catalog.json` is a replaceable cache (often multi-MB): compact JSON cuts size & serialize/parse time ~35%.
+        let bytes = if name == "catalog" { serde_json::to_vec(&to_disk) } else { serde_json::to_vec_pretty(&to_disk) }.map_err(|e| e.to_string())?;
+        (|| -> std::io::Result<()> {
+            use std::io::Write;
+            let mut file = std::fs::File::create(&temp)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+            std::fs::rename(&temp, &path)
+        })()
+        .map_err(|e| e.to_string())?;
+        // A moved app's old copy goes only now its new place is saved.
+        if name == "installs" {
+            delete_moved(Some(app), &dir, move_journal::recorded(&dir, &value, &apps));
+        }
+        if take_snap {
+            let snap_dir = dir.clone();
+            std::thread::spawn(move || {
+                let _snap = SNAPSHOT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+                if let Err(e) = snapshots::take(&snap_dir, first_snap) {
+                    append_log(&snap_dir.join("quiver.log"), &format!("Couldn't take a library snapshot: {e}"));
+                }
+            });
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Extracts every active `https://` artwork URL referenced by `library` and `catalog` so `bootstrap_state`
+/// can resolve cached artwork on disk in the same single pass without transferring thousands of URLs over IPC.
+fn extract_library_art_urls(library: Option<&serde_json::Value>, catalog: Option<&serde_json::Value>) -> Vec<String> {
+    let Some(items) = library.and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let catalog_map = catalog.and_then(|v| v.as_object());
+    let mut urls = std::collections::HashSet::new();
+    let mut add = |val: Option<&serde_json::Value>| {
+        if let Some(s) = val.and_then(|v| v.as_str()) {
+            if s.starts_with("https://") && !s.chars().any(char::is_whitespace) {
+                urls.insert(s.to_string());
+            }
+        }
+    };
+    for item in items {
+        if item.get("removed").and_then(|v| v.as_bool()) == Some(true) {
+            continue;
+        }
+        if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+            if let Some(entry) = catalog_map.and_then(|m| m.get(id)) {
+                add(entry.get("artwork"));
+                if let Some(la) = entry.get("libraryArt").and_then(|v| v.as_object()) {
+                    for slot in ["capsule", "header", "hero", "logo"] {
+                        add(la.get(slot));
+                    }
+                }
+            }
+        }
+        if let Some(overrides) = item.get("overrides").and_then(|v| v.as_object()) {
+            add(overrides.get("cover"));
+            if let Some(pics) = overrides.get("pictures").and_then(|v| v.as_object()) {
+                for v in pics.values() {
+                    add(Some(v));
+                }
+            }
         }
     }
-    Ok(())
+    urls.into_iter().collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BootstrapState {
+    problems: Vec<StateProblem>,
+    config: Option<Config>,
+    library: Option<serde_json::Value>,
+    installs: Option<serde_json::Value>,
+    catalog: Option<serde_json::Value>,
+    settings: Option<serde_json::Value>,
+    collections: Option<serde_json::Value>,
+    cached_art: std::collections::HashMap<String, String>,
+}
+
+/// Single-pass off-main-thread startup load: validates and parses each state file once, resolves portable paths,
+/// checks local artwork cache, and builds Config in one IPC round-trip.
+#[tauri::command]
+async fn bootstrap_state(app: tauri::AppHandle, data: State<'_, Data>) -> Result<BootstrapState, String> {
+    let dir = data.0.clone();
+    let apps = data.apps();
+    let cfg = build_config(&app, &data);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut problems = Vec::new();
+        let mut parsed: std::collections::HashMap<&'static str, Option<serde_json::Value>> = std::collections::HashMap::new();
+        for &name in &snapshots::FILES {
+            let file_path = dir.join(format!("{name}.json"));
+            match std::fs::read(&file_path) {
+                Ok(bytes) => match serde_json::from_slice::<serde_json::Value>(&bytes) {
+                    Ok(mut value) => {
+                        match name {
+                            "installs" => portable_paths::resolve_installs(&mut value, &dir, &apps),
+                            "library" => portable_paths::resolve_library(&mut value, &dir),
+                            "settings" => portable_paths::resolve_settings(&mut value, &dir),
+                            _ => {}
+                        }
+                        parsed.insert(name, Some(value));
+                    }
+                    Err(_) => problems.push(StateProblem { name, problem: snapshots::Problem::Damaged }),
+                },
+                Err(_) => {
+                    if let Some(problem) = snapshots::health(&dir, name) {
+                        problems.push(StateProblem { name, problem });
+                    } else {
+                        parsed.insert(name, None);
+                    }
+                }
+            }
+        }
+        if !problems.is_empty() {
+            return BootstrapState {
+                problems,
+                config: None,
+                library: None,
+                installs: None,
+                catalog: None,
+                settings: None,
+                collections: None,
+                cached_art: std::collections::HashMap::new(),
+            };
+        }
+        let catalog = read_state_sync(&dir, &apps, "catalog").ok().flatten();
+        let library = parsed.remove("library").flatten();
+        let installs = parsed.remove("installs").flatten();
+        let settings = parsed.remove("settings").flatten();
+        let collections = parsed.remove("collections").flatten();
+        let art_urls = extract_library_art_urls(library.as_ref(), catalog.as_ref());
+        let cached_art = if art_urls.is_empty() { std::collections::HashMap::new() } else { library_art::cached(&dir, &art_urls) };
+        BootstrapState { problems: Vec::new(), config: Some(cfg), library, installs, catalog, settings, collections, cached_art }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Deletes moved apps' old copies, off the window's thread: one big one takes a while. One that can't all go is
@@ -269,8 +419,13 @@ struct StateProblem {
 /// Saved files that can't be read, or that are gone though snapshots show a library: the launcher
 /// won't start over them, since its first save would replace what could still be restored.
 #[tauri::command]
-fn state_problems(data: State<Data>) -> Vec<StateProblem> {
-    snapshots::FILES.iter().filter_map(|&name| Some(StateProblem { name, problem: snapshots::health(&data.0, name)? })).collect()
+async fn state_problems(data: State<'_, Data>) -> Result<Vec<StateProblem>, String> {
+    let dir = data.0.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        snapshots::FILES.iter().filter_map(|&name| Some(StateProblem { name, problem: snapshots::health(&dir, name)? })).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2848,8 +3003,9 @@ async fn launchbox_artwork(game_id: String, slot: String) -> Result<Vec<art_sour
 
 /// Deletes the kept pictures other than `files`.
 #[tauri::command]
-fn keep_artwork(data: State<Data>, files: Vec<String>) {
-    custom_art::keep_only(&data.0, &files);
+async fn keep_artwork(data: State<'_, Data>, files: Vec<String>) -> Result<(), String> {
+    let dir = data.0.clone();
+    tauri::async_runtime::spawn_blocking(move || custom_art::keep_only(&dir, &files)).await.map_err(|e| e.to_string())
 }
 
 /// Maps each of the library's artwork URLs already kept on disk to its cached filename (library_art.rs).
@@ -3780,13 +3936,17 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
 
 /// Sign-in tokens: in the OS keychain or the data folder (secrets.rs).
 #[tauri::command]
-fn secret_get(data: State<Data>, key: String) -> Option<String> {
-    secrets::get(&data.0, &secrets::OsKeychain, secrets::store(), &key)
+async fn secret_get(data: State<'_, Data>, key: String) -> Result<Option<String>, String> {
+    let dir = data.0.clone();
+    tauri::async_runtime::spawn_blocking(move || secrets::get(&dir, &secrets::OsKeychain, secrets::store(), &key)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn secret_set(data: State<Data>, key: String, value: Option<String>) -> Result<(), String> {
-    secrets::set(&data.0, &secrets::OsKeychain, secrets::store(), &key, value.as_deref())
+async fn secret_set(data: State<'_, Data>, key: String, value: Option<String>) -> Result<(), String> {
+    let dir = data.0.clone();
+    tauri::async_runtime::spawn_blocking(move || secrets::set(&dir, &secrets::OsKeychain, secrets::store(), &key, value.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// What GitLab says about the player's request limit. A page can't read GitLab's
@@ -4625,6 +4785,7 @@ pub fn run() {
             webview_cache_status,
             webview_cache_clear,
             webview_cache_open,
+            bootstrap_state,
             read_state,
             write_state,
             state_problems,

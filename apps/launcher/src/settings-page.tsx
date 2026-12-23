@@ -1139,12 +1139,47 @@ function useFolding(page: { current: HTMLElement | null }) {
       const from = item(e);
       if (from?.dataset.key === quiet && item({ target: e.relatedTarget } as Event) !== from) quiet = null;
     };
-    const fit = () => {
+    let touched: string | null = null;
+    const sectionKeyOf = (node: EventTarget | null): string | null => {
+      if (!(node instanceof Element)) return null;
+      const pane = root.querySelector<HTMLElement>(PANE);
+      for (const h of pane?.querySelectorAll<HTMLElement>(":scope > .settings-section:not([data-no-fold]) > h3") ?? []) {
+        if (h.parentElement?.contains(node)) return keyOf(h);
+      }
+      return null;
+    };
+    const firstOpenKey = (): string | null => {
+      const pane = root.querySelector<HTMLElement>(PANE);
+      for (const h of pane?.querySelectorAll<HTMLElement>(":scope > .settings-section:not([data-no-fold]) > h3") ?? []) {
+        const k = keyOf(h);
+        if (!folded.current.has(k)) return k;
+      }
+      return null;
+    };
+    const hasSectionKey = (k: string | null): boolean => {
+      if (!k) return false;
+      const pane = root.querySelector<HTMLElement>(PANE);
+      for (const h of pane?.querySelectorAll<HTMLElement>(":scope > .settings-section:not([data-no-fold]) > h3") ?? []) {
+        if (keyOf(h) === k) return true;
+      }
+      return false;
+    };
+    const syncSide = () => {
       const now = sideFits();
-      if (now !== side) {
-        side = now;
+      if (now === side) return;
+      if (now) {
+        const keep = sectionKeyOf(document.activeElement) ?? (hasSectionKey(touched) ? touched : null) ?? firstOpenKey();
+        side = true;
+        [shown, quiet] = [keep, null];
+      } else {
+        const keep = shown ?? sectionKeyOf(document.activeElement);
+        if (keep) folded.current.delete(keep);
+        side = false;
         [shown, quiet] = [null, null];
       }
+    };
+    const fit = () => {
+      syncSide();
       place();
     };
     refit.current = fit;
@@ -1174,15 +1209,20 @@ function useFolding(page: { current: HTMLElement | null }) {
     const watch = new MutationObserver((records) => {
       // Not the list beside the pane, which this puts there itself.
       if (records.every((r) => ours(r.target) || [...r.addedNodes, ...r.removedNodes].every(ours))) return;
-      const now = sideFits();
-      if (now !== side) [side, shown, quiet] = [now, null, null];
+      syncSide();
       mark();
     });
     watch.observe(root, { childList: true, subtree: true });
     const resize = new ResizeObserver(fit);
     resize.observe(root);
     if (root.parentElement) resize.observe(root.parentElement);
+    const trackTouch = (e: Event) => {
+      const k = sectionKeyOf(e.target);
+      if (k) touched = k;
+    };
     root.addEventListener("click", click);
+    root.addEventListener("change", trackTouch);
+    root.addEventListener("pointerdown", trackTouch);
     root.addEventListener("keydown", key);
     root.addEventListener("pointerover", over);
     root.addEventListener("pointerout", out);
@@ -1192,13 +1232,15 @@ function useFolding(page: { current: HTMLElement | null }) {
       list?.remove();
       resize.disconnect();
       root.removeEventListener("click", click);
+      root.removeEventListener("change", trackTouch);
+      root.removeEventListener("pointerdown", trackTouch);
       root.removeEventListener("keydown", key);
       root.removeEventListener("pointerover", over);
       root.removeEventListener("pointerout", out);
     };
   }, [page]);
-  // The setting changed: laid out again at once, not at the next resize.
-  useEffect(() => refit.current(), [settings.settingsThreeColumnsOff]);
+  // The setting or interface zoom changed: laid out again at once, not at the next resize.
+  useEffect(() => refit.current(), [settings.settingsThreeColumnsOff, settings.scale]);
   return { allShut, foldAll: (shut: boolean) => foldAll.current(shut) };
 }
 
@@ -1347,27 +1389,6 @@ function TraySettings() {
 }
 
 /** Close to tray as the setting has it, and the tray's menu in the player's language (tray.rs; Windows only). */
-export function useTray() {
-  const { settings, config } = useLauncher();
-  const open = t({ message: "Open Quiver Launcher", comment: "Item in the launcher's menu in the Windows system tray" });
-  const quit = t({ message: "Quit", comment: "Item in the launcher's menu in the Windows system tray: closes the launcher" });
-  useEffect(() => {
-    if (config.os === "windows") native.setTray(Boolean(settings.closeToTray), open, quit).catch(() => {});
-  }, [config.os, settings.closeToTray, open, quit]);
-}
-
-/** Discord's Rich Presence as the setting has it, in the player's language (discord.rs; computers only). */
-export function useDiscordPresence() {
-  const { settings, config } = useLauncher();
-  const idle = t({ message: "Browsing games", comment: "On the player's Discord profile, under Quiver Launcher's name, while no game they started from it is running" });
-  const button = t({
-    message: "Get Quiver Launcher",
-    comment: "Button on the player's Discord profile that opens Quiver Launcher's download page, for their friends. Discord cuts it at 32 characters",
-  });
-  const enabled = !settings.discordPresenceOff && onComputer(config.os);
-  useEffect(() => void native.setDiscordPresence(enabled, { idle, button }).catch(() => {}), [enabled, idle, button]);
-}
-
 const onComputer = (os: string) => os === "windows" || os === "linux" || os === "macos";
 
 /** The window, the interface size and theme, the language, usage data, and the first start's setup again. */
@@ -1391,18 +1412,28 @@ function TabChoice<V extends string | number | boolean>({ name, label, search, v
   );
 }
 
+const SETTINGS_SELECT_FIELD_CLASS =
+  'in-[.settings-pane]:box-border in-[.settings-pane]:-mr-3 in-[.settings-pane]:ml-5 in-[.settings-pane]:flex in-[.settings-pane]:min-h-12 in-[.settings-pane]:max-w-none in-[.settings-pane]:cursor-pointer in-[.settings-pane]:flex-wrap in-[.settings-pane]:items-center in-[.settings-pane]:justify-between in-[.settings-pane]:gap-x-4 in-[.settings-pane]:gap-y-1 in-[.settings-pane]:rounded-lg in-[.settings-pane]:px-3 in-[.settings-pane]:py-0 in-[.settings-pane]:text-[14px] in-[.settings-pane]:text-text-2 in-[.settings-pane]:transition-[background-color,color] in-[.settings-pane]:duration-180 in-[.settings-pane]:hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.settings-pane]:hover:text-white in-[.settings-pane]:[[data-theme="light"]_&]:hover:text-strong in-[.settings-pane]:[&>.ql-field-label]:text-[14px] in-[.settings-pane]:[&>.ql-field-label]:font-[550] in-[.settings-pane]:[&>.ql-field-label]:text-inherit in-[.settings-pane]:[&>select]:w-auto in-[.settings-pane]:[&>select]:min-w-0 in-[.settings-pane]:[&>select]:max-w-full in-[.settings-pane]:[&>select]:flex-[0_1_220px] in-[.settings-pane]:[&>select]:cursor-pointer in-[.settings-pane]:[&>select]:transition-[background-color,color] in-[.settings-pane]:[&>select]:duration-200 in-[.settings-pane]:[&>select]:hover:border-line in-[.settings-pane]:[&[data-on-control]>select]:bg-[color-mix(in_srgb,var(--accent)_5%,var(--field))]';
+
 function InterfaceLook() {
   const { settings, setSettings } = useLauncher();
+  const formatPercent = new Intl.NumberFormat(i18n.locale, { style: "percent" });
   return (
     <>
-      <TabChoice
-        name={<Trans>Interface size</Trans>}
-        label={t`Interface size`}
-        search={t({ message: "zoom scale text", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Interface size" })}
-        value={settings.scale ?? 1}
-        choices={INTERFACE_SIZES.map((size) => [size, new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(size)])}
-        onChange={(scale) => setSettings({ ...settings, scale })}
-      />
+      <Field className={SETTINGS_SELECT_FIELD_CLASS} label={<Trans>Interface size</Trans>}>
+        <select
+          aria-label={t`Interface size`}
+          data-search={t({ message: "zoom scale text", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Interface size" })}
+          value={String(settings.scale ?? 1)}
+          onChange={(e) => setSettings({ ...settings, scale: Number(e.target.value) })}
+        >
+          {INTERFACE_SIZES.map((size) => (
+            <option key={size} value={String(size)}>
+              {formatPercent.format(size)}
+            </option>
+          ))}
+        </select>
+      </Field>
       <TabChoice
         name={<Trans>Theme</Trans>}
         label={t`Theme`}
@@ -1827,10 +1858,7 @@ function AddQuiverToSteam() {
 export function LanguageSetting() {
   const { settings, setSettings } = useLauncher();
   return (
-    <Field
-      className='in-[.settings-pane]:box-border in-[.settings-pane]:-mr-3 in-[.settings-pane]:ml-5 in-[.settings-pane]:flex in-[.settings-pane]:min-h-12 in-[.settings-pane]:max-w-none in-[.settings-pane]:cursor-pointer in-[.settings-pane]:flex-wrap in-[.settings-pane]:items-center in-[.settings-pane]:justify-between in-[.settings-pane]:gap-x-4 in-[.settings-pane]:gap-y-1 in-[.settings-pane]:rounded-lg in-[.settings-pane]:px-3 in-[.settings-pane]:py-0 in-[.settings-pane]:text-[14px] in-[.settings-pane]:text-text-2 in-[.settings-pane]:transition-[background-color,color] in-[.settings-pane]:duration-180 in-[.settings-pane]:hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.settings-pane]:hover:text-white in-[.settings-pane]:[[data-theme="light"]_&]:hover:text-strong in-[.settings-pane]:[&>.ql-field-label]:text-[14px] in-[.settings-pane]:[&>.ql-field-label]:font-[550] in-[.settings-pane]:[&>.ql-field-label]:text-inherit in-[.settings-pane]:[&>select]:w-auto in-[.settings-pane]:[&>select]:min-w-0 in-[.settings-pane]:[&>select]:max-w-full in-[.settings-pane]:[&>select]:flex-[0_1_220px] in-[.settings-pane]:[&>select]:cursor-pointer in-[.settings-pane]:[&>select]:transition-[background-color,color] in-[.settings-pane]:[&>select]:duration-200 in-[.settings-pane]:[&>select]:hover:border-line in-[.settings-pane]:[&[data-on-control]>select]:bg-[color-mix(in_srgb,var(--accent)_5%,var(--field))]'
-      label={<Trans>Language</Trans>}
-    >
+    <Field className={SETTINGS_SELECT_FIELD_CLASS} label={<Trans>Language</Trans>}>
       <select
         data-search={t({ message: "translation", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Language" })}
         value={settings.language ?? "system"}

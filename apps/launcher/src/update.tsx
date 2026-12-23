@@ -66,10 +66,13 @@ async function install(version: string) {
   }
 }
 
-/** Checks once when the launcher starts. */
+/** Checks once shortly after the launcher starts, past first paint. */
 export function useUpdateCheck() {
   const { settings } = useLauncher();
-  useEffect(() => void check(Boolean(settings.previewUpdates), false), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const timer = window.setTimeout(() => void check(Boolean(settings.previewUpdates), false), 600);
+    return () => window.clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** The launcher's own update, for Downloads: what's out, and installing it. */

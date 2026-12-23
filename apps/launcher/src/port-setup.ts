@@ -6,6 +6,7 @@
 import type { Client } from "@quiverlauncher/api";
 
 const asked = new Map<string, string | null>();
+const inFlight = new Map<string, Promise<string | undefined>>();
 const key = (slug: string) => `quiver.setupFile.${slug}`;
 const noneKey = (slug: string) => `quiver.setupFile.none.${slug}`;
 /** How long a missing setup file is remembered across sessions so Play doesn't re-hit a 404 every launch. */
@@ -48,21 +49,31 @@ export async function setupFileText(client: Pick<Client, "setupFile">, slug: str
     asked.set(slug, null);
     return undefined;
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), waitMs)));
-  try {
-    const found = await Promise.race([client.setupFile(slug), late]);
-    if (found === "late") return kept(slug);
-    const text = found?.text ?? null;
-    asked.set(slug, text);
-    keep(slug, text);
-    return text ?? undefined;
-  } catch {
-    return kept(slug);
-  } finally {
-    clearTimeout(timer);
-  }
+  const existing = inFlight.get(slug);
+  if (existing) return existing;
+  const task = (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => (timer = setTimeout(() => resolve("late"), waitMs)));
+    try {
+      const found = await Promise.race([client.setupFile(slug), late]);
+      if (found === "late") return kept(slug);
+      const text = found?.text ?? null;
+      asked.set(slug, text);
+      keep(slug, text);
+      return text ?? undefined;
+    } catch {
+      return kept(slug);
+    } finally {
+      clearTimeout(timer);
+      inFlight.delete(slug);
+    }
+  })();
+  inFlight.set(slug, task);
+  return task;
 }
 
 /** For tests: forget what was asked this session. */
-export const forgetSetupFiles = () => asked.clear();
+export const forgetSetupFiles = () => {
+  asked.clear();
+  inFlight.clear();
+};

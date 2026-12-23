@@ -357,6 +357,16 @@ export type LauncherUpdate = {
 };
 /** A saved file the launcher won't start over (see `state_problems`). */
 export type StateProblem = { name: StateFile; problem: "damaged" | "missing" };
+export type BootstrapState = {
+  problems: StateProblem[];
+  config: Config | null;
+  library: unknown;
+  installs: unknown;
+  catalog: unknown;
+  settings: unknown;
+  collections: unknown;
+  cachedArt: Record<string, string>;
+};
 /** A snapshot of the library, with when it was taken and how many apps it has. */
 export type Snapshot = { id: string; at: number; apps: number };
 /** What the controller used last calls its buttons (gamepad.rs): its kind, and its face buttons' labels by place. */
@@ -483,6 +493,7 @@ export const native = {
   config: () => invoke<Config>("config"),
   /** The processor, graphics card and memory, for feedback (specs.rs); what can't be read is null. Missing from an older build, which rejects. */
   pcSpecs: () => invoke<PcSpecs>("pc_specs"),
+  bootstrapState: () => invoke<BootstrapState>("bootstrap_state"),
   readState: <T>(name: StateFile) => invoke<T | null>("read_state", { name }),
   writeState: (name: StateFile, value: unknown) => invoke<void>("write_state", { name, value }),
   stateProblems: () => invoke<StateProblem[]>("state_problems"),

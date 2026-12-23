@@ -46,16 +46,17 @@ window.addEventListener("blur", () => void native.pageFocus(false).catch(() => {
 // Android's Back (its button or gesture, or a TV remote's) goes back in the launcher, as Escape does; its
 // own only knew the webview's history, which the launcher has none of, so it closed the launcher from any page. With
 // nothing left to go back from, it puts the launcher away as Home does, its downloads still going.
-void native
-  .config()
-  .then((config) => {
-    if (config.os === "android")
-      return onBackButtonPress(() => {
-        if (!window.dispatchEvent(new CustomEvent("quiver-android-back", { cancelable: true }))) return;
-        void (goBack() || native.toBackground().catch(() => {}));
-      });
-  })
-  .catch(() => {});
+if (/Android/i.test(navigator.userAgent))
+  void native
+    .config()
+    .then((config) => {
+      if (config.os === "android")
+        return onBackButtonPress(() => {
+          if (!window.dispatchEvent(new CustomEvent("quiver-android-back", { cancelable: true }))) return;
+          void (goBack() || native.toBackground().catch(() => {}));
+        });
+    })
+    .catch(() => {});
 window.addEventListener("error", (e) => {
   if (isBenignBrowserError(e.message)) return;
   void native.logError(`ui: ${e.message} at ${e.filename}:${e.lineno}`).catch(() => {});

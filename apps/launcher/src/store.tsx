@@ -2287,39 +2287,115 @@ async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFil
   return asked.length || saved.portFiles?.length ? asked : undefined;
 }
 
+const FACETS_CACHE_KEY = "quiver.facetsCache";
+type CachedFacets = { consoles: Console[]; total?: number };
+
+function readCachedFacets(): CachedFacets {
+  try {
+    const raw = localStorage.getItem(FACETS_CACHE_KEY);
+    if (!raw) return { consoles: [] };
+    const parsed = JSON.parse(raw) as { consoles?: unknown; total?: unknown };
+    const consoles = Array.isArray(parsed.consoles) ? (parsed.consoles as Console[]) : [];
+    const total = typeof parsed.total === "number" && parsed.total > 0 ? parsed.total : undefined;
+    return { consoles, total };
+  } catch {
+    return { consoles: [] };
+  }
+}
+
+function writeCachedFacets(consoles: Console[], total?: number) {
+  try {
+    localStorage.setItem(FACETS_CACHE_KEY, JSON.stringify({ consoles, ...(total ? { total } : {}) }));
+  } catch {
+    // Private/restricted storage.
+  }
+}
+
+function sameConsoles(a: readonly Console[], b: readonly Console[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].id !== b[i].id || a[i].name !== b[i].name || a[i].brand !== b[i].brand) return false;
+  }
+  return true;
+}
+
+function sameCatalogStatusFields(a: CatalogEntry, b: CatalogEntry): boolean {
+  return (
+    a.slug === b.slug &&
+    a.lastReleaseVersion === b.lastReleaseVersion &&
+    a.lastReleaseAt === b.lastReleaseAt &&
+    sameValue(a.verified, b.verified) &&
+    sameValue(a.verifiedPrerelease, b.verifiedPrerelease) &&
+    sameValue(a.withdrawn, b.withdrawn)
+  );
+}
+
+function sameLibraryItems(a: readonly LibraryItem[], b: readonly LibraryItem[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (
+      x.id !== y.id ||
+      x.slug !== y.slug ||
+      x.addedAt !== y.addedAt ||
+      x.removed !== y.removed ||
+      x.pending !== y.pending ||
+      x.account !== y.account ||
+      !sameValue(x.overrides, y.overrides) ||
+      !sameValue(x.custom, y.custom) ||
+      !sameValue(x.local, y.local) ||
+      !sameValue(x.art, y.art)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function LauncherProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problems, setProblems] = useState<StateProblem[]>([]);
   const [broken, setBroken] = useState<Error | null>(null);
   useEffect(() => {
-    // A file that can't be read isn't started over: the first save would replace what a snapshot could restore.
-    native.stateProblems().then((found) => {
-      if (found.length) {
-        found.forEach((p) => captureError(new Error(`A saved file is ${p.problem}: ${p.name}`), { handled: "recovery" }));
-        void startupFailed();
-        return setProblems(found);
-      }
-      return Promise.all([
-        native.config(),
-        native.readState<LibraryItem[]>("library"),
-        native.readState<Record<string, Install>>("installs"),
-        native.readState<Record<string, CatalogEntry>>("catalog"),
-        native.readState<Settings>("settings"),
-        native.readState<Collection[]>("collections"),
-      ]).then(async ([config, library, installs, catalog, settings, collections]) => {
+    // Single off-main-thread bootstrap call: validates and reads every state file once, resolves portable paths,
+    // and checks locally cached artwork without blocking first paint on OS keychain reads.
+    native
+      .bootstrapState()
+      .then(async (boot) => {
+        if (boot.problems.length) {
+          boot.problems.forEach((p) => captureError(new Error(`A saved file is ${p.problem}: ${p.name}`), { handled: "recovery" }));
+          void startupFailed();
+          return setProblems(boot.problems);
+        }
+        const settings = (boot.settings as Settings | null) ?? {};
         // The language picked here before anything shows, not the system's for a moment first.
-        await activate(languageOf(settings ?? {})).catch(() => {});
-        const savedLibrary = library ?? [];
-        const usable = usableCatalog(catalog ?? {});
-        // Without them GitHub and GitLab still answer, at their lower limits.
-        const [tokens, cachedArt] = await Promise.all([
-          repositoryTokens(settings).catch(() => ({}) as Record<string, string>),
-          native.libraryArtCached(libraryArtUrls(savedLibrary, usable)).catch(() => ({}) as Record<string, string>),
-        ]);
-        if (settings?.scale) settings.scale = nearestInterfaceSize(settings.scale);
-        setSaved({ config, library: savedLibrary, installs: installs ?? {}, catalog: usable, cachedArt, settings: settings ?? {}, collections: collections ?? [], tokens, githubToken: tokens["github.com"], gitlabToken: tokens["gitlab.com"] });
-      });
-    }).catch((e) => setBroken(e instanceof Error ? e : new Error(String(e))));
+        await activate(languageOf(settings)).catch(() => {});
+        const savedLibrary = (boot.library as LibraryItem[] | null) ?? [];
+        const usable = usableCatalog((boot.catalog as Record<string, CatalogEntry> | null) ?? {});
+        if (settings.scale) settings.scale = nearestInterfaceSize(settings.scale);
+        // Apply page zoom before first render so layout effects (such as enterLibrary) measure cards at the final zoom.
+        document.documentElement.style.setProperty(
+          "zoom",
+          String(pageZoom(settings.scale ?? 1, tvModeOn(settings, boot.config!), window.innerWidth)),
+        );
+        setSaved({
+          config: boot.config!,
+          library: savedLibrary,
+          installs: (boot.installs as Record<string, Install> | null) ?? {},
+          catalog: usable,
+          cachedArt: boot.cachedArt ?? {},
+          settings,
+          collections: (boot.collections as Collection[] | null) ?? [],
+          tokens: {},
+          githubToken: undefined,
+          gitlabToken: undefined,
+        });
+      })
+      .catch((e) => setBroken(e instanceof Error ? e : new Error(String(e))));
   }, []);
   // To the last-resort boundary (main.tsx), for its message and report, not a window left blank.
   if (broken) throw broken;
@@ -2389,7 +2465,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const manifestGamesRef = useRef(manifestGames);
   manifestGamesRef.current = manifestGames;
   const manifestLoadingRef = useRef<Map<string, Promise<ManifestGames | null>>>(new Map());
-  const [oldLibrary, setOldLibrary] = useState<V3Library | null | undefined>(undefined);
+  const [oldLibrary, setOldLibrary] = useState<V3Library | null | undefined>(() => (saved.library.length ? null : undefined));
   const [oldInstalls, setOldInstalls] = useState<Record<string, Install> | null>(null);
   const [notice, showNotice] = useState<Launcher["notice"]>(null);
   const setNotice = useMemo<Launcher["setNotice"]>(() => (text, options) => showNotice(text === null ? null : { text, ...options }), []);
@@ -2418,16 +2494,34 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const providers = useMemo(() => createProviders({ tokens, fetch: providerFetch }), [tokens]);
   const [gitlabToken, setGitlabToken] = useState(saved.gitlabToken);
   const gitlab = useMemo(() => createGitlab(config.gitlabApi, gitlabToken, native.gitlabLimit), [config.gitlabApi, gitlabToken]);
+  // Load repository tokens asynchronously after first paint so OS keychain reads never block startup.
+  useEffect(() => {
+    let live = true;
+    void repositoryTokens(saved.settings)
+      .then((loaded) => {
+        if (!live || !Object.keys(loaded).length) return;
+        const merged = { ...loaded, ...tokensNow.current };
+        tokensNow.current = merged;
+        setTokens(merged);
+        if (merged["github.com"]) setGithubToken(merged["github.com"]);
+        if (merged["gitlab.com"]) setGitlabToken(merged["gitlab.com"]);
+      })
+      .catch(() => {});
+    return () => void (live = false);
+  }, [saved.settings]);
   /** A custom app's releases, newest first. */
   const releasesOf = (app: Pick<CustomApp, "provider" | "host" | "repository">) => providers.releases(app);
-  const [consoles, setConsoles] = useState<Console[]>([]);
-  const [catalogTotal, setCatalogTotal] = useState<number>();
+  const initialFacets = useMemo(readCachedFacets, []);
+  const [consoles, setConsoles] = useState<Console[]>(initialFacets.consoles);
+  const [catalogTotal, setCatalogTotal] = useState<number | undefined>(initialFacets.total);
   useEffect(
     () =>
       void client.facets().then(
         (f) => {
-          setConsoles(f.consoles);
-          if (typeof f.total === "number" && f.total > 0) setCatalogTotal(f.total);
+          setConsoles((prev) => (sameConsoles(prev, f.consoles) ? prev : f.consoles));
+          const nextTotal = typeof f.total === "number" && f.total > 0 ? f.total : undefined;
+          if (nextTotal !== undefined) setCatalogTotal((prev) => (prev === nextTotal ? prev : nextTotal));
+          writeCachedFacets(f.consoles, nextTotal);
         },
         () => {},
       ),
@@ -2441,7 +2535,6 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   useEffect(() => {
     // A library that has apps already is past bringing one over.
     if (saved.library.length) {
-      setOldLibrary(null);
       // Unless it came over before Quiver could see all of 3.x's installs: asked once, and again if the catalog can't be read.
       if (!saved.settings.oldInstallsChecked)
         native
@@ -2657,14 +2750,20 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // What usage data reads later on, as it stands by then.
   const forUsage = useRef({ library, installs, catalog, settings, client });
   forUsage.current = { library, installs, catalog, settings, client };
-  // Preload resolved `games[]` manifests for multi-game apps already in the player's library.
+  // Preload resolved `games[]` manifests for multi-game apps already in the player's library (deferred past first paint).
   useEffect(() => {
     if (config.os === "android" || config.os === "ios") return;
+    const targets: CatalogEntry[] = [];
     for (const item of library) {
       const entry = catalog[item.id];
       if (!entry || (entry.games.length < 2 && !entry.launcher?.multiGamePack)) continue;
-      void loadManifestGames(entry);
+      targets.push(entry);
     }
+    if (!targets.length) return;
+    const timer = window.setTimeout(() => {
+      for (const entry of targets) void loadManifestGames(entry);
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [library, catalog, config.os, loadManifestGames]);
   // Cloud saves are for the catalog's apps, for a signed-in player who hasn't switched them off. Read when a backup
   // is made or an app starts, as things stand by then.
@@ -2966,56 +3065,61 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     };
     if (missing.length) void fetchApps(missing);
     // For larger libraries whose entries are already cached locally, refresh release & withdrawal state from the
-    // shared release-status feed instead of firing dozens of individual /apps/<slug> requests.
+    // shared release-status feed instead of firing dozens of individual /apps/<slug> requests (deferred briefly past first paint).
+    let statusTimer: number | undefined;
     if (cached.length > 15) {
-      void catalogStatuses()
-        .then((all) => {
-          if (!live) return;
-          const byId = new Map(all.map((s) => [s.id, s]));
-          const renamed: LibraryItem[] = [];
-          for (const item of cached) {
-            const entry = rawCatalogNow.current[item.id];
-            const status = byId.get(item.id);
-            if (entry && status?.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
-          }
-          setCatalog((c) => {
-            let changed = false;
-            const next = { ...c };
+      statusTimer = window.setTimeout(() => {
+        if (!live) return;
+        void catalogStatuses()
+          .then((all) => {
+            if (!live) return;
+            const byId = new Map(all.map((s) => [s.id, s]));
+            const renamed: LibraryItem[] = [];
             for (const item of cached) {
-              const entry = next[item.id];
+              const entry = rawCatalogNow.current[item.id];
               const status = byId.get(item.id);
-              if (!entry || !status) continue;
-              const updated: CatalogEntry = {
-                ...entry,
-                slug: status.slug || entry.slug,
-                ...(status.latestUpstream
-                  ? { lastReleaseVersion: status.latestUpstream.version, lastReleaseAt: status.latestUpstream.releasedAt }
-                  : {}),
-                ...(status.verified !== undefined ? { verified: status.verified } : {}),
-                ...(status.verifiedPrerelease !== undefined ? { verifiedPrerelease: status.verifiedPrerelease } : {}),
-                ...(status.withdrawn !== undefined ? { withdrawn: status.withdrawn } : {}),
-              };
-              if (JSON.stringify(updated) !== JSON.stringify(entry)) {
-                next[item.id] = updated;
-                changed = true;
-              }
+              if (entry && status?.slug && status.slug !== entry.slug) renamed.push({ ...item, slug: status.slug });
             }
-            return changed ? next : c;
+            setCatalog((c) => {
+              let changed = false;
+              const next = { ...c };
+              for (const item of cached) {
+                const entry = next[item.id];
+                const status = byId.get(item.id);
+                if (!entry || !status) continue;
+                const updated: CatalogEntry = {
+                  ...entry,
+                  slug: status.slug || entry.slug,
+                  ...(status.latestUpstream
+                    ? { lastReleaseVersion: status.latestUpstream.version, lastReleaseAt: status.latestUpstream.releasedAt }
+                    : {}),
+                  ...(status.verified !== undefined ? { verified: status.verified } : {}),
+                  ...(status.verifiedPrerelease !== undefined ? { verifiedPrerelease: status.verifiedPrerelease } : {}),
+                  ...(status.withdrawn !== undefined ? { withdrawn: status.withdrawn } : {}),
+                };
+                if (!sameCatalogStatusFields(entry, updated)) {
+                  next[item.id] = updated;
+                  changed = true;
+                }
+              }
+              return changed ? next : c;
+            });
+            const renamedIds = new Set(renamed.map((item) => item.id));
+            for (const item of cached) if (!renamedIds.has(item.id)) pending.delete(item.id);
+            if (renamed.length) void fetchApps(renamed);
+          })
+          // Unread, the apps keep what they had: asking each one's details instead would be a burst of hundreds at the
+          // moment the site is already failing. They're looked at again with the next two-hourly refresh.
+          .catch(() => {
+            if (live) for (const item of cached) pending.delete(item.id);
           });
-          const renamedIds = new Set(renamed.map((item) => item.id));
-          for (const item of cached) if (!renamedIds.has(item.id)) pending.delete(item.id);
-          if (renamed.length) void fetchApps(renamed);
-        })
-        // Unread, the apps keep what they had: asking each one's details instead would be a burst of hundreds at the
-        // moment the site is already failing. They're looked at again with the next two-hourly refresh.
-        .catch(() => {
-          if (live) for (const item of cached) pending.delete(item.id);
-        });
+      }, 150);
     } else if (cached.length) {
       void fetchApps(cached);
     }
     return () => {
       live = false;
+      if (statusTimer !== undefined) window.clearTimeout(statusTimer);
       for (const id of pending) fetched.current.delete(id);
     };
   }, [library, client, github, gitlab, providers, round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3068,7 +3172,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const fromAccount = next.filter((i) => !local.some((l) => l.id === i.id)).length;
       if (fromDevice || fromAccount)
         setNotice(t`Library synced: ${plural(fromDevice, { one: "# app", other: "# apps" })} from this computer, ${fromAccount} from your account.`);
-      return JSON.stringify(next) === JSON.stringify(local) ? local : next;
+      return sameLibraryItems(local, next) ? local : next;
     });
   }, [userId, account.items]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -3141,8 +3245,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
 
   // The catalog's verified release may only have another system's build: which release an install here can update to
   // is for its releases to say. Asked once for each verified release, only of apps it's newer than what's installed.
+  // Concurrency-capped and batched so a large library never fires 30+ simultaneous requests or 30+ catalog re-renders on boot.
   const lookingUp = useRef(new Set<string>());
   useEffect(() => {
+    const queue: { item: LibraryItem; entry: CatalogEntry; install: Install; of: string; asked: string }[] = [];
     for (const item of library) {
       const entry = catalog[item.id];
       const install = installs[item.id];
@@ -3151,17 +3257,58 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const asked = `${item.id}@${of}`;
       if (entry.forHere?.of === of || lookingUp.current.has(asked)) continue;
       lookingUp.current.add(asked);
-      const custom = isCustom(item.id) ? (item.custom ?? fromKey(item.id)) : null;
-      (custom ? releasesOf(custom) : client.releases(entry.slug, 100, null, prereleasesFor(item.id)).then((p) => p.items))
-        .then((list) => {
-          const found = releaseHere(entry, list, Boolean(custom), install);
-          const release = found && { version: found.version, releasedAt: found.releasedAt };
-          setCatalog((c) => (c[item.id] ? { ...c, [item.id]: { ...c[item.id], forHere: { of, ...(release ? { release } : {}) } } } : c));
-        })
-        // Offline, or the site's down: no update shows, and it's asked again when something next changes.
-        .catch(() => {})
-        .finally(() => lookingUp.current.delete(asked));
+      queue.push({ item, entry, install, of, asked });
     }
+    if (!queue.length) return;
+    let live = true;
+    const pendingUpdates = new Map<string, NonNullable<CatalogEntry["forHere"]>>();
+    let flushTimer: number | undefined;
+    const flush = () => {
+      if (flushTimer !== undefined) {
+        window.clearTimeout(flushTimer);
+        flushTimer = undefined;
+      }
+      if (!pendingUpdates.size) return;
+      const batch = new Map(pendingUpdates);
+      pendingUpdates.clear();
+      setCatalog((c) => {
+        let changed = false;
+        const next = { ...c };
+        for (const [id, forHere] of batch) {
+          if (!next[id]) continue;
+          next[id] = { ...next[id], forHere };
+          changed = true;
+        }
+        return changed ? next : c;
+      });
+    };
+    const startTimer = window.setTimeout(() => {
+      const worker = async () => {
+        while (live && queue.length) {
+          const { item, entry, install, of, asked } = queue.shift()!;
+          const custom = isCustom(item.id) ? (item.custom ?? fromKey(item.id)) : null;
+          await (custom ? releasesOf(custom) : client.releases(entry.slug, 100, null, prereleasesFor(item.id)).then((p) => p.items))
+            .then((list) => {
+              if (!live) return;
+              const found = releaseHere(entry, list, Boolean(custom), install);
+              const release = found && { version: found.version, releasedAt: found.releasedAt };
+              pendingUpdates.set(item.id, { of, ...(release ? { release } : {}) });
+              if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 300);
+            })
+            .catch(() => {})
+            .finally(() => lookingUp.current.delete(asked));
+        }
+      };
+      void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)).then(() => {
+        if (live) flush();
+      });
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(startTimer);
+      if (flushTimer !== undefined) window.clearTimeout(flushTimer);
+      for (const task of queue) lookingUp.current.delete(task.asked);
+    };
   }, [catalog, installs, library, client]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On Linux, an app on Windows' build through Wine: whether a Linux build has come out since, for its page and the
@@ -3204,6 +3351,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
 
   // Which release still in its 48-hour wait each install could update to, asked once for each newest release
   // upstream. With Newest right away (or per-app Pioneer) it's the app's update (`now`); otherwise only what the player can ask for.
+  // Concurrency-capped and batched so startup never bursts dozens of release-history fetches or individual catalog re-renders.
   const newestRightAway = settings.appUpdates === "newest";
   const rightAwayFor = (id: string) => pioneerOn(settings, id);
   const lookingEarly = useRef(new Set<string>());
@@ -3219,6 +3367,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           }),
         ),
       );
+    const queue: { item: LibraryItem; entry: CatalogEntry; install?: Install; of: string; pre: boolean; asked: string }[] = [];
     for (const item of library) {
       const entry = catalog[item.id];
       const install = installs[item.id];
@@ -3230,19 +3379,59 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const asked = `${item.id}@${of}${pre ? ":pre" : ""}`;
       if (lookingEarly.current.has(asked)) continue;
       lookingEarly.current.add(asked);
-      client
-        .releaseHistory(entry.slug, 100)
-        .then(({ items }) => {
-          const found = earlyHere(entry, items, install);
-          const release = found && { version: found.version, releasedAt: found.releasedAt };
-          const early = { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
-          setCatalog((c) => (c[item.id] ? { ...c, [item.id]: { ...c[item.id], early } } : c));
-        })
-        // Offline, or a site without the history: only verified updates show, and it's asked again when something next changes.
-        // (The setting changing meanwhile is put right by the next pass, above.)
-        .catch(() => {})
-        .finally(() => lookingEarly.current.delete(asked));
+      queue.push({ item, entry, install, of, pre, asked });
     }
+    if (!queue.length) return;
+    let live = true;
+    const pendingUpdates = new Map<string, NonNullable<CatalogEntry["early"]>>();
+    let flushTimer: number | undefined;
+    const flush = () => {
+      if (flushTimer !== undefined) {
+        window.clearTimeout(flushTimer);
+        flushTimer = undefined;
+      }
+      if (!pendingUpdates.size) return;
+      const batch = new Map(pendingUpdates);
+      pendingUpdates.clear();
+      setCatalog((c) => {
+        let changed = false;
+        const next = { ...c };
+        for (const [id, early] of batch) {
+          if (!next[id]) continue;
+          next[id] = { ...next[id], early };
+          changed = true;
+        }
+        return changed ? next : c;
+      });
+    };
+    const startTimer = window.setTimeout(() => {
+      const worker = async () => {
+        while (live && queue.length) {
+          const { item, entry, install, of, pre, asked } = queue.shift()!;
+          await client
+            .releaseHistory(entry.slug, 100)
+            .then(({ items }) => {
+              if (!live) return;
+              const found = earlyHere(entry, items, install);
+              const release = found && { version: found.version, releasedAt: found.releasedAt };
+              const early = { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
+              pendingUpdates.set(item.id, early);
+              if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 300);
+            })
+            .catch(() => {})
+            .finally(() => lookingEarly.current.delete(asked));
+        }
+      };
+      void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)).then(() => {
+        if (live) flush();
+      });
+    }, 300);
+    return () => {
+      live = false;
+      window.clearTimeout(startTimer);
+      if (flushTimer !== undefined) window.clearTimeout(flushTimer);
+      for (const task of queue) lookingEarly.current.delete(task.asked);
+    };
   }, [catalog, installs, library, client, newestRightAway, settings.pioneerApps, settings.pioneerOffApps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An app installed unverified turns verified once the site verifies that
@@ -3963,8 +4152,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const libraryArtKey = `${libraryArtCanPrune ? "1" : "0"}|${libraryArtList.join("\n")}`;
   const libraryArtNow = useRef({ urls: libraryArtList, prune: libraryArtCanPrune });
   libraryArtNow.current = { urls: libraryArtList, prune: libraryArtCanPrune };
+  const libraryArtBooted = useRef(false);
   useEffect(() => {
     let live = true;
+    // Defer the initial full artwork directory sync out of the startup window (bootstrap_state already loaded local hits).
+    const delay = libraryArtBooted.current ? 150 : 2500;
+    libraryArtBooted.current = true;
     const timer = window.setTimeout(() => {
       const { urls, prune } = libraryArtNow.current;
       void native
@@ -3974,7 +4167,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           setCachedArt((prev) => (sameCachedArt(prev, synced) ? prev : synced));
         })
         .catch(() => {});
-    }, 150);
+    }, delay);
     return () => {
       live = false;
       window.clearTimeout(timer);
@@ -5001,12 +5194,42 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   );
 }
 
-/** Saves a state file whenever it changes after the first render. */
+/** Saves a state file whenever it changes after the first render. Debounces large `catalog` cache writes and flushes on exit. */
 function usePersist(name: "library" | "installs" | "catalog" | "settings" | "collections", value: unknown) {
   const first = useRef(true);
+  const latest = useRef(value);
+  latest.current = value;
+  const dirty = useRef(false);
   useEffect(() => {
-    if (first.current) first.current = false;
-    else native.writeState(name, value);
+    if (name !== "catalog") return;
+    const flush = () => {
+      if (!dirty.current) return;
+      dirty.current = false;
+      void native.writeState(name, latest.current);
+    };
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, [name]);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (name !== "catalog") {
+      void native.writeState(name, value);
+      return;
+    }
+    dirty.current = true;
+    const timer = window.setTimeout(() => {
+      if (!dirty.current) return;
+      dirty.current = false;
+      void native.writeState(name, latest.current);
+    }, 1200);
+    return () => window.clearTimeout(timer);
   }, [name, value]);
 }
 

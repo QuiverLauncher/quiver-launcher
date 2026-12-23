@@ -146,12 +146,26 @@ pub fn maintain(ebwebview: &Path, version: &str, limit_mb: u64) {
     maintain_with(ebwebview, version, startup_cache_ceiling(limit_mb), CODE_CACHE_CEILING, SystemTime::now());
 }
 
+/// How often routine pre-launch cache size walks run on the same launcher version.
+const ROUTINE_CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+
 fn maintain_with(ebwebview: &Path, version: &str, cache_ceiling: u64, code_cache_ceiling: u64, now: SystemTime) {
     if !ebwebview.is_dir() {
         return;
     }
 
     let default_profile = ebwebview.join("Default");
+    let marker = ebwebview.join(VERSION_MARKER);
+    let previous = fs::read_to_string(&marker).ok();
+    let version_changed = previous.as_deref().map(str::trim) != Some(version);
+    // Avoid walking thousands of Chromium cache files on every normal restart when the version
+    // hasn't changed and maintenance already ran within the last 24 hours.
+    let routine_due = version_changed
+        || fs::metadata(&marker).ok().and_then(|m| m.modified().ok()).and_then(|t| now.duration_since(t).ok()).is_none_or(|age| age >= ROUTINE_CHECK_INTERVAL);
+
+    if !routine_due {
+        return;
+    }
 
     // 1. Safety-net cap on Default/Cache.
     let http_cache = default_profile.join("Cache");
@@ -161,16 +175,11 @@ fn maintain_with(ebwebview: &Path, version: &str, cache_ceiling: u64, code_cache
 
     // 2. Prune stale V8 bytecode in Default/Code Cache on launcher version
     //    changes (each Vite build changes bundle hashes) or if it grew too big.
-    let marker = ebwebview.join(VERSION_MARKER);
-    let previous = fs::read_to_string(&marker).ok();
-    let version_changed = previous.as_deref().map(str::trim) != Some(version);
     let code_cache = default_profile.join("Code Cache");
     if code_cache.is_dir() && (version_changed || dir_bytes(&code_cache) > code_cache_ceiling) {
         let _ = fs::remove_dir_all(&code_cache);
     }
-    if version_changed {
-        let _ = fs::write(&marker, version);
-    }
+    let _ = fs::write(&marker, version);
 
     // 3. Remove old Crashpad reports (> 7 days).
     let reports = ebwebview.join("Crashpad").join("reports");
@@ -427,14 +436,20 @@ mod tests {
             assert!(p.is_file(), "expected {} to remain", p.display());
         }
 
-        // Subsequent launch on same version with small Cache + Code Cache leaves both untouched.
+        // Subsequent launch on same version within 24h skips redundant full cache walks and leaves caches untouched.
         write_bytes(&def.join("Cache/Cache_Data/f_000002"), 50);
         write_bytes(&def.join("Code Cache/js/def_0"), 40);
         maintain_with(&udf, "4.2.1", 100, 100, SystemTime::now());
         assert!(def.join("Cache/Cache_Data/f_000002").is_file());
         assert!(def.join("Code Cache/js/def_0").is_file());
 
-        // Version upgrade prunes Code Cache even when small, while keeping small HTTP Cache.
+        // Routine 24h maintenance runs again once ROUTINE_CHECK_INTERVAL has elapsed and enforces the cache ceiling.
+        write_bytes(&def.join("Cache/Cache_Data/f_000003"), 200);
+        maintain_with(&udf, "4.2.1", 100, 100, SystemTime::now() + ROUTINE_CHECK_INTERVAL + Duration::from_secs(60));
+        assert!(!def.join("Cache").exists());
+
+        // Version upgrade prunes Code Cache immediately even when small, while keeping small HTTP Cache.
+        write_bytes(&def.join("Cache/Cache_Data/f_000002"), 50);
         maintain_with(&udf, "4.2.2", 100, 100, SystemTime::now());
         assert!(def.join("Cache/Cache_Data/f_000002").is_file());
         assert!(!def.join("Code Cache").exists());

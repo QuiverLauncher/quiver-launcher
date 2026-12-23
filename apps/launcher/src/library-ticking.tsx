@@ -112,7 +112,11 @@ export function SelectArea({ shown, keep, bar, children }: { shown: readonly str
   now.current = { ticking, toggle, shown };
   useEffect(() => {
     // The cards and rows showing, in the order they show (across sections, in any layout).
-    const order = () => [...document.querySelectorAll<HTMLElement>("[data-tick]")].flatMap((el) => el.dataset.tick!.split(" "));
+    // When a virtualized list renders only visible rows, fall back to the full `shown` array so Shift+click ranges span off-screen rows.
+    const order = () => {
+      const dom = [...document.querySelectorAll<HTMLElement>("[data-tick]")].flatMap((el) => el.dataset.tick!.split(" "));
+      return dom.length < now.current.shown.length ? [...now.current.shown] : dom;
+    };
     const cardOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>("[data-tick]") : null);
     const stop = (e: Event) => (e.preventDefault(), e.stopPropagation());
     const click = (e: MouseEvent) => {

@@ -1051,7 +1051,6 @@ msgstr ""
 
 #. An app's menu, named for the app
 #. An app's menu, named for the app
-#. An app's menu, named for the app
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "{name} menu"
 msgstr "Меню {name}"
@@ -2929,7 +2928,7 @@ msgid "Browser cache cleared. Your sign-in and settings were kept."
 msgstr ""
 
 #. On the player's Discord profile, under Quiver Launcher's name, while no game they started from it is running
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/desktop-presence.ts
 msgid "Browsing games"
 msgstr "Выбирает игру"
 
@@ -5783,7 +5782,7 @@ msgid "Get free key"
 msgstr ""
 
 #. Button on the player's Discord profile that opens Quiver Launcher's download page, for their friends. Discord cuts it at 32 characters
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/desktop-presence.ts
 msgid "Get Quiver Launcher"
 msgstr "Получить Quiver Launcher"
 
@@ -9508,7 +9507,7 @@ msgid "Open port"
 msgstr ""
 
 #. Item in the launcher's menu in the Windows system tray
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/desktop-presence.ts
 msgid "Open Quiver Launcher"
 msgstr "Открыть Quiver Launcher"
 
@@ -10284,7 +10283,7 @@ msgid "Quick action"
 msgstr "Быстрое действие"
 
 #. Item in the launcher's menu in the Windows system tray: closes the launcher
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/desktop-presence.ts
 msgid "Quit"
 msgstr "Выйти"
 

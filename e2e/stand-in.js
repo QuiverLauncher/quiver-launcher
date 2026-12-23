@@ -102,6 +102,43 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
       config.appsDir = to;
       return { appsDir: to, moved: apps.length, inside: apps.map((a) => a.id), left: [], failed: [] };
     },
+    bootstrap_state: () => {
+      if (files.stateFailure) throw files.stateFailure;
+      const problems = files.stateProblems ?? [];
+      if (problems.length) {
+        return { problems, config: null, library: null, installs: null, catalog: null, settings: null, collections: null, cachedArt: {} };
+      }
+      const cachedArt = {};
+      if (files.cachedArt) {
+        const store = files.cachedArt;
+        const catalog = files.catalog ?? {};
+        const add = (u) => {
+          if (typeof u === "string" && Object.hasOwn(store, u)) cachedArt[u] = store[u];
+        };
+        for (const item of files.library ?? []) {
+          if (item.removed) continue;
+          const entry = catalog[item.id];
+          if (entry) {
+            add(entry.artwork);
+            for (const slot of ["capsule", "header", "hero", "logo"]) add(entry.libraryArt?.[slot]);
+          }
+          if (item.overrides) {
+            add(item.overrides.cover);
+            if (item.overrides.pictures) for (const v of Object.values(item.overrides.pictures)) add(v);
+          }
+        }
+      }
+      return {
+        problems: [],
+        config,
+        library: files.library ?? null,
+        installs: files.installs ?? null,
+        catalog: files.catalog ?? null,
+        settings: files.settings ?? null,
+        collections: files.collections ?? null,
+        cachedArt,
+      };
+    },
     read_state: ({ name }) => files[name] ?? null,
     write_state: ({ name, value }) => void (files[name] = value),
     // Damaged files, if `state` says so (stateProblems), or the Rust side not answering (stateFailure).

@@ -1,4 +1,4 @@
-import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { enterLibrary } from "./library-entrance";
 import { PageScrollbar } from "./overlay-scrollbar";
 import { SCROLL_SETTINGS } from "./card-menu";
@@ -62,24 +62,28 @@ import { native } from "./native";
 import { sizeLabel } from "./downloads";
 import { GameFailedPrompt } from "./game-report-prompt";
 import { isCustom, isLocal, isOwn } from "./custom";
-import { CustomizeDialog } from "./customize-dialog";
 import { AddApp, ChangeGame, LinkToCatalog } from "./own";
 import { ModsButton } from "./mods";
 import { MediaCard } from "./media";
 import { useTopBarFit, type TopBarOverflow } from "./top-bar-fit";
 import { ResizeEdges, WindowControls, moveWindow, movesByPage, resizeEdges, useWindowButtons } from "./window-bar";
-import { SettingsPage, useDiscordPresence, useTray } from "./settings-page";
+import { useDiscordPresence, useTray } from "./desktop-presence";
 import { useDownloadCache } from "./cache-fetch";
 import { CacheChoice } from "./cache-page";
 import { MANAGE_TAGS } from "./tag-settings";
-import { OPEN_APP } from "./cloud-saves-page";
+import { OPEN_APP } from "./app-events";
 import { OPEN_GAME } from "./ways-to-play";
-import { OldLibrary } from "./old-library";
-import { Setup, showsSetup } from "./setup";
 import { savesChanged, savesOf, savesOn } from "./saves";
 import type { CloudUsage } from "./cloud-saves";
-import { SavesTab } from "./saves-tab";
 import { PortSettingsTab, usePortSettings } from "./port-settings";
+
+// Heavy non-initial pages and dialogs split out of the startup bundle.
+const SettingsPage = lazy(() => import("./settings-page").then((m) => ({ default: m.SettingsPage })));
+const CustomizeDialog = lazy(() => import("./customize-dialog").then((m) => ({ default: m.CustomizeDialog })));
+const OldLibrary = lazy(() => import("./old-library").then((m) => ({ default: m.OldLibrary })));
+const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
+const SavesTab = lazy(() => import("./saves-tab").then((m) => ({ default: m.SavesTab })));
+const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !settings.launched && !settings.setupDone;
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
@@ -142,7 +146,7 @@ export function App() {
   useTray();
   useDiscordPresence();
   useDownloadCache();
-  const { library, client, settings, setSettings, config, catalog, cachedArt, catalogTotal, consoles, remember, setNotice } = useLauncher();
+  const { library, client, settings, setSettings, config, catalog, cachedArt, catalogTotal, consoles, remember, setNotice, oldLibrary, oldInstalls } = useLauncher();
   // TV mode (tv/TvHost.tsx) shows over all this once turned on, or by itself in Steam's Game Mode.
   const setTv = (on: boolean) => setSettings({ ...settings, tvMode: on ? "on" : "off" });
   useAnnouncementsCheck(client);
@@ -935,7 +939,9 @@ export function App() {
                   ) : view.kind === "downloads" ? (
                     <DownloadsPage back={backFrom(i)} onBack={goBack} onOpen={openApp} action={downloadAction} />
                   ) : view.kind === "settings" ? (
-                    <SettingsPage back={backFrom(i)} onBack={goBack} onRunSetup={() => setSettingUp(true)} onOpen={openApp} start={view.section} anchor={view.anchor} />
+                    <Suspense fallback={null}>
+                      <SettingsPage back={backFrom(i)} onBack={goBack} onRunSetup={() => setSettingUp(true)} onOpen={openApp} start={view.section} anchor={view.anchor} />
+                    </Suspense>
                   ) : view.kind === "community" ? (
                     <CommunityPage asked={view} back={backFrom(i)} onBack={goBack} />
                   ) : (
@@ -974,7 +980,11 @@ export function App() {
             {/* On Linux: apps on Windows' build that have a Linux one now, whichever way they were updated. */}
             {tab === "library" && <LinuxBuildStrip />}
             {/* Bringing over Quiver Launcher 3: Settings has what comes and the choices it takes. */}
-            <OldLibrary onOpen={() => open({ kind: "settings", section: "updates", anchor: "v3" })} />
+            {((!oldLibrary && Boolean(oldInstalls)) || (oldLibrary !== undefined && !settings.oldLibraryNoticeSeen && config.os !== "android" && config.os !== "ios")) && (
+              <Suspense fallback={null}>
+                <OldLibrary onOpen={() => open({ kind: "settings", section: "updates", anchor: "v3" })} />
+              </Suspense>
+            )}
             {/* Once, for a player set up before Game copies: where their ROMs and disc images are. */}
             <GameCopiesNotice onOpen={() => open({ kind: "settings", section: "copies" })} />
             {/* Once, for a player set up before there was a choice: how apps update. */}
@@ -993,13 +1003,15 @@ export function App() {
       <BackToTop />
       {/* Under signing in, which its last step opens. */}
       {settingUp && (
-        <Setup
-          onClose={(brought) => {
-            setSettingUp(false);
-            if (brought) switchTab("library");
-          }}
-          onSignIn={() => setSigningIn(true)}
-        />
+        <Suspense fallback={null}>
+          <Setup
+            onClose={(brought) => {
+              setSettingUp(false);
+              if (brought) switchTab("library");
+            }}
+            onSignIn={() => setSigningIn(true)}
+          />
+        </Suspense>
       )}
       {signingIn && <SignIn onClose={() => setSigningIn(false)} />}
       {announcementsOpen && <AnnouncementsDialog onClose={() => setAnnouncementsOpen(false)} />}
@@ -2855,7 +2867,9 @@ function AppPage({
                 open={manageOpen.saves}
                 onToggle={() => toggleManageSection("saves")}
               >
-                <SavesTab entry={entry} embedded onOpenSyncSettings={onOpenSyncSettings} />
+                <Suspense fallback={null}>
+                  <SavesTab entry={entry} embedded onOpenSyncSettings={onOpenSyncSettings} />
+                </Suspense>
               </ManageAccordion>
             )}
           </div>
@@ -4004,7 +4018,11 @@ function Customize({ id, compact }: { id: string; compact?: boolean }) {
           <Trans>Change name or artwork</Trans>
         </span>
       </button>
-      {open && <CustomizeDialog id={id} onClose={() => setOpen(false)} />}
+      {open && (
+        <Suspense fallback={null}>
+          <CustomizeDialog id={id} onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

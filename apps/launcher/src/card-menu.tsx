@@ -85,6 +85,7 @@ export function GameMenu({
 }) {
   // In the Simple layout (.bottom-row), a card's menu opens inside the card over its artwork.
   const [inCard, setInCard] = useState<Element | null>(null);
+  const [opened, setOpened] = useState<{ kind: "point"; x: number; y: number; back?: HTMLElement | null } | { kind: "button"; keys: boolean } | null>(null);
   const instead = useRef<(() => boolean) | null>(null);
   instead.current = () => {
     const card = where === "card" ? target() : null;
@@ -92,34 +93,68 @@ export function GameMenu({
     setInCard(card);
     return true;
   };
-  const opener = useMenuOpener(target, where, pad, instead);
+  useDelegatedMenu(target, where, pad, (x, y, back) => {
+    if (!instead.current?.()) setOpened({ kind: "point", x, y, back });
+  });
   const escape = useRef<(() => boolean) | null>(null);
   const name = entry.projectName;
+  const label = t({ message: `${name} menu`, comment: "An app's menu, named for the app" });
   return (
     <>
       {inCard &&
         createPortal(
-          <InCardMenu entry={entry} onOpen={onOpen} label={t({ message: `${name} menu`, comment: "An app's menu, named for the app" })} close={() => setInCard(null)} />,
+          <InCardMenu entry={entry} onOpen={onOpen} label={label} close={() => setInCard(null)} />,
           inCard.querySelector(".tile-overlay") ?? inCard,
         )}
-      <span
-        style={{ display: "contents" }}
-        onClickCapture={(e) => {
-          const button = (e.target as Element).closest(".menu-button");
-          if (!button || !e.currentTarget.contains(button) || !instead.current?.()) return;
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-      >
-        <Popover label={t({ message: `${name} menu`, comment: "An app's menu, named for the app" })} icon={<MoreHorizontal size={16} />} bare={bare} role="menu" opener={opener} escape={escape} align="end" panel="card-menu-panel">
-          {(close) => (
-            <>
-              {heading && <div className={MENU_HEADING}>{heading}</div>}
-              <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} card={where === "card"} />
-            </>
-          )}
-        </Popover>
-      </span>
+      {opened ? (
+        <span
+          style={{ display: "contents" }}
+          onClickCapture={(e) => {
+            const button = (e.target as Element).closest(".menu-button");
+            if (!button || !e.currentTarget.contains(button) || !instead.current?.()) return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          <Popover
+            label={label}
+            icon={<MoreHorizontal size={16} />}
+            bare={bare}
+            role="menu"
+            escape={escape}
+            align="end"
+            panel="card-menu-panel"
+            initialOpen={opened}
+            onClose={() => setOpened(null)}
+          >
+            {(close) => (
+              <>
+                {heading && <div className={MENU_HEADING}>{heading}</div>}
+                <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} card={where === "card"} />
+              </>
+            )}
+          </Popover>
+        </span>
+      ) : !bare ? (
+        <button
+          type="button"
+          className="menu-button inline-flex items-center justify-center rounded-full p-1.5 text-muted hover:bg-panel hover:text-strong aria-expanded:bg-panel aria-expanded:text-strong in-[.panel-heading]:mr-1 in-[.panel-tab]:mr-1 in-[.panel-tab]:shrink-0 in-[.playlists]:border in-[.playlists]:border-transparent in-[.sidebar-row-tools]:size-[30px] in-[.sidebar-row-tools]:shrink-0"
+          aria-label={label}
+          title={label}
+          aria-haspopup="menu"
+          aria-expanded={false}
+          onClick={(e) => {
+            if (instead.current?.()) {
+              e.preventDefault();
+              e.stopPropagation();
+              return;
+            }
+            setOpened({ kind: "button", keys: e.detail === 0 });
+          }}
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      ) : null}
     </>
   );
 }
@@ -234,13 +269,29 @@ export function InCardPanel({
  */
 export function BrowseMenu({ entry, onOpen, onReadme, onFeedback }: { entry: Entry; onOpen: () => void; onReadme: () => void; onFeedback: () => void }) {
   const anchor = useRef<HTMLSpanElement>(null);
-  const opener = useMenuOpener(() => anchor.current?.closest("article") ?? null, "browse");
+  const [opened, setOpened] = useState<{ kind: "point"; x: number; y: number; back?: HTMLElement | null } | null>(null);
+  useDelegatedMenu(
+    () => anchor.current?.closest("article") ?? null,
+    "browse",
+    true,
+    (x, y, back) => setOpened({ kind: "point", x, y, back }),
+  );
   const name = entry.projectName;
   return (
     <span ref={anchor} hidden>
-      <Popover label={t({ message: `${name} menu`, comment: "An app's menu, named for the app" })} icon={null} bare role="menu" opener={opener} panel="card-menu-panel">
-        {(close) => <BrowseMenuItems entry={entry} onOpen={onOpen} close={close} onReadme={onReadme} onFeedback={onFeedback} />}
-      </Popover>
+      {opened && (
+        <Popover
+          label={t({ message: `${name} menu`, comment: "An app's menu, named for the app" })}
+          icon={null}
+          bare
+          role="menu"
+          panel="card-menu-panel"
+          initialOpen={opened}
+          onClose={() => setOpened(null)}
+        >
+          {(close) => <BrowseMenuItems entry={entry} onOpen={onOpen} close={close} onReadme={onReadme} onFeedback={onFeedback} />}
+        </Popover>
+      )}
     </span>
   );
 }
@@ -286,96 +337,169 @@ export function menuArrows(e: KeyEvent<HTMLDivElement>) {
   items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
 }
 
+type MenuEntry = {
+  where: "card" | "sidebar" | "browse";
+  open: (x: number, y: number, back: HTMLElement | null) => void;
+};
+
+const menuRegistry = new WeakMap<Element, MenuEntry>();
+let delegatedListeners = 0;
+let delegatedCleanup: (() => void) | null = null;
+
+function ensureDelegatedMenuListeners() {
+  delegatedListeners++;
+  if (delegatedCleanup) return;
+  let pressedCard: Element | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let touchStart: [number, number] | null = null;
+  let touchCard: Element | null = null;
+
+  const findMenuTarget = (target: EventTarget | null): [Element, MenuEntry] | null => {
+    let el = target instanceof Element ? target : null;
+    while (el) {
+      const reg = menuRegistry.get(el);
+      if (reg) return [el, reg];
+      el = el.parentElement;
+    }
+    return null;
+  };
+
+  const at = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const s = zoom() / boxZoom();
+    return [(r.left + 12) * s, (r.top + 12) * s] as const;
+  };
+
+  const triggerOpen = (reg: MenuEntry, x: number, y: number, how: string) => {
+    const back = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    reg.open(x, y, back);
+    track("card_menu_opened", { how, where: reg.where });
+  };
+
+  const onContextMenu = (e: MouseEvent) => {
+    if (e.defaultPrevented) return;
+    const hit = findMenuTarget(e.target);
+    if (!hit) return;
+    const [card, reg] = hit;
+    e.preventDefault();
+    if (e.button === 0 && e.clientX === 0 && e.clientY === 0) {
+      const [x, y] = at(card);
+      return triggerOpen(reg, x, y, "key");
+    }
+    pressedCard = card;
+    triggerOpen(reg, e.clientX, e.clientY, "right-click");
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+    if (e.defaultPrevented) return;
+    const hit = findMenuTarget(e.target);
+    if (!hit) return;
+    const [card, reg] = hit;
+    e.preventDefault();
+    const focusEl = document.activeElement && card.contains(document.activeElement) ? document.activeElement : card;
+    const [x, y] = at(focusEl);
+    triggerOpen(reg, x, y, "key");
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    pressedCard = null;
+    if (e.pointerType !== "touch") return;
+    const hit = findMenuTarget(e.target);
+    if (!hit) return;
+    const [card, reg] = hit;
+    if (!holdOpens(card)) return;
+    touchCard = card;
+    touchStart = [e.clientX, e.clientY];
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (touchCard !== card || !touchStart) return;
+      pressedCard = card;
+      triggerOpen(reg, touchStart[0], touchStart[1], "long-press");
+    }, LONG_PRESS);
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (touchStart && Math.hypot(e.clientX - touchStart[0], e.clientY - touchStart[1]) > 10) {
+      clearTimeout(timer);
+      touchCard = null;
+    }
+  };
+
+  const onPointerEnd = () => {
+    clearTimeout(timer);
+    touchCard = null;
+  };
+
+  const onMouseDown = (e: MouseEvent) => {
+    if (pressedCard) e.stopPropagation();
+  };
+
+  const onClick = (e: MouseEvent) => {
+    if (!pressedCard) return;
+    const card = pressedCard;
+    pressedCard = null;
+    if (e.target instanceof Node && card.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  // Capture on document so card/row menus run AFTER window-capture multi-select (library-ticking.tsx)
+  // and BEFORE main.tsx's document-bubble contextmenu default-preventer in production builds.
+  document.addEventListener("contextmenu", onContextMenu, true);
+  document.addEventListener("keydown", onKeyDown);
+  window.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("pointermove", onPointerMove, { passive: true });
+  document.addEventListener("pointerup", onPointerEnd, { passive: true });
+  document.addEventListener("pointercancel", onPointerEnd, { passive: true });
+  window.addEventListener("mousedown", onMouseDown, true);
+  document.addEventListener("click", onClick, true);
+
+  delegatedCleanup = () => {
+    clearTimeout(timer);
+    document.removeEventListener("contextmenu", onContextMenu, true);
+    document.removeEventListener("keydown", onKeyDown);
+    window.removeEventListener("pointerdown", onPointerDown, true);
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerup", onPointerEnd);
+    document.removeEventListener("pointercancel", onPointerEnd);
+    window.removeEventListener("mousedown", onMouseDown, true);
+    document.removeEventListener("click", onClick, true);
+    delegatedCleanup = null;
+  };
+}
+
+function releaseDelegatedMenuListeners() {
+  delegatedListeners = Math.max(0, delegatedListeners - 1);
+  if (delegatedListeners === 0) delegatedCleanup?.();
+}
+
 /**
- * Opens a menu over `target` (a card, a sidebar row) on a right-click, a long
- * press, the Menu key or Shift+F10, or a controller's Options button; set as
- * the menu's `opener`; a controller's Options button only with `pad`.
+ * Registers `target` (a card or sidebar row) with the single delegated menu
+ * listener so right-click, long-press, Menu / Shift+F10, and controller Options
+ * open its menu without attaching per-element DOM or window listeners.
  */
-function useMenuOpener(target: () => Element | null, where: "card" | "sidebar" | "browse", pad = true, instead?: { current: (() => boolean) | null }) {
-  const opener = useRef<((x: number, y: number) => void) | null>(null);
+function useDelegatedMenu(
+  target: () => Element | null,
+  where: "card" | "sidebar" | "browse",
+  pad: boolean,
+  open: (x: number, y: number, back: HTMLElement | null) => void,
+) {
+  const openRef = useRef(open);
+  openRef.current = open;
   useEffect(() => {
     const card = target();
     if (!card) return;
-    // Where a controller's Options button looks for a menu (spatial.ts).
     if (pad) card.setAttribute("data-menu", "");
-    let pressed = false;
-    const open = (x: number, y: number, how: string) => {
-      if (!instead?.current?.()) opener.current?.(x, y);
-      track("card_menu_opened", { how, where });
-    };
-    // A point on the screen, as a right-click's is (zoom.ts).
-    const at = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      const s = zoom() / boxZoom();
-      return [(r.left + 12) * s, (r.top + 12) * s] as const;
-    };
-    const contextmenu = (e: Event) => {
-      const m = e as MouseEvent;
-      m.preventDefault();
-      // The keyboard's Menu key fires it at the focused control, not the pointer.
-      if (m.button === 0 && m.clientX === 0 && m.clientY === 0) return open(...at(card), "key");
-      // Some systems follow a right-click with a click: it doesn't open the app too.
-      pressed = true;
-      open(m.clientX, m.clientY, "right-click");
-    };
-    const keydown = (e: Event) => {
-      const k = e as KeyboardEvent;
-      if (k.key === "ContextMenu" || (k.key === "F10" && k.shiftKey)) {
-        k.preventDefault();
-        open(...at(document.activeElement && card.contains(document.activeElement) ? document.activeElement : card), "key");
-      }
-    };
-    // A long press opens the menu; the tap that ends it neither opens the app nor, as a click outside, closes the menu.
-    // Until the next press, `pressed` holds back that tap.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let start: [number, number] | null = null;
-    const anew = () => (pressed = false);
-    const swallow = (e: MouseEvent) => pressed && e.stopPropagation();
-    const down = (e: Event) => {
-      const p = e as PointerEvent;
-      if (p.pointerType !== "touch" || !holdOpens(card)) return;
-      start = [p.clientX, p.clientY];
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        pressed = true;
-        open(start![0], start![1], "long-press");
-      }, LONG_PRESS);
-    };
-    const move = (e: Event) => {
-      const p = e as PointerEvent;
-      if (start && Math.hypot(p.clientX - start[0], p.clientY - start[1]) > 10) clearTimeout(timer);
-    };
-    const up = () => clearTimeout(timer);
-    const click = (e: Event) => {
-      if (!pressed) return;
-      pressed = false;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    card.addEventListener("contextmenu", contextmenu);
-    card.addEventListener("keydown", keydown);
-    card.addEventListener("pointerdown", down);
-    card.addEventListener("pointermove", move);
-    card.addEventListener("pointerup", up);
-    card.addEventListener("pointercancel", up);
-    card.addEventListener("click", click, true);
-    window.addEventListener("pointerdown", anew, true);
-    window.addEventListener("mousedown", swallow, true);
+    menuRegistry.set(card, { where, open: (x, y, back) => openRef.current(x, y, back) });
+    ensureDelegatedMenuListeners();
     return () => {
-      window.removeEventListener("pointerdown", anew, true);
-      window.removeEventListener("mousedown", swallow, true);
-      clearTimeout(timer);
+      menuRegistry.delete(card);
       if (pad) card.removeAttribute("data-menu");
-      card.removeEventListener("contextmenu", contextmenu);
-      card.removeEventListener("keydown", keydown);
-      card.removeEventListener("pointerdown", down);
-      card.removeEventListener("pointermove", move);
-      card.removeEventListener("pointerup", up);
-      card.removeEventListener("pointercancel", up);
-      card.removeEventListener("click", click, true);
+      releaseDelegatedMenuListeners();
     };
-  }, []);
-  return opener;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** `icon`: the main action's, as the app's page has it. */

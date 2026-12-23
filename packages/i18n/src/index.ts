@@ -86,6 +86,8 @@ async function load(catalogs: Catalogs, language: Language): Promise<Messages> {
   return loader ? parsePo(await loader()) : {};
 }
 
+let activeKey = `${SOURCE}|0|1`;
+
 /**
  * Shows `language` from now on, its catalogs loaded first: the shared one
  * (unless `shared` is false, for a page with none of its strings), and
@@ -93,8 +95,14 @@ async function load(catalogs: Catalogs, language: Language): Promise<Messages> {
  * hyphenation.
  */
 export async function activate(language: Language, more: Catalogs[] = [], { shared: withShared = true } = {}): Promise<void> {
+  const key = `${language}|${more.length}|${withShared ? 1 : 0}`;
+  if (key === activeKey && i18n.locale === language && more.length === 0) {
+    document.documentElement.lang = language;
+    return;
+  }
   const catalogs = withShared ? [shared, ...more] : more;
   const loaded = language === SOURCE ? [] : await Promise.all(catalogs.map((c) => load(c, language)));
   i18n.loadAndActivate({ locale: language, messages: Object.assign({}, ...loaded) });
+  activeKey = key;
   document.documentElement.lang = language;
 }

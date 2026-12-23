@@ -687,10 +687,12 @@ test("library search accepts rapid typing smoothly, debounces filtering, keeps o
     assert.equal(await page.locator(".sidebar-row").first().getAttribute("data-slug"), "app-42");
     assert.equal((await page.locator(".library-pane h1").first().textContent())?.trim(), initialHeading, "open app page does not thrash while typing in search");
 
-    // Clicking Clear immediately restores all 100 apps.
+    // Clicking Clear immediately restores all 100 apps (virtualized in the sidebar DOM).
     await page.locator(".sidebar-search .search-clear").click();
     assert.equal(await input.inputValue(), "");
-    await s.until(async () => (await page.locator(".sidebar-row").count()) === count);
+    await s.until(async () => (await page.locator(".sidebar-total").textContent())?.trim() === `${count} apps`);
+    const renderedRows = await page.locator(".sidebar-row").count();
+    assert.ok(renderedRows > 15 && renderedRows < count, `expected virtualized sidebar rows (got ${renderedRows} of ${count})`);
 
     // Switch to Grid layout and verify rapid typing + Enter flush + Clear works identically there too.
     await page.locator(".topbar .layout-button").click();

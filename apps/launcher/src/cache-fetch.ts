@@ -362,15 +362,18 @@ export function useDownloadCache() {
       }).catch(() => {}),
     [],
   );
-  // As soon as the launcher starts, before its first fetch: what a launcher closed mid-download left cleared (an
+  // Shortly after the launcher starts (past first paint), before its first fetch: what a launcher closed mid-download left cleared (an
   // antivirus can close it as it stops a file), then files an older build kept by hash moved to their apps' folders.
   useEffect(() => {
     if (!cache.on) return;
-    void native
-      .cacheClean(cache.dir)
-      .catch(() => 0)
-      .then(() => native.cacheStatus(cache.dir, cacheNames(now.current.catalog, cache.apps)))
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      void native
+        .cacheClean(cache.dir)
+        .catch(() => 0)
+        .then(() => native.cacheStatus(cache.dir, cacheNames(now.current.catalog, cache.apps)))
+        .catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, [cache.on, cache.dir]); // eslint-disable-line react-hooks/exhaustive-deps
   useCacheFetcher(
     cache,

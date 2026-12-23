@@ -25,13 +25,16 @@ export const useAnnouncementList = () =>
     () => items,
   );
 
-/** Reads them when the launcher starts and every few hours; a failed read keeps what it had. */
+/** Reads them shortly after the launcher starts (past first paint) and every few hours; a failed read keeps what it had. */
 export function useAnnouncementsCheck(client: Client) {
   useEffect(() => {
     const read = () => void client.announcements().then(set, () => {});
-    read();
+    const initial = window.setTimeout(read, 400);
     const timer = setInterval(read, RECHECK_MS);
-    return () => clearInterval(timer);
+    return () => {
+      window.clearTimeout(initial);
+      clearInterval(timer);
+    };
   }, [client]);
 }
 

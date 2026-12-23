@@ -8,7 +8,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { Artwork, cardSources } from "@quiverlauncher/ui";
 import { SettingsGroup } from "./settings-heading";
-import { OPEN_APP } from "./cloud-saves-page";
+import { OPEN_APP } from "./app-events";
 import { useLauncher, type Install, type LibraryItem } from "./store";
 
 /** What the player changed of an app, in words; empty when nothing. */
