@@ -448,7 +448,7 @@ const Tile = memo(function Tile({
               </span>
             </button>
           )}
-          {inLibrary && <CardMenu entry={entry} onOpen={open} />}
+          {(inLibrary || Boolean(install)) && <CardMenu entry={entry} onOpen={open} />}
         </div>
         <div className="tile-main">
           {busy ? (

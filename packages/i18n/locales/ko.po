@@ -2148,6 +2148,22 @@ msgstr "라이브러리의 다른 앱이 이미 {folder} 폴더를 쓰고 있어
 msgid "Another download is ahead of it"
 msgstr "앞에 다른 다운로드가 있어요"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Another Proton…"
 msgstr "다른 Proton…"
@@ -5500,6 +5516,11 @@ msgstr ""
 msgid "For you"
 msgstr "내 소식"
 
+#. Menu item for an app installed on disk but not in the library: removes it from Quiver without deleting its files
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Forget install"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Forgot your password?"
 msgstr "비밀번호를 잊으셨나요?"
@@ -8283,6 +8304,10 @@ msgid "Moves installed files to the trash and removes this app from your library
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Moves installed files to the trash."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "Moving"
 msgstr "옮기는 중"
 
@@ -10811,6 +10836,7 @@ msgstr ""
 #. Button: takes the selected apps out of the library
 #. Menu item: takes a divider out of the top bar
 #. Removes a followed playlist from the library
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -10853,6 +10879,10 @@ msgstr "{name} 제거"
 #: ../../apps/launcher/src/App.tsx
 msgid "Remove {name} from your library?"
 msgstr "라이브러리에서 {name}을(를) 삭제할까요?"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove {name}?"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remove {system} from {name}"
@@ -10981,6 +11011,10 @@ msgstr "삭제했어요."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Removes only the library entry. Installed files stay on disk."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Removes this entry from Quiver. Installed files stay on disk."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -14247,6 +14281,10 @@ msgstr "\"제거 및 삭제\"는 파일을 휴지통으로 보내요. \"파일 �
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Uninstall apps"
 msgstr "앱 제거"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk."
+msgstr ""
 
 #. Library view option: the cards of apps not installed on this computer are see-through until pointed at
 #: ../../apps/launcher/src/library-view.tsx

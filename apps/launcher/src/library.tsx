@@ -433,7 +433,7 @@ export function LibraryPage({
   const liveSearch = useRef("");
   const lastOpenId = useRef<string | undefined>(selectedApp?.id);
   const handleSidebarSelect = useCallback((e: Entry) => (setSelected(e.id), pageArea().scrollTo(0, 0)), []);
-  const withSidebarMenu = useCallback((e: Entry) => inLibraryRef.current.has(e.id), []);
+  const withSidebarMenu = useCallback((e: Entry) => inLibraryRef.current.has(e.id) || Boolean(installsRef.current[e.id]), []);
   // Kept with this computer's other preferences.
   const sort: LibrarySort = isLibrarySort(settings.librarySort) ? settings.librarySort : "recent";
   const setSort = (librarySort: LibrarySort) => setSettings({ ...settings, librarySort: librarySort === "recent" ? undefined : librarySort });
@@ -609,6 +609,8 @@ export function LibraryPage({
   const inLibrary = new Map(all.map((i) => [i.id, i]));
   const inLibraryRef = useRef(inLibrary);
   inLibraryRef.current = inLibrary;
+  const installsRef = useRef(installs);
+  installsRef.current = installs;
   const hasInLibrary = useCallback((id: string) => inLibraryRef.current.has(id), []);
   const facts = (entry: Entry, item?: LibraryItem): AppFacts => ({
     id: entry.id,
@@ -1791,7 +1793,7 @@ export function LibraryPage({
               )
             : grid(items)}
         {!nothing && platformNote()}
-        {loose.length > 0 && (
+        {loose.length > 0 && tab === "all" && !search && !filtering && (
           <section className="loose mt-8">
             <header className="loose-heading mb-3 flex items-center gap-3.5">
               <h2 className="text-base">{LOOSE}</h2>

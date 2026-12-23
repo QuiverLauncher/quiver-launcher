@@ -1130,6 +1130,35 @@ export function twinsOf(installs: Record<string, Install>, id: string, appsDir: 
 }
 
 /**
+ * Removes installed records that aren't in the current library when another installed app that IS in the
+ * library already points at the exact same folder (e.g. a renamed repo or pre-catalog custom entry left
+ * behind after switching on another device or locating the folder under the catalog app).
+ * Returns `installs` unchanged when nothing is pruned.
+ */
+export function withoutDuplicateLooseInstalls(
+  installs: Record<string, Install>,
+  library: readonly Pick<LibraryItem, "id" | "removed">[],
+  appsDir: string,
+): Record<string, Install> {
+  const inLib = new Set(library.filter((i) => !i.removed).map((i) => i.id));
+  const ownedPlaces: string[] = [];
+  for (const [id, install] of Object.entries(installs)) {
+    if (inLib.has(id)) ownedPlaces.push(placeOf(install, appsDir));
+  }
+  if (!ownedPlaces.length) return installs;
+  let pruned = false;
+  const next: Record<string, Install> = {};
+  for (const [id, install] of Object.entries(installs)) {
+    if (!inLib.has(id) && ownedPlaces.some((p) => samePath(placeOf(install, appsDir), p))) {
+      pruned = true;
+      continue;
+    }
+    next[id] = install;
+  }
+  return pruned ? next : installs;
+}
+
+/**
  * The installs with `twins` recorded where `id`'s folder is now: in it, in its apps folder and console folder too. One
  * whose own folder name it has, at the top of the default apps folder, is one of that folder's own.
  */
@@ -2307,7 +2336,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const [config, setConfig] = useState(saved.config);
   const account = useAccount();
   const [allItems, setLibrary] = useState(saved.library);
-  const [installs, setInstalls] = useState(saved.installs);
+  const [installs, setInstalls] = useState(() => withoutDuplicateLooseInstalls(saved.installs, saved.library, saved.config.appsDir));
   // As the site sent them; `catalog`, below, has each player's pre-release choice and local cached artwork in it.
   const [rawCatalog, setRawCatalog] = useState(() => keptAsSent(saved.catalog));
   const [cachedArt, setCachedArt] = useState<CachedArt>(() => saved.cachedArt);
@@ -2370,6 +2399,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return () => void off.then((stop) => stop());
   }, [setNotice]);
   const library = useMemo(() => allItems.filter((i) => !i.removed), [allItems]);
+  // Drop stale not-in-library install records whose folder is already owned by an installed library app.
+  useEffect(() => {
+    setInstalls((current) => withoutDuplicateLooseInstalls(current, library, config.appsDir));
+  }, [installs, library, config.appsDir]);
   /** The player's release files filter for an app, if they set one. */
   const releaseFilesOf = (id: string) => library.find((i) => i.id === id)?.overrides?.releaseFiles;
   // The consoles the player chose for an app, by id: where grouping by console puts it, as the library shows it.
@@ -3798,14 +3831,20 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   }
 
 
-  /** Deletes an app's files; a local app's are the player's own and stay. */
+  /** Deletes an app's files; a local app's are the player's own and stay, and a folder shared with another installed app stays intact. */
   async function uninstall(id: string) {
-    const install = installs[id];
+    const install = now.current.installs[id] ?? installs[id];
     if (!install || install.local) return;
     // Its folder is on its way somewhere else: nothing's removed, from the library either.
     if (moving.current.has(id)) {
       setNotice(t`Wait for it to finish moving, then try again.`);
       throw "cancelled";
+    }
+    // Another installed app uses this very folder: drop only this entry's install record so the shared files stay intact.
+    if (twinsOf(now.current.installs, id, config.appsDir).length > 0) {
+      chosenFolder.current.delete(id);
+      track("app_uninstalled", appRef(id, catalog[id]?.slug ?? allItems.find((i) => i.id === id)?.slug ?? ""));
+      return;
     }
     // Its saves are kept: in a folder of the app's own they'd go with it, and elsewhere a reinstall may want them back.
     if (savesOn(config.os))
@@ -4558,11 +4597,15 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // Saying no when Windows asks to uninstall it keeps it, in the library too.
       else if (await uninstall(id).then(() => false, (e) => (captureFailure("remove", e, appRef(id, catalog[id]?.slug ?? "")), e === "cancelled"))) return;
       track("app_removed", { ...appRef(id, catalog[id]?.slug ?? ""), ...(keepFiles && installs[id] && !installs[id].local ? { kept_files: true } : {}) });
+      {
+        const { [id]: _, ...rest } = now.current.installs;
+        now.current = { ...now.current, installs: rest };
+      }
       setInstalls(({ [id]: _, ...rest }) => rest);
       // A synced app is removed from its account too; one that never synced just goes.
       setLibrary((l) =>
         l.flatMap((i) =>
-          i.id !== id ? [i] : i.account ? [{ ...i, removed: true, pending: { removed: true } }] : [],
+          i.id !== id || i.removed ? [i] : i.account ? [{ ...i, removed: true, pending: { removed: true } }] : [],
         ),
       );
       // A playlist holds library apps: it comes off the player's playlists with it, a catalog app as well as one they
@@ -4572,7 +4615,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     },
     uninstall: (id) =>
       uninstall(id).then(
-        () => setInstalls(({ [id]: _, ...rest }) => rest),
+        () => {
+          const { [id]: _, ...rest } = now.current.installs;
+          now.current = { ...now.current, installs: rest };
+          setInstalls(({ [id]: _, ...rest }) => rest);
+        },
         (e) => void (e !== "cancelled" && (fail(id, e), captureFailure("uninstall", e, appRef(id, catalog[id]?.slug ?? "")))),
       ),
     oldLibrary,
