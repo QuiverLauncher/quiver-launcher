@@ -582,11 +582,12 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Libr
       text: t({ message: "Cache now", comment: "Menu item: the download cache keeps this installed app's file now" }),
       act: () => requestCache([entry.id]),
     });
-  manage.push({
-    glyph: hidden ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />,
-    text: hidden ? t`Show in library` : t`Hide from library`,
-    act: () => setSettings({ ...settings, hidden: hidden ? settings.hidden!.filter((h) => h !== entry.id) : [...(settings.hidden ?? []), entry.id] }),
-  });
+  if (inLibrary)
+    manage.push({
+      glyph: hidden ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />,
+      text: hidden ? t`Show in library` : t`Hide from library`,
+      act: () => setSettings({ ...settings, hidden: hidden ? settings.hidden!.filter((h) => h !== entry.id) : [...(settings.hidden ?? []), entry.id] }),
+    });
   const leave: Item[] = [];
   const parentEntry = entry.packParent ?? entry;
   if (entry.packGame) {
@@ -605,15 +606,24 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Libr
       act: () => confirmUninstall({ entry: parentEntry }),
       kind: "danger",
     });
-  if (install && !install.local)
+  if (inLibrary) {
+    if (install && !install.local)
+      leave.push({
+        glyph: <CircleMinus size={15} aria-hidden="true" />,
+        text: entry.packGame ? t`Remove ${parentEntry.projectName}…` : t`Remove from library…`,
+        act: () => confirmUninstall({ entry: parentEntry, remove: true }),
+        kind: "danger",
+      });
+    else if (!entry.packGame)
+      leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library`, act: () => void remove(entry.id), kind: "danger" });
+  } else if (install && !entry.packGame) {
     leave.push({
       glyph: <CircleMinus size={15} aria-hidden="true" />,
-      text: entry.packGame ? t`Remove ${parentEntry.projectName}…` : t`Remove from library…`,
-      act: () => confirmUninstall({ entry: parentEntry, remove: true }),
+      text: t({ message: "Forget install", comment: "Menu item for an app installed on disk but not in the library: removes it from Quiver without deleting its files" }),
+      act: () => void remove(entry.id, true),
       kind: "danger",
     });
-  else if (!entry.packGame)
-    leave.push({ glyph: <CircleMinus size={15} aria-hidden="true" />, text: t`Remove from library`, act: () => void remove(entry.id), kind: "danger" });
+  }
 
   const picked = install?.launch?.programs ?? [];
   const pick = (programs: string[]) => install && setLaunch(entry.id, { ...install.launch, programs: programs.length ? programs : undefined });
@@ -1033,8 +1043,8 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Libr
           {top.map((i) => item(i))}
           {programsOn && opens("programs", t`Play with`, <AppWindow size={15} aria-hidden="true" />)}
           {!inCard && programsPanel}
-          {opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
-          {!inCard && addPanel}
+          {inLibrary && opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
+          {inLibrary && !inCard && addPanel}
           {inLibrary && opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}
           {!inCard && tagsPanel}
           {tickToggle && inLibrary && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}

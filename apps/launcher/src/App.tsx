@@ -23,7 +23,7 @@ import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/inc
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
-import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
@@ -4603,7 +4603,7 @@ function ProgramPrompt() {
  * wants: it leaves the library and its folder stays where it is.
  */
 function UninstallPrompt() {
-  const { confirming, confirmUninstall, uninstall, remove, library, installs } = useLauncher();
+  const { confirming, confirmUninstall, uninstall, remove, library, installs, catalog, config } = useLauncher();
   const [portable, setPortable] = useState(false);
   const going = confirming ? installs[confirming.entry.id] : undefined;
   // Saves kept in its folder leave with it, which a player wouldn't otherwise expect of an uninstall.
@@ -4621,31 +4621,60 @@ function UninstallPrompt() {
   const { entry, then } = confirming;
   const name = entry.projectName;
   // Out of the library too: said only when it's in there.
-  const leaves = confirming.remove && library.some((i) => i.id === entry.id);
+  const inLib = library.some((i) => i.id === entry.id);
+  const sharedIds = going ? twinsOf(installs, entry.id, config.appsDir) : [];
+  const shared = sharedIds.length > 0;
+  const sharedNames = sharedIds.map((id) => catalog[id]?.projectName).filter((n): n is string => Boolean(n));
+  const sharedName = sharedNames[0];
+  const leaves = Boolean(confirming.remove && inLib);
+  // Installed on this computer, not in the library: can also be forgotten without deleting its files.
+  const looseInstall = Boolean(going && !going.local && !inLib);
   // Files to keep: an install of Quiver's (a local app's are the player's and always stay).
-  const keepable = leaves && going && !going.local;
+  const keepable = Boolean((leaves || looseInstall) && going && !going.local && !shared);
   const close = () => confirmUninstall(null);
   const go = (keepFiles: boolean) => {
     close();
-    void (confirming.remove ? remove(entry.id, keepFiles) : uninstall(entry.id));
+    void (confirming.remove || keepFiles ? remove(entry.id, keepFiles) : uninstall(entry.id));
     then?.();
   };
-  const executable = going?.launch?.executable && outsideFolder(going.launch.executable, going.program) ? going.launch.executable : undefined;
+  const executable = !shared && going?.launch?.executable && outsideFolder(going.launch.executable, going.program) ? going.launch.executable : undefined;
   return (
-    <Dialog label={keepable ? t`Remove ${name}` : t`Uninstall ${name}`} onClose={close}>
+    <Dialog label={leaves ? t`Remove ${name}` : t`Uninstall ${name}`} onClose={close}>
       <div className={`${DETAIL_BODY_CLASS} uninstall-prompt`}>
         <h2 className={DIALOG_TITLE_CLASS}>
           <Trash2 size={18} className="text-danger" aria-hidden="true" />
-          <span>{keepable ? t`Remove ${name} from your library?` : leaves ? t`Uninstall ${name} and remove it from your library?` : t`Uninstall ${name}?`}</span>
+          <span>
+            {shared
+              ? leaves
+                ? t`Remove ${name} from your library?`
+                : t`Uninstall ${name}?`
+              : leaves
+                ? keepable
+                  ? t`Remove ${name} from your library?`
+                  : t`Uninstall ${name} and remove it from your library?`
+                : confirming.remove
+                  ? t`Remove ${name}?`
+                  : t`Uninstall ${name}?`}
+          </span>
         </h2>
         <p>
-          {keepable
-            ? t`Uninstall and remove sends its files to the trash. Keep files leaves them where they are, and Locate existing install can add them back later.`
-            : leaves
-              ? t`Its files go to the trash, and it leaves your library.`
-              : confirming.remove
-                ? t`Its files go to the trash.`
-                : t`Its files go to the trash. ${name} stays in your library, so you can get it again.`}
+          {shared
+            ? leaves
+              ? sharedNames.length === 1 && sharedName
+                ? t`Another installed app (${sharedName}) uses this same folder, so its files will stay on disk. Only ${name} will be removed.`
+                : t`Another installed app uses this same folder, so its files will stay on disk. Only ${name} will be removed.`
+              : sharedNames.length === 1 && sharedName
+                ? t`Another installed app (${sharedName}) uses this same folder, so its files will stay on disk. Only ${name}'s install record will be cleared.`
+                : t`Another installed app uses this same folder, so its files will stay on disk. Only ${name}'s install record will be cleared.`
+            : keepable
+              ? leaves
+                ? t`Uninstall and remove sends its files to the trash. Keep files leaves them where they are, and Locate existing install can add them back later.`
+                : t`Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk.`
+              : leaves
+                ? t`Its files go to the trash, and it leaves your library.`
+                : confirming.remove
+                  ? t`Its files go to the trash.`
+                  : t`Its files go to the trash. ${name} stays in your library, so you can get it again.`}
         </p>
         {entry.games.length > 1 && (
           <p className="rounded-lg border border-line bg-field px-3 py-2 text-xs text-muted">
@@ -4655,7 +4684,7 @@ function UninstallPrompt() {
             })}
           </p>
         )}
-        {portable && (
+        {!shared && portable && (
           <p>
             {keepable ? (
               <Trans>This app may keep your saves in its folder. Uninstalling sends them to the trash too.</Trans>
@@ -4682,8 +4711,12 @@ function UninstallPrompt() {
             >
               <Trash2 size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden="true" />
               <span className="grid gap-0.5">
-                <span className="text-[13px] font-semibold text-danger">{t`Uninstall and remove`}</span>
-                <span className="text-[12px] text-muted">{t`Moves installed files to the trash and removes this app from your library.`}</span>
+                <span className="text-[13px] font-semibold text-danger">{leaves ? t`Uninstall and remove` : t`Uninstall`}</span>
+                <span className="text-[12px] text-muted">
+                  {leaves
+                    ? t`Moves installed files to the trash and removes this app from your library.`
+                    : t`Moves installed files to the trash.`}
+                </span>
               </span>
             </button>
             <button
@@ -4696,7 +4729,11 @@ function UninstallPrompt() {
                 <span className="text-[13px] font-semibold text-strong">
                   <Trans comment="Button: takes an app out of the library and leaves its files on the computer">Keep files</Trans>
                 </span>
-                <span className="text-[12px] text-muted">{t`Removes only the library entry. Installed files stay on disk.`}</span>
+                <span className="text-[12px] text-muted">
+                  {leaves
+                    ? t`Removes only the library entry. Installed files stay on disk.`
+                    : t`Removes this entry from Quiver. Installed files stay on disk.`}
+                </span>
               </span>
             </button>
             <div className={`${ROW_CLASS} mt-1 justify-end`}>
@@ -4710,8 +4747,11 @@ function UninstallPrompt() {
             <button className={`${BTN_PRIMARY} flex-1`} autoFocus onClick={close}>
               <Trans>Cancel</Trans>
             </button>
-            <button className={`danger ${BTN_SECONDARY} flex-1 text-danger shadow-[inset_0_0_0_1px_var(--danger)]`} onClick={() => go(false)}>
-              {leaves ? t`Uninstall and remove` : t`Uninstall`}
+            <button
+              className={`danger ${BTN_SECONDARY} flex-1 text-danger shadow-[inset_0_0_0_1px_var(--danger)]`}
+              onClick={() => go(shared && Boolean(confirming.remove))}
+            >
+              {shared && leaves ? t`Remove` : leaves ? t`Uninstall and remove` : t`Uninstall`}
             </button>
           </div>
         )}

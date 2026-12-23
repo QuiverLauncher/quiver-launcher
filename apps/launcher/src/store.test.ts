@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -644,6 +644,28 @@ describe("two library entries in one folder", () => {
     expect(twinsOf(installs, "other", appsDir)).toEqual([]);
     // The default folder's own, by their folder there.
     expect(twinsOf({ a: { ...base, folder: "Game" }, b: { ...base, folder: "Game" }, c: { ...base, folder: "Other" } }, "a", appsDir)).toEqual(["b"]);
+  });
+
+  it("prunes stale loose installs whose folder is already owned by a library app, while keeping legitimate loose installs and in-library twins", () => {
+    const mixed = {
+      old: { ...base, folder: "ShadowOfTheColossusPC" },
+      catalog: { ...base, folder: "ShadowOfTheColossusPC", dir: "/home/deck/apps/ShadowOfTheColossusPC" },
+      otherLoose: { ...base, folder: "OtherGame" },
+      twinInLib: { ...base, folder: "SharedInLib" },
+      twinInLib2: { ...base, folder: "SharedInLib" },
+    };
+    const lib = [
+      { id: "catalog" },
+      { id: "old", removed: true },
+      { id: "twinInLib" },
+      { id: "twinInLib2" },
+    ];
+    const pruned = withoutDuplicateLooseInstalls(mixed, lib, appsDir);
+    expect(Object.keys(pruned).sort()).toEqual(["catalog", "otherLoose", "twinInLib", "twinInLib2"]);
+    // Idempotent: returns the exact same reference when nothing needs pruning.
+    expect(withoutDuplicateLooseInstalls(pruned, lib, appsDir)).toBe(pruned);
+    // When library is empty (e.g. signed out), no loose installs are pruned.
+    expect(withoutDuplicateLooseInstalls(mixed, [], appsDir)).toBe(mixed);
   });
 
   it("moves a shared folder once, and the others go where it went", () => {

@@ -2148,6 +2148,22 @@ msgstr "你的遊戲庫中另一個應用程式使用了名為 {folder} 的資�
 msgid "Another download is ahead of it"
 msgstr "前面還有其他下載"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Another Proton…"
 msgstr "另一個 Proton →"
@@ -5500,6 +5516,11 @@ msgstr ""
 msgid "For you"
 msgstr "為你推薦"
 
+#. Menu item for an app installed on disk but not in the library: removes it from Quiver without deleting its files
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Forget install"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Forgot your password?"
 msgstr "忘記密碼？"
@@ -8283,6 +8304,10 @@ msgid "Moves installed files to the trash and removes this app from your library
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Moves installed files to the trash."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "Moving"
 msgstr "正在移動"
 
@@ -10811,6 +10836,7 @@ msgstr ""
 #. Button: takes the selected apps out of the library
 #. Menu item: takes a divider out of the top bar
 #. Removes a followed playlist from the library
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -10853,6 +10879,10 @@ msgstr "移除 {name}"
 #: ../../apps/launcher/src/App.tsx
 msgid "Remove {name} from your library?"
 msgstr "要從你的遊戲庫中移除 {name} 嗎？"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove {name}?"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remove {system} from {name}"
@@ -10981,6 +11011,10 @@ msgstr "已移除。"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Removes only the library entry. Installed files stay on disk."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Removes this entry from Quiver. Installed files stay on disk."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -14247,6 +14281,10 @@ msgstr "「解除安裝並移除」會把它的檔案移到資源回收筒。「
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Uninstall apps"
 msgstr "解除安裝應用程式"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk."
+msgstr ""
 
 #. Library view option: the cards of apps not installed on this computer are see-through until pointed at
 #: ../../apps/launcher/src/library-view.tsx

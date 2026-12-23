@@ -2147,6 +2147,22 @@ msgstr "Another app in your library uses a folder named {folder}. Choose another
 msgid "Another download is ahead of it"
 msgstr "Another download is ahead of it"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name} will be removed."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr "Another installed app uses this same folder, so its files will stay on disk. Only {name} will be removed."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr "Another installed app uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Another Proton…"
 msgstr "Another Proton…"
@@ -5499,6 +5515,11 @@ msgstr "For what the listing gets wrong, like the wrong program or game file. To
 msgid "For you"
 msgstr "For you"
 
+#. Menu item for an app installed on disk but not in the library: removes it from Quiver without deleting its files
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Forget install"
+msgstr "Forget install"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Forgot your password?"
 msgstr "Forgot your password?"
@@ -8282,6 +8303,10 @@ msgid "Moves installed files to the trash and removes this app from your library
 msgstr "Moves installed files to the trash and removes this app from your library."
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Moves installed files to the trash."
+msgstr "Moves installed files to the trash."
+
+#: ../../apps/launcher/src/App.tsx
 msgid "Moving"
 msgstr "Moving"
 
@@ -10810,6 +10835,7 @@ msgstr "Remember sections"
 #. Button: takes the selected apps out of the library
 #. Menu item: takes a divider out of the top bar
 #. Removes a followed playlist from the library
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -10852,6 +10878,10 @@ msgstr "Remove {name}"
 #: ../../apps/launcher/src/App.tsx
 msgid "Remove {name} from your library?"
 msgstr "Remove {name} from your library?"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove {name}?"
+msgstr "Remove {name}?"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remove {system} from {name}"
@@ -10981,6 +11011,10 @@ msgstr "Removed."
 #: ../../apps/launcher/src/App.tsx
 msgid "Removes only the library entry. Installed files stay on disk."
 msgstr "Removes only the library entry. Installed files stay on disk."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Removes this entry from Quiver. Installed files stay on disk."
+msgstr "Removes this entry from Quiver. Installed files stay on disk."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Removing it from your library leaves its files where they are."
@@ -14246,6 +14280,10 @@ msgstr "Uninstall and remove sends its files to the trash. Keep files leaves the
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Uninstall apps"
 msgstr "Uninstall apps"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk."
+msgstr "Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk."
 
 #. Library view option: the cards of apps not installed on this computer are see-through until pointed at
 #: ../../apps/launcher/src/library-view.tsx

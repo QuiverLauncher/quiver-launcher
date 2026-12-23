@@ -2148,6 +2148,22 @@ msgstr "Outro app da sua biblioteca já usa uma pasta chamada {folder}. Escolha 
 msgid "Another download is ahead of it"
 msgstr "Outro download está na frente"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app ({sharedName}) uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name} will be removed."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Another installed app uses this same folder, so its files will stay on disk. Only {name}'s install record will be cleared."
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Another Proton…"
 msgstr "Outro Proton…"
@@ -5500,6 +5516,11 @@ msgstr ""
 msgid "For you"
 msgstr "Para você"
 
+#. Menu item for an app installed on disk but not in the library: removes it from Quiver without deleting its files
+#: ../../apps/launcher/src/card-menu.tsx
+msgid "Forget install"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Forgot your password?"
 msgstr "Esqueceu sua senha?"
@@ -8283,6 +8304,10 @@ msgid "Moves installed files to the trash and removes this app from your library
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Moves installed files to the trash."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "Moving"
 msgstr "Movendo"
 
@@ -10811,6 +10836,7 @@ msgstr ""
 #. Button: takes the selected apps out of the library
 #. Menu item: takes a divider out of the top bar
 #. Removes a followed playlist from the library
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/library-background-setting.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -10853,6 +10879,10 @@ msgstr "Remover {name}"
 #: ../../apps/launcher/src/App.tsx
 msgid "Remove {name} from your library?"
 msgstr "Remover {name} da sua biblioteca?"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Remove {name}?"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remove {system} from {name}"
@@ -10981,6 +11011,10 @@ msgstr "Removido."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Removes only the library entry. Installed files stay on disk."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Removes this entry from Quiver. Installed files stay on disk."
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -14247,6 +14281,10 @@ msgstr "\"Desinstalar e remover\" manda os arquivos dele para a lixeira. \"Mante
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Uninstall apps"
 msgstr "Desinstalar apps"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Uninstall sends its files to the trash. Keep files removes it from this list and leaves its files on disk."
+msgstr ""
 
 #. Library view option: the cards of apps not installed on this computer are see-through until pointed at
 #: ../../apps/launcher/src/library-view.tsx
