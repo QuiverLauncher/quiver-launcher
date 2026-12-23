@@ -312,6 +312,68 @@ export const fullDate = (time: number) => {
  */
 export const SCROLL_AFTER_MS = 250;
 
+type ScrollMeasureEntry = {
+  measure: () => void;
+  visible: boolean;
+};
+
+const scrollEntries = new WeakMap<Element, ScrollMeasureEntry>();
+const pendingMeasure = new Set<Element>();
+let measureFrame = 0;
+let sharedIO: IntersectionObserver | null = null;
+let sharedRO: ResizeObserver | null = null;
+
+function flushScrollMeasures() {
+  measureFrame = 0;
+  const batch = [...pendingMeasure];
+  pendingMeasure.clear();
+  // Read all geometries first, then commit state updates, avoiding layout thrashing.
+  const updates: (() => void)[] = [];
+  for (const el of batch) {
+    if (!el.isConnected) continue;
+    const entry = scrollEntries.get(el);
+    if (entry) updates.push(entry.measure);
+  }
+  for (const fn of updates) fn();
+}
+
+function scheduleScrollMeasure(el: Element) {
+  pendingMeasure.add(el);
+  if (!measureFrame && typeof requestAnimationFrame === "function") {
+    measureFrame = requestAnimationFrame(flushScrollMeasures);
+  }
+}
+
+function getSharedScrollObservers() {
+  if (!sharedIO && typeof IntersectionObserver !== "undefined") {
+    sharedIO = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const item = scrollEntries.get(e.target);
+          if (!item) continue;
+          item.visible = e.isIntersecting;
+          if (e.isIntersecting) {
+            scheduleScrollMeasure(e.target);
+            sharedRO?.observe(e.target);
+          } else {
+            pendingMeasure.delete(e.target);
+            sharedRO?.unobserve(e.target);
+          }
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+  }
+  if (!sharedRO && typeof ResizeObserver !== "undefined") {
+    sharedRO = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        if (scrollEntries.get(e.target)?.visible) scheduleScrollMeasure(e.target);
+      }
+    });
+  }
+  return { io: sharedIO, ro: sharedRO };
+}
+
 export function ScrollingText({
   text,
   children,
@@ -330,11 +392,31 @@ export function ScrollingText({
   const [shift, setShift] = useState(0);
   const [active, setActive] = useState(false);
   useLayoutEffect(() => {
-    const measure = () => outer.current && setShift(Math.max(0, outer.current.scrollWidth - outer.current.clientWidth));
+    const el = outer.current;
+    if (!el) return;
+    const measure = () => {
+      if (!el.isConnected) return;
+      const next = Math.max(0, el.scrollWidth - el.clientWidth);
+      setShift((prev) => (prev === next ? prev : next));
+    };
+    // In real browsers, defer measuring off-screen items via a single shared IntersectionObserver +
+    // batched rAF so large grids keep content-visibility: auto intact (zero forced layouts on mount).
+    if (typeof IntersectionObserver !== "undefined") {
+      const { io, ro } = getSharedScrollObservers();
+      const entry: ScrollMeasureEntry = { measure, visible: false };
+      scrollEntries.set(el, entry);
+      io!.observe(el);
+      return () => {
+        scrollEntries.delete(el);
+        pendingMeasure.delete(el);
+        io!.unobserve(el);
+        ro?.unobserve(el);
+      };
+    }
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    if (outer.current) observer.observe(outer.current);
+    observer.observe(el);
     return () => observer.disconnect();
   }, [text, children]);
   const cut = shift > 0;

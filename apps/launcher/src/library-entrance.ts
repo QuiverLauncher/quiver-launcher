@@ -1,3 +1,5 @@
+import { windowBox } from "./zoom";
+
 /**
  * The library coming into view (at the start, back from a page or from Discover): its banners slide down and fade in,
  * then a moment after its search bar's row, then a moment after that its cards one after another. Only what's on the
@@ -30,9 +32,15 @@ export function enterLibrary(layer: HTMLElement): () => void {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => {};
   const played: Animation[] = [];
   const play = () => {
-    const cards = [...layer.querySelectorAll<HTMLElement>(".library-grid > .entry-card, .library-split")];
+    const split = layer.querySelector<HTMLElement>(".library-split");
+    if (split) {
+      // Sidebar/List layout renders immediately with a crisp fade instead of holding the whole workspace blank for 360ms.
+      played.push(split.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 0, easing: EASE, fill: "none" }));
+      return true;
+    }
+    const cards = [...layer.querySelectorAll<HTMLElement>(".library-grid > .entry-card")];
     if (!cards.length) return false;
-    const [height, width] = [window.innerHeight, window.innerWidth];
+    const { height, width } = windowBox();
     // On the screen across too: the Single row layout's cards run on past its side.
     const onScreen = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -43,8 +51,20 @@ export function enterLibrary(layer: HTMLElement): () => void {
     layer.querySelectorAll(".banner-slides, :not(.banner-slide) > .continue").forEach((el) => onScreen(el) && drop(el, BANNERS));
     layer.querySelectorAll(".playlists, .search-row").forEach((el) => onScreen(el) && drop(el, BAR));
     layer.querySelectorAll(".console-section > h2").forEach((el) => onScreen(el) && drop(el, CARDS));
+    // Stop scanning once cards pass below the viewport (grid) or past the right edge (single row)
+    // so off-screen `content-visibility: auto` cards aren't forced into layout.
     let n = 0;
-    for (const card of cards) if (onScreen(card)) drop(card, CARDS + n++ * STEP);
+    let seenOnScreen = false;
+    const rowMode = Boolean(cards[0]?.parentElement?.closest(".bottom-row"));
+    for (const card of cards) {
+      const r = card.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < height && r.right > 0 && r.left < width && r.width > 0) {
+        seenOnScreen = true;
+        drop(card, CARDS + n++ * STEP);
+      } else if (seenOnScreen && (rowMode ? r.left >= width : r.top >= height)) {
+        break;
+      }
+    }
     return true;
   };
   if (play()) return () => {};

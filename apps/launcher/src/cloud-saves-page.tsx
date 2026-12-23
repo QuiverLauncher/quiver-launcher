@@ -19,10 +19,10 @@ import { useAccount } from "./account";
 import { OptionText, SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { useLauncher } from "./store";
 
+import { OPEN_APP } from "./app-events";
+
 type App = CloudUsage["apps"][number];
 
-/** Asks for an app's page, which App.tsx opens over Settings. */
-export const OPEN_APP = "quiver-open-app";
 const openPage = (entry: Entry) => window.dispatchEvent(new CustomEvent<Entry>(OPEN_APP, { detail: entry }));
 
 export function CloudSavesSettings() {

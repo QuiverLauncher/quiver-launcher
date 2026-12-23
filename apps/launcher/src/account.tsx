@@ -344,117 +344,133 @@ function ConvexAccountState({
   const settled = useRef(false);
   const ready = settled.current || (!isLoading && (!isAuthenticated || me !== undefined));
   settled.current = ready;
-  const account: Account = {
-    ready,
-    user: me
-      ? {
-          id: me._id,
-          name: me.displayName,
-          role: me.role,
-          provider: me.provider,
-          createdAt: me._creationTime,
-          analyticsOptOut: me.analyticsOptOut,
-          catalogDefaults: me.catalogDefaults,
-          // As the site's prompt: put off for 30 days by its "Remind me later".
-          addEmail: myEmail === null && (me.emailPromptDismissedAt ?? 0) + EMAIL_PROMPT_PAUSE < Date.now(),
+  const user: AccountUser | null = useMemo(
+    () =>
+      me
+        ? {
+            id: me._id,
+            name: me.displayName,
+            role: me.role,
+            provider: me.provider,
+            createdAt: me._creationTime,
+            analyticsOptOut: me.analyticsOptOut,
+            catalogDefaults: me.catalogDefaults,
+            // As the site's prompt: put off for 30 days by its "Remind me later".
+            addEmail: myEmail === null && (me.emailPromptDismissedAt ?? 0) + EMAIL_PROMPT_PAUSE < Date.now(),
+          }
+        : null,
+    [me, myEmail],
+  );
+  const cloudSaves = useMemo<CloudApi | null>(
+    () =>
+      me
+        ? {
+            mine: (entryId) => client.query(fns.cloudMine, { entryId }) as Promise<CloudMine | null>,
+            usage: () => client.query(fns.cloudUsage, {}) as Promise<CloudUsage | null>,
+            begin: (backup) => client.action(fns.cloudBegin, backup) as Promise<CloudBegun>,
+            finish: (id) => client.action(fns.cloudFinish, { id }) as Promise<boolean>,
+            download: (id) => client.action(fns.cloudDownload, { id }) as Promise<{ url: string; size: number } | null>,
+            remove: async (what) => void (await client.mutation(fns.cloudRemove, what)),
+          }
+        : null,
+    [me, client],
+  );
+  const actionsRef = useRef({ save, saveCollections, review, suggestCorrection, setAnalytics, login, register, emailSignIn, signOut, setSession, afterSignIn, returnTo, emailLogin, me });
+  actionsRef.current = { save, saveCollections, review, suggestCorrection, setAnalytics, login, register, emailSignIn, signOut, setSession, afterSignIn, returnTo, emailLogin, me };
+  const account = useMemo<Account>(
+    () => ({
+      ready,
+      user,
+      emailLogin,
+      loadAuthProviders,
+      items: me ? items : undefined,
+      collections: me ? collections : undefined,
+      saveCollections: (list) => actionsRef.current.saveCollections({ collections: list.map(toServer) }),
+      async signIn(username, password, create) {
+        const a = actionsRef.current;
+        // Usernames may contain "@", so one that looks like an email is tried as a username too when no account has that email.
+        if (!create && a.emailLogin && username.includes("@")) {
+          const result = await a.emailSignIn.signIn({ email: username, password });
+          if (result.status === "complete") {
+            a.afterSignIn();
+            return null;
+          }
+          if (result.userError.error !== "USER_NOT_FOUND") return messageOf(result);
         }
-      : null,
-    emailLogin,
-    loadAuthProviders,
-    items: me ? items : undefined,
-    collections: me ? collections : undefined,
-    saveCollections: (list) => saveCollections({ collections: list.map(toServer) }),
-    async signIn(username, password, create) {
-      // Usernames may contain "@", so one that looks like an email is tried as a username too when no account has that email.
-      if (!create && emailLogin && username.includes("@")) {
-        const result = await emailSignIn.signIn({ email: username, password });
-        if (result.status === "complete") {
-          afterSignIn();
-          return null;
+        const result = await (create ? a.register.signUp : a.login.signIn)({ username, password });
+        if (result.status !== "complete") return messageOf(result);
+        a.afterSignIn();
+        return null;
+      },
+      async signInWith(provider) {
+        const a = actionsRef.current;
+        const [start, complete] = fns[provider];
+        const result = await browserSignIn(
+          (redirectTo) => client.mutation(start, { redirectTo }),
+          async (code, state) => {
+            const r = await client.mutation(complete, { code, state });
+            return r.status === "complete" ? (r.tokens as Tokens) : null;
+          },
+          a.returnTo,
+        );
+        if ("error" in result) return result.error;
+        await a.setSession(result.session);
+        a.afterSignIn();
+        return null;
+      },
+      signOut: async () => void (await actionsRef.current.signOut()),
+      save: (changes) => actionsRef.current.save({ changes }),
+      async review(r) {
+        try {
+          await actionsRef.current.review(r);
+        } catch (e) {
+          // The site's reasons ("Note must be 1024 characters or fewer") come as the error's data.
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(REVIEW_FAILED));
         }
-        if (result.userError.error !== "USER_NOT_FOUND") return messageOf(result);
-      }
-      const result = await (create ? register.signUp : login.signIn)({ username, password });
-      if (result.status !== "complete") return messageOf(result);
-      afterSignIn();
-      return null;
-    },
-    async signInWith(provider) {
-      const [start, complete] = fns[provider];
-      const result = await browserSignIn(
-        (redirectTo) => client.mutation(start, { redirectTo }),
-        async (code, state) => {
-          const r = await client.mutation(complete, { code, state });
-          return r.status === "complete" ? (r.tokens as Tokens) : null;
-        },
-        returnTo,
-      );
-      if ("error" in result) return result.error;
-      await setSession(result.session);
-      afterSignIn();
-      return null;
-    },
-    signOut: async () => void (await signOut()),
-    save: (changes) => save({ changes }),
-    async review(r) {
-      try {
-        await review(r);
-      } catch (e) {
-        // The site's reasons ("Note must be 1024 characters or fewer") come as the error's data.
-        throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(REVIEW_FAILED));
-      }
-    },
-    async suggestCorrection(c) {
-      try {
-        await suggestCorrection({ ...c, source: "launcher" });
-      } catch (e) {
-        // The site's reasons (too many sent lately, language it doesn't allow) come as the error's data.
-        throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(CORRECTION_FAILED));
-      }
-    },
-    correctionNotices,
-    ownCorrection: (entryId) => (me ? (client.query(fns.ownCorrection, { entryId }) as Promise<OwnCorrection | null>).catch(() => null) : Promise.resolve(null)),
-    markCorrectionsSeen: async (ids) => void (await client.mutation(fns.markCorrectionsSeen, { ids }).catch(() => {})),
-    ownReviews: async (entryId) => {
-      if (!me) return [];
-      try {
-        return (await client.query(fns.ownReviews, { entryId })) as Feedback[];
-      } catch {
-        // An older site: only the newest.
-        const own = (await client.query(fns.ownReview, { entryId })) as Feedback | null;
-        return own ? [own] : [];
-      }
-    },
-    async shareSetup(setup) {
-      try {
-        return (await client.mutation(fns.shareSetup, setup)) as "shared" | "known";
-      } catch (e) {
-        // The site's reasons (a path it doesn't take, too many shared today) come as the error's data.
-        throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(SETUP_FAILED));
-      }
-    },
-    ownSetup: (slug) => (me ? (client.query(fns.ownSetup, { slug }) as Promise<OwnSetup | null>).catch(() => null) : Promise.resolve(null)),
-    async shareList(list) {
-      try {
-        return ((await client.mutation(fns.shareList, list)) as { slug: string }).slug;
-      } catch (e) {
-        throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(SHARE_FAILED));
-      }
-    },
-    unshareList: async (slug) => void (await client.mutation(fns.unshareList, { slug })),
-    setAnalytics: async (enabled) => void (await setAnalytics({ enabled })),
-    // An older site has none of these: each call fails, which cloud saves takes as "not now".
-    cloudSaves: me
-      ? {
-          mine: (entryId) => client.query(fns.cloudMine, { entryId }) as Promise<CloudMine | null>,
-          usage: () => client.query(fns.cloudUsage, {}) as Promise<CloudUsage | null>,
-          begin: (backup) => client.action(fns.cloudBegin, backup) as Promise<CloudBegun>,
-          finish: (id) => client.action(fns.cloudFinish, { id }) as Promise<boolean>,
-          download: (id) => client.action(fns.cloudDownload, { id }) as Promise<{ url: string; size: number } | null>,
-          remove: async (what) => void (await client.mutation(fns.cloudRemove, what)),
+      },
+      async suggestCorrection(c) {
+        try {
+          await actionsRef.current.suggestCorrection({ ...c, source: "launcher" });
+        } catch (e) {
+          // The site's reasons (too many sent lately, language it doesn't allow) come as the error's data.
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(CORRECTION_FAILED));
         }
-      : null,
-  };
+      },
+      correctionNotices,
+      ownCorrection: (entryId) => (actionsRef.current.me ? (client.query(fns.ownCorrection, { entryId }) as Promise<OwnCorrection | null>).catch(() => null) : Promise.resolve(null)),
+      markCorrectionsSeen: async (ids) => void (await client.mutation(fns.markCorrectionsSeen, { ids }).catch(() => {})),
+      ownReviews: async (entryId) => {
+        if (!actionsRef.current.me) return [];
+        try {
+          return (await client.query(fns.ownReviews, { entryId })) as Feedback[];
+        } catch {
+          // An older site: only the newest.
+          const own = (await client.query(fns.ownReview, { entryId })) as Feedback | null;
+          return own ? [own] : [];
+        }
+      },
+      async shareSetup(setup) {
+        try {
+          return (await client.mutation(fns.shareSetup, setup)) as "shared" | "known";
+        } catch (e) {
+          // The site's reasons (a path it doesn't take, too many shared today) come as the error's data.
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(SETUP_FAILED));
+        }
+      },
+      ownSetup: (slug) => (actionsRef.current.me ? (client.query(fns.ownSetup, { slug }) as Promise<OwnSetup | null>).catch(() => null) : Promise.resolve(null)),
+      async shareList(list) {
+        try {
+          return ((await client.mutation(fns.shareList, list)) as { slug: string }).slug;
+        } catch (e) {
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(SHARE_FAILED));
+        }
+      },
+      unshareList: async (slug) => void (await client.mutation(fns.unshareList, { slug })),
+      setAnalytics: async (enabled) => void (await actionsRef.current.setAnalytics({ enabled })),
+      cloudSaves,
+    }),
+    [ready, user, emailLogin, loadAuthProviders, me, items, collections, correctionNotices, cloudSaves, client],
+  );
   return (
     <AccountContext.Provider value={account}>
       <LiveContext.Provider value={true}>{children}</LiveContext.Provider>

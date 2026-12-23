@@ -91,3 +91,20 @@ test("Large and Extra large, from before there were percentages, come back as 12
     assert.ok(Math.abs((await measure(page)).zoom - 1.25) < 0.001);
   });
 });
+
+test("Settings Interface size dropdown offers sub-90% scales down to 50% and applies zoom cleanly", async () => {
+  await opened({ tvMode: "off" }, 1280, 800, async (page) => {
+    await page.locator(".topbar button[aria-label='Settings']").click();
+    await page.locator(".settings-nav button", { hasText: "UI" }).first().click();
+    const select = page.getByLabel("Interface size");
+    await select.waitFor();
+    const options = await select.locator("option").evaluateAll((els) => els.map((el) => el.textContent?.trim()));
+    assert.deepEqual(options, ["50%", "60%", "70%", "75%", "80%", "90%", "100%", "125%", "150%", "175%", "200%"]);
+    await select.selectOption("0.6");
+    await page.waitForFunction(() => Math.abs((Number(getComputedStyle(document.documentElement).zoom) || 1) - 0.6) < 0.001);
+    await select.selectOption("0.5");
+    await page.waitForFunction(() => Math.abs((Number(getComputedStyle(document.documentElement).zoom) || 1) - 0.5) < 0.001);
+    await select.selectOption("1");
+    await page.waitForFunction(() => Math.abs((Number(getComputedStyle(document.documentElement).zoom) || 1) - 1) < 0.001);
+  });
+});

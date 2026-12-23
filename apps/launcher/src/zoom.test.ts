@@ -12,7 +12,7 @@ describe("nearestInterfaceSize", () => {
   });
 
   it("brings a size past either end back to it", () => {
-    expect(nearestInterfaceSize(0.5)).toBe(0.9);
+    expect(nearestInterfaceSize(0.2)).toBe(0.5);
     expect(nearestInterfaceSize(3)).toBe(2);
   });
 });
@@ -34,5 +34,7 @@ describe("pageZoom", () => {
   it("doesn't shrink a window already narrower than that", () => {
     expect(pageZoom(1.25, false, 720)).toBe(1);
     expect(pageZoom(0.9, false, 720)).toBe(0.9);
+    expect(pageZoom(0.6, false, 720)).toBe(0.6);
+    expect(pageZoom(0.5, false, 1920)).toBe(0.5);
   });
 });

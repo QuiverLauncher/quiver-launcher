@@ -34,6 +34,22 @@ describe("setupFileText", () => {
     expect(await setupFileText({ setupFile: vi.fn() }, undefined)).toBeUndefined();
   });
 
+  it("deduplicates concurrent in-flight requests for the same app", async () => {
+    let resolveFetch!: (value: { text: string; changedAt: number }) => void;
+    const setupFile = vi.fn(
+      () =>
+        new Promise<{ text: string; changedAt: number }>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const p1 = setupFileText({ setupFile }, "concurrent-port");
+    const p2 = setupFileText({ setupFile }, "concurrent-port");
+    const p3 = setupFileText({ setupFile }, "concurrent-port");
+    expect(setupFile).toHaveBeenCalledTimes(1);
+    resolveFetch({ text: '{"format":1}', changedAt: 2 });
+    expect(await Promise.all([p1, p2, p3])).toEqual(['{"format":1}', '{"format":1}', '{"format":1}']);
+  });
+
   it("doesn't hold Play up when the site is slow", async () => {
     const slow = vi.fn(() => new Promise<never>(() => {}));
     expect(await setupFileText({ setupFile: slow }, "slow", 10)).toBeUndefined();
