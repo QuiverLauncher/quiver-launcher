@@ -82,7 +82,12 @@ pub fn refresh(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => open_window(app),
-            "quit" => app.exit(0),
+            "quit" => {
+                if let (Some(window), Some(data)) = (app.get_webview_window("main"), app.try_state::<crate::Data>()) {
+                    crate::window_state::flush(&window, &data.0);
+                }
+                app.exit(0);
+            }
             _ => {}
         })
         .on_tray_icon_event(|icon, event| {

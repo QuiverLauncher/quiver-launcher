@@ -4456,26 +4456,29 @@ fn main_window(
     // Game Mode's window fills the screen (run below), and keeps Desktop Mode's size and place as they were.
     let game_mode = in_game_mode();
     let maximize = !game_mode && window_state::restore(&window, dir);
+    if shown {
+        window.show()?;
+        #[cfg(desktop)]
+        if maximize {
+            let _ = window.maximize();
+        }
+        // However it was placed (where it was saved, or where the desktop put it), it may still be off every connected
+        // screen: brought onto one.
+        if !game_mode {
+            window_state::bring_on_screen(&window);
+        }
+    }
+    // Attach tracking after restore/show/maximize so startup events can't overwrite the saved bounds,
+    // and before `tray::watch` so `CloseRequested` saves the visible geometry before Close-to-tray hides it.
     if !game_mode {
         window_state::track(&window, dir.to_path_buf());
         window_state::keep_on_screen(&window);
     }
     #[cfg(windows)]
     tray::watch(&window);
-    if !shown {
-        return Ok(maximize);
+    if shown {
+        let _ = window.set_focus();
     }
-    window.show()?;
-    #[cfg(desktop)]
-    if maximize {
-        let _ = window.maximize();
-    }
-    // However it was placed (where it was saved, or where the desktop put it), it may still be off every connected
-    // screen: brought onto one.
-    if !game_mode {
-        window_state::bring_on_screen(&window);
-    }
-    let _ = window.set_focus();
     Ok(maximize)
 }
 
