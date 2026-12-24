@@ -206,7 +206,31 @@ test("Background picture picker inside Library look stacks label over descriptio
     const bgHead = panel.locator('.view-section[data-section="background"] > .view-section-head');
     if ((await bgHead.getAttribute("aria-expanded")) !== "true") await bgHead.click();
     const bgBody = panel.locator('.view-section[data-section="background"] > .view-section-body');
+
+    // Off hides irrelevant background controls.
+    assert.equal(await bgBody.locator(".steam-row-line").count(), 0, "Picture controls hidden when Off");
+    assert.equal(await bgBody.getByText("Opacity", { exact: true }).count(), 0, "Opacity hidden when Off");
+
+    // Bubbles shows only Style, Opacity, Speed, Colour (no Picture / Blur colours).
+    await bgBody.locator(".segmented button", { hasText: "Bubbles" }).click();
+    await bgBody.getByText("Opacity", { exact: true }).waitFor();
+    await bgBody.getByText("Speed", { exact: true }).waitFor();
+    await bgBody.getByText("Colour", { exact: true }).waitFor();
+    assert.equal(await bgBody.locator(".steam-row-line").count(), 0, "Picture controls hidden for Bubbles");
+    assert.equal(await bgBody.getByText("Blur colours", { exact: true }).count(), 0, "Blur colours hidden for Bubbles");
+    assert.equal(await bgBody.getByText("Blur", { exact: true }).count(), 0, "Picture Blur hidden for Bubbles");
+
+    // Blurred shows Blur colours + Speed, and hides Speed when Banner is selected.
+    await bgBody.locator(".segmented button", { hasText: "Blurred" }).click();
+    await bgBody.getByText("Blur colours", { exact: true }).waitFor();
+    assert.equal(await bgBody.getByText("Speed", { exact: true }).count(), 1, "Speed shown for Blurred Card/Auto");
+    await bgBody.locator(".segmented button", { hasText: "Banner" }).click();
+    assert.equal(await bgBody.getByText("Speed", { exact: true }).count(), 0, "Speed hidden for Blurred Banner");
+
+    // Picture shows Picture file, Darken, Blur, and nothing overspills the container or footer.
     await bgBody.locator(".segmented button", { hasText: "Picture" }).click();
+    assert.equal(await bgBody.getByText("Speed", { exact: true }).count(), 0, "Speed hidden for Picture");
+    assert.equal(await bgBody.getByText("Colour", { exact: true }).count(), 0, "Colour hidden for Picture");
 
     const row = bgBody.locator(".steam-row-line");
     const name = row.locator(".option-name");
@@ -216,19 +240,67 @@ test("Background picture picker inside Library look stacks label over descriptio
     await desc.waitFor();
     await choose.waitFor();
 
-    const [nameBox, descBox, textBox, btnBox] = await Promise.all([
+    const [nameBox, descBox, textBox, btnBox, bodyBox, footerBox] = await Promise.all([
       name.boundingBox(),
       desc.boundingBox(),
       row.locator(".option-text").boundingBox(),
       choose.boundingBox(),
+      bgBody.boundingBox(),
+      panel.getByRole("button", { name: /Open in Settings/ }).boundingBox(),
     ]);
-    assert.ok(nameBox && descBox && textBox && btnBox, "background picker row boxes measured");
+    assert.ok(nameBox && descBox && textBox && btnBox && bodyBox && footerBox, "background picker row boxes measured");
+    // Container never overlaps the "Open in Settings" footer below it.
+    assert.ok(bodyBox.y + bodyBox.height <= footerBox.y + 1, `Background container (${bodyBox.y + bodyBox.height}) overlapped footer (${footerBox.y})`);
     // Label ("Picture file") sits strictly above the description ("None chosen..."), never squished inline.
     assert.ok(nameBox.y + nameBox.height <= descBox.y + 1, `Picture file label (${nameBox.y + nameBox.height}) collided with description (${descBox.y})`);
     // Text block and Choose button never overlap (either cleanly side-by-side with gap or cleanly stacked).
     const sideBySide = textBox.x + textBox.width <= btnBox.x - 8;
     const stacked = textBox.y + textBox.height <= btnBox.y - 4;
     assert.ok(sideBySide || stacked, `option-text (${JSON.stringify(textBox)}) squished against button (${JSON.stringify(btnBox)})`);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Grid Spacing option scales card gap, search bar margin, and side panel gap, and Layout hides irrelevant options", async () => {
+  const s = await openApp({ state: { library, installs, settings: { library: { playlists: "side" } } } });
+  const { page } = s;
+  try {
+    await page.locator(".library-grid .entry-card").first().waitFor();
+    await page.getByRole("button", { name: /^Library look/ }).first().click();
+    const panel = page.locator(".menu.view-panel");
+    await panel.waitFor();
+
+    const layoutHead = panel.locator('.view-section[data-section="layout"] > .view-section-head');
+    if ((await layoutHead.getAttribute("aria-expanded")) !== "true") await layoutHead.click();
+    const layoutBody = panel.locator('.view-section[data-section="layout"] > .view-section-body');
+
+    // Grid shows Spacing and hides Simple-only Scroll on arrow hover.
+    await layoutBody.getByText("Spacing", { exact: true }).waitFor();
+    assert.equal(await layoutBody.getByText("Scroll on arrow hover").count(), 0, "Simple-only option hidden in Grid");
+
+    const measure = () =>
+      page.evaluate(() => {
+        const grid = document.querySelector(".library-grid");
+        const bar = document.querySelector(".library-bar");
+        const panelled = document.querySelector(".library-panelled");
+        return {
+          cardGap: parseFloat(getComputedStyle(grid).columnGap),
+          barMb: parseFloat(getComputedStyle(bar).marginBottom),
+          panelGap: parseFloat(getComputedStyle(panelled).columnGap),
+        };
+      });
+
+    await layoutBody.locator(".segmented button", { hasText: "Compact" }).click();
+    const compact = await measure();
+    await layoutBody.locator(".segmented button", { hasText: "Normal" }).click();
+    const normal = await measure();
+    await layoutBody.locator(".segmented button", { hasText: "Comfortable" }).click();
+    const comfortable = await measure();
+
+    assert.ok(compact.cardGap < normal.cardGap && normal.cardGap < comfortable.cardGap, `expected card gap to grow: ${JSON.stringify({ compact, normal, comfortable })}`);
+    assert.ok(compact.barMb < normal.barMb && normal.barMb < comfortable.barMb, `expected bar margin to grow: ${JSON.stringify({ compact, normal, comfortable })}`);
+    assert.ok(compact.panelGap < normal.panelGap && normal.panelGap < comfortable.panelGap, `expected side panel gap to grow: ${JSON.stringify({ compact, normal, comfortable })}`);
   } finally {
     await s.close();
   }
@@ -286,7 +358,7 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
     assert.equal(rootOpacity, 1, "resizing never fades the app to blank");
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Settings → UI → Top Bar has no chip to turn Account off.
+    // Settings → UI → Top Bar keeps Account in the strip so it can be reordered, but clicking it cannot hide it.
     await page.locator(".topbar button[aria-label='Settings']").click();
     await page.locator(".settings-nav").waitFor();
     await page.locator('.settings-nav button[data-section="look"]').click();
@@ -297,7 +369,23 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
       if ((await topBarHead.getAttribute("aria-expanded")) === "false") await topBarHead.click();
     }
     await page.locator(".top-bar-chips").waitFor();
-    assert.equal(await page.locator('.top-bar-chips .top-bar-chip[data-button="account"]').count(), 0, "Account cannot be toggled off in Top Bar settings");
+    const accountChip = page.locator('.top-bar-chips .top-bar-chip[data-button="account"]');
+    assert.equal(await accountChip.count(), 1, "Account chip is present for reordering");
+    assert.equal(await accountChip.getAttribute("data-always-shown"), "true", "Account chip is marked always shown");
+    await accountChip.click();
+    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Clicking Account chip cannot hide it");
+    assert.ok((await accountChip.getAttribute("class"))?.includes("on"), "Account chip remains active after click");
+
+    // Reordering Account via keyboard moves it in the top bar.
+    const indexOfAccount = () =>
+      page.evaluate(() => [...document.querySelectorAll(".topbar > [data-topbar-item]")].findIndex((el) => el.dataset.topbarItem === "account"));
+    const beforeIndex = await indexOfAccount();
+    await accountChip.focus();
+    await page.keyboard.press("ContextMenu");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    const afterIndex = await indexOfAccount();
+    assert.ok(afterIndex > beforeIndex, `Account moved right in top bar (${beforeIndex} -> ${afterIndex})`);
     assert.equal(await page.locator('.top-bar-chips .top-bar-chip[data-button="tv"]').count(), 1, "Other buttons remain configurable");
   } finally {
     await s.close();

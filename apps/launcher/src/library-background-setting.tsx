@@ -19,8 +19,8 @@ const SEG_CLASS =
 const SEG_BTN_CLASS =
   "inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-transparent px-2.5 py-[5px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-[background-color,color] duration-180 hover:text-strong aria-[pressed=false]:hover:bg-[color-mix(in_srgb,var(--strong)_8%,transparent)] aria-pressed:bg-[var(--segment-on)] aria-pressed:text-strong aria-pressed:shadow-[0_1px_3px_var(--card-shadow),inset_0_0_0_1px_var(--line-strong)] in-[[data-glide]]:aria-pressed:bg-transparent in-[[data-glide]]:aria-pressed:shadow-none disabled:cursor-not-allowed";
 
-/** Greyed out (`disabled`) unless the Background section's Picture is picked. */
-export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
+/** Picture file, darken, and blur controls shown when the Background section's Picture style is picked. */
+export function BackgroundOptions() {
   const launcher = useLauncher();
   // Library look's: the layout showing's own (LookScope); else the global ones.
   const { settings, setSettings } = useContext(LookScope) ?? launcher;
@@ -37,7 +37,7 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
   const blurPx = BLURS[settings.libraryBackgroundBlur ?? 0];
   const brightness = 1 - DARKENS[settings.libraryBackgroundDarken ?? 0];
   return (
-    <fieldset className="view-fieldset m-0 grid min-w-0 gap-1.5 border-0 bg-transparent p-0 transition-opacity duration-150 disabled:opacity-40 in-[.view-options.sectioned]:py-0.5" disabled={disabled}>
+    <div className="view-fieldset m-0 grid min-w-0 gap-1.5 border-0 bg-transparent p-0 in-[.view-options.sectioned]:py-0.5">
       <div className="steam-row-line flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg p-2 transition-colors duration-180 in-[.view-section-body]:mr-0 in-[.view-section-body]:ml-1">
         <OptionText
           name={
@@ -95,6 +95,6 @@ export function BackgroundOptions({ disabled }: { disabled?: boolean }) {
           <Trans>Quiver couldn't show that picture. It may have been moved or deleted.</Trans>
         </p>
       )}
-    </fieldset>
+    </div>
   );
 }

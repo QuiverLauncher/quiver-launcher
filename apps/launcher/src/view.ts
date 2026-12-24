@@ -61,7 +61,7 @@ export type LibraryView = {
   cardClick: CardClick;
   /** The library's search bar: small, medium or large (0 to 2), with a little more room above and below it as it grows. */
   searchSize: number;
-  /** The room between the banners, the search bar's row and the games: low (as before), medium or high (0 to 2). */
+  /** Grid breathing room (Compact, Normal, Comfortable; 0 to 2): card gaps, section spacing, side panel gap, and bar/banner margins. */
   padding: number;
   /** The search bar in the middle, or at the left with the playlists in the middle in its place. */
   searchAlign: "center" | "left";
@@ -176,9 +176,19 @@ export const hoverStyle = (view: { hoverDarken: number; hoverBlur: number; cardF
  */
 export const libraryGridClass = (view: LibraryView) =>
   `catalog-grid library-grid layout-grid image-${view.image} size-${view.size}${view.names ? "" : " no-names"}${view.names && view.namesInside ? " names-inside" : ""}${view.hoverColour ? ` colour-hover-${view.hoverColour}` : ""}${view.fadeUninstalled ? " fade-uninstalled" : ""}${view.hoverBlur ? " hover-blur" : ""}${view.cardButton === "blue" ? " blue-buttons" : view.hoverDarken ? " light-buttons" : ""}${view.cardClick === "page" ? "" : ` click-${view.cardClick}`}${view.names && view.nameLines !== "one" ? " wrap-names" : ""}${view.names && view.nameLines === "two" ? " two-lines" : ""}`;
-/** And its style: the lines under the name, and the tags' over it, the names keep room for (app.css's --tile-names), and the hover's look. */
+/** Grid card spacing for each Spacing step (Compact, Normal, Comfortable): default cards and small cards. */
+const GRID_GAPS = ["12px", "20px", "32px"] as const;
+const GRID_GAPS_SMALL = ["10px", "16px", "26px"] as const;
+
+/** And its style: the lines under the name, and the tags' over it, the names keep room for (app.css's --tile-names), card gaps, and the hover's look. */
 export const libraryGridStyle = (view: LibraryView) => ({
   "--tile-lines": view.details.filter((d) => d === "subtitle" || d === "rating" || d === "updated" || d === "version" || d === "update").length + (view.details.some((d) => d === "kinds" || d === "ai" || d === "platforms") ? 1 : 0),
+  ...(view.layout === "grid"
+    ? {
+        "--grid-gap": GRID_GAPS[view.padding] ?? GRID_GAPS[1],
+        "--grid-gap-sm": GRID_GAPS_SMALL[view.padding] ?? GRID_GAPS_SMALL[1],
+      }
+    : {}),
   ...hoverStyle(view),
 });
 

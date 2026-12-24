@@ -473,11 +473,11 @@ function FeatureTour() {
         >
           <ChevronLeft size={18} />
         </button>
-        <div className="tour-dots flex flex-wrap justify-center">
+        <div className="tour-dots flex flex-nowrap justify-center">
           {slides.map((slide, i) => (
             <button
               key={slide.key}
-              className={`tour-dot relative h-6 w-6 rounded-full bg-transparent p-0 shadow-none after:absolute after:left-1/2 after:top-1/2 after:h-2 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:transition-[width,background-color] after:duration-250 after:ease-out after:content-[''] motion-reduce:after:transition-none ${i === at ? "after:w-5 after:bg-accent" : "after:w-2 after:bg-line-strong hover:after:bg-muted"}`}
+              className={`tour-dot relative h-6 w-5 max-[400px]:w-[18px] rounded-full bg-transparent p-0 shadow-none after:absolute after:left-1/2 after:top-1/2 after:h-2 after:-translate-x-1/2 after:-translate-y-1/2 after:rounded-full after:transition-[width,background-color] after:duration-250 after:ease-out after:content-[''] motion-reduce:after:transition-none ${i === at ? "after:w-4 after:bg-accent" : "after:w-2 after:bg-line-strong hover:after:bg-muted"}`}
               aria-label={slide.title}
               title={slide.title}
               aria-current={i === at || undefined}

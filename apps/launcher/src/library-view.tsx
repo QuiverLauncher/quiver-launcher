@@ -25,7 +25,6 @@ import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type G
 import { libraryGridClass, libraryGridStyle, ART_SOURCES, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, LIBRARY_MODES, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, artFor, libraryModeOf, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
 import { padUsed, setPadUsed, watchPadUsed } from "./pad-used";
-import { enterLibrary } from "./library-entrance";
 import { forLayout, savePart } from "./layout-settings";
 import { lookViewFor } from "./look-own";
 import { OptionText } from "./settings-heading";
@@ -54,7 +53,7 @@ function viewToggleClass(checked: boolean, opts?: { disabled?: boolean; detail?:
     return `toggle -mx-2 flex cursor-pointer flex-row-reverse items-center justify-between gap-4 rounded-md p-2 text-[13px] font-[550] transition-[background-color,color,opacity] duration-180 hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.view-panel]:[contain:inline-size] in-[.view-options.sectioned]:-mx-2.5 in-[.view-options.sectioned]:px-2.5 in-[.view-options.sectioned]:py-[3px] in-[.view-options.sectioned]:hover:bg-[color-mix(in_srgb,var(--strong)_6%,transparent)] in-[.detail-options:disabled]:opacity-40 ${tone}`;
   }
   const state = opts?.disabled
-    ? "cursor-not-allowed opacity-40 grayscale hover:bg-transparent"
+    ? `cursor-not-allowed opacity-50${checked ? "" : " grayscale"} hover:bg-transparent`
     : 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.view-section-body]:hover:bg-transparent in-[.view-options.sectioned]:hover:bg-black/18 in-[.view-options.sectioned]:[[data-theme="light"]_&]:hover:bg-[color-mix(in_srgb,var(--strong)_6%,transparent)] in-[.view-options.sectioned]:in-[fieldset:disabled]:hover:bg-transparent';
   return `toggle -mx-2 flex flex-row-reverse items-center justify-between gap-4 rounded-lg p-2 text-[13px] font-[550] transition-[background-color,color] duration-180 in-[.view-panel]:[contain:inline-size] in-[.view-section-body]:mr-0 in-[.view-section-body]:ml-1 in-[.view-options.sectioned]:m-0 in-[.view-options.sectioned]:bg-transparent in-[.view-options.sectioned]:px-2.5 in-[.view-options.sectioned]:py-2 ${state} ${tone}`;
 }
@@ -124,7 +123,7 @@ function subscribeSwap(fn: () => void) {
  * The library's contents fading out, then swapping while hidden (`data-library-swap` keeps the newly mounted layout
  * at opacity 0 until its DOM commits), then fading back in: each box's opacity, so the background behind them stays.
  */
-function fadeLibrary(way: "out" | "in", enteringRow = false) {
+function fadeLibrary(way: "out" | "in") {
   const root = document.documentElement;
   const main = document.querySelector<HTMLElement>(".shell > main");
   const hints = document.querySelector<HTMLElement>(".pad-hints");
@@ -145,7 +144,6 @@ function fadeLibrary(way: "out" | "in", enteringRow = false) {
     swapFrame = 0;
     swapFrame2 = requestAnimationFrame(() => {
       swapFrame2 = 0;
-      if (enteringRow && main) enterLibrary(main);
       for (const box of boxes) {
         box.style.transition = `opacity ${SWAP_MS}ms ease`;
         box.style.opacity = "";
@@ -197,7 +195,7 @@ function finishLayoutSwap(committed: LibraryView["layout"]) {
   if (swapPhase !== "committing" || committed !== swapTarget) return;
   swapPhase = "in";
   window.dispatchEvent(new Event("quiver-layout-swap"));
-  fadeLibrary("in", committed === "row");
+  fadeLibrary("in");
 }
 
 /** Another layout picked while a controller's Simple was showing: that one kept, until a controller connects again. */
@@ -699,7 +697,7 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
       className={
         inSettings
           ? "view-options grid w-auto min-w-0 max-w-none gap-1.5"
-          : "view-options sectioned grid h-auto w-full max-w-full grid-cols-2 grid-rows-[auto] content-start gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain min-[601px]:h-[min(540px,calc(100vh-140px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] min-[601px]:min-h-[200px] min-[601px]:w-[min(760px,calc(100vw-60px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] min-[601px]:grid-cols-[200px_minmax(0,1fr)] min-[601px]:grid-rows-[auto_repeat(var(--nav-rows,12),auto)_1fr] min-[601px]:gap-x-4 min-[601px]:gap-y-1"
+          : "view-options sectioned grid h-auto w-full max-w-full grid-cols-2 grid-rows-[auto] content-start gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain min-[601px]:h-[min(540px,calc(100vh-140px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)))] min-[601px]:min-h-[200px] min-[601px]:w-[min(760px,calc(100vw-60px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] min-[601px]:grid-cols-[200px_minmax(0,1fr)] min-[601px]:grid-rows-[auto_repeat(var(--nav-rows,12),auto)_minmax(0,1fr)_auto] min-[601px]:gap-x-4 min-[601px]:gap-y-1"
       }
     >
       {/* The window's title, with its icon, over its sections' buttons (a sheet has its own title bar instead: app.css). */}
@@ -732,28 +730,32 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
           <LookLink group="cards" />
         </div>
       )}
-      {/* First of all: Layout, Grid or List (where the sidebar doesn't fit, the grid is the only layout, and there's no choice to show).
+      {/* First of all: Layout (Grid/List/Simple switcher when the sidebar fits; Spacing for Grid even on narrow phones).
           In the popover, List's switcher is already on the title bar and neither option below applies to List, so omit the section there. */}
-      {showLibrary && fits && (inSettings || cards) && (
+      {showLibrary && ((fits && (inSettings || cards)) || (!fits && cards && layout === "grid")) && (
         <ViewSection id="layout" icon={<LayoutGrid size={15} aria-hidden="true" />} title={t({ message: "Layout", comment: "Library View options: heading over Grid or List" })}>
-          {inSettings && (<div className="view-choice layout-group m-0 grid gap-2 bg-transparent p-0" data-tip={t({ message: "Grid shows your apps as cards, List as names down the side with the app picked open beside them.", comment: "Tooltip in the library's View options: Layout" })}>
+          {inSettings && fits && (<div className="view-choice layout-group m-0 grid gap-2 bg-transparent p-0" data-tip={t({ message: "Grid shows your apps as cards, List as names down the side with the app picked open beside them.", comment: "Tooltip in the library's View options: Layout" })}>
             <Choice bare label={t({ message: "Layout", comment: "Library view option" })} options={LAYOUTS} icons={LAYOUT_ICONS} value={layout} onChange={(layout) => (inSettings || keepViewOpen(), set({ layout }))} />
           </div>)}
-          {/* Not for the Single row layout, whose page fits the window its own way (group-row.tsx). Neither applies to List. */}
-          {cards && (
-            <>
-              {/* Simple's own: greyed out in Grid. */}
-              <label className={viewToggleClass(view.arrowScroll, { disabled: layout !== "row" })} data-tip={t({ message: "In Simple, resting the pointer on the arrow at either end of the row slides it on, every second, until the pointer leaves.", comment: "Tooltip in the library's View options: Scroll on arrow hover" })}>
-                <input className={VIEW_SWITCH_CLASS} type="checkbox" checked={view.arrowScroll} disabled={layout !== "row"} onChange={(e) => set({ arrowScroll: e.target.checked })} />
-                <span className="toggle-text inline-flex min-w-0 items-center gap-[9px] [&>svg]:shrink-0 [&>svg]:text-muted">
-                  <Repeat size={15} aria-hidden="true" />
-                  <Trans comment="Library View options, Simple only: resting the pointer on the row's side arrow scrolls it every second">Scroll on arrow hover</Trans>
-                </span>
-              </label>
-              <fieldset className={VIEW_FIELDSET_CLASS} disabled={view.layout === "row"}>
-                <Choice labelIcon={<SquareDashed size={15} aria-hidden="true" />} label={t({ message: "Padding", comment: "Library view option: the room between the banners, the search bar's row and the games (Compact, Normal or Comfortable)" })} options={PADDINGS} value={String(view.padding) as "0" | "1" | "2"} onChange={(padding) => set({ padding: Number(padding) })} tip={t({ message: "The room between the banners, the search bar's row and the games below.", comment: "Tooltip in the library's View options: Padding" })} />
-              </fieldset>
-            </>
+          {/* Only show options that apply to the active layout: Scroll on arrow hover for Simple, Spacing for Grid. */}
+          {cards && layout === "row" && (
+            <label className={viewToggleClass(view.arrowScroll)} data-tip={t({ message: "In Simple, resting the pointer on the arrow at either end of the row slides it on, every second, until the pointer leaves.", comment: "Tooltip in the library's View options: Scroll on arrow hover" })}>
+              <input className={VIEW_SWITCH_CLASS} type="checkbox" checked={view.arrowScroll} onChange={(e) => set({ arrowScroll: e.target.checked })} />
+              <span className="toggle-text inline-flex min-w-0 items-center gap-[9px] [&>svg]:shrink-0 [&>svg]:text-muted">
+                <Repeat size={15} aria-hidden="true" />
+                <Trans comment="Library View options, Simple only: resting the pointer on the row's side arrow scrolls it every second">Scroll on arrow hover</Trans>
+              </span>
+            </label>
+          )}
+          {cards && layout === "grid" && (
+            <Choice
+              labelIcon={<SquareDashed size={15} aria-hidden="true" />}
+              label={t({ message: "Spacing", comment: "Library view option: card gaps, section spacing, and room around the banners and search bar (Compact, Normal or Comfortable)" })}
+              options={PADDINGS}
+              value={String(view.padding) as "0" | "1" | "2"}
+              onChange={(padding) => set({ padding: Number(padding) })}
+              tip={t({ message: "Controls breathing room across the grid: card spacing, section gaps, side panel gap, and room around the banners and search bar.", comment: "Tooltip in the library's View options: Spacing" })}
+            />
           )}
         </ViewSection>
       )}
@@ -958,95 +960,99 @@ export function ViewOptions({ groups, inSettings, part }: { groups?: boolean; in
         );
       })()}
       {/* What's behind the grid: a picture of the player's own, or something moving. Not in List (which renders no library background) and not on a phone, whose picker gives no path to read a picture by. */}
-      {showLibrary && cards && config.os !== "android" && config.os !== "ios" && (
-        <ViewSection id="background" icon={<ImageIcon size={15} aria-hidden="true" />} title={t({ message: "Background", comment: "Settings → Library look: heading over the picture shown behind the library's grid" })}>
-          <Choice
-            label={t({ message: "Style", comment: "Settings → Library look → Background: what's behind the library's grid, a picture or something moving" })}
-            labelIcon={<Sparkles size={15} aria-hidden="true" />}
-            options={BACKGROUND_EFFECTS}
-            icons={BACKGROUND_EFFECT_ICONS}
-            value={backgroundMode(settings)}
-            onChange={(effect) => setSettings((s) => ({ ...s, libraryBackgroundEffect: effect }))}
-            tip={t({ message: "What's behind the library: a picture of your own, bubbles rising, waves, or the colours of the game you're pointing at, blurred over the whole window.", comment: "Tooltip in Settings → Library look → Background" })}
-          />
-          <fieldset className={VIEW_FIELDSET_CLASS} disabled={backgroundMode(settings) === "off"}>
-            <LevelSlider
-              label={t({ message: "Opacity", comment: "Library view option: how strongly the background shows, its picture, bubbles, waves or game colours (4 steps, 0 to 100%)" })}
-              icon={<Blend size={14} aria-hidden="true" />}
-              value={backgroundLevel(settings)}
-              onChange={(level) => setSettings({ ...settings, libraryBackgroundLevel: level })}
-            />
-          </fieldset>
-          {/* Game colours: the game under the pointer's, or every game's in turn by themselves. */}
-          <fieldset className={VIEW_FIELDSET_CLASS} disabled={backgroundMode(settings) !== "game"}>
+      {showLibrary && cards && config.os !== "android" && config.os !== "ios" && (() => {
+        const bgMode = backgroundMode(settings);
+        const showSpeed = bgMode === "bubbles" || bgMode === "waves" || (bgMode === "game" && (settings.libraryBackgroundGames ?? "hover") !== "banner");
+        return (
+          <ViewSection id="background" icon={<ImageIcon size={15} aria-hidden="true" />} title={t({ message: "Background", comment: "Settings → Library look: heading over the picture shown behind the library's grid" })}>
             <Choice
-              label={t({ message: "Blur colours", comment: "Library view option, Blurred background: whose colours show, the pointed-at game's, the banner's or every game's in turn" })}
-              labelIcon={<Repeat size={15} aria-hidden="true" />}
-              options={GAME_COLOUR_MODES}
-              value={settings.libraryBackgroundGames ?? "hover"}
-              onChange={(mode) => setSettings({ ...settings, libraryBackgroundGames: mode === "hover" ? undefined : mode })}
-              tip={t({ message: "Card: the colours of the game you point at. Banner: the colours of the banner showing at the top of your library. Auto: every game in your library in turn, by themselves, as if the pointer moved to another card every few seconds: every 5 seconds at the slowest Speed, every second at the fastest.", comment: "Tooltip in the library's Background options: Games" })}
+              label={t({ message: "Style", comment: "Settings → Library look → Background: what's behind the library's grid, a picture or something moving" })}
+              labelIcon={<Sparkles size={15} aria-hidden="true" />}
+              options={BACKGROUND_EFFECTS}
+              icons={BACKGROUND_EFFECT_ICONS}
+              value={bgMode}
+              onChange={(effect) => setSettings((s) => ({ ...s, libraryBackgroundEffect: effect }))}
+              tip={t({ message: "What's behind the library: a picture of your own, bubbles rising, waves, or the colours of the game you're pointing at, blurred over the whole window.", comment: "Tooltip in Settings → Library look → Background" })}
             />
-          </fieldset>
-          {/* How fast the bubbles, the waves and the game colours' changes go: not a picture's, which stays still. */}
-          <fieldset className={VIEW_FIELDSET_CLASS} disabled={!["bubbles", "waves", "game"].includes(backgroundMode(settings)) || (backgroundMode(settings) === "game" && settings.libraryBackgroundGames === "banner")}>
-            <LevelSlider
-              label={t({ message: "Speed", comment: "Library view option: how fast the background moves, its bubbles, waves or game colours' changes (4 steps)" })}
-              icon={<Gauge size={14} aria-hidden="true" />}
-              always
-              value={backgroundSpeed(settings).step}
-              onChange={(step) => setSettings({ ...settings, libraryBackgroundSpeed: step })}
-            />
-          </fieldset>
-          {/* The bubbles' and waves' colour: greyed out for the others, as the picture's part is but for Picture. */}
-          <fieldset className={VIEW_FIELDSET_CLASS} disabled={!["bubbles", "waves"].includes(backgroundMode(settings))}>
-            <div className={VIEW_CHOICE_ROW_CLASS} data-tip={t({ message: "The colour the bubbles and waves are drawn in: your accent colour, the colours of the card you're on or of the banner showing, or one of the groups' colours.", comment: "Tooltip in the library's Background options: Colour" })}>
-              <span className="view-label with-icon inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase [&>svg]:shrink-0">
-                <Palette size={15} aria-hidden="true" />
-                {t({ message: "Colour", comment: "Library view option: the colour of the background's bubbles or waves" })}
-              </span>
-              <span className="view-select-wrap with-dot relative flex min-w-0 flex-[0_1_180px]">
-                {/* The colour picked's circle, on the dropdown too (the colour wheel for Card and Banner). */}
-                <span
-                  className="group-color-dot view-select-dot pointer-events-none absolute top-1/2 left-[11px] size-3.5 shrink-0 -translate-y-1/2 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]"
-                  aria-hidden="true"
-                  style={{ background: backgroundFollows(settings) ? WHEEL : (backgroundTint(settings) ?? "var(--accent)") }}
-                />
-                <select className="view-select h-[34px] min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-field pr-3 pl-8 text-[13px] text-fg outline-0 hover:border-muted focus-visible:border-accent focus-visible:shadow-[0_0_0_1px_var(--accent)]" aria-label={t({ message: "Colour", comment: "Library view option: the colour of the background's bubbles or waves" })} value={backgroundTint(settings) || backgroundFollows(settings) ? settings.libraryBackgroundColor : ""} onChange={(e) => setSettings({ ...settings, libraryBackgroundColor: e.target.value || undefined })}>
-                  <option value="">{t({ message: "Accent", comment: "The background's colour: the accent colour, as the rest of Quiver" })}</option>
-                  <option value="card">{t({ message: "Card", comment: "The background's colour: the colours of the card the pointer or the controller is on" })}</option>
-                  <option value="banner">{t({ message: "Banner", comment: "The background's colour: the colours of the banner showing at the top of the library" })}</option>
-                  {GROUP_COLORS.filter(([value]) => value !== "transparent").map(([value, , label]) => (
-                    <option key={value} value={value}>
-                      {i18n._(label)}
-                    </option>
-                  ))}
-                </select>
-                {/* Each colour's circle, for its row in the list (select-picker.ts). */}
-                <span hidden data-option-icons="">
-                  <span data-for="">
-                    <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: "var(--accent)" }} aria-hidden="true" />
-                  </span>
-                  <span data-for="card">
-                    <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: WHEEL }} aria-hidden="true" />
-                  </span>
-                  <span data-for="banner">
-                    <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: WHEEL }} aria-hidden="true" />
-                  </span>
-                  {GROUP_COLORS.filter(([value]) => value !== "transparent").map(([value, hex]) => (
-                    <span key={value} data-for={value}>
-                      <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: hex }} aria-hidden="true" />
-                    </span>
-                  ))}
+            {bgMode !== "off" && (
+              <LevelSlider
+                label={t({ message: "Opacity", comment: "Library view option: how strongly the background shows, its picture, bubbles, waves or game colours (4 steps, 0 to 100%)" })}
+                icon={<Blend size={14} aria-hidden="true" />}
+                value={backgroundLevel(settings)}
+                onChange={(level) => setSettings({ ...settings, libraryBackgroundLevel: level })}
+              />
+            )}
+            {/* Game colours: the game under the pointer's, the banner's, or every game's in turn. */}
+            {bgMode === "game" && (
+              <Choice
+                label={t({ message: "Blur colours", comment: "Library view option, Blurred background: whose colours show, the pointed-at game's, the banner's or every game's in turn" })}
+                labelIcon={<Repeat size={15} aria-hidden="true" />}
+                options={GAME_COLOUR_MODES}
+                value={settings.libraryBackgroundGames ?? "hover"}
+                onChange={(mode) => setSettings({ ...settings, libraryBackgroundGames: mode === "hover" ? undefined : mode })}
+                tip={t({ message: "Card: the colours of the game you point at. Banner: the colours of the banner showing at the top of your library. Auto: every game in your library in turn, by themselves, as if the pointer moved to another card every few seconds: every 5 seconds at the slowest Speed, every second at the fastest.", comment: "Tooltip in the library's Background options: Games" })}
+              />
+            )}
+            {/* How fast the bubbles, the waves and the game colours' changes go. */}
+            {showSpeed && (
+              <LevelSlider
+                label={t({ message: "Speed", comment: "Library view option: how fast the background moves, its bubbles, waves or game colours' changes (4 steps)" })}
+                icon={<Gauge size={14} aria-hidden="true" />}
+                always
+                value={backgroundSpeed(settings).step}
+                onChange={(step) => setSettings({ ...settings, libraryBackgroundSpeed: step })}
+              />
+            )}
+            {/* The bubbles' and waves' colour. */}
+            {(bgMode === "bubbles" || bgMode === "waves") && (
+              <div className={VIEW_CHOICE_ROW_CLASS} data-tip={t({ message: "The colour the bubbles and waves are drawn in: your accent colour, the colours of the card you're on or of the banner showing, or one of the groups' colours.", comment: "Tooltip in the library's Background options: Colour" })}>
+                <span className="view-label with-icon inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase [&>svg]:shrink-0">
+                  <Palette size={15} aria-hidden="true" />
+                  {t({ message: "Colour", comment: "Library view option: the colour of the background's bubbles or waves" })}
                 </span>
-              </span>
-            </div>
-          </fieldset>
-          <BackgroundOptions disabled={backgroundMode(settings) !== "picture"} />
-        </ViewSection>
-      )}
+                <span className="view-select-wrap with-dot relative flex min-w-0 flex-[0_1_180px]">
+                  {/* The colour picked's circle, on the dropdown too (the colour wheel for Card and Banner). */}
+                  <span
+                    className="group-color-dot view-select-dot pointer-events-none absolute top-1/2 left-[11px] size-3.5 shrink-0 -translate-y-1/2 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]"
+                    aria-hidden="true"
+                    style={{ background: backgroundFollows(settings) ? WHEEL : (backgroundTint(settings) ?? "var(--accent)") }}
+                  />
+                  <select className="view-select h-[34px] min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-field pr-3 pl-8 text-[13px] text-fg outline-0 hover:border-muted focus-visible:border-accent focus-visible:shadow-[0_0_0_1px_var(--accent)]" aria-label={t({ message: "Colour", comment: "Library view option: the colour of the background's bubbles or waves" })} value={backgroundTint(settings) || backgroundFollows(settings) ? settings.libraryBackgroundColor : ""} onChange={(e) => setSettings({ ...settings, libraryBackgroundColor: e.target.value || undefined })}>
+                    <option value="">{t({ message: "Accent", comment: "The background's colour: the accent colour, as the rest of Quiver" })}</option>
+                    <option value="card">{t({ message: "Card", comment: "The background's colour: the colours of the card the pointer or the controller is on" })}</option>
+                    <option value="banner">{t({ message: "Banner", comment: "The background's colour: the colours of the banner showing at the top of the library" })}</option>
+                    {GROUP_COLORS.filter(([value]) => value !== "transparent").map(([value, , label]) => (
+                      <option key={value} value={value}>
+                        {i18n._(label)}
+                      </option>
+                    ))}
+                  </select>
+                  {/* Each colour's circle, for its row in the list (select-picker.ts). */}
+                  <span hidden data-option-icons="">
+                    <span data-for="">
+                      <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: "var(--accent)" }} aria-hidden="true" />
+                    </span>
+                    <span data-for="card">
+                      <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: WHEEL }} aria-hidden="true" />
+                    </span>
+                    <span data-for="banner">
+                      <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: WHEEL }} aria-hidden="true" />
+                    </span>
+                    {GROUP_COLORS.filter(([value]) => value !== "transparent").map(([value, hex]) => (
+                      <span key={value} data-for={value}>
+                        <span className="group-color-dot size-3.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]" style={{ background: hex }} aria-hidden="true" />
+                      </span>
+                    ))}
+                  </span>
+                </span>
+              </div>
+            )}
+            {bgMode === "picture" && <BackgroundOptions />}
+          </ViewSection>
+        );
+      })()}
       {!inSettings && (
-        <div className="col-span-full mt-2 flex justify-end border-t border-line pt-2">
+        <div className="col-span-full order-2 mt-2 flex justify-end border-t border-line pt-2 min-[601px]:row-[-2/-1]">
           <button
             type="button"
             className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-link transition-colors hover:bg-field-hover hover:underline"
@@ -1467,7 +1473,7 @@ function ViewSection({ id, icon, title, children }: { id: string; icon: ReactNod
       <div
         className={
           sectioned
-            ? "view-section-body relative isolate col-span-full row-auto order-1 mt-1.5 grid content-start gap-2 border-t-0 p-2.5 before:absolute before:inset-0 before:-z-10 before:rounded-[10px] before:bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] before:content-[''] data-[hidden]:hidden min-[601px]:col-span-1 min-[601px]:col-start-2 min-[601px]:row-[2/-1] min-[601px]:mt-0"
+            ? "view-section-body relative isolate col-span-full row-auto order-1 mt-1.5 grid content-start gap-2 rounded-[10px] border-t-0 bg-[color-mix(in_srgb,var(--strong)_5%,transparent)] p-2.5 data-[hidden]:hidden min-[601px]:col-span-1 min-[601px]:col-start-2 min-[601px]:row-[2/-2] min-[601px]:mt-0 min-[601px]:min-h-0 min-[601px]:overflow-y-auto min-[601px]:overscroll-contain"
             : `view-section-body grid gap-2 ${open ? "" : "invisible -mt-2.5 h-0 overflow-hidden"}`
         }
         data-hidden={!open || undefined}
@@ -1701,7 +1707,7 @@ function LibraryLookPreview() {
       <span className="view-label shrink-0 justify-self-center text-[11px] font-semibold tracking-[0.06em] text-text-3 uppercase">
         <Trans comment="Above a sample card, showing how the options picked look">Preview</Trans>
       </span>
-      <div className="look-preview relative flex h-[190px] gap-2 overflow-hidden rounded-[10px] border border-line bg-bg p-2.5" data-lit={lit ?? undefined} data-size={view.searchSize} data-padding={view.padding} data-side={view.playlists === "side" || undefined}>
+      <div className={`look-preview relative flex h-[190px] ${view.padding === 0 ? "gap-1.5" : view.padding === 2 ? "gap-3.5" : "gap-2"} overflow-hidden rounded-[10px] border border-line bg-bg p-2.5 transition-[gap] duration-[250ms]`} data-lit={lit ?? undefined} data-size={view.searchSize} data-padding={view.padding} data-side={view.playlists === "side" || undefined}>
         {view.layout !== "sidebar" && <LookBackdrop />}
         {view.playlists === "side" && (
           <span
@@ -1755,7 +1761,7 @@ function LibraryLookPreview() {
               ))}
             </span>
           ) : (
-            <span className="look-cards grid min-h-0 flex-1 grid-cols-6 gap-1.5">
+            <span className={`look-cards grid min-h-0 flex-1 grid-cols-6 ${view.padding === 0 ? "gap-1" : view.padding === 2 ? "gap-2.5" : "gap-1.5"} transition-[gap] duration-[250ms]`}>
               {[0, 1, 2, 3, 4, 5].map((n) => (
                 <span
                   key={n}

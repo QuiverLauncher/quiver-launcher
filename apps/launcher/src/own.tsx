@@ -17,19 +17,21 @@ import { native } from "./native";
 import { assetFilterFor } from "./assets";
 import { gameArt, gamesNamed } from "./custom";
 import { Dialog } from "./library";
-import { PanelFormHead } from "./detail";
+import { PanelFormHead, foldersOn } from "./detail";
 
 type Step = "choose" | "repository" | "program" | "folder";
 
 export function AddApp({ onClose, onOpen }: { onClose: () => void; onOpen: (entry: Entry) => void }) {
-  const [step, setStep] = useState<Step>("choose");
+  const { config } = useLauncher();
+  const canUseFolders = foldersOn(config.os);
+  const [step, setStep] = useState<Step>(canUseFolders ? "choose" : "repository");
   const done = (entry: Entry) => (onClose(), onOpen(entry));
   const back = () => setStep("choose");
   return (
     <Dialog label={t`Add an app`} size="lg" className="add-app" onClose={onClose}>
       <div className="detail-body flex flex-col gap-3 px-6 pb-6 pt-5">
-        {step === "choose" && <Choose onPick={setStep} />}
-        {step === "repository" && <FromRepository onBack={back} onDone={done} />}
+        {step === "choose" && canUseFolders && <Choose onPick={setStep} />}
+        {step === "repository" && <FromRepository onBack={canUseFolders ? back : undefined} onDone={done} />}
         {step === "program" && <FromProgram onBack={back} onDone={done} />}
         {step === "folder" && <FromFolder onBack={back} onDone={done} />}
       </div>
@@ -68,22 +70,24 @@ function Choose({ onPick }: { onPick: (step: Step) => void }) {
   );
 }
 
-function Heading({ title, onBack }: { title: string; onBack: () => void }) {
+function Heading({ title, onBack }: { title: string; onBack?: () => void }) {
   return (
     <>
-      <button
-        type="button"
-        className="back-link -mb-1 inline-flex items-center gap-[7px] self-start bg-transparent py-1 text-[13px] font-normal text-text-2 transition-colors hover:text-strong focus-visible:text-strong"
-        onClick={onBack}
-      >
-        <ArrowLeft size={15} /> <Trans>Other ways to add</Trans>
-      </button>
+      {onBack && (
+        <button
+          type="button"
+          className="back-link -mb-1 inline-flex items-center gap-[7px] self-start bg-transparent py-1 text-[13px] font-normal text-text-2 transition-colors hover:text-strong focus-visible:text-strong"
+          onClick={onBack}
+        >
+          <ArrowLeft size={15} /> <Trans>Other ways to add</Trans>
+        </button>
+      )}
       <h2 className="m-0 break-words text-lg font-semibold text-strong">{title}</h2>
     </>
   );
 }
 
-type Done = { onBack: () => void; onDone: (entry: Entry) => void };
+type Done = { onBack?: () => void; onDone: (entry: Entry) => void };
 
 function FromRepository({ onBack, onDone }: Done) {
   const { lookUpRepository, addCustomApp, config } = useLauncher();

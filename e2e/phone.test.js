@@ -136,6 +136,100 @@ test("narrow portrait keeps banner Play, Update and Catalog on one row and short
   }
 });
 
+test("card menu dots keep high contrast on touch and Change artwork grid stays visible on narrow phones", async () => {
+  const s = await openPhone({ device: "Galaxy S8", theme: "dark", state: { library: state.library, installs: state.installs } });
+  try {
+    const { page } = s;
+    const card = page.locator('article[data-slug="test-port"]').first();
+    await card.waitFor();
+    await card.locator(".card-open").tap();
+    const menuBtn = card.locator(".tile-icons .menu-button");
+    await menuBtn.waitFor({ state: "visible" });
+    const style = await menuBtn.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { color: cs.color, bg: cs.backgroundColor, radius: cs.borderRadius };
+    });
+    // Light frosted buttons use crisp dark #15171c ink; dark frosted buttons use #fff — never low-contrast muted grey.
+    assert.ok(
+      style.color === "rgb(21, 23, 28)" || style.color === "rgb(255, 255, 255)",
+      `Expected high-contrast card menu icon color, got ${JSON.stringify(style)}`,
+    );
+
+    // Mock LaunchBox search + artwork so the customize artwork grid renders thumbnails on narrow portrait phone.
+    await page.evaluate(() => {
+      const { invoke } = window.__TAURI_INTERNALS__;
+      const svg = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#38bdf8"/></svg>');
+      window.__TAURI_INTERNALS__.invoke = (cmd, args) => {
+        if (cmd === "launchbox_search") return Promise.resolve([{ id: "1", name: "Test Port", subtitle: "N64" }]);
+        if (cmd === "launchbox_artwork")
+          return Promise.resolve([
+            { id: "a1", url: svg, thumb: svg, category: "Box - Front", width: 600, height: 900 },
+            { id: "a2", url: svg, thumb: svg, category: "Box - Front", width: 600, height: 900 },
+            { id: "a3", url: svg, thumb: svg, category: "Box - Front", width: 600, height: 900 },
+          ]);
+        return invoke(cmd, args);
+      };
+    });
+    // Tapping the 3-dots button opens the card's menu; then open the app's page via Continue Playing to test Change artwork.
+    await menuBtn.tap();
+    await page.locator(".card-menu-panel").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.locator(".continue-page").click();
+    await page.locator(".detail-tabs").waitFor();
+    await page.getByRole("tab", { name: "Manage" }).click();
+    await page.getByRole("button", { name: "Change name or artwork" }).click();
+    const dlg = page.getByRole("dialog");
+    await dlg.waitFor();
+    const firstThumb = dlg.locator('section[data-slot] img[alt="Box - Front"]').first();
+    await firstThumb.waitFor({ state: "attached" });
+    await firstThumb.scrollIntoViewIfNeeded();
+    await firstThumb.waitFor({ state: "visible" });
+    const box = await firstThumb.boundingBox();
+    assert.ok(box && box.width > 40 && box.height > 60, `LaunchBox thumbnail collapsed on phone: ${JSON.stringify(box)}`);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Android hides desktop-only settings/add-app options and shows Grid Spacing in Library look", async () => {
+  const s = await openPhone({ device: "Pixel 7", theme: "dark", state });
+  try {
+    const { page } = s;
+    await page.locator("article").first().waitFor();
+    // Library look on portrait phone shows Layout -> Spacing for Grid view.
+    await page.getByRole("button", { name: /^Library look/ }).first().click();
+    await page.locator(".view-options").waitFor();
+    await page.locator(".view-options button", { hasText: /^Layout$/ }).click();
+    await page.locator(".view-options", { hasText: "Spacing" }).waitFor();
+    await page.keyboard.press("Escape");
+
+    // Add an app on Android opens straight to Git repository (no desktop local executable/folder options).
+    await page.getByRole("button", { name: "Add an app" }).first().click();
+    const dlg = page.getByRole("dialog");
+    await dlg.waitFor();
+    assert.match(await dlg.textContent(), /From a git repository/);
+    assert.doesNotMatch(await dlg.textContent(), /A folder you fill yourself|Other ways to add/);
+    await page.keyboard.press("Escape");
+
+    // Settings omits desktop-only sections & options on Android.
+    await page.getByRole("button", { name: "Settings" }).first().click();
+    const checkSection = async (name, forbidden) => {
+      await page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
+      const text = await page.locator("main").innerText();
+      for (const re of forbidden) assert.doesNotMatch(text, re, `Settings > ${name} should omit ${re} on Android`);
+      await page.locator(".page-layer:not([hidden]) .back-link").click();
+      await page.locator(".settings-nav").waitFor();
+    };
+    await checkSection("General", [/Allow 3-column layout/]);
+    await checkSection("UI", [/In Steam's Game Mode/, /\bWindow\b.*\bFull screen\b/s]);
+    await checkSection("Apps", [/App install folders/]);
+    await checkSection("Navigation", [/Close games with buttons/]);
+    await checkSection("Quiver App", [/Coming from Quiver Launcher 3\?/]);
+  } finally {
+    await s.close();
+  }
+});
+
 test("TV mode on Android locks landscape, shows touch Menu/Exit controls, and backs out cleanly", async () => {
   const s = await openPhone({ device: "Pixel 7", theme: "dark", state });
   try {

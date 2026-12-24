@@ -656,7 +656,7 @@ export function App() {
         {/* Unless the player hid it, or kept just its icon (Settings → Top Bar's Home button). */}
         {brandHome !== "none" && (
           <button
-            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 min-[521px]:[[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto [[data-pad-look]_&]:order-0 [[data-pad-look]_&]:ml-0`}
+            className={`brand${brandIconOnly ? " icon-only" : ""} mr-2 min-[521px]:[[data-compact="3"]_&]:mr-2.5 flex shrink-0 items-center gap-2.5 p-0 max-[520px]:mr-auto`}
             tabIndex={-1}
             aria-label={t`Quiver Launcher: go to your library`}
             onClick={() => switchTab("library")}
@@ -676,7 +676,7 @@ export function App() {
         {/* data-tabs: a controller's shoulder buttons go between them (spatial.ts). */}
         <nav
           data-tabs
-          className={`mr-auto flex gap-1 pr-2 ${brandHome === "full" ? "ml-[clamp(0px,1.5vw,20px)]" : "ml-0"} max-[520px]:order-1 max-[520px]:m-0 max-[520px]:basis-full max-[520px]:pr-0 [[data-compact="1"]_&]:ml-0 [[data-compact="2"]_&]:ml-0 [[data-compact="3"]_&]:ml-0 [[data-compact="3"]_&]:pr-1 [[data-pad-look]_&]:order-2 [[data-pad-look]_&]:m-0 [[data-pad-look]_&]:pr-0 [[data-pad-look]_&]:translate-x-[var(--pages-shift,0px)]`}
+          className={`mr-auto flex gap-1 pr-2 ${brandHome === "full" ? "ml-[clamp(0px,1.5vw,20px)]" : "ml-0"} max-[520px]:order-1 max-[520px]:m-0 max-[520px]:basis-full max-[520px]:pr-0 [[data-compact="1"]_&]:ml-0 [[data-compact="2"]_&]:ml-0 [[data-compact="3"]_&]:ml-0 [[data-compact="3"]_&]:pr-1`}
         >
           <button
             className={`${tab === "library" && !pageOpen && top?.kind !== "game" ? "active " : ""}relative inline-flex h-9 items-center gap-[7px] rounded-lg px-3.5 font-medium text-text-3 transition-[background-color,color] duration-180 hover:bg-field hover:text-strong [&.active]:bg-field [&.active]:text-strong [&>svg]:transition-colors [&>svg]:duration-180 [&.active>svg]:text-accent after:absolute after:inset-x-3 after:bottom-px after:h-0.5 after:scale-x-0 after:rounded after:bg-[color-mix(in_srgb,var(--text-3)_40%,transparent)] after:opacity-0 after:transition-[transform,opacity] after:duration-180 after:content-[''] hover:after:scale-x-100 hover:after:opacity-100 [&.active]:after:scale-x-100 [&.active]:after:bg-accent [&.active]:after:opacity-100 max-[520px]:flex-1 max-[520px]:justify-center [[data-compact="1"]_&]:px-2.5 [[data-compact="2"]_&]:px-2.5 [[data-compact="3"]_&]:h-8 [[data-compact="3"]_&]:px-2 [[data-color="match"]_&]:bg-transparent [[data-pad-look]_&]:isolate [[data-pad-look]_&]:bg-transparent [[data-pad-look]_&]:transition-none [[data-pad-look]_&]:after:hidden [[data-pad-look]_&>svg]:transition-none [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])]:text-text-3 [[data-pad-look][data-heading]_&]:[&.active:not([data-heading])>svg]:text-inherit [[data-pad-look][data-heading]_&]:data-[heading]:text-strong [[data-pad-look][data-heading]_&]:data-[heading]:[&>svg]:text-accent`}
@@ -3398,16 +3398,18 @@ function AppPage({
                         {hasEasySetup(entry) && <EasySetupChip />}
                         {hasPlayed && (
                           <span
-                            className="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums"
+                            className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted tabular-nums"
                             title={install?.lastPlayed ? fullDate(install.lastPlayed) : undefined}
                           >
-                            <Clock size={13} aria-hidden="true" />
-                            <span>{playedSeconds > 0 ? playTimeLabel(playedSeconds) : t`Played`}</span>
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                              <Clock size={13} aria-hidden="true" />
+                              <span>{playedSeconds > 0 ? playTimeLabel(playedSeconds) : t`Played`}</span>
+                            </span>
                             {install?.lastPlayed && (
-                              <>
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <span aria-hidden="true">·</span>
                                 <span>{t`Last played ${relativeTime(install.lastPlayed)}`}</span>
-                              </>
+                              </span>
                             )}
                           </span>
                         )}

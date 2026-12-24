@@ -246,7 +246,7 @@ export function WindowControls({ buttons, maximized }: { buttons: WindowButtons;
   // Settings → UI → Top Bar's Hide window buttons: in full screen, hide the window buttons.
   if (buttons === "fullscreen" && settings.windowButtonsFullscreenOff) return <div className="window-controls-gap w-2 flex-none" aria-hidden="true" />;
   return (
-    <div className='window-controls sticky right-0 z-[1] -my-2.5 ml-1 flex flex-none items-center gap-0.5 self-stretch pr-2 before:mr-1.5 before:h-4 before:w-px before:flex-none before:bg-line before:content-[""] [[data-compact="3"]_&]:ml-0.5 [[data-compact="3"]_&]:before:mr-1 [[data-overflows]_&]:bg-panel [[data-overflows]_&]:pl-1 [[data-color="match"][data-overflows]_&]:bg-bg [[data-pad-look]_&]:order-6 [[data-pad-look]_&]:ml-1'>
+    <div className='window-controls sticky right-0 z-[1] -my-2.5 ml-1 flex flex-none items-center gap-0.5 self-stretch pr-2 before:mr-1.5 before:h-4 before:w-px before:flex-none before:bg-line before:content-[""] [[data-compact="3"]_&]:ml-0.5 [[data-compact="3"]_&]:before:mr-1 [[data-overflows]_&]:bg-panel [[data-overflows]_&]:pl-1 [[data-color="match"][data-overflows]_&]:bg-bg'>
       {buttons !== "close" && (
         <>
           <button className={WINDOW_BTN_CLASS} aria-label={minimize} title={minimize} onClick={() => void native.minimize()}>

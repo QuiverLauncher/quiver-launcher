@@ -163,10 +163,11 @@ export function suspendSpatialNavigation(on: boolean) {
   if (on && halo) {
     cancelAnimationFrame(haloFrame);
     haloFrame = 0;
-    halo.hidden = true;
-    document.documentElement.toggleAttribute("data-halo", false);
+    showHalo(false);
+    ringUnder(false);
     [haloWas, haloDrawn, haloGlide] = [null, null, null];
   } else if (!on) {
+    if (halo) halo.hidden = false;
     queueHalo();
     // The focus put back if it went while suspended (startSpatialNavigation's observer waited meanwhile).
     window.setTimeout(refocus, 50);
@@ -402,7 +403,7 @@ function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[],
  * account's Left is Browse, not the page under the bar). A panel, once in it,
  * is never left by a direction at all (move).
  */
-const AREAS = ".topbar, .library-sidebar, .settings-side, .app-rail, .thread-pane[data-beside], .menu.floating";
+const AREAS = ".topbar, .library-sidebar, .playlist-panel, .settings-side, .app-rail, .thread-pane[data-beside], .menu.floating";
 
 /** Where a library starts for the d-pad: its game (the one last picked, else the first), else the app open beside its sidebar, else Continue playing's Play. */
 const libraryStart = (all: HTMLElement[]) => {
@@ -582,7 +583,8 @@ export function move(direction: Direction) {
   // scroll instead, until the next control is near: so the d-pad reads through it. Not past a dropdown's
   // list's last option, which would scroll the page from under it.
   if (vertical && !inBar && !inStuck && !pickerPanel() && step(current, direction === "down" ? 1 : -1, best)) return;
-  if (!best && vertical) best = land(ahead(direction, current, inStuck ? all.filter((el) => bar?.contains(el)) : all));
+  if (!best && vertical && !(direction === "down" && area?.matches(".playlist-panel")))
+    best = land(ahead(direction, current, inStuck ? all.filter((el) => bar?.contains(el)) : all));
   const intoBar = !inBar && best !== undefined && !!bar?.contains(best);
   if (best) {
     // Not with the focus's own scroll, which jumps it into view: eased there instead. Measured for that before the
@@ -1118,11 +1120,19 @@ function placeHalo() {
   // A card scrolled partly under the library's search bar stuck at the top: cut off at the bar, as the card is.
   const stuck = el.closest("[data-sticky-bar]") ? undefined : stuckBar();
   if (stuck) top = Math.max(top, stuck.edge / zoom);
-  // Its control showing whole, close to what clips it (a pill in a row that scrolls): the box drawn in to fit there,
-  // rather than its rounded frame cut square across.
-  if (rect.top / zoom >= top && rect.left / zoom >= left && rect.bottom / zoom <= low && rect.right / zoom <= far) {
-    const [fitX, fitY] = [Math.max(box.x, left), Math.max(box.y, top)];
-    box = { x: fitX, y: fitY, w: Math.min(box.x + box.w, far) - fitX, h: Math.min(box.y + box.h, low) - fitY };
+  // Its control showing whole on an axis, close to what clips it (a full-width sidebar row, or a pill in a row that
+  // scrolls): draw the box in to fit that axis rather than cutting its rounded border square across. Checked per axis
+  // with 1px tolerance (clientWidth/clientHeight are integer-rounded while getBoundingClientRect is subpixel) so
+  // fractional container widths and vertical ease-scrolling never clip the left/right borders.
+  if (rect.left / zoom >= left - 1 && rect.right / zoom <= far + 1) {
+    const fitL = Number.isFinite(left) ? Math.max(box.x, left + 1) : box.x;
+    const fitR = Number.isFinite(far) ? Math.min(box.x + box.w, far - 1) : box.x + box.w;
+    if (fitR > fitL) box = { ...box, x: fitL, w: fitR - fitL };
+  }
+  if (rect.top / zoom >= top - 1 && rect.bottom / zoom <= low + 1) {
+    const fitT = Number.isFinite(top) ? Math.max(box.y, top + 1) : box.y;
+    const fitB = Number.isFinite(low) ? Math.min(box.y + box.h, low - 1) : box.y + box.h;
+    if (fitB > fitT) box = { ...box, y: fitT, h: fitB - fitT };
   }
   const glow = 48;
   const inset = [box.y - top, box.x + box.w - far, box.y + box.h - low, box.x - left].map((d, i) => Math.max(i === 0 || i === 3 ? -d : d, -glow));
@@ -1175,7 +1185,11 @@ function placeHalo() {
  * main:has(> div:not([hidden]) ...)), so each time the box came or went, as the mouse or the controller took over, the
  * webview restyled every element of a large library's page, some 24,000 and 90 ms.
  */
-const showHalo = (on: boolean) => halo?.classList.toggle("off", !on);
+const showHalo = (on: boolean) => {
+  if (!halo) return;
+  if (on && halo.hidden) halo.hidden = false;
+  halo.classList.toggle("off", !on);
+};
 const haloOff = () => !halo || halo.classList.contains("off");
 /**
  * What has the focus, marked while the box stands in for its ring (app.css's [data-halo-ring]): the one element, where a
@@ -1777,6 +1791,11 @@ export function startSpatialNavigation() {
         e.preventDefault();
         e.stopImmediatePropagation();
         return closePicker();
+      }
+      if (e.key === "Tab") {
+        pointing = false;
+        queueHalo();
+        return;
       }
       const pressed = combo(e);
       // A Steam Deck's Y comes as Space in Steam's desktop layout: Options, as Y is, but in a text field (its space bar).

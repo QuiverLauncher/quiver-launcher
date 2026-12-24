@@ -36,7 +36,8 @@ test("the player's picture shows behind the library's grid and nowhere else, and
     await p.locator('section[aria-label="Library look"] > h3').click();
     const setting = p.locator('.view-section[data-section="background"]');
     await setting.locator(":scope > .view-section-head").click();
-    // Choosing a picture is greyed out until its Picture style is picked.
+    // Choosing a picture is hidden until its Picture style is picked.
+    assert.equal(await setting.locator("button", { hasText: "Choose a picture…" }).count(), 0);
     await setting.locator(".segmented button", { hasText: "Picture" }).click();
     await setting.locator("button:not(:disabled)", { hasText: "Choose a picture…" }).waitFor();
     await reach.install(a);
@@ -90,7 +91,8 @@ test("the player's picture shows behind the library's grid and nowhere else, and
     const head = setting.locator(":scope > .view-section-head");
     if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
     await setting.locator("button", { hasText: "Remove" }).click();
-    await setting.locator("button", { hasText: "Choose a picture…" }).waitFor();
+    await setting.locator('.segmented button[aria-pressed="true"]', { hasText: "Off" }).waitFor();
+    assert.equal(await setting.locator("button", { hasText: "Choose a picture…" }).count(), 0, "picture controls hide when background turns off");
     await p.locator(".topbar nav button", { hasText: "Library" }).click();
     await p.locator(".library-grid").waitFor();
     // Gone once the library, back as it was, takes the change (kept-screen.tsx).

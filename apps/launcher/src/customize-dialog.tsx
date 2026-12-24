@@ -140,11 +140,11 @@ function FullLivePreview({
   onBack: () => void;
 }) {
   return (
-    <div className="relative flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-4 overflow-hidden rounded-xl border border-line bg-bg p-6">
+    <div className="relative flex min-h-[300px] w-full flex-1 flex-col items-center justify-center gap-4 overflow-hidden rounded-xl border border-line bg-bg px-4 pt-13 pb-6">
       <button
         type="button"
         onClick={onBack}
-        className="absolute top-3 right-3 inline-flex h-7 items-center rounded-full border border-accent bg-accent px-3 text-xs font-semibold text-on-accent"
+        className="absolute top-3 right-3 z-10 inline-flex h-7 items-center rounded-full border border-accent bg-accent px-3 text-xs font-semibold text-on-accent"
       >
         <Trans>Back to crop</Trans>
       </button>
@@ -157,7 +157,7 @@ function FullLivePreview({
             </div>
             <span className="max-w-[180px] truncate text-xs font-semibold text-strong">{title}</span>
           </div>
-          <div className="flex w-[240px] flex-col gap-2">
+          <div className="flex w-[240px] max-w-full flex-col gap-2">
             <span className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
               <Trans>Sidebar &amp; list row</Trans>
             </span>
@@ -491,7 +491,7 @@ function ArtworkBrowserPane({
     slot === "box" || slot === "icon" ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3";
 
   return (
-    <div className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col gap-3"}>
+    <div className={hidden ? "hidden" : "flex flex-col gap-3 md:min-h-0 md:flex-1"}>
       {/* Search + clear labeled Game/Type dropdowns */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -585,7 +585,7 @@ function ArtworkBrowserPane({
       )}
 
       {/* Spacious full-width artwork grid with Quiver's rounded pill scrollbar */}
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+      <div className="md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
         {searching || loadingArt ? (
           <div className="grid h-full min-h-[240px] place-items-center text-xs text-muted">
             {searching ? <Trans>Searching…</Trans> : <Trans>Loading artwork…</Trans>}
@@ -1000,10 +1000,10 @@ export function CustomizeDialog({
           </button>
         </div>
 
-        {/* Calm 2-pane studio: Left Slot Rail | Right Single-Task Workspace */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[228px_minmax(0,1fr)] md:overflow-hidden">
+        {/* Calm 2-pane studio: stacked single scroll on phones, 2-pane fixed scroll on md+ */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:grid md:grid-cols-[228px_minmax(0,1fr)] md:overflow-hidden">
           {/* LEFT RAIL: Display name + 5 artwork slots */}
-          <aside className="flex flex-col gap-3 border-b border-line bg-bg/55 p-3.5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
+          <aside className="flex shrink-0 flex-col gap-3 border-b border-line bg-bg/55 p-3.5 md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0">
             <label className="grid gap-1">
               <span className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
                 <Trans>Display name</Trans>
@@ -1095,7 +1095,7 @@ export function CustomizeDialog({
           </aside>
 
           {/* RIGHT PANE: Either "Pick a picture" OR "Frame & crop" — one clear step at a time */}
-          <section className="flex min-h-0 min-w-0 flex-col gap-3.5 p-4" data-slot={slot}>
+          <section className="flex shrink-0 min-w-0 flex-col gap-3.5 p-4 md:min-h-0 md:shrink" data-slot={slot}>
             {/* Active slot header with clear per-slot Reset and mode switch */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
               <div className="min-w-0">
@@ -1196,7 +1196,7 @@ export function CustomizeDialog({
               ))}
 
             {/* Browse pane stays mounted while cropping so going back is instant with zero reloads */}
-            <div className={rightMode === "crop" ? "hidden" : "flex min-h-0 flex-1 flex-col gap-3"}>
+            <div className={rightMode === "crop" ? "hidden" : "flex flex-col gap-3 md:min-h-0 md:flex-1"}>
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-line bg-bg/60 p-1" role="tablist" aria-label={t`Artwork sources`}>
                   <button

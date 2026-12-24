@@ -1622,6 +1622,11 @@ msgstr "Accent"
 msgid "Account"
 msgstr "Account"
 
+#. Settings → Top Bar: tooltip and label for the Account button chip, which can be reordered but cannot be hidden
+#: ../../apps/launcher/src/top-bar-buttons.tsx
+msgid "Account (always shown)"
+msgstr "Account (always shown)"
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
@@ -4189,6 +4194,11 @@ msgstr "Controller support"
 msgid "Controller-specific"
 msgstr "Controller-specific"
 
+#. Tooltip in the library's View options: Spacing
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Controls breathing room across the grid: card spacing, section gaps, side panel gap, and room around the banners and search bar."
+msgstr "Controls breathing room across the grid: card spacing, section gaps, side panel gap, and room around the banners and search bar."
+
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/game-report-prompt.tsx
@@ -4793,7 +4803,6 @@ msgstr "Dismissing clears their installed state while keeping them in your libra
 msgid "Display name"
 msgstr "Display name"
 
-#. Settings → Top Bar: a thin line between the top bar's buttons
 #. Settings → Top Bar: a thin line between the top bar's buttons
 #. Settings → Top Bar: a thin line between the top bar's buttons
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -9657,11 +9666,6 @@ msgstr "Own folder"
 msgid "owner/name, or a repository address (github.com, gitlab.com, codeberg.org, …)"
 msgstr "owner/name, or a repository address (github.com, gitlab.com, codeberg.org, …)"
 
-#. Library view option: the room between the banners, the search bar's row and the games (Compact, Normal or Comfortable)
-#: ../../apps/launcher/src/library-view.tsx
-msgid "Padding"
-msgstr "Padding"
-
 #. Settings → Sounds, Advanced: the sound as the launcher changes page
 #. Settings → Sounds, Advanced: the sound as the launcher changes page
 #: ../../apps/launcher/src/settings-page.tsx
@@ -12724,6 +12728,11 @@ msgstr "Space"
 msgid "Space used"
 msgstr "Space used"
 
+#. Library view option: card gaps, section spacing, and room around the banners and search bar (Compact, Normal or Comfortable)
+#: ../../apps/launcher/src/library-view.tsx
+msgid "Spacing"
+msgstr "Spacing"
+
 #. Reason for reporting a post
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Spam"
@@ -13589,11 +13598,6 @@ msgstr "The release's other files. They may not run on your computer."
 msgid "The release's other files. They may not run on your device."
 msgstr "The release's other files. They may not run on your device."
 
-#. Tooltip in the library's View options: Padding
-#: ../../apps/launcher/src/library-view.tsx
-msgid "The room between the banners, the search bar's row and the games below."
-msgstr "The room between the banners, the search bar's row and the games below."
-
 #. Settings: description under the Discover cards look heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "The same options as Discover's View menu: the card style, long names, and what each card shows, with a preview."
@@ -14167,6 +14171,7 @@ msgstr "Turn off"
 msgid "Turn off cloud saves for {largestName}"
 msgstr "Turn off cloud saves for {largestName}"
 
+#. Setting: the launcher's larger, full-screen look for a controller
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Top bar button, in Settings → Top Bar
