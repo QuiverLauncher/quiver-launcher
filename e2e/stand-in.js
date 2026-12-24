@@ -154,6 +154,8 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     find_existing_install: ({ path }) => files.existingInstalls?.[path] ?? null,
     controllers: () => [],
     list_protons: () => [],
+    prefix_layout: () => "other",
+    flatten_prefix: () => null,
     automatic_runner: () => null,
     installed_mods: () => [],
     mod_packages: () => [],

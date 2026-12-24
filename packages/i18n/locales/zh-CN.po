@@ -7851,6 +7851,10 @@ msgstr ""
 msgid "Low-pitch click"
 msgstr ""
 
+#: ../../apps/launcher/src/launch-options.tsx
+msgid "Lutris and winetricks can't use this prefix as it is, because Proton keeps its Windows files in a pfx folder inside it. This moves them up into the prefix's folder, and leaves pfx as a link to it, so Proton keeps working. Close the app first."
+msgstr ""
+
 #. Why a save backup was made: the player pressed Back up now
 #. Why a save backup was made: the player pressed Back up now
 #: ../../apps/launcher/src/saves-tab.tsx
@@ -7906,6 +7910,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Make this game visible in your library again"
+msgstr ""
+
+#. Launch options: changes how the Proton prefix is laid out so Lutris and winetricks can use it
+#: ../../apps/launcher/src/launch-options.tsx
+msgid "Make this prefix work with Lutris"
 msgstr ""
 
 #. Beside the library's Group by icon, one word: grouped by console maker
@@ -13948,6 +13957,10 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 msgid "This playlist isn't shared any more."
 msgstr "此播放列表已停止共享。"
+
+#: ../../apps/launcher/src/launch-options.tsx
+msgid "This prefix now works with Lutris and winetricks. Point them at the same folder."
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "This project only publishes pre-releases, so Quiver Launcher offers its newest one."

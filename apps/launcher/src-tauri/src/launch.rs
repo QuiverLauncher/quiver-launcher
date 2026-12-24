@@ -150,6 +150,86 @@ pub fn lay_out_prefix(prefix: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// How a prefix folder is laid out, for Launch options to offer making it work with Lutris and winetricks.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum PrefixLayout {
+    /// Not made yet, or not one (a file, a Wine prefix with no `pfx`).
+    Other,
+    /// What `lay_out_prefix` makes: the Windows files in the folder, `pfx` a link to it. Lutris and winetricks can use it.
+    Flat,
+    /// Proton's own, as Steam keeps it: the Windows files in a real `pfx` folder.
+    Steam,
+}
+
+pub fn prefix_layout(prefix: &Path) -> PrefixLayout {
+    match std::fs::symlink_metadata(prefix.join("pfx")) {
+        Ok(m) if m.is_dir() => PrefixLayout::Steam,
+        Ok(m) if m.file_type().is_symlink() => PrefixLayout::Flat,
+        _ => PrefixLayout::Other,
+    }
+}
+
+/// Whether a program of the player's is running in the prefix: Wine, Proton or Steam's environment names it
+/// (`WINEPREFIX`, `STEAM_COMPAT_DATA_PATH`). Linux only, where processes list their environment; elsewhere false.
+fn prefix_in_use(prefix: &Path) -> bool {
+    let Ok(prefix) = prefix.canonicalize() else { return false };
+    let Ok(procs) = std::fs::read_dir("/proc") else { return false };
+    let names = [b"WINEPREFIX=".as_slice(), b"STEAM_COMPAT_DATA_PATH=".as_slice()];
+    procs.flatten().any(|p| {
+        let Ok(env) = std::fs::read(p.path().join("environ")) else { return false };
+        env.split(|b| *b == 0).any(|var| {
+            names.iter().any(|name| {
+                var.strip_prefix(*name).is_some_and(|v| {
+                    let v = PathBuf::from(String::from_utf8_lossy(v).into_owned());
+                    // A Proton prefix's own `pfx` counts as the prefix.
+                    v.canonicalize().is_ok_and(|v| v == prefix || v == prefix.join("pfx"))
+                })
+            })
+        })
+    })
+}
+
+/// Changes a Proton prefix kept as Steam does (Windows files in `pfx/`) to the layout `lay_out_prefix` makes for a new
+/// one: the files moved up into the folder, `pfx` a link to it. Every file keeps its name and contents, and Proton
+/// reads them through `pfx` as before. Nothing is done while a program runs in it, or if the folder already holds a file
+/// of the same name as one in `pfx`; and a move that fails part-way is undone.
+pub fn flatten_prefix(prefix: &Path) -> Result<(), String> {
+    if prefix_layout(prefix) != PrefixLayout::Steam {
+        return Ok(());
+    }
+    if prefix_in_use(prefix) {
+        return Err("A program is running in this prefix. Close it, then try again.".into());
+    }
+    let pfx = prefix.join("pfx");
+    let names: Vec<std::ffi::OsString> = std::fs::read_dir(&pfx).map_err(|e| e.to_string())?.flatten().map(|e| e.file_name()).collect();
+    if let Some(taken) = names.iter().find(|n| std::fs::symlink_metadata(prefix.join(n)).is_ok()) {
+        return Err(format!("The prefix already has a {} next to its pfx folder, so Quiver left it as it is.", taken.to_string_lossy()));
+    }
+    let undo = |moved: &[std::ffi::OsString]| {
+        for name in moved.iter().rev() {
+            let _ = std::fs::rename(prefix.join(name), pfx.join(name));
+        }
+    };
+    let mut moved = Vec::new();
+    for name in &names {
+        if let Err(e) = std::fs::rename(pfx.join(name), prefix.join(name)) {
+            undo(&moved);
+            return Err(format!("Couldn't move {}: {e}", name.to_string_lossy()));
+        }
+        moved.push(name.clone());
+    }
+    #[cfg(unix)]
+    let linked = std::fs::remove_dir(&pfx).and_then(|_| std::os::unix::fs::symlink(".", &pfx));
+    #[cfg(not(unix))]
+    let linked: std::io::Result<()> = Err(std::io::Error::other("Only Linux has these prefixes."));
+    if let Err(e) = linked {
+        let _ = std::fs::create_dir(&pfx);
+        undo(&moved);
+        return Err(format!("Couldn't finish changing the prefix: {e}"));
+    }
+    Ok(())
+}
+
 /// The folders 3.x kept an app's prefix in, in the app's folder, unless the player named another: Proton's
 /// compatdata, and Wine's prefix (its WindowsRunnerService).
 pub const V3_PREFIXES: [&str; 2] = [".steam-compat-data", ".wine-prefix"];
@@ -391,6 +471,45 @@ pub fn drive_gone(path: &Path, drive: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn a_prefix_kept_as_steam_does_is_changed_to_the_new_layout_with_its_files_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let prefix = root.path().join("game");
+        let pfx = prefix.join("pfx");
+        std::fs::create_dir_all(pfx.join("drive_c/users/steamuser")).unwrap();
+        std::fs::create_dir_all(pfx.join("dosdevices")).unwrap();
+        std::os::unix::fs::symlink("../drive_c", pfx.join("dosdevices/c:")).unwrap();
+        std::fs::write(pfx.join("drive_c/users/steamuser/save.dat"), "save").unwrap();
+        std::fs::write(pfx.join("user.reg"), "reg").unwrap();
+        std::fs::write(prefix.join("version"), "v").unwrap();
+        assert_eq!(prefix_layout(&prefix), PrefixLayout::Steam);
+        flatten_prefix(&prefix).unwrap();
+        assert_eq!(prefix_layout(&prefix), PrefixLayout::Flat);
+        assert_eq!(std::fs::read_to_string(prefix.join("drive_c/users/steamuser/save.dat")).unwrap(), "save");
+        // Through pfx, as Proton reads them, and the link inside dosdevices still reaches drive_c.
+        assert_eq!(std::fs::read_to_string(pfx.join("user.reg")).unwrap(), "reg");
+        assert!(prefix.join("dosdevices/c:").is_dir());
+        assert_eq!(std::fs::read_to_string(prefix.join("version")).unwrap(), "v");
+        // Done again, or on any other layout: nothing to do.
+        flatten_prefix(&prefix).unwrap();
+        flatten_prefix(&root.path().join("nothing")).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_prefix_with_a_clashing_file_is_left_as_it_was() {
+        let root = tempfile::tempdir().unwrap();
+        let prefix = root.path().join("game");
+        std::fs::create_dir_all(prefix.join("pfx/drive_c")).unwrap();
+        std::fs::write(prefix.join("pfx/user.reg"), "a").unwrap();
+        std::fs::write(prefix.join("user.reg"), "b").unwrap();
+        assert!(flatten_prefix(&prefix).unwrap_err().contains("user.reg"));
+        assert_eq!(prefix_layout(&prefix), PrefixLayout::Steam);
+        assert_eq!(std::fs::read_to_string(prefix.join("pfx/user.reg")).unwrap(), "a");
+        assert!(prefix.join("pfx/drive_c").is_dir() && !prefix.join("drive_c").exists());
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_new_prefix_is_laid_out_for_lutris_and_one_with_files_is_left_alone() {
