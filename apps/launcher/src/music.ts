@@ -9,14 +9,8 @@ import type { MusicPlaylist } from "./store";
 import { native } from "./native";
 
 export const DEFAULT_MUSIC_VOLUME = 0.2;
-/**
- * Quiver's own music, in the launcher (public/music): what the first start's setup offers. Its setting is this name,
- * not a file's path. "Ethos" by Epic Spectrum, free to use, from freetouse.com.
- */
-export const BUILT_IN_MUSIC = "quiver:ethos";
-/** The built-in music's name, for Settings to show in place of a file's. */
-export const BUILT_IN_MUSIC_NAME = "Ethos – Epic Spectrum (freetouse.com)";
-const BUILT_IN_MUSIC_URL = "/music/ethos.mp3";
+/** Legacy built-in track ids (e.g. `"quiver:ethos"` from earlier versions) are ignored rather than read as disk paths. */
+export const isRemovedBuiltInMusic = (file: string) => file.startsWith("quiver:");
 const FADE_MS = 500;
 /** A game started that never took the launcher's place (no window, or it failed): the music comes back after this. */
 const HOLD_MS = 20_000;
@@ -59,8 +53,10 @@ export function watchMusicProblem(watch: () => void) {
 
 /** The music list's files that play: those on, in groups that are on; the one chosen file before there was a list. */
 export function musicQueue(music: string | undefined, list: MusicPlaylist | undefined): string[] {
-  if (!list) return music ? [music] : [];
-  return list.groups.filter((g) => !g.off).flatMap((g) => g.files.filter((f) => !g.offFiles?.includes(f)));
+  if (!list) return music && !isRemovedBuiltInMusic(music) ? [music] : [];
+  return list.groups
+    .filter((g) => !g.off)
+    .flatMap((g) => g.files.filter((f) => !isRemovedBuiltInMusic(f) && !g.offFiles?.includes(f)));
 }
 
 let queue: string[] = [];
@@ -121,8 +117,7 @@ export function musicForGame() {
 }
 
 async function load(from: string) {
-  // Quiver's own: played from the launcher's files, as it comes.
-  if (from === BUILT_IN_MUSIC) return start(BUILT_IN_MUSIC_URL);
+  if (isRemovedBuiltInMusic(from)) return;
   // Gone since it was picked, most likely: moved, renamed or deleted.
   const bytes = await native.readMusic(from).catch(() => (report(t`Quiver couldn't open that music file. It may have been moved or deleted.`), null));
   if (from !== path || !bytes) return;

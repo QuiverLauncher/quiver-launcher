@@ -36,7 +36,7 @@ import { useGameArts } from "./game-art";
 import { keepsTab, libraryGridClass, libraryGridStyle, keptFilters, type LibraryFilters } from "./view";
 import { track } from "./telemetry";
 import { native } from "./native";
-import { CUSTOMISE_CARDS, CardArt, GroupBySelect, PlatformChoice, ViewOptions, openViewSection, viewReopen, showCardScale, useLibraryView, usePlatforms, useSidebarFits } from "./library-view";
+import { CardArt, GroupBySelect, PlatformChoice, ViewOptions, openViewSection, viewReopen, showCardScale, useLibraryView, usePlatforms, useSidebarFits } from "./library-view";
 import { PLATFORMS, forPlatforms, type Platform } from "./platforms";
 import { GroupRow } from "./group-row";
 /** The Single row layout's cards drawn at first, and added each time it nears the last of them (about two screens). */
@@ -239,12 +239,6 @@ export function LibraryPage({
   // The same on the search bar: Customise search bar.
   const searchMenu = useRef<((x: number, y: number) => void) | null>(null);
   const customiseSearch = () => (openViewSection("search-bar"), viewOpener.current?.(0, 0));
-  // A card's menu: Customise cards, Library look at its first Cards section.
-  useEffect(() => {
-    const cards = () => (openViewSection("card-shape"), viewOpener.current?.(0, 0));
-    window.addEventListener(CUSTOMISE_CARDS, cards);
-    return () => window.removeEventListener(CUSTOMISE_CARDS, cards);
-  }, []);
   // A right-click anywhere else on the library's page (what has a menu of its own keeps it): Library look, which opens it.
   const libraryMenu = useRef<((x: number, y: number) => void) | null>(null);
   const libraryBox = useRef<HTMLDivElement>(null);

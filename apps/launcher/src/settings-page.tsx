@@ -21,7 +21,7 @@ import { useAccount } from "./account";
 import { WHEEL_SPEEDS, pageArea } from "./spatial";
 import { native, type AppsMoving, type MovingApp, type WebviewCacheStatus } from "./native";
 import { sizeLabel } from "./downloads";
-import { BUILT_IN_MUSIC, BUILT_IN_MUSIC_NAME, DEFAULT_MUSIC_VOLUME, musicPlaying, musicProblem, musicQueue, playNow, watchMusicPlaying, watchMusicProblem } from "./music";
+import { DEFAULT_MUSIC_VOLUME, isRemovedBuiltInMusic, musicPlaying, musicProblem, musicQueue, playNow, watchMusicPlaying, watchMusicProblem } from "./music";
 import { BrowseCardOptions, PlatformChoice, useBannerScroll, ViewOptions } from "./library-view";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Snapshots } from "./recovery";
@@ -120,7 +120,7 @@ export function SettingsPage({
   /** "copies", "cloud": Apps, at its Game copies or App cloud saves. */
   start?: Section | "copies" | "cloud" | "app-updates";
   /** A part of the section to show: "v3", bringing over a Quiver Launcher 3 library (the library's banner); "top-bar", General's Top Bar (the top bar's menu); "library-look" / "library-cards", Library look's quick links. */
-  anchor?: "v3" | "top-bar" | "rows" | "library-look" | "library-cards";
+  anchor?: "v3" | "top-bar" | "library-look" | "library-cards";
 }) {
   const sideBySide = useSideBySide();
   // Cloud saves are for computers, riding on save backups.
@@ -388,7 +388,6 @@ export function SettingsPage({
                 section={section}
                 v3={anchor === "v3"}
                 topBar={anchor === "top-bar"}
-                rows={anchor === "rows"}
                 look={anchor === "library-look" ? "library" : anchor === "library-cards" ? "cards" : undefined}
                 part={start === "copies" || start === "cloud" || start === "app-updates" ? start : undefined}
                 onRunSetup={onRunSetup}
@@ -723,29 +722,11 @@ function LayoutPick({ edit, only }: { edit: PartEdit; only?: Layout[] }) {
   );
 }
 
-function ScrollSettings({ rows }: { rows?: boolean }) {
+function ScrollSettings() {
   const { settings, setSettings } = useLauncher();
   const rowsEdit = usePartEdit("rows");
   const bannerScroll = useBannerScroll(rowsEdit.editing === "global" ? undefined : rowsEdit.editing);
   const rs = rowsEdit.s;
-  // Opened from a card's menu (Scroll behavior): its part open, Mouse hover in sight.
-  const rowsAt = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!rows) return;
-    const frame = requestAnimationFrame(() => {
-      const at = rowsAt.current;
-      const part = at?.closest<HTMLElement>(".settings-section");
-      if (!at || !part) return;
-      const h = part.querySelector<HTMLElement>(":scope > h3");
-      const name = (h?.querySelector(".heading-title") ?? h)?.textContent ?? "";
-      const side = [...document.querySelectorAll<HTMLElement>(".settings-side-item")].find((b) => b.dataset.key?.endsWith(`/${name}`));
-      if (side) {
-        if (!part.hasAttribute("data-side-open")) side.click();
-      } else if (part.dataset.folded === "true") h?.click();
-      requestAnimationFrame(() => (at.nextElementSibling ?? at).scrollIntoView({ block: "start", behavior: "smooth" }));
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [rows]);
   return (
     <>
       <SettingsGroup icon={<Mouse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Controllers → Controls: the group of the mouse wheel's speed and smooth scrolling">Mouse and scrolling</Trans>} />
@@ -768,7 +749,6 @@ function ScrollSettings({ rows }: { rows?: boolean }) {
         <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.smoothScrollOff} onChange={(e) => setSettings({ ...settings, smoothScrollOff: e.target.checked ? undefined : true })} />
         <Trans comment="Setting: the mouse wheel and a controller's steps ease the page there, rather than jumping">Smooth scrolling</Trans>
       </label>
-      <span ref={rowsAt} hidden />
       <SettingsGroup icon={<MousePointer2 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Navigation → Mouse: how the mouse and its wheel move along banners and card rows">Mouse hover</Trans>} extra={<LayoutPick edit={rowsEdit} only={["grid", "row"]} />} />
       <div className={`${HOME_CHOICE_CLASS} mouse-hover`}>
         <div className={HOME_CHOICE_ROW_CLASS}>
@@ -1245,7 +1225,7 @@ function useFolding(page: { current: HTMLElement | null }) {
 }
 
 /** What a section has. */
-function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; rows?: boolean; look?: "library" | "cards"; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
+function SectionBody({ section, v3, topBar, look, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; look?: "library" | "cards"; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
   const { config } = useLauncher();
   switch (section) {
     case "general":
@@ -1286,7 +1266,7 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
             summary={t({ message: "Set up your mouse", comment: "Settings: short description under the Mouse heading" })}
             details={t({ message: "How fast the mouse wheel scrolls, and how it moves along the library's rows.", comment: "Settings: description under the Mouse heading, while it's open" })}
           >
-            <ScrollSettings rows={rows} />
+            <ScrollSettings />
           </SubSection>
           <SubSection icon={<Gamepad2 size={17} aria-hidden="true" />} title={t({ message: "Controller", comment: "Heading in Settings → Navigation: using controllers, the hints, swapping buttons and closing a game" })}
             summary={t({ message: "Set up your controllers", comment: "Settings: short description under the Controller heading" })}
@@ -2178,7 +2158,16 @@ function MusicSetting() {
   // Multi-group background music playlist (Generic first, seeded with any legacy single music track).
   const ROWS = 6;
   const generic = t({ message: "Generic", comment: "Settings → Sounds: the music list's first group, for any music" });
-  const playlist: MusicPlaylist = settings.musicPlaylist ?? { groups: [{ name: generic, files: music ? [music] : [] }] };
+  const initialMusic = music && !isRemovedBuiltInMusic(music) ? [music] : [];
+  const rawPlaylist: MusicPlaylist = settings.musicPlaylist ?? { groups: [{ name: generic, files: initialMusic }] };
+  const playlist: MusicPlaylist = {
+    ...rawPlaylist,
+    groups: rawPlaylist.groups.map((g) => ({
+      ...g,
+      files: g.files.filter((f) => !isRemovedBuiltInMusic(f)),
+      ...(g.offFiles ? { offFiles: g.offFiles.filter((f) => !isRemovedBuiltInMusic(f)) } : {}),
+    })),
+  };
   const groups = playlist.groups;
   const [openAt, setOpenAt] = useState(0);
   const at = Math.min(openAt, Math.max(0, groups.length - 1));
@@ -2512,7 +2501,7 @@ function MusicSetting() {
               style={{ left: dragging.x + 12, top: dragging.y + 8 }}
             >
               <Music size={14} aria-hidden="true" className="text-accent" />
-              {dragging.file === BUILT_IN_MUSIC ? BUILT_IN_MUSIC_NAME : dragging.file.split(/[\\/]/).pop()}
+              {dragging.file.split(/[\\/]/).pop()}
             </div>,
             document.body,
           )}
@@ -2643,7 +2632,7 @@ function MusicSetting() {
                     onPointerDown={(e) => startDrag(e, file)}
                   >
                     <span className="min-w-0 flex-1 truncate font-medium">
-                      {file === BUILT_IN_MUSIC ? BUILT_IN_MUSIC_NAME : file.split(/[\\/]/).pop()}
+                      {file.split(/[\\/]/).pop()}
                     </span>
                     <button
                       type="button"

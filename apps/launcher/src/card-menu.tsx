@@ -11,7 +11,7 @@
 import { holdOpens } from "./card-touch";
 import { createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as PointerEv, type PointerEventHandler, type ReactNode } from "react";
-import { AppWindow, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleMinus, Clock, CloudDownload, Download, ExternalLink, Eye, EyeOff, FilePlus, FileSearch, Folder, FolderDown, FolderInput, FolderOpen, FolderPen, Gamepad2, HardDrive, HardDriveDownload, History, Info, ListPlus, Loader, Monitor, MoreHorizontal, MoveHorizontal, Pencil, Play, Plus, RefreshCw, Rocket, RotateCw, Search, Settings2, SkipForward, SlidersHorizontal, SquareCheck, SquareMenu, Tag, Tags, Trash2, X, Zap } from "lucide-react";
+import { AppWindow, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleMinus, Clock, CloudDownload, Download, ExternalLink, Eye, EyeOff, FilePlus, FileSearch, Folder, FolderDown, FolderInput, FolderOpen, FolderPen, Gamepad2, HardDrive, HardDriveDownload, History, Info, ListPlus, Loader, Monitor, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Rocket, RotateCw, Search, Settings2, SkipForward, SquareCheck, SquareMenu, Tag, Tags, Trash2, X, Zap } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
@@ -33,7 +33,6 @@ import { opensOwnLauncher, ownLauncherAction, useOwnLauncher } from "./launch-op
 import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
 import { haloMoved } from "./spatial";
 import { useTickToggle, useTicked } from "./library-ticking";
-import { CUSTOMISE_CARDS } from "./library-view";
 
 /** How long a finger stays down before it's a long press, in ms. */
 const LONG_PRESS = 500;
@@ -130,7 +129,7 @@ export function GameMenu({
             {(close) => (
               <>
                 {heading && <div className={MENU_HEADING}>{heading}</div>}
-                <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} card={where === "card"} />
+                <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} />
               </>
             )}
           </Popover>
@@ -162,7 +161,7 @@ export function GameMenu({
 /** In-card menu for Simple layout (.bottom-row) cards. */
 function InCardMenu({ entry, onOpen, label, close }: { entry: Entry; onOpen: () => void; label: string; close: () => void }) {
   const escape = useRef<(() => boolean) | null>(null);
-  return <InCardPanel label={label} close={close} escape={escape}>{(done) => <MenuItems entry={entry} onOpen={onOpen} close={done} escape={escape} card inCard />}</InCardPanel>;
+  return <InCardPanel label={label} close={close} escape={escape}>{(done) => <MenuItems entry={entry} onOpen={onOpen} close={done} escape={escape} inCard />}</InCardPanel>;
 }
 
 /**
@@ -599,11 +598,7 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 }
 
 /** The menu's items, made anew each time it opens. */
-/** A card's menu asks for Settings → Navigation at Mouse and rows (its Scroll behavior; App.tsx opens it). */
-export const SCROLL_SETTINGS = "quiver-scroll-settings";
-
-/** `card`: a library card's, ending with Customise cards. */
-function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; card?: boolean; inCard?: boolean }) {
+function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; inCard?: boolean }) {
   const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames, hidePackGame } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // More, unfolded: everything past the main items.
@@ -1172,13 +1167,6 @@ function MenuItems({ entry, onOpen, close, escape, card, inCard }: { entry: Libr
           {inLibrary && opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}
           {!inCard && tagsPanel}
           {tickToggle && inLibrary && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
-        </>
-      )}
-      {card && (
-        <>
-          <hr className={hrClass} />
-          {item({ glyph: <SlidersHorizontal size={15} aria-hidden="true" />, text: t({ message: "Custom. card look", comment: "Menu item on a library card's menu, Customise short: opens Library look at its Cards" }), act: () => window.dispatchEvent(new Event(CUSTOMISE_CARDS)) })}
-          {item({ glyph: <MoveHorizontal size={15} aria-hidden="true" />, text: t({ message: "Scroll behavior", comment: "Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows" }), act: () => window.dispatchEvent(new Event(SCROLL_SETTINGS)) })}
         </>
       )}
     </div>

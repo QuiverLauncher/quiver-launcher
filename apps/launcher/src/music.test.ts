@@ -99,6 +99,17 @@ test("hidden, it stops at once, where a fade's timers would crawl", async () => 
   expect(audio().volume).toBe(0);
 });
 
+test("legacy built-in music ids are ignored cleanly without reading from disk", async () => {
+  const { musicQueue, setMusic, musicProblem } = await import("./music");
+  readMusic.mockClear();
+  expect(musicQueue("quiver:ethos", undefined)).toEqual([]);
+  expect(musicQueue(undefined, { groups: [{ name: "Generic", files: ["quiver:ethos", "C:/Music/theme.mp3"] }] })).toEqual(["C:/Music/theme.mp3"]);
+  setMusic({ music: "quiver:ethos" });
+  await settle();
+  expect(readMusic).not.toHaveBeenCalled();
+  expect(musicProblem()).toBeNull();
+});
+
 test("a file that's gone says so", async () => {
   readMusic.mockRejectedValueOnce(new Error("os error 2"));
   const { setMusic, musicProblem } = await import("./music");

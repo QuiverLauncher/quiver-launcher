@@ -1,7 +1,6 @@
 import { Fragment, Suspense, lazy, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { enterLibrary } from "./library-entrance";
 import { PageScrollbar } from "./overlay-scrollbar";
-import { SCROLL_SETTINGS } from "./card-menu";
 import type { Layout } from "./view";
 
 /** The top bar's layout buttons' layouts (top-bar-buttons.tsx). */
@@ -10,7 +9,7 @@ import { setOthersPlaying, setUiSounds, sound } from "./ui-sound";
 import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
-import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
+import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
 import { Gamepad, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -105,7 +104,7 @@ type View =
   | { kind: "app"; entry: Entry; at?: PageAt; navFocus?: "prev" | "next" }
   | { kind: "game"; game: GameLink }
   | { kind: "downloads" }
-  | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "rows" | "library-look" | "library-cards" }
+  | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "library-look" | "library-cards" }
   // ("copies" and "cloud": Apps, at its Game copies or App cloud saves.)
   // A discussion opens in Community, at it, from wherever there's a link to one (a followed one's, the site's).
   | { kind: "community"; thread?: string };
@@ -203,10 +202,23 @@ export function App() {
     setBrowseShown(true);
     requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
   }, []);
-  const openDownloads = useCallback(() => open({ kind: "downloads" }), [open]);
-  const openSettings = useCallback(() => open({ kind: "settings" }), [open]);
+  const isBarPage = (v: View) => v.kind === "downloads" || v.kind === "settings" || (v.kind === "community" && !v.thread);
+  /** Switches between top-level header pages (Community, Downloads, Settings) without stacking them over each other, while still pushing over an app page or discussion thread so Back returns there. */
+  const openBarPage = useCallback((view: View) => {
+    ahead.current = [];
+    setStack((s) => {
+      const top = s[s.length - 1];
+      if (top && viewKey(top) === viewKey(view)) return s;
+      if (top && isBarPage(top)) return [...s.slice(0, -1), view];
+      covered.current[s.length] = { y: pageArea().scrollTop, focus: document.activeElement };
+      const i = s.findIndex((v) => viewKey(v) === viewKey(view));
+      return i < 0 ? [...s, view] : s.slice(0, i + 1);
+    });
+  }, []);
+  const openDownloads = useCallback(() => openBarPage({ kind: "downloads" }), [openBarPage]);
+  const openSettings = useCallback(() => openBarPage({ kind: "settings" }), [openBarPage]);
   const openSavesSettings = useCallback(() => open({ kind: "settings", section: "cloud" }), [open]);
-  const openCommunity = useCallback(() => open({ kind: "community" }), [open]);
+  const openCommunity = useCallback(() => openBarPage({ kind: "community" }), [openBarPage]);
   const openDiscussion = useCallback((id: string) => open({ kind: "community", thread: id }), [open]);
   // A discussion's app name opens that app's Discussions; an app not in the catalog loaded here is asked for by its slug.
   const openAppDiscussions = useCallback(
@@ -250,12 +262,6 @@ export function App() {
     const manage = () => open({ kind: "settings", section: "general" });
     window.addEventListener(MANAGE_TAGS, manage);
     return () => window.removeEventListener(MANAGE_TAGS, manage);
-  }, [open]);
-  // A card's menu's Scroll behavior: Settings → Navigation at Mouse hover (card-menu.tsx).
-  useEffect(() => {
-    const rows = () => open({ kind: "settings", section: "controllers", anchor: "rows" });
-    window.addEventListener(SCROLL_SETTINGS, rows);
-    return () => window.removeEventListener(SCROLL_SETTINGS, rows);
   }, [open]);
   // Library look popover's "Open in Settings" link (library-view.tsx).
   useEffect(() => {
@@ -701,7 +707,7 @@ export function App() {
           if (!topBarShows(topBarHidden(settings.topBarHidden, config.os), b)) return null;
           // Settings → Top Bar's Layout switch: List, Grid and Simple as one switch, in Change layout's place (its chip there
           // stands for it); Simple's own button none.
-          if (settings.topBarLayoutTabs && (b === "layout" || b === "grid" || b === "row")) {
+          if (topBarLayoutTabsOn(settings.topBarLayoutTabs) && (b === "layout" || b === "grid" || b === "row")) {
             if (b !== "layout" || tab !== "library") return null;
             const tabs: [Layout, string, ReactNode][] = [
               ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={16} />] as [Layout, string, ReactNode]] : []),
@@ -4103,14 +4109,12 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
       ) : (
         <button
           onClick={onSignIn}
-          className={`account-sign-in inline-flex items-center rounded-lg bg-transparent text-[13px] font-medium transition-[background-color,color] duration-150 hover:bg-field hover:text-strong [&>svg]:flex-none [&>svg]:fill-none [&>svg]:text-text-3 hover:[&>svg]:text-strong ${
-            named ? 'h-9 gap-1.5 px-2.5 [[data-compact="2"]_&]:size-9 [[data-compact="2"]_&]:justify-center [[data-compact="2"]_&]:p-0 [[data-compact="3"]_&]:size-8 [[data-compact="3"]_&]:justify-center [[data-compact="3"]_&]:p-0 max-[520px]:size-8 max-[520px]:justify-center max-[520px]:p-0' : 'size-9 justify-center p-0 max-[520px]:size-8 [[data-compact="3"]_&]:size-8'
-          }`}
+          className='account-sign-in inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-accent/35 bg-[color-mix(in_srgb,var(--accent)_16%,var(--panel))] px-2.5 text-[13px] font-semibold text-accent transition-[background-color,color,border-color] duration-150 hover:border-accent hover:bg-accent hover:text-on-accent [[data-theme="light"]_&]:bg-[color-mix(in_srgb,var(--accent)_12%,var(--panel))] [&>svg]:flex-none [&>svg]:fill-none [[data-compact="2"]_&]:size-9 [[data-compact="2"]_&]:p-0 [[data-compact="3"]_&]:size-8 [[data-compact="3"]_&]:p-0 max-[520px]:size-8 max-[520px]:p-0'
           aria-label={t`Sign in`}
           title={t`Sign in`}
         >
           <CircleUser size={18} aria-hidden="true" />
-          <span className={named ? TOPBAR_ACTION_NAME_CLASS : "hidden"}>
+          <span className={`${TOPBAR_ACTION_NAME_CLASS} max-[520px]:hidden [.tv-mode_&]:hidden`}>
             <Trans>Sign in</Trans>
           </span>
         </button>

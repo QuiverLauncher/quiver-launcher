@@ -57,7 +57,7 @@ test("Settings → General → Sounds playlist manager creates groups, toggles s
     state: {
       library,
       installs,
-      settings: { music: "quiver:ethos" },
+      settings: { music: "/music/theme.mp3" },
     },
     config: { os: "windows", arch: "x64" },
   });

@@ -241,7 +241,7 @@ fn resolve_str(slot: &mut Value, base: &Path, explicit_only: bool) {
     }
 }
 
-/// The music setting: a sound file's path, or the built-in music's name (`"quiver:ethos"`, music.ts), which is not a
+/// The music setting: a sound file's path, or a legacy built-in track id (`"quiver:..."`), which is not a
 /// path and stays as it is.
 fn resolve_music(slot: &mut Value, base: &Path) {
     if slot.as_str().is_some_and(|raw| raw.starts_with("quiver:")) {
