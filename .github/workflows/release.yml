@@ -310,6 +310,7 @@ jobs:
       - name: Flatpak
         run: |
           sudo add-apt-repository -y ppa:flatpak/stable
+          sudo apt-get update
           sudo apt-get -o Dpkg::Options::=--force-unsafe-io install -y flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           dir=apps/launcher/flatpak
