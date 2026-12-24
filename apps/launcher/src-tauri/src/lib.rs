@@ -4963,7 +4963,7 @@ pub fn run() {
             if let tauri::RunEvent::Resumed | tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::Resumed, .. } = _event {
                 if let Some((id, started)) = _app.state::<Playing>().0.lock().unwrap_or_else(|e| e.into_inner()).take() {
                     let _ = std::fs::remove_file(playing_file(&_app.state::<Data>()));
-                    let _ = _app.emit("app-closed", Played { id, seconds: started.elapsed().as_secs() });
+                    let _ = _app.emit("app-closed", Played { id, seconds: started.elapsed().as_secs(), port_game_id: None });
                 }
             }
         });

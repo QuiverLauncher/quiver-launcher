@@ -143,27 +143,31 @@ export function ControlSettings() {
           description={<Trans comment="Under the Swap setting: south and east are a controller's buttons as it labels them, like A and B or ✕ and ○">Confirm on {east}, Back on {south}.</Trans>}
         />
       </label>
-      {/* Heard while a game runs in front of Quiver, which otherwise lets go of the controllers (gamepad.rs). */}
-      <label className={settingsToggleClass(!settings.closeComboOff)}>
-        <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.closeComboOff} onChange={(e) => setSettings({ ...settings, closeComboOff: !e.target.checked })} />
-        <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: holding buttons closes the game">Close games with buttons</Trans>} description={<Trans>Close a game by holding buttons together for a second, for games with no way to quit</Trans>} />
-      </label>
-      <Field
-        className={`${SETTINGS_FIELD_CLASS} settings-dependent [&>.ql-field-label]:ml-5${settings.closeComboOff ? " cursor-not-allowed opacity-40 grayscale hover:bg-transparent" : ""}`}
-        label={<Trans>Buttons that close a game</Trans>}
-      >
-        <select
-          disabled={settings.closeComboOff}
-          value={closeCombo.join("+")}
-          onChange={(e) => setSettings({ ...settings, closeCombo: e.target.value === CLOSE_COMBOS[0].join("+") ? undefined : e.target.value.split("+") })}
-        >
-          {CLOSE_COMBOS.map((buttons) => (
-            <option key={buttons.join("+")} value={buttons.join("+")}>
-              {buttons.map((b) => label("pad", b, labels)).join(" + ")}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {/* Heard while a game runs in front of Quiver, which otherwise lets go of the controllers (gamepad.rs). Desktop only. */}
+      {config.os !== "android" && config.os !== "ios" && (
+        <>
+          <label className={settingsToggleClass(!settings.closeComboOff)}>
+            <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.closeComboOff} onChange={(e) => setSettings({ ...settings, closeComboOff: !e.target.checked })} />
+            <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: holding buttons closes the game">Close games with buttons</Trans>} description={<Trans>Close a game by holding buttons together for a second, for games with no way to quit</Trans>} />
+          </label>
+          <Field
+            className={`${SETTINGS_FIELD_CLASS} settings-dependent [&>.ql-field-label]:ml-5${settings.closeComboOff ? " cursor-not-allowed opacity-40 grayscale hover:bg-transparent" : ""}`}
+            label={<Trans>Buttons that close a game</Trans>}
+          >
+            <select
+              disabled={settings.closeComboOff}
+              value={closeCombo.join("+")}
+              onChange={(e) => setSettings({ ...settings, closeCombo: e.target.value === CLOSE_COMBOS[0].join("+") ? undefined : e.target.value.split("+") })}
+            >
+              {CLOSE_COMBOS.map((buttons) => (
+                <option key={buttons.join("+")} value={buttons.join("+")}>
+                  {buttons.map((b) => label("pad", b, labels)).join(" + ")}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
+      )}
       {config.os === "linux" && (
         <label className={settingsToggleClass(Boolean(settings.selectPointer))}>
           <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={Boolean(settings.selectPointer)} onChange={(e) => setSettings({ ...settings, selectPointer: e.target.checked || undefined })} />

@@ -1246,6 +1246,7 @@ function useFolding(page: { current: HTMLElement | null }) {
 
 /** What a section has. */
 function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; rows?: boolean; look?: "library" | "cards"; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
+  const { config } = useLauncher();
   switch (section) {
     case "general":
       // Its own headings: Interface, Behavior, then Top Bar.
@@ -1256,15 +1257,17 @@ function SectionBody({ section, v3, topBar, rows, look, part, onRunSetup, onOpen
     case "apps":
       return (
         <>
-          <SubSection icon={<FolderOpen size={17} aria-hidden="true" />} title={t({ message: "App install folders", comment: "Heading in Settings → Apps folder: the folders apps install in, and how new installs go there" })}
-            summary={t({ message: "Change or move where apps install", comment: "Settings: short description under the App install folders heading" })}
-            details={t({ message: "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
-          >
-            <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of the folders apps install in">Folders</Trans>} />
-            <AppsFolder />
-            <SettingsGroup icon={<PackagePlus size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of how new installs are set up">New installs</Trans>} />
-            <PortableDefaultSetting />
-          </SubSection>
+          {foldersOn(config.os) && (
+            <SubSection icon={<FolderOpen size={17} aria-hidden="true" />} title={t({ message: "App install folders", comment: "Heading in Settings → Apps folder: the folders apps install in, and how new installs go there" })}
+              summary={t({ message: "Change or move where apps install", comment: "Settings: short description under the App install folders heading" })}
+              details={t({ message: "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
+            >
+              <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of the folders apps install in">Folders</Trans>} />
+              <AppsFolder />
+              <SettingsGroup icon={<PackagePlus size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of how new installs are set up">New installs</Trans>} />
+              <PortableDefaultSetting />
+            </SubSection>
+          )}
           {/* How the catalog's apps update (Quiver Launcher's own updates are in Quiver App). */}
           <AppUpdatesPart shown={part === "app-updates"} />
           <OwnLauncherSetting />
@@ -1498,11 +1501,15 @@ function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void }
         summary={t({ message: "Change how Settings looks", comment: "Settings: short description under the Settings layout heading" })}
         details={t({ message: "Whether Settings' parts start open or collapsed, and whether wide windows show them beside their list.", comment: "Settings: description under the Settings layout heading, while it's open" })}
       >
-      <SettingsGroup icon={<Columns3 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings is laid out in a wide window">Layout</Trans>} />
-      <label className={settingsToggleClass(!settings.settingsThreeColumnsOff)}>
-        <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.settingsThreeColumnsOff} onChange={(e) => setSettings({ ...settings, settingsThreeColumnsOff: e.target.checked ? undefined : true })} />
-        <OptionText name={<Trans comment="Setting: in a wide enough window, Settings shows a section's parts in a list with the open one's settings beside it (three columns)">Allow 3-column layout</Trans>} description={<Trans comment="Under the Allow 3-column layout setting">When the window is wide enough, use the 3-column layout.</Trans>} />
-      </label>
+      {onComputer(config.os) && (
+        <>
+          <SettingsGroup icon={<Columns3 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings is laid out in a wide window">Layout</Trans>} />
+          <label className={settingsToggleClass(!settings.settingsThreeColumnsOff)}>
+            <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.settingsThreeColumnsOff} onChange={(e) => setSettings({ ...settings, settingsThreeColumnsOff: e.target.checked ? undefined : true })} />
+            <OptionText name={<Trans comment="Setting: in a wide enough window, Settings shows a section's parts in a list with the open one's settings beside it (three columns)">Allow 3-column layout</Trans>} description={<Trans comment="Under the Allow 3-column layout setting">When the window is wide enough, use the 3-column layout.</Trans>} />
+          </label>
+        </>
+      )}
       <SettingsGroup icon={<ListCollapse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings' parts open and fold, which applies only to its 2-column layout">Sections (2-column layout)</Trans>} />
       {/* Settings' own parts: how they start, and whether they stay as they were left (useFolding). */}
       <Field className={SETTINGS_FIELD_CLASS} label={<OptionText name={<Trans comment="Setting: whether the parts of a Settings section start open or folded away">Sections start</Trans>} description={<Trans comment="Under the Sections start setting">Whether Settings sections open expanded or collapsed.</Trans>} />}>
@@ -1888,29 +1895,36 @@ function LookSettings({ topBar, look }: { topBar?: boolean; look?: "library" | "
       >
       <SettingsGroup icon={<Palette size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of its first settings, the size, theme and language">General UI</Trans>} />
       <InterfaceLook />
-      <SettingsGroup icon={<Maximize size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans>} />
-      {/* Steam's Game Mode is always full screen (lib.rs in_game_mode). */}
-      <TabChoice
-        name={<Trans>Full screen</Trans>}
-        label={t`Full screen`}
-        value={Boolean(settings.fullscreen || config.gameMode)}
-        disabled={config.gameMode}
-        choices={[
-          [false, t({ message: "Window", comment: "Full screen setting: Quiver in a window" }), <AppWindow size={15} aria-hidden="true" />],
-          [true, t({ message: "Full screen", comment: "Full screen setting: Quiver filling the screen" }), <Maximize size={15} aria-hidden="true" />],
-        ]}
-        onChange={(fullscreen) => {
-          setSettings({ ...settings, fullscreen });
-          void native.setFullscreen(fullscreen, Boolean(settings.systemTitleBar));
-        }}
+      <SettingsGroup
+        icon={onComputer(config.os) ? <Maximize size={16} aria-hidden="true" /> : <Tv size={16} aria-hidden="true" />}
+        title={onComputer(config.os) ? <Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans> : <Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}
       />
+      {/* Steam's Game Mode is always full screen (lib.rs in_game_mode); mobile apps are always full screen. */}
+      {onComputer(config.os) && (
+        <TabChoice
+          name={<Trans>Full screen</Trans>}
+          label={t`Full screen`}
+          value={Boolean(settings.fullscreen || config.gameMode)}
+          disabled={config.gameMode}
+          choices={[
+            [false, t({ message: "Window", comment: "Full screen setting: Quiver in a window" }), <AppWindow size={15} aria-hidden="true" />],
+            [true, t({ message: "Full screen", comment: "Full screen setting: Quiver filling the screen" }), <Maximize size={15} aria-hidden="true" />],
+          ]}
+          onChange={(fullscreen) => {
+            setSettings({ ...settings, fullscreen });
+            void native.setFullscreen(fullscreen, Boolean(settings.systemTitleBar));
+          }}
+        />
+      )}
       <TabChoice
         name={<Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}
         label={t({ message: "TV mode", comment: "Setting: the launcher's larger, full-screen look for a controller" })}
         search={t({ message: "big picture couch controller", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode" })}
-        value={settings.tvMode ?? "auto"}
+        value={onComputer(config.os) ? (settings.tvMode ?? "auto") : settings.tvMode === "on" ? "on" : "off"}
         choices={[
-          ["auto", t({ message: "In Steam's Game Mode", comment: "TV mode setting: on by itself when the launcher runs in a Steam Deck's Game Mode" }), <Gamepad2 size={15} aria-hidden="true" />],
+          ...(onComputer(config.os)
+            ? [["auto", t({ message: "In Steam's Game Mode", comment: "TV mode setting: on by itself when the launcher runs in a Steam Deck's Game Mode" }), <Gamepad2 size={15} aria-hidden="true" />] as [string, string, ReactNode]]
+            : []),
           ["on", t({ message: "Always", comment: "TV mode setting" }), <Tv size={15} aria-hidden="true" />],
           ["off", t({ message: "Off", comment: "TV mode setting" }), <MonitorOff size={15} aria-hidden="true" />],
         ]}

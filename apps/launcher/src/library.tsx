@@ -1445,7 +1445,11 @@ export function LibraryPage({
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
-        <div ref={bar} className={`library-bar search-size-${view.searchSize} search-look-${view.searchLook}${view.searchAlign === "left" ? " search-left" : ""}${view.layout === "row" ? " simple-bar" : ""}${view.searchShadow ? "" : " no-search-shadow"}${stacked ? " stacked" : ""}${panel ? " with-panel" : ""}`}>
+        <div
+          ref={bar}
+          className={`library-bar search-size-${view.searchSize} search-look-${view.searchLook}${view.searchAlign === "left" ? " search-left" : ""}${view.layout === "row" ? " simple-bar" : ""}${view.searchShadow ? "" : " no-search-shadow"}${stacked ? " stacked" : ""}${panel ? " with-panel" : ""}`}
+          style={view.layout === "row" ? undefined : ({ "--library-bar-mb": view.padding === 0 ? "16px" : view.padding === 2 ? "44px" : "28px" } as CSSProperties)}
+        >
           {!stacked && !panel && !noPlaylists && (
             <nav
               ref={tabRow}
@@ -1734,10 +1738,32 @@ export function LibraryPage({
                 key={name}
                 // Transparent: a box with nothing behind it, its whole name row still folding it and lighting under the pointer.
                 className={`console-section${tightHead ? " tight-head" : ""}${clear ? " boxed clear" : view.groupBoxes || color ? ` boxed${view.groupShadow ? " shadowed" : ""}` : ""}${color ? " colored" : ""} ${
-                  isFolded ? "mb-3.5" : "mb-7"
+                  isFolded
+                    ? view.padding === 0
+                      ? "mb-2"
+                      : view.padding === 2
+                        ? "mb-5"
+                        : "mb-3.5"
+                    : view.padding === 0
+                      ? "mb-4"
+                      : view.padding === 2
+                        ? "mb-11"
+                        : "mb-7"
                 } ${
                   isBoxed
-                    ? `relative isolate -mx-4 rounded-[14px] px-4 pt-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:opacity-0 before:transition-opacity before:duration-150 before:content-[''] data-[lit]:before:opacity-100 ${isFolded ? "pb-3" : "pb-4"} ${
+                    ? `relative isolate -mx-4 rounded-[14px] px-4 pt-3 before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:opacity-0 before:transition-opacity before:duration-150 before:content-[''] data-[lit]:before:opacity-100 ${
+                        isFolded
+                          ? view.padding === 0
+                            ? "pb-2"
+                            : view.padding === 2
+                              ? "pb-4"
+                              : "pb-3"
+                          : view.padding === 0
+                            ? "pb-3"
+                            : view.padding === 2
+                              ? "pb-6"
+                              : "pb-4"
+                      } ${
                         clear
                           ? "bg-transparent shadow-none before:bg-[color-mix(in_srgb,var(--strong)_4%,transparent)]"
                           : color
@@ -1763,7 +1789,23 @@ export function LibraryPage({
                 }}
               >
                 {/* Its heading folds its apps away, and back; with Group by's icons, one before its name (the same for each, for now). */}
-                <h2 className={`relative text-base text-text-2 [anchor-scope:--fold] ${isBoxed ? (isFolded ? "mb-0" : "mb-1") : "mb-3"}`}>
+                <h2
+                  className={`relative text-base text-text-2 [anchor-scope:--fold] ${
+                    isBoxed
+                      ? isFolded
+                        ? "mb-0"
+                        : view.padding === 0
+                          ? "mb-0.5"
+                          : view.padding === 2
+                            ? "mb-2.5"
+                            : "mb-1"
+                      : view.padding === 0
+                        ? "mb-2"
+                        : view.padding === 2
+                          ? "mb-4"
+                          : "mb-3"
+                  }`}
+                >
                   <button
                     type="button"
                     className={`section-fold items-center gap-2 text-inherit [anchor-name:--fold] [font:inherit] hover:text-strong focus-visible:text-strong ${
@@ -1876,7 +1918,7 @@ export function LibraryPage({
   };
   const playlistPanel = panel && (
     <nav
-      className="playlist-panel sticky -top-3 -mt-3 -ml-3 flex max-h-[calc(100vh-96px)] flex-col gap-0.5 overflow-y-auto py-3 pr-1.5 pl-0 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-line-strong"
+      className="playlist-panel sticky -top-3 -mt-3 -ml-[18px] flex max-h-[calc(100vh-96px)] flex-col gap-0.5 overflow-y-auto px-1.5 py-3 [&::-webkit-scrollbar-thumb]:bg-transparent hover:[&::-webkit-scrollbar-thumb]:bg-line-strong"
       aria-label={t`Playlists`}
       onContextMenu={openPlaceMenu}
       onKeyDown={placeMenuKey}
@@ -1912,7 +1954,15 @@ export function LibraryPage({
         ))}
       </svg>
       {/* The same boxes either way, so moving the playlists keeps the library (and an open View options) mounted; without the panel they lay out as if they weren't there. */}
-      <div ref={libraryBox} className={panel ? "library-panelled grid grid-cols-[clamp(200px,18vw,260px)_minmax(0,1fr)] items-start gap-x-7" : "library-unpanelled contents"} data-padding={view.padding || undefined}>
+      <div
+        ref={libraryBox}
+        className={
+          panel
+            ? `library-panelled grid grid-cols-[clamp(200px,18vw,260px)_minmax(0,1fr)] items-start ${view.padding === 0 ? "gap-x-4" : view.padding === 2 ? "gap-x-10" : "gap-x-7"}`
+            : "library-unpanelled contents"
+        }
+        data-padding={String(view.padding)}
+      >
         {playlistPanel}
         <div className={panel ? "library-main min-w-0" : "library-unpanelled contents"}>{body}</div>
       </div>
@@ -2202,7 +2252,7 @@ function BannerSlides({ banners, tall, wheelSlides, onOpen, action, onMenu }: { 
   return (
     <div
       ref={box}
-      className={`banner-slides${tall ? " tall" : ""} group/banners relative mb-10 grid in-[[data-padding="1"]]:mb-16 in-[[data-padding="2"]]:mb-[88px]`}
+      className={`banner-slides${tall ? " tall" : ""} group/banners relative mb-8 grid in-[[data-padding="0"]]:mb-4 in-[[data-padding="1"]]:mb-8 in-[[data-padding="2"]]:mb-12`}
       onContextMenu={(e) => {
         if (!onMenu || e.defaultPrevented) return;
         e.preventDefault();
@@ -2331,19 +2381,21 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
           tall ? "min-h-[320px] max-[600px]:min-h-[240px]" : "min-h-[196px] max-[600px]:min-h-[150px]"
         }`}
       >
-        <h2 className="continue-title m-0 flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-strong [text-shadow:var(--hero-shadow)] max-[600px]:text-[26px]">
-          {/* Its icon before its name. */}
+        <h2 className="continue-title m-0 flex max-w-full items-center gap-3 text-[44px] leading-[1.1] font-bold tracking-[-0.02em] text-strong [text-shadow:var(--hero-shadow)] max-[600px]:text-[26px]">
+          {/* Its icon before its name: stays beside the title even when a long title wraps. */}
           <BannerIcon src={entry.artwork ?? entry.libraryArt?.logo} name={name} />
-          {name}
-          {install && !install.local && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[16px]">{versionLabel(install.version)}</span>}
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span>{name}</span>
+            {install && !install.local && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[16px]">{versionLabel(install.version)}</span>}
+          </span>
         </h2>
         {/* Under the name, not a label over it: what this is, and when it was last played. */}
-        <p className="continue-label order-[-1] m-0 mb-1.5 flex flex-wrap items-center gap-1.5 text-sm font-bold tracking-[0.06em] text-strong uppercase [text-shadow:var(--hero-shadow)]">
+        <p className="continue-label order-[-1] m-0 mb-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-bold tracking-[0.06em] text-strong uppercase [text-shadow:var(--hero-shadow)]">
           {played !== undefined ? (
             <>
               <Play size={12} fill="currentColor" aria-hidden="true" />
               <Trans>Continue playing</Trans>
-              <span className="continue-meta text-[13px] font-medium tracking-normal text-strong normal-case opacity-60 before:mr-1.5 before:content-['·']">{playedAgo(played)}</span>
+              <span className="continue-meta text-[13px] font-medium tracking-normal text-strong normal-case opacity-60 before:mr-1.5 before:content-['·'] max-[600px]:basis-full max-[600px]:before:hidden">{playedAgo(played)}</span>
             </>
           ) : update ? (
             <>
@@ -2354,7 +2406,7 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
             <>
               <CloudDownload size={12} aria-hidden="true" />
               <Trans comment="On a library banner: this app had a release lately">Just updated</Trans>
-              {latest.lastReleaseAt !== undefined && <span className="continue-meta text-[13px] font-medium tracking-normal text-strong normal-case opacity-60 before:mr-1.5 before:content-['·']">{updatedAgo(latest.lastReleaseAt)}</span>}
+              {latest.lastReleaseAt !== undefined && <span className="continue-meta text-[13px] font-medium tracking-normal text-strong normal-case opacity-60 before:mr-1.5 before:content-['·'] max-[600px]:basis-full max-[600px]:before:hidden">{updatedAgo(latest.lastReleaseAt)}</span>}
             </>
           )}
         </p>
@@ -3014,7 +3066,7 @@ export function Popover({
   const pin = sheet && reopen?.pin ? reopen.pin : null;
   const buttonClass =
     className === "menu-button"
-      ? "menu-button inline-flex items-center justify-center rounded-full p-1.5 text-muted hover:bg-panel hover:text-strong aria-expanded:bg-panel aria-expanded:text-strong in-[.panel-heading]:mr-1 in-[.panel-tab]:mr-1 in-[.panel-tab]:shrink-0 in-[.playlists]:border in-[.playlists]:border-transparent in-[.sidebar-row-tools]:size-[30px] in-[.sidebar-row-tools]:shrink-0"
+      ? "menu-button inline-flex items-center justify-center rounded-full p-1.5 text-muted hover:bg-panel hover:text-strong aria-expanded:bg-panel aria-expanded:text-strong in-[.tile-icons]:rounded-[9px] in-[.tile-icons]:p-0 in-[.tile-icons]:text-inherit in-[.panel-heading]:mr-1 in-[.panel-tab]:mr-1 in-[.panel-tab]:shrink-0 in-[.playlists]:border in-[.playlists]:border-transparent in-[.sidebar-row-tools]:size-[30px] in-[.sidebar-row-tools]:shrink-0"
       : className;
   return (
     <>

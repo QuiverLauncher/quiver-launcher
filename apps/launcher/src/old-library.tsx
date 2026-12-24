@@ -10,6 +10,7 @@ import { plural, t } from "@lingui/core/macro";
 import { SETTINGS_SECTION_CLASS, SettingsHeading, revealSettingsSection } from "./settings-heading";
 import { Trans } from "@lingui/react/macro";
 import { bringsAlong, useLauncher } from "./store";
+import { foldersOn } from "./detail";
 import { native, type V3Library } from "./native";
 import { DEFAULT_OLD_PICTURE_SLOTS, OldPictures, hasOldPictures } from "./old-pictures";
 import type { ArtSlot } from "./custom-art";
@@ -250,7 +251,7 @@ export function OldLibrary({ onOpen }: { onOpen: () => void }) {
  * folder, sees what's in it and imports it, all in Settings.
  */
 export function FindOldLibrary({ shown }: { shown?: boolean }) {
-  const { oldLibrary } = useLauncher();
+  const { oldLibrary, config } = useLauncher();
   const { state, start, reset, pictures } = useImport();
   // One the player pointed at, else the one the launcher found by itself (until it's brought over).
   const [picked, setPicked] = useState<V3Library | null>(null);
@@ -274,6 +275,7 @@ export function FindOldLibrary({ shown }: { shown?: boolean }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [shown]);
+  if (!foldersOn(config.os)) return null;
   return (
     <section
       ref={section}

@@ -66,6 +66,15 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
   companion object {
     @Volatile
     var immersive: Boolean = false
+    @Volatile
+    var lightSystemBars: Boolean? = null
+
+    fun applySystemBars(activity: Activity, light: Boolean?) {
+      val useLight = light ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES)
+      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      controller.isAppearanceLightStatusBars = useLight
+      controller.isAppearanceLightNavigationBars = useLight
+    }
 
     fun applyImmersive(activity: Activity) {
       val window = activity.window ?: return
@@ -86,6 +95,7 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
         controller.isAppearanceLightNavigationBars = false
       } else {
         controller.show(WindowInsetsCompat.Type.systemBars())
+        applySystemBars(activity, lightSystemBars)
       }
     }
   }
@@ -238,29 +248,47 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
     }.start()
   }
 
+  /** Orientation active before entering TV mode, so exiting snaps back cleanly even on a flat desk. */
+  private var preTvOrientation: Int? = null
+
   /** Matches Android's status and navigation bar icon contrast to Quiver's light or dark theme (null follows system). */
   @Command
   fun setSystemBars(invoke: Invoke) {
     val args = invoke.parseArgs(SystemBarsArgs::class.java)
-    val light = args.light ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES)
+    lightSystemBars = args.light
     activity.runOnUiThread {
-      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-      controller.isAppearanceLightStatusBars = light
-      controller.isAppearanceLightNavigationBars = light
+      if (!immersive) {
+        applySystemBars(activity, lightSystemBars)
+      }
     }
     invoke.resolve()
   }
 
-  /** Locks Android to immersive sensor-landscape (TV mode) or restores normal bars and auto-rotation. */
+  /** Locks Android to immersive sensor-landscape (TV mode) or restores normal bars and pre-TV orientation. */
   @Command
   fun setOrientation(invoke: Invoke) {
     val landscape = invoke.parseArgs(OrientationArgs::class.java).landscape
     immersive = landscape
     activity.runOnUiThread {
-      activity.requestedOrientation = if (landscape) {
-        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+      if (landscape) {
+        if (preTvOrientation == null) {
+          preTvOrientation = activity.resources.configuration.orientation
+        }
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
       } else {
-        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val restore = preTvOrientation
+        preTvOrientation = null
+        if (restore == Configuration.ORIENTATION_PORTRAIT) {
+          // Snap back to portrait immediately (UNSPECIFIED alone leaves a flat phone stuck in landscape), then re-enable auto-rotation.
+          activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+          activity.window?.decorView?.postDelayed({
+            if (!immersive) {
+              activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+          }, 450)
+        } else {
+          activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
       }
       applyImmersive(activity)
     }

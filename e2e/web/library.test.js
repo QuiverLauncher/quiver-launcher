@@ -401,3 +401,166 @@ test("switching from a Grid App Page to List view shows the sidebar with that ap
     await s.close();
   }
 });
+
+test("controller & keyboard navigation keeps topbar order, avoids double/clipped playlist focus rings, preserves shortest-path vertical nav, and keeps card focus halo visible", async () => {
+  const now = Date.now();
+  const s = await openApp({
+    width: 1440,
+    height: 860,
+    state: {
+      settings: {
+        topBarHidden: [],
+        topBarPageNames: true,
+        library: { layout: "grid", playlists: "side", continuePlaying: true, byGame: false },
+      },
+      library: [
+        { id: "entry_test-port", slug: "test-port", addedAt: now - 3000 },
+        { id: "entry_test-remake", slug: "test-remake", addedAt: now - 2000 },
+        { id: "entry_second-game", slug: "second-game", addedAt: now - 1000 },
+      ],
+      installs: {
+        "entry_test-port": { dir: "/apps/test-port", version: "1.0.0", installedAt: now - 5000, lastPlayed: now - 4000, executables: ["test-port"] },
+      },
+      collections: [
+        { key: "p1", name: "Playlist One", tags: [], consoles: [], picked: ["entry_test-port"] },
+        { key: "p2", name: "Playlist Two", tags: [], consoles: [], picked: ["entry_test-remake"] },
+        { key: "p3", name: "Playlist Three", tags: [], consoles: [], picked: ["entry_second-game"] },
+      ],
+    },
+  });
+  try {
+    const { page, app: a } = s;
+    await page.locator(".library-grid .entry-card").first().waitFor();
+    await page.locator(".playlist-panel").waitFor();
+    await reach.install(a);
+
+    const topbarPos = () =>
+      page.evaluate(() => {
+        const nav = document.querySelector("header.topbar nav");
+        const dl = document.querySelector("header.topbar .downloads-button");
+        const st = document.querySelector("header.topbar .settings-button");
+        return {
+          navLeft: Math.round(nav.getBoundingClientRect().left),
+          dlLeft: Math.round(dl.getBoundingClientRect().left),
+          stLeft: Math.round(st.getBoundingClientRect().left),
+        };
+      });
+    const beforeBar = await topbarPos();
+
+    // 1. Controller DPadDown activates focus halo on card 1 without shifting or reordering the top bar.
+    await reach.press(a, "DPadDown");
+    await s.until(() =>
+      page.evaluate(() => {
+        const h = document.querySelector(".pad-halo");
+        return Boolean(h && !h.hidden && getComputedStyle(h).display !== "none" && h.getBoundingClientRect().width > 0);
+      }),
+    );
+    const afterBar = await topbarPos();
+    assert.deepEqual(afterBar, beforeBar, "top bar stays in user's exact layout order when controller navigation starts");
+
+    // Moving right to card 2 keeps the blue focus halo visible on the card with no hidden attribute.
+    await reach.press(a, "DPadRight");
+    const card2State = await page.evaluate(() => {
+      const ae = document.activeElement;
+      const h = document.querySelector(".pad-halo");
+      return {
+        inGrid: Boolean(ae?.closest(".library-grid")),
+        haloVisible: Boolean(h && !h.hidden && getComputedStyle(h).display !== "none" && h.getBoundingClientRect().width > 0),
+      };
+    });
+    assert.equal(card2State.inGrid, true, "DPadRight moved to next card");
+    assert.equal(card2State.haloVisible, true, "card focus halo stays visible between cards");
+
+    // 2. Move back to col 1, then left into side playlist panel: single focus halo, no left-edge clipping.
+    await reach.press(a, "DPadLeft");
+    await reach.press(a, "DPadLeft");
+    const playlistState = await page.evaluate(() => {
+      const ae = document.activeElement;
+      const panel = document.querySelector(".playlist-panel");
+      const h = document.querySelector(".pad-halo");
+      const as = ae ? getComputedStyle(ae) : null;
+      const leftGap = ae && panel ? ae.getBoundingClientRect().left - panel.getBoundingClientRect().left : -1;
+      return {
+        inPlaylist: Boolean(ae?.closest(".playlist-panel")),
+        leftGap,
+        haloVisible: Boolean(h && !h.hidden && getComputedStyle(h).display !== "none" && h.getBoundingClientRect().width > 0),
+        outlineColor: as?.outlineColor,
+      };
+    });
+    assert.equal(playlistState.inPlaylist, true, "DPadLeft from col 1 enters side playlist panel");
+    assert.ok(playlistState.leftGap >= 5, `playlist button has >= 5px left clearance inside .playlist-panel (got ${playlistState.leftGap})`);
+    assert.equal(playlistState.haloVisible, true, "playlist focus halo is visible");
+    assert.ok(
+      playlistState.outlineColor === "rgba(0, 0, 0, 0)" || playlistState.outlineColor === "transparent",
+      `native outline suppressed under [data-halo-ring] (got ${playlistState.outlineColor})`,
+    );
+
+    // Pressing DPadDown past the last playlist stays inside .playlist-panel instead of escaping sideways.
+    for (let i = 0; i < 8; i++) await reach.press(a, "DPadDown");
+    assert.equal(
+      await page.evaluate(() => Boolean(document.activeElement?.closest(".playlist-panel"))),
+      true,
+      "DPadDown past last playlist stays in .playlist-panel",
+    );
+
+    // 3. Up from Search bar -> Continue Playing banner -> Top bar never jumps sideways into .playlist-panel.
+    await page.locator(".library-bar input").focus();
+    await reach.press(a, "DPadUp");
+    assert.equal(
+      await page.evaluate(() => Boolean(document.activeElement?.closest(".continue"))),
+      true,
+      "DPadUp from search lands on Continue Playing banner",
+    );
+    await reach.press(a, "DPadUp");
+    const afterBannerUp = await page.evaluate(() => ({
+      inPlaylist: Boolean(document.activeElement?.closest(".playlist-panel")),
+      inTopbar: Boolean(document.activeElement?.closest(".topbar")),
+      inBanner: Boolean(document.activeElement?.closest(".banner")),
+    }));
+    assert.equal(afterBannerUp.inPlaylist, false, "DPadUp from Continue Playing banner never jumps sideways into .playlist-panel");
+    assert.ok(afterBannerUp.inTopbar || afterBannerUp.inBanner, "DPadUp from Continue Playing banner moves up to top bar or top banner");
+
+    // 4. Keyboard Tab / Arrow navigation also keeps the blue focus halo visible on cards.
+    await page.mouse.move(20, 20);
+    await page.mouse.move(40, 20);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    await s.until(() =>
+      page.evaluate(() => {
+        const h = document.querySelector(".pad-halo");
+        return Boolean(h && !h.hidden && getComputedStyle(h).display !== "none" && h.getBoundingClientRect().width > 0);
+      }),
+    );
+
+    // 5. List view sidebar rows keep their full right blue focus border unclipped even when scrollable at fractional widths.
+    await page.locator(".topbar .layout-button").click();
+    const firstRow = page.locator(".library-sidebar .sidebar-row").first();
+    await firstRow.waitFor();
+    await page.evaluate(() => {
+      const nav = document.querySelector(".sidebar-list");
+      if (nav) nav.style.maxHeight = "90px";
+    });
+    await firstRow.focus();
+    await reach.press(a, "DPadDown");
+    const sidebarHalo = await page.evaluate(() => {
+      const nav = document.querySelector(".sidebar-list");
+      const h = document.querySelector(".pad-halo");
+      const nr = nav.getBoundingClientRect();
+      const hr = h.getBoundingClientRect();
+      const far = nr.left + nav.clientLeft + nav.clientWidth;
+      return {
+        inSidebar: Boolean(document.activeElement?.closest(".library-sidebar")),
+        haloRight: hr.right,
+        far,
+        clipPath: h.style.clipPath,
+      };
+    });
+    assert.equal(sidebarHalo.inSidebar, true, "focused inside List view sidebar");
+    assert.ok(sidebarHalo.haloRight <= sidebarHalo.far, `sidebar halo right (${sidebarHalo.haloRight}) fits inside scrollbar edge (${sidebarHalo.far}) without clipping`);
+    assert.doesNotMatch(sidebarHalo.clipPath, /inset\([^)]*\s[1-9]\d*(?:\.\d+)?px\s[^)]+\)/, `right edge is not clipped by clipPath (${sidebarHalo.clipPath})`);
+
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

@@ -179,7 +179,7 @@ export function ArtworkCropStage({
         {/* Crop frame */}
         <div
           className="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ top: "calc(50% + 8px)", width: frame.width, height: frame.height }}
+          style={{ top: "calc(50% + 14px)", width: frame.width, height: frame.height }}
         >
           {loaded && imgRect ? (
             <img
