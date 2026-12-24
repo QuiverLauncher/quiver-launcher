@@ -173,11 +173,10 @@ test("the first start's setup: each step all reached by the d-pad, the focus on 
       "Where are your games?",
       "How should apps update?",
       "Style your library",
-      "Play music in the background?",
       "Usage data",
       "Sign in to sync your library",
       "You're all set",
-    ].filter((t) => total === 10 || t !== "Usage data");
+    ].filter((t) => total === 9 || t !== "Usage data");
     assert.equal(titles.length, total);
     for (const [i, title] of titles.entries()) {
       await goesTo(title);

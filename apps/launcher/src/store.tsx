@@ -1940,7 +1940,7 @@ export type Settings = {
   topBarColor?: "flat" | "match" | "gradient" | "acrylic";
   /** The top bar's buttons that act (Change layout, TV mode, Announcements) show their names beside their icons. */
   topBarNames?: boolean;
-  /** The top bar's Change layout and Simple buttons as one switch of three: List, Grid and Simple, one of them on. */
+  /** The top bar's Change layout and Simple buttons as one switch of three: List, Grid and Simple; unset, on. */
   topBarLayoutTabs?: boolean;
   /** The top bar's buttons that open a page (Community, Downloads, Settings) show their names beside their icons; unset, they do. */
   topBarPageNames?: boolean;

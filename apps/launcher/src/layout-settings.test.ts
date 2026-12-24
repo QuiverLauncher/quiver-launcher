@@ -14,7 +14,7 @@ test("ownAllowed restricts interface sounds to the Simple (row) layout while all
 
 test("forLayout returns the original settings object when a layout has no overrides and merges allowed overrides only", () => {
   const base: Settings = {
-    music: "quiver:ethos",
+    music: "/base.mp3",
     musicVolume: 0.2,
     rowWheelCards: false,
     uiSounds: undefined,
@@ -46,14 +46,14 @@ test("forLayout returns the original settings object when a layout has no overri
 });
 
 test("savePart and dropOwn update global vs per-layout parts and prune empty layoutOwn containers", () => {
-  const base: Settings = { music: "quiver:ethos", musicVolume: 0.2, rowWheelCards: false, rowHoverOff: false };
+  const base: Settings = { music: "/base.mp3", musicVolume: 0.2, rowWheelCards: false, rowHoverOff: false };
 
   const globalUpdated = savePart(base, { ...base, rowWheelCards: true, musicVolume: 0.9 }, "rows", "global");
   expect(globalUpdated.rowWheelCards).toBe(true);
   expect(globalUpdated.musicVolume).toBe(0.2);
 
   const rowMusic = savePart(globalUpdated, { ...globalUpdated, music: "/row.mp3", musicVolume: 0.5 }, "music", "row");
-  expect(rowMusic.music).toBe("quiver:ethos");
+  expect(rowMusic.music).toBe("/base.mp3");
   expect(partOf(forLayout(rowMusic, "row"), "music")).toEqual({ music: "/row.mp3", musicVolume: 0.5 });
 
   const rowBoth = savePart(rowMusic, { ...rowMusic, rowWheelCards: false, rowHoverOff: true }, "rows", "row");

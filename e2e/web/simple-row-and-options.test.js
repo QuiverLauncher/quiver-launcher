@@ -376,12 +376,13 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
     assert.equal(await page.locator(".topbar .account").isVisible(), true, "Clicking Account chip cannot hide it");
     assert.ok((await accountChip.getAttribute("class"))?.includes("on"), "Account chip remains active after click");
 
-    // Reordering Account via keyboard moves it in the top bar.
+    // Reordering Account via keyboard moves it in the top bar (two ArrowRight steps cross the divider and Community).
     const indexOfAccount = () =>
       page.evaluate(() => [...document.querySelectorAll(".topbar > [data-topbar-item]")].findIndex((el) => el.dataset.topbarItem === "account"));
     const beforeIndex = await indexOfAccount();
     await accountChip.focus();
     await page.keyboard.press("ContextMenu");
+    await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     const afterIndex = await indexOfAccount();

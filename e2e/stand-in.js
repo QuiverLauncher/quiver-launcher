@@ -6,7 +6,7 @@
  *
  * Passed to Playwright's addInitScript, so it can use nothing from outside itself but its argument.
  */
-export function standInForRust({ api, state = {}, config: more = {}, maximized = false }) {
+export function standInForRust({ api, state = {}, config: more = {}, maximized = false, fresh = false }) {
   // The first start's setup (setup.tsx) is taken as done, unless a test's settings say `setupDone: false`; how apps
   // update (app-updates.tsx) as answered, so its banner isn't over every test.
   // The launcher as it was before its new defaults (a smaller, combined grid, a quieter top bar…), which the tests were
@@ -14,13 +14,21 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
   const before = {
     library: { cardScale: 1, size: "medium", nameOrder: "game", marks: true, installedMarks: true, fadeUninstalled: false, searchSize: 1, padding: 0, cardFont: "inter", hoverBlur: 0, byGame: false, details: ["icon", "subtitle"], bannerShows: "playing", bannerSlides: "3", groupIcons: false, shortNames: false, groupCounts: false, groupRow: false, stickySearch: false, ...state.settings?.library },
     topBarHidden: ["fullscreen", "sound"],
+    topBarLayoutTabs: false,
     topBarHome: "full",
     topBarColor: "flat",
     topBarPageNames: false,
     librarySort: "played",
     libraryBackgroundEffect: state.settings?.libraryBackground ? "picture" : "off",
   };
-  const files = { library: [], installs: {}, catalog: {}, collections: [], ...state, settings: { setupDone: true, appUpdatesAsked: true, ...before, ...state.settings, library: before.library } };
+  const files = {
+    library: [],
+    installs: {},
+    catalog: {},
+    collections: [],
+    ...state,
+    settings: fresh ? { ...state.settings } : { setupDone: true, appUpdatesAsked: true, ...before, ...state.settings, library: before.library },
+  };
   const config = {
     api,
     // Nothing listens at either: no account, and no usage data sent anywhere.

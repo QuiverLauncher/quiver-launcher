@@ -8,14 +8,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
 
-#: ../../apps/launcher/src/setup.tsx
-msgid "\"Ethos\" by Epic Spectrum (freetouse.com). Change in Settings → Sounds."
-msgstr ""
-
-#: ../../apps/launcher/src/setup.tsx
-msgid "\"Ethos\" by Epic Spectrum, from freetouse.com. Change it, or choose music of your own, in Settings → Sounds."
-msgstr ""
-
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
 msgstr "\"Roda bem\" é a parcela de jogadores que disseram que roda muito bem para eles, ou bem com problemas leves."
@@ -2664,7 +2656,6 @@ msgstr ""
 #. Setting: the main switch for music played behind Quiver
 #. Settings → Sounds: the group of background music's settings
 #: ../../apps/launcher/src/settings-page.tsx
-#: ../../apps/launcher/src/setup.tsx
 msgid "Background music"
 msgstr "Música de fundo"
 
@@ -4492,11 +4483,6 @@ msgstr ""
 #. Tooltip on inactive layout with custom settings
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Custom settings active for"
-msgstr ""
-
-#. Menu item on a library card's menu, Customise short: opens Library look at its Cards
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Custom. card look"
 msgstr ""
 
 #. Menu from a right-click on the library's banners: opens View options at Banners
@@ -8371,11 +8357,6 @@ msgstr ""
 msgid "Multi-game apps"
 msgstr ""
 
-#. The setup's timeline: background music
-#: ../../apps/launcher/src/setup.tsx
-msgid "Music"
-msgstr ""
-
 #. Game genre filter label
 #: ../ui/src/game.tsx
 msgid "Music & Rhythm"
@@ -8834,11 +8815,6 @@ msgstr ""
 #: ../../apps/launcher/src/mods.tsx
 msgid "No mods match your search."
 msgstr "Nenhum mod corresponde à sua busca."
-
-#. The setup's music step: Quiver plays no music
-#: ../../apps/launcher/src/setup.tsx
-msgid "No music"
-msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "No playlists yet."
@@ -9958,16 +9934,6 @@ msgstr ""
 msgid "Play background music"
 msgstr ""
 
-#. The setup's music step: Quiver plays its own music in the background
-#: ../../apps/launcher/src/setup.tsx
-msgid "Play music"
-msgstr ""
-
-#. The first start's setup: the step that asks whether Quiver plays its own music
-#: ../../apps/launcher/src/setup.tsx
-msgid "Play music in the background?"
-msgstr ""
-
 #. Settings → Sounds: switches a music group in or out of what plays
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Play this group"
@@ -10558,10 +10524,6 @@ msgstr "O Quiver precisa do catálogo para saber o sistema deles. Tente de novo 
 msgid "Quiver needs your OK to read this folder. Android calls it “All files access”. Quiver only uses it for your apps' save folders."
 msgstr "O Quiver precisa do seu OK para ler esta pasta. O Android chama isso de “Acesso a todos os arquivos”. O Quiver só usa isso para as pastas de saves dos seus apps."
 
-#: ../../apps/launcher/src/setup.tsx
-msgid "Quiver plays its own music while it's open. It fades out while you play."
-msgstr ""
-
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Quiver remembers the one you pick."
 msgstr "O Quiver lembra o que você escolher."
@@ -10582,10 +10544,6 @@ msgstr "Equipe do Quiver"
 #: ../ui/src/discussions.tsx
 msgid "Quiver staff hid this, so others can't see it."
 msgstr "A equipe do Quiver ocultou isto, então os outros não podem ver."
-
-#: ../../apps/launcher/src/setup.tsx
-msgid "Quiver stays quiet."
-msgstr ""
 
 #. Heading in Settings → Quiver App: Quiver Launcher's own version and updates
 #: ../../apps/launcher/src/settings-page.tsx
@@ -11576,11 +11534,6 @@ msgstr "Rolar {title} para trás"
 #: ../ui/src/discover.tsx
 msgid "Scroll {title} on"
 msgstr "Rolar {title} para frente"
-
-#. Menu item on a library card's menu: opens Settings → Navigation at Mouse and rows
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Scroll behavior"
-msgstr ""
 
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts

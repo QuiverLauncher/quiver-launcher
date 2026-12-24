@@ -22,7 +22,7 @@ async function start() {
 }
 
 /** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. */
-export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, config = {}, prepare, ready = ".topbar", motion = false } = {}) {
+export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, fresh = false, config = {}, prepare, ready = ".topbar", motion = false } = {}) {
   shared ??= start();
   const { browser, url } = await shared;
   const api = await startMockApi();
@@ -51,7 +51,7 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
   // as the screen is hidden under a page.
   const NOISE = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
   page.on("pageerror", (e) => NOISE.test(e.message) || errors.push(e.message));
-  await page.addInitScript(standInForRust, { api: api.api, state, maximized, config: { convex: api.convex, accountApi: api.account, githubApi: api.github, gitlabApi: api.gitlab, ...config } });
+  await page.addInitScript(standInForRust, { api: api.api, state, maximized, fresh, config: { convex: api.convex, accountApi: api.account, githubApi: api.github, gitlabApi: api.gitlab, ...config } });
   await page.goto(url);
   await page.locator(ready).first().waitFor();
   /** WebdriverIO's execute, for reach.js: a function and its arguments, run in the page. */

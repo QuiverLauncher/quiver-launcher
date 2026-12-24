@@ -2,14 +2,14 @@
  * The first start's setup: a few questions in turn, in place of a banner
  * for each. The language, where apps install, a Quiver Launcher 3 library
  * to import (and whether its apps move there), where the player keeps their game copies, how apps update,
- * whether Quiver's own music plays, usage data, and signing in, each answered or skipped, and
+ * usage data, and signing in, each answered or skipped, and
  * Settings has them all after. Only on a computer's first start; Skip setup
  * leaves what wasn't answered to the banners that ask it otherwise.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { ArrowUpDown, ArrowUpRight, BarChart3, Bug, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, Cloud, Code, Disc3, Download, FolderDown, FolderSearch, Gamepad, Globe, Gamepad2, Hand, History, Languages, Laptop, LayoutGrid, List, ListPlus, ListVideo, Maximize, MessageSquare, Monitor, Music, Palette, RefreshCw, Save, Share2, ShieldCheck, SkipForward, Sofa, Sparkles, Tv, UserRound, Users, VolumeX, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, ArrowUpRight, BarChart3, Bug, Check, ChevronLeft, ChevronRight, CircleCheck, Clock3, Cloud, Code, Disc3, Download, FolderDown, FolderSearch, Gamepad, Globe, Gamepad2, Hand, History, Languages, Laptop, LayoutGrid, List, ListPlus, ListVideo, Maximize, MessageSquare, Monitor, Palette, RefreshCw, Save, Share2, ShieldCheck, SkipForward, Sofa, Sparkles, Tv, UserRound, Users, type LucideIcon } from "lucide-react";
 import { FaDiscord, FaGithub } from "react-icons/fa6";
 import { useLauncher, type Settings } from "./store";
 import { useAccount } from "./account";
@@ -19,11 +19,10 @@ import { GameCopySettings } from "./own-copy-settings";
 import { AppUpdatesSetting } from "./app-updates";
 import { TelemetrySetting, useTelemetrySwitch } from "./telemetry-ui";
 import { track, trackScreen } from "./telemetry";
-import { BUILT_IN_MUSIC } from "./music";
 import { native } from "./native";
 import { viewOf, type Layout } from "./view";
 
-type Step = "welcome" | "apps" | "v3" | "copies" | "updates" | "look" | "music" | "usage" | "account" | "community";
+type Step = "welcome" | "apps" | "v3" | "copies" | "updates" | "look" | "usage" | "account" | "community";
 
 /** Whether a start shows the setup: the first on this computer, until it's done. */
 export const showsSetup = (settings: Pick<Settings, "launched" | "setupDone">) => !settings.launched && !settings.setupDone;
@@ -35,8 +34,7 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
   const phone = config.os === "android" || config.os === "ios";
   // Quiver Launcher 3, an apps folder and game copies are a computer's; usage data only where it's sent.
   // Where apps install comes before Quiver Launcher 3, whose apps can then move there.
-  // Music only on a computer: a phone's Settings have no Sounds to turn it off again.
-  const steps = (["welcome", !phone && "apps", !phone && "v3", !phone && "copies", "updates", !phone && "look", !phone && "music", available && "usage", "account", "community"] as const).filter(Boolean) as Step[];
+  const steps = (["welcome", !phone && "apps", !phone && "v3", !phone && "copies", "updates", !phone && "look", available && "usage", "account", "community"] as const).filter(Boolean) as Step[];
   const [at, setAt] = useState(0);
   const step = steps[Math.min(at, steps.length - 1)];
   const [offering, setOffering] = useState(false);
@@ -94,7 +92,6 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
     copies: t`Where are your games?`,
     updates: t`How should apps update?`,
     look: t({ message: "Style your library", comment: "The first start's setup: choosing the library layout" }),
-    music: t({ message: "Play music in the background?", comment: "The first start's setup: the step that asks whether Quiver plays its own music" }),
     usage: t`Usage data`,
     account: t`Sign in to sync your library`,
     community: t({ message: "You're all set", comment: "The first start's setup: the final step with community links" }),
@@ -106,7 +103,6 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
     copies: [t({ message: "Game copies", comment: "The setup's timeline: where the player's games are" }), Disc3],
     updates: [t({ message: "Updates", comment: "The setup's timeline: how apps update" }), ShieldCheck],
     look: [t({ message: "Library look", comment: "The setup's timeline: library layout style" }), Palette],
-    music: [t({ message: "Music", comment: "The setup's timeline: background music" }), Music],
     usage: [t({ message: "Usage data", comment: "The setup's timeline: usage data" }), BarChart3],
     account: [t({ message: "Account", comment: "The setup's timeline: signing in" }), UserRound],
     community: [t({ message: "Community", comment: "The setup's timeline: final step with community links" }), Users],
@@ -122,7 +118,6 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
     copies: t`Your game files always stay on your computer.`,
     updates: t`You can override this per app in its Manage tab.`,
     look: t`Every library option stays one click away in Library look.`,
-    music: t`"Ethos" by Epic Spectrum (freetouse.com). Change in Settings → Sounds.`,
   };
   const n = at + 1;
   const total = steps.length;
@@ -208,7 +203,6 @@ export function Setup({ onClose, onSignIn }: { onClose: (brought: boolean) => vo
               {step === "copies" && <CopiesStep />}
               {step === "updates" && <AppUpdatesSetting inSetup />}
               {step === "look" && <LookStep />}
-              {step === "music" && <MusicStep />}
               {step === "usage" && <TelemetrySetting inSetup />}
               {step === "account" && <AccountStep onSignIn={onSignIn} />}
               {step === "community" && <CommunityStep />}
@@ -517,59 +511,6 @@ function CopiesStep() {
         <Trans>Most apps need your own copy of a game, like a ROM or a disc image, and Quiver Launcher has Easy setup for some of them. Add folders for a console or two now, and add more in Settings anytime.</Trans>
       </p>
       <GameCopySettings inSetup />
-    </>
-  );
-}
-
-/**
- * Whether Quiver's own music plays behind it (music.ts): no music until the player picks it, so a new player chooses.
- * Picked, it starts at once, to hear. A player updating from an earlier version never sees this, and has none.
- */
-function MusicStep() {
-  const { settings, setSettings } = useLauncher();
-  const on = settings.music === BUILT_IN_MUSIC;
-  const pick = (play: boolean) => {
-    if (play === on) return;
-    setSettings((s) => ({ ...s, music: play ? BUILT_IN_MUSIC : undefined }));
-    track("setup_music_set", { play });
-  };
-  return (
-    <>
-      <div className="update-choices grid gap-2.5" role="radiogroup" aria-label={t`Background music`}>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={on}
-          className="add-choice update-choice flex w-full items-center justify-start gap-3.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-left transition-colors hover:border-accent focus-visible:border-accent aria-checked:border-accent aria-checked:bg-accent-soft [&>svg]:shrink-0 [&>svg]:text-muted aria-checked:[&>svg]:text-accent"
-          onClick={() => pick(true)}
-        >
-          <Music size={22} aria-hidden="true" />
-          <span className="grid min-w-0 gap-0.5">
-            <strong className={on ? "font-semibold text-strong" : "font-semibold text-fg"}>
-              {t({ message: "Play music", comment: "The setup's music step: Quiver plays its own music in the background" })}
-            </strong>
-            <small className="text-xs text-muted">{t`Quiver plays its own music while it's open. It fades out while you play.`}</small>
-          </span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={!on}
-          className="add-choice update-choice flex w-full items-center justify-start gap-3.5 rounded-xl border border-line bg-panel px-4 py-3.5 text-left transition-colors hover:border-accent focus-visible:border-accent aria-checked:border-accent aria-checked:bg-accent-soft [&>svg]:shrink-0 [&>svg]:text-muted aria-checked:[&>svg]:text-accent"
-          onClick={() => pick(false)}
-        >
-          <VolumeX size={22} aria-hidden="true" />
-          <span className="grid min-w-0 gap-0.5">
-            <strong className={!on ? "font-semibold text-strong" : "font-semibold text-fg"}>
-              {t({ message: "No music", comment: "The setup's music step: Quiver plays no music" })}
-            </strong>
-            <small className="text-xs text-muted">{t`Quiver stays quiet.`}</small>
-          </span>
-        </button>
-      </div>
-      <p className="muted setup-music-credit m-0 text-xs text-muted">
-        <Trans>"Ethos" by Epic Spectrum, from freetouse.com. Change it, or choose music of your own, in Settings → Sounds.</Trans>
-      </p>
     </>
   );
 }

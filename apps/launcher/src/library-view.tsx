@@ -1387,8 +1387,6 @@ const keepViewOpen = () => {
 /** Which of View options' sections the player left open, kept on this computer, so the menu opens as they left it. */
 const OPEN_SECTIONS_KEY = "quiver.viewSectionsOpen";
 /** The next time View options opens, this section is the one open (a banner's right-click menu: Customise banners). */
-/** A card's menu asks the library to open Library look at its Cards (card-menu.tsx's Customise cards; library.tsx opens it). */
-export const CUSTOMISE_CARDS = "quiver-customise-cards";
 
 export const openViewSection = (id: string) => {
   try {

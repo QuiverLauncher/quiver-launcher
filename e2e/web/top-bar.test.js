@@ -213,3 +213,63 @@ test("with all top bar buttons enabled, crowded narrow windows fold extra button
     await opened.close();
   }
 });
+
+test("fresh-install defaults show Layout switch, Announcements, accented Sign in left of divider, Community before Downloads, and no Music step in setup", async () => {
+  const now = Date.now();
+  const opened = await openApp({
+    fresh: true,
+    state: {
+      library: [{ id: "entry_test-port", slug: "test-port", addedAt: now - 1000 }],
+      installs: { "entry_test-port": { dir: "/apps/test-port", version: "0.9.0", installedAt: now - 2000, executables: ["test-port"] } },
+      settings: { setupDone: true, appUpdatesAsked: true },
+    },
+  });
+  const { page } = opened;
+  try {
+    await page.route("**/api/v1/announcements", (route) =>
+      route.fulfill({ json: { items: [{ id: "ann_1", title: "New update", body: "Welcome to Quiver", publishedAt: now }] } }),
+    );
+    await page.reload();
+    await page.locator(".topbar .announcements-button").waitFor();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    // Combined 3-way Layout switch is visible by default on Library and switches layouts end-to-end.
+    const layoutSwitch = page.locator(".topbar .layout-tabs");
+    await layoutSwitch.waitFor();
+    await layoutSwitch.getByRole("button", { name: "List" }).click();
+    assert.equal(await layoutSwitch.getByRole("button", { name: "List" }).getAttribute("aria-pressed"), "true");
+    await layoutSwitch.getByRole("button", { name: "Simple" }).click();
+    assert.equal(await layoutSwitch.getByRole("button", { name: "Simple" }).getAttribute("aria-pressed"), "true");
+    await layoutSwitch.getByRole("button", { name: "Grid" }).click();
+    assert.equal(await layoutSwitch.getByRole("button", { name: "Grid" }).getAttribute("aria-pressed"), "true");
+
+    // Verify default visible items and their left-to-right order in the top bar.
+    const order = await page.evaluate(() => {
+      const bar = document.querySelector(".topbar");
+      return [...bar.children]
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => el.dataset.topbarItem ?? (el.classList.contains("topbar-divider") ? "divider" : el.classList.contains("settings-button") ? "settings" : null))
+        .filter(Boolean);
+    });
+    assert.deepEqual(order, ["layout-tabs", "tv", "announcements", "theme", "account", "divider", "community", "downloads", "settings"]);
+
+    // Signed-out Account button shows distinct "Sign in" label and opens the Sign in dialog.
+    const signInBtn = page.locator(".topbar .account-sign-in");
+    assert.equal((await signInBtn.innerText()).trim(), "Sign in");
+    await signInBtn.click();
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "detached" });
+
+    // Settings → UI → Top Bar reflects Layout switch enabled by default.
+    await page.locator(".topbar .settings-button").click();
+    await page.locator('.settings-nav button[data-section="look"]').click();
+    const topBarSide = page.locator(".settings-side-item", { hasText: "Top Bar" });
+    if (await topBarSide.count()) await topBarSide.first().click();
+    const layoutSwitchToggle = page.getByRole("checkbox", { name: /Layout switch/ });
+    assert.equal(await layoutSwitchToggle.isChecked(), true);
+    assert.deepEqual(opened.errors, []);
+  } finally {
+    await opened.close();
+  }
+});

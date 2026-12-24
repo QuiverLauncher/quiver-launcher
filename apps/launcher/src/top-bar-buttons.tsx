@@ -57,8 +57,8 @@ export function topbarPageBtnClass(extra: string, active: boolean, named?: boole
 
 /** The buttons that open a page, as the Library and Discover tabs do. */
 export const isPageButton = (b: TopBarButton) => b === "community" || b === "downloads" || b === "settings";
-/** Until the player arranges them: a divider between the buttons that act and those that open a page. */
-const DEFAULT_ORDER: TopBarItem[] = ["layout", "grid", "row", "tv", "announcements", "account", "theme", "fullscreen", "sound", "divider:pages", "downloads", "community", "settings"];
+/** Until the player arranges them: Account sits just left of the divider, and Community precedes Downloads. */
+const DEFAULT_ORDER: TopBarItem[] = ["layout", "grid", "row", "tv", "announcements", "theme", "fullscreen", "sound", "account", "divider:pages", "community", "downloads", "settings"];
 
 /** The buttons and dividers in the player's order: any button they haven't placed (one added since) where it comes by default. */
 export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
@@ -70,13 +70,14 @@ export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
 }
 
 /**
- * The buttons and dividers the player hid. Until they choose: Change layout, Announcements and Community, all in the
- * top bar's right-click menu instead (they can be shown again in Settings → Top Bar). TV mode stays: it's the way into
- * TV mode's own screens (tv/), which a player who never opened Settings must be able to find. Account and Settings
- * always stay visible in the header.
+ * The buttons and dividers the player hid. Until they choose: Full screen and Sound stay in the top bar's right-click
+ * menu, while the Layout switch (`layout`), TV mode, Announcements, Theme, Account, Community, Downloads and Settings
+ * all show. (`grid` stays tucked behind the Layout switch by default.) Account and Settings always stay visible.
  */
-const DEFAULT_HIDDEN = ["layout", "grid", "fullscreen", "sound", "announcements", "community"];
+const DEFAULT_HIDDEN = ["grid", "fullscreen", "sound"];
 export const topBarHidden = (saved: string[] | undefined, _os: string): string[] => saved ?? DEFAULT_HIDDEN;
+/** Whether the combined 3-way Layout switch (List, Grid, Simple) is enabled; defaults to on. */
+export const topBarLayoutTabsOn = (saved: boolean | undefined): boolean => saved ?? true;
 /** What to save as the hidden buttons: none hidden is kept as an empty list, so the default ones stay shown. */
 const savedHidden = (list: string[], _os: string) => list;
 
@@ -234,7 +235,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
   // The Layout switch on (below): Change layout's chip stands for the switch, and Simple's has none, kept where it was in
   // the order so that, turned off again, it's back in its place. Account stays in the strip so it can be reordered,
   // while remaining locked on (cannot be hidden).
-  const tabsOn = Boolean(settings.topBarLayoutTabs);
+  const tabsOn = topBarLayoutTabsOn(settings.topBarLayoutTabs);
   const tucked = (o: TopBarItem) => o === "grid" || o === "row";
   const locked = (o: TopBarItem) => (tabsOn && tucked(o)) || (o === "fullscreen" && !fullscreenToggles(config));
   const chipsOf = (list: TopBarItem[]) => list.filter((o) => o !== "settings" && !locked(o));
@@ -553,8 +554,8 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
           <Plus size={16} aria-hidden="true" />
         </button>
       </div>
-      <label className={settingsToggleClass(Boolean(settings.topBarLayoutTabs))}>
-        <input type="checkbox" className={SETTINGS_SWITCH_CLASS} checked={Boolean(settings.topBarLayoutTabs)} onChange={(e) => setSettings({ ...settings, topBarLayoutTabs: e.target.checked || undefined })} />
+      <label className={settingsToggleClass(tabsOn)}>
+        <input type="checkbox" className={SETTINGS_SWITCH_CLASS} checked={tabsOn} onChange={(e) => setSettings({ ...settings, topBarLayoutTabs: e.target.checked ? undefined : false })} />
         <OptionText
           name={<Trans comment="Setting in Settings → Top Bar: the Change layout and Simple buttons shown as one switch of three icons">Layout switch</Trans>}
           description={<Trans comment="Under the Layout switch setting in Settings → Top Bar">Show List, Grid and Simple as one switch, in place of the Change layout and Simple buttons.</Trans>}
@@ -614,9 +615,12 @@ export function TopBarMenu({ x, y, active, onAct, onSettings, onClose }: { x: nu
   const tv = tvModeOn(settings, config);
   const full = Boolean(settings.fullscreen);
   const muted = Boolean(settings.soundMuted);
-  // Only what isn't on the top bar already: the buttons the player hid there.
+  // Only what isn't on the top bar already: the buttons the player hid there. When the combined Layout switch is on
+  // and shown, Grid and Simple are already reachable inside it rather than hidden.
   const hidden = topBarHidden(settings.topBarHidden, config.os);
-  const off = (list: readonly TopBarButton[]) => list.filter((b) => !topBarShows(hidden, b));
+  const switchShown = topBarLayoutTabsOn(settings.topBarLayoutTabs) && topBarShows(hidden, "layout");
+  const off = (list: readonly TopBarButton[]) =>
+    list.filter((b) => !(switchShown && (b === "grid" || b === "row")) && !topBarShows(hidden, b));
   const acts = off(["account", "layout", "grid", "row", "tv", "theme", ...(fullscreenToggles(config) ? (["fullscreen"] as const) : []), "sound", "announcements"]);
   const pages = off(["community", "downloads"]);
   const row = (pick: (go: () => void) => () => void) => (b: TopBarButton) => (

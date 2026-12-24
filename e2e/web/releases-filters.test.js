@@ -236,7 +236,7 @@ test("Manage tab shows My installation summary with clickable folder path and Up
 test("Windows Settings → Sounds exposes quiet-for-other-apps toggles and polls other_audio_playing", async () => {
   const s = await openApp({
     state: {
-      settings: { music: "quiver:ethos", otherAudioPlaying: true },
+      settings: { music: "/music/theme.mp3", otherAudioPlaying: true },
     },
     config: { os: "windows", arch: "x64" },
   });
