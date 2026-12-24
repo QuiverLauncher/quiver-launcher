@@ -29,7 +29,7 @@ body:
     attributes:
       label: Quiver Launcher version
       description: Settings shows it.
-      placeholder: 4.3.0
+      placeholder: 4.4.0
     validations:
       required: true
   - type: dropdown
