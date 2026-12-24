@@ -46,6 +46,9 @@ fn shows(r: Rect, screen: Rect) -> bool {
 /// window saved without a screen's name may go back on any screen that shows it.
 pub fn placed(saved: &Saved, screens: &[(Option<String>, Rect)]) -> Option<Rect> {
     let r = saved.rect;
+    if r.width == 0 || r.height == 0 {
+        return None;
+    }
     screens.iter().filter(|(name, _)| saved.monitor.is_none() || *name == saved.monitor).find_map(|(_, screen)| {
         let fitted = Rect { x: r.x, y: r.y, width: r.width.min(screen.width), height: r.height.min(screen.height) };
         shows(fitted, *screen).then_some(fitted)
@@ -65,7 +68,12 @@ pub fn rescued(r: Rect, screens: &[Rect], home: Option<Rect>) -> Option<Rect> {
 }
 
 fn rect_of(m: &Monitor) -> Rect {
-    Rect { x: m.position().x, y: m.position().y, width: m.size().width, height: m.size().height }
+    let area = m.work_area();
+    if area.size.width > 0 && area.size.height > 0 {
+        Rect { x: area.position.x, y: area.position.y, width: area.size.width, height: area.size.height }
+    } else {
+        Rect { x: m.position().x, y: m.position().y, width: m.size().width, height: m.size().height }
+    }
 }
 
 fn screens(window: &WebviewWindow) -> Vec<(Option<String>, Rect)> {
@@ -142,6 +150,22 @@ fn fills(size: (u32, u32), screen: Rect) -> bool {
     size.0 >= screen.width && size.1 >= screen.height
 }
 
+/// On Windows, `tao` creates undecorated windows before `GWL_USERDATA` is attached, so the
+/// initial `WM_NCCALCSIZE` falls through to `DefWindowProcW` and leaves `window_rect - client_rect`
+/// inflated by a full native title bar (~31–47 px). Flushing the frame once after creation runs
+/// `tao`'s borderless `WM_NCCALCSIZE` so `set_size` uses the real shadow insets instead of adding
+/// an extra title bar's height (which pushed snapped windows down behind the taskbar).
+#[cfg(windows)]
+fn sync_frame(window: &WebviewWindow) {
+    if let Ok(hwnd) = window.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER};
+        // SAFETY: `hwnd` is a valid window handle owned by this live Tauri window.
+        unsafe {
+            let _ = SetWindowPos(hwnd.0 as _, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+    }
+}
+
 /// Puts a new window back where it was last time. True when it's to be maximized, which the caller does again once
 /// it shows: a hidden window's can go unheard (GTK's on Wayland).
 pub fn restore(window: &WebviewWindow, data: &Path) -> bool {
@@ -149,8 +173,17 @@ pub fn restore(window: &WebviewWindow, data: &Path) -> bool {
     let screens = screens(window);
     let place = saved.as_ref().and_then(|saved| placed(saved, &screens));
     if let Some(r) = place {
-        let _ = window.set_size(PhysicalSize::new(r.width, r.height));
+        // Move to the target monitor first so DPI-dependent insets and size constraints match it,
+        // then flush Windows's borderless frame before setting the inner size.
         let _ = window.set_position(PhysicalPosition::new(r.x, r.y));
+        #[cfg(windows)]
+        sync_frame(window);
+        let _ = window.set_size(PhysicalSize::new(r.width, r.height));
+        // Re-apply position in case a cross-DPI move adjusted the origin while resizing.
+        let _ = window.set_position(PhysicalPosition::new(r.x, r.y));
+    } else {
+        #[cfg(windows)]
+        sync_frame(window);
     }
     // Its screen: the one it was on, else the first (a new window's place, where Wayland has no primary screen to ask for).
     let screen =
@@ -173,18 +206,72 @@ pub fn restore(window: &WebviewWindow, data: &Path) -> bool {
     maximize
 }
 
-/// Saves the window's size and place as it changes, a moment after it stops.
+fn next_saved(last: Option<&Saved>, rect: Rect, maximized: bool, monitor: Option<String>) -> Option<Saved> {
+    if rect.width == 0 || rect.height == 0 {
+        return None;
+    }
+    // A maximized window keeps the unmaximized size and place it had before.
+    let rect = match (last, maximized) {
+        (Some(before), true) => before.rect,
+        _ => rect,
+    };
+    Some(Saved { rect, maximized, monitor })
+}
+
+fn capture(window: &WebviewWindow, last: Option<&Saved>) -> Option<Saved> {
+    // Full screen is the player's setting, not a size to keep; hidden or minimized windows have none.
+    if !window.is_visible().unwrap_or(true) || window.is_fullscreen().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let maximized = window.is_maximized().unwrap_or(false);
+    let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) else {
+        return None;
+    };
+    let rect = Rect { x: position.x, y: position.y, width: size.width, height: size.height };
+    let monitor = window.current_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    next_saved(last, rect, maximized, monitor)
+}
+
+fn save_now(window: &WebviewWindow, data: &Path, last: &Mutex<Option<Saved>>) {
+    let prev = last.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let Some(saved) = capture(window, prev.as_ref()) else {
+        return;
+    };
+    let mut guard = last.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.as_ref() != Some(&saved) {
+        write(data, &saved);
+        *guard = Some(saved);
+    }
+}
+
+/// Persists the window's current size and place immediately (used when quitting from the tray).
+#[cfg(windows)]
+pub fn flush(window: &WebviewWindow, data: &Path) {
+    let last = read(data);
+    let Some(saved) = capture(window, last.as_ref()) else {
+        return;
+    };
+    if last.as_ref() != Some(&saved) {
+        write(data, &saved);
+    }
+}
+
+/// Saves the window's size and place as it changes, a moment after it stops,
+/// and flushes immediately when the window is closed so quick resize-then-quit
+/// never drops the latest bounds.
 ///
 /// The window event callback runs on the OS UI thread for every pixel of a drag resize, so it only
 /// bumps a deadline and wakes one persistent background worker — never spawning OS threads or
 /// querying Win32 monitors inside `WM_SIZE` / `WM_MOVE`.
 pub fn track(window: &WebviewWindow, data: PathBuf) {
     let wake = Arc::new((Mutex::new((None::<Instant>, false)), Condvar::new()));
+    let last = Arc::new(Mutex::new(read(&data)));
     {
         let wake = wake.clone();
+        let last = last.clone();
+        let data = data.clone();
         let w = window.clone();
         std::thread::spawn(move || {
-            let mut last = read(&data);
             let (lock, condvar) = &*wake;
             loop {
                 let mut state = lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -207,26 +294,11 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
                 };
                 drop(state);
                 let _ = deadline;
-                // Full screen is the player's setting, not a size to keep; minimized has none.
-                if w.is_fullscreen().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
-                    continue;
-                }
-                let maximized = w.is_maximized().unwrap_or(false);
-                let (Ok(position), Ok(size)) = (w.outer_position(), w.inner_size()) else { continue };
-                // A maximized window keeps the size it had before.
-                let rect = match (&last, maximized) {
-                    (Some(before), true) => before.rect,
-                    _ => Rect { x: position.x, y: position.y, width: size.width, height: size.height },
-                };
-                let monitor = w.current_monitor().ok().flatten().and_then(|m| m.name().cloned());
-                let saved = Saved { rect, maximized, monitor };
-                if last.as_ref() != Some(&saved) {
-                    write(&data, &saved);
-                    last = Some(saved);
-                }
+                save_now(&w, &data, &last);
             }
         });
     }
+    let w = window.clone();
     window.on_window_event(move |event| match event {
         tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
             let (lock, condvar) = &*wake;
@@ -234,6 +306,12 @@ pub fn track(window: &WebviewWindow, data: PathBuf) {
                 state.0 = Some(Instant::now() + Duration::from_millis(400));
                 condvar.notify_one();
             }
+        }
+        tauri::WindowEvent::CloseRequested { .. } => {
+            if let Ok(mut state) = wake.0.lock() {
+                state.0 = None;
+            }
+            save_now(&w, &data, &last);
         }
         tauri::WindowEvent::Destroyed => {
             let (lock, condvar) = &*wake;
@@ -319,5 +397,43 @@ mod tests {
         assert!(maximized(Some(&Saved { maximized: true, ..saved(100, 100, 1280, 800, "DP-1") }), size, Some(SCREEN)));
         let deck = Rect { x: 0, y: 0, width: 1280, height: 800 };
         assert!(maximized(Some(&saved(0, 0, 1280, 800, "DP-1")), size, Some(deck)), "fills its screen");
+    }
+
+    #[test]
+    fn snapped_window_fits_work_area_and_never_restores_below_taskbar() {
+        // 1920x1080 display with a 40px bottom taskbar leaves a 1920x1040 work area.
+        let work_area = Rect { x: 0, y: 0, width: 1920, height: 1040 };
+        let screens = [(Some("DP-1".to_string()), work_area)];
+        // 50% left-snapped window with Windows's 8px invisible left shadow border.
+        assert_eq!(placed(&saved(-8, 0, 960, 1039, "DP-1"), &screens), Some(Rect { x: -8, y: 0, width: 960, height: 1039 }));
+        // Previously inflated height from older versions is clamped to work area so it stops spilling behind the taskbar.
+        assert_eq!(placed(&saved(-8, 0, 960, 1070, "DP-1"), &screens), Some(Rect { x: -8, y: 0, width: 960, height: 1040 }));
+        // A window positioned below the taskbar is rejected rather than restored off-screen.
+        assert_eq!(placed(&saved(0, 1040, 960, 800, "DP-1"), &screens), None);
+        // Zero-sized rect is never restored.
+        assert_eq!(placed(&saved(0, 0, 0, 800, "DP-1"), &screens), None);
+    }
+
+    #[test]
+    fn next_saved_keeps_prior_rect_when_maximized_and_updates_when_snapped() {
+        let prior = Saved { rect: Rect { x: 100, y: 100, width: 1280, height: 800 }, maximized: true, monitor: Some("DP-1".into()) };
+        let snapped = Rect { x: -8, y: 0, width: 960, height: 1039 };
+        // Staying maximized keeps the pre-maximized restore rect.
+        assert_eq!(next_saved(Some(&prior), Rect { x: 0, y: 0, width: 1920, height: 1040 }, true, Some("DP-1".into())), Some(prior.clone()));
+        // Unmaximizing via 50% snap saves the snapped bounds and clears maximized.
+        assert_eq!(
+            next_saved(Some(&prior), snapped, false, Some("DP-1".into())),
+            Some(Saved { rect: snapped, maximized: false, monitor: Some("DP-1".into()) })
+        );
+        // Zero-sized transient window events are ignored.
+        assert_eq!(next_saved(Some(&prior), Rect { x: 0, y: 0, width: 0, height: 0 }, false, Some("DP-1".into())), None);
+    }
+
+    #[test]
+    fn write_and_read_roundtrip_window_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = saved(-8, 0, 960, 1039, "DP-1");
+        write(dir.path(), &state);
+        assert_eq!(read(dir.path()), Some(state));
     }
 }
