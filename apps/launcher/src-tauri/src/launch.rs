@@ -136,6 +136,20 @@ pub fn chosen_prefix(prefix: Option<&str>, app: Option<&Path>) -> Option<PathBuf
     app.filter(|_| inside).map(|app| app.join(prefix))
 }
 
+/// Lays out a Proton prefix that's new (an empty folder) the way umu, and so Lutris, does: `pfx` a link to the folder
+/// itself, so the Windows files (`drive_c`, `user.reg`) are right in it. Proton, which keeps them in `pfx`, finds them
+/// there, and Lutris and winetricks, which look for them in the folder they're given, find them too. A folder with
+/// anything in it is left as it is: Proton's own layout (a `pfx` folder) or a Wine prefix the player chose.
+pub fn lay_out_prefix(prefix: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    if std::fs::read_dir(prefix)?.next().is_none() {
+        std::os::unix::fs::symlink(".", prefix.join("pfx"))?;
+    }
+    #[cfg(not(unix))]
+    let _ = prefix;
+    Ok(())
+}
+
 /// The folders 3.x kept an app's prefix in, in the app's folder, unless the player named another: Proton's
 /// compatdata, and Wine's prefix (its WindowsRunnerService).
 pub const V3_PREFIXES: [&str; 2] = [".steam-compat-data", ".wine-prefix"];
@@ -377,6 +391,32 @@ pub fn drive_gone(path: &Path, drive: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    #[test]
+    fn a_new_prefix_is_laid_out_for_lutris_and_one_with_files_is_left_alone() {
+        let root = tempfile::tempdir().unwrap();
+        let fresh = root.path().join("fresh");
+        std::fs::create_dir(&fresh).unwrap();
+        lay_out_prefix(&fresh).unwrap();
+        assert_eq!(std::fs::read_link(fresh.join("pfx")).unwrap(), Path::new("."));
+        // What Proton makes in it is then in the folder itself, and in `pfx`.
+        std::fs::create_dir(fresh.join("drive_c")).unwrap();
+        assert!(fresh.join("pfx/drive_c").is_dir());
+        // Run again: nothing changes.
+        lay_out_prefix(&fresh).unwrap();
+        assert_eq!(std::fs::read_link(fresh.join("pfx")).unwrap(), Path::new("."));
+
+        let steam = root.path().join("steam");
+        std::fs::create_dir_all(steam.join("pfx/drive_c")).unwrap();
+        lay_out_prefix(&steam).unwrap();
+        assert!(!steam.join("pfx").is_symlink());
+
+        let wine = root.path().join("wine");
+        std::fs::create_dir_all(wine.join("drive_c")).unwrap();
+        lay_out_prefix(&wine).unwrap();
+        assert!(!wine.join("pfx").exists());
+    }
+
     use super::*;
 
     // Only Linux runs apps in a prefix, and "/…" is a full path only there.
