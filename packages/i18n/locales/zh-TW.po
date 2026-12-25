@@ -8,6 +8,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "— Pick a game to see all the ways to play it."
+msgstr ""
+
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
 msgstr "「執行良好」是表示執行完美，或執行良好但有小問題的玩家所占的比例。"
@@ -2948,6 +2952,21 @@ msgstr "正在轉移你的遊戲…"
 msgid "Browse"
 msgstr "瀏覽"
 
+#. Toggle between Apps and Games in the catalog
+#: ../ui/src/game.tsx
+msgid "Browse and search as"
+msgstr ""
+
+#. Tooltip on the Apps toggle button in Discover/Catalog
+#: ../ui/src/game.tsx
+msgid "Browse and search individual ports, recompilations, remakes, and tools"
+msgstr ""
+
+#. Label beside the Apps / Games toggle on Discover
+#: ../../apps/launcher/src/App.tsx
+msgid "Browse as"
+msgstr ""
+
 #. Settings: short description under the SteamGridDB heading
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Browse custom artwork from SteamGridDB"
@@ -2957,18 +2976,13 @@ msgstr ""
 msgid "Browse for a folder for {name}"
 msgstr "為 {name} 瀏覽資料夾"
 
-#. Tooltip on the Apps toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse individual ports, recompilations, and tools"
+#: ../../apps/launcher/src/setup.tsx
+msgid "Browse the catalog, player reviews, and discussions on the web."
 msgstr ""
 
 #. Tooltip on the Games toggle button in Discover/Catalog
 #: ../ui/src/game.tsx
-msgid "Browse original games and see every port or way to play each one"
-msgstr ""
-
-#: ../../apps/launcher/src/setup.tsx
-msgid "Browse the catalog, player reviews, and discussions on the web."
+msgid "Browse the original games, then see all the ways to play each one"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -2993,6 +3007,10 @@ msgstr ""
 #: ../../apps/launcher/src/desktop-presence.ts
 msgid "Browsing games"
 msgstr "瀏覽遊戲"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Browsing original games"
+msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Browsing SteamGridDB uses your own free API key (steamgriddb.com → Preferences → API). It stays locally in your keychain and is only sent to SteamGridDB."
@@ -11582,10 +11600,6 @@ msgstr ""
 msgid "Restored."
 msgstr "已還原。"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Results for “{typed}”"
-msgstr "“{typed}”的搜尋結果"
-
 #. Controller hint: tries a failed download again
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 msgid "Retry"
@@ -11948,6 +11962,10 @@ msgstr ""
 msgid "Search again, or B to clear the search."
 msgstr "請重新搜尋，或按 B 清除搜尋內容。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Search apps, ports and tools"
+msgstr ""
+
 #. Library View options: heading over the options for the library's search bar
 #. Menu from a right-click on the library's search bar
 #: ../../apps/launcher/src/library-view.tsx
@@ -11983,12 +12001,12 @@ msgstr "搜尋討論標題"
 msgid "Search for a game"
 msgstr "搜尋遊戲"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Search games, alternate names and ports"
-msgstr ""
-
 #: ../ui/src/readme-chapters.tsx
 msgid "Search in README"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search individual apps instead"
 msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
@@ -12005,8 +12023,12 @@ msgid "Search mods"
 msgstr "搜尋模組"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "Search ports, games and tools"
-msgstr "搜尋移植版、遊戲和工具"
+msgid "Search original games instead"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search original games…"
+msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Search results"
@@ -12045,6 +12067,14 @@ msgstr "搜尋你的遊戲庫"
 #. Short placeholder for a search field when its full placeholder does not fit
 #: ../../apps/launcher/src/fitting-placeholder.ts
 msgid "Search…"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Searching apps for “{typed}”"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Searching original games for “{typed}”"
 msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
@@ -12455,11 +12485,9 @@ msgstr ""
 #. Makes a hidden post visible again
 #. Picks which library tab or playlist the library shows, where the tabs don't fit
 #. Picks which library tab or playlist the sidebar lists
-#. Toggle between Apps and Games in the catalog
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/spatial.ts
-#: ../ui/src/game.tsx
 msgid "Show"
 msgstr "顯示"
 
@@ -13489,6 +13517,10 @@ msgstr "切換到 {name}"
 #. placeholder {0}: release.version
 #: ../../apps/launcher/src/detail.tsx
 msgid "Switch to a different file from {0}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Switch to Apps"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx

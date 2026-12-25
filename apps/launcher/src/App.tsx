@@ -10,7 +10,7 @@ import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
-import { Gamepad, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
+import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -1626,7 +1626,7 @@ function BrowsePage({
   const refresh = () => (gamesMode ? loadGames(null, true) : only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));
   const typed = search.trim();
   // Stuck at the top of the page once the sentinel above the search has scrolled away: its backing toggles directly on the DOM without re-rendering Discover, as the library's does.
-  const browseSearch = useFittingPlaceholder(t`Search ports, games and tools`, { ref: takeFocus });
+  const browseSearch = useFittingPlaceholder(t`Search apps, ports and tools`, { ref: takeFocus });
   const stickySentinel = useRef<HTMLDivElement>(null);
   const stickyBox = useRef<HTMLDivElement>(null);
   const stickyShade = useRef<HTMLDivElement>(null);
@@ -1641,12 +1641,17 @@ function BrowsePage({
       <div ref={stickyShade} className="sticky-shade pointer-events-none absolute -inset-x-[var(--gutter)] -top-[60px] bottom-3 -z-10 bg-bg opacity-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']" aria-hidden="true" />
       <div className="browse-head @container/browse-bar">
       <div className="browse-bar">
-        <CatalogViewToggle
-          value={catalogView}
-          onChange={setCatalogView}
-          size="sm"
-          className="col-start-1 row-start-1 justify-self-start @max-[640px]/browse-bar:row-start-3 @max-[640px]/browse-bar:grid @max-[640px]/browse-bar:w-full @max-[640px]/browse-bar:grid-cols-2"
-        />
+        <div className="col-start-1 row-start-1 flex items-center gap-2 justify-self-start @max-[640px]/browse-bar:row-start-3 @max-[640px]/browse-bar:w-full">
+          <span className="hidden text-xs font-medium whitespace-nowrap text-muted @[1220px]/browse-bar:inline">
+            <Trans comment="Label beside the Apps / Games toggle on Discover">Browse as</Trans>
+          </span>
+          <CatalogViewToggle
+            value={catalogView}
+            onChange={setCatalogView}
+            size="sm"
+            className="@max-[640px]/browse-bar:grid @max-[640px]/browse-bar:w-full @max-[640px]/browse-bar:grid-cols-2"
+          />
+        </div>
         <div className="browse-tools page-tools flex items-center gap-2">
           {/* How Browse's cards look, as the library's View menu sets its own; Settings has the same. */}
           <button
@@ -1697,7 +1702,7 @@ function BrowsePage({
               ref={browseSearch.ref}
               className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
               aria-label={t`Search the catalog`}
-              placeholder={gamesMode ? t`Search games, alternate names and ports` : browseSearch.placeholder}
+              placeholder={gamesMode ? t`Search original games…` : browseSearch.placeholder}
               value={search}
               onChange={(e) => onSearch(e.target.value)}
             />
@@ -1896,11 +1901,39 @@ function BrowsePage({
         </div>
       ) : gamesMode ? (
         <>
-          {typed && (
-            <p className="results-bar -mt-1.5 mb-[18px] text-[11px] text-muted">
-              <Trans>Results for “{typed}”</Trans>
-            </p>
-          )}
+          <div className="games-mode-banner -mt-1.5 mb-[18px] flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel/70 px-3.5 py-2 text-xs text-text-2">
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Gamepad2 size={14} className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="min-w-0">
+                {typed ? (
+                  <>
+                    <strong className="font-semibold text-strong">
+                      <Trans>Searching original games for “{typed}”</Trans>
+                    </strong>{" "}
+                    <span className="text-muted">
+                      <Trans>— Pick a game to see all the ways to play it.</Trans>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-semibold text-strong">
+                      <Trans>Browsing original games</Trans>
+                    </strong>{" "}
+                    <span className="text-muted">
+                      <Trans>— Pick a game to see all the ways to play it.</Trans>
+                    </span>
+                  </>
+                )}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
+              onClick={() => setCatalogView("apps")}
+            >
+              {typed ? <Trans>Search individual apps instead</Trans> : <Trans>Switch to Apps</Trans>}
+            </button>
+          </div>
           <div className={looks.grid}>
             {gameItems.map((game) => {
               const single = game.appCount === 1 ? game.singleApp : undefined;
@@ -1947,8 +1980,18 @@ function BrowsePage({
       ) : (
         <>
           {typed && (
-            <p className="results-bar -mt-1.5 mb-[18px] text-[11px] text-muted">
-              <Trans>Results for “{typed}”</Trans>
+            <p className="results-bar -mt-1.5 mb-[18px] flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              <span>
+                <Trans>Searching apps for “{typed}”</Trans>
+              </span>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline"
+                onClick={() => setCatalogView("games")}
+              >
+                <Trans>Search original games instead</Trans>
+              </button>
             </p>
           )}
           {games.length > 0 && (

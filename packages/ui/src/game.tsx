@@ -4,6 +4,7 @@
  * Game catalog cards) shared between Quiver Launcher and quiverlauncher.com.
  */
 import { useState, type ReactNode } from "react";
+import { Gamepad2, Package } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
@@ -232,30 +233,48 @@ export function CatalogViewToggle({
 }) {
   const height = size === "sm" ? "h-[42px]" : "h-[44px]";
   const btn =
-    "inline-flex h-full cursor-pointer items-center justify-center rounded-[6px] border-0 bg-transparent px-3 text-[13px] font-medium whitespace-nowrap text-muted transition-colors hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-panel aria-pressed:font-semibold aria-pressed:text-strong aria-pressed:shadow-[inset_0_0_0_1px_var(--line-strong)]";
+    "group relative inline-flex h-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border-0 bg-transparent px-3 text-[13px] font-medium whitespace-nowrap text-muted transition-colors hover:text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-pressed:bg-panel aria-pressed:font-semibold aria-pressed:text-strong aria-pressed:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_45%,var(--line-strong))] aria-pressed:[&>svg]:text-accent";
+  const tip =
+    "pointer-events-none invisible absolute top-[calc(100%+8px)] left-0 z-30 w-max max-w-[260px] rounded-lg border border-line-strong bg-panel px-3 py-2 text-left text-xs leading-[1.4] font-normal whitespace-normal text-text-2 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100";
+  const appsTip = t({
+    message: "Browse and search individual ports, recompilations, remakes, and tools",
+    comment: "Tooltip on the Apps toggle button in Discover/Catalog",
+  });
+  const gamesTip = t({
+    message: "Browse the original games, then see all the ways to play each one",
+    comment: "Tooltip on the Games toggle button in Discover/Catalog",
+  });
   return (
     <div
       className={`inline-flex shrink-0 items-center gap-0.5 rounded-[8px] border border-line bg-field p-[3px] ${height}${className ? ` ${className}` : ""}`}
       role="group"
-      aria-label={t({ message: "Show", comment: "Toggle between Apps and Games in the catalog" })}
+      aria-label={t({ message: "Browse and search as", comment: "Toggle between Apps and Games in the catalog" })}
     >
       <button
         type="button"
         className={btn}
         aria-pressed={value === "apps"}
-        title={t({ message: "Browse individual ports, recompilations, and tools", comment: "Tooltip on the Apps toggle button in Discover/Catalog" })}
+        title={appsTip}
         onClick={() => onChange("apps")}
       >
-        {t({ message: "Apps", comment: "Catalog view showing individual ports and apps" })}
+        <Package size={14} className="shrink-0" aria-hidden="true" />
+        <span>{t({ message: "Apps", comment: "Catalog view showing individual ports and apps" })}</span>
+        <span className={tip} aria-hidden="true">
+          {appsTip}
+        </span>
       </button>
       <button
         type="button"
         className={btn}
         aria-pressed={value === "games"}
-        title={t({ message: "Browse original games and see every port or way to play each one", comment: "Tooltip on the Games toggle button in Discover/Catalog" })}
+        title={gamesTip}
         onClick={() => onChange("games")}
       >
-        {t({ message: "Games", comment: "Catalog view grouping results by original game" })}
+        <Gamepad2 size={15} className="shrink-0" aria-hidden="true" />
+        <span>{t({ message: "Games", comment: "Catalog view grouping results by original game" })}</span>
+        <span className={tip} aria-hidden="true">
+          {gamesTip}
+        </span>
       </button>
     </div>
   );

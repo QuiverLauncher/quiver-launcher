@@ -7,6 +7,10 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "— Pick a game to see all the ways to play it."
+msgstr "— Pick a game to see all the ways to play it."
+
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
 msgstr "\"Runs well\" is the share of players who said it runs great, or runs well with minor issues, for them."
@@ -2947,6 +2951,21 @@ msgstr "Bringing your games over…"
 msgid "Browse"
 msgstr "Browse"
 
+#. Toggle between Apps and Games in the catalog
+#: ../ui/src/game.tsx
+msgid "Browse and search as"
+msgstr "Browse and search as"
+
+#. Tooltip on the Apps toggle button in Discover/Catalog
+#: ../ui/src/game.tsx
+msgid "Browse and search individual ports, recompilations, remakes, and tools"
+msgstr "Browse and search individual ports, recompilations, remakes, and tools"
+
+#. Label beside the Apps / Games toggle on Discover
+#: ../../apps/launcher/src/App.tsx
+msgid "Browse as"
+msgstr "Browse as"
+
 #. Settings: short description under the SteamGridDB heading
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Browse custom artwork from SteamGridDB"
@@ -2956,19 +2975,14 @@ msgstr "Browse custom artwork from SteamGridDB"
 msgid "Browse for a folder for {name}"
 msgstr "Browse for a folder for {name}"
 
-#. Tooltip on the Apps toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse individual ports, recompilations, and tools"
-msgstr "Browse individual ports, recompilations, and tools"
-
-#. Tooltip on the Games toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse original games and see every port or way to play each one"
-msgstr "Browse original games and see every port or way to play each one"
-
 #: ../../apps/launcher/src/setup.tsx
 msgid "Browse the catalog, player reviews, and discussions on the web."
 msgstr "Browse the catalog, player reviews, and discussions on the web."
+
+#. Tooltip on the Games toggle button in Discover/Catalog
+#: ../ui/src/game.tsx
+msgid "Browse the original games, then see all the ways to play each one"
+msgstr "Browse the original games, then see all the ways to play each one"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Browse, install, and update mods"
@@ -2992,6 +3006,10 @@ msgstr "Browser cache cleared. Your sign-in and settings were kept."
 #: ../../apps/launcher/src/desktop-presence.ts
 msgid "Browsing games"
 msgstr "Browsing games"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Browsing original games"
+msgstr "Browsing original games"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Browsing SteamGridDB uses your own free API key (steamgriddb.com → Preferences → API). It stays locally in your keychain and is only sent to SteamGridDB."
@@ -11581,10 +11599,6 @@ msgstr "Restore your library or start over"
 msgid "Restored."
 msgstr "Restored."
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Results for “{typed}”"
-msgstr "Results for “{typed}”"
-
 #. Controller hint: tries a failed download again
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 msgid "Retry"
@@ -11947,6 +11961,10 @@ msgstr "Search (View / /)"
 msgid "Search again, or B to clear the search."
 msgstr "Search again, or B to clear the search."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Search apps, ports and tools"
+msgstr "Search apps, ports and tools"
+
 #. Library View options: heading over the options for the library's search bar
 #. Menu from a right-click on the library's search bar
 #: ../../apps/launcher/src/library-view.tsx
@@ -11982,13 +12000,13 @@ msgstr "Search discussion titles"
 msgid "Search for a game"
 msgstr "Search for a game"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Search games, alternate names and ports"
-msgstr "Search games, alternate names and ports"
-
 #: ../ui/src/readme-chapters.tsx
 msgid "Search in README"
 msgstr "Search in README"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search individual apps instead"
+msgstr "Search individual apps instead"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Search LaunchBox"
@@ -12004,8 +12022,12 @@ msgid "Search mods"
 msgstr "Search mods"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "Search ports, games and tools"
-msgstr "Search ports, games and tools"
+msgid "Search original games instead"
+msgstr "Search original games instead"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Search original games…"
+msgstr "Search original games…"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Search results"
@@ -12045,6 +12067,14 @@ msgstr "Search your library"
 #: ../../apps/launcher/src/fitting-placeholder.ts
 msgid "Search…"
 msgstr "Search…"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Searching apps for “{typed}”"
+msgstr "Searching apps for “{typed}”"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Searching original games for “{typed}”"
+msgstr "Searching original games for “{typed}”"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/discussions.tsx
@@ -12454,11 +12484,9 @@ msgstr "Shorten names"
 #. Makes a hidden post visible again
 #. Picks which library tab or playlist the library shows, where the tabs don't fit
 #. Picks which library tab or playlist the sidebar lists
-#. Toggle between Apps and Games in the catalog
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/spatial.ts
-#: ../ui/src/game.tsx
 msgid "Show"
 msgstr "Show"
 
@@ -13489,6 +13517,10 @@ msgstr "Switch to {name}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Switch to a different file from {0}"
 msgstr "Switch to a different file from {0}"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Switch to Apps"
+msgstr "Switch to Apps"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Switch to desktop mode"
