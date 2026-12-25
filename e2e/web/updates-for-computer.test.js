@@ -174,3 +174,73 @@ test("a copy whose version Quiver doesn't know becomes the release the player sa
     await s.close();
   }
 });
+
+test("large library with many verified and Newest-right-away updates resolves 12/12 without dropping in-flight checks", async () => {
+  const count = 12;
+  const library = Array.from({ length: count }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: 1000 + i }));
+  const installs = Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [
+      `entry_app-${i + 1}`,
+      {
+        version: i < 6 ? "0.4.0" : "1.0.0",
+        releasedAt: i < 6 ? when(2025, 10) : when(2026, 0),
+        folder: `app-${i + 1}`,
+        executables: [],
+      },
+    ]),
+  );
+  const s = await openApp({
+    config: onWindows,
+    state: { library, installs, settings: { setupDone: true, appUpdates: "newest" } },
+    prepare(api) {
+      api.addApps(count, (i) =>
+        i < 6
+          ? { lastReleaseVersion: "1.0.0", lastReleaseAt: when(2026, 0) }
+          : { lastReleaseVersion: "2.0.0", lastReleaseAt: when(2026, 1) },
+      );
+      for (let i = 0; i < count; i++) {
+        const slug = `app-${i + 1}`;
+        if (i < 6) {
+          api.setReleases(slug, [
+            release("1.0.0", when(2026, 0), [`${slug}-1.0.0-Windows.zip`, "windows"]),
+            release("0.4.0", when(2025, 10), [`${slug}-0.4.0-Windows.zip`, "windows"]),
+          ]);
+        } else {
+          api.setReleases(slug, [release("1.0.0", when(2026, 0), [`${slug}-1.0.0-Windows.zip`, "windows"])]);
+          api.setUnverified(slug, [
+            {
+              releaseId: `rel_${slug}_2.0.0`,
+              version: "2.0.0",
+              releasedAt: when(2026, 1),
+              prerelease: false,
+              state: "unverified",
+              reasons: [],
+              checkEndsAt: Date.now() + 36 * 3600_000,
+              scan: { verdict: "clean", url: "https://example.com/vt" },
+              assets: [
+                {
+                  id: `${slug}-2.0.0`,
+                  url: `https://example.com/${slug}-2.0.0-Windows.zip`,
+                  filename: `${slug}-2.0.0-Windows.zip`,
+                  os: "windows",
+                  architecture: "x64",
+                  format: "zip",
+                  checksum: `sha256:${"b".repeat(64)}`,
+                },
+              ],
+            },
+          ]);
+        }
+      }
+    },
+  });
+  try {
+    // All 12 apps (6 verified + 6 early/unverified under Newest right away) must show update indicators without any being dropped.
+    await s.until(async () => (await s.page.locator(UPDATE).count()) === count, 15000);
+    assert.equal(await s.page.locator(UPDATE).count(), count);
+    // And the Updates tab / Downloads badge must report all 12 updates.
+    await s.page.locator("button", { hasText: /Updates\s*\(12\)/ }).first().waitFor();
+  } finally {
+    await s.close();
+  }
+});

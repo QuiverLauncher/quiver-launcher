@@ -43,6 +43,7 @@ import { folderBeforePlay } from "./sync-folder";
 import { beforePlay, onSent, retries, sendBackup, sendCurrent, type CloudApi, type Conflict, type ConfirmPlaces } from "./cloud-saves";
 import { activate, pick, type Language } from "@quiverlauncher/i18n";
 import { providerFetch } from "./provider-fetch";
+import { BatchedLookupQueue } from "./update-lookup-queue";
 import { cacheOf, cachedReleases, cacheUse, protectedFiles, sameVersion, type CacheSettings } from "./cache";
 import { requestCache } from "./cache-signal";
 import { DOWNLOADS_AT_ONCE, downloadSlots } from "./download-slots";
@@ -3259,70 +3260,56 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
 
   // The catalog's verified release may only have another system's build: which release an install here can update to
   // is for its releases to say. Asked once for each verified release, only of apps it's newer than what's installed.
-  // Concurrency-capped and batched so a large library never fires 30+ simultaneous requests or 30+ catalog re-renders on boot.
-  const lookingUp = useRef(new Set<string>());
+  // Persistent concurrency-capped, batched worker pool: flushing one batch into `setCatalog` never cancels sibling
+  // in-flight lookups or discards buffered results (disposed only on unmount or client change).
+  type ForHereTask = { item: LibraryItem; entry: CatalogEntry; install: Install; of: string };
+  const forHereQueue = useRef<BatchedLookupQueue<ForHereTask, NonNullable<CatalogEntry["forHere"]>> | null>(null);
+  const runForHere = async ({ item, entry, install, of }: ForHereTask): Promise<NonNullable<CatalogEntry["forHere"]>> => {
+    const custom = isCustom(item.id) ? (item.custom ?? fromKey(item.id)) : null;
+    const list = await (custom ? releasesOf(custom) : client.releases(entry.slug, 100, null, prereleasesFor(item.id)).then((p) => p.items));
+    const found = releaseHere(entry, list, Boolean(custom), install);
+    const release = found && { version: found.version, releasedAt: found.releasedAt };
+    return { of, ...(release ? { release } : {}) };
+  };
+  const flushForHere = (batch: Map<string, NonNullable<CatalogEntry["forHere"]>>) => {
+    setCatalog((c) => {
+      let changed = false;
+      const next = { ...c };
+      for (const [id, forHere] of batch) {
+        if (!next[id]) continue;
+        next[id] = { ...next[id], forHere };
+        changed = true;
+      }
+      return changed ? next : c;
+    });
+  };
   useEffect(() => {
-    const queue: { item: LibraryItem; entry: CatalogEntry; install: Install; of: string; asked: string }[] = [];
+    const pool = new BatchedLookupQueue<ForHereTask, NonNullable<CatalogEntry["forHere"]>>({
+      concurrency: 4,
+      startDelayMs: 150,
+      flushDelayMs: 200,
+      run: runForHere,
+      onFlush: flushForHere,
+    });
+    forHereQueue.current = pool;
+    return () => {
+      pool.dispose();
+      if (forHereQueue.current === pool) forHereQueue.current = null;
+    };
+  }, [client]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const pool = forHereQueue.current;
+    if (!pool) return;
+    pool.updateHandlers(runForHere, flushForHere);
     for (const item of library) {
       const entry = catalog[item.id];
       const install = installs[item.id];
       if (!entry || !install || !mayUpdate(entry, install)) continue;
       const of = forHereKey(entry.verified!, install);
       const asked = `${item.id}@${of}`;
-      if (entry.forHere?.of === of || lookingUp.current.has(asked)) continue;
-      lookingUp.current.add(asked);
-      queue.push({ item, entry, install, of, asked });
+      if (entry.forHere?.of === of) continue;
+      pool.enqueue(asked, item.id, { item, entry, install, of });
     }
-    if (!queue.length) return;
-    let live = true;
-    const pendingUpdates = new Map<string, NonNullable<CatalogEntry["forHere"]>>();
-    let flushTimer: number | undefined;
-    const flush = () => {
-      if (flushTimer !== undefined) {
-        window.clearTimeout(flushTimer);
-        flushTimer = undefined;
-      }
-      if (!pendingUpdates.size) return;
-      const batch = new Map(pendingUpdates);
-      pendingUpdates.clear();
-      setCatalog((c) => {
-        let changed = false;
-        const next = { ...c };
-        for (const [id, forHere] of batch) {
-          if (!next[id]) continue;
-          next[id] = { ...next[id], forHere };
-          changed = true;
-        }
-        return changed ? next : c;
-      });
-    };
-    const startTimer = window.setTimeout(() => {
-      const worker = async () => {
-        while (live && queue.length) {
-          const { item, entry, install, of, asked } = queue.shift()!;
-          const custom = isCustom(item.id) ? (item.custom ?? fromKey(item.id)) : null;
-          await (custom ? releasesOf(custom) : client.releases(entry.slug, 100, null, prereleasesFor(item.id)).then((p) => p.items))
-            .then((list) => {
-              if (!live) return;
-              const found = releaseHere(entry, list, Boolean(custom), install);
-              const release = found && { version: found.version, releasedAt: found.releasedAt };
-              pendingUpdates.set(item.id, { of, ...(release ? { release } : {}) });
-              if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 300);
-            })
-            .catch(() => {})
-            .finally(() => lookingUp.current.delete(asked));
-        }
-      };
-      void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)).then(() => {
-        if (live) flush();
-      });
-    }, 250);
-    return () => {
-      live = false;
-      window.clearTimeout(startTimer);
-      if (flushTimer !== undefined) window.clearTimeout(flushTimer);
-      for (const task of queue) lookingUp.current.delete(task.asked);
-    };
   }, [catalog, installs, library, client]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On Linux, an app on Windows' build through Wine: whether a Linux build has come out since, for its page and the
@@ -3365,10 +3352,44 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
 
   // Which release still in its 48-hour wait each install could update to, asked once for each newest release
   // upstream. With Newest right away (or per-app Pioneer) it's the app's update (`now`); otherwise only what the player can ask for.
-  // Concurrency-capped and batched so startup never bursts dozens of release-history fetches or individual catalog re-renders.
+  // Persistent concurrency-capped, batched worker pool: flushing one batch into `setCatalog` never cancels sibling
+  // in-flight lookups or discards buffered results (disposed only on unmount or client change).
   const newestRightAway = settings.appUpdates === "newest";
   const rightAwayFor = (id: string) => pioneerOn(settings, id);
-  const lookingEarly = useRef(new Set<string>());
+  type EarlyTask = { item: LibraryItem; entry: CatalogEntry; install?: Install; of: string; pre: boolean };
+  const earlyQueue = useRef<BatchedLookupQueue<EarlyTask, NonNullable<CatalogEntry["early"]>> | null>(null);
+  const runEarly = async ({ item, entry, install, of, pre }: EarlyTask): Promise<NonNullable<CatalogEntry["early"]>> => {
+    const { items } = await client.releaseHistory(entry.slug, 100);
+    const found = earlyHere(entry, items, install);
+    const release = found && { version: found.version, releasedAt: found.releasedAt };
+    return { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
+  };
+  const flushEarly = (batch: Map<string, NonNullable<CatalogEntry["early"]>>) => {
+    setCatalog((c) => {
+      let changed = false;
+      const next = { ...c };
+      for (const [id, early] of batch) {
+        if (!next[id]) continue;
+        next[id] = { ...next[id], early };
+        changed = true;
+      }
+      return changed ? next : c;
+    });
+  };
+  useEffect(() => {
+    const pool = new BatchedLookupQueue<EarlyTask, NonNullable<CatalogEntry["early"]>>({
+      concurrency: 4,
+      startDelayMs: 200,
+      flushDelayMs: 200,
+      run: runEarly,
+      onFlush: flushEarly,
+    });
+    earlyQueue.current = pool;
+    return () => {
+      pool.dispose();
+      if (earlyQueue.current === pool) earlyQueue.current = null;
+    };
+  }, [client]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     // The setting changed: what was looked up stays, and is the update or isn't.
     if (Object.entries(catalog).some(([id, e]) => e.early && Boolean(e.early.now) !== rightAwayFor(id)))
@@ -3381,7 +3402,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           }),
         ),
       );
-    const queue: { item: LibraryItem; entry: CatalogEntry; install?: Install; of: string; pre: boolean; asked: string }[] = [];
+    const pool = earlyQueue.current;
+    if (!pool) return;
+    pool.updateHandlers(runEarly, flushEarly);
     for (const item of library) {
       const entry = catalog[item.id];
       const install = installs[item.id];
@@ -3391,61 +3414,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // Pre-releases or not, as the release history is read for them (`earlyHere`).
       const pre = prereleasesFor(item.id);
       const asked = `${item.id}@${of}${pre ? ":pre" : ""}`;
-      if (lookingEarly.current.has(asked)) continue;
-      lookingEarly.current.add(asked);
-      queue.push({ item, entry, install, of, pre, asked });
+      pool.enqueue(asked, item.id, { item, entry, install, of, pre });
     }
-    if (!queue.length) return;
-    let live = true;
-    const pendingUpdates = new Map<string, NonNullable<CatalogEntry["early"]>>();
-    let flushTimer: number | undefined;
-    const flush = () => {
-      if (flushTimer !== undefined) {
-        window.clearTimeout(flushTimer);
-        flushTimer = undefined;
-      }
-      if (!pendingUpdates.size) return;
-      const batch = new Map(pendingUpdates);
-      pendingUpdates.clear();
-      setCatalog((c) => {
-        let changed = false;
-        const next = { ...c };
-        for (const [id, early] of batch) {
-          if (!next[id]) continue;
-          next[id] = { ...next[id], early };
-          changed = true;
-        }
-        return changed ? next : c;
-      });
-    };
-    const startTimer = window.setTimeout(() => {
-      const worker = async () => {
-        while (live && queue.length) {
-          const { item, entry, install, of, pre, asked } = queue.shift()!;
-          await client
-            .releaseHistory(entry.slug, 100)
-            .then(({ items }) => {
-              if (!live) return;
-              const found = earlyHere(entry, items, install);
-              const release = found && { version: found.version, releasedAt: found.releasedAt };
-              const early = { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
-              pendingUpdates.set(item.id, early);
-              if (flushTimer === undefined) flushTimer = window.setTimeout(flush, 300);
-            })
-            .catch(() => {})
-            .finally(() => lookingEarly.current.delete(asked));
-        }
-      };
-      void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)).then(() => {
-        if (live) flush();
-      });
-    }, 300);
-    return () => {
-      live = false;
-      window.clearTimeout(startTimer);
-      if (flushTimer !== undefined) window.clearTimeout(flushTimer);
-      for (const task of queue) lookingEarly.current.delete(task.asked);
-    };
   }, [catalog, installs, library, client, newestRightAway, settings.pioneerApps, settings.pioneerOffApps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An app installed unverified turns verified once the site verifies that
