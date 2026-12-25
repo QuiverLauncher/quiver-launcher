@@ -1,11 +1,11 @@
 /**
- * The top bar: Quiver's mark, the tabs (LB  Home  All  N64 … │ Discover
- * Downloads  RB) with an underline that slides to the selected one, and on the
+ * The top bar: Quiver's mark, the tabs (LB  Home  All  N64 …  RB │ LT  Discover
+ * Downloads  RT) with an underline that slides to the selected one, and on the
  * right downloads, controllers and the time. The library's tabs use short
  * console names when the full ones don't fit, and scroll if even those don't.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Gamepad2, LogOut, Menu } from "lucide-react";
+import { Gamepad2, LayoutGrid, LogOut, Menu, Search, Settings as SettingsIcon } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -14,13 +14,23 @@ import type { Tab } from "../consoles/tabs";
 import { Glyph } from "./Glyph";
 import { revealInRow } from "./glide";
 
-function TabLabel({ tab, selected, compact, pop, onSelect }: { tab: Tab; selected: boolean; compact: boolean; pop: boolean; onSelect: (id: string) => void }) {
+function TabLabel({ tab, selected, scrubbing, dimmed, focused, compact, onSelect }: { tab: Tab; selected: boolean; scrubbing: boolean; dimmed: boolean; focused: boolean; compact: boolean; onSelect: (id: string) => void }) {
   return (
     <span
       role="tab"
       aria-selected={selected}
       data-tab={tab.id}
-      className={`tv-tab inline-flex items-center gap-1.5 px-3 py-2 text-[calc(var(--u)*15)] font-semibold tracking-[0.01em] transition-colors duration-160 [.tv-root.tv-pointer_&]:cursor-pointer${selected ? " selected text-white [text-shadow:0_0_calc(var(--u)*12)_#ffffff40]" : " text-muted"}${pop ? " pop animate-[tv-chip-pop_320ms_cubic-bezier(0.2,0.9,0.3,1.3)]" : ""}`}
+      data-focused={focused ? "true" : undefined}
+      data-scrubbing={scrubbing ? "true" : undefined}
+      className={`tv-tab inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[calc(var(--u)*15)] font-semibold tracking-[0.01em] transition-[color,background-color,box-shadow] duration-160 [.tv-root.tv-pointer_&]:cursor-pointer${
+        focused
+          ? " focused bg-white/16 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+          : scrubbing
+            ? " scrubbing bg-white/14 text-white [text-shadow:0_0_calc(var(--u)*12)_#ffffff40]"
+            : selected && !dimmed
+              ? " selected text-white [text-shadow:0_0_calc(var(--u)*12)_#ffffff40]"
+              : `${selected ? " selected" : ""} text-muted`
+      }${selected && (focused || scrubbing) ? " selected" : ""}`}
       onClick={() => onSelect(tab.id)}
     >
       {compact && tab.kind === "console" ? tab.short : tab.label}
@@ -69,18 +79,27 @@ function DownloadStatus() {
   );
 }
 
-/** `pop`: LB / RB or LT / RT just came to the selected tab (each time a new number), which pops as it does. */
-export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selected: string; onSelect: (id: string) => void; pop?: number }) {
-  const tabLabel = (tab: Tab) => (
-    <TabLabel
-      key={tab.id === selected && pop ? `${tab.id}:${pop}` : tab.id}
-      tab={tab}
-      selected={tab.id === selected}
-      compact={compact}
-      pop={tab.id === selected && Boolean(pop)}
-      onSelect={onSelect}
-    />
-  );
+export function TabStrip({
+  tabs,
+  selected,
+  scrubId = null,
+  focusedId = null,
+  onSelect,
+  onLibrary,
+  onSearch,
+  onJump,
+  onSettings,
+}: {
+  tabs: Tab[];
+  selected: string;
+  scrubId?: string | null;
+  focusedId?: string | null;
+  onSelect: (id: string) => void;
+  onLibrary?: () => void;
+  onSearch?: () => void;
+  onJump?: () => void;
+  onSettings?: () => void;
+}) {
   const { pads, tap, scale, touch, exit, bridge } = useTv();
   const android = bridge.config.os === "android";
   const clock = useClock();
@@ -93,7 +112,22 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
   const [more, setMore] = useState({ left: false, right: false });
   const library = tabs.filter((t) => t.kind !== "discover" && t.kind !== "downloads");
   const end = tabs.filter((t) => t.kind === "discover" || t.kind === "downloads");
+  const inLibrary = selected !== "discover" && selected !== "downloads";
+  const activeTabId = scrubId ?? selected;
   const key = library.map((t) => t.id).join(" ");
+
+  const tabLabel = (tab: Tab) => (
+    <TabLabel
+      key={tab.id}
+      tab={tab}
+      selected={tab.id === selected}
+      scrubbing={scrubId === tab.id}
+      dimmed={Boolean(scrubId && scrubId !== tab.id)}
+      focused={focusedId === tab.id}
+      compact={compact}
+      onSelect={onSelect}
+    />
+  );
 
   useEffect(() => {
     const onResize = () => setResized((n) => n + 1);
@@ -102,9 +136,10 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
   }, []);
 
   // Full names first whenever the tabs, scale, or window width change; short ones if they overflow.
-  useLayoutEffect(() => setCompact(false), [key, scale, resized]);
-  // By the tabs' own boxes, not scrollWidth: a tab's pop (scaled up) would overflow for a moment and shorten them for good.
+  useLayoutEffect(() => setCompact(false), [key, scale, resized, inLibrary]);
+  // By the tabs' own boxes, not scrollWidth.
   useLayoutEffect(() => {
+    if (!inLibrary) return;
     const el = scroller.current;
     const items = el ? ([...el.children] as HTMLElement[]) : [];
     if (!el || compact || !items.length) return;
@@ -112,23 +147,25 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
     const room = el.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const last = items[items.length - 1];
     if (last.offsetLeft + last.offsetWidth - items[0].offsetLeft > room + 1) setCompact(true);
-  }, [compact, key, scale, resized]);
-  // The underline follows the selected tab.
+  }, [compact, key, scale, resized, inLibrary]);
+  // The underline follows the scrubbing or selected tab; when navigating along the top bar, reveal the focused tab too.
   useLayoutEffect(() => {
-    const tab = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(selected)}"]`);
-    revealInRow(scroller.current, tab);
+    const activeTarget = focusedId && focusedId !== "__search" && focusedId !== "__jump" && focusedId !== "__settings" ? focusedId : activeTabId;
+    const revealed = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTarget)}"]`);
+    if (inLibrary) revealInRow(scroller.current, revealed);
+    const tab = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTabId)}"]`);
     const frame = nav.current?.getBoundingClientRect();
     const box = tab?.getBoundingClientRect();
     setBar(frame && box ? { left: box.left - frame.left, width: box.width } : null);
     const el = scroller.current;
-    if (el) {
+    if (inLibrary && el) {
       const next = { left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 };
       setMore((m) => (m.left === next.left && m.right === next.right ? m : next));
     }
-  }, [selected, compact, key, tabs.length, scale, resized]);
+  }, [selected, activeTabId, focusedId, compact, key, tabs.length, scale, resized, inLibrary]);
 
   const glyphBtn =
-    "tv-glyph-button inline-grid place-items-center border-0 bg-transparent p-0 text-inherit [.tv-root.tv-pointer_&]:cursor-pointer";
+    "tv-glyph-button inline-grid shrink-0 place-items-center border-0 bg-transparent p-0 text-inherit [.tv-root.tv-pointer_&]:cursor-pointer";
   const tabMask =
     more.left && more.right
       ? "linear-gradient(90deg, transparent, #000 calc(var(--u) * 56), #000 calc(100% - var(--u) * 56), transparent)"
@@ -141,57 +178,100 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
   return (
     <nav className="tv-topbar relative z-1 flex items-center gap-3 bg-[linear-gradient(180deg,#090c12f0,#090c1200)] px-[clamp(14px,3vw,32px)]" aria-label={t`Library`} ref={nav}>
       <img className="tv-mark mr-2.5 size-7 shrink-0 [filter:drop-shadow(0_0_calc(var(--u)*8)_#38bdf855)]" src="/quiver-icon-96.png" alt="Quiver" />
-      {!touch && (
-        <button
-          type="button"
-          className={glyphBtn}
-          aria-label={t({ message: "Previous tab", comment: "Controller action: the tab before the open one, as on an app's page" })}
-          onClick={() => tap("tabPrev")}
-        >
-          <Glyph action="tabPrev" />
-        </button>
-      )}
-      <div
-        className={`tv-tabs flex min-w-0 flex-[0_1_auto] items-center gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}
-        style={tabMask ? { maskImage: tabMask, WebkitMaskImage: tabMask } : undefined}
-        ref={scroller}
-        role="tablist"
-      >
-        {library.map(tabLabel)}
-      </div>
-      <div className="tv-tabs-end ml-1 flex flex-none items-center gap-1 border-l border-line pl-2.5 whitespace-nowrap" role="tablist">
-        {/* LT / RT go straight between the library tab, Discover and Downloads. */}
-        {!touch && (
-          <button
-            type="button"
-            className={glyphBtn}
-            aria-label={t({ message: "Library, Discover, Downloads: back", comment: "TV mode's button that steps back between the library, Discover and Downloads" })}
-            onClick={() => tap("pagePrev")}
+      {inLibrary ? (
+        <>
+          {!touch && (
+            <button
+              type="button"
+              className={glyphBtn}
+              aria-label={t({ message: "Previous tab", comment: "Controller action: the tab before the open one, as on an app's page" })}
+              onClick={() => tap("tabPrev")}
+            >
+              <Glyph action="tabPrev" />
+            </button>
+          )}
+          <div
+            className={`tv-tabs -my-2 flex min-w-0 flex-[0_1_auto] items-center gap-1 overflow-x-auto overflow-y-hidden px-1 py-2 whitespace-nowrap touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${more.left ? " more-left" : ""}${more.right ? " more-right" : ""}`}
+            style={tabMask ? { maskImage: tabMask, WebkitMaskImage: tabMask } : undefined}
+            ref={scroller}
+            role="tablist"
           >
-            <Glyph action="pagePrev" size={22} />
-          </button>
-        )}
-        {end.map(tabLabel)}
-        {!touch && (
-          <button
-            type="button"
-            className={glyphBtn}
-            aria-label={t({ message: "Library, Discover, Downloads: forward", comment: "TV mode's button that steps on between the library, Discover and Downloads" })}
-            onClick={() => tap("pageNext")}
+            {library.map(tabLabel)}
+          </div>
+          {!touch && (
+            <button
+              type="button"
+              className={glyphBtn}
+              aria-label={t({ message: "Next tab", comment: "Controller action: the tab after the open one, as on an app's page" })}
+              onClick={() => tap("tabNext")}
+            >
+              <Glyph action="tabNext" />
+            </button>
+          )}
+          <div className="tv-tabs-end ml-1 flex flex-none items-center gap-1 border-l border-line pl-2.5 whitespace-nowrap" role="tablist">
+            {/* LT / RT go straight between the library tab, Discover and Downloads. */}
+            {!touch && (
+              <button
+                type="button"
+                className={glyphBtn}
+                aria-label={t({ message: "Library, Discover, Downloads: back", comment: "TV mode's button that steps back between the library, Discover and Downloads" })}
+                onClick={() => tap("pagePrev")}
+              >
+                <Glyph action="pagePrev" size={22} />
+              </button>
+            )}
+            {end.map(tabLabel)}
+            {!touch && (
+              <button
+                type="button"
+                className={glyphBtn}
+                aria-label={t({ message: "Library, Discover, Downloads: forward", comment: "TV mode's button that steps on between the library, Discover and Downloads" })}
+                onClick={() => tap("pageNext")}
+              >
+                <Glyph action="pageNext" size={22} />
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="tv-tabs-end flex flex-none items-center gap-1 whitespace-nowrap" role="tablist">
+          {/* On Discover & Downloads, collapse Library console tabs into one Library pill so only one console row shows. */}
+          {!touch && (
+            <button
+              type="button"
+              className={glyphBtn}
+              aria-label={t({ message: "Library, Discover, Downloads: back", comment: "TV mode's button that steps back between the library, Discover and Downloads" })}
+              onClick={() => tap("pagePrev")}
+            >
+              <Glyph action="pagePrev" size={22} />
+            </button>
+          )}
+          <span
+            role="tab"
+            aria-selected={false}
+            data-tab="__library"
+            data-focused={focusedId === "__library" ? "true" : undefined}
+            className={`tv-tab inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[calc(var(--u)*15)] font-semibold tracking-[0.01em] transition-[color,background-color,box-shadow] duration-160 [.tv-root.tv-pointer_&]:cursor-pointer${
+              focusedId === "__library"
+                ? " focused bg-white/16 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                : " text-muted"
+            }`}
+            onClick={() => onLibrary?.()}
           >
-            <Glyph action="pageNext" size={22} />
-          </button>
-        )}
-      </div>
-      {!touch && (
-        <button
-          type="button"
-          className={glyphBtn}
-          aria-label={t({ message: "Next tab", comment: "Controller action: the tab after the open one, as on an app's page" })}
-          onClick={() => tap("tabNext")}
-        >
-          <Glyph action="tabNext" />
-        </button>
+            {t`Library`}
+          </span>
+          {end.map(tabLabel)}
+          {!touch && (
+            <button
+              type="button"
+              className={glyphBtn}
+              aria-label={t({ message: "Library, Discover, Downloads: forward", comment: "TV mode's button that steps on between the library, Discover and Downloads" })}
+              onClick={() => tap("pageNext")}
+            >
+              <Glyph action="pageNext" size={22} />
+            </button>
+          )}
+        </div>
       )}
       {bar && (
         <span
@@ -201,6 +281,54 @@ export function TabStrip({ tabs, selected, onSelect, pop }: { tabs: Tab[]; selec
       )}
       <div className="tv-status ml-auto flex shrink-0 items-center gap-3 pl-3 text-text-2">
         <DownloadStatus />
+        {onSearch && !android && (
+          <button
+            type="button"
+            data-focused={focusedId === "__search" ? "true" : undefined}
+            className={`tv-status-search inline-flex size-[calc(var(--u)*30)] cursor-pointer items-center justify-center rounded-lg border transition-[background-color,color,box-shadow] hover:bg-white/12 hover:text-white ${
+              focusedId === "__search"
+                ? "focused border-transparent bg-white/18 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                : "border-white/10 bg-white/5 text-text-2"
+            }`}
+            aria-label={t({ message: "Search", comment: "TV mode's top bar button: opens the on-screen keyboard to search" })}
+            title={t`Search (View / /)`}
+            onClick={onSearch}
+          >
+            <Search className="size-[calc(var(--u)*15)]" aria-hidden="true" />
+          </button>
+        )}
+        {onJump && library.length >= 4 && (
+          <button
+            type="button"
+            data-focused={focusedId === "__jump" ? "true" : undefined}
+            className={`tv-status-jump inline-flex size-[calc(var(--u)*30)] cursor-pointer items-center justify-center rounded-lg border transition-[background-color,color,box-shadow] hover:bg-white/12 hover:text-white ${
+              focusedId === "__jump"
+                ? "focused border-transparent bg-white/18 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                : "border-white/10 bg-white/5 text-text-2"
+            }`}
+            aria-label={t`Jump to console or section`}
+            title={t`Jump to console or section (L3 / J)`}
+            onClick={onJump}
+          >
+            <LayoutGrid className="size-[calc(var(--u)*16)]" aria-hidden="true" />
+          </button>
+        )}
+        {onSettings && !android && (
+          <button
+            type="button"
+            data-focused={focusedId === "__settings" ? "true" : undefined}
+            className={`tv-status-settings inline-flex size-[calc(var(--u)*30)] cursor-pointer items-center justify-center rounded-lg border transition-[background-color,color,box-shadow] hover:bg-white/12 hover:text-white ${
+              focusedId === "__settings"
+                ? "focused border-transparent bg-white/18 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                : "border-white/10 bg-white/5 text-text-2"
+            }`}
+            aria-label={t`Settings`}
+            title={t`Settings (Menu / F10)`}
+            onClick={onSettings}
+          >
+            <SettingsIcon className="size-[calc(var(--u)*16)]" aria-hidden="true" />
+          </button>
+        )}
         {!touch && (
           <span
             className={`tv-status-pads inline-flex items-center gap-1 text-xs font-bold [&>svg]:size-5${pads.length ? " on text-[#e2e8f0]" : " text-[#5c6879]"}`}

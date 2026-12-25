@@ -7,7 +7,7 @@
  * layout (saved as "sidebar") shows the same library as a list down the left,
  * with the app picked in it open beside it.
  */
-import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createContext, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, SlidersHorizontal, X } from "lucide-react";
 import { msg, plural, t } from "@lingui/core/macro";
@@ -2718,13 +2718,15 @@ export function MultiPill({
     const listed = options.map((o) => o.value);
     onChange(picked.includes(value) ? picked.filter((v) => v !== value) : [...listed.filter((v) => v === value || picked.includes(v)), ...picked.filter((v) => !listed.includes(v))]);
   };
-  // Up and down go through the choices, round again at the end; the headings between them are passed over.
+  // Up and down go through the choices, stopping at the top and bottom; the headings between them are passed over.
   const keys = (e: KeyEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const items = [...e.currentTarget.querySelectorAll<HTMLElement>(":scope > [data-item]:not(:disabled)")];
+    if (!items.length) return;
     const i = items.indexOf(e.target as HTMLElement);
-    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    const next = i < 0 ? (e.key === "ArrowDown" ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    items[next]?.focus();
   };
   return (
     <FilterPill on={on} onClear={onClear} split={split}>
@@ -3244,6 +3246,13 @@ export const DIALOG_TITLE_CLASS =
   "m-0 flex items-start gap-2 text-lg font-semibold leading-snug text-strong [overflow-wrap:anywhere] [&>svg]:mt-[3px] [&>svg]:shrink-0";
 
 /**
+ * Optional portal target for `<Dialog>`: `undefined` (default) portals to `document.body` so desktop dialogs escape
+ * ancestor clipping/stacking contexts; a container element (such as `TvHost`'s `.tv-picker-layer`) keeps dialogs
+ * inside that layer's z-index, TV zoom, and focus-ring scope. `null` (container ref not yet attached) renders inline.
+ */
+export const DialogPortalContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
  * A dialog: closes on Escape or outside. With `over`, opened from a floating panel (Popover) that stays open under it:
  * shown over the panel, which leaves its clicks, focus and Escape to it; closed, the focus goes back to what had it.
  */
@@ -3262,6 +3271,7 @@ export function Dialog({
   over?: boolean;
   children: ReactNode;
 }) {
+  const portalHost = useContext(DialogPortalContext);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -3277,7 +3287,7 @@ export function Dialog({
     };
   }, [over]);
   const scrolls = !className?.includes("overflow-hidden");
-  return createPortal(
+  const content = (
     <div
       className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
       data-over-menu={over ? "" : undefined}
@@ -3291,9 +3301,9 @@ export function Dialog({
       >
         {children}
       </section>
-    </div>,
-    document.body,
+    </div>
   );
+  return portalHost === null ? content : createPortal(content, portalHost ?? document.body);
 }
 
 /** Names a playlist and sets its filters. Without filters it holds only the apps picked for it. */

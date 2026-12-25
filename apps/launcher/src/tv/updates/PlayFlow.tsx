@@ -116,21 +116,36 @@ export function usePlayFlow({ bridge, settings, launch, decline }: { bridge: Bri
   return { play, ui };
 }
 
-/** A dialog's buttons, also in the hint bar; clickable. */
-function DialogButtons({ hints, onPress }: { hints: ButtonHint[]; onPress: (action: InputAction) => void }) {
+/** A dialog's buttons, also in the hint bar; navigable with D-pad/stick/arrows and clickable. */
+function DialogButtons({
+  hints,
+  focused,
+  onFocus,
+  onPress,
+}: {
+  hints: ButtonHint[];
+  focused?: number;
+  onFocus?: (index: number) => void;
+  onPress: (action: InputAction) => void;
+}) {
   return (
     <div className={TV_DIALOG_BUTTONS}>
-      {hints.map((h) => (
-        <button
-          key={h.action}
-          type="button"
-          className={h.action === "accept" ? TV_DIALOG_BUTTON_PRIMARY : TV_DIALOG_BUTTON}
-          onClick={() => onPress(h.action)}
-        >
-          <Glyph action={h.action} size={22} />
-          {h.label}
-        </button>
-      ))}
+      {hints.map((h, i) => {
+        const isFocused = focused !== undefined ? i === focused : h.action === "accept";
+        return (
+          <button
+            key={h.action}
+            type="button"
+            data-focused={isFocused ? "true" : undefined}
+            className={isFocused ? TV_DIALOG_BUTTON_PRIMARY : TV_DIALOG_BUTTON}
+            onMouseMove={() => onFocus?.(i)}
+            onClick={() => onPress(h.action)}
+          >
+            <Glyph action={h.action} size={22} />
+            {h.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -170,9 +185,22 @@ function UpdatePrompt({ app, notes, onChoice }: { app: TvApp; notes: string[]; o
     { action: "menu", label: t`Skip this version` },
     { action: "back", label: t`Cancel` },
   ];
-  const press = (action: InputAction) => {
+  const [focused, setFocused] = useState(0);
+  const atRef = useRef(0);
+  const moveTo = (i: number) => {
+    const next = Math.max(0, Math.min(hints.length - 1, i));
+    atRef.current = next;
+    setFocused(next);
+  };
+  const trigger = (action: InputAction) => {
     const choice = ({ accept: "update", secondary: "updateOnly", details: "play", menu: "skip", back: "cancel" } as Partial<Record<InputAction, Choice>>)[action];
     if (choice) onChoice(choice);
+  };
+  const press = (action: InputAction) => {
+    if (action === "left" || action === "up") return moveTo(atRef.current - 1);
+    if (action === "right" || action === "down") return moveTo(atRef.current + 1);
+    if (action === "accept") return trigger(hints[atRef.current]?.action ?? "accept");
+    trigger(action);
   };
   useInputHandler({ onAction: press, hints: () => hints }, LAYER.dialog);
   return (
@@ -184,13 +212,13 @@ function UpdatePrompt({ app, notes, onChoice }: { app: TvApp; notes: string[]; o
         {versionLabel(app.installedVersion)} <span>→</span> {versionLabel(app.latestVersion)}
       </p>
       {notes.length > 0 && (
-        <ul className="tv-dialog-notes m-0 max-h-[calc(var(--u)*140)] list-disc overflow-hidden rounded-lg bg-white/5 py-2.5 pr-3.5 pl-[calc(var(--u)*30)] text-[calc(var(--u)*13.5)] leading-normal text-text-2">
+        <ul className="tv-dialog-notes m-0 max-h-[calc(var(--u)*140)] list-disc overflow-y-auto rounded-lg bg-white/5 py-2.5 pr-3.5 pl-[calc(var(--u)*30)] text-[calc(var(--u)*13.5)] leading-normal text-text-2 [scrollbar-width:thin]">
           {notes.map((line, i) => (
             <li key={i}>{line}</li>
           ))}
         </ul>
       )}
-      <DialogButtons hints={hints} onPress={press} />
+      <DialogButtons hints={hints} focused={focused} onFocus={moveTo} onPress={trigger} />
     </Dialog>
   );
 }
@@ -236,7 +264,20 @@ function UpdateFailed({ app, error, onChoice }: { app: TvApp; error: string; onC
     { action: "accept", label: t({ message: `Play ${installed}`, comment: "Button: plays the version already installed, as in Play v1.2" }) },
     { action: "back", label: t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" }) },
   ];
-  const press = (action: InputAction) => (action === "accept" ? onChoice(true) : action === "back" ? onChoice(false) : undefined);
+  const [focused, setFocused] = useState(0);
+  const atRef = useRef(0);
+  const moveTo = (i: number) => {
+    const next = Math.max(0, Math.min(hints.length - 1, i));
+    atRef.current = next;
+    setFocused(next);
+  };
+  const trigger = (action: InputAction) => (action === "accept" ? onChoice(true) : action === "back" ? onChoice(false) : undefined);
+  const press = (action: InputAction) => {
+    if (action === "left" || action === "up") return moveTo(atRef.current - 1);
+    if (action === "right" || action === "down") return moveTo(atRef.current + 1);
+    if (action === "accept") return trigger(hints[atRef.current]?.action ?? "accept");
+    trigger(action);
+  };
   useInputHandler({ onAction: press, hints: () => hints }, LAYER.dialog);
   return (
     <Dialog app={app}>
@@ -244,7 +285,7 @@ function UpdateFailed({ app, error, onChoice }: { app: TvApp; error: string; onC
         <AlertTriangle aria-hidden="true" /> <Trans>Update failed</Trans>
       </h2>
       <p className={TV_DIALOG_LEAD}>{error}</p>
-      <DialogButtons hints={hints} onPress={press} />
+      <DialogButtons hints={hints} focused={focused} onFocus={moveTo} onPress={trigger} />
     </Dialog>
   );
 }

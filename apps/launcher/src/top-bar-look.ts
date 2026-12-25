@@ -27,6 +27,8 @@ function slider(el: HTMLElement, glide: boolean, page?: HTMLElement) {
   if (!at) {
     line.style.transition = "opacity 0.15s ease";
     line.style.opacity = "0";
+    line.style.transform = "";
+    line.style.width = "";
     return;
   }
   // Where the page's button is drawn, in the bar's own pixels (the interface size, zoom.ts).
@@ -100,20 +102,6 @@ export function headFor(page: HTMLElement | null) {
 let asked: boolean | null = null;
 
 /**
- * Whether the top bar is in (or already queued for) its controller look — not in TV mode or a phone's narrow bar.
- * Checked by spatial.ts so rapid controller presses before the next animation frame sets [data-pad-look] never land
- * d-pad focus on the top bar's page buttons.
- */
-export function padLookActive(): boolean {
-  const el = bar();
-  if (!el || asked === false) return false;
-  if (el.hasAttribute("data-pad-look")) return true;
-  if (asked !== true) return false;
-  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 520px)").matches;
-  return !el.closest(".tv-mode") && !el.querySelector(":scope > .tv-leave") && !narrow;
-}
-
-/**
  * The controller's look on (a controller pressed) or off (the mouse moved): on the next frame, so the press's own work
  * (the focus moving, the page scrolling) is done first.
  */
@@ -129,12 +117,10 @@ export function setPadLook(on: boolean) {
 
 function turn(on: boolean) {
   const el = bar();
-  if (!el || el.hasAttribute("data-pad-look") === on) return;
-  if (on && (el.closest(".tv-mode") || el.querySelector(":scope > .tv-leave") || matchMedia("(max-width: 520px)").matches)) return;
+  if (!el) return;
+  if (el.closest(".tv-mode") || el.querySelector(":scope > .tv-leave") || matchMedia("(max-width: 520px)").matches) on = false;
+  if (el.hasAttribute("data-pad-look") === on) return;
   el.toggleAttribute("data-pad-look", on);
-  // The focus on one of its pages as the controller takes over: taken again, so spatial.ts sends it on into the page.
-  const at = document.activeElement as HTMLElement | null;
-  if (on && at && el.contains(at) && at.matches("nav button, .page-button")) (at.blur(), at.focus());
   if (on) {
     watch(el);
     slider(el, false);

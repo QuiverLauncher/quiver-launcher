@@ -6,7 +6,10 @@
 
 export type UpdateBehavior = "ask" | "off" | "auto";
 export type ConsoleTabOrder = "manufacturerThenYear" | "gameCount" | "alphabetical";
+/** Which TV mode experience opens when TV mode is turned on: fullscreen Big TV or TV-scaled Desktop TV. */
+export type TvStyle = "big" | "desktop";
 import type { LibrarySort } from "../sort";
+export { bigTvOn, desktopTvOn } from "../store";
 
 /** The launcher's sorts TV mode's library tabs offer (sort.ts): they hold installed games, so not installed first or last. */
 export const TV_SORTS = ["name", "game", "released", "released-new", "played", "installed-at", "playtime", "rating", "added", "updated"] as const satisfies readonly LibrarySort[];
@@ -15,6 +18,8 @@ export type TvSort = (typeof TV_SORTS)[number];
 export type AfterGet = "stay" | "library";
 
 export type TvSettings = {
+  /** Which TV mode layout opens: fullscreen Big TV or TV-scaled Desktop TV. */
+  style: TvStyle;
   /** Outside TV mode, a note offers it when a controller connects (ControllerToast.tsx). */
   offerOnController: boolean;
   /** What Play does when the game has an update (updates/policy.ts). */
@@ -34,6 +39,7 @@ export type TvSettings = {
 };
 
 export const DEFAULT_SETTINGS: TvSettings = {
+  style: "big",
   offerOnController: true,
   updateBehavior: "ask",
   showHomeTab: true,
@@ -58,6 +64,7 @@ export function tvSettings(raw: unknown): TvSettings {
   const s = isObject(raw) ? raw : {};
   const d = DEFAULT_SETTINGS;
   return {
+    style: oneOf(s.style, ["big", "desktop"], d.style),
     offerOnController: bool(s.offerOnController, d.offerOnController),
     updateBehavior: oneOf(s.updateBehavior, ["ask", "off", "auto"], d.updateBehavior),
     showHomeTab: bool(s.showHomeTab, d.showHomeTab),

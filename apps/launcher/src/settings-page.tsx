@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowDownToLine, ArrowRight, ChevronDown, CircleHelp, Clock, FolderInput, FolderPlus, GalleryHorizontalEnd, Gamepad, ListOrdered, MonitorCog, PanelTop, Pencil, Plus, Shuffle, Sparkles, Sun, Moon, ToggleLeft, ToggleRight, Trash2, Tv, MonitorOff, StepForward, ChevronsRight, FastForward, PackagePlus, Volume2, ListCollapse, Columns3, Plug, Mouse, PanelBottom, Maximize, Palette, Keyboard, ListRestart, RotateCcw, Save, ChevronsDownUp, ChevronsUpDown, AppWindow, ArchiveRestore, Compass, MonitorSmartphone, Music, SlidersHorizontal, ArrowLeft, ChevronRight, Cloud, Disc3, Folder, FolderOpen, Gamepad2, HardDrive, Library, Monitor, RefreshCw, Search, Settings as SettingsIcon, X, Rows3 } from "lucide-react";
-import { msg, plural, t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n, LANGUAGES, type Language } from "@quiverlauncher/i18n";
 import { Button, Dialog as AskDialog, Field, Panel } from "@quiverlauncher/ui/controls";
@@ -47,6 +47,7 @@ import type { Theme } from "./theme";
 import { useFittingPlaceholder } from "./fitting-placeholder";
 import type { Entry } from "@quiverlauncher/api";
 import { INTERFACE_SIZES, boxZoom } from "./zoom";
+import { savedTvSettings, tvSettings, type TvStyle } from "./tv/settings";
 import { GameCopySettings } from "./own-copy-settings";
 import { foldersOn, shortcutsOn, useConsolePicks } from "./detail";
 import { filterSettings, highlightMatches } from "./settings-search";
@@ -59,12 +60,14 @@ import {
   OptionText,
   SETTINGS_FIELD_CLASS,
   SETTINGS_SECTION_CLASS,
+  SETTINGS_SECTION_LIST,
   SETTINGS_SWITCH_CLASS,
   SettingsDivider,
   SettingsGroup,
   SettingsHeading,
   revealSettingsSection,
   settingsToggleClass,
+  type SettingsSection,
 } from "./settings-heading";
 import { dropOwn, forLayout, hasOwn, keepsOwn, ownAllowed, savePart, toggleOwn, type OwnPart } from "./layout-settings";
 import { CustomDot } from "./look-dot";
@@ -72,16 +75,17 @@ import { BANNER_SCROLLS, type Layout } from "./view";
 import { Globe, LayoutGrid, List } from "lucide-react";
 import { TopBarSettings } from "./top-bar-buttons";
 
-type Section = "general" | "look" | "apps" | "controllers" | "updates" | "advanced";
+type Section = SettingsSection;
+const SECTION_ICONS: Record<Section, ReactNode> = {
+  general: <Monitor size={17} />,
+  look: <Palette size={17} />,
+  apps: <FolderOpen size={17} />,
+  controllers: <Gamepad2 size={17} />,
+  updates: <RefreshCw size={17} />,
+  advanced: <Plug size={17} />,
+};
 // Names put in the language when shown, not here, where the module loads before any is picked.
-const SECTIONS: [Section, MessageDescriptor, ReactNode][] = [
-  ["general", msg`General`, <Monitor size={17} />],
-  ["look", msg({ message: "UI", comment: "Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks" }), <Palette size={17} />],
-  ["apps", msg({ message: "Apps", comment: "Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache" }), <FolderOpen size={17} />],
-  ["controllers", msg({ message: "Navigation", comment: "Settings section in the side list: controllers, mouse and scrolling, keys" }), <Gamepad2 size={17} />],
-  ["updates", msg({ message: "Quiver App", comment: "Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again" }), <RefreshCw size={17} />],
-  ["advanced", msg({ message: "Integration", comment: "Settings section: connecting Quiver to other services, such as GitHub, GitLab and other hosts' tokens" }), <Plug size={17} />],
-];
+const SETTINGS_SECTIONS: [Section, MessageDescriptor, ReactNode][] = SETTINGS_SECTION_LIST.map(([id, label]) => [id, label, SECTION_ICONS[id]]);
 /** The narrowest window, in CSS pixels at the interface size, the list fits beside a section in. */
 const SIDE_BY_SIDE_WIDTH = 720;
 
@@ -124,7 +128,7 @@ export function SettingsPage({
 }) {
   const sideBySide = useSideBySide();
   // Cloud saves are for computers, riding on save backups.
-  const sections = SECTIONS;
+  const sections = SETTINGS_SECTIONS;
   // Side by side, General shows until another is picked; narrow, the list does. Game copies and cloud saves are parts of Apps folder.
   const [picked, setPicked] = useState<Section | null>(start === "copies" || start === "cloud" || start === "app-updates" ? "apps" : (start ?? null));
   const section = picked ?? (sideBySide ? "general" : null);
@@ -1225,15 +1229,15 @@ function useFolding(page: { current: HTMLElement | null }) {
 }
 
 /** What a section has. */
-function SectionBody({ section, v3, topBar, look, part, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; look?: "library" | "cards"; part?: "copies" | "cloud" | "app-updates"; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
+export function SectionBody({ section, v3, topBar, look, part, inBigTv, onRunSetup, onOpen }: { section: Section; v3?: boolean; topBar?: boolean; look?: "library" | "cards"; part?: "copies" | "cloud" | "app-updates"; inBigTv?: boolean; onRunSetup: () => void; onOpen: (entry: Entry) => void }) {
   const { config } = useLauncher();
   switch (section) {
     case "general":
       // Its own headings: Interface, Behavior, then Top Bar.
-      return <GeneralSettings onRunSetup={onRunSetup} />;
+      return <GeneralSettings inBigTv={inBigTv} onRunSetup={onRunSetup} />;
     case "look":
       // Interface, Top Bar, then the library's look and the cards' looks.
-      return <LookSettings topBar={topBar} look={look} />;
+      return <LookSettings topBar={topBar} look={look} inBigTv={inBigTv} />;
     case "apps":
       return (
         <>
@@ -1262,17 +1266,23 @@ function SectionBody({ section, v3, topBar, look, part, onRunSetup, onOpen }: { 
     case "controllers":
       return (
         <>
-          <SubSection icon={<Mouse size={17} aria-hidden="true" />} title={t({ message: "Mouse", comment: "Heading in Settings → Navigation: the mouse wheel's speed and how it scrolls along the library's rows" })}
-            summary={t({ message: "Set up your mouse", comment: "Settings: short description under the Mouse heading" })}
-            details={t({ message: "How fast the mouse wheel scrolls, and how it moves along the library's rows.", comment: "Settings: description under the Mouse heading, while it's open" })}
-          >
-            <ScrollSettings />
-          </SubSection>
+          {!inBigTv && (
+            <SubSection icon={<Mouse size={17} aria-hidden="true" />} title={t({ message: "Mouse", comment: "Heading in Settings → Navigation: the mouse wheel's speed and how it scrolls along the library's rows" })}
+              summary={t({ message: "Set up your mouse", comment: "Settings: short description under the Mouse heading" })}
+              details={t({ message: "How fast the mouse wheel scrolls, and how it moves along the library's rows.", comment: "Settings: description under the Mouse heading, while it's open" })}
+            >
+              <ScrollSettings />
+            </SubSection>
+          )}
           <SubSection icon={<Gamepad2 size={17} aria-hidden="true" />} title={t({ message: "Controller", comment: "Heading in Settings → Navigation: using controllers, the hints, swapping buttons and closing a game" })}
             summary={t({ message: "Set up your controllers", comment: "Settings: short description under the Controller heading" })}
-            details={t({ message: "The controllers Quiver sees, whether they move around Quiver, the hints along the bottom, swapping Confirm and Back, and the buttons that close a game.", comment: "Settings: description under the Controller heading, while it's open" })}
+            details={
+              inBigTv
+                ? t`The controllers Quiver sees, swapping Confirm and Back, and the buttons that close a game.`
+                : t({ message: "The controllers Quiver sees, whether they move around Quiver, the hints along the bottom, swapping Confirm and Back, and the buttons that close a game.", comment: "Settings: description under the Controller heading, while it's open" })
+            }
           >
-            <ControlSettings />
+            <ControlSettings inBigTv={inBigTv} />
           </SubSection>
           <SubSection icon={<Keyboard size={17} aria-hidden="true" />} title={t({ message: "Bindings", comment: "Heading in Settings → Controllers: the key and the controller button for each action" })}
             summary={t({ message: "Change keys and buttons", comment: "Settings: short description under the Bindings heading" })}
@@ -1398,7 +1408,7 @@ function TabChoice<V extends string | number | boolean>({ name, label, search, v
 const SETTINGS_SELECT_FIELD_CLASS =
   'in-[.settings-pane]:box-border in-[.settings-pane]:-mr-3 in-[.settings-pane]:ml-5 in-[.settings-pane]:flex in-[.settings-pane]:min-h-12 in-[.settings-pane]:max-w-none in-[.settings-pane]:cursor-pointer in-[.settings-pane]:flex-wrap in-[.settings-pane]:items-center in-[.settings-pane]:justify-between in-[.settings-pane]:gap-x-4 in-[.settings-pane]:gap-y-1 in-[.settings-pane]:rounded-lg in-[.settings-pane]:px-3 in-[.settings-pane]:py-0 in-[.settings-pane]:text-[14px] in-[.settings-pane]:text-text-2 in-[.settings-pane]:transition-[background-color,color] in-[.settings-pane]:duration-180 in-[.settings-pane]:hover:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] in-[.settings-pane]:hover:text-white in-[.settings-pane]:[[data-theme="light"]_&]:hover:text-strong in-[.settings-pane]:[&>.ql-field-label]:text-[14px] in-[.settings-pane]:[&>.ql-field-label]:font-[550] in-[.settings-pane]:[&>.ql-field-label]:text-inherit in-[.settings-pane]:[&>select]:w-auto in-[.settings-pane]:[&>select]:min-w-0 in-[.settings-pane]:[&>select]:max-w-full in-[.settings-pane]:[&>select]:flex-[0_1_220px] in-[.settings-pane]:[&>select]:cursor-pointer in-[.settings-pane]:[&>select]:transition-[background-color,color] in-[.settings-pane]:[&>select]:duration-200 in-[.settings-pane]:[&>select]:hover:border-line in-[.settings-pane]:[&[data-on-control]>select]:bg-[color-mix(in_srgb,var(--accent)_5%,var(--field))]';
 
-function InterfaceLook() {
+function InterfaceLook({ inBigTv }: { inBigTv?: boolean }) {
   const { settings, setSettings } = useLauncher();
   const formatPercent = new Intl.NumberFormat(i18n.locale, { style: "percent" });
   return (
@@ -1417,24 +1427,26 @@ function InterfaceLook() {
           ))}
         </select>
       </Field>
-      <TabChoice
-        name={<Trans>Theme</Trans>}
-        label={t`Theme`}
-        search={t({ message: "appearance dark mode light mode colors", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Theme" })}
-        value={settings.theme ?? "system"}
-        choices={[
-          ["system", t({ message: "System", comment: "Theme setting: the same as the system's" }), <MonitorCog size={15} aria-hidden="true" />],
-          ["light", t({ message: "Light", comment: "Theme" }), <Sun size={15} aria-hidden="true" />],
-          ["dark", t({ message: "Dark", comment: "Theme" }), <Moon size={15} aria-hidden="true" />],
-        ]}
-        onChange={(theme) => setSettings({ ...settings, theme: theme === "system" ? undefined : (theme as Theme) })}
-      />
+      {!inBigTv && (
+        <TabChoice
+          name={<Trans>Theme</Trans>}
+          label={t`Theme`}
+          search={t({ message: "appearance dark mode light mode colors", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: Theme" })}
+          value={settings.theme ?? "system"}
+          choices={[
+            ["system", t({ message: "System", comment: "Theme setting: the same as the system's" }), <MonitorCog size={15} aria-hidden="true" />],
+            ["light", t({ message: "Light", comment: "Theme" }), <Sun size={15} aria-hidden="true" />],
+            ["dark", t({ message: "Dark", comment: "Theme" }), <Moon size={15} aria-hidden="true" />],
+          ]}
+          onChange={(theme) => setSettings({ ...settings, theme: theme === "system" ? undefined : (theme as Theme) })}
+        />
+      )}
       <LanguageSetting />
     </>
   );
 }
 
-function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void }) {
+function GeneralSettings({ inBigTv, onRunSetup: _onRunSetup }: { inBigTv?: boolean; onRunSetup: () => void }) {
   const { settings, setSettings, setNotice, config } = useLauncher();
   return (
     <>
@@ -1476,41 +1488,43 @@ function GeneralSettings({ onRunSetup: _onRunSetup }: { onRunSetup: () => void }
       <TelemetrySetting />
       </SubSection>
       {config.os !== "android" && config.os !== "ios" && <MusicSetting />}
-      <LibrarySettings />
-      <SubSection icon={<SettingsIcon size={17} aria-hidden="true" />} title={t({ message: "Settings layout", comment: "Heading in Settings → General: how Settings itself looks and opens" })}
-        summary={t({ message: "Change how Settings looks", comment: "Settings: short description under the Settings layout heading" })}
-        details={t({ message: "Whether Settings' parts start open or collapsed, and whether wide windows show them beside their list.", comment: "Settings: description under the Settings layout heading, while it's open" })}
-      >
-      {onComputer(config.os) && (
-        <>
-          <SettingsGroup icon={<Columns3 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings is laid out in a wide window">Layout</Trans>} />
-          <label className={settingsToggleClass(!settings.settingsThreeColumnsOff)}>
-            <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.settingsThreeColumnsOff} onChange={(e) => setSettings({ ...settings, settingsThreeColumnsOff: e.target.checked ? undefined : true })} />
-            <OptionText name={<Trans comment="Setting: in a wide enough window, Settings shows a section's parts in a list with the open one's settings beside it (three columns)">Allow 3-column layout</Trans>} description={<Trans comment="Under the Allow 3-column layout setting">When the window is wide enough, use the 3-column layout.</Trans>} />
-          </label>
-        </>
+      <LibrarySettings inBigTv={inBigTv} />
+      {!inBigTv && (
+        <SubSection icon={<SettingsIcon size={17} aria-hidden="true" />} title={t({ message: "Settings layout", comment: "Heading in Settings → General: how Settings itself looks and opens" })}
+          summary={t({ message: "Change how Settings looks", comment: "Settings: short description under the Settings layout heading" })}
+          details={t({ message: "Whether Settings' parts start open or collapsed, and whether wide windows show them beside their list.", comment: "Settings: description under the Settings layout heading, while it's open" })}
+        >
+        {onComputer(config.os) && (
+          <>
+            <SettingsGroup icon={<Columns3 size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings is laid out in a wide window">Layout</Trans>} />
+            <label className={settingsToggleClass(!settings.settingsThreeColumnsOff)}>
+              <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.settingsThreeColumnsOff} onChange={(e) => setSettings({ ...settings, settingsThreeColumnsOff: e.target.checked ? undefined : true })} />
+              <OptionText name={<Trans comment="Setting: in a wide enough window, Settings shows a section's parts in a list with the open one's settings beside it (three columns)">Allow 3-column layout</Trans>} description={<Trans comment="Under the Allow 3-column layout setting">When the window is wide enough, use the 3-column layout.</Trans>} />
+            </label>
+          </>
+        )}
+        <SettingsGroup icon={<ListCollapse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings' parts open and fold, which applies only to its 2-column layout">Sections (2-column layout)</Trans>} />
+        {/* Settings' own parts: how they start, and whether they stay as they were left (useFolding). */}
+        <Field className={SETTINGS_FIELD_CLASS} label={<OptionText name={<Trans comment="Setting: whether the parts of a Settings section start open or folded away">Sections start</Trans>} description={<Trans comment="Under the Sections start setting">Whether Settings sections open expanded or collapsed.</Trans>} />}>
+          <select value={settings.settingsStartFolded ? "folded" : "open"} onChange={(e) => setSettings({ ...settings, settingsStartFolded: e.target.value === "folded" || undefined })}>
+            <option value="open">{t({ message: "Expanded", comment: "Settings sections start: open" })}</option>
+            <option value="folded">{t({ message: "Collapsed", comment: "Settings sections start: folded away" })}</option>
+          </select>
+        </Field>
+        <label className={settingsToggleClass(Boolean(settings.settingsRememberFolds))}>
+          <input
+            className={SETTINGS_SWITCH_CLASS}
+            type="checkbox"
+            checked={Boolean(settings.settingsRememberFolds)}
+            onChange={(e) => {
+              const { settingsFolds: _, ...rest } = settings;
+              setSettings(e.target.checked ? { ...rest, settingsRememberFolds: true } : { ...rest, settingsRememberFolds: undefined });
+            }}
+          />
+          <OptionText name={<Trans comment="Setting: Settings' sections open or collapsed as the player left them, kept for next time">Remember sections</Trans>} description={<Trans comment="Under the Remember sections setting">Keep Settings sections open or collapsed as you left them.</Trans>} />
+        </label>
+        </SubSection>
       )}
-      <SettingsGroup icon={<ListCollapse size={16} aria-hidden="true" />} title={<Trans comment="Settings → Settings layout: the group of how Settings' parts open and fold, which applies only to its 2-column layout">Sections (2-column layout)</Trans>} />
-      {/* Settings' own parts: how they start, and whether they stay as they were left (useFolding). */}
-      <Field className={SETTINGS_FIELD_CLASS} label={<OptionText name={<Trans comment="Setting: whether the parts of a Settings section start open or folded away">Sections start</Trans>} description={<Trans comment="Under the Sections start setting">Whether Settings sections open expanded or collapsed.</Trans>} />}>
-        <select value={settings.settingsStartFolded ? "folded" : "open"} onChange={(e) => setSettings({ ...settings, settingsStartFolded: e.target.value === "folded" || undefined })}>
-          <option value="open">{t({ message: "Expanded", comment: "Settings sections start: open" })}</option>
-          <option value="folded">{t({ message: "Collapsed", comment: "Settings sections start: folded away" })}</option>
-        </select>
-      </Field>
-      <label className={settingsToggleClass(Boolean(settings.settingsRememberFolds))}>
-        <input
-          className={SETTINGS_SWITCH_CLASS}
-          type="checkbox"
-          checked={Boolean(settings.settingsRememberFolds)}
-          onChange={(e) => {
-            const { settingsFolds: _, ...rest } = settings;
-            setSettings(e.target.checked ? { ...rest, settingsRememberFolds: true } : { ...rest, settingsRememberFolds: undefined });
-          }}
-        />
-        <OptionText name={<Trans comment="Setting: Settings' sections open or collapsed as the player left them, kept for next time">Remember sections</Trans>} description={<Trans comment="Under the Remember sections setting">Keep Settings sections open or collapsed as you left them.</Trans>} />
-      </label>
-      </SubSection>
     </>
   );
 }
@@ -1865,22 +1879,26 @@ export function LanguageSetting() {
 
 /** How the library looks, as in its View menu, and Browse's cards; which platforms' apps it shows, the player's tags, importing a Quiver Launcher 3 one, and restoring a backup. */
 /** Settings → UI: how Quiver looks. Its interface, its top bar, the library's look and the cards' looks. */
-function LookSettings({ topBar, look }: { topBar?: boolean; look?: "library" | "cards" }) {
+function LookSettings({ topBar, look, inBigTv }: { topBar?: boolean; look?: "library" | "cards"; inBigTv?: boolean }) {
   const { settings, setSettings, config } = useLauncher();
   return (
     <>
       <SubSection icon={<AppWindow size={17} aria-hidden="true" />} title={t({ message: "Interface", comment: "Heading in Settings → General: how the launcher looks (full screen, TV mode, size, theme, language)" })}
         summary={t({ message: "Change how Quiver looks", comment: "Settings: short description under the Interface heading" })}
-        details={t({ message: "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller.", comment: "Settings: description under the Interface heading, while it's open" })}
+        details={
+          inBigTv
+            ? t`How big Quiver's text and controls are, the language it uses, and TV mode preferences.`
+            : t({ message: "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller.", comment: "Settings: description under the Interface heading, while it's open" })
+        }
       >
       <SettingsGroup icon={<Palette size={16} aria-hidden="true" />} title={<Trans comment="Settings → Interface: the group of its first settings, the size, theme and language">General UI</Trans>} />
-      <InterfaceLook />
+      <InterfaceLook inBigTv={inBigTv} />
       <SettingsGroup
-        icon={onComputer(config.os) ? <Maximize size={16} aria-hidden="true" /> : <Tv size={16} aria-hidden="true" />}
-        title={onComputer(config.os) ? <Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans> : <Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}
+        icon={onComputer(config.os) && !inBigTv ? <Maximize size={16} aria-hidden="true" /> : <Tv size={16} aria-hidden="true" />}
+        title={onComputer(config.os) && !inBigTv ? <Trans comment="Settings → Interface: the group of full screen and TV mode">Fullscreen</Trans> : <Trans comment="Setting: the launcher's larger, full-screen look for a controller">TV mode</Trans>}
       />
-      {/* Steam's Game Mode is always full screen (lib.rs in_game_mode); mobile apps are always full screen. */}
-      {onComputer(config.os) && (
+      {/* Steam's Game Mode is always full screen (lib.rs in_game_mode); mobile apps and Big TV mode are always full screen. */}
+      {onComputer(config.os) && !inBigTv && (
         <TabChoice
           name={<Trans>Full screen</Trans>}
           label={t`Full screen`}
@@ -1910,56 +1928,79 @@ function LookSettings({ topBar, look }: { topBar?: boolean; look?: "library" | "
         ]}
         onChange={(tv) => setSettings({ ...settings, tvMode: tv === "auto" ? undefined : (tv as "on" | "off") })}
       />
+      <TabChoice
+        name={<Trans comment="Setting: which TV mode interface opens when TV mode is turned on">TV mode style</Trans>}
+        label={t({ message: "TV mode style", comment: "Setting: which TV mode interface opens when TV mode is turned on" })}
+        search={t({ message: "big tv desktop tv classic 4.3 couch layout style", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style" })}
+        value={tvSettings(settings.tv).style}
+        choices={[
+          ["big", t({ message: "Big TV", comment: "TV mode style setting: fullscreen console-style interface" }), <Tv size={15} aria-hidden="true" />],
+          ["desktop", t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }), <Monitor size={15} aria-hidden="true" />],
+        ]}
+        onChange={(style) => setSettings({ ...settings, tv: savedTvSettings(settings.tv, { style: style as TvStyle }) })}
+      />
       {/* The window's title bar is in Top Bar (top-bar-buttons.tsx). */}
       </SubSection>
-      <TopBarSettings shown={topBar} />
-      {/* The library's and Discover's own View options, here too (for the search, and a controller): last, and folded at first. */}
-      <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Library look", comment: "Settings section: the library's banners, search bar and playlists, as the library's View options have them" })}
-        summary={t({ message: "Customise your library's banners, search bar and playlists", comment: "Settings: short description under the Library look heading" })}
-        details={t({ message: "The same options as the library's View menu: the banners, the search bar, where the playlists go and a background picture, with a preview.", comment: "Settings: description under the Library look heading, while it's open" })}
-        startFolded
-        shown={look === "library"}
-      >
-        <ViewOptions inSettings part="library" />
-      </SubSection>
-      <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Cards – Library", comment: "Settings section: how the library's cards look, as the library's View options have it" })}
-        summary={t({ message: "Customise your library's cards", comment: "Settings: short description under the Library cards look heading" })}
-        details={t({ message: "The same options as the library's View menu: the card layout, names, details and options, and the library's sections, with a preview.", comment: "Settings: description under the Library cards look heading, while it's open" })}
-        startFolded
-        shown={look === "cards"}
-      >
-        <ViewOptions groups inSettings part="cards" />
-      </SubSection>
-      <section
-        className={SETTINGS_SECTION_CLASS}
-        aria-label={t({ message: "Cards – Discover", comment: "Settings section: how the catalog's cards look in Discover" })}
-        data-start-folded=""
-      >
-        <SettingsHeading
-          icon={<Compass size={17} aria-hidden="true" />}
-          title={<Trans comment="Settings section: how the catalog's cards look in Discover">Cards – Discover</Trans>}
-          summary={t({ message: "Customise Discover's cards", comment: "Settings: short description under the Discover cards look heading" })}
-          details={t({ message: "The same options as Discover's View menu: the card style, long names, and what each card shows, with a preview.", comment: "Settings: description under the Discover cards look heading, while it's open" })}
-        />
-        <BrowseCardOptions />
-      </section>
+      {!inBigTv && (
+        <>
+          <TopBarSettings shown={topBar} />
+          {/* The library's and Discover's own View options, here too (for the search, and a controller): last, and folded at first. */}
+          <SubSection icon={<SlidersHorizontal size={17} aria-hidden="true" />} title={t({ message: "Library look", comment: "Settings section: the library's banners, search bar and playlists, as the library's View options have them" })}
+            summary={t({ message: "Customise your library's banners, search bar and playlists", comment: "Settings: short description under the Library look heading" })}
+            details={t({ message: "The same options as the library's View menu: the banners, the search bar, where the playlists go and a background picture, with a preview.", comment: "Settings: description under the Library look heading, while it's open" })}
+            startFolded
+            shown={look === "library"}
+          >
+            <ViewOptions inSettings part="library" />
+          </SubSection>
+          <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Cards – Library", comment: "Settings section: how the library's cards look, as the library's View options have it" })}
+            summary={t({ message: "Customise your library's cards", comment: "Settings: short description under the Library cards look heading" })}
+            details={t({ message: "The same options as the library's View menu: the card layout, names, details and options, and the library's sections, with a preview.", comment: "Settings: description under the Library cards look heading, while it's open" })}
+            startFolded
+            shown={look === "cards"}
+          >
+            <ViewOptions groups inSettings part="cards" />
+          </SubSection>
+          <section
+            className={SETTINGS_SECTION_CLASS}
+            aria-label={t({ message: "Cards – Discover", comment: "Settings section: how the catalog's cards look in Discover" })}
+            data-start-folded=""
+          >
+            <SettingsHeading
+              icon={<Compass size={17} aria-hidden="true" />}
+              title={<Trans comment="Settings section: how the catalog's cards look in Discover">Cards – Discover</Trans>}
+              summary={t({ message: "Customise Discover's cards", comment: "Settings: short description under the Discover cards look heading" })}
+              details={t({ message: "The same options as Discover's View menu: the card style, long names, and what each card shows, with a preview.", comment: "Settings: description under the Discover cards look heading, while it's open" })}
+            />
+            <BrowseCardOptions />
+          </section>
+        </>
+      )}
     </>
   );
 }
 
 /** Settings → General → Library + Discover: which systems' apps are listed, the tags, and Discover's rows. */
-function LibrarySettings() {
+function LibrarySettings({ inBigTv }: { inBigTv?: boolean }) {
   return (
     <SubSection icon={<Library size={17} aria-hidden="true" />} title={t({ message: "Library + Discover", comment: "Heading in Settings → General: the library's and Discover's settings" })}
       summary={t({ message: "Choose which apps you see and manage tags", comment: "Settings: short description under the Library + Discover heading" })}
-      details={t({ message: "Which systems' apps your library lists, your own and the catalog's tags, and which rows Discover shows.", comment: "Settings: description under the Library + Discover heading, while it's open" })}
+      details={
+        inBigTv
+          ? t`Which systems' apps your library lists, and your own and the catalog's tags.`
+          : t({ message: "Which systems' apps your library lists, your own and the catalog's tags, and which rows Discover shows.", comment: "Settings: description under the Library + Discover heading, while it's open" })
+      }
     >
       <SettingsGroup icon={<MonitorSmartphone size={16} aria-hidden="true" />} title={<Trans>Platforms</Trans>} />
       <PlatformChoice inSettings />
       <TagSettings />
-      {/* The same list as Discover's View menu: untick a row to hide it, and move rows up or down. */}
-      <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
-      <DiscoverRowOptions />
+      {!inBigTv && (
+        <>
+          {/* The same list as Discover's View menu: untick a row to hide it, and move rows up or down. */}
+          <SettingsGroup icon={<Rows3 size={16} aria-hidden="true" />} title={<Trans comment="Settings section: which rows Discover shows, and in what order">Discover rows</Trans>} />
+          <DiscoverRowOptions />
+        </>
+      )}
     </SubSection>
   );
 }

@@ -48,9 +48,10 @@ const listed = (target: EventTarget | null): target is HTMLSelectElement =>
 /** Opens the list under (or over) the dropdown; `pointer` when a click opened it, so no focus ring shows on its option. */
 export function openPicker(select: HTMLSelectElement, pointer = false) {
   closePicker(false);
+  const tvHost = select.closest<HTMLElement>(".tv-settings-launcher-host, .tv-picker-layer");
   const panel = document.createElement("div");
   panel.className =
-    "menu floating select-picker fixed top-auto left-0 z-[40] flex min-w-[180px] max-w-[min(420px,calc(100vw-16px))] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)]";
+    `menu floating select-picker fixed top-auto left-0 ${tvHost ? "z-[1005]" : "z-[40]"} flex min-w-[180px] max-w-[min(420px,calc(100vw-16px))] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)]`;
   panel.setAttribute("role", "listbox");
   panel.setAttribute("aria-label", select.getAttribute("aria-label") ?? select.labels?.[0]?.textContent?.trim() ?? "");
   panel.tabIndex = -1;
@@ -95,8 +96,8 @@ export function openPicker(select: HTMLSelectElement, pointer = false) {
     maxHeight: `calc(${Math.max(160, (up ? r.top : below) / zoom - 14)}px - ${up ? "0px" : "max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px))"})`,
     overflowY: "auto",
   });
-  // In an open dialog, inside it: a modal dialog leaves everything outside it out of reach.
-  (select.closest("dialog[open]") ?? document.body).append(panel);
+  // In an open dialog or TV-hosted launcher surface, mount inside it so modal top-layer, z-index, and dark TV tokens stay intact.
+  (select.closest("dialog[open]") ?? tvHost ?? document.body).append(panel);
   // Where its corner landed: the window's, or that of a dialog its opening motion moved; the place is set from there.
   const corner = panel.getBoundingClientRect();
   const left = Math.max(8, Math.min(r.left, box.width - 8 - corner.width));

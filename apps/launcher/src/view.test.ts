@@ -8,8 +8,8 @@ test("a library view keeps only what differs from today's look, and ignores what
   expect(savedView({ ...DEFAULT_VIEW, layout: "sidebar" })).toEqual({ layout: "sidebar" });
   expect(viewOf({ bothNames: false, nameOrder: "app" })).toEqual({ ...DEFAULT_VIEW, bothNames: false, nameOrder: "app" });
   expect(savedView({ ...DEFAULT_VIEW, continuePlaying: false })).toEqual({ continuePlaying: false });
-  expect(viewOf({ byGame: false })).toEqual({ ...DEFAULT_VIEW, byGame: false });
-  expect(savedView({ ...DEFAULT_VIEW, byGame: false })).toEqual({ byGame: false });
+  expect(viewOf({ byGame: true })).toEqual({ ...DEFAULT_VIEW, byGame: true });
+  expect(savedView({ ...DEFAULT_VIEW, byGame: true })).toEqual({ byGame: true });
   // Cards for apps not installed are greyed unless turned off; anything but a boolean is the default.
   expect(viewOf({}).fadeUninstalled).toBe(true);
   expect(viewOf({ fadeUninstalled: false })).toEqual({ ...DEFAULT_VIEW, fadeUninstalled: false });
@@ -36,12 +36,12 @@ test("the grid's playlists go along the top unless the side panel was picked; th
 });
 
 test("the details a library card shows are kept in order, the same list each time, without New or anything unknown", () => {
-  expect(viewOf({}).details).toEqual(["icon"]);
+  expect(viewOf({}).details).toEqual(["icon", "subtitle"]);
   const view = viewOf({ details: ["updated", "new", "rating", "sparkles"] as never });
   expect(view.details).toEqual(["rating", "updated"]);
   expect(viewOf({ details: ["rating", "updated"] }).details).toBe(view.details);
   expect(viewOf({ details: "rating" as never }).details).toBe(DEFAULT_VIEW.details);
-  expect(savedView({ ...DEFAULT_VIEW, details: ["icon"] })).toBeUndefined();
+  expect(savedView({ ...DEFAULT_VIEW, details: ["icon", "subtitle"] })).toBeUndefined();
   expect(savedView({ ...DEFAULT_VIEW, details: ["subtitle"] })).toEqual({ details: ["subtitle"] });
   expect(savedView({ ...DEFAULT_VIEW, details: ["updated", "kinds"] })).toEqual({ details: ["kinds", "updated"] });
   expect(savedView({ ...DEFAULT_VIEW, details: [] })).toEqual({ details: [] });
@@ -107,8 +107,8 @@ test("the card size slider keeps a library saved before it at the size it had, a
   expect(viewOf({ size: "large" })).toMatchObject({ cardScale: 1.3, size: "large" });
   // The slider's own scale wins over an older size.
   expect(viewOf({ size: "small", cardScale: 1.45 })).toMatchObject({ cardScale: 1.45, size: "large" });
-  expect(savedView({ ...DEFAULT_VIEW, cardScale: 0.7 })).toEqual({ cardScale: 0.7 });
-  expect(savedView({ ...DEFAULT_VIEW, cardScale: 1.05 })).toEqual({ cardScale: 1.05, size: "medium" });
+  expect(savedView({ ...DEFAULT_VIEW, cardScale: 0.7 })).toEqual({ cardScale: 0.7, size: "small" });
+  expect(savedView({ ...DEFAULT_VIEW, cardScale: 1.05 })).toEqual({ cardScale: 1.05 });
 });
 
 test("a card scale stays on the slider: its ends at most, on a step", () => {

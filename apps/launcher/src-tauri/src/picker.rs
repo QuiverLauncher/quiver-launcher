@@ -1,12 +1,11 @@
 //! Asking the player for a file or a folder. On a desktop, the system's file
-//! dialog. In Steam's Game Mode, the page's own browser (file-picker.tsx)
-//! instead: GTK's dialog there is a desktop window gamescope squeezes onto
-//! the screen, whose buttons a controller can't reach and a trackpad's
-//! clicks miss, so it couldn't even be closed.
+//! dialog. In TV mode or Steam's Game Mode, the page's own browser
+//! (file-picker.tsx / TvFileBrowser.tsx) instead: a native OS file dialog can't
+//! be operated cleanly with a controller and breaks fullscreen TV mode.
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
@@ -22,6 +21,14 @@ pub enum Want {
 #[derive(Default)]
 pub struct Picks(Mutex<HashMap<u64, tokio::sync::oneshot::Sender<Option<PathBuf>>>>, AtomicU64);
 
+/// Whether TV mode is currently open: while open, file and folder pickers use Quiver's in-app TV file browser.
+static TV_MODE: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn tv_picker_mode(on: bool) {
+    TV_MODE.store(on, Ordering::Relaxed);
+}
+
 /// What the page's browser is asked to show ("pick").
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,10 +41,10 @@ struct Ask<'a> {
     extensions: &'a [&'a str],
 }
 
-/// Whether the page's browser asks: in Steam's Game Mode, or with
+/// Whether the page's browser asks: in TV mode, Steam's Game Mode, or with
 /// `QUIVER_OWN_PICKER` set (end-to-end tests).
 fn own() -> bool {
-    std::env::var_os("QUIVER_OWN_PICKER").is_some() || crate::keyboard::game_mode(|name| std::env::var(name).ok())
+    TV_MODE.load(Ordering::Relaxed) || std::env::var_os("QUIVER_OWN_PICKER").is_some() || crate::keyboard::game_mode(|name| std::env::var(name).ok())
 }
 
 /// A file dialog, over the launcher's window on a computer (Android has no
@@ -139,6 +146,9 @@ pub fn picked(picks: tauri::State<Picks>, id: u64, path: Option<String>) {
 pub struct Entry {
     name: String,
     folder: bool,
+    /// File size in bytes; omitted for folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    size: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -148,54 +158,144 @@ pub struct Listing {
     parent: Option<String>,
     /// Folders first, then files, each by name; never hidden ones.
     entries: Vec<Entry>,
-    /// Where to start looking: the home folder, its Downloads and Desktop, and drives plugged in (a Steam Deck's microSD card).
+    /// Where to start looking: Quick access folders, drives with free space, and the Quiver apps folder.
     places: Vec<Place>,
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Place {
     name: String,
     path: String,
+    /// Sidebar group: `"quick"`, `"drive"`, or `"library"`.
+    kind: &'static str,
+    /// Free bytes on the drive, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    free: Option<u64>,
 }
 
 /// What's in a folder, for the page's browser: `path`, or the home folder.
 #[tauri::command]
-pub fn browse(path: Option<String>) -> Result<Listing, String> {
+pub fn browse(data: tauri::State<'_, crate::Data>, path: Option<String>) -> Result<Listing, String> {
+    let apps = crate::apps_folder::current(&data.0);
+    browse_in(path, Some(&apps))
+}
+
+fn browse_in(path: Option<String>, apps_dir: Option<&Path>) -> Result<Listing, String> {
     let home = dirs::home_dir();
     let path = path.map(PathBuf::from).filter(|p| p.is_dir()).or_else(|| home.clone()).ok_or("There's no folder to start in.")?;
     let read = std::fs::read_dir(&path).map_err(|e| format!("That folder can't be opened: {e}"))?;
     let mut entries: Vec<Entry> = read
         .flatten()
         .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        // A link to a folder is a folder to go into.
-        .map(|e| Entry { name: e.file_name().to_string_lossy().into(), folder: e.path().is_dir() })
+        .map(|e| {
+            // A link to a folder is a folder to go into.
+            let p = e.path();
+            let folder = p.is_dir();
+            let size = if folder { None } else { e.metadata().ok().filter(|m| m.is_file()).map(|m| m.len()) };
+            Entry { name: e.file_name().to_string_lossy().into(), folder, size }
+        })
         .take(5000)
         .collect();
     entries.sort_by(|a, b| b.folder.cmp(&a.folder).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Ok(Listing { path: path.to_string_lossy().into(), parent: path.parent().map(|p| p.to_string_lossy().into()), entries, places: places(home.as_deref()) })
+    Ok(Listing {
+        path: path.to_string_lossy().into(),
+        parent: path.parent().map(|p| p.to_string_lossy().into()),
+        entries,
+        places: places(home.as_deref(), apps_dir),
+    })
 }
 
-fn places(home: Option<&Path>) -> Vec<Place> {
+fn norm_key(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    let trimmed = if cfg!(windows) && s.len() <= 3 && s.ends_with('\\') { s.as_ref() } else { s.trim_end_matches(['\\', '/']) };
+    if cfg!(windows) {
+        trimmed.to_lowercase()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+fn places(home: Option<&Path>, apps_dir: Option<&Path>) -> Vec<Place> {
     let mut places = Vec::new();
-    let mut add = |name: String, path: PathBuf| {
-        if path.is_dir() {
-            places.push(Place { name, path: path.to_string_lossy().into() });
+    let mut seen = HashSet::new();
+    let mut add = |name: String, path: PathBuf, kind: &'static str, free: Option<u64>| {
+        if path.is_dir() && seen.insert(norm_key(&path)) {
+            places.push(Place { name, path: path.to_string_lossy().into(), kind, free });
         }
     };
+    // Quick access folders (prefer OS-resolved Desktop/Documents/Downloads so redirected Windows folders work).
+    if let Some(p) = dirs::desktop_dir() {
+        add("Desktop".into(), p, "quick", None);
+    }
+    if let Some(p) = dirs::document_dir() {
+        add("Documents".into(), p, "quick", None);
+    }
+    if let Some(p) = dirs::download_dir() {
+        add("Downloads".into(), p, "quick", None);
+    }
     if let Some(home) = home {
-        add("Home".into(), home.to_path_buf());
-        for name in ["Downloads", "Desktop", "Games", "Documents"] {
-            add(name.into(), home.join(name));
+        add("Home".into(), home.to_path_buf(), "quick", None);
+        add("Games".into(), home.join("Games"), "quick", None);
+    }
+    // Drives / mounted volumes with free space.
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
+        const DRIVE_NO_ROOT_DIR: u32 = 1;
+        // SAFETY: pure bitmask query with no arguments.
+        let mask = unsafe { GetLogicalDrives() };
+        for i in 0..26u32 {
+            if mask & (1 << i) == 0 {
+                continue;
+            }
+            let letter = (b'A' + i as u8) as char;
+            let root = format!("{letter}:\\");
+            let wide: Vec<u16> = root.encode_utf16().chain([0]).collect();
+            // SAFETY: NUL-terminated UTF-16 root path.
+            if unsafe { GetDriveTypeW(wide.as_ptr()) } == DRIVE_NO_ROOT_DIR {
+                continue;
+            }
+            let path = PathBuf::from(&root);
+            if path.is_dir() {
+                let free = crate::apps_folder::free_space(&path);
+                add(format!("Drive {letter}:"), path, "drive", free);
+            }
         }
     }
-    // Drives plugged in, as SteamOS and other Linux desktops mount them: a Steam Deck's microSD card is one.
-    let user = std::env::var("USER").unwrap_or_default();
-    for root in [PathBuf::from("/run/media").join(&user), PathBuf::from("/run/media"), PathBuf::from("/media").join(&user)] {
-        for drive in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+    #[cfg(target_os = "macos")]
+    {
+        let root = PathBuf::from("/");
+        add("Macintosh HD".into(), root.clone(), "drive", crate::apps_folder::free_space(&root));
+        for drive in std::fs::read_dir("/Volumes").into_iter().flatten().flatten() {
             let path = drive.path();
-            if path.is_dir() && path.file_name().is_some_and(|n| *n != *user) {
-                add(drive.file_name().to_string_lossy().into(), path);
+            if path.is_dir() {
+                let free = crate::apps_folder::free_space(&path);
+                add(drive.file_name().to_string_lossy().into(), path, "drive", free);
             }
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        // Drives plugged in, as SteamOS and other Linux desktops mount them: a Steam Deck's microSD card is one.
+        let user = std::env::var("USER").unwrap_or_default();
+        for root in [PathBuf::from("/run/media").join(&user), PathBuf::from("/run/media"), PathBuf::from("/media").join(&user)] {
+            for drive in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+                let path = drive.path();
+                if path.is_dir() && path.file_name().is_some_and(|n| *n != *user) {
+                    let free = crate::apps_folder::free_space(&path);
+                    add(drive.file_name().to_string_lossy().into(), path, "drive", free);
+                }
+            }
+        }
+        let root = PathBuf::from("/");
+        add("Root".into(), root.clone(), "drive", crate::apps_folder::free_space(&root));
+    }
+    // Quiver's own apps folder.
+    if let Some(apps) = apps_dir {
+        if apps.is_dir() {
+            let free = crate::apps_folder::free_space(apps);
+            add("Quiver Library".into(), apps.to_path_buf(), "library", free);
         }
     }
     places
@@ -212,17 +312,20 @@ mod tests {
             std::fs::create_dir(root.path().join(dir)).unwrap();
         }
         for file in ["c.txt", "B.sh", ".env"] {
-            std::fs::write(root.path().join(file), "").unwrap();
+            std::fs::write(root.path().join(file), "hello").unwrap();
         }
-        let listing = browse(Some(root.path().to_string_lossy().into())).unwrap();
-        let names: Vec<_> = listing.entries.iter().map(|e| (e.name.as_str(), e.folder)).collect();
-        assert_eq!(names, [("A-folder", true), ("b-folder", true), ("B.sh", false), ("c.txt", false)]);
+        let listing = browse_in(Some(root.path().to_string_lossy().into()), Some(root.path())).unwrap();
+        let names: Vec<_> = listing.entries.iter().map(|e| (e.name.as_str(), e.folder, e.size)).collect();
+        assert_eq!(names, [("A-folder", true, None), ("b-folder", true, None), ("B.sh", false, Some(5)), ("c.txt", false, Some(5))]);
         assert_eq!(listing.parent.as_deref().map(Path::new), root.path().parent());
+        assert!(listing.places.iter().any(|p| p.kind == "library" && p.name == "Quiver Library"));
+        #[cfg(windows)]
+        assert!(listing.places.iter().any(|p| p.kind == "drive" && p.name.starts_with("Drive ")));
     }
 
     #[test]
     fn a_folder_that_isnt_there_starts_at_home() {
-        let listing = browse(Some("/no/such/folder".into()));
+        let listing = browse_in(Some("/no/such/folder".into()), None);
         assert!(listing.is_ok() == dirs::home_dir().is_some());
     }
 }

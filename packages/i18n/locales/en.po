@@ -16,6 +16,11 @@ msgstr "\"Runs well\" is the share of players who said it runs great, or runs we
 msgid "(changed)"
 msgstr "(changed)"
 
+#. placeholder {0}: item.tab.count
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+msgid "{0, plural, one {# active} other {# active}}"
+msgstr "{0, plural, one {# active} other {# active}}"
+
 #. placeholder {0}: elsewhere.size
 #: ../../apps/launcher/src/library.tsx
 msgid "{0, plural, one {# app for other platforms isn't shown.} other {# apps for other platforms aren't shown.}}"
@@ -112,7 +117,9 @@ msgstr "{0, plural, one {# file} other {# files}}"
 
 #. placeholder {0}: apps.length
 #. placeholder {0}: entry.games.length
+#. placeholder {0}: item.tab.count
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 #: ../ui/src/index.tsx
 msgid "{0, plural, one {# game} other {# games}}"
@@ -353,9 +360,11 @@ msgstr "{0} also needs these mods to run:"
 msgid "{0} download"
 msgstr "{0} download"
 
+#. placeholder {0}: sizeLabel(place.free)
 #. placeholder {0}: space(free)
 #. placeholder {0}: space(state.free)
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "{0} free"
 msgstr "{0} free"
 
@@ -706,6 +715,10 @@ msgstr "{engines} flag one of its files. A lone detection is often a false alarm
 #: ../../apps/launcher/src/downloads.ts
 msgid "{failed, plural, one {# download didn't finish.} other {# downloads didn't finish.}}"
 msgstr "{failed, plural, one {# download didn't finish.} other {# downloads didn't finish.}}"
+
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{feedbackShare}% runs well"
+msgstr "{feedbackShare}% runs well"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "{file} was removed from {listed} by its developer."
@@ -1220,6 +1233,10 @@ msgstr "{runs, plural, one {# runs great} other {# runs great}}"
 msgid "{seconds}s"
 msgstr "{seconds}s"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "{share}% runs well"
+msgstr "{share}% runs well"
+
 #. A file or install size in gigabytes
 #. A file's size in gigabytes
 #: ../../apps/launcher/src/downloads.ts
@@ -1240,6 +1257,11 @@ msgstr "{size} KB"
 #: ../ui/src/app-details.tsx
 msgid "{size} MB"
 msgstr "{size} MB"
+
+#. A file's size in terabytes
+#: ../../apps/launcher/src/downloads.ts
+msgid "{size} TB"
+msgstr "{size} TB"
 
 #. Mouse wheel speed: times as far as the system's, such as 2×
 #: ../../apps/launcher/src/settings-page.tsx
@@ -1264,11 +1286,16 @@ msgstr "{tb} TB"
 msgid "{there, plural, one {This folder already has saves of # app. Quiver offers them when you start it here.} other {This folder already has saves of # apps. Quiver offers them when you start those apps here.}}"
 msgstr "{there, plural, one {This folder already has saves of # app. Quiver offers them when you start it here.} other {This folder already has saves of # apps. Quiver offers them when you start those apps here.}}"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 #: ../../apps/launcher/src/ways-to-play.tsx
 #: ../ui/src/index.tsx
 msgid "{total, plural, one {# report} other {# reports}}"
 msgstr "{total, plural, one {# report} other {# reports}}"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "{total, plural, one {Based on # player report} other {Based on # player reports}}"
+msgstr "{total, plural, one {Based on # player report} other {Based on # player reports}}"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "{total, plural, one {From the newest player feedback: # report on this version} other {From the newest player feedback: # reports on this version}}"
@@ -1589,6 +1616,7 @@ msgid "About {app}"
 msgstr "About {app}"
 
 #: ../../apps/launcher/src/detail.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
 msgid "About this app"
 msgstr "About this app"
 
@@ -1966,6 +1994,10 @@ msgstr "AI-assisted"
 msgid "All"
 msgstr "All"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "All ({total})"
+msgstr "All ({total})"
+
 #. Every console a maker made, as in All Nintendo
 #: ../../apps/launcher/src/library.tsx
 msgid "All {brand}"
@@ -1992,6 +2024,10 @@ msgstr "All consoles"
 #: ../../apps/launcher/src/discussions.tsx
 msgid "All discussions"
 msgstr "All discussions"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "All files"
+msgstr "All files"
 
 #. Menu item, last under Manage: opens the app's page at its Manage tab
 #: ../../apps/launcher/src/card-menu.tsx
@@ -2302,7 +2338,7 @@ msgstr "Apply to all {0} ports of {1}"
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
 #: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
 #: ../../apps/launcher/src/view.ts
 #: ../ui/src/game.tsx
@@ -2587,6 +2623,11 @@ msgstr "Available {availableLabel}"
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
+#. Controller hint: what Back does, closing or going back
+#. Controller hint: what Back does, closing or going back
+#. Controller hint: what Back does, closing or going back
+#. Controller hint: what Back does, closing or going back
+#. TV mode controller hint in a dialog: closes the dialog
 #. The setup's previous step
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/setup.tsx
@@ -2594,6 +2635,10 @@ msgstr "Available {availableLabel}"
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/Shell.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
+#: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
 #: ../../apps/launcher/src/tv/views/TvDrawer.tsx
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
@@ -2815,6 +2860,22 @@ msgstr "Between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB (default {W
 msgid "big picture couch controller"
 msgstr "big picture couch controller"
 
+#. TV mode style setting: fullscreen console-style interface
+#. TV mode style setting: fullscreen console-style interface
+#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Big TV"
+msgstr "Big TV"
+
+#. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "big tv desktop tv classic 4.3 couch layout style"
+msgstr "big tv desktop tv classic 4.3 couch layout style"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout"
+msgstr "Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout"
+
 #. Heading in Settings → Controllers: the key and the controller button for each action
 #: ../../apps/launcher/src/controls.tsx
 #: ../../apps/launcher/src/settings-page.tsx
@@ -2899,6 +2960,16 @@ msgstr "Browse custom artwork from SteamGridDB"
 #: ../../apps/launcher/src/console-folders.tsx
 msgid "Browse for a folder for {name}"
 msgstr "Browse for a folder for {name}"
+
+#. Tooltip on the Apps toggle button in Discover/Catalog
+#: ../ui/src/game.tsx
+msgid "Browse individual ports, recompilations, and tools"
+msgstr "Browse individual ports, recompilations, and tools"
+
+#. Tooltip on the Games toggle button in Discover/Catalog
+#: ../ui/src/game.tsx
+msgid "Browse original games and see every port or way to play each one"
+msgstr "Browse original games and see every port or way to play each one"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Browse the catalog, player reviews, and discussions on the web."
@@ -3091,8 +3162,10 @@ msgstr "Can't be added: Quiver Launcher 3 doesn't know where it comes from"
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -3209,7 +3282,9 @@ msgstr "Cards – Discover"
 msgid "Cards – Library"
 msgstr "Cards – Library"
 
+#. On-screen keyboard: after the shoulder buttons' pictures, which move the caret
 #. On-screen keyboard: after the shoulder buttons' pictures, which move the caret (the text cursor)
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 msgid "caret"
 msgstr "caret"
@@ -3298,6 +3373,10 @@ msgstr "Change name or artwork"
 msgid "Change or move where apps install"
 msgstr "Change or move where apps install"
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Change or review your copy of the game"
+msgstr "Change or review your copy of the game"
+
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Change save folder…"
 msgstr "Change save folder…"
@@ -3351,6 +3430,10 @@ msgstr "Changed on GitHub after this release finished its 48-hour wait. Its own 
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Changes go into the game's settings file straight away, and changes you make in the game show here once it closes."
 msgstr "Changes go into the game's settings file straight away, and changes you make in the game show here once it closes."
+
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
+msgid "Chapters"
+msgstr "Chapters"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Chat with players, get help with ports, and share what you're playing."
@@ -3753,6 +3836,10 @@ msgstr "Choose which apps you see and manage tags"
 msgid "Choose which buttons the top bar shows and in what order, add dividers, show names beside the icons, pick the home button, and use the system's title bar."
 msgstr "Choose which buttons the top bar shows and in what order, add dividers, show names beside the icons, pick the home button, and use the system's title bar."
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Choose which console edition of this game to play"
+msgstr "Choose which console edition of this game to play"
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Choose which file of {name} {version} to install."
@@ -3892,6 +3979,7 @@ msgstr "Clicks and soft motion cues as you move around the launcher."
 #: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
@@ -4164,6 +4252,10 @@ msgstr "Continue without restoring"
 msgid "Controller"
 msgstr "Controller"
 
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Controller & session"
+msgstr "Controller & session"
+
 #. Setting: the library's Simple layout with a controller
 #. Setting: the library's Simple layout with a controller
 #: ../../apps/launcher/src/controls.tsx
@@ -4175,6 +4267,10 @@ msgstr "Controller activates Simple mode"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Controller or keys move"
 msgstr "Controller or keys move"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Controller shortcuts while playing and switching modes"
+msgstr "Controller shortcuts while playing and switching modes"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Controller support"
@@ -4283,6 +4379,10 @@ msgstr "Couldn't load README from {host}: {error}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Couldn't load releases"
 msgstr "Couldn't load releases"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Couldn't load reviews right now"
+msgstr "Couldn't load reviews right now"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Couldn't load the release notes."
@@ -4529,6 +4629,10 @@ msgstr "Customise your library's cards"
 msgid "Customize {0}"
 msgstr "Customize {0}"
 
+#: ../../apps/launcher/src/tv/views/TvMods.tsx
+msgid "Cycle sort"
+msgstr "Cycle sort"
+
 #. Theme
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Dark"
@@ -4582,9 +4686,11 @@ msgstr "Default Windows WebView2 folder"
 #. Button: delete one of the player's tags from all their apps
 #. Deletes a playlist
 #. On-screen keyboard's controller hint: deletes the letter before the caret
+#. On-screen keyboard's controller hint: deletes the letter before the caret
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Delete"
@@ -4637,6 +4743,13 @@ msgstr "Desktop and Steam shortcuts you made point at the old folder, so make th
 #: ../../apps/launcher/src/detail.tsx
 msgid "Desktop shortcut"
 msgstr "Desktop shortcut"
+
+#. TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)
+#. TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)
+#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Desktop TV"
+msgstr "Desktop TV"
 
 #. Controller hint: what Options does on an app card, opening its page
 #. Controller hint: what Options does on an app card, opening its page
@@ -4802,10 +4915,15 @@ msgstr "DMG"
 
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
 msgstr "Doesn't run"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Doesn't run ({brokenCount})"
+msgstr "Doesn't run ({brokenCount})"
 
 #. Don't send usage data
 #: ../../apps/launcher/src/telemetry-ui.tsx
@@ -4836,12 +4954,14 @@ msgstr "Don't update"
 #. Closes the thanks after a problem was reported
 #. Closes the thanks after a setup was shared
 #. On-screen keyboard: the key, and the controller hint, that finishes typing
+#. On-screen keyboard: the key, and the controller hint, that finishes typing
 #: ../../apps/launcher/src/announcements-ui.tsx
 #: ../../apps/launcher/src/browse-ticking.tsx
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 msgid "Done"
 msgstr "Done"
@@ -4975,6 +5095,10 @@ msgstr "Drag a track"
 msgid "Drag to resize. Double-click to fit the window."
 msgstr "Drag to resize. Double-click to fit the window."
 
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Drives"
+msgstr "Drives"
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Drop a track onto another group on the left to move it."
 msgstr "Drop a track onto another group on the left to move it."
@@ -4982,6 +5106,10 @@ msgstr "Drop a track onto another group on the left to move it."
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "e.g. --fullscreen"
 msgstr "e.g. --fullscreen"
+
+#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
+msgid "e.g. --fullscreen or %command%"
+msgstr "e.g. --fullscreen or %command%"
 
 #: ../../apps/launcher/src/release-files.tsx
 msgid "e.g. EXIT1, *portable*x64*, !setup"
@@ -5028,8 +5156,12 @@ msgstr "Each notch of the mouse wheel moves to the next card in the row."
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/browse-cards.ts
 #: ../../apps/launcher/src/correction.tsx
+#: ../../apps/launcher/src/own-copy-setup.tsx
+#: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/setup.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../ui/src/index.tsx
 msgid "Easy setup"
 msgstr "Easy setup"
@@ -5123,6 +5255,10 @@ msgstr "Enter a repository: owner/name, or its address on a forge."
 msgid "Enter a whole number between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
 msgstr "Enter a whole number between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
 
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
+msgid "Enter text"
+msgstr "Enter text"
+
 #. On Row Scroll option: slide the row along several cards at a time
 #. Scrolling on a row setting: each turn of the wheel slides the entire row along 3 or 4 cards
 #: ../../apps/launcher/src/library-view.tsx
@@ -5149,6 +5285,10 @@ msgstr "Every latest"
 #: ../../apps/launcher/src/setup.tsx
 msgid "Every library option stays one click away in Library look."
 msgstr "Every library option stays one click away in Library look."
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Every review so far has been marked fixed in a newer update."
+msgstr "Every review so far has been marked fixed in a newer update."
 
 #. Settings: description under the Reset everything to default heading
 #: ../../apps/launcher/src/settings-page.tsx
@@ -5198,10 +5338,20 @@ msgid "Exit"
 msgstr "Exit"
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Exit Desktop TV mode"
+msgstr "Exit Desktop TV mode"
+
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Exit full screen"
 msgstr "Exit full screen"
 
+#. Top bar pill button shown while Desktop TV mode is active to return to normal desktop mode
+#: ../../apps/launcher/src/App.tsx
+msgid "Exit TV"
+msgstr "Exit TV"
+
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Exit TV mode"
@@ -5267,6 +5417,15 @@ msgstr "Features"
 msgid "FEATURES"
 msgstr "FEATURES"
 
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Feedback"
+msgstr "Feedback"
+
+#. placeholder {0}: reportCount(app.entry)
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Feedback ({0})"
+msgstr "Feedback ({0})"
+
 #. Game genre filter label
 #: ../ui/src/game.tsx
 msgid "Fighting"
@@ -5305,12 +5464,21 @@ msgstr "Fill"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/release-files.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Filter"
 msgstr "Filter"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Filter feedback"
+msgstr "Filter feedback"
 
 #: ../ui/src/feedback.tsx
 msgid "Filter feedback by result"
 msgstr "Filter feedback by result"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Filter files"
+msgstr "Filter files"
 
 #: ../ui/src/included-games.tsx
 msgid "Filter games…"
@@ -5647,6 +5815,10 @@ msgstr "Game & setup"
 msgid "Game copies"
 msgstr "Game copies"
 
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Game details sections"
+msgstr "Game details sections"
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "game file"
 msgstr "game file"
@@ -5654,6 +5826,10 @@ msgstr "game file"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "game folder"
 msgstr "game folder"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Game library"
+msgstr "Game library"
 
 #. Library sort: by the game an app plays
 #: ../../apps/launcher/src/sort.ts
@@ -5725,7 +5901,7 @@ msgstr "Games you get in Discover, and updates, download here."
 #. Community board category for anything about ports and games
 #. Library look window: title over the buttons for the library's layout, banners, search, playlists and background
 #: ../../apps/launcher/src/library-view.tsx
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/settings-heading.tsx
 #: ../ui/src/discussions.tsx
 msgid "General"
 msgstr "General"
@@ -6310,6 +6486,14 @@ msgstr "How apps update"
 msgid "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller."
 msgstr "How big Quiver's text and controls are, light or dark, the language it uses, and whether it fills the screen or switches to TV mode for a controller."
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "How big Quiver's text and controls are, the language it uses, and TV mode preferences."
+msgstr "How big Quiver's text and controls are, the language it uses, and TV mode preferences."
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "How console tabs are ordered along the top bar"
+msgstr "How console tabs are ordered along the top bar"
+
 #: ../../apps/launcher/src/feedback.tsx
 msgid "How did it go?"
 msgstr "How did it go?"
@@ -6520,6 +6704,7 @@ msgid "In Steam's Game Mode"
 msgstr "In Steam's Game Mode"
 
 #: ../../apps/launcher/src/file-picker.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "In this folder"
 msgstr "In this folder"
 
@@ -6901,7 +7086,7 @@ msgid "Instantly"
 msgstr "Instantly"
 
 #. Settings section: connecting Quiver to other services, such as GitHub, GitLab and other hosts' tokens
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/settings-heading.tsx
 msgid "Integration"
 msgstr "Integration"
 
@@ -6925,6 +7110,10 @@ msgstr "Interface sounds"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Is for"
 msgstr "Is for"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Issues ({issuesCount})"
+msgstr "Issues ({issuesCount})"
 
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It closed right after starting. This is what it said:"
@@ -7085,6 +7274,23 @@ msgstr "Its setup step stopped with code {code}."
 #: ../../apps/launcher/src/App.tsx
 msgid "Its updates install this kind of file when a release has one."
 msgstr "Its updates install this kind of file when a release has one."
+
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+msgid "Jump"
+msgstr "Jump"
+
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+msgid "Jump to"
+msgstr "Jump to"
+
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Jump to console or section"
+msgstr "Jump to console or section"
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Jump to console or section (L3 / J)"
+msgstr "Jump to console or section (L3 / J)"
 
 #. Installs the mod alone, without the ones it needs
 #: ../../apps/launcher/src/mods.tsx
@@ -7415,6 +7621,10 @@ msgstr "Launch through Quiver"
 msgid "LaunchBox"
 msgstr "LaunchBox"
 
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+msgid "Launcher & TV"
+msgstr "Launcher & TV"
+
 #: ../../apps/launcher/src/update.tsx
 msgid "Launcher update"
 msgstr "Launcher update"
@@ -7509,6 +7719,10 @@ msgstr "Level of {name}"
 msgid "Library"
 msgstr "Library"
 
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Library & browsing"
+msgstr "Library & browsing"
+
 #. Heading in Settings → General: the library's and Discover's settings
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Library + Discover"
@@ -7564,10 +7778,12 @@ msgid "Library synced: {fromDevice, plural, one {# app} other {# apps}} from thi
 msgstr "Library synced: {fromDevice, plural, one {# app} other {# apps}} from this computer, {fromAccount} from your account."
 
 #. TV mode's button that steps back between the library, Discover and Downloads
+#. TV mode's button that steps back between the library, Discover and Downloads
 #: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Library, Discover, Downloads: back"
 msgstr "Library, Discover, Downloads: back"
 
+#. TV mode's button that steps on between the library, Discover and Downloads
 #. TV mode's button that steps on between the library, Discover and Downloads
 #: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Library, Discover, Downloads: forward"
@@ -7665,8 +7881,13 @@ msgid "Live preview"
 msgstr "Live preview"
 
 #: ../../apps/launcher/src/discussions.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Load more"
 msgstr "Load more"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Load more reports"
+msgstr "Load more reports"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Load more reviews"
@@ -7694,6 +7915,10 @@ msgstr "Loading discussions…"
 msgid "Loading mods…"
 msgstr "Loading mods…"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Loading player feedback…"
+msgstr "Loading player feedback…"
+
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Loading player notes"
 msgstr "Loading player notes"
@@ -7706,6 +7931,10 @@ msgstr "Loading playlist…"
 msgid "Loading README from {host}…"
 msgstr "Loading README from {host}…"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
+msgid "Loading README…"
+msgstr "Loading README…"
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Loading releases"
 msgstr "Loading releases"
@@ -7713,6 +7942,10 @@ msgstr "Loading releases"
 #: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Loading releases…"
 msgstr "Loading releases…"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Loading settings…"
+msgstr "Loading settings…"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Loading the catalog…"
@@ -7733,6 +7966,10 @@ msgstr "Loading ways to play…"
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "Loading your cloud saves…"
 msgstr "Loading your cloud saves…"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Loading…"
+msgstr "Loading…"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Local installation"
@@ -7836,6 +8073,10 @@ msgstr "Low whoosh"
 msgid "Low-pitch click"
 msgstr "Low-pitch click"
 
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
+msgid "Lowercase"
+msgstr "Lowercase"
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Lutris and winetricks can't use this prefix as it is, because Proton keeps its Windows files in a pfx folder inside it. This moves them up into the prefix's folder, and leaves pfx as a link to it, so Proton keeps working. Close the app first."
 msgstr "Lutris and winetricks can't use this prefix as it is, because Proton keeps its Windows files in a pfx folder inside it. This moves them up into the prefix's folder, and leaves pfx as a link to it, so Proton keeps working. Close the app first."
@@ -7866,6 +8107,7 @@ msgstr "Main releases only"
 #. Verdict on an app: most players said it runs poorly, with major issues
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -7966,6 +8208,10 @@ msgstr "Matches"
 msgid "Matches installed"
 msgstr "Matches installed"
 
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Matching {filterLabel}"
+msgstr "Matching {filterLabel}"
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Matching game"
 msgstr "Matching game"
@@ -8026,6 +8272,7 @@ msgstr "Minimize"
 #. Verdict on an app: most players said it runs well, with minor issues
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -8210,8 +8457,10 @@ msgstr "Mouse wheel speed"
 
 #. Controller hint: what Options does on a button the player can move, picking it up
 #. Moves an app's folder
+#. TV mode controller hint in a dialog: D-pad or stick moves between buttons
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
 msgid "Move"
 msgstr "Move"
 
@@ -8497,6 +8746,7 @@ msgstr "Navigate up"
 #. Settings section in the side list: controllers, mouse and scrolling, keys
 #. Settings → Sounds: the group of the sounds as you move around the launcher
 #. Settings → Sounds: the group of the sounds as you move around the launcher
+#: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Navigation"
 msgstr "Navigation"
@@ -8509,6 +8759,10 @@ msgstr "Needed to play"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Needs {0}"
 msgstr "Needs {0}"
+
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Needs setup"
+msgstr "Needs setup"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Needs your {label}"
@@ -8641,6 +8895,11 @@ msgstr "Next"
 msgid "Next app: {0}"
 msgstr "Next app: {0}"
 
+#. Discover console filter row: RB button that steps to the next console
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Next console"
+msgstr "Next console"
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "Next feature"
 msgstr "Next feature"
@@ -8678,6 +8937,10 @@ msgstr "Nightly"
 #: ../../apps/launcher/src/detail.tsx
 msgid "No {build} build"
 msgstr "No {build} build"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "No {filterLabel} files in this folder."
+msgstr "No {filterLabel} files in this folder."
 
 #: ../ui/src/ai-use.tsx
 msgid "No AI use found"
@@ -8815,6 +9078,10 @@ msgstr "No mods match “{search}”."
 msgid "No mods match your search."
 msgstr "No mods match your search."
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "No player reports for this app yet."
+msgstr "No player reports for this app yet."
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "No playlists yet."
 msgstr "No playlists yet."
@@ -8830,6 +9097,10 @@ msgstr "No programs found in its folder."
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "No programs found in this folder."
 msgstr "No programs found in this folder."
+
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
+msgid "No README or setup notes are listed for this app yet."
+msgstr "No README or setup notes are listed for this app yet."
 
 #: ../../apps/launcher/src/release-files.tsx
 msgid "No release files to show yet."
@@ -8855,14 +9126,27 @@ msgstr "No releases found."
 msgid "No releases yet"
 msgstr "No releases yet"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "No reports match this filter."
+msgstr "No reports match this filter."
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "No reports yet"
 msgstr "No reports yet"
 
+#: ../../apps/launcher/src/feedback.tsx
+msgid "No reviews from other players yet"
+msgstr "No reviews from other players yet"
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "No settings match “{typed}”."
 msgstr "No settings match “{typed}”."
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "No subfolders here."
+msgstr "No subfolders here."
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "No system yet"
@@ -9227,6 +9511,7 @@ msgid "Nothing matches that search and those filters."
 msgstr "Nothing matches that search and those filters."
 
 #: ../../apps/launcher/src/file-picker.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Nothing to choose in this folder."
 msgstr "Nothing to choose in this folder."
 
@@ -9407,11 +9692,15 @@ msgid "Opacity"
 msgstr "Opacity"
 
 #. Controller hint in TV mode's settings: opens or does the focused item
+#. Controller hint in TV mode's settings: opens or does the focused item
+#. Controller hint in TV mode's settings: opens or does the focused item
 #. Controller hint: what Confirm does on an app card
 #: ../../apps/launcher/src/cache-page.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Open"
 msgstr "Open"
 
@@ -9536,6 +9825,10 @@ msgstr "Open the release page"
 msgid "Open TV mode"
 msgstr "Open TV mode"
 
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Opening folder…"
+msgstr "Opening folder…"
+
 #. Under the Start with Windows setting
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Opens Quiver Launcher when Windows starts."
@@ -9555,6 +9848,8 @@ msgstr "Optional"
 #: ../../apps/launcher/src/spatial.ts
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
 msgid "Options"
 msgstr "Options"
 
@@ -9639,6 +9934,8 @@ msgstr "Overall health"
 
 #. Tab of an app's page
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
 msgid "Overview"
 msgstr "Overview"
 
@@ -9650,6 +9947,10 @@ msgstr "Own folder"
 #: ../../apps/launcher/src/own.tsx
 msgid "owner/name, or a repository address (github.com, gitlab.com, codeberg.org, …)"
 msgstr "owner/name, or a repository address (github.com, gitlab.com, codeberg.org, …)"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Page"
+msgstr "Page"
 
 #. Settings → Sounds, Advanced: the sound as the launcher changes page
 #. Settings → Sounds, Advanced: the sound as the launcher changes page
@@ -9704,6 +10005,10 @@ msgstr "Pick"
 #: ../../apps/launcher/src/controls.tsx
 msgid "Pick a binding, then press the key or button to use for it."
 msgstr "Pick a binding, then press the key or button to use for it."
+
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+msgid "Pick a console or section directly"
+msgstr "Pick a console or section directly"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Pick a console to sort by release date"
@@ -9832,6 +10137,7 @@ msgid "Place"
 msgstr "Place"
 
 #: ../../apps/launcher/src/file-picker.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Places"
 msgstr "Places"
 
@@ -9889,7 +10195,9 @@ msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: chosen.projectName
+#. placeholder {0}: g.title
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Play {0}"
 msgstr "Play {0}"
 
@@ -9916,6 +10224,10 @@ msgstr "Play {name} from Quiver once, to choose the program its setup installed.
 #: ../../apps/launcher/src/library-view.tsx
 msgid "Play / Install"
 msgstr "Play / Install"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Play & Discover"
+msgstr "Play & Discover"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-tile.tsx
@@ -10005,6 +10317,14 @@ msgstr "Played today"
 msgid "Played yesterday"
 msgstr "Played yesterday"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Player compatibility reports"
+msgstr "Player compatibility reports"
+
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Player feedback"
+msgstr "Player feedback"
+
 #. Catalog filter for what players say about an app
 #. Catalog filter for what players say about an app
 #. Catalog filter for what players say about an app
@@ -10029,6 +10349,7 @@ msgid "Playing: the apps you played last. Updates: apps updated lately or with a
 msgstr "Playing: the apps you played last. Updates: apps updated lately or with an update waiting. All: both. It needs Banners."
 
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Playlist name"
 msgstr "Playlist name"
 
@@ -10176,6 +10497,11 @@ msgstr "Previous"
 msgid "Previous app: {0}"
 msgstr "Previous app: {0}"
 
+#. Discover console filter row: LB button that steps to the previous console
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Previous console"
+msgstr "Previous console"
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "Previous feature"
 msgstr "Previous feature"
@@ -10255,6 +10581,10 @@ msgstr "Puzzle"
 msgid "Queued for download cache."
 msgstr "Queued for download cache."
 
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Quick access"
+msgstr "Quick access"
+
 #. Controller action that presses the main button of the focused card or app's page, such as Get or Play
 #: ../../apps/launcher/src/spatial.ts
 msgid "Quick action"
@@ -10275,7 +10605,7 @@ msgid "Quiver already sets this app up this way. Thanks for checking."
 msgstr "Quiver already sets this app up this way. Thanks for checking."
 
 #. Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/settings-heading.tsx
 msgid "Quiver App"
 msgstr "Quiver App"
 
@@ -10647,12 +10977,17 @@ msgstr "Reading {0}… {percent}%"
 msgid "Reading save backups…"
 msgstr "Reading save backups…"
 
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
+msgid "README chapters"
+msgstr "README chapters"
+
 #: ../ui/src/readme-chapters.tsx
 msgid "README sections"
 msgstr "README sections"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Ready"
 msgstr "Ready"
 
@@ -10728,6 +11063,7 @@ msgstr "Reduce motion"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/mods.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Refresh"
 msgstr "Refresh"
 
@@ -11340,10 +11676,15 @@ msgstr "Run with"
 
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
 msgstr "Runs great"
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Runs great ({runsCount})"
+msgstr "Runs great ({runsCount})"
 
 #: ../ui/src/app-details.tsx
 msgid "Runs on"
@@ -11523,6 +11864,7 @@ msgstr "scroll"
 #. Library view option: what the mouse wheel does over the banners (Scroll down or Scroll tabs)
 #: ../../apps/launcher/src/library-view.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/views/TvDetailsReadme.tsx
 msgid "Scroll"
 msgstr "Scroll"
 
@@ -11561,15 +11903,21 @@ msgstr "Scroll up"
 #. Library look window: the short name of its Search bar section's button, under Cards or General
 #. Placeholder of the library's search field
 #. TV mode's controller hint: what Select (View) does, opening the search
+#. TV mode's top bar button: opens the on-screen keyboard to search
 #. Title of TV mode's on-screen keyboard, typing a search
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/library-view.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/HintBar.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Search"
 msgstr "Search"
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Search (View / /)"
+msgstr "Search (View / /)"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
@@ -11681,6 +12029,11 @@ msgstr "Search…"
 msgid "Searching…"
 msgstr "Searching…"
 
+#: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Section"
+msgstr "Section"
+
 #. Tooltip on a layout greyed out beside a Settings section's title
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Section doesn't apply to"
@@ -11758,13 +12111,18 @@ msgid "See which apps"
 msgstr "See which apps"
 
 #. Controller hint in a TV mode drawer: picks the focused item
+#. Controller hint on the TV mode top bar: opens the focused tab or icon
 #. Controller hint: what Confirm does on any other control
 #. Controller hint: what Confirm does on any other control
 #. Menu item: selects an app in the library, to change several at once
 #. Menu item: selects an app in the library, to change several at once
+#. TV mode controller hint in a dialog: confirms the focused button
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/views/Shell.tsx
+#: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
 #: ../../apps/launcher/src/tv/views/TvDrawer.tsx
+#: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Select"
 msgstr "Select"
 
@@ -11774,6 +12132,10 @@ msgstr "Select"
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Select all"
 msgstr "Select all"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Select file"
+msgstr "Select file"
 
 #: ../../apps/launcher/src/browse-ticking.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
@@ -11854,6 +12216,10 @@ msgstr "Set a folder for another system…"
 msgid "Set up"
 msgstr "Set up"
 
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Set up & play"
+msgstr "Set up & play"
+
 #. Button that sets up the player's copy of the game, then starts the app
 #: ../../apps/launcher/src/App.tsx
 msgid "Set up and play"
@@ -11863,6 +12229,10 @@ msgstr "Set up and play"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Set up by you"
 msgstr "Set up by you"
+
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "Set up copy"
+msgstr "Set up copy"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Set up Quiver Launcher"
@@ -11886,6 +12256,10 @@ msgstr "Set up your copy for {name}"
 msgid "Set up your mouse"
 msgstr "Set up your mouse"
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Set up your own copy of the game"
+msgstr "Set up your own copy of the game"
+
 #: ../../apps/launcher/src/port-prepare.tsx
 msgid "Setting up"
 msgstr "Setting up"
@@ -11901,9 +12275,15 @@ msgstr "Setting up {name}"
 #: ../../apps/launcher/src/port-settings.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
+#: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Settings"
 msgstr "Settings"
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Settings (Menu / F10)"
+msgstr "Settings (Menu / F10)"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Settings are back to their defaults."
@@ -11926,6 +12306,7 @@ msgid "Settings pages and parts"
 msgstr "Settings pages and parts"
 
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Settings sections"
 msgstr "Settings sections"
 
@@ -11989,8 +12370,8 @@ msgid "Share it with the people who make it on {sourceHost}! It's the best place
 msgstr "Share it with the people who make it on {sourceHost}! It's the best place to suggest new features and get things fixed."
 
 #: ../../apps/launcher/src/feedback.tsx
-msgid "Share your experience on the right to help the next player know what to expect."
-msgstr "Share your experience on the right to help the next player know what to expect."
+msgid "Share your experience to help the next player know what to expect."
+msgstr "Share your experience to help the next player know what to expect."
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Share your setup"
@@ -12108,6 +12489,7 @@ msgstr "Show all apps"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Show all files"
 msgstr "Show all files"
 
@@ -12260,6 +12642,10 @@ msgstr "Show on cards"
 msgid "Show on Discord"
 msgstr "Show on Discord"
 
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Show only {filterLabel} files"
+msgstr "Show only {filterLabel} files"
+
 #: ../ui/src/releases.tsx
 msgid "Show only download files that run on this computer"
 msgstr "Show only download files that run on this computer"
@@ -12301,6 +12687,10 @@ msgstr "Show the catalog's tag {name} on this app"
 #: ../../apps/launcher/src/game.tsx
 msgid "Show the full description"
 msgstr "Show the full description"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Show the Home tab with recently played games and pinned shelves"
+msgstr "Show the Home tab with recently played games and pinned shelves"
 
 #. Shows the library's apps for other platforms, until the library is left
 #: ../../apps/launcher/src/library.tsx
@@ -12347,6 +12737,10 @@ msgstr "Showing {0}–{1} of {2}+"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Showing {0}–{1} of {knownTotal}"
 msgstr "Showing {0}–{1} of {knownTotal}"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Showing all files"
+msgstr "Showing all files"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Shown in Discover."
@@ -12682,6 +13076,8 @@ msgid "Source"
 msgstr "Source"
 
 #. On-screen keyboard: the space bar, and the controller hint that types a space
+#. On-screen keyboard: the space bar, and the controller hint that types a space
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 msgid "Space"
 msgstr "Space"
@@ -13003,6 +13399,10 @@ msgstr "Strong"
 msgid "Style"
 msgstr "Style"
 
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Style & display"
+msgstr "Style & display"
+
 #. The first start's setup: choosing the library layout
 #: ../../apps/launcher/src/setup.tsx
 msgid "Style your library"
@@ -13054,6 +13454,10 @@ msgstr "Swap {south} and {east}"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Switch"
 msgstr "Switch"
+
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Switch edition"
+msgstr "Switch edition"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to {name}"
@@ -13147,6 +13551,10 @@ msgstr "Systems chosen for apps"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Tab slider changes"
 msgstr "Tab slider changes"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Tabs, console ordering, game sorting, and unassigned apps"
+msgstr "Tabs, console ordering, game sorting, and unassigned apps"
 
 #. Filter by one of an app's tags
 #. Filter by one of an app's tags
@@ -13389,6 +13797,10 @@ msgstr "The colour of a card's buttons: Neutral is frosted dark, or frosted whit
 msgid "The colour the bubbles and waves are drawn in: your accent colour, the colours of the card you're on or of the banner showing, or one of the groups' colours."
 msgstr "The colour the bubbles and waves are drawn in: your accent colour, the colours of the card you're on or of the banner showing, or one of the groups' colours."
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "The controllers Quiver sees, swapping Confirm and Back, and the buttons that close a game."
+msgstr "The controllers Quiver sees, swapping Confirm and Back, and the buttons that close a game."
+
 #. Settings: description under the Controller heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "The controllers Quiver sees, whether they move around Quiver, the hints along the bottom, swapping Confirm and Back, and the buttons that close a game."
@@ -13406,10 +13818,6 @@ msgstr "The developer proved they make this app"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "The developer says {0} fixed this."
 msgstr "The developer says {0} fixed this."
-
-#: ../../apps/launcher/src/tv/programs/RomDialog.tsx
-msgid "The file picker opens on the desktop: use the mouse or keyboard there."
-msgstr "The file picker opens on the desktop: use the mouse or keyboard there."
 
 #: ../../apps/launcher/src/recovery.tsx
 msgid "The file with your library is damaged."
@@ -14114,6 +14522,7 @@ msgstr "Trusted creator"
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/update.tsx
@@ -14137,6 +14546,10 @@ msgstr "Turn off"
 msgid "Turn off cloud saves for {largestName}"
 msgstr "Turn off cloud saves for {largestName}"
 
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "TV layout style, interface scale, monitor, motion, and UI sounds"
+msgstr "TV layout style, interface scale, monitor, motion, and UI sounds"
+
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Setting: the launcher's larger, full-screen look for a controller
 #. Setting: the launcher's larger, full-screen look for a controller
@@ -14147,6 +14560,18 @@ msgstr "Turn off cloud saves for {largestName}"
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "TV mode"
 msgstr "TV mode"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "TV Mode"
+msgstr "TV Mode"
+
+#. Setting: which TV mode interface opens when TV mode is turned on
+#. Setting: which TV mode interface opens when TV mode is turned on
+#. TV mode setting: fullscreen console-style Big TV or couch-scaled Desktop TV
+#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "TV mode style"
+msgstr "TV mode style"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "TV mode: for a controller, the couch and a Steam Deck"
@@ -14163,7 +14588,9 @@ msgstr "Two lines"
 
 #. Controller hint: what Confirm does on a text field
 #. Controller hint: what Confirm does on a text field
+#. Controller hint: what Confirm does on a text field
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 msgid "Type"
 msgstr "Type"
@@ -14172,12 +14599,16 @@ msgstr "Type"
 msgid "Type a game's name"
 msgstr "Type a game's name"
 
+#: ../../apps/launcher/src/tv/views/TvMods.tsx
+msgid "Type a mod's name"
+msgstr "Type a mod's name"
+
 #: ../../apps/launcher/src/store.tsx
 msgid "Type the folder's whole path, or choose it with Browse…"
 msgstr "Type the folder's whole path, or choose it with Browse…"
 
 #. Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks
-#: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/settings-heading.tsx
 msgid "UI"
 msgstr "UI"
 
@@ -14342,6 +14773,10 @@ msgstr "Unverified · {hours}h"
 #: ../../apps/launcher/src/file-picker.tsx
 msgid "Up"
 msgstr "Up"
+
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
+msgid "Up a folder"
+msgstr "Up a folder"
 
 #. On an app's card: the installed version is the newest there is
 #: ../../apps/launcher/src/cache-page.tsx
@@ -14556,6 +14991,10 @@ msgstr "Updates available"
 msgid "Updates banner"
 msgstr "Updates banner"
 
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Updates before playing, getting new games, and controller prompts"
+msgstr "Updates before playing, getting new games, and controller prompts"
+
 #. Sort order for mods
 #. Sort order for mods
 #: ../../apps/launcher/src/mods.tsx
@@ -14608,6 +15047,10 @@ msgstr "Updating…"
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Upload newest backup to cloud"
 msgstr "Upload newest backup to cloud"
+
+#: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
+msgid "Uppercase"
+msgstr "Uppercase"
 
 #. The setup's timeline: usage data
 #: ../../apps/launcher/src/setup.tsx
@@ -14727,6 +15170,7 @@ msgid "Use these filters as the default for every app's Releases tab"
 msgstr "Use these filters as the default for every app's Releases tab"
 
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Use this folder"
 msgstr "Use this folder"
 
@@ -15244,6 +15688,10 @@ msgstr "Which saves of {name} do you want to keep?"
 msgid "Which saves of {name}?"
 msgstr "Which saves of {name}?"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Which systems' apps your library lists, and your own and the catalog's tags."
+msgstr "Which systems' apps your library lists, and your own and the catalog's tags."
+
 #. Settings: description under the Library + Discover heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Which systems' apps your library lists, your own and the catalog's tags, and which rows Discover shows."
@@ -15607,6 +16055,10 @@ msgstr "Your Quiver Launcher 3 apps come over with their tags, hidden apps, pict
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Your review helps the next player know what to expect."
 msgstr "Your review helps the next player know what to expect."
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Your review is pinned under My review."
+msgstr "Your review is pinned under My review."
 
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Your save backups go here from now on, after you play."

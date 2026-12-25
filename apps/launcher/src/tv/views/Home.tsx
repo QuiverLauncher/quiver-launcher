@@ -22,8 +22,11 @@ import { TV_EMPTY, tvDetailsButtonClass } from "./TvPrimitives";
 
 type Props = {
   nav: ShelfNavigator;
+  active?: boolean;
+  onTopEdge?: () => void;
+  onPointerFocus?: () => void;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
   consoleName: (app: TvApp) => string;
@@ -65,7 +68,7 @@ function UpdateAllCard({ count, focused }: { count: number; focused: boolean }) 
  * offers to bring it over (A), as desktop mode does: a first start straight into
  * TV mode shouldn't need desktop mode for that.
  */
-function EmptyHome({ onGlobal }: { onGlobal: (action: InputAction) => boolean }) {
+function EmptyHome({ onGlobal, active = true, onTopEdge }: { onGlobal: (action: InputAction, repeat?: boolean) => boolean; active?: boolean; onTopEdge?: () => void }) {
   const { bridge } = useTv();
   const [state, setState] = useState<"idle" | "busy" | string[]>("idle");
   const old = bridge.oldApps;
@@ -75,11 +78,13 @@ function EmptyHome({ onGlobal }: { onGlobal: (action: InputAction) => boolean })
     void bridge.importOld().then(setState, () => setState("idle"));
   };
   useInputHandler({
-    onAction(action) {
-      if (!onGlobal(action) && action === "accept") bring();
+    onAction(action, repeat) {
+      if (onGlobal(action, repeat)) return;
+      if (action === "up") onTopEdge?.();
+      else if (action === "accept") bring();
     },
     hints: () => (old.length && state === "idle" ? [{ action: "accept", label: t`Bring them over` }] : []),
-  });
+  }, undefined, active);
   const count = old.length;
   if (count && state !== "busy" && !Array.isArray(state))
     return (
@@ -120,7 +125,7 @@ function cellAt(target: EventTarget) {
   return cell ? { row: Number(cell.getAttribute("data-row")), col: Number(cell.getAttribute("data-col")) } : null;
 }
 
-export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleName }: Props) {
+export function Home({ nav, active = true, onTopEdge, onPointerFocus, onFocus, onGlobal, onDetails, onDownloads, consoleName }: Props) {
   const { bridge, settings, scale, pointer, touch } = useTv();
   const actions = useTileActions(onDownloads);
   const shelves = useMemo(() => homeShelves(bridge.apps, settings.pinned), [bridge.apps, settings.pinned]);
@@ -148,10 +153,11 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
   }, [nav.row, settings.reduceMotion]);
 
   useInputHandler({
-    onAction(action) {
-      if (onGlobal(action)) return;
+    onAction(action, repeat) {
+      if (onGlobal(action, repeat)) return;
       if (action === "up" || action === "down" || action === "left" || action === "right") {
         if (nav.move(action).moved) setVersion((v) => v + 1);
+        else if (action === "up") onTopEdge?.();
       } else if (action === "accept") {
         if (shelf?.updateAll && !app) actions.updateAll(shelf.apps);
         else actions.primary(app);
@@ -166,9 +172,9 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
     hints: () => (shelf?.updateAll && !app ? [{ action: "secondary", label: t`Update all` }] : tileHints(app)),
     // With nothing to show, the empty state (below) takes the input: a child's handler is pushed
     // before its parent's, so this one would otherwise sit on top of it.
-  }, undefined, shelves.length > 0);
+  }, undefined, active && shelves.length > 0);
 
-  if (!shelves.length) return <EmptyHome onGlobal={onGlobal} />;
+  if (!shelves.length) return <EmptyHome onGlobal={onGlobal} active={active} onTopEdge={onTopEdge} />;
 
   const hero = app?.art.hero ?? app?.art.capsule;
   const step = (TILE_W + GAP) * scale;
@@ -210,11 +216,15 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
         // On touch, first tap focuses an unfocused tile so you can browse shelves; tapping the focused tile starts it.
         onMouseMove={(e) => {
           const at = cellAt(e.target);
-          if (pointer && at && (at.row !== nav.row || at.col !== nav.col)) focusCell(at);
+          if (pointer && at && (at.row !== nav.row || at.col !== nav.col || !active)) {
+            focusCell(at);
+            if (!active) onPointerFocus?.();
+          }
         }}
         onClick={(e) => {
           const at = cellAt(e.target);
           if (!at) return;
+          if (!active) onPointerFocus?.();
           const wasFocused = at.row === nav.row && at.col === nav.col;
           focusCell(at);
           if (touch && !wasFocused) return;
@@ -264,7 +274,7 @@ export function Home({ nav, onFocus, onGlobal, onDetails, onDownloads, consoleNa
                 >
                   {Array.from({ length }, (_, c) => {
                     const a = appAt(s, c);
-                    const focused = row === nav.row && c === nav.col;
+                    const focused = active && row === nav.row && c === nav.col;
                     const x = c * step;
                     return a ? (
                       <div key={a.id} data-row={row} data-col={c} className="tv-tile-slot absolute top-0 [&>.tv-tile]:inset-0" style={{ left: x, width: TILE_W * scale, height: TILE_H * scale }}>

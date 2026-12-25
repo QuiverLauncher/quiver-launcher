@@ -22,7 +22,7 @@ import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/inc
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
-import { PORTABLE_FILE, availableOn, canAdd, canGet, catalogOs, declinedUpdate, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, tvModeOn, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
@@ -65,6 +65,7 @@ import { AddApp, ChangeGame, LinkToCatalog } from "./own";
 import { ModsButton } from "./mods";
 import { MediaCard } from "./media";
 import { useTopBarFit, type TopBarOverflow } from "./top-bar-fit";
+import { setPadLook } from "./top-bar-look";
 import { ResizeEdges, WindowControls, moveWindow, movesByPage, resizeEdges, useWindowButtons } from "./window-bar";
 import { useDiscordPresence, useTray } from "./desktop-presence";
 import { useDownloadCache } from "./cache-fetch";
@@ -355,7 +356,7 @@ export function App() {
   // and the library has settled: Browse then shows whole at once (discover.tsx, browse-memory.ts).
   const prefetched = useRef(false);
   useEffect(() => {
-    if (prefetched.current || tab !== "library" || !consoles.length || tvModeOn(settings, config)) return;
+    if (prefetched.current || tab !== "library" || !consoles.length || bigTvOn(settings, config)) return;
     const later = window.setTimeout(() => {
       prefetched.current = true;
       void prefetchBrowse({ client, os: config.os, consoles, remember, cardSource: (entry) => browseCardSource(settings.browseCards, entry), rows: settings.discoverRows });
@@ -616,10 +617,17 @@ export function App() {
     void native.setFullscreen(next, Boolean(settings.systemTitleBar));
   };
   const toggleSoundMute = () => setSettings({ ...settings, soundMuted: settings.soundMuted ? undefined : true });
+  const bigTv = bigTvOn(settings, config);
+  const desktopTv = desktopTvOn(settings, config);
+  // Desktop TV has its own topbar styling without the sliding pad underline; clear it immediately on entry so
+  // no stale translated `.topbar-slider` remains.
+  useLayoutEffect(() => {
+    if (desktopTv) setPadLook(false);
+  }, [desktopTv]);
   const topBarAct = (b: TopBarButton) => {
     if (b === "account") return signedIn ? void native.openUrl(`${SITE}/account`) : setSigningIn(true);
     if (b === "layout" || b === "grid" || b === "row") return toggleLayout(LAYOUT_OF[b]);
-    if (b === "tv") return setTv(true);
+    if (b === "tv") return setTv(!desktopTv);
     if (b === "fullscreen") return toggleFullscreen();
     if (b === "sound") return toggleSoundMute();
     if (b === "theme") return nextTheme();
@@ -641,11 +649,11 @@ export function App() {
   const brandIconOnly = brandHome === "icon";
   return (
     <DiscussionNavProvider value={discussionNav}>
-    <div className="shell fixed inset-0 flex flex-col overflow-x-auto overflow-y-hidden bg-bg [--gutter:clamp(24px,3.5vw,56px)] max-[600px]:[--gutter:14px]">
+    <div className={`${desktopTv ? "tv-mode " : ""}shell fixed inset-0 flex flex-col overflow-x-auto overflow-y-hidden bg-bg [--gutter:clamp(24px,3.5vw,56px)] max-[600px]:[--gutter:14px]`}>
       {resizeEdges(config.os, buttons, maximized) && <ResizeEdges />}
       <header
         ref={topBar}
-        className={`${buttons === "none" ? "topbar" : "topbar with-window-controls"} relative z-5 flex flex-none items-center gap-2 py-2.5 pl-3.5 ${
+        className={`${buttons === "none" ? "topbar" : "topbar with-window-controls"} relative z-5 flex flex-none items-center ${desktopTv ? "gap-2.5 py-3 pl-4" : "gap-2 py-2.5 pl-3.5"} ${
           buttons === "none" ? "pr-2.5" : "pr-0"
         } min-[521px]:min-w-max max-[520px]:flex-wrap max-[520px]:justify-end max-[520px]:gap-x-1 max-[520px]:gap-y-2 max-[520px]:pr-2.5 data-[compact=1]:gap-1 data-[compact=2]:gap-1 data-[compact=3]:gap-0.5`}
         data-color={settings.topBarColor ?? "match"}
@@ -708,7 +716,7 @@ export function App() {
           // Settings → Top Bar's Layout switch: List, Grid and Simple as one switch, in Change layout's place (its chip there
           // stands for it); Simple's own button none.
           if (topBarLayoutTabsOn(settings.topBarLayoutTabs) && (b === "layout" || b === "grid" || b === "row")) {
-            if (b !== "layout" || tab !== "library") return null;
+            if (desktopTv || b !== "layout" || tab !== "library") return null;
             const tabs: [Layout, string, ReactNode][] = [
               ...(sidebarFits ? [["sidebar", t({ message: "List", comment: "Top bar's layout switch: the library as a list" }), <PanelLeft size={16} />] as [Layout, string, ReactNode]] : []),
               ["grid", t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }), <LayoutGrid size={16} />],
@@ -759,6 +767,7 @@ export function App() {
               const says = b === "layout" ? t({ message: "List", comment: "Top bar's layout switch: the library as a list" }) : b === "grid" ? t({ message: "Grid", comment: "Top bar's layout switch: the library as a grid" }) : t({ message: "Simple", comment: "Top bar's layout switch: the library's Simple layout, one row" });
               const pressedSvg = b === "layout" ? "aria-pressed:text-accent aria-pressed:[&_svg_rect]:fill-current aria-pressed:[&_svg_rect]:[fill-opacity:0.35]" : b === "grid" ? "aria-pressed:text-accent aria-pressed:[&_svg_rect]:fill-current" : "aria-pressed:text-accent";
               return (
+                !desktopTv &&
                 tab === "library" &&
                 (b !== "layout" || sidebarFits) && (
                   <button
@@ -823,7 +832,16 @@ export function App() {
               );
             case "tv":
               return (
-                <button key={b} data-topbar-item={b} data-topbar-tier="1" className={topbarIconClass("tv-button", Boolean(name))} aria-label={t`TV mode`} title={t`TV mode: for a controller, the couch and a Steam Deck`} onClick={() => setTv(true)}>
+                <button
+                  key={b}
+                  data-topbar-item={b}
+                  data-topbar-tier="1"
+                  className={`${topbarIconClass("tv-button", Boolean(name))}${desktopTv ? " text-accent" : ""}`}
+                  aria-label={desktopTv ? t`Exit TV mode` : t`TV mode`}
+                  aria-pressed={desktopTv}
+                  title={desktopTv ? t`Exit Desktop TV mode` : t`TV mode: for a controller, the couch and a Steam Deck`}
+                  onClick={() => setTv(!desktopTv)}
+                >
                   <Tv size={18} />
                   {nameText}
                 </button>
@@ -876,6 +894,19 @@ export function App() {
             }
           }
         })}
+        {desktopTv && (
+          <div className="desktop-tv-bar ml-1 flex flex-none items-center gap-2">
+            <DesktopTvClock />
+            <button
+              type="button"
+              className="exit-desktop-tv inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line-strong bg-field px-2.5 text-xs font-semibold whitespace-nowrap text-strong transition-colors hover:border-accent/60 hover:bg-field-hover"
+              onClick={() => setTv(false)}
+            >
+              <Tv size={14} aria-hidden="true" className="text-accent" />
+              <Trans comment="Top bar pill button shown while Desktop TV mode is active to return to normal desktop mode">Exit TV</Trans>
+            </button>
+          </div>
+        )}
         <WindowControls buttons={buttons} maximized={maximized} />
       </header>
       {topBarMenu && (
@@ -1022,17 +1053,33 @@ export function App() {
       {signingIn && <SignIn onClose={() => setSigningIn(false)} />}
       {announcementsOpen && <AnnouncementsDialog onClose={() => setAnnouncementsOpen(false)} />}
       {adding && <AddApp onClose={() => setAdding(false)} onOpen={openApp} />}
-      {!tvModeOn(settings, config) && <ChooseFile />}
+      {!bigTv && <ChooseFile />}
       <UninstallPrompt />
       <RenameFolderPrompt />
       <GameFailedPrompt />
       <RenamePrompt />
       <AddFilesPrompt />
       <ChangeVersion />
-      {!tvModeOn(settings, config) && <ProgramPrompt />}
-      {!tvModeOn(settings, config) && <SavesFullPrompt onFreeUp={() => open({ kind: "settings", section: "cloud" })} />}
+      {!bigTv && <ProgramPrompt />}
+      {!bigTv && <SavesFullPrompt onFreeUp={() => open({ kind: "settings", section: "cloud" })} />}
     </div>
     </DiscussionNavProvider>
+  );
+}
+
+/** Live couch-friendly clock shown in the top bar while Desktop TV mode is active. */
+function DesktopTvClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const time = new Intl.DateTimeFormat(i18n.locale, { hour: "numeric", minute: "2-digit" }).format(now);
+  return (
+    <span className="desktop-tv-clock inline-flex items-center gap-1 px-1.5 text-xs font-semibold tabular-nums text-muted" aria-label={time}>
+      <Clock size={13} aria-hidden="true" />
+      <span>{time}</span>
+    </span>
   );
 }
 
@@ -1043,8 +1090,8 @@ export function App() {
 function BackToTop() {
   const [shown, setShown] = useState(false);
   const { settings, config } = useLauncher();
-  // Not under TV mode: its every scroll measured the desktop's page, out of sight under it (app.css).
-  const tv = tvModeOn(settings, config);
+  // Not under fullscreen Big TV mode: its every scroll measured the desktop's page, out of sight under it (app.css).
+  const tv = bigTvOn(settings, config);
   useEffect(() => {
     if (tv) return;
     let page = pageArea();

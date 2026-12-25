@@ -68,14 +68,18 @@ export type OldApp = {
   /** What 3.x ran it with there: "wine", else the Proton the player chose for it. */
   runner?: string;
 };
-/** A file or folder to ask for in the page's own browser (file-picker.tsx). */
+/** A file or folder entry in a directory listing (picker.rs). */
+export type BrowseEntry = { name: string; folder: boolean; size?: number | null };
+/** A sidebar place in the in-app file browser (picker.rs). */
+export type BrowsePlace = { name: string; path: string; kind?: "quick" | "drive" | "library"; free?: number | null };
+/** A file or folder to ask for in the page's own browser (file-picker.tsx / TvFileBrowser.tsx). */
 export type PickAsk = { id: number; folder: boolean; title: string; dir?: string | null; extensions: string[] };
 /** A folder's folders and files, for the page's browser, with places to start from. */
 export type Listing = {
   path: string;
   parent?: string | null;
-  entries: { name: string; folder: boolean }[];
-  places: { name: string; path: string }[];
+  entries: BrowseEntry[];
+  places: BrowsePlace[];
 };
 /** A Quiver Launcher 3 library: the folder its apps.json is in, and its apps. */
 /** A tag filter the player made in 3.x: apps with any of its tags (all, with `all`), less those with any of `exclude` (all, with `excludeAll`). */
@@ -752,7 +756,8 @@ export const native = {
   libraryArtSync: (urls: string[], prune: boolean) => invoke<Record<string, string>>("library_art_sync", { urls, prune }),
   /** Asks for a folder on this computer, opening in `dir` when given; null when the player cancels. */
   pickFolder: (title: string, dir?: string, appFolder?: [folder: string, dir: string | undefined]) => invoke<string | null>("pick_folder", { title, dir, appFolder }),
-  /** In Steam's Game Mode, the pickers ask the page's own browser (file-picker.tsx) instead of the system's dialog. */
+  /** In TV mode or Steam's Game Mode, the pickers ask the page's own browser instead of the system's dialog. */
+  tvPickerMode: (on: boolean) => invoke<void>("tv_picker_mode", { on }),
   onPick: (handler: (ask: PickAsk) => void) => listen<PickAsk>("pick", (e) => handler(e.payload)),
   /** The page's browser's answer to a pick: the path chosen, or null for Cancel. */
   picked: (id: number, path: string | null) => invoke<void>("picked", { id, path }),

@@ -133,8 +133,8 @@ export function TvWaysToPlay({
       onAction(action) {
         if (action === "back") return onClose();
         if (!items.length) return;
-        if (action === "up") setIndex((atRef.current - 1 + items.length) % items.length);
-        else if (action === "down") setIndex((atRef.current + 1) % items.length);
+        if (action === "up") setIndex(Math.max(0, atRef.current - 1));
+        else if (action === "down") setIndex(Math.min(items.length - 1, atRef.current + 1));
         else if (action === "accept") {
           const item = items[Math.min(Math.max(0, atRef.current), items.length - 1)];
           if (item) pick(item.entry);

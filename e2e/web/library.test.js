@@ -13,11 +13,11 @@ test("the library: a card's own buttons are its menu's, A plays it and Y opens t
   await everything("the library", ".library-tile .tile-overlay button");
 });
 
-test("the Quiver logo isn't a stop for the d-pad, nor the top bar's pages, which the shoulder buttons go between", async () => {
+test("the Quiver logo isn't a stop for the d-pad or Tab, while top bar buttons remain reachable via d-pad", async () => {
   await reach.press(app, "DPadDown");
   for (let i = 0; i < 12; i++) {
     await reach.press(app, i < 6 ? "DPadUp" : "DPadLeft");
-    assert.equal(await app.execute(() => Boolean(document.activeElement?.matches(".brand, .topbar nav button, .topbar > .page-button"))), false);
+    assert.equal(await app.execute(() => Boolean(document.activeElement?.matches(".brand"))), false);
   }
   assert.equal(await app.execute(() => document.querySelector(".brand").tabIndex), -1, "nor for Tab");
 });

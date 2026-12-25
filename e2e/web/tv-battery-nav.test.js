@@ -68,13 +68,18 @@ const untilTab = (s, name) => until(s, async () => (await selectedTab(s)) === na
 /** Settings' rows: label and value. */
 const settingsRows = (s) => s.page.locator(".tv-settings .tv-settings-list li").evaluateAll((lis) => lis.map((li) => ({ label: li.querySelector(".tv-settings-label").childNodes[0].textContent, value: li.querySelector(".tv-settings-value").textContent.trim(), focused: li.classList.contains("focused") })));
 const focusedRow = async (s) => (await settingsRows(s)).find((r) => r.focused);
-/** Down the Settings list until the row named `label` is focused. */
+/** Moves up or down the Settings list until the row named `label` is focused. */
 async function toRow(s, label, keyName) {
   for (let i = 0; i < 20; i++) {
-    const row = await focusedRow(s);
-    if (row?.label === label) return;
-    keyName ? await key(s, keyName) : await press(s, "DPadDown");
-    await s.until(async () => (await focusedRow(s))?.label !== row?.label);
+    const rows = await settingsRows(s);
+    const cur = rows.findIndex((r) => r.focused);
+    const target = rows.findIndex((r) => r.label === label);
+    assert.ok(target >= 0, `no Settings row ${label}`);
+    if (cur === target) return;
+    const goUp = cur > target;
+    if (keyName) await key(s, goUp && keyName === "ArrowDown" ? "ArrowUp" : keyName);
+    else await press(s, goUp ? "DPadUp" : "DPadDown");
+    await s.until(async () => (await focusedRow(s))?.label !== rows[cur]?.label);
   }
   assert.fail(`no Settings row ${label}`);
 }
@@ -169,7 +174,7 @@ test("Menu by keyboard: F10 opens Settings, Escape and Backspace close it; Menu 
 
 // ---- the tab strip ----------------------------------------------------------------------------------------------
 
-test("LB / RB step through the tabs, each flashing its name, and stop at either end", async () => {
+test("LB / RB step strictly within Library tabs without flashing, stop at both ends, and never spill into Discover", async () => {
   const s = await openTv();
   try {
     assert.deepEqual(await tabs(s), ["Home", "All", "Nintendo 64", "Discover", "Downloads"]);
@@ -178,24 +183,33 @@ test("LB / RB step through the tabs, each flashing its name, and stop at either 
     await untilId(s, "all");
     await press(s, "RightTrigger");
     await untilId(s, "console:n64");
-    await flashed(s, "Nintendo 64");
+    // RB past the last library console must stop at Nintendo 64 and never spill into Discover.
+    await press(s, "RightTrigger");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await selectedId(s), "console:n64", "RB stops at the last library tab instead of crossing into Discover");
+    // LB / RB within Library must not pop the big Flash overlay.
+    assert.deepEqual(await s.page.evaluate(() => window.__flashes), [], "LB / RB within Library should not trigger Flash popups");
     await press(s, "LeftTrigger");
     await untilId(s, "all");
     await press(s, "LeftTrigger");
     await untilId(s, "home");
-    // LB on the first tab: it stays (the strip doesn't go round; LT / RT go between its ends).
+    // LB on the first tab: it stays (the strip doesn't go round; LT / RT go between sections).
     await press(s, "LeftTrigger");
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 300));
     const afterFirst = await selectedTab(s);
-    // Downloads, the last: RB there.
+    // Downloads: LB/RB stay put, while LT/RT switch sections cleanly.
     await press(s, "RightTrigger2");
     await untilId(s, "discover");
+    await flashed(s, "Discover");
+    // On Discover, Library console tabs collapse into a single Library section pill so only Discover's console row shows.
+    assert.deepEqual(await tabs(s), ["Library", "Discover", "Downloads"]);
     await press(s, "RightTrigger2");
     await untilId(s, "downloads");
+    assert.deepEqual(await tabs(s), ["Library", "Discover", "Downloads"]);
     await press(s, "RightTrigger");
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 300));
     const afterLast = await selectedTab(s);
-    assert.deepEqual({ afterFirst, afterLast }, { afterFirst: "Home", afterLast: "Downloads" }, "LB / RB stop at the tab strip's ends");
+    assert.deepEqual({ afterFirst, afterLast }, { afterFirst: "Home", afterLast: "Downloads" }, "LB / RB stop at the library's ends and stay put in Downloads");
   } finally {
     await s.close();
   }
@@ -266,6 +280,9 @@ test("the mouse: a click on a tab shows it; the strip's arrows press LB, RB, LT 
     await untilTab(s, "Nintendo 64");
     await s.page.locator(".tv-tab", { hasText: "Discover" }).click();
     await untilTab(s, "Discover");
+    // On Discover, Library collapses to a single Library pill; clicking it returns to the last Library tab (Nintendo 64).
+    await s.page.locator(".tv-tab", { hasText: "Library" }).click();
+    await untilTab(s, "Nintendo 64");
     await s.page.locator(".tv-tab", { hasText: "Home" }).click();
     await untilTab(s, "Home");
     await s.page.getByRole("button", { name: "Next tab" }).click();
@@ -443,7 +460,7 @@ test("Home: its shelves, the d-pad between them (each keeping its column), the e
     // The keyboard's keys till a controller is pressed.
     await s.until(async () => (await hints(s)).join() === "Enter:Play,O:Details").catch(async () => assert.fail(`hints: ${await hints(s)}`));
     assert.deepEqual(await leftHints(s), ["F10:Menu", "/:Search"]);
-    await press(s, "DPadUp");
+    await press(s, "DPadLeft");
     await s.until(async () => (await hints(s)).join() === "A:Play,Y:Details");
     assert.deepEqual(await leftHints(s), ["Menu:Menu", "View:Search"], "Menu and Search on the left");
     await moved(s, "DPadRight", true);
@@ -452,9 +469,11 @@ test("Home: its shelves, the d-pad between them (each keeping its column), the e
     await press(s, "DPadRight");
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await homeFocus(s), "App 1");
-    // Up at the top: nothing.
+    // Up at the top shelf enters the top menu bar; Down returns straight back to the same shelf/tile.
     await press(s, "DPadUp");
-    await new Promise((r) => setTimeout(r, 300));
+    await s.page.locator('.tv-topbar [data-focused="true"]').waitFor();
+    await press(s, "DPadDown");
+    await s.until(async () => (await s.page.locator('.tv-topbar [data-focused="true"]').count()) === 0);
     assert.equal(await activeShelf(s), "Recently played");
     // Down: Updates, from its own column (0): the Update all card, whose hint is Update all (X).
     await moved(s, "DPadDown", true);
@@ -500,6 +519,7 @@ test("Home: A plays, Y opens Details (B closes it), X updates, A on Update all u
   const lib = homeLibrary();
   const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
+    await s.until(async () => (await shelfTitles(s)).length === 3);
     await s.until(async () => (await homeFocus(s)) === "Test Port");
     await press(s, "North");
     const details = s.page.locator(".tv-details");
@@ -575,10 +595,12 @@ test("All: the d-pad goes along in reading order and round, down into a shorter 
     await go("DPadLeft", 10);
     await go("DPadRight", 0);
     await go("DPadRight", 1);
-    // Up on the top row: nothing.
+    // Up on the top row enters the top menu bar; Down returns straight back to tile 1.
     await press(s, "DPadUp");
-    await new Promise((r) => setTimeout(r, 300));
-    assert.equal(await at(), 1);
+    await s.page.locator('.tv-topbar [data-focused="true"]').waitFor();
+    await press(s, "DPadDown");
+    await s.page.locator(".tv-tile.focused").waitFor();
+    await s.until(async () => (await at()) === 1);
     // Right along the first row and on into the second.
     for (let i = 2; i <= columns; i++) await go("DPadRight", i);
     await go("DPadLeft", columns - 1);
@@ -628,7 +650,7 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
       "Recently installed": (o) => o[0] === "App 1",
     };
     const names = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       await press(s, "West");
       await list.waitFor();
       // From the order there is (an effect after the list shows).
@@ -643,21 +665,35 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
       await s.until(async () => (await hints(s)).join() === "A:Choose,B:Back");
       await watchFlashes(s);
       await press(s, "DPadDown");
-      await s.until(() => list.locator("li.focused").evaluate((li) => (li.previousElementSibling ?? li.parentElement.lastElementChild).querySelector(".tv-settings-value").textContent.includes("✓")).catch(() => false));
+      await s.until(() => list.locator("li.focused").evaluate((li) => Boolean(li.previousElementSibling?.querySelector(".tv-settings-value").textContent.includes("✓"))).catch(() => false));
       await press(s, "South");
       await list.waitFor({ state: "detached" });
-      const name = names[(i + 1) % names.length];
+      const name = names[i + 1];
       await flashed(s, name);
       const saved = await tvSettings(s);
-      if ((i + 1) % names.length === 0) assert.equal(saved, undefined, "the default (App name) isn't saved");
-      else assert.ok(saved?.sort, `${name} kept: ${JSON.stringify(saved)}`);
+      assert.ok(saved?.sort, `${name} kept: ${JSON.stringify(saved)}`);
       if (expected[name]) await s.until(async () => expected[name](await order())).catch(async () => assert.fail(`${name}: ${(await order()).join(", ")}`));
     }
-    // Up from the first row goes round to the last.
+    // On the last sort: Down stops at the bottom (never wraps); stepping Up back to App name clears saved sort.
+    await press(s, "West");
+    await list.waitFor();
+    await s.until(() => list.locator("li:last-child.focused").count().then((n) => n === 1));
+    await press(s, "DPadDown");
+    await new Promise((r) => setTimeout(r, 150));
+    await s.until(() => list.locator("li:last-child.focused").count().then((n) => n === 1));
+    for (let i = 0; i < names.length - 1; i++) await press(s, "DPadUp");
+    await s.until(() => list.locator("li:first-child.focused").count().then((n) => n === 1));
+    await watchFlashes(s);
+    await press(s, "South");
+    await list.waitFor({ state: "detached" });
+    await flashed(s, names[0]);
+    assert.equal(await tvSettings(s), undefined, "the default (App name) isn't saved");
+    // Up from the first row stops at the first row (menus never loop).
     await press(s, "West");
     await list.waitFor();
     await press(s, "DPadUp");
-    await s.until(() => list.locator("li:last-child.focused").count().then((n) => n === 1));
+    await new Promise((r) => setTimeout(r, 150));
+    await s.until(() => list.locator("li:first-child.focused").count().then((n) => n === 1));
     await press(s, "East");
     await list.waitFor({ state: "detached" });
     assert.equal(await tvSettings(s), undefined, "B changed nothing");
@@ -920,23 +956,30 @@ test("Settings: its rows (Linux), Up from the first goes round to the last, Down
       "Home tab",
       "Console tab order",
       "Sort",
+      "Unassigned games",
+      "TV mode style",
       "Size",
+      "Screen",
       "Reduce motion",
       "Sounds",
       "Close a game from the controller",
       "Mouse pointer with Select",
-      "Screen",
-      "Unassigned games",
       "Switch to desktop mode",
     ]);
     await s.until(async () => (await hints(s)).join() === "D-pad →:Change,B:Back");
+    // Up from the top row enters the section tabs bar; Down returns to the top row.
     await press(s, "DPadUp");
-    await s.until(async () => (await focusedRow(s)).label === "Switch to desktop mode");
-    await s.until(async () => (await hints(s)).join() === "A:Open,B:Back");
+    await s.until(async () => (await hints(s)).join() === "D-pad →:Section,A:Open,B:Back");
     await press(s, "DPadDown");
-    await s.until(async () => (await focusedRow(s)).label === "Updates when playing");
+    await s.until(async () => (await focusedRow(s))?.label === "Updates when playing");
+    await toRow(s, "Switch to desktop mode");
+    await s.until(async () => (await hints(s)).join() === "A:Open,B:Back");
+    // Down at the bottom stops on the last row instead of looping back to the top.
+    await press(s, "DPadDown");
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal((await focusedRow(s))?.label, "Switch to desktop mode");
     // The focused row's detail shows under it.
-    assert.match(await s.page.locator(".tv-settings li.focused small").innerText(), /ask, play the installed version, or update first/);
+    assert.match(await s.page.locator(".tv-settings li.focused small").innerText(), /Signing in and accounts/);
     // No Search beside Menu while Settings is open.
     assert.deepEqual(await leftHints(s), ["Menu:Menu"]);
     assert.equal(await questionMarks(s), 0);
@@ -1292,7 +1335,7 @@ test("rebinding: the launcher's default triggers (Previous / Next tab) are LT / 
     await press(s, "LeftTrigger");
     await untilId(s, "home");
     const glyphs = await s.page.evaluate(() => [...document.querySelectorAll(".tv-topbar .tv-glyph-button")].map((b) => b.querySelector("img")?.getAttribute("alt") ?? b.textContent));
-    assert.deepEqual(glyphs, ["LB", "LT", "RT", "RB"]);
+    assert.deepEqual(glyphs, ["LB", "RB", "LT", "RT"]);
   } finally {
     await s.close();
   }
@@ -1313,7 +1356,7 @@ test("rebinding: the bumpers given to Back to top and Forward (nothing TV mode d
     await onAll(s);
     assert.equal(await questionMarks(s), 0);
     const glyphs = await s.page.evaluate(() => [...document.querySelectorAll(".tv-topbar .tv-glyph-button")].map((b) => b.querySelector("img")?.getAttribute("alt") ?? b.textContent));
-    assert.deepEqual(glyphs, ["LB", "LT", "RT", "RB"]);
+    assert.deepEqual(glyphs, ["LB", "RB", "LT", "RT"]);
   } finally {
     await s.close();
   }
@@ -1341,7 +1384,7 @@ test("rebinding: the bumpers given to Options and Quick action (Y and X free): L
     const glyphs = await s.page.evaluate(() => [...document.querySelectorAll(".tv-topbar .tv-glyph-button")].map((b) => b.querySelector("img")?.getAttribute("alt") ?? b.querySelector("[role=img]")?.getAttribute("aria-label")));
     assert.ok(!glyphs.includes("?") && glyphs.every(Boolean), `the strip's glyphs: ${glyphs}`);
     // The page jumps are on a control still: Y and X, free now.
-    const [pagePrev, pageNext] = [glyphs[1], glyphs[2]];
+    const [pagePrev, pageNext] = [glyphs[2], glyphs[3]];
     const PAD = { Y: "North", X: "West", LS: "LeftThumb", R3: "RightThumb", L3: "LeftThumb" };
     const control = PAD[pageNext] ?? pageNext;
     await press(s, control);
@@ -1450,10 +1493,10 @@ test("the controller's kind: a PlayStation pad's glyphs once it's pressed, and t
   const s = await openTv();
   try {
     await s.emit("pad-labels", { kind: "playstation", south: "Cross", east: "Circle", west: "Square", north: "Triangle" });
-    await press(s, "DPadUp");
+    await press(s, "DPadLeft");
     await s.until(async () => (await hints(s)).join() === "✕:Play,△:Details").catch(async () => assert.fail(`hints: ${await hints(s)}`));
     assert.deepEqual(await leftHints(s), ["Options:Menu", "Share:Search"]);
-    await key(s, "ArrowUp");
+    await key(s, "ArrowLeft");
     await s.until(async () => (await hints(s)).join() === "Enter:Play,O:Details");
   } finally {
     await s.close();
@@ -1470,12 +1513,12 @@ test("hold hints: a download's Cancel says hold, held X fills the glyph and canc
     await untilId(s, "all");
     await press(s, "North");
     await s.page.locator(".tv-details").waitFor();
-    // Open Options drawer (X) and step up to Uninstall (held).
+    // Open Options drawer (X) and step down to Uninstall (held).
     await press(s, "West");
     await s.page.locator(".tv-options-drawer").waitFor();
-    for (let i = 0; i < 6 && !(await hints(s)).some((h) => h.includes("(hold)")); i++) {
+    for (let i = 0; i < 25 && !(await hints(s)).some((h) => h.includes("(hold)")); i++) {
       const was = await s.page.locator(".tv-drawer-row.focused").getAttribute("data-row-id");
-      await press(s, "DPadUp");
+      await press(s, "DPadDown");
       await s.until(async () => (await s.page.locator(".tv-drawer-row.focused").getAttribute("data-row-id")) !== was);
     }
     const held = (await hints(s)).find((h) => h.includes("(hold)"));

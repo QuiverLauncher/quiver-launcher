@@ -7,7 +7,7 @@
  * In TV mode with the controller (and the file picker too in Steam's Game
  * Mode, file-picker.tsx); in desktop mode as an ordinary dialog.
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Disc3 } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -26,7 +26,6 @@ import {
   TV_DIALOG_BUTTON_PRIMARY,
   TV_DIALOG_BUTTONS,
   TV_DIALOG_LEAD,
-  TV_DIALOG_LEAD_SMALL,
   TV_DIALOG_TITLE,
   TV_ERROR,
 } from "../views/TvPrimitives";
@@ -70,7 +69,17 @@ function useRom(play: (id: string) => void) {
   return { need, buttons, error, busy };
 }
 
-function Frame({ rom, glyphs }: { rom: NonNullable<ReturnType<typeof useRom>>; glyphs: boolean }) {
+function Frame({
+  rom,
+  glyphs,
+  focused,
+  onFocus,
+}: {
+  rom: NonNullable<ReturnType<typeof useRom>>;
+  glyphs: boolean;
+  focused?: number;
+  onFocus?: (index: number) => void;
+}) {
   const { need, buttons, error } = rom;
   const name = need.title;
   const file = need.file;
@@ -125,11 +134,6 @@ function Frame({ rom, glyphs }: { rom: NonNullable<ReturnType<typeof useRom>>; g
               <p className={leadClass}>
                 <Trans>Choose your copy, and Quiver puts it there under that name, then starts the game.</Trans>
               </p>
-              {glyphs && (
-                <p className={TV_DIALOG_LEAD_SMALL}>
-                  <Trans>The file picker opens on the desktop: use the mouse or keyboard there.</Trans>
-                </p>
-              )}
             </>
           ) : (
             <p className={leadClass}>
@@ -141,12 +145,22 @@ function Frame({ rom, glyphs }: { rom: NonNullable<ReturnType<typeof useRom>>; g
           )}
           {error && <p className={errorClass}>{error}</p>}
           <div className={buttonsClass}>
-            {buttons.map((b) => (
-              <button key={b.action} type="button" className={btnClass(b.action === "accept")} onClick={b.run}>
-                {glyphs && <Glyph action={b.action} size={22} />}
-                {b.label}
-              </button>
-            ))}
+            {buttons.map((b, i) => {
+              const isPrimary = focused !== undefined ? i === focused : b.action === "accept";
+              return (
+                <button
+                  key={b.action}
+                  type="button"
+                  data-focused={isPrimary ? "true" : undefined}
+                  className={btnClass(isPrimary)}
+                  onMouseMove={() => onFocus?.(i)}
+                  onClick={b.run}
+                >
+                  {glyphs && <Glyph action={b.action} size={22} />}
+                  {b.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -157,16 +171,35 @@ function Frame({ rom, glyphs }: { rom: NonNullable<ReturnType<typeof useRom>>; g
 /** In TV mode: on top, with the controller. Choosing plays through TV mode's own Play. */
 export function RomDialogTv({ play }: { play: (id: string) => void }) {
   const rom = useRom(play);
+  const [focused, setFocused] = useState(0);
+  const atRef = useRef(0);
+  const count = rom?.buttons.length ?? 0;
+  useEffect(() => {
+    atRef.current = 0;
+    setFocused(0);
+  }, [rom?.need]);
+  const moveTo = (i: number) => {
+    if (!count) return;
+    const next = Math.max(0, Math.min(count - 1, i));
+    atRef.current = next;
+    setFocused(next);
+  };
   useInputHandler(
     {
-      onAction: (action) => rom?.buttons.find((b) => b.action === action)?.run(),
+      onAction(action) {
+        if (!rom) return;
+        if (action === "left" || action === "up") return moveTo(atRef.current - 1);
+        if (action === "right" || action === "down") return moveTo(atRef.current + 1);
+        if (action === "accept") return rom.buttons[atRef.current]?.run();
+        rom.buttons.find((b) => b.action === action)?.run();
+      },
       hints: () => rom?.buttons.map(({ action, label }) => ({ action, label })) ?? [],
     },
     LAYER.dialog,
     Boolean(rom),
   );
   if (!rom) return null;
-  return <Frame rom={rom} glyphs />;
+  return <Frame rom={rom} glyphs focused={focused} onFocus={moveTo} />;
 }
 
 /** In desktop mode: an ordinary dialog. */

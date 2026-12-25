@@ -122,3 +122,44 @@ test("PC specs can be kept from other players, and aren't sent for feedback on a
     await s.close();
   }
 });
+
+test("review editor opens in the wide primary column, sole own review is never blank, and changing verdict updates game status immediately", async () => {
+  const s = await form({ [ID]: { version: "1.0.0", releaseId: RELEASE, folder: "test-port", executables: [] } });
+  try {
+    const { page, editor, note } = s;
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Review editor opens in the wide primary column, never squeezed inside the right <aside>.
+    assert.equal(await page.locator("section.feedback aside .review-editor").count(), 0, "editor must not be inside right aside");
+    const editorBox = await editor.boundingBox();
+    assert.ok(editorBox && editorBox.width > 500, `expected wide review editor (>500px), got ${editorBox?.width}`);
+
+    // Submit the sole review as "Doesn't run".
+    await editor.getByRole("button", { name: /^Doesn't run/ }).click();
+    await note.fill("Crashes right on launch.");
+    await share(editor);
+    await editor.waitFor({ state: "detached" });
+
+    // Overall health immediately updates to 1 broken report, and our review is pinned under My review without duplication.
+    const feedback = page.locator("section.feedback");
+    await feedback.locator(".how-it-runs").getByText(/1 doesn't run/i).waitFor();
+    await feedback.locator(".own-review").getByText("Crashes right on launch.").waitFor();
+    assert.equal(await page.getByText("Crashes right on launch.").count(), 1, "own review is not duplicated");
+
+    // Change the verdict to "Runs great" -> status and pinned review both update immediately.
+    await feedback.locator(".own-review").getByRole("button", { name: /Change/ }).click();
+    const editForm = page.locator(".review-editor");
+    await editForm.waitFor();
+    await editForm.getByRole("button", { name: /^Runs great/ }).click();
+    await editForm.locator("textarea").fill("Fixed with latest patch, runs smoothly.");
+    await editForm.getByRole("button", { name: "Update notes", exact: true }).click();
+    await editForm.waitFor({ state: "detached" });
+
+    await feedback.locator(".how-it-runs").getByText(/4 reports/i).waitFor();
+    await feedback.locator(".own-review").getByText("Fixed with latest patch, runs smoothly.").waitFor();
+    assert.equal(await page.getByText("Fixed with latest patch, runs smoothly.").count(), 1, "own review is not duplicated");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

@@ -28,13 +28,70 @@ import { providerName, type Source } from "./detail";
 import { NOTE_LIMIT, NOT_SURE, clearDraft, missing, readDraft, saveDraft } from "./reviewDraft";
 import { moveFocus } from "./spatial";
 import { pcSpecs } from "./specs";
-import { FIRST_REVIEWS, answer, appKey, keptAnswer } from "./app-memory";
+import { FIRST_REVIEWS, answer, appKey, forgetKey, keptAnswer } from "./app-memory";
 import { bare, versionLabel } from "./versions";
 
 export { ResultBadge, SpecsLine };
 export type Result = FeedbackTier;
 /** What the player asked to do: give feedback with this answer, or edit what they gave. */
 export type Intent = Result | "edit";
+
+/**
+ * Applies a saved review's tier change to an entry's rating counts immediately so Overall Health,
+ * the hero score, and library cards reflect the change right away instead of waiting on CDN/catalog caches.
+ */
+export function withReviewRatingDelta(
+  entry: Entry,
+  previous: Feedback | undefined,
+  nextTier: Result,
+  nextBody: string,
+): Entry {
+  const wasCounted = Boolean(previous && !previous.moderatorHidden && !previous.underReview && !previous.fixed);
+  // Mirrors convex/reviews.ts: rewording a review that was auto-hidden stays hidden until moderation finishes.
+  const staysHidden = Boolean(previous?.underReview && nextBody.trim());
+  let recommended = entry.recommended ?? 0;
+  let reportIssues = entry.reportIssues ?? 0;
+  let reportMinor = entry.reportMinor ?? 0;
+  let reportBroken = entry.reportBroken ?? 0;
+  const apply = (tier: Result, delta: 1 | -1) => {
+    if (tier === "runs") recommended = Math.max(0, recommended + delta);
+    else if (tier === "broken") reportBroken = Math.max(0, reportBroken + delta);
+    else {
+      reportIssues = Math.max(0, reportIssues + delta);
+      if (tier === "minor") reportMinor = Math.max(0, reportMinor + delta);
+    }
+  };
+  if (wasCounted && previous) apply(tierOf(previous), -1);
+  if (!staysHidden) apply(nextTier, 1);
+  return {
+    ...entry,
+    recommended,
+    reportIssues,
+    reportMinor,
+    reportBroken,
+    changedAt: Math.max(entry.changedAt ?? 0, Date.now()),
+  };
+}
+
+/**
+ * Merges live authenticated `mine` reviews over the CDN-cached review list so a player immediately sees
+ * their newly submitted or edited review without waiting for the 60s CDN flush.
+ */
+export function mergeLiveOwnReviews(list: Feedback[] | undefined, mine: Feedback[] | undefined): Feedback[] | undefined {
+  if (list === undefined) return undefined;
+  const visibleMine = (mine ?? []).filter((r) => !r.moderatorHidden && !r.underReview);
+  if (!visibleMine.length) return list;
+  const byId = new Map(visibleMine.map((r) => [r.id, r]));
+  const seen = new Set<string>();
+  const merged = list.map((r) => {
+    const live = byId.get(r.id);
+    if (!live) return r;
+    seen.add(r.id);
+    return live;
+  });
+  const added = visibleMine.filter((r) => !seen.has(r.id));
+  return added.length ? [...added, ...merged] : merged;
+}
 
 /** Why others can't see the player's own feedback, if they can't. */
 const ownStatus = (own: Feedback) =>
@@ -401,7 +458,7 @@ export function FeedbackTab({
   /** Pre-selected compatibility tier filter (e.g. from clicking a health breakdown pill). */
   initialFilter?: Result | "all";
 }) {
-  const { client, config, installs } = useLauncher();
+  const { client, config, installs, cache } = useLauncher();
   const { user } = useAccount();
   const install = installs[entry.id];
   const installedVersion = install && !install.local && install.version ? install.version : undefined;
@@ -442,10 +499,17 @@ export function FeedbackTab({
       setSortOrder("newest");
     }
   }, [initialFilter, entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const issues = entry.reportIssues ?? 0;
+  const minor = entry.reportMinor ?? 0;
+  const counts: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
+  const totalReports = counts.runs + issues + counts.broken;
   // The first page, when it was asked ahead (app-memory.ts's prefetchReviews), drawn as the tab opens.
-  const kept = keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug));
+  // If a cached empty page disagrees with a non-zero report count, treat it as stale and re-fetch.
+  const rawKept = keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug));
+  const kept = rawKept && (rawKept.items.length > 0 || totalReports === 0) ? rawKept : undefined;
   const [list, setList] = useState<Feedback[] | undefined>(() => kept?.items);
   const [next, setNext] = useState<string | null>(() => (kept && !kept.isDone ? kept.nextCursor : null));
+  const [loadError, setLoadError] = useState(false);
   const [round, setRound] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -458,17 +522,26 @@ export function FeedbackTab({
   function load(cursor: string | null): Promise<Page<Feedback> | null> {
     // Ten at a time: the first page is the one address the site keeps for
     // every launcher, so it rarely reaches the site's database.
-    // The first page shared with one asked ahead; after a change (`round`), asked anew.
+    // The first page shared with one asked ahead; after a change (`round`), or if a cached empty
+    // page disagrees with a non-zero report count, asked anew.
     if (cursor) setLoadingMore(true);
-    const asked = cursor || round ? client.reviews(entry.slug, cursor, FIRST_REVIEWS) : answer(appKey.reviews(entry.slug), () => client.reviews(entry.slug, null, FIRST_REVIEWS));
+    else setLoadError(false);
+    const staleEmpty = !cursor && !round && rawKept && rawKept.items.length === 0 && totalReports > 0;
+    if (staleEmpty) forgetKey(appKey.reviews(entry.slug));
+    const asked =
+      cursor || round || staleEmpty
+        ? client.reviews(entry.slug, cursor, FIRST_REVIEWS)
+        : answer(appKey.reviews(entry.slug), () => client.reviews(entry.slug, null, FIRST_REVIEWS));
     return asked.then(
       (page) => {
+        setLoadError(false);
         setList((l) => (cursor ? [...(l ?? []), ...page.items] : page.items));
         setNext(page.isDone ? null : page.nextCursor);
         if (cursor) setLoadingMore(false);
         return page;
       },
       () => {
+        if (!cursor) setLoadError(true);
         setList((l) => l ?? []);
         if (cursor) setLoadingMore(false);
         return null;
@@ -493,11 +566,8 @@ export function FeedbackTab({
   useEffect(() => {
     if (user && readDraft(user.id, entry.id)) setForm((f) => f ?? { asked: 0 });
   }, [user?.id, entry.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const empty = list !== undefined && list.length === 0 && !next;
-  const issues = entry.reportIssues ?? 0;
-  const minor = entry.reportMinor ?? 0;
-  const counts: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
-  const totalReports = counts.runs + issues + counts.broken;
+  const mergedList = mergeLiveOwnReviews(list, user ? mine : undefined);
+  const empty = mergedList !== undefined && mergedList.length === 0 && !next;
   const myDevices = devicesOf(mySpecs);
   const myGpu = gpuFamily(mySpecs?.gpu);
   const matchesSimilarPc = (review: Feedback) => {
@@ -515,10 +585,10 @@ export function FeedbackTab({
     return true;
   };
   const ordered = (items: Feedback[]) => (sortOrder === "oldest" ? [...items].sort((a, b) => a.createdAt - b.createdAt) : items);
-  const ownIds = new Set(user && own && mine ? mine.map((r) => r.id) : []);
-  const activeReviews = ordered(list?.filter((r) => !ownIds.has(r.id) && !r.fixed && matchesFilter(r)) ?? []);
-  const fixedReviews = hideFixed ? [] : ordered(list?.filter((r) => !ownIds.has(r.id) && r.fixed && matchesFilter(r)) ?? []);
-  const hasAnyFixed = Boolean(list?.some((r) => !ownIds.has(r.id) && r.fixed));
+  const ownIds = new Set(user && own && mine && !(user && form) ? mine.map((r) => r.id) : []);
+  const activeReviews = ordered(mergedList?.filter((r) => !ownIds.has(r.id) && !r.fixed && matchesFilter(r)) ?? []);
+  const fixedReviews = hideFixed ? [] : ordered(mergedList?.filter((r) => !ownIds.has(r.id) && r.fixed && matchesFilter(r)) ?? []);
+  const hasAnyFixed = Boolean(mergedList?.some((r) => r.fixed));
   const hasAnyExtraFilter = myOsOnly || myVersionOnly || writtenOnly || repliedOnly || similarPcOnly || hideFixed;
   const hasAnyFilter = tierFilter !== "all" || hasAnyExtraFilter;
   const activeFilterCount =
@@ -529,8 +599,8 @@ export function FeedbackTab({
     (repliedOnly ? 1 : 0) +
     (similarPcOnly ? 1 : 0) +
     (hideFixed ? 1 : 0);
-  const showSmartFilters = Boolean((list && list.length >= 2) || hasAnyExtraFilter);
-  const hasReplies = Boolean(list?.some((r) => r.replies?.length));
+  const showSmartFilters = Boolean((mergedList && mergedList.length >= 2) || hasAnyExtraFilter);
+  const hasReplies = Boolean(mergedList?.some((r) => r.replies?.length));
   const resetFilters = () => {
     setTierFilter("all");
     setMyOsOnly(false);
@@ -561,7 +631,7 @@ export function FeedbackTab({
   const safePage = Math.min(pageIndex, loadedPages - 1);
   const pageStart = safePage * REVIEWS_PAGE_SIZE;
   const pageReviews = activeReviews.slice(pageStart, pageStart + REVIEWS_PAGE_SIZE);
-  const knownTotal = !hasAnyFilter && !hasAnyFixed ? Math.max(activeReviews.length, totalReports - ownIds.size) : activeReviews.length;
+  const knownTotal = !hasAnyFilter && !hasAnyFixed ? Math.max(activeReviews.length, totalReports) : activeReviews.length;
   const totalPages = Math.max(1, Math.ceil(knownTotal / REVIEWS_PAGE_SIZE));
   const canPrev = safePage > 0;
   const canNext = pageStart + REVIEWS_PAGE_SIZE < activeReviews.length || Boolean(next);
@@ -609,13 +679,36 @@ export function FeedbackTab({
     );
   };
 
+  const handleSaved = (saved: { previous: Feedback | undefined; nextTier: Result; nextBody: string }) => {
+    setForm(null);
+    cache([withReviewRatingDelta(entry, saved.previous, saved.nextTier, saved.nextBody)]);
+    forgetKey(appKey.detail(entry.slug), appKey.reviews(entry.slug));
+    onSaved();
+    setRound((r) => r + 1);
+  };
+
   return (
     <section
       className="feedback grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.95fr)]"
       aria-label={t`Reviews`}
     >
-      {/* Primary column: Balanced 2-column masonry reviews with bounded pagination */}
-      <div className="min-w-0 rounded-xl border border-line bg-panel p-5">
+      {/* Primary column: wide Review composer (when writing/editing) + balanced 2-column masonry reviews */}
+      <div className="flex min-w-0 flex-col gap-5">
+        {user && form && (
+          <ReviewEditor
+            userId={user.id}
+            userName={user.name}
+            entry={entry}
+            mine={mine}
+            picked={form.picked}
+            startPlatform={form.platform}
+            asked={form.asked}
+            releases={releases ?? []}
+            onCancel={() => setForm(null)}
+            onSaved={handleSaved}
+          />
+        )}
+        <div className="min-w-0 rounded-xl border border-line bg-panel p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
             <Smile size={14} aria-hidden="true" />
@@ -704,7 +797,7 @@ export function FeedbackTab({
           </div>
         )}
 
-        {list === undefined ? (
+        {mergedList === undefined ? (
           <div className="more flex justify-center p-6" role="status" aria-label={t`Loading player notes`}>
             <span className="spinner" />
           </div>
@@ -728,25 +821,56 @@ export function FeedbackTab({
                   )}
                 </div>
               </div>
+            ) : fixedReviews.length > 0 ? (
+              <p className="m-0 text-xs text-muted">
+                <Trans>Every review so far has been marked fixed in a newer update.</Trans>
+              </p>
+            ) : loadError && empty ? (
+              <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
+                <p className="m-0 font-medium text-strong">
+                  <Trans>Couldn't load reviews right now</Trans>
+                </p>
+                <button
+                  type="button"
+                  className="text-button mt-2 py-1.5 text-xs text-link hover:underline"
+                  onClick={() => {
+                    forgetKey(appKey.reviews(entry.slug));
+                    setList(undefined);
+                    setRound((r) => r + 1);
+                  }}
+                >
+                  <Trans>Try again</Trans>
+                </button>
+              </div>
             ) : empty ? (
               <div className="rounded-xl border border-line bg-bg/40 px-5 py-8 text-center text-sm text-muted">
                 <p className="m-0 font-medium text-strong">
                   <Trans>Nobody has shared how it runs yet</Trans>
                 </p>
                 <p className="m-0 mt-1 text-xs text-muted">
-                  <Trans>Share your experience on the right to help the next player know what to expect.</Trans>
+                  <Trans>Share your experience to help the next player know what to expect.</Trans>
+                </p>
+              </div>
+            ) : ownIds.size > 0 ? (
+              <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
+                <p className="m-0 font-medium text-strong">
+                  <Trans>No reviews from other players yet</Trans>
+                </p>
+                <p className="m-0 mt-1 text-xs text-muted">
+                  <Trans>Your review is pinned under My review.</Trans>
                 </p>
               </div>
             ) : null}
 
             {fixedReviews.length > 0 && (
-              <details className="fixed-reviews mt-4">
+              <details className="fixed-reviews mt-4" open={pageReviews.length === 0}>
                 <summary className="mb-3 cursor-pointer text-[13px] text-muted">{t`Fixed in an update (${fixedReviews.length})`}</summary>
                 {renderReviewsLayout(fixedReviews)}
               </details>
             )}
           </>
         )}
+        </div>
       </div>
 
       {/* Right column: Overall Health, My Review, and Ideas & Issues */}
@@ -763,24 +887,7 @@ export function FeedbackTab({
           onOpen={(tier) => setTierFilter(tier ?? "all")}
         />
 
-        {user && form ? (
-          <ReviewEditor
-            userId={user.id}
-            userName={user.name}
-            entry={entry}
-            mine={mine}
-            picked={form.picked}
-            startPlatform={form.platform}
-            asked={form.asked}
-            releases={releases ?? []}
-            onCancel={() => setForm(null)}
-            onSaved={() => {
-              setForm(null);
-              onSaved();
-              setRound((r) => r + 1);
-            }}
-          />
-        ) : user && own && mine ? (
+        {!(user && form) && (user && own && mine ? (
           <section className="share-prompt own-review panel overflow-hidden rounded-xl border border-accent/35 bg-panel" aria-label={t`My review`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-strong/3 px-4 py-3">
               <h2 className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
@@ -898,7 +1005,7 @@ export function FeedbackTab({
               <MessageSquare size={14} aria-hidden="true" /> <Trans>Share how it ran</Trans>
             </button>
           </section>
-        )}
+        ))}
 
         {source?.url && sourceHost && (
           <section className="panel ideas-issues-card flex flex-col gap-3 rounded-xl border border-line bg-panel p-4" aria-label={t`Ideas and issues`}>
@@ -977,7 +1084,7 @@ function ReviewEditor({
   asked: number;
   releases: Release[];
   onCancel: () => void;
-  onSaved: () => void;
+  onSaved: (saved: { previous: Feedback | undefined; nextTier: Result; nextBody: string }) => void;
 }) {
   const { config, installs, catalog } = useLauncher();
   const { review } = useAccount();
@@ -1069,7 +1176,7 @@ function ReviewEditor({
     };
   return (
     <form
-      className="review-editor panel rounded-xl border border-accent/40 bg-panel p-4"
+      className="review-editor panel rounded-xl border border-accent/40 bg-panel p-5"
       onSubmit={(e) => {
         e.preventDefault();
         const needs = missing({ result, platform, releaseId, body }, releases.length > 0);
@@ -1092,7 +1199,7 @@ function ReviewEditor({
           ...(sendsSpecs ? { specs, specsPublic: showSpecs } : specsPublic !== undefined ? { specsPublic } : {}),
         }).then(() => {
           clearDraft(userId, entry.id);
-          onSaved();
+          onSaved({ previous: existing, nextTier: result, nextBody: body.trim() });
         }, (error) => {
           setMessage(error instanceof Error ? error.message : String(error));
           setBusy(false);
@@ -1119,7 +1226,7 @@ function ReviewEditor({
       <p className="muted mt-0 mb-3 text-xs text-muted">
         <Trans>Tell others how it ran for you.</Trans>
       </p>
-      <div className="result-options mt-3 mb-4 flex flex-col gap-2" ref={answers}>
+      <div className="result-options mt-3 mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2" ref={answers}>
         {CHOICES.map(([value, text]) => {
           const selected = result === value;
           return (
@@ -1129,8 +1236,8 @@ function ReviewEditor({
               aria-pressed={selected}
               className={
                 selected
-                  ? `selected ${RESULTS[value].tone} ${REVIEW_TONE_CLASS[value]} flex flex-col items-start gap-1 rounded border border-current bg-[color-mix(in_srgb,currentColor_4%,transparent)] px-3 py-2.5 text-left`
-                  : "flex flex-col items-start gap-1 rounded border border-line-strong px-3 py-2.5 text-left"
+                  ? `selected ${RESULTS[value].tone} ${REVIEW_TONE_CLASS[value]} flex flex-col items-start gap-1 rounded-lg border border-current bg-[color-mix(in_srgb,currentColor_6%,transparent)] px-3.5 py-2.5 text-left`
+                  : "flex flex-col items-start gap-1 rounded-lg border border-line-strong px-3.5 py-2.5 text-left hover:border-muted"
               }
               onClick={() => edit(setResult)(value)}
             >
@@ -1140,7 +1247,7 @@ function ReviewEditor({
           );
         })}
       </div>
-      <div className="form-row my-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="form-row my-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="field flex flex-1 flex-col gap-1.5 text-xs text-text-3">
           <Trans comment="The platform the player tried the app on">Tested on</Trans>
           <select
@@ -1190,10 +1297,10 @@ function ReviewEditor({
       <label className="field my-3.5 flex flex-col gap-[7px] text-xs text-text-3">
         <Trans comment="The player's note about how the app ran">Note</Trans>
         <textarea
-          className="min-h-[70px] w-full resize-y rounded border border-line-strong bg-[var(--input-bg)] px-3 py-2.5 font-[inherit] outline-none focus:border-accent"
+          className="min-h-[110px] w-full resize-y rounded-lg border border-line-strong bg-[var(--input-bg)] px-3 py-2.5 font-[inherit] outline-none focus:border-accent"
           maxLength={NOTE_LIMIT}
           required={result !== "runs"}
-          rows={4}
+          rows={5}
           value={body}
           aria-describedby="review-note-count"
           placeholder={

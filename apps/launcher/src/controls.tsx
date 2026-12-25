@@ -22,7 +22,7 @@ export const CLOSE_COMBOS = [
   ["Start", "LeftTrigger", "RightTrigger"],
 ];
 
-export function ControlSettings() {
+export function ControlSettings({ inBigTv }: { inBigTv?: boolean } = {}) {
   const { settings, setSettings, config } = useLauncher();
   const { view, set } = useLibraryView();
   const pads = usePads();
@@ -52,84 +52,88 @@ export function ControlSettings() {
         <input className={SETTINGS_SWITCH_CLASS} type="checkbox" checked={!settings.padOff} onChange={(e) => setSettings({ ...settings, padOff: !e.target.checked })} />
         <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller">Use controllers</Trans>} description={<Trans>Use controllers to move around Quiver</Trans>} />
       </label>
-      {/* The library's Simple layout with a controller: never, as soon as one connects, or once one is pressed (library-view.tsx). */}
-      <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
-        <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
-          <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
-            <Trans comment="Setting: the library's Simple layout with a controller">Controller activates Simple mode</Trans>
-          </span>
-          <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
-            {(
-              [
-                ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" }), <CircleOff size={14} aria-hidden="true" />],
-                ["connection", t({ message: "Connection", comment: "Controller activates Simple mode: as soon as a controller is connected" }), <Plug size={14} aria-hidden="true" />],
-                ["input", t({ message: "Input", comment: "Controller activates Simple mode: once a connected controller is pressed" }), <Gamepad2 size={14} aria-hidden="true" />],
-              ] as const
-            ).map(([v, says, icon]) => (
-              <button
-                key={v}
-                type="button"
-                className={HOME_SEG_BTN_CLASS}
-                aria-pressed={view.rowOnPad === v}
-                disabled={settings.padOff}
-                onClick={() => set({ rowOnPad: v })}
-              >
-                {icon}
-                {says}
-              </button>
-            ))}
+      {!inBigTv && (
+        <>
+          {/* The library's Simple layout with a controller: never, as soon as one connects, or once one is pressed (library-view.tsx). */}
+          <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
+            <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
+              <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
+                <Trans comment="Setting: the library's Simple layout with a controller">Controller activates Simple mode</Trans>
+              </span>
+              <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Controller activates Simple mode", comment: "Setting: the library's Simple layout with a controller" })}>
+                {(
+                  [
+                    ["off", t({ message: "Off", comment: "Controller activates Simple mode: never" }), <CircleOff size={14} aria-hidden="true" />],
+                    ["connection", t({ message: "Connection", comment: "Controller activates Simple mode: as soon as a controller is connected" }), <Plug size={14} aria-hidden="true" />],
+                    ["input", t({ message: "Input", comment: "Controller activates Simple mode: once a connected controller is pressed" }), <Gamepad2 size={14} aria-hidden="true" />],
+                  ] as const
+                ).map(([v, says, icon]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={HOME_SEG_BTN_CLASS}
+                    aria-pressed={view.rowOnPad === v}
+                    disabled={settings.padOff}
+                    onClick={() => set({ rowOnPad: v })}
+                  >
+                    {icon}
+                    {says}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <label className={settingsToggleClass(!settings.padHintsOff, { disabled: Boolean(settings.padOff), dependent: true })}>
-        <input
-          className={SETTINGS_SWITCH_CLASS}
-          type="checkbox"
-          checked={!settings.padHintsOff}
-          disabled={settings.padOff}
-          onChange={(e) => setSettings({ ...settings, padHintsOff: !e.target.checked })}
-        />
-        <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: what the buttons do, along the bottom">Button hints</Trans>} description={<Trans>Show what the buttons do along the bottom while a controller is connected</Trans>} />
-      </label>
-      <label className={settingsToggleClass(!settings.padHintIconsOff, { disabled: Boolean(settings.padOff || settings.padHintsOff), dependent: true })}>
-        <input
-          className={SETTINGS_SWITCH_CLASS}
-          type="checkbox"
-          checked={!settings.padHintIconsOff}
-          disabled={settings.padOff || settings.padHintsOff}
-          onChange={(e) => setSettings({ ...settings, padHintIconsOff: !e.target.checked || undefined })}
-        />
-        <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: small action icons beside button hints">Action icons</Trans>} description={<Trans>Show a small icon beside each button hint</Trans>} />
-      </label>
-      {/* As the controller used last names its buttons, or drawn by their places, the same for every controller (pad-glyph.tsx). */}
-      <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
-        <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
-          <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
-            <Trans comment="Setting: how the controller's buttons are shown in the hints and prompts">Button prompts</Trans>
-          </span>
-          <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
-            {(
-              [
-                [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" }), <Gamepad2 size={14} aria-hidden="true" />],
-                ["generic", t({ message: "Generic", comment: "Button prompts: drawn by the buttons' places, the same for every controller" }), <Shapes size={14} aria-hidden="true" />],
-                ["icons", t({ message: "Icons", comment: "Button prompts: face buttons drawn by place with an action icon in the lit button" }), <FlaskConical size={14} aria-hidden="true" />],
-              ] as const
-            ).map(([v, says, icon]) => (
-              <button
-                key={says}
-                type="button"
-                className={HOME_SEG_BTN_CLASS}
-                aria-pressed={settings.padPrompts === v}
-                disabled={settings.padOff}
-                onClick={() => setSettings({ ...settings, padPrompts: v })}
-              >
-                {icon}
-                {says}
-              </button>
-            ))}
+          <label className={settingsToggleClass(!settings.padHintsOff, { disabled: Boolean(settings.padOff), dependent: true })}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              checked={!settings.padHintsOff}
+              disabled={settings.padOff}
+              onChange={(e) => setSettings({ ...settings, padHintsOff: !e.target.checked })}
+            />
+            <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: what the buttons do, along the bottom">Button hints</Trans>} description={<Trans>Show what the buttons do along the bottom while a controller is connected</Trans>} />
+          </label>
+          <label className={settingsToggleClass(!settings.padHintIconsOff, { disabled: Boolean(settings.padOff || settings.padHintsOff), dependent: true })}>
+            <input
+              className={SETTINGS_SWITCH_CLASS}
+              type="checkbox"
+              checked={!settings.padHintIconsOff}
+              disabled={settings.padOff || settings.padHintsOff}
+              onChange={(e) => setSettings({ ...settings, padHintIconsOff: !e.target.checked || undefined })}
+            />
+            <OptionText name={<Trans comment="Setting in Settings → Controllers → Controller: small action icons beside button hints">Action icons</Trans>} description={<Trans>Show a small icon beside each button hint</Trans>} />
+          </label>
+          {/* As the controller used last names its buttons, or drawn by their places, the same for every controller (pad-glyph.tsx). */}
+          <div className={`${HOME_CHOICE_CLASS} settings-dependent${settings.padOff ? " cursor-not-allowed opacity-40 grayscale" : ""}`}>
+            <div className={`${HOME_CHOICE_ROW_CLASS}${settings.padOff ? " hover:bg-transparent" : ""}`}>
+              <span className={`${HOME_CHOICE_LABEL_CLASS} ml-5`}>
+                <Trans comment="Setting: how the controller's buttons are shown in the hints and prompts">Button prompts</Trans>
+              </span>
+              <div className={HOME_SEGMENTED_CLASS} role="group" aria-label={t({ message: "Button prompts", comment: "Setting: how the controller's buttons are shown in the hints and prompts" })}>
+                {(
+                  [
+                    [undefined, t({ message: "Controller-specific", comment: "Button prompts: as the controller names its buttons, like A and B or ✕ and ○" }), <Gamepad2 size={14} aria-hidden="true" />],
+                    ["generic", t({ message: "Generic", comment: "Button prompts: drawn by the buttons' places, the same for every controller" }), <Shapes size={14} aria-hidden="true" />],
+                    ["icons", t({ message: "Icons", comment: "Button prompts: face buttons drawn by place with an action icon in the lit button" }), <FlaskConical size={14} aria-hidden="true" />],
+                  ] as const
+                ).map(([v, says, icon]) => (
+                  <button
+                    key={says}
+                    type="button"
+                    className={HOME_SEG_BTN_CLASS}
+                    aria-pressed={settings.padPrompts === v}
+                    disabled={settings.padOff}
+                    onClick={() => setSettings({ ...settings, padPrompts: v })}
+                  >
+                    {icon}
+                    {says}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
       <label className={settingsToggleClass(confirmBackSwapped(bindings.pad), { disabled: Boolean(settings.padOff), dependent: true })}>
         <input
           className={SETTINGS_SWITCH_CLASS}

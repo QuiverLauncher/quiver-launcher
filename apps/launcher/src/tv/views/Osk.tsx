@@ -11,7 +11,7 @@ import type { InputAction } from "../input/actions";
 import { LAYER } from "../input/router";
 import { Glyph } from "./Glyph";
 
-type Key = { label: string; type?: string; action?: "space" | "delete" | "done"; wide?: number };
+export type Key = { label: string; type?: string; action?: "space" | "delete" | "done"; wide?: number };
 
 const space = () => t({ message: "Space", comment: "On-screen keyboard: the space bar, and the controller hint that types a space" });
 const done = () => t({ message: "Done", comment: "On-screen keyboard: the key, and the controller hint, that finishes typing" });
@@ -51,6 +51,7 @@ export function moveKey(rows: Key[][], at: { r: number; c: number }, action: Inp
 
 type Props = {
   title: string;
+  placeholder?: string;
   value: string;
   /** Every change, for results that update as the player types. */
   onChange: (value: string) => void;
@@ -58,10 +59,15 @@ type Props = {
   onCancel: () => void;
 };
 
-export function Osk({ title, value: initial, onChange, onDone, onCancel }: Props) {
+export function Osk({ title, placeholder, value: initial, onChange, onDone, onCancel }: Props) {
   const [value, setValue] = useState(initial);
   const [caret, setCaret] = useState(initial.length);
-  const [at, setAt] = useState({ r: 1, c: 0 });
+  const [at, showAt] = useState({ r: 1, c: 0 });
+  const atRef = useRef({ r: 1, c: 0 });
+  const setAt = (next: { r: number; c: number }) => {
+    atRef.current = next;
+    showAt(next);
+  };
   // Keep synchronous refs so rapid physical keystrokes in the same frame never overwrite each other.
   const valueRef = useRef(value);
   const caretRef = useRef(caret);
@@ -99,8 +105,8 @@ export function Osk({ title, value: initial, onChange, onDone, onCancel }: Props
   useInputHandler(
     {
       onAction(action) {
-        if (action === "up" || action === "down" || action === "left" || action === "right") setAt((p) => moveKey(LAYOUT, p, action));
-        else if (action === "accept") press(LAYOUT[at.r][at.c]);
+        if (action === "up" || action === "down" || action === "left" || action === "right") setAt(moveKey(LAYOUT, atRef.current, action));
+        else if (action === "accept") press(LAYOUT[atRef.current.r][atRef.current.c]);
         else if (action === "secondary") remove();
         else if (action === "details") type(" ");
         else if (action === "tabPrev") moveCaret(-1);
@@ -144,7 +150,7 @@ export function Osk({ title, value: initial, onChange, onDone, onCancel }: Props
             <span>{value.slice(caret)}</span>
             {!value && (
               <span className="tv-osk-placeholder text-[#5c6879]">
-                <Trans>Type a game's name</Trans>
+                {placeholder ?? <Trans>Type a game's name</Trans>}
               </span>
             )}
           </div>

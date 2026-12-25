@@ -16,13 +16,13 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { CARD_DETAILS, EntryCardContent, OS_ICONS, OS_NAMES, PackCollage, blurSource, boxOf, cardSources, coverOf, imageLoading, packCollageArts, type CardDetail, type CardLook } from "@quiverlauncher/ui";
-import { LauncherOverride, catalogOs, useLauncher, type CatalogEntry, type Settings, type Install } from "./store";
+import { LauncherOverride, catalogOs, desktopTvOn, useLauncher, type CatalogEntry, type Settings, type Install } from "./store";
 import { PICTURE_OPACITY, backgroundFollows, backgroundLevel, backgroundMode, backgroundSpeed, backgroundTint, useBackgroundImage } from "./library-background";
 import { CARD_LOOKS, DETAIL_NAMES, browseCardsOf, sampleEntry, savedBrowseCards, type BrowseCards } from "./browse-cards";
 import { PLATFORMS, platformsOf, savedPlatforms, type Platform } from "./platforms";
 import { SIDEBAR_SIZES } from "./sidebar";
 import { GRID_GROUP_BYS, GROUP_BYS, GROUP_COLORS, gridGroupBy, isGroupBy, type GroupBy } from "./group";
-import { libraryGridClass, libraryGridStyle, ART_SOURCES, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, LIBRARY_MODES, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, artFor, libraryModeOf, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
+import { libraryGridClass, libraryGridStyle, ART_SOURCES, CARD_FONTS, cardFontFamily, CARD_IMAGES, CARD_SCALE, LAYOUTS, LIBRARY_DETAILS, LIBRARY_MODES, NAME_ORDERS, NAME_LINES, PLAYLISTS_PLACES, BANNER_PLACES, BANNER_SCROLLS, BANNER_SHOWS, BANNER_SLIDES, SEARCH_LOOKS, SIDEBAR_MIN_WIDTH, SPLIT_PACKS, TV_VIEW, artFor, libraryModeOf, savedView, viewOf, type CardClick, type CardImage, type CardSize, type LibraryDetail, type LibraryView, type PlaylistsPlace } from "./view";
 import { usePads } from "./pad-hints";
 import { padUsed, setPadUsed, watchPadUsed } from "./pad-used";
 import { forLayout, savePart } from "./layout-settings";
@@ -204,8 +204,9 @@ let padsSeen = 0;
 
 /** This computer's library view, and a way to change it. */
 export function useLibraryView() {
-  const { settings, setSettings } = useLauncher();
+  const { settings, config, setSettings } = useLauncher();
   const saved = viewOf(settings.library);
+  const desktopTv = desktopTvOn(settings, config);
   // Single row with a controller: the Single row layout while one's connected. Going into or out of Single row, by that
   // or by Layout, the page's contents fade out, change, and fade back in, its background staying as it is (fadeLibrary);
   // at once with Reduce motion.
@@ -216,7 +217,7 @@ export function useLibraryView() {
   // No controller left: a press is needed again (Input).
   if (!pads.length && pressed) queueMicrotask(() => setPadUsed(false));
   const byPad = saved.rowOnPad === "connection" || (saved.rowOnPad === "input" && pressed);
-  const target: LibraryView["layout"] = byPad && pads.length > 0 && !rowLeft ? "row" : saved.layout;
+  const target: LibraryView["layout"] = desktopTv ? "grid" : byPad && pads.length > 0 && !rowLeft ? "row" : saved.layout;
   const layoutNow = useSyncExternalStore(subscribeSwap, () => swapShown ?? target);
   useEffect(() => {
     if (swapShown === null) {
@@ -230,7 +231,8 @@ export function useLibraryView() {
     finishLayoutSwap(layoutNow);
   }, [layoutNow]);
   const shown = layoutNow === saved.layout ? saved : { ...saved, layout: layoutNow };
-  const view = lookViewFor(settings, layoutNow, shown);
+  const baseView = lookViewFor(settings, layoutNow, shown);
+  const view = desktopTv ? { ...baseView, ...TV_VIEW } : baseView;
   return {
     view,
     /** The layout picked, at once: `view`'s follows it after the page's fade. */

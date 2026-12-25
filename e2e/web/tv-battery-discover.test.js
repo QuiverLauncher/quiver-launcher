@@ -126,35 +126,36 @@ test("RT from Home and from All reaches Discover, LT and B go back to the librar
 
 // ── The consoles row ─────────────────────────────────────────────────────────
 
-test("LB from All consoles goes round to the last console, each with its full name flashed and a pop", async () => {
+test("LB / RB step along Discover's consoles without flashing or wrapping, staying cleanly on Discover", async () => {
   const s = await tv();
   try {
     await toDiscover(s);
     await s.until(async () => (await chosen(s)) === "All consoles");
+    await s.page.locator(".tv-flash").waitFor({ state: "detached" }).catch(() => {});
     await watchFlashes(s);
+    // LB at All consoles stops at All consoles (no wrap-around).
     await press(s, "LeftTrigger");
-    await s.until(async () => (await chosen(s)) === "N64");
-    await s.until(async () => (await flashes(s)).includes("Nintendo 64"));
-    assert.equal(await s.page.locator(`${CHIPS}.chosen.pop`).count(), 1, "the chip LB came to pops");
-    await press(s, "LeftTrigger");
-    await s.until(async () => (await chosen(s)) === "SNES");
-    await press(s, "LeftTrigger");
-    await s.until(async () => (await chosen(s)) === "All consoles");
-    await s.until(async () => (await flashes(s)).includes("All consoles"));
-    assert.equal(await selectedTab(s), "Discover", "LB/RB stay on Discover");
-    // The games follow the console: SNES has only Tampered Port.
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(await chosen(s), "All consoles", "LB stops at All consoles");
+    // RB steps cleanly to SNES then N64 without triggering Flash popups or leaving Discover.
     await press(s, "RightTrigger");
     await s.until(async () => (await chosen(s)) === "SNES");
     await s.until(async () => JSON.stringify(await tileNames(s)) === JSON.stringify(["Tampered Port"]));
     await press(s, "RightTrigger");
     await s.until(async () => (await chosen(s)) === "N64");
     await s.until(async () => JSON.stringify(await tileNames(s)) === JSON.stringify(["Test Remake"]));
-    // A quick thumb: two presses before a render still go two steps.
-    await s.pad("RightTrigger", true);
-    await s.pad("RightTrigger", false);
-    await s.pad("RightTrigger", true);
-    await s.pad("RightTrigger", false);
-    await s.until(async () => (await chosen(s)) === "SNES");
+    // RB at the last console stops at N64 (no wrap-around).
+    await press(s, "RightTrigger");
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(await chosen(s), "N64", "RB stops at the last console");
+    assert.equal(await selectedTab(s), "Discover", "LB/RB stay on Discover");
+    assert.deepEqual(await flashes(s), [], "Discover LB/RB console stepping should not pop Flash overlays");
+    // A quick thumb: two LB presses before a render still go two steps back to All consoles.
+    await s.pad("LeftTrigger", true);
+    await s.pad("LeftTrigger", false);
+    await s.pad("LeftTrigger", true);
+    await s.pad("LeftTrigger", false);
+    await s.until(async () => (await chosen(s)) === "All consoles");
   } finally {
     await s.close();
   }
@@ -173,9 +174,13 @@ test("d-pad up from the grid's top row goes into the consoles row: along it the 
     assert.equal(await s.page.locator(".tv-tile.focused").count(), 0, "no tile is focused while the row has the input");
     assert.equal(await header.count(), 0, "the game header empties while the row has the input");
     await s.until(async () => /Games/.test(await hints(s)));
-    // Left at the start stays on All.
+    // Left from All focuses Filter/Sort; another Left stays on Filter/Sort; Right returns to All then SNES.
     await press(s, "DPadLeft");
-    assert.equal(await focusedChip(s), "All consoles");
+    await s.page.locator(".tv-filter-button.focused").waitFor();
+    await press(s, "DPadLeft");
+    assert.equal(await s.page.locator(".tv-filter-button.focused").count(), 1);
+    await press(s, "DPadRight");
+    await s.until(async () => (await focusedChip(s)) === "All consoles");
     await press(s, "DPadRight");
     await s.until(async () => (await focusedChip(s)) === "SNES");
     assert.equal(await chosen(s), "SNES", "the console shows as soon as it's reached");
@@ -233,7 +238,7 @@ const inRow = (s, selector) =>
     return c.left >= b.left - 1 && c.right <= b.right + 1;
   }, selector);
 
-test("at 900x600 with many consoles (no Filter pick), LB from All, RB along, and the d-pad along the row keep the chosen console on screen", async () => {
+test("at 900x600 with many consoles (no Filter pick), holding RB scrubs along without intermediate reloads, and d-pad keeps the chosen console on screen", async () => {
   const s = await tv({ width: 900, height: 600 });
   try {
     await manyConsoles(s.page);
@@ -243,14 +248,20 @@ test("at 900x600 with many consoles (no Filter pick), LB from All, RB along, and
     await s.until(async () => (await s.page.locator(CHIPS).count()) > 10);
     assert.equal(await s.page.locator(".tv-filter-button.chosen").count(), 0, "Filter isn't marked with nothing picked");
     const CH = `.tv-filter.chosen:not(.tv-filter-button)`;
-    // LB from All: the last, which starts out of sight.
-    const last = await s.page.locator(CHIPS).last().innerText();
-    await press(s, "LeftTrigger");
-    await s.until(async () => (await chosen(s)) === last);
+    // Hold RB to scrub smoothly across multiple consoles; the scrub highlight glides along and commits once on release.
+    await s.pad("RightTrigger", true);
+    await s.until(async () => (await s.page.locator(`${CH}[data-scrubbing="true"]`).count()) === 1);
+    await new Promise((r) => setTimeout(r, 320));
+    const scrubbedLabel = await s.page.locator(`${CH}[data-scrubbing="true"]`).innerText();
+    assert.notEqual(scrubbedLabel, "All consoles");
+    await s.pad("RightTrigger", false);
+    await s.until(async () => (await s.page.locator(`${CH}[data-scrubbing="true"]`).count()) === 0);
+    assert.equal(await chosen(s), scrubbedLabel, "releasing RB commits the scrubbed console");
     await s.until(async () => (await inRow(s, CH)) === true);
-    // RB: round to All, which is at the start again.
-    await press(s, "RightTrigger");
+    // Hold LB back to All consoles: stops cleanly at All consoles with Filter/Sort back in view.
+    await s.pad("LeftTrigger", true);
     await s.until(async () => (await chosen(s)) === "All consoles");
+    await s.pad("LeftTrigger", false);
     await s.until(async () => (await inRow(s, CH)) === true);
     const filterAfterRound = await inRow(s, ".tv-filter-button");
     // The d-pad along the row, to the end: the focused chip on screen at each step.
@@ -308,9 +319,13 @@ test("at 900x600 with many consoles and a library filter picked (Filter marked c
       await s.until(async () => (await focusedChip(s)) !== was);
       assert.equal(await inRow(s, ".tv-filter.focused"), true, `step ${i}: the focused chip is on screen`);
     }
-    // LB from the row's end steps back, and RB round to All: on screen each time.
+    // At the row's end, RB stops at the last console (no wrap-around); LB steps back on screen.
+    const lastChip = await chosen(s);
     await press(s, "RightTrigger");
-    await s.until(async () => (await chosen(s)) === "All consoles");
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(await chosen(s), lastChip, "RB stops at the last console");
+    await press(s, "LeftTrigger");
+    await s.until(async () => (await chosen(s)) !== lastChip);
     await s.until(async () => (await inRow(s, ".tv-filter.focused")) === true);
   } finally {
     await s.close();
@@ -364,11 +379,15 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await s.until(async () => (await picks(s)).startsWith("Release date, newest first"));
     await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Recently added"));
-    // Up from the first row goes round to the last; down round to the first.
+    // Up on the first row stops at Sort (menus never loop); Down at the bottom stops at Genre.
     await press(s, "DPadUp");
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(await focusedRow(s), "Sort");
+    for (let i = 0; i < 10 && (await focusedRow(s)) !== "Genre"; i++) await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Genre");
     await press(s, "DPadDown");
-    await s.until(async () => (await focusedRow(s)) === "Sort");
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(await focusedRow(s), "Genre");
     // While it's open, LB/RB don't change the console underneath.
     await press(s, "RightTrigger");
     await new Promise((r) => setTimeout(r, 200));
@@ -515,7 +534,7 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
       assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `${width}x${height}: across in the window (${box.x}–${box.x + box.width})`);
       assert.ok(box.y + box.height <= height + 1, `${width}x${height}: its bottom in the window (${box.y + box.height})`);
       // Its last row reachable: scrolled to when focused.
-      await press(s, "DPadUp");
+      for (let i = 0; i < 12 && (await focusedRow(s)) !== "Genre"; i++) await press(s, "DPadDown");
       await s.until(async () => (await focusedRow(s)) === "Genre");
       const after = await s.page.locator(".tv-dropdown li.focused").boundingBox();
       assert.ok(after.y + after.height <= Math.min(height, box.y + box.height) + 1, `${width}x${height}: the focused last row shows (${after.y + after.height}; list was ${last.y + last.height})`);
@@ -533,7 +552,7 @@ test("Filter/Sort's Genre submenu filters the catalog by one or more genres and 
   try {
     await toDiscover(s);
     await openFilter(s);
-    await press(s, "DPadUp");
+    for (let i = 0; i < 12 && (await focusedRow(s)) !== "Genre"; i++) await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Genre");
     await press(s, "South");
     await s.until(async () => (await focusedRow(s)) === "Any genre");
@@ -827,18 +846,24 @@ test("focus is remembered per console and view, and across leaving Discover and 
     await s.page.locator(".tv-tile.focused").waitFor();
     for (let i = 0; i < 5; i++) await moveTile(s, "DPadRight");
     const onAll = await focusedTile(s);
-    // N64: its own place.
-    await press(s, "LeftTrigger");
+    // N64 (All -> SNES -> N64): its own place.
+    await press(s, "RightTrigger");
+    await s.until(async () => (await chosen(s)) === "SNES");
+    await press(s, "RightTrigger");
     await s.until(async () => (await chosen(s)) === "N64");
     await s.page.locator(".tv-tile.focused").waitFor();
     await moveTile(s, "DPadRight");
     await moveTile(s, "DPadRight");
     const onN64 = await focusedTile(s);
-    // Back to All: where it was.
-    await press(s, "RightTrigger");
+    // Back to All (N64 -> SNES -> All): where it was.
+    await press(s, "LeftTrigger");
+    await s.until(async () => (await chosen(s)) === "SNES");
+    await press(s, "LeftTrigger");
     await s.until(async () => (await chosen(s)) === "All consoles");
     await s.until(async () => (await focusedTile(s)) === onAll);
-    await press(s, "LeftTrigger");
+    await press(s, "RightTrigger");
+    await s.until(async () => (await chosen(s)) === "SNES");
+    await press(s, "RightTrigger");
     await s.until(async () => (await chosen(s)) === "N64");
     await s.until(async () => (await focusedTile(s)) === onN64);
     // Leave Discover (LT to the library) and come back: the console and the game.

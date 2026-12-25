@@ -3,7 +3,7 @@
  * the programs the player picked under Play with, or, when the app's folder doesn't say, the ones in it, and the pick
  * kept as its program. The desktop's is App.tsx's ProgramPrompt.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { useLauncher } from "../../store";
@@ -21,9 +21,22 @@ import {
 
 export function ProgramPrompt() {
   const { choosingProgram: choice, chooseProgram, installs, catalog, play, setLaunch } = useLauncher();
-  const [index, setIndex] = useState(0);
-  useEffect(() => setIndex(0), [choice]);
+  const [index, showIndex] = useState(0);
+  const atRef = useRef(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    atRef.current = 0;
+    showIndex(0);
+  }, [choice]);
+  useEffect(() => {
+    listRef.current?.querySelector(".focused")?.scrollIntoView({ block: "nearest" });
+  }, [index]);
   const programs = choice?.programs ?? [];
+  const setIndex = (i: number) => {
+    const clamped = Math.max(0, Math.min(programs.length - 1, i));
+    atRef.current = clamped;
+    showIndex(clamped);
+  };
 
   const start = (program: string) => {
     if (!choice) return;
@@ -35,9 +48,9 @@ export function ProgramPrompt() {
   useInputHandler(
     {
       onAction(action) {
-        if (action === "up") setIndex((i) => Math.max(0, i - 1));
-        else if (action === "down") setIndex((i) => Math.min(programs.length - 1, i + 1));
-        else if (action === "accept") start(programs[index]);
+        if (action === "up") setIndex(atRef.current - 1);
+        else if (action === "down") setIndex(atRef.current + 1);
+        else if (action === "accept" && programs[atRef.current]) start(programs[atRef.current]);
         else if (action === "back") chooseProgram(null);
       },
       hints: () => [
@@ -52,7 +65,15 @@ export function ProgramPrompt() {
   if (!choice || !programs.length) return null;
   const name = catalog[choice.id]?.projectName;
   return (
-    <div className={TV_DIALOG_BACKDROP} role="dialog" aria-modal="true" aria-label={t`Choose a program`}>
+    <div
+      className={TV_DIALOG_BACKDROP}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t`Choose a program`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) chooseProgram(null);
+      }}
+    >
       <section className={TV_DIALOG}>
         <div className={TV_DIALOG_BODY}>
           <h2 className={TV_DIALOG_TITLE}>{name ? t`Which program starts ${name}?` : t`Which program starts it?`}</h2>
@@ -61,7 +82,7 @@ export function ProgramPrompt() {
               ? t`Its folder has more than one program, and the catalog doesn't say which starts it here. Play remembers the one you pick.`
               : t`The programs you picked under Play with in its menu.`}
           </p>
-          <ul className={TV_ASSET_LIST}>
+          <ul ref={listRef} className={TV_ASSET_LIST}>
             {programs.map((path, i) => (
               <li
                 key={path}

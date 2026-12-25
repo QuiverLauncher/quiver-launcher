@@ -327,13 +327,15 @@ function BrowseMenuItems({ entry, onOpen, close, onReadme, onFeedback }: { entry
   );
 }
 
-/** In a menu with no submenus: up and down go through its items, round again at the end. */
+/** In a menu with no submenus: up and down go through its items, stopping at the top and bottom. */
 export function menuArrows(e: KeyEvent<HTMLDivElement>) {
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   e.preventDefault();
   const items = [...e.currentTarget.querySelectorAll<HTMLElement>(":scope > [data-item]:not(:disabled)")];
+  if (!items.length) return;
   const i = items.indexOf(e.target as HTMLElement);
-  items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  const next = i < 0 ? (e.key === "ArrowDown" ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+  items[next]?.focus();
 }
 
 type MenuEntry = {
@@ -975,9 +977,11 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     const typing = from instanceof HTMLInputElement;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      if (!items.length) return;
       const i = items.indexOf(from);
-      const next = items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
-      if (next) {
+      const nextIdx = i < 0 ? (e.key === "ArrowDown" ? 0 : items.length - 1) : Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+      const next = items[nextIdx];
+      if (next && next !== from) {
         next.focus();
         next.scrollIntoView?.({ block: "nearest" });
         haloMoved();

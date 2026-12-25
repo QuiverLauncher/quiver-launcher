@@ -96,7 +96,18 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
         })
         .map((a) => a.id);
     },
-    pick_folder: () => (Array.isArray(files.pickFolder) ? (files.pickFolder.shift() ?? null) : (files.pickFolder ?? null)),
+    pick_folder: ({ title, dir } = {}) => {
+      if (files.browse && (files.__tvPickerMode || config.gameMode)) {
+        const id = ++next;
+        window.__picks ??= new Map();
+        return new Promise((resolve) => {
+          window.__picks.set(id, resolve);
+          const ask = { id, folder: true, title, dir: dir ?? null, extensions: [] };
+          answers["plugin:event|emit"]({ event: "pick", payload: ask });
+        });
+      }
+      return Array.isArray(files.pickFolder) ? (files.pickFolder.shift() ?? null) : (files.pickFolder ?? null);
+    },
     find_apps_in_folder: ({ to, apps }) => {
       const hit = files.foundAppsInFolder?.[to];
       if (!hit) return { folder: to, apps: [] };
@@ -310,9 +321,48 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     },
     // The player's own copy of a game (own-copy-setup.tsx): none found, and one set up stays where it was put.
     find_copies: () => files.foundCopies ?? [],
+    // In-app TV / Game Mode file browser (picker.rs): when `files.browse` is seeded in a test and TV picker mode is on,
+    // pick_copy / pick_folder emit `"pick"` and resolve through `picked` just like Rust does.
+    tv_picker_mode: ({ on }) => void (files.__tvPickerMode = Boolean(on)),
+    browse: ({ path }) => {
+      const listings = files.browse ?? {};
+      const key = path ?? files.browseDefault ?? Object.keys(listings)[0] ?? config.home ?? "/home/player";
+      const found = listings[key] ?? listings[key.replace(/[\\/]+$/, "")];
+      if (found) return found;
+      return {
+        path: key,
+        parent: null,
+        entries: [],
+        places: [{ name: "Home", path: config.home ?? "/home/player", kind: "quick" }],
+      };
+    },
+    picked: ({ id, path }) => {
+      const resolve = window.__picks?.get(id);
+      if (resolve) {
+        window.__picks.delete(id);
+        resolve(path ?? null);
+      }
+    },
     // Share your setup (share-setup-ui.tsx): the file the player picks (`files.pickCopy`), and what reading it finds
     // (`files.sharedCopies`, by path), as own_copy.rs would.
-    pick_copy: () => files.pickCopy ?? null,
+    pick_copy: ({ file, dir } = {}) => {
+      if (files.browse && (files.__tvPickerMode || config.gameMode)) {
+        const id = ++next;
+        window.__picks ??= new Map();
+        return new Promise((resolve) => {
+          window.__picks.set(id, resolve);
+          const ask = {
+            id,
+            folder: file?.kind === "folder",
+            title: file?.label ? `Choose ${file.label}` : "Choose your copy",
+            dir: dir ?? null,
+            extensions: file?.extensions ?? [],
+          };
+          answers["plugin:event|emit"]({ event: "pick", payload: ask });
+        });
+      }
+      return files.pickCopy ?? null;
+    },
     shared_copy: ({ path }) => {
       const found = files.sharedCopies?.[path];
       if (!found) throw "That file isn't there any more.";

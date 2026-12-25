@@ -9,6 +9,7 @@ import { useState } from "react";
 import {
   Archive,
   Check,
+  Disc3,
   Eye,
   EyeOff,
   FolderOpen,
@@ -62,9 +63,14 @@ type Props = {
   hasPortSettings: boolean;
   hasWaysToPlay: boolean;
   waysCount: number;
+  hasEasySetup?: boolean;
+  easySetupNeeded?: boolean;
+  hasEditions?: boolean;
   onClose: () => void;
   onCloseDetails: () => void;
   onNotice: (text: string) => void;
+  onOpenEasySetup?: () => void;
+  onOpenEdition?: () => void;
   onOpenWays: () => void;
   onOpenVersion: () => void;
   onOpenConsole: () => void;
@@ -148,9 +154,14 @@ export function AppOptionsDrawer({
   hasPortSettings,
   hasWaysToPlay,
   waysCount,
+  hasEasySetup = false,
+  easySetupNeeded = false,
+  hasEditions = false,
   onClose,
   onCloseDetails,
   onNotice,
+  onOpenEasySetup,
+  onOpenEdition,
   onOpenWays,
   onOpenVersion,
   onOpenConsole,
@@ -385,6 +396,31 @@ export function AppOptionsDrawer({
 
   // ── Group 3: Play & Setup ───────────────────────────────────────────────
   const setupGroup = t({ message: "Game & setup", comment: "Group heading in TV mode's game Options drawer" });
+  if (hasEasySetup && onOpenEasySetup) {
+    rows.push({
+      kind: "action",
+      id: "easy-setup",
+      group: setupGroup,
+      icon: <Disc3 aria-hidden="true" />,
+      label: t`Easy setup`,
+      detail: easySetupNeeded ? t`Set up your own copy of the game` : t`Change or review your copy of the game`,
+      value: easySetupNeeded ? t`Needs setup` : t`Ready`,
+      chevron: true,
+      run: () => (onClose(), onOpenEasySetup()),
+    });
+  }
+  if (hasEditions && onOpenEdition) {
+    rows.push({
+      kind: "action",
+      id: "switch-edition",
+      group: setupGroup,
+      icon: <Layers aria-hidden="true" />,
+      label: t`Switch edition`,
+      detail: t`Choose which console edition of this game to play`,
+      chevron: true,
+      run: () => (onClose(), onOpenEdition()),
+    });
+  }
   if (hasPortSettings) {
     rows.push({
       kind: "action",
@@ -579,6 +615,7 @@ export function AppOptionsDrawer({
       {sub === "new-playlist" && (
         <Osk
           title={t`New playlist`}
+          placeholder={t`Playlist name`}
           value={playlistDraft}
           onChange={setPlaylistDraft}
           onDone={(value) => {

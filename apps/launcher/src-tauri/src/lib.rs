@@ -4835,6 +4835,7 @@ pub fn run() {
             find_v3_library_in,
             find_existing_install,
             pick_folder,
+            picker::tv_picker_mode,
             picker::picked,
             picker::browse,
             apps_folder_refusal,

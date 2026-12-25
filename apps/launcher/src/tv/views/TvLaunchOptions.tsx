@@ -309,6 +309,7 @@ export function TvLaunchOptions({
       {sub === "args" && (
         <Osk
           title={t`Launch arguments`}
+          placeholder={t`e.g. --fullscreen or %command%`}
           value={argsDraft}
           onChange={setArgsDraft}
           onDone={(value) => {

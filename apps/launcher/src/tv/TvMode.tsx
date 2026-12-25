@@ -2,7 +2,7 @@
  * TV mode itself, loaded when it first opens (TvHost.tsx): its screens, the input it takes from the desktop, and its
  * dialogs over them.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t } from "@lingui/core/macro";
@@ -11,7 +11,7 @@ import { useLauncher } from "../store";
 import { DEFAULT_KEYS, DEFAULT_PAD, suspendSpatialNavigation, withDefaults } from "../spatial";
 import { usePadLabels, usePads } from "../pad-hints";
 import { tvNative } from "./tvNative";
-import { useTvSettings } from "./mode";
+import { setTvPadLast, useTvPadLast, useTvSettings, useTvSpatialOverlay } from "./mode";
 import { useWindowSize } from "./useWindowHeight";
 import { TvContext, type Tv, type InputFamily } from "./context";
 import { keyAction, padAction, type InputAction } from "./input/actions";
@@ -32,14 +32,14 @@ import { ProgramPrompt } from "./programs/ProgramPrompt";
 const familyOf = (kind: string | undefined): InputFamily =>
   kind === "playstation" || kind === "nintendo" || kind === "steam" ? kind : "xbox";
 
-export default function TvMode({ debug, picking, exit }: { debug: boolean; picking: boolean; exit: () => void }) {
+export default function TvMode({ debug, picking, filePicking = false, exit }: { debug: boolean; picking: boolean; filePicking?: boolean; exit: () => void }) {
   const launcher = useLauncher();
   const bridge = useBridge();
   const { settings, set: setSettings } = useTvSettings();
   const pads = usePads();
   const labels = usePadLabels();
   /** Whether a controller was pressed last, not a key: its kind (labels) can be told after the press. */
-  const [padLast, setPadLast] = useState(false);
+  const padLast = useTvPadLast();
   const family: InputFamily = padLast ? familyOf(labels?.kind) : "keyboard";
   // The player's bindings, read when pressed: rebinding on the desktop applies here at once.
   const linux = launcher.config.os === "linux";
@@ -53,14 +53,17 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
   const [events, setEvents] = useState<string[]>([]);
   /** The cursor shows while the mouse moves, and hides again at the first key or button. */
   const [pointer, setPointer] = useState(false);
+  const pointerRef = useRef(pointer);
+  pointerRef.current = pointer;
   /** A game TV mode started is running: input is closed and animations rest. */
   const [inGame, setInGame] = useState(false);
   const { width, height } = useWindowSize();
-  // While the file browser or a question is open, the keys and controllers are its (spatial.ts), not TV mode's. What
-  // was held as it opened or closed is forgotten, and a hold given up: a release it took mustn't leave a direction
-  // repeating, or the next press ignored.
-  const browsing = useRef(picking);
-  browsing.current = picking;
+  const spatialOverlay = useTvSpatialOverlay();
+  // While the TV file browser, a shared dialog, or a spatial.ts-driven Settings section is open, TV mode yields
+  // input; spatial.ts runs for shared dialogs and launcher settings (the TV file browser handles input directly).
+  const overlayBusy = picking || filePicking || spatialOverlay;
+  const browsing = useRef(overlayBusy);
+  browsing.current = overlayBusy;
   const scale = Math.max(0.55, Math.min(height / 720, width / 960) * (launcher.settings.scale ?? 1));
 
   const router = useMemo(() => new InputRouter(), []);
@@ -78,11 +81,15 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
     [router],
   );
   const consoles = useMemo(() => new ConsoleCatalog(launcher.consoles), [launcher.consoles]);
-  useEffect(() => {
-    suspendSpatialNavigation(!picking);
+  useLayoutEffect(() => {
+    const spatialActive = (picking || spatialOverlay) && !filePicking;
+    // When a shared dialog or spatial settings section opens over TV mode while navigating with a controller or
+    // keyboard, ensure focus rings show right away.
+    if (spatialActive && !pointerRef.current) document.documentElement.setAttribute("data-navigating", "");
+    suspendSpatialNavigation(!spatialActive);
     gate.reset();
     router.cancelHold();
-  }, [picking, gate, router]);
+  }, [picking, filePicking, spatialOverlay, gate, router]);
 
   // Keys and controllers only reach the window in front: take it.
   useEffect(() => {
@@ -149,8 +156,25 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
         if (text !== null) {
           e.preventDefault();
           e.stopImmediatePropagation();
-          setPadLast(false);
+          setTvPadLast(false);
           typing(text);
+          return;
+        }
+      }
+      // Physical keyboard shortcuts when not typing in OSK: J opens Jump-to-Console, Home jumps to top of grid.
+      if (down && !e.repeat && !typing && gate.isOpen && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (e.key === "Home") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          setTvPadLast(false);
+          window.dispatchEvent(new CustomEvent("quiver-tv-top"));
+          return;
+        }
+        if ((e.key === "j" || e.key === "J") && router.topLayer === LAYER.view) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          setTvPadLast(false);
+          window.dispatchEvent(new CustomEvent("quiver-tv-jump-console"));
           return;
         }
       }
@@ -161,7 +185,7 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
       if (down) {
         if (e.repeat) return;
         keysDown.set(e.code, action);
-        setPadLast(false);
+        setTvPadLast(false);
         setPointer(false);
       } else keysDown.delete(e.code);
       gate.input(`key:${e.code}`, action, down);
@@ -173,6 +197,26 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
     const onPointer = (e: MouseEvent) => (e.movementX || e.movementY) && setPointer(true);
     window.addEventListener("mousemove", onPointer);
 
+    // Right-stick fast scroll repeat timer (not part of InputAction so rebinding contracts stay intact).
+    let stickTimer: ReturnType<typeof setTimeout> | undefined;
+    const stopStick = () => {
+      clearTimeout(stickTimer);
+      stickTimer = undefined;
+    };
+    const startStick = (dir: -1 | 1) => {
+      stopStick();
+      const fire = () => window.dispatchEvent(new CustomEvent("quiver-tv-fast-scroll", { detail: dir }));
+      fire();
+      const loop = (delay: number) => {
+        stickTimer = setTimeout(() => {
+          if (!gate.isOpen || browsing.current) return stopStick();
+          fire();
+          loop(140);
+        }, delay);
+      };
+      loop(260);
+    };
+
     // The launcher's controller events (gamepad.rs), named as gilrs named the controls.
     const pad = listen<{ key: string; down: boolean }>("pad", ({ payload }) => {
       if (debugRef.current) {
@@ -180,10 +224,36 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
         const line = `${time} ${payload.key} ${payload.down ? "down" : "up"} · ${gate.isOpen ? "open" : "dropped (window not in front)"}`;
         setEvents((e) => [line, ...e].slice(0, 8));
       }
+      if (browsing.current) return stopStick();
+      if (payload.key === "RightStickUp" || payload.key === "RightStickDown") {
+        if (!payload.down) return stopStick();
+        if (gate.isOpen) {
+          setTvPadLast(true);
+          setPointer(false);
+          startStick(payload.key === "RightStickUp" ? -1 : 1);
+        }
+        return;
+      }
+      if (payload.key === "RightThumb") {
+        if (payload.down && gate.isOpen) {
+          setTvPadLast(true);
+          setPointer(false);
+          window.dispatchEvent(new CustomEvent("quiver-tv-top"));
+        }
+        return;
+      }
+      if (payload.key === "LeftThumb") {
+        if (payload.down && gate.isOpen) {
+          setTvPadLast(true);
+          setPointer(false);
+          window.dispatchEvent(new CustomEvent("quiver-tv-jump-console"));
+        }
+        return;
+      }
       const action = padAction(payload.key, bound.current.pad);
-      if (!action || browsing.current) return;
+      if (!action) return;
       if (payload.down && gate.isOpen) {
-        setPadLast(true);
+        setTvPadLast(true);
         setPointer(false);
       }
       gate.input(`pad:${payload.key}`, action, payload.down);
@@ -227,6 +297,7 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
     const exited = native.onAppClosed(onGameEnded);
     const stopped = tvNative.onAppStopped(onGameEnded);
     return () => {
+      stopStick();
       void started.then((stop) => stop());
       void exited.then((stop) => stop());
       void stopped.then((stop) => stop());
@@ -276,7 +347,7 @@ export default function TvMode({ debug, picking, exit }: { debug: boolean; picki
   return (
     <TvContext.Provider value={value}>
       <div
-        className={`tv-root fixed inset-0 z-1000 box-border grid cursor-default select-none grid-cols-[minmax(0,1fr)] grid-rows-[max(44px,calc(var(--u)*64))_minmax(0,1fr)_max(44px,calc(var(--u)*54))] overflow-hidden bg-[#090c12] bg-[image:radial-gradient(calc(var(--u)*1100)_calc(var(--u)*640)_at_12%_-12%,#22324b_0%,transparent_62%),radial-gradient(calc(var(--u)*900)_calc(var(--u)*520)_at_100%_110%,#15233a_0%,transparent_60%),linear-gradient(180deg,#111824_0%,#090c12_100%)] font-['Inter_Variable',Inter,'Segoe_UI',system-ui,sans-serif] text-[#f1f5f9]${settings.reduceMotion ? " tv-reduce-motion" : ""}${picking ? " tv-asking" : ""}${pointer ? " tv-pointer" : ""}${inGame ? " tv-in-game" : ""}`}
+        className={`tv-root fixed inset-0 z-1000 box-border grid cursor-default select-none grid-cols-[minmax(0,1fr)] grid-rows-[max(44px,calc(var(--u)*64))_minmax(0,1fr)_max(44px,calc(var(--u)*54))] overflow-hidden bg-[#090c12] bg-[image:radial-gradient(calc(var(--u)*1100)_calc(var(--u)*640)_at_12%_-12%,#22324b_0%,transparent_62%),radial-gradient(calc(var(--u)*900)_calc(var(--u)*520)_at_100%_110%,#15233a_0%,transparent_60%),linear-gradient(180deg,#111824_0%,#090c12_100%)] font-['Inter_Variable',Inter,'Segoe_UI',system-ui,sans-serif] text-[#f1f5f9]${settings.reduceMotion ? " tv-reduce-motion" : ""}${overlayBusy ? " tv-asking" : ""}${pointer ? " tv-pointer" : ""}${inGame ? " tv-in-game" : ""}`}
         style={{ "--u": `${scale}px` } as CSSProperties}
         role="application"
         aria-label={t`Quiver Launcher, TV mode`}

@@ -47,16 +47,14 @@ test("the top bar's TV button opens TV mode over the desktop, and its Settings g
   }
 });
 
-test("a controller's shoulder buttons go between the tabs, and its triggers to Discover and Downloads", async () => {
+test("a controller's shoulder buttons go between library tabs calmly, and its triggers jump to Discover and Downloads", async () => {
   const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
   try {
     assert.equal(await selectedTab(s2), "Home");
     await watchFlashes(s2);
     await press(s2, "RightTrigger");
     await s2.until(async () => (await selectedTab(s2)) === "All");
-    // Each change flashes the tab's name over the page, and pops it in the tab strip.
-    await flashed(s2, "All");
-    assert.equal(await s2.page.evaluate(() => window.__popped), true);
+    // LB/RB stay calm without popping Flash overlays; LT/RT section jumps confirm with Flash.
     await press(s2, "RightTrigger2");
     await s2.until(async () => (await selectedTab(s2)) === "Discover");
     await flashed(s2, "Discover");
@@ -69,7 +67,7 @@ test("a controller's shoulder buttons go between the tabs, and its triggers to D
   }
 });
 
-test("Discover's consoles row follows the shoulder buttons past the screen's edge, and back round to All, with a sort picked", async () => {
+test("Discover's consoles row follows the shoulder buttons past the screen's edge and back to All, with a sort picked", async () => {
   const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected", width: 900, height: 600 });
   const { page } = s2;
   // More consoles than fit across.
@@ -104,20 +102,24 @@ test("Discover's consoles row follows the shoulder buttons past the screen's edg
     assert.equal(await chips.last().evaluate((c) => c.getBoundingClientRect().left >= c.parentElement.getBoundingClientRect().right), true, "the last starts out of sight");
     const chosen = () => row.locator(CHOSEN).innerText();
     /** RB, and the next console picked before the next press. */
-    const step = async () => {
+    const step = async (btn = "RightTrigger") => {
       const was = await chosen();
-      await press(s2, "RightTrigger");
+      await press(s2, btn);
       await s2.until(async () => (await chosen()) !== was);
     };
     for (let i = 0; i < 40 && (await chosen()) !== last; i++) {
-      await step();
+      await step("RightTrigger");
       assert.equal(await shown(), true, `the console after ${i + 1} steps is on the screen`);
     }
     assert.equal(await chosen(), last);
-    // Past the last: All consoles, at the start again.
-    await step();
+    // At the last console, RB stops cleanly (no wrap-around); holding LB scrubs cleanly back to All consoles.
+    await press(s2, "RightTrigger");
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(await chosen(), last);
+    await s2.pad("LeftTrigger", true);
     await s2.until(async () => (await chosen()) === "All consoles");
-    assert.equal(await shown(), true);
+    await s2.pad("LeftTrigger", false);
+    await s2.until(shown);
   } finally {
     await s2.close();
   }
@@ -160,7 +162,7 @@ test("Discover asks the catalog with the account's saved filters, and their orde
   }
 });
 
-test("on Discover the shoulder buttons step through the consoles, round to All, and Filter (X) narrows them", async () => {
+test("on Discover the shoulder buttons step through the consoles cleanly without wrapping, and Filter (X) narrows them", async () => {
   const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
   const consoles = () => s2.page.locator(".tv-chip-row.consoles .tv-filter:not(.tv-filter-button)");
   const chosen = () => s2.page.locator(".tv-chip-row.consoles .tv-filter.chosen:not(.tv-filter-button)").innerText();
@@ -168,20 +170,19 @@ test("on Discover the shoulder buttons step through the consoles, round to All, 
     await press(s2, "RightTrigger2");
     await s2.until(async () => (await selectedTab(s2)) === "Discover");
     await s2.until(async () => (await chosen()) === "All consoles");
-    // The test catalog's consoles, by year: SNES, then N64; then round to All. Discover stays the tab, and the
-    // console's full name flashes up over the games.
-    await watchFlashes(s2);
+    // The test catalog's consoles, by year: SNES, then N64; RB stops at N64 and LB returns to SNES/All without leaving Discover.
     await press(s2, "RightTrigger");
     await s2.until(async () => (await chosen()) === "SNES");
-    await flashed(s2, "Super Nintendo Entertainment System");
     await press(s2, "RightTrigger");
     await s2.until(async () => (await chosen()) === "N64");
     await press(s2, "RightTrigger");
-    await s2.until(async () => (await chosen()) === "All consoles");
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(await chosen(), "N64");
     await press(s2, "LeftTrigger");
+    await s2.until(async () => (await chosen()) === "SNES");
+    await press(s2, "RightTrigger");
     await s2.until(async () => (await chosen()) === "N64");
     assert.equal(await selectedTab(s2), "Discover");
-    await s2.page.locator(".tv-flash").waitFor({ state: "detached" });
     // Filter: X opens its list from the games, under its button. Its first line is the library's choice, left and right.
     /** What Filter/Sort picked, as the top right shows it. */
     const picks = { innerText: async () => (await s2.page.locator(".tv-filter-summary span").allInnerTexts()).join(", ") };
@@ -323,6 +324,18 @@ test("an install's question about a file Quiver hasn't verified opens over TV mo
     const prompt = s2.page.locator(".unverified-prompt");
     await prompt.waitFor();
     assert.equal(await prompt.evaluate((el) => el.closest("[inert]") === null), true);
+    // Regression: <Dialog> must stay inside .tv-picker-layer (z-1001) so it paints above .tv-root (z-1000), not behind it.
+    assert.equal(await prompt.evaluate((el) => el.closest(".tv-picker-layer") !== null), true, "dialog must stay inside .tv-picker-layer");
+    assert.equal(
+      await prompt.evaluate((el) => {
+        const dialog = el.closest('[role="dialog"]');
+        const r = dialog.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && dialog.contains(hit));
+      }),
+      true,
+      "dialog must be visibly on top of TV mode at its center (not occluded by .tv-root)",
+    );
     assert.match(await prompt.innerText(), /Install a file Quiver didn't check\?|Port-windows-x64\.zip changed/);
     // The controller is the question's: Cancel first, then Install anyway.
     const button = () => s2.page.evaluate(() => document.activeElement?.textContent?.trim());
@@ -413,6 +426,676 @@ test("TV mode's settings are kept in the launcher's, only those changed", async 
     await s2.page.locator(".tv-settings li", { hasText: "Reduce motion" }).click();
     await s2.page.locator(".tv-root.tv-reduce-motion").waitFor();
     assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { reduceMotion: true });
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Easy setup (OwnCopyPrompt) opens visibly over TV mode, shows controller hints, and picks files via the fullscreen TV file browser", async () => {
+  const rom = { id: "rom", label: "Game ROM", destination: "baserom.z64", extensions: ["z64"], accepted: [{ algo: "sha1", value: "ab".repeat(20), label: "US 1.0" }] };
+  const places = [
+    { name: "Desktop", path: "C:\\Users\\Player\\Desktop", kind: "quick" },
+    { name: "Downloads", path: "C:\\Users\\Player\\Downloads", kind: "quick" },
+    { name: "Drive C:", path: "C:\\", kind: "drive", free: 9_700_000_000 },
+    { name: "Drive D:", path: "D:\\", kind: "drive", free: 224_000_000_000 },
+    { name: "Quiver Library", path: "C:\\Games\\Quiver", kind: "library", free: 224_000_000_000 },
+  ];
+  const browse = {
+    "C:\\Users\\Player\\Downloads": {
+      path: "C:\\Users\\Player\\Downloads",
+      parent: "C:\\Users\\Player",
+      entries: [
+        { name: "Subfolder", folder: true },
+        { name: "notes.txt", folder: false, size: 1024 },
+      ],
+      places,
+    },
+    "D:\\": {
+      path: "D:\\",
+      parent: null,
+      entries: [
+        { name: "ROMs", folder: true },
+        { name: "readme.txt", folder: false, size: 512 },
+      ],
+      places,
+    },
+    "D:\\ROMs": {
+      path: "D:\\ROMs",
+      parent: "D:\\",
+      entries: [
+        { name: "baserom.z64", folder: false, size: 33_554_432 },
+        { name: "other.bin", folder: false, size: 4096 },
+      ],
+      places,
+    },
+  };
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\Users\\Player\\Downloads" },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
+    ready: ".tv-tab.selected",
+  });
+  try {
+    // TV mode informs Rust to route file/folder pickers through Quiver's in-app TV file browser.
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "tv_picker_mode" && c.args?.on === true)));
+    await press(s2, "South");
+    const dialog = s2.page.locator(".own-copy-prompt");
+    await dialog.waitFor();
+    assert.equal(await dialog.evaluate((el) => el.closest(".tv-picker-layer") !== null), true, "Easy setup dialog must render inside .tv-picker-layer");
+    assert.equal(
+      await dialog.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && el.contains(hit));
+      }),
+      true,
+      "Easy setup dialog must paint above .tv-root at its center",
+    );
+    assert.equal(await s2.page.locator(".tv-picker-layer[data-ring]").count(), 1, "controller focus ring must be active on .tv-picker-layer");
+    assert.equal(
+      await s2.page.evaluate(() => document.querySelector(".pad-halo")?.classList.contains("off")),
+      true,
+      "desktop .pad-halo must stay hidden while a zoomed .tv-picker-layer dialog is focused",
+    );
+    await s2.page.locator(".tv-dialog-hints").waitFor();
+
+    // Activate "Choose a file…" via controller -> opens the fullscreen TV File Browser above Easy Setup.
+    await s2.until(() => s2.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a file")));
+    await press(s2, "South");
+    const browser = s2.page.locator(".tv-file-browser");
+    await browser.waitFor();
+    assert.equal(
+      await browser.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && el.contains(hit));
+      }),
+      true,
+      "TV File Browser must paint above both TV mode and Easy Setup",
+    );
+    // Sidebar displays Quick access, Drives (with free space), and Game library.
+    await browser.getByText("Drive D:").waitFor();
+    await browser.getByText("Quiver Library").waitFor();
+
+    // Move Left into Places sidebar, navigate down to Drive D:, and open it.
+    await press(s2, "DPadLeft");
+    await browser.locator(".tv-file-places [data-focused='true']").waitFor();
+    const focusedPlace = () => browser.locator(".tv-file-places [data-focused='true']").innerText();
+    for (let i = 0; i < 6 && !(await focusedPlace()).includes("Drive D:"); i++) {
+      const was = await focusedPlace();
+      await press(s2, "DPadDown");
+      await s2.until(async () => (await focusedPlace()) !== was);
+    }
+    assert.match(await focusedPlace(), /Drive D:/);
+    await press(s2, "South");
+    await browser.getByText("ROMs").waitFor();
+
+    // Open ROMs folder (skipping Refresh row), verify .z64 filter hides other.bin until X toggles all files.
+    const focusedRow = () => browser.locator(".tv-file-list [data-focused='true']").innerText();
+    for (let i = 0; i < 4 && !(await focusedRow()).includes("ROMs"); i++) {
+      const was = await focusedRow();
+      await press(s2, "DPadDown");
+      await s2.until(async () => (await focusedRow()) !== was);
+    }
+    await press(s2, "South");
+    await browser.getByText("baserom.z64").waitFor();
+    assert.equal(await browser.getByText("other.bin").count(), 0, "extension filter hides non-matching files by default");
+    await press(s2, "West");
+    await browser.getByText("other.bin").waitFor();
+    await press(s2, "West");
+    await browser.getByText("other.bin").waitFor({ state: "detached" });
+
+    // Select baserom.z64 with South -> closes TV file browser and sends picked path back to Easy Setup.
+    for (let i = 0; i < 4 && !(await focusedRow()).includes("baserom.z64"); i++) {
+      const was = await focusedRow();
+      await press(s2, "DPadDown");
+      await s2.until(async () => (await focusedRow()) !== was);
+    }
+    await press(s2, "South");
+    await browser.waitFor({ state: "detached" });
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "picked" && c.args?.path === "D:\\ROMs\\baserom.z64")));
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV File Browser folder mode picks the current folder with X and hands controller focus right back to Easy Setup on cancel", async () => {
+  const rom = { id: "rom", label: "Switch Game", destination: "game.nsp", extensions: ["nsp"], orFolder: true, accepted: [] };
+  const browse = {
+    "C:\\Games": {
+      path: "C:\\Games",
+      parent: "C:\\",
+      entries: [{ name: "Switch", folder: true }],
+      places: [{ name: "Drive C:", path: "C:\\", kind: "drive", free: 4_000_000_000_000 }],
+    },
+    "C:\\Games\\Switch": {
+      path: "C:\\Games\\Switch",
+      parent: "C:\\Games",
+      entries: [],
+      places: [{ name: "Drive C:", path: "C:\\", kind: "drive", free: 4_000_000_000_000 }],
+    },
+  };
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\Games" },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
+    ready: ".tv-tab.selected",
+  });
+  try {
+    // Open Details: primary CTA says "Set up & play" and toolbar includes "Set up copy".
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").waitFor();
+    await s2.page.locator(".tv-details-actions button", { hasText: "Set up & play" }).waitFor();
+    await s2.page.locator(".tv-details-actions button", { hasText: "Set up copy" }).waitFor();
+
+    // Trigger Easy Setup via "Set up & play", open file picker, cancel immediately, then move Right to "Choose a folder…".
+    await press(s2, "South");
+    await s2.page.locator(".own-copy-prompt").waitFor();
+    await s2.until(() => s2.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a file")));
+    await press(s2, "South");
+    const browser = s2.page.locator(".tv-file-browser");
+    await browser.waitFor();
+    await browser.getByText("3.6 TB free").waitFor();
+    await press(s2, "North");
+    await browser.waitFor({ state: "detached" });
+
+    // Immediate controller D-pad right must work without dropping the press.
+    await press(s2, "DPadRight");
+    await s2.until(() => s2.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a folder")));
+    await press(s2, "South");
+    await browser.waitFor();
+    await browser.getByText("Use this folder").first().waitFor();
+    // Navigate into Switch subfolder and pick it via West (X = Use this folder).
+    const focusedRow = () => browser.locator(".tv-file-list [data-focused='true']").innerText();
+    for (let i = 0; i < 4 && !(await focusedRow()).includes("Switch"); i++) {
+      const was = await focusedRow();
+      await press(s2, "DPadDown");
+      await s2.until(async () => (await focusedRow()) !== was);
+    }
+    await press(s2, "South");
+    await browser.getByText("C:\\Games\\Switch").first().waitFor();
+    await press(s2, "West");
+    await browser.waitFor({ state: "detached" });
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "picked" && c.args?.path === "C:\\Games\\Switch")));
+  } finally {
+    await s2.close();
+  }
+});
+
+test("multi-game packs in TV Details can be navigated and launched with the controller", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" } },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) =>
+      api.setEntry("test-port", {
+        games: [
+          { id: "g1", title: "Alpha Quest", slug: "alpha-quest" },
+          { id: "g2", title: "Beta Odyssey", slug: "beta-odyssey" },
+        ],
+      }),
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").waitFor();
+    await s2.page.locator(".tv-details").getByText("Alpha Quest", { exact: true }).waitFor();
+    await press(s2, "DPadDown");
+    await s2.page.locator(".tv-hints-right", { hasText: "Play Alpha Quest" }).waitFor();
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-hints-right", { hasText: "Play Beta Odyssey" }).waitFor();
+    await press(s2, "South");
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "launch")));
+  } finally {
+    await s2.close();
+  }
+});
+
+test("UpdatePrompt in TV mode supports D-pad/arrow navigation between buttons as well as face-button shortcuts", async () => {
+  const waiting = { ...installed, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version: "0.7.0" } } };
+  const s2 = await openApp({ state: { ...waiting, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  try {
+    // Wait for the catalog check to mark Test Port as having an update waiting before pressing South.
+    await s2.page.getByText("Updates available").waitFor();
+    // Press South on Test Port -> UpdatePrompt opens with Update & play focused.
+    await press(s2, "South");
+    const buttons = s2.page.locator(".tv-dialog-buttons button");
+    await buttons.first().waitFor();
+    assert.equal(await s2.page.locator(".tv-dialog-buttons button[data-focused='true']").innerText(), "Update & play");
+    // Step right twice to "Play without updating" and press South -> launches without updating.
+    await press(s2, "DPadRight");
+    await s2.until(async () => (await s2.page.locator(".tv-dialog-buttons button[data-focused='true']").innerText()) === "Update");
+    await press(s2, "DPadRight");
+    await s2.until(async () => (await s2.page.locator(".tv-dialog-buttons button[data-focused='true']").innerText()) === "Play without updating");
+    await press(s2, "South");
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "launch")));
+  } finally {
+    await s2.close();
+  }
+});
+
+test("L3 opens Jump-to picker and TV Settings has full desktop parity with D-pad tab nav and live controller rebinding", async () => {
+  const browse = {
+    "C:\\ROMs": {
+      path: "C:\\ROMs",
+      parent: "C:\\",
+      entries: [],
+      places: [{ name: "Drive C:", path: "C:\\", kind: "drive", free: 500_000_000_000 }],
+    },
+  };
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\ROMs" },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    // L3 opens Jump-to picker; navigate to Settings tile and open it.
+    await press(s2, "LeftThumb");
+    const jump = s2.page.locator(".tv-console-jump");
+    await jump.waitFor();
+    await jump.getByText("Settings").click();
+    await jump.waitFor({ state: "detached" });
+    await s2.page.locator(".tv-settings").waitFor();
+
+    // D-pad Up from row 0 moves onto the section tabs bar, then D-pad Right glides across ALL desktop sections.
+    await press(s2, "DPadUp");
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "General" }).waitFor();
+    // Desktop-only Settings layout and Discover rows are hidden inside Big TV Mode.
+    assert.equal(await s2.page.locator(".tv-settings-launcher-host").getByText("Settings layout", { exact: true }).count(), 0);
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "UI" }).waitFor();
+    // Desktop-only UI controls (Theme, Full screen, Top Bar, Library look) are hidden; Language and Interface size stay.
+    await s2.page.locator('.tv-settings-launcher-host select[aria-label="Interface size"]').waitFor();
+    assert.equal(await s2.page.locator('.tv-settings-launcher-host [aria-label="Theme"]').count(), 0);
+    assert.equal(await s2.page.locator('.tv-settings-launcher-host [aria-label="Full screen"]').count(), 0);
+    assert.equal(await s2.page.locator(".tv-settings-launcher-host").getByText("Top Bar", { exact: true }).count(), 0);
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "Apps" }).waitFor();
+    // Apps section reuses desktop SectionBody (Game copies, App install folders, Cloud saves, Download cache).
+    await s2.page.locator(".tv-settings-launcher-host").getByText("Game copies", { exact: true }).waitFor();
+
+    // D-pad Right to Navigation: desktop Mouse hover card is hidden; Controller + live Bindings table are front and center.
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "Navigation" }).waitFor();
+    assert.equal(await s2.page.locator('.tv-settings-launcher-host [aria-label="Mouse wheel speed"]').count(), 0);
+    const bindBtn = s2.page.locator('.tv-settings-launcher-host button[aria-label="Forward: controller"]');
+    await bindBtn.waitFor();
+    await bindBtn.click();
+    await s2.until(async () => (await bindBtn.textContent())?.includes("Press a button"));
+    await press(s2, "LeftThumb");
+    await s2.until(async () => !(await bindBtn.textContent())?.includes("Press a button"));
+    const savedPad = await s2.app.execute(
+      () => window.__calls.filter((c) => c.cmd === "write_state" && c.args?.name === "settings").at(-1)?.args?.value?.pad,
+    );
+    assert.ok(savedPad?.forward?.includes("LeftThumb"), `expected Forward bound to LeftThumb, got ${JSON.stringify(savedPad)}`);
+
+    // D-pad Right reaches Quiver App and Integration, then D-pad Left returns all the way to TV Mode.
+    await s2.page.locator('.tv-settings-tabs [data-settings-tab="controllers"]').focus();
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "Quiver App" }).waitFor();
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "Integration" }).waitFor();
+
+    // Pure controller Down into body -> Up back to tabs must stay on Integration (never yank to TV Mode).
+    await press(s2, "DPadDown");
+    await s2.until(async () => s2.page.evaluate(() => Boolean(document.activeElement?.closest(".tv-settings-launcher-host"))));
+    await press(s2, "DPadUp");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "Integration" }).waitFor();
+    assert.equal(
+      await s2.page.evaluate(() => document.activeElement?.getAttribute("data-settings-tab")),
+      "advanced",
+      "DPadUp from top of a Settings section must land back on the same active tab",
+    );
+
+    for (let i = 0; i < 6; i++) await press(s2, "DPadLeft");
+    await s2.page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: "TV Mode" }).waitFor();
+    await press(s2, "DPadDown");
+    await s2.page.locator(".tv-settings .tv-settings-list li.focused", { hasText: "Updates when playing" }).waitFor();
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    // 1. Top bar Search button is reachable via DPadUp + DPadRight and opens OSK on South.
+    await press(s2, "DPadUp");
+    await page.locator('.tv-topbar [data-focused="true"]').waitFor();
+    for (let i = 0; i < 8; i++) {
+      if ((await page.locator('.tv-status-search[data-focused="true"]').count()) > 0) break;
+      const before = await page.evaluate(() => document.querySelector('.tv-topbar [data-focused="true"]')?.outerHTML ?? "");
+      await press(s2, "DPadRight");
+      await s2.until(async () => (await page.evaluate(() => document.querySelector('.tv-topbar [data-focused="true"]')?.outerHTML ?? "")) !== before);
+    }
+    await page.locator('.tv-status-search[data-focused="true"]').waitFor();
+    await press(s2, "South");
+    await page.locator(".tv-osk").waitFor();
+    await press(s2, "East");
+    await page.locator(".tv-osk").waitFor({ state: "detached" });
+
+    // 2. Discover Filter/Sort is reachable via DPadUp -> DPadLeft -> South without needing X.
+    await press(s2, "RightTrigger2");
+    await page.locator(".tv-discover").waitFor();
+    await press(s2, "DPadUp");
+    await press(s2, "DPadLeft");
+    await page.locator(".tv-filter-button.focused").waitFor();
+    await press(s2, "South");
+    await page.locator(".tv-dropdown").waitFor();
+    await press(s2, "East");
+    await page.locator(".tv-dropdown").waitFor({ state: "detached" });
+
+    // 3. TvMods header (Browse / Installed / Sort / Search) is reachable via DPadUp + DPadRight.
+    await press(s2, "LeftTrigger2");
+    await s2.until(async () => (await selectedTab(s2)) !== "Discover");
+    await press(s2, "North");
+    await page.locator(".tv-details").waitFor();
+    for (let i = 0; i < 6; i++) {
+      const label = await page.evaluate(() => document.querySelector(".tv-details-button.focused")?.textContent?.trim() ?? "");
+      if (label.includes("Mods")) break;
+      await press(s2, "DPadRight");
+      await s2.until(async () => (await page.evaluate(() => document.querySelector(".tv-details-button.focused")?.textContent?.trim() ?? "")) !== label);
+    }
+    await press(s2, "South");
+    await page.locator(".tv-mods").waitFor();
+    await press(s2, "DPadUp");
+    await page.locator('.tv-mods [role="tab"][data-focused="true"]').waitFor();
+    await press(s2, "DPadRight");
+    await page.locator('.tv-mods [role="tab"][data-focused="true"]', { hasText: "Installed" }).waitFor();
+    await press(s2, "East");
+    await page.locator(".tv-mods").waitFor({ state: "detached" });
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB and D-pad Up+Left/Right", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").waitFor();
+    await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Overview" }).waitFor();
+    // D-pad Up moves onto the Overview | README | Feedback tabs bar; D-pad Right switches to README.
+    await press(s2, "DPadUp");
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
+    await s2.page.locator(".tv-details-readme").waitFor();
+    // D-pad Right again switches to Feedback, Down enters content.
+    await press(s2, "DPadRight");
+    await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Feedback" }).waitFor();
+    await s2.page.locator(".tv-details-feedback").waitFor();
+    await press(s2, "DPadDown");
+    // LB still steps back to README, LB again to Overview.
+    await press(s2, "LeftTrigger");
+    await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
+    await press(s2, "LeftTrigger");
+    await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Overview" }).waitFor();
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Desktop TV mode: selectable via Settings -> TV mode style, opens couch-scaled desktop without fullscreen TvMode overlay, and exits cleanly", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true } },
+    config: { os: "windows", arch: "x64" },
+  });
+  try {
+    const { page } = s2;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Open Settings -> UI -> choose Desktop TV style.
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.locator(".settings-page").waitFor();
+    await page.locator('.settings-nav [data-section="look"]').click();
+    const interfaceToggle = page.locator(".settings-side-item", { hasText: /Interface/i });
+    await interfaceToggle.waitFor();
+    // In 3-column Settings, hovering a side item opens it (clicking an already-open item closes it).
+    await interfaceToggle.hover();
+    const styleChoice = page.getByRole("group", { name: "TV mode style" });
+    await styleChoice.waitFor();
+    await styleChoice.getByRole("button", { name: "Desktop TV" }).click();
+
+    // Click the topbar TV mode button -> enters Desktop TV (.shell.tv-mode) WITHOUT mounting .tv-root or inerting .tv-desktop.
+    await page.locator(".topbar .tv-button").click();
+    await page.locator(".shell.tv-mode").waitFor();
+    assert.equal(await page.locator(".tv-root").count(), 0, "Desktop TV must not mount Big TV overlay");
+    assert.equal(await page.locator(".tv-desktop[inert]").count(), 0, "Desktop TV must keep desktop interactive");
+    await page.locator(".desktop-tv-clock").waitFor();
+    await page.locator(".exit-desktop-tv").waitFor();
+    // Exiting via the Exit TV pill restores normal desktop mode cleanly.
+    await page.locator(".exit-desktop-tv").click();
+    await page.locator(".shell.tv-mode").waitFor({ state: "detached" });
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up and navigates across tabs and Settings", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on" } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    // Press Up from Home -> focuses the Home tab in the top menu bar.
+    await press(s2, "DPadUp");
+    await page.locator('.tv-topbar [data-tab="home"][data-focused="true"]').waitFor();
+    // Keyboard ArrowRight steps to All, ArrowDown activates All and drops into the grid.
+    await page.keyboard.press("ArrowRight");
+    await page.locator('.tv-topbar [data-tab="all"][data-focused="true"]').waitFor();
+    await page.keyboard.press("ArrowDown");
+    await s2.until(async () => (await selectedTab(s2)) === "All");
+    assert.equal(await page.locator('.tv-topbar [data-focused="true"]').count(), 0);
+
+    // Up from All grid -> LeftStickRight all the way to Settings gear icon, South opens Settings.
+    await press(s2, "DPadUp");
+    await page.locator('.tv-topbar [data-tab="all"][data-focused="true"]').waitFor();
+    for (let i = 0; i < 8; i++) {
+      if ((await page.locator('.tv-status-settings[data-focused="true"]').count()) > 0) break;
+      await press(s2, "DPadRight");
+    }
+    await page.locator('.tv-status-settings[data-focused="true"]').waitFor();
+    await press(s2, "South");
+    await page.locator(".tv-settings").waitFor();
+    await press(s2, "East");
+    await page.locator(".tv-settings").waitFor({ state: "detached" });
+
+    // On Discover, LB/RB glyphs move onto Discover's console filter row (off the top library strip), and stepping consoles doesn't re-pop the Discover tab.
+    await press(s2, "RightTrigger2");
+    await s2.until(async () => (await selectedTab(s2)) === "Discover");
+    assert.equal(await page.locator('.tv-topbar button[aria-label="Previous tab"], .tv-topbar button[aria-label="Next tab"]').count(), 0);
+    assert.equal(await page.locator(".tv-discover-bumper").count(), 2);
+    const discoverBefore = await page.locator('.tv-tab[data-tab="discover"]').evaluate((el) => {
+      window.__discoverTabNode = el;
+      return true;
+    });
+    assert.equal(discoverBefore, true);
+    await press(s2, "RightTrigger");
+    await s2.until(async () => (await page.locator(".tv-chip-row.consoles .tv-filter.chosen:not(.tv-filter-button)").innerText()) !== "All consoles");
+    assert.equal(
+      await page.locator('.tv-tab[data-tab="discover"]').evaluate((el) => el === window.__discoverTabNode),
+      true,
+      "Discover top-bar tab must not remount/pop when stepping Discover console filters",
+    );
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Desktop TV mode: topbar buttons stay visible after controller use on Settings and keypad types into inputs", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true } },
+    config: { os: "windows", arch: "x64" },
+  });
+  try {
+    const { page } = s2;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    // Navigate to Settings on the far right and activate controller pad-look so `.topbar-slider` translates far right.
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.locator(".settings-page").waitFor();
+    await press(s2, "DPadDown");
+    await s2.until(() => page.evaluate(() => document.querySelector("header.topbar")?.hasAttribute("data-pad-look") ?? false));
+
+    // Switch to Big TV, then switch TV mode style to Desktop TV via Big TV Settings.
+    await page.locator(".topbar .tv-button").click();
+    await page.locator(".tv-root").waitFor();
+    await page.locator('.tv-root button[aria-label="Settings"]').click();
+    await page.locator(".tv-settings").waitFor();
+    await page.locator(".tv-settings li", { hasText: /TV mode style/i }).click();
+    await page.locator(".shell.tv-mode").waitFor();
+
+    // Topbar buttons must NOT collapse into the overflow (`···`) menu, and `.topbar-slider` transform must be cleared.
+    await s2.until(() =>
+      page.evaluate(() => {
+        const bar = document.querySelector("header.topbar");
+        return Boolean(bar && !bar.hasAttribute("data-has-overflow") && !bar.hasAttribute("data-pad-look"));
+      }),
+    );
+    const barState = await page.evaluate(() => {
+      const bar = document.querySelector("header.topbar");
+      const slider = bar?.querySelector(".topbar-slider");
+      const overflowed = [...(bar?.querySelectorAll(":scope > [data-topbar-item][data-topbar-overflow]") ?? [])].map(
+        (el) => el.getAttribute("data-topbar-item"),
+      );
+      return {
+        hasOverflow: bar?.hasAttribute("data-has-overflow") ?? false,
+        overflows: bar?.hasAttribute("data-overflows") ?? false,
+        sliderTransform: slider?.style.transform ?? "",
+        overflowed,
+      };
+    });
+    assert.deepEqual(barState.overflowed, [], "Desktop TV topbar must not fold items into More when room is available");
+    assert.equal(barState.hasOverflow, false);
+    assert.equal(barState.overflows, false);
+    assert.equal(barState.sliderTransform, "");
+
+    // Go back to Library so the Library search field is visible, focus it, and open the Desktop TV keypad with controller Confirm (South).
+    await page.locator("header.topbar nav button").first().click();
+    const searchInput = page.locator('input[placeholder*="Search your library"]');
+    await searchInput.waitFor();
+    await searchInput.focus();
+    // Ensure spatial navigation is awake (data-navigating) before pressing Confirm on the input.
+    await page.evaluate(() => document.documentElement.setAttribute("data-navigating", ""));
+    await press(s2, "South");
+    await page.locator(".desktop-osk").waitFor();
+    await new Promise((r) => setTimeout(r, 80));
+
+    // Type 'q' (initial focused key at r=1,c=0), move right to 'w', type 'w', toggle Shift (LeftTrigger2), type 'W', backspace once (West), Space (North), Done (Start).
+    await press(s2, "South");
+    await s2.until(async () => (await searchInput.inputValue()) === "q");
+    await press(s2, "DPadRight");
+    await press(s2, "South");
+    await s2.until(async () => (await searchInput.inputValue()) === "qw");
+    await press(s2, "LeftTrigger2");
+    await press(s2, "South");
+    await s2.until(async () => (await searchInput.inputValue()) === "qwW");
+    await press(s2, "West");
+    await s2.until(async () => (await searchInput.inputValue()) === "qw");
+    await press(s2, "North");
+    await s2.until(async () => (await searchInput.inputValue()) === "qw ");
+    await press(s2, "Start");
+    await page.locator(".desktop-osk").waitFor({ state: "detached" });
+    assert.equal(await searchInput.inputValue(), "qw ");
+    await s2.until(() => page.evaluate(() => document.activeElement?.matches('input[placeholder*="Search your library"]') ?? false));
+
+    // Reopen keypad, type a character, and Cancel (East) -> restores prior text ("qw ").
+    await press(s2, "South");
+    await page.locator(".desktop-osk").waitFor();
+    await press(s2, "South");
+    await s2.until(async () => (await searchInput.inputValue()) === "qw q");
+    await press(s2, "East");
+    await page.locator(".desktop-osk").waitFor({ state: "detached" });
+    assert.equal(await searchInput.inputValue(), "qw ");
+
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Big TV: holding RB scrubs smoothly without page remounts or Flash, stops at last library tab, and Discover collapses Library consoles into one Library tab", async () => {
+  const consoles = ["nes", "snes", "n64", "gcn", "wii", "ps1", "ps2"];
+  const library = consoles.map((c, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: Date.now() - 86400_000 * (i + 1) }));
+  const installs = Object.fromEntries(
+    consoles.map((c, i) => [`entry_app-${i + 1}`, { version: "1.0.0", folder: `app-${i + 1}`, executables: [], installedAt: Date.now() - 3600_000 * (i + 1) }]),
+  );
+  const s2 = await openApp({
+    state: { library, installs, settings: { tvMode: "on" } },
+    prepare: (api) => {
+      api.addApps(consoles.length, (i) => ({ consoles: [consoles[i]] }));
+      api.setConsoles(consoles.map((id) => ({ id, name: `${id.toUpperCase()} Console`, brand: "Nintendo" })));
+    },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    await s2.until(async () => (await page.locator(".tv-tabs .tv-tab").count()) >= consoles.length + 2);
+    // Track how many times .tv-page remounts while holding RB across all library tabs.
+    await page.evaluate(() => {
+      window.__pageRemounts = 0;
+      window.__flashesSeen = [];
+      const main = document.querySelector("main.tv-content");
+      new MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.addedNodes) {
+            if (n instanceof HTMLElement && n.classList.contains("tv-page")) window.__pageRemounts++;
+          }
+        }
+        const f = document.querySelector(".tv-flash")?.textContent;
+        if (f && !window.__flashesSeen.includes(f)) window.__flashesSeen.push(f);
+      }).observe(main, { childList: true, subtree: true });
+    });
+
+    // Hold RB all the way across Home -> All -> NES -> ... -> PS2.
+    await s2.pad("RightTrigger", true);
+    await s2.until(async () => (await page.locator('.tv-tab[data-scrubbing="true"]').count()) === 1);
+    const lastLibTabId = await page.locator(".tv-tabs .tv-tab").last().getAttribute("data-tab");
+    await s2.until(async () => (await page.locator('.tv-tab[data-scrubbing="true"]').getAttribute("data-tab")) === lastLibTabId);
+    // Keep holding past the end: must stay clamped on the last library tab and never spill into Discover!
+    await new Promise((r) => setTimeout(r, 260));
+    assert.equal(await page.locator('.tv-tab[data-scrubbing="true"]').getAttribute("data-tab"), lastLibTabId);
+    const remountsDuringHold = await page.evaluate(() => window.__pageRemounts);
+    // Only the initial tap (Home -> All) mounted a page; none of the held repeat steps remounted .tv-page!
+    assert.equal(remountsDuringHold, 1, `holding RB must not remount pages during scrubbing (saw ${remountsDuringHold})`);
+    assert.deepEqual(await page.evaluate(() => window.__flashesSeen), [], "holding RB must not pop Flash overlays");
+
+    // Release RB -> commits the landed last library tab once!
+    await s2.pad("RightTrigger", false);
+    await s2.until(async () => (await page.locator(".tv-tab.selected").getAttribute("data-tab")) === lastLibTabId);
+    assert.equal(await page.evaluate(() => window.__pageRemounts), 2, "releasing RB commits the target tab once");
+
+    // Switch to Discover via RT -> top bar collapses Library console tabs into a single Library tab.
+    await press(s2, "RightTrigger2");
+    await s2.until(async () => (await selectedTab(s2)) === "Discover");
+    assert.deepEqual(await page.locator(".tv-topbar .tv-tab").allInnerTexts(), ["Library", "Discover", "Downloads"]);
+    assert.equal(await page.locator(".tv-topbar .tv-tabs").count(), 0, "Library console strip is collapsed on Discover");
+
+    // Navigating Up from Discover's console row -> Left -> South on Library returns straight back to the last library tab!
+    await page.locator(".tv-tile.focused").waitFor();
+    await press(s2, "DPadUp");
+    await page.locator(".tv-chip-row.consoles.active").waitFor();
+    await press(s2, "DPadUp");
+    await page.locator('.tv-topbar [data-tab="discover"][data-focused="true"]').waitFor();
+    await press(s2, "DPadLeft");
+    await page.locator('.tv-topbar [data-tab="__library"][data-focused="true"]').waitFor();
+    await press(s2, "South");
+    await s2.until(async () => (await page.locator(".tv-tab.selected").getAttribute("data-tab")) === lastLibTabId);
+
+    assert.deepEqual(s2.errors, []);
   } finally {
     await s2.close();
   }

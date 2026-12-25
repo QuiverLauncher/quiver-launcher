@@ -766,10 +766,10 @@ function ReleaseCard({
               </span>
             )}
             <span className="truncate">{release.version}</span>
-            {!compact && release.prerelease && <PrereleaseTag />}
+            {(!compact || releaseKind === "stable") && release.prerelease && <PrereleaseTag />}
           </strong>
           <small className="muted text-xs text-muted">
-            {compact ? plural(files, { one: "# file", other: "# files" }) : `${fullDate(release.releasedAt)} · ${plural(files, { one: "# file", other: "# files" })}`}
+            {`${fullDate(release.releasedAt)} · ${plural(files, { one: "# file", other: "# files" })}`}
           </small>
         </span>
         {/* Everything right of the name, together: on a narrow screen it goes under the name as one. */}

@@ -239,10 +239,22 @@ export function CatalogViewToggle({
       role="group"
       aria-label={t({ message: "Show", comment: "Toggle between Apps and Games in the catalog" })}
     >
-      <button type="button" className={btn} aria-pressed={value === "apps"} onClick={() => onChange("apps")}>
+      <button
+        type="button"
+        className={btn}
+        aria-pressed={value === "apps"}
+        title={t({ message: "Browse individual ports, recompilations, and tools", comment: "Tooltip on the Apps toggle button in Discover/Catalog" })}
+        onClick={() => onChange("apps")}
+      >
         {t({ message: "Apps", comment: "Catalog view showing individual ports and apps" })}
       </button>
-      <button type="button" className={btn} aria-pressed={value === "games"} onClick={() => onChange("games")}>
+      <button
+        type="button"
+        className={btn}
+        aria-pressed={value === "games"}
+        title={t({ message: "Browse original games and see every port or way to play each one", comment: "Tooltip on the Games toggle button in Discover/Catalog" })}
+        onClick={() => onChange("games")}
+      >
         {t({ message: "Games", comment: "Catalog view grouping results by original game" })}
       </button>
     </div>

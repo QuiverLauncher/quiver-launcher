@@ -104,6 +104,11 @@ export function prefetchReviews(client: Client, slug: string): void {
   answer(appKey.reviews(slug), () => client.reviews(slug, null, FIRST_REVIEWS)).catch(() => {});
 }
 
+/** Drops specific cached keys (e.g. after saving a review so detail/reviews re-fetch fresh data). */
+export function forgetKey(...keys: string[]) {
+  for (const key of keys) kept.delete(key);
+}
+
 /** Forgets everything (a test's next case). */
 export function forgetApps() {
   kept.clear();

@@ -91,9 +91,12 @@ const filterName = () => t({ message: "Filter/Sort", comment: "Discover's button
 type Props = {
   state: DiscoverState;
   memory: Map<string, string>;
+  active?: boolean;
+  onTopEdge?: () => void;
+  onPointerFocus?: () => void;
   focused: TvApp | null;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
@@ -102,8 +105,6 @@ type Props = {
   onGot: (app: TvApp) => void;
   /** The search (the catalog is searched for it, once typing pauses). */
   search: string;
-  /** Shows a name large over the page for a moment (the shell's Flash, one for its tabs and these consoles). */
-  flash: (label: string) => void;
 };
 
 /**
@@ -188,8 +189,8 @@ function ConsoleFilter({
   );
 }
 
-export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDetails, onDownloads, consoleName, onGot, search: typed, flash: showFlash }: Props) {
-  const { bridge, consoles } = useTv();
+export function Discover({ state, memory, active = true, onTopEdge, onPointerFocus, focused, onFocus, onGlobal, back, onDetails, onDownloads, consoleName, onGot, search: typed }: Props) {
+  const { bridge, consoles, tap, touch, router } = useTv();
   const { client, settings: launcherSettings } = useLauncher();
   // Apps the player hid from Browse (browse-hidden.ts) stay out of Discover too.
   const hiddenIds = useMemo(() => new Set((launcherSettings.browseHidden ?? []).map((h) => h.id)), [launcherSettings.browseHidden]);
@@ -205,6 +206,12 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const [genres, setGenres] = useState(state.genres);
   const [consoleId, setConsoleId] = useState(state.consoleId);
   const [zone, setZone] = useState<"consoles" | "grid">("grid");
+  const [focusFilter, showFocusFilter] = useState(false);
+  const focusFilterRef = useRef(false);
+  const setFocusFilter = (on: boolean) => {
+    focusFilterRef.current = on;
+    showFocusFilter(on);
+  };
   const [choosing, setChoosing] = useState(false);
   const [, setLoaded] = useState(0);
   /** Games got during this visit: they stay put, ticked once installed, until Discover is left. */
@@ -307,27 +314,52 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
     ...CONSOLE_FORMS.filter((f) => forms.includes(f)).map((f) => i18n._(FORM_NAMES[f])),
   ];
   const consoleChips = useMemo(() => [{ id: null, label: t`All consoles` }, ...shown.map((c) => ({ id: c.id as string | null, label: c.short }))], [shown]);
-  const at = Math.max(0, consoleChips.findIndex((c) => c.id === consoleId));
+  /** Held LB / RB glides this preview highlight across console chips without intermediate grid reloads until released. */
+  const [scrubConsoleId, showScrubConsoleId] = useState<string | null | undefined>(undefined);
+  const scrubConsoleRef = useRef<string | null | undefined>(undefined);
+  const setScrubConsole = useCallback((next: string | null | undefined) => {
+    scrubConsoleRef.current = next;
+    showScrubConsoleId(next);
+  }, []);
+  const shownConsoleId = scrubConsoleId !== undefined ? scrubConsoleId : consoleId;
+  const at = Math.max(0, consoleChips.findIndex((c) => c.id === shownConsoleId));
 
-  /** The console LB / RB came to, its name large over the games for a moment, so the change can't be missed. */
-  /** Each LB / RB, a new number: the console chip they came to pops again. */
-  const [pop, setPop] = useState(0);
-  const showConsole = (id: string | null) => setConsoleId((state.consoleId = id));
+  const showConsole = useCallback(
+    (id: string | null) => {
+      setScrubConsole(undefined);
+      setConsoleId((state.consoleId = id));
+    },
+    [setScrubConsole, state],
+  );
   /**
-   * Where the console the last press came to is, from the shell's state, which a press changes at once: steps from the
-   * render's `at` lost every press that came before the screen had drawn the one before (a quick thumb on RB).
+   * Where the console the last press came to is, from the shell's state (or live scrub preview), which a press changes
+   * at once: steps from the render's `at` lost every press that came before the screen had drawn the one before.
    */
-  const now = () => Math.max(0, consoleChips.findIndex((c) => c.id === state.consoleId));
-  /** LB / RB: the next or previous of the consoles the filter leaves, after All, round from the last to All. */
-  const shoulders = (action: InputAction) => {
+  const now = () => {
+    const id = scrubConsoleRef.current !== undefined ? scrubConsoleRef.current : state.consoleId;
+    return Math.max(0, consoleChips.findIndex((c) => c.id === id));
+  };
+  /** LB / RB: step along Discover's consoles, stopping cleanly at All consoles and the last console (no wrap-around). */
+  const shoulders = (action: InputAction, repeat = false) => {
     if (action !== "tabPrev" && action !== "tabNext") return false;
+    setFocusFilter(false);
     const by = action === "tabPrev" ? -1 : 1;
-    const next = consoleChips[(now() + by + consoleChips.length) % consoleChips.length];
-    showConsole(next.id);
-    showFlash(next.id ? consoles.get(next.id).name : next.label);
-    setPop((n) => n + 1);
+    const nextIdx = Math.min(consoleChips.length - 1, Math.max(0, now() + by));
+    const next = consoleChips[nextIdx];
+    if (!next) return true;
+    if (repeat) setScrubConsole(next.id);
+    else showConsole(next.id);
     return true;
   };
+  useEffect(
+    () =>
+      router.onRelease((action) => {
+        if ((action === "tabPrev" || action === "tabNext") && scrubConsoleRef.current !== undefined) {
+          showConsole(scrubConsoleRef.current);
+        }
+      }),
+    [router, showConsole],
+  );
   /** X: Filter's list, but on a game that uses X itself. */
   const filterKey = (action: InputAction, game?: TvApp | null) => {
     if (action !== "secondary" || usesX(game)) return false;
@@ -335,7 +367,7 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
     return true;
   };
   const filterHint = { action: "secondary" as const, label: filterName() };
-  const gridGlobal = (action: InputAction) => shoulders(action) || filterKey(action, focused) || onGlobal(action);
+  const gridGlobal = (action: InputAction, repeat = false) => shoulders(action, repeat) || filterKey(action, focused) || onGlobal(action, repeat);
   /** New makers or kinds: the console shown stays only if it's still among those left. */
   const narrow = (nextMakers: string[], nextForms: ConsoleForm[]) => {
     setMakers((state.makers = nextMakers));
@@ -344,19 +376,36 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   };
   const toggled = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-  // The consoles' row: a console shows as soon as it's reached.
+  // The consoles' row: Filter/Sort sits to the left of All consoles so D-pad/stick/arrows reach every control.
   useInputHandler(
     {
-      onAction(action) {
-        if (shoulders(action) || filterKey(action) || onGlobal(action)) return;
-        if (action === "left") showConsole(consoleChips[Math.max(0, now() - 1)].id);
-        else if (action === "right") showConsole(consoleChips[Math.min(consoleChips.length - 1, now() + 1)].id);
-        else if (action === "accept" || action === "down" || action === "back") setZone("grid");
+      onAction(action, repeat) {
+        if (shoulders(action, repeat) || filterKey(action) || onGlobal(action, repeat)) return;
+        if (action === "up") onTopEdge?.();
+        else if (action === "left") {
+          if (focusFilterRef.current) return;
+          const idx = now();
+          if (idx === 0) setFocusFilter(true);
+          else showConsole(consoleChips[idx - 1].id);
+        } else if (action === "right") {
+          if (focusFilterRef.current) setFocusFilter(false);
+          else showConsole(consoleChips[Math.min(consoleChips.length - 1, now() + 1)].id);
+        } else if (action === "accept") {
+          if (focusFilterRef.current) setChoosing(true);
+          else setZone("grid");
+        } else if (action === "down" || action === "back") {
+          setFocusFilter(false);
+          setZone("grid");
+        }
       },
-      hints: () => [{ action: "accept", label: games() }, filterHint, { action: "tabNext", label: consolesHint() }],
+      hints: () => [
+        { action: "accept", label: focusFilter ? filterName() : games() },
+        ...(focusFilter ? [] : [filterHint]),
+        { action: "tabNext", label: consolesHint() },
+      ],
     },
     undefined,
-    zone === "consoles" && !choosing,
+    active && zone === "consoles" && !choosing,
   );
 
   // Filter's list under its button, and the console shown in view.
@@ -368,12 +417,17 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   }, [choosing]);
   useEffect(() => {
     // The console the d-pad is on, else the one shown: never Filter, which is "chosen" too while a pick of its is on.
-    // At the first (All consoles), the row's start, so Filter before it shows too.
+    // At Filter/Sort or the first chip (All consoles), scroll to the row's start so Filter/Sort is always in view.
     const row = consoleRowRef.current;
-    const chip = row?.querySelector(".tv-filter.focused") ?? row?.querySelector(".tv-filter.chosen:not(.tv-filter-button)");
-    if (row && chip && chip === row.querySelector(".tv-filter:not(.tv-filter-button)")) row.scrollLeft = 0;
+    if (!row) return;
+    if (zone === "consoles" && focusFilter) {
+      row.scrollLeft = 0;
+      return;
+    }
+    const chip = row.querySelector(".tv-filter.focused") ?? row.querySelector(".tv-filter.chosen:not(.tv-filter-button)");
+    if (chip && chip === row.querySelector(".tv-filter:not(.tv-filter-button)")) row.scrollLeft = 0;
     else revealInRow(row, chip);
-  }, [zone, consoleId, at]);
+  }, [zone, focusFilter, shownConsoleId, at]);
 
   const loading = filter !== "inLibrary" && page.loading && !page.entries.length;
   /** What the grid shows: each its own place to come back to. */
@@ -395,21 +449,28 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
   const filterChipBase =
     "tv-filter flex-none border font-[inherit] text-[calc(var(--u)*13)] font-semibold transition-[background-color,box-shadow] duration-140 [.tv-root.tv-pointer_&]:cursor-pointer";
   const filterBtnChosen = narrowed || genres.length > 0 || filter !== "all" || sort !== usual;
+  const discoverGlyphBtn =
+    "tv-discover-bumper inline-grid shrink-0 place-items-center border-0 bg-transparent p-0 text-inherit [.tv-root.tv-pointer_&]:cursor-pointer";
 
   return (
     <div className="tv-discover relative grid h-full grid-rows-[calc(var(--u)*50)_calc(var(--u)*52)_minmax(0,1fr)]">
-      <div className="tv-discover-bar flex min-w-0 items-center gap-4 pr-12">
+      <div className="tv-discover-bar flex min-w-0 items-center gap-3 pr-12">
         <div
           ref={consoleRowRef}
-          className={`tv-chip-row consoles flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden pr-6 pl-12 whitespace-nowrap [mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*24)),transparent)] [-webkit-mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*24)),transparent)] transition-opacity duration-160 ease-in-out${zone === "consoles" ? " active opacity-100" : " opacity-75"}`}
+          className={`tv-chip-row consoles flex h-full min-w-0 flex-[0_1_auto] items-center gap-2 overflow-hidden pr-3 pl-12 whitespace-nowrap [mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*18)),transparent)] [-webkit-mask-image:linear-gradient(90deg,#000_0,#000_calc(100%-calc(var(--u)*18)),transparent)] transition-opacity duration-160 ease-in-out${zone === "consoles" ? " active opacity-100" : " opacity-75"}`}
           role="toolbar"
           aria-label={t`Consoles`}
         >
           <button
             ref={filterButton}
             type="button"
-            className={`${filterChipBase} tv-filter-button mr-2.5 inline-flex items-center gap-1.5 rounded-[calc(var(--u)*10)] px-3.5 py-1.5 ${
-              filterBtnChosen ? "chosen border-transparent bg-accent-soft text-[#e0f2fe]" : "border-white/11 bg-white/5 text-text-2"
+            data-focused={active && zone === "consoles" && focusFilter ? "true" : undefined}
+            className={`${filterChipBase} tv-filter-button mr-1.5 inline-flex items-center gap-1.5 rounded-[calc(var(--u)*10)] px-3.5 py-1.5 ${
+              active && zone === "consoles" && focusFilter
+                ? `${filterBtnChosen ? "chosen " : ""}focused border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]`
+                : filterBtnChosen
+                  ? "chosen border-transparent bg-accent-soft text-[#e0f2fe]"
+                  : "border-white/11 bg-white/5 text-text-2"
             }`}
             aria-haspopup="dialog"
             onClick={() => setChoosing(true)}
@@ -418,15 +479,25 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
             {filterName()}
             <ChevronDown aria-hidden="true" className="tv-filter-caret -mr-1 size-3.5" />
           </button>
+          {!touch && (
+            <button
+              type="button"
+              className={`${discoverGlyphBtn} mr-0.5`}
+              aria-label={t({ message: "Previous console", comment: "Discover console filter row: LB button that steps to the previous console" })}
+              onClick={() => tap("tabPrev")}
+            >
+              <Glyph action="tabPrev" />
+            </button>
+          )}
           {consoleChips.map((c, i) => {
-            const isChosen = c.id === consoleId;
-            const isFocused = zone === "consoles" && i === at;
-            const isPop = isChosen && Boolean(pop);
+            const isChosen = c.id === shownConsoleId;
+            const isFocused = active && zone === "consoles" && !focusFilter && i === at;
             return (
               <button
-                key={isPop ? `${c.id ?? "*"}:${pop}` : (c.id ?? "*")}
+                key={c.id ?? "*"}
                 type="button"
-                className={`${filterChipBase} rounded-full px-3.5 py-1.5${isChosen ? " chosen" : ""}${isPop ? " pop animate-[tv-chip-pop_320ms_cubic-bezier(0.2,0.9,0.3,1.3)]" : ""}${
+                data-scrubbing={scrubConsoleId !== undefined && c.id === scrubConsoleId ? "true" : undefined}
+                className={`${filterChipBase} rounded-full px-3.5 py-1.5${isChosen ? " chosen" : ""}${
                   isFocused
                     ? " focused border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]"
                     : isChosen
@@ -440,7 +511,17 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
             );
           })}
         </div>
-        <div className="tv-filter-summary pointer-events-none flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" aria-label={filterName()}>
+        {!touch && (
+          <button
+            type="button"
+            className={`${discoverGlyphBtn} -ml-2`}
+            aria-label={t({ message: "Next console", comment: "Discover console filter row: RB button that steps to the next console" })}
+            onClick={() => tap("tabNext")}
+          >
+            <Glyph action="tabNext" />
+          </button>
+        )}
+        <div className="tv-filter-summary pointer-events-none ml-auto flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" aria-label={filterName()}>
           {search && (
             <span className="searched inline-flex min-w-0 flex-[0_1_auto] items-center gap-1.5 truncate rounded-full border border-[#38bdf866] bg-[#0b1018cc] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#e0f2fe] [&>svg]:size-[calc(var(--u)*13)] [&>svg]:flex-none [&>svg]:text-accent">
               <Search aria-hidden="true" />“{search}”
@@ -494,10 +575,13 @@ export function Discover({ state, memory, focused, onFocus, onGlobal, back, onDe
           if (app.inLibrary && !inLibraryView(app)) setKeptMine((k) => new Set(k).add(app.id));
           onGot(app);
         }}
-        active={zone === "grid" && !choosing}
+        active={active && zone === "grid" && !choosing}
         onEdge={(a) => a === "up" && setZone("consoles")}
         onNearEnd={filter !== "inLibrary" ? loadMore : undefined}
-        onPointerFocus={() => setZone("grid")}
+        onPointerFocus={() => {
+          onPointerFocus?.();
+          setZone("grid");
+        }}
         empty={emptyText}
         moreHints={usesX(focused) ? [{ action: "tabNext", label: consolesHint() }] : [filterHint, { action: "tabNext", label: consolesHint() }]}
       />

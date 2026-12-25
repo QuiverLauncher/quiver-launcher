@@ -27,9 +27,12 @@ type Props = {
   selectedKey: string | null;
   onSelectKey: (key: string) => void;
   memory: Map<string, string>;
+  active?: boolean;
+  onTopEdge?: () => void;
+  onPointerFocus?: () => void;
   focused: TvApp | null;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
@@ -44,6 +47,9 @@ export function Playlists({
   selectedKey,
   onSelectKey,
   memory,
+  active = true,
+  onTopEdge,
+  onPointerFocus,
   focused,
   onFocus,
   onGlobal,
@@ -163,9 +169,10 @@ export function Playlists({
 
   useInputHandler(
     {
-      onAction(action) {
-        if (onGlobal(action)) return;
-        if (action === "left") selectAt(Math.max(0, at - 1));
+      onAction(action, repeat) {
+        if (onGlobal(action, repeat)) return;
+        if (action === "up") onTopEdge?.();
+        else if (action === "left") selectAt(Math.max(0, at - 1));
         else if (action === "right") selectAt(Math.min(ordered.length - 1, at + 1));
         else if (action === "accept" || action === "down") {
           if (apps.length > 0) setZone("grid");
@@ -181,7 +188,7 @@ export function Playlists({
       ],
     },
     undefined,
-    zone === "playlists",
+    active && zone === "playlists",
   );
 
   useEffect(() => {
@@ -222,7 +229,7 @@ export function Playlists({
       >
         {ordered.map((c, i) => {
           const isChosen = c.key === selected?.key;
-          const isFocused = zone === "playlists" && i === at;
+          const isFocused = active && zone === "playlists" && i === at;
           const count = countsByKey.get(c.key);
           return (
             <button
@@ -276,7 +283,7 @@ export function Playlists({
         back={back}
         onDetails={onDetails}
         onDownloads={onDownloads}
-        active={zone === "grid"}
+        active={active && zone === "grid"}
         onEdge={(a) => {
           if (a === "up") setZone("playlists");
           else if (apps.length === 0 && (a === "left" || a === "right")) {
@@ -284,7 +291,10 @@ export function Playlists({
             selectAt(a === "left" ? Math.max(0, at - 1) : Math.min(ordered.length - 1, at + 1));
           }
         }}
-        onPointerFocus={() => setZone("grid")}
+        onPointerFocus={() => {
+          onPointerFocus?.();
+          setZone("grid");
+        }}
         empty={empty}
         moreHints={usesX(focused) ? [] : [{ action: "secondary", label: sortHint() }]}
       />

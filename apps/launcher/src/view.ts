@@ -194,7 +194,19 @@ export const libraryGridStyle = (view: LibraryView) => ({
 
 export type RowOnPad = "off" | "connection" | "input";
 
-export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", artSource: "app", cardScale: 0.8, size: "small", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: false, installedMarks: false, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "dm-sans", hoverDarken: 2, hoverBlur: 0, byGame: true, splitPacks: "smart", details: ["icon"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: true, groupCounts: true, groupRow: true, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
+/** Schema version for library view defaults; bump only when introducing an opt-in defaults table for new installs. */
+export const VIEW_DEFAULTS_VERSION = 1;
+
+/** Couch-friendly library overlay used by Desktop TV mode (4.3-style TV mode over the desktop UI), without overwriting saved desktop settings. */
+export const TV_VIEW: Pick<LibraryView, "layout" | "playlists" | "image" | "cardScale" | "size"> = {
+  layout: "grid",
+  playlists: "top",
+  image: "box",
+  cardScale: 1.3,
+  size: "large",
+};
+
+export const DEFAULT_VIEW: LibraryView = { layout: "grid", playlists: "top", image: "box", artSource: "app", cardScale: 1, size: "medium", names: true, nameOrder: "app", bothNames: true, continuePlaying: true, marks: true, installedMarks: true, hoverColour: 0, fadeUninstalled: true, searchSize: 2, padding: 1, searchAlign: "center", searchLook: "classic", cardButton: "dark", cardClick: "page", cardFont: "inter", hoverDarken: 2, hoverBlur: 0, byGame: false, splitPacks: "smart", details: ["icon", "subtitle"], wrapNames: false, nameLines: "one", letterRows: false, namesInside: false, tallBanner: false, bannerShows: "all", bannerSlides: "5", bannerPlace: "top", bannerScroll: "slides", groupIcons: true, groupBoxes: false, shortNames: false, groupCounts: true, groupRow: false, groupShadow: false, groupRowHover: true, rowOnPad: "off", stickySearch: true, searchShadow: true, arrowScroll: false };
 
 // The choices' names put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const LAYOUTS: [Layout, MessageDescriptor][] = [

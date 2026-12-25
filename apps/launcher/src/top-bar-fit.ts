@@ -70,55 +70,63 @@ function fit(bar: HTMLElement, keep = false): TopBarOverflow {
   // A window still hidden has no width to fit.
   if (!room) return { ids: [], badges: {}, busy: false };
 
-  const items = [...bar.querySelectorAll<HTMLElement>(":scope > [data-topbar-item]")];
-  // Clear previous overflow state before measuring from scratch.
-  for (const el of items) el.removeAttribute("data-topbar-overflow");
-  delete bar.dataset.hasOverflow;
-  delete bar.dataset.overflows;
+  const slider = bar.querySelector<HTMLElement>(":scope > .topbar-slider");
+  const prevSliderDisplay = slider ? slider.style.display : "";
+  // Hide the decorative controller underline while measuring so a previously-translated slider can never inflate bar.scrollWidth.
+  if (slider) slider.style.display = "none";
+  try {
+    const items = [...bar.querySelectorAll<HTMLElement>(":scope > [data-topbar-item]")];
+    // Clear previous overflow state before measuring from scratch.
+    for (const el of items) el.removeAttribute("data-topbar-overflow");
+    delete bar.dataset.hasOverflow;
+    delete bar.dataset.overflows;
 
-  const fits = () => Math.max(bar.offsetWidth, bar.scrollWidth) <= room + 0.5 && !rowWrapped(bar);
+    const fits = () => Math.max(bar.offsetWidth, bar.scrollWidth) <= room + 0.5 && !rowWrapped(bar);
 
-  // From the top each time, so a bar with room again goes back: each step is laid out and measured before anything paints.
-  const from = keep ? Number(bar.dataset.compact ?? 0) : 0;
-  if (!from) delete bar.dataset.compact;
-  for (let level = from + 1; level <= LEVELS && !fits(); level++) bar.dataset.compact = String(level);
+    // From the top each time, so a bar with room again goes back: each step is laid out and measured before anything paints.
+    const from = keep ? Number(bar.dataset.compact ?? 0) : 0;
+    if (!from) delete bar.dataset.compact;
+    for (let level = from + 1; level <= LEVELS && !fits(); level++) bar.dataset.compact = String(level);
 
-  const overflowed = new Set<string>();
-  if (!fits() && items.length > 0) {
-    bar.dataset.hasOverflow = "";
-    const candidates = sortFoldCandidates(
-      items.map((el, order) => {
-        const baseTier = Number(el.dataset.topbarTier ?? 1);
-        const busyOrCurrent = el.getAttribute("aria-current") === "page" || el.hasAttribute("data-busy");
-        return { el, id: el.dataset.topbarItem!, tier: busyOrCurrent ? Math.max(baseTier, 4) : baseTier, order };
-      }),
-    );
-    for (const candidate of candidates) {
-      if (fits()) break;
-      candidate.el.setAttribute("data-topbar-overflow", "");
-      overflowed.add(candidate.id);
+    const overflowed = new Set<string>();
+    if (!fits() && items.length > 0) {
+      bar.dataset.hasOverflow = "";
+      const candidates = sortFoldCandidates(
+        items.map((el, order) => {
+          const baseTier = Number(el.dataset.topbarTier ?? 1);
+          const busyOrCurrent = el.getAttribute("aria-current") === "page" || el.hasAttribute("data-busy");
+          return { el, id: el.dataset.topbarItem!, tier: busyOrCurrent ? Math.max(baseTier, 4) : baseTier, order };
+        }),
+      );
+      for (const candidate of candidates) {
+        if (fits()) break;
+        candidate.el.setAttribute("data-topbar-overflow", "");
+        overflowed.add(candidate.id);
+      }
+      if (overflowed.size === 0) delete bar.dataset.hasOverflow;
     }
-    if (overflowed.size === 0) delete bar.dataset.hasOverflow;
-  }
 
-  if (!fits()) bar.dataset.overflows = "";
+    if (!fits()) bar.dataset.overflows = "";
 
-  // Report overflowed ids in their left-to-right visual order (matching Settings → Top Bar) along with live badge counts.
-  const ids: string[] = [];
-  const badges: Record<string, number> = {};
-  let busy = false;
-  for (const el of items) {
-    const id = el.dataset.topbarItem!;
-    if (!overflowed.has(id)) continue;
-    ids.push(id);
-    const badgeText = el.querySelector(".downloads-count")?.textContent?.trim();
-    if (badgeText) {
-      const n = Number.parseInt(badgeText, 10);
-      if (Number.isFinite(n) && n > 0) badges[id] = n;
+    // Report overflowed ids in their left-to-right visual order (matching Settings → Top Bar) along with live badge counts.
+    const ids: string[] = [];
+    const badges: Record<string, number> = {};
+    let busy = false;
+    for (const el of items) {
+      const id = el.dataset.topbarItem!;
+      if (!overflowed.has(id)) continue;
+      ids.push(id);
+      const badgeText = el.querySelector(".downloads-count")?.textContent?.trim();
+      if (badgeText) {
+        const n = Number.parseInt(badgeText, 10);
+        if (Number.isFinite(n) && n > 0) badges[id] = n;
+      }
+      if (el.hasAttribute("data-busy")) busy = true;
     }
-    if (el.hasAttribute("data-busy")) busy = true;
+    return { ids, badges, busy };
+  } finally {
+    if (slider) slider.style.display = prevSliderDisplay;
   }
-  return { ids, badges, busy };
 }
 
 function sameOverflow(a: TopBarOverflow, b: TopBarOverflow) {
@@ -166,7 +174,7 @@ export function useTopBarFit(bar: RefObject<HTMLElement | null>, onOverflow?: (o
     // Ignore mutations inside `.topbar-more` (its own badge dot) so updating overflow badges never loops.
     const changed = new MutationObserver((records) => {
       const relevant = records.some((r) => !(r.target instanceof Node && el.querySelector(":scope > .topbar-more")?.contains(r.target)));
-      if (relevant) run(el.hasAttribute("data-pad-look"));
+      if (relevant) run(!el.closest(".tv-mode") && el.hasAttribute("data-pad-look"));
     });
     changed.observe(el, { childList: true, subtree: true, characterData: true });
     let gone = false;

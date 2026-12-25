@@ -39,12 +39,14 @@ const formatName = (f: LinuxFormat | undefined) =>
 export function AssetPicker() {
   const { bridge } = useTv();
   const choice = bridge.choice;
-  const [index, setIndex] = useState(0);
+  const [index, showIndex] = useState(0);
+  const atRef = useRef(0);
   const [showAll, setShowAll] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
-    setIndex(0);
+    atRef.current = 0;
+    showIndex(0);
     setShowAll(Boolean(choice && (choice.expandAll || choice.assets.length === 0)));
   }, [choice]);
 
@@ -66,6 +68,12 @@ export function AssetPicker() {
   }, [index, showAll]);
 
   const at = rows.length ? Math.min(index, rows.length - 1) : -1;
+  atRef.current = Math.max(0, at);
+  const setIndex = (i: number) => {
+    const clamped = rows.length ? Math.max(0, Math.min(rows.length - 1, i)) : 0;
+    atRef.current = clamped;
+    showIndex(clamped);
+  };
   const activate = (i: number) => {
     const row = rows[i];
     if (!choice || !row) return;
@@ -77,9 +85,9 @@ export function AssetPicker() {
     {
       onAction(action) {
         if (!choice) return;
-        if (action === "up" && rows.length) setIndex((i) => Math.max(0, i - 1));
-        else if (action === "down" && rows.length) setIndex((i) => Math.min(rows.length - 1, i + 1));
-        else if (action === "accept" && at >= 0) activate(at);
+        if (action === "up" && rows.length) setIndex(atRef.current - 1);
+        else if (action === "down" && rows.length) setIndex(atRef.current + 1);
+        else if (action === "accept" && rows.length) activate(atRef.current);
         else if (action === "back") choice.resolve(null);
       },
       hints: () => [
@@ -148,7 +156,15 @@ export function AssetPicker() {
   };
 
   return (
-    <div className={TV_DIALOG_BACKDROP} role="dialog" aria-modal="true" aria-label={t`Choose a download`}>
+    <div
+      className={TV_DIALOG_BACKDROP}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t`Choose a download`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) choice.resolve(null);
+      }}
+    >
       <section className={TV_DIALOG}>
         <div className={TV_DIALOG_BODY}>
           <h2 className={TV_DIALOG_TITLE}>

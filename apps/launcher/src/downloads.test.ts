@@ -54,11 +54,12 @@ describe("downloadsLine", () => {
 });
 
 describe("sizeLabel", () => {
-  it("reads in KB, MB and GB", () => {
+  it("reads in KB, MB, GB and TB", () => {
     expect(sizeLabel(300)).toBe("1 KB");
     expect(sizeLabel(820 * 1024)).toBe("820 KB");
     expect(sizeLabel(12.34 * 1024 * 1024)).toBe("12.3 MB");
     expect(sizeLabel(1.4 * 1024 ** 3)).toBe("1.4 GB");
+    expect(sizeLabel(3.64 * 1024 ** 4)).toBe("3.6 TB");
   });
 });
 

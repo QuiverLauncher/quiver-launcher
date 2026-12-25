@@ -8,8 +8,9 @@ import { ChevronDown, CircleCheck, CircleDashed, Disc3, FolderOpen, FolderPlus, 
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry, SetupFile } from "@quiverlauncher/api";
+import { SourcedImage, cardSources, heroSources } from "@quiverlauncher/ui";
 import { native, type CheckedCopy, type CopyProgress } from "./native";
-import { useLauncher, type Install, type OwnCopy } from "./store";
+import { bigTvOn, useLauncher, type Install, type OwnCopy } from "./store";
 import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { copiesNeeded, copyFoldersFor, copyNeeded, delivered, EVERY_CONSOLE, ezPillsHidden, ezSetupOff, rankCopies, setupFiles, sizeText, withCopyFolder } from "./own-copy";
 
@@ -200,6 +201,7 @@ export function OwnCopyPrompt() {
   const [launching, setLaunching] = useState(false);
   const needsEdition = Boolean(asking?.editions && asking.editions.length >= 2 && asking.leadPortGameId);
   const open = Boolean(asking && entry && install && (needsEdition || file));
+  const tv = bigTvOn(settings, config);
   const asked = useRef(0);
   // A copy unpacked from the archive the player chose and not yet placed: taken away if they don't go on with it.
   const unpacked = useRef<{ folder: string; dir?: string; file: SetupFile } | null>(null);
@@ -255,14 +257,51 @@ export function OwnCopyPrompt() {
   }, [open, file?.id, asking?.id, folders.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open || !entry || !install || !asking) return null;
+  const bannerArt = entry.libraryArt?.hero ?? entry.libraryArt?.capsule ?? entry.artwork ?? null;
+  const thumbArt = entry.libraryArt?.capsule ?? entry.artwork ?? null;
+  const tvBanner = tv ? (
+    <div className="relative flex items-center gap-4 overflow-hidden border-b border-line bg-[#0e1520] px-6 py-4">
+      {bannerArt && (
+        <SourcedImage
+          className="pointer-events-none absolute inset-0 size-full object-cover opacity-22 [filter:blur(12px)_saturate(1.2)]"
+          sources={heroSources(bannerArt)}
+          alt=""
+          onFail={() => {}}
+        />
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0d141ee6] via-[#0d141ec8] to-[#0d141ee6]" aria-hidden="true" />
+      {thumbArt && (
+        <SourcedImage
+          className="relative z-1 h-16 w-12 shrink-0 rounded-lg border border-white/12 object-cover shadow-md"
+          sources={cardSources(thumbArt, "64px")}
+          alt=""
+          onFail={() => {}}
+        />
+      )}
+      <div className="relative z-1 min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold tracking-[0.08em] text-accent uppercase">
+            <Trans>Easy setup</Trans>
+          </span>
+          {!needsEdition && handled.length + queue.length > 1 && (
+            <span className="rounded-full border border-accent/35 bg-accent/14 px-2 py-0.5 text-[11px] font-semibold text-accent">
+              {t`${handled.length + 1} of ${handled.length + queue.length}`}
+            </span>
+          )}
+        </div>
+        <div className="truncate text-base font-bold text-strong">{entry.projectName}</div>
+      </div>
+    </div>
+  ) : null;
   if (needsEdition && asking.editions && asking.leadPortGameId) {
     const closeEdition = () => {
       setUpCopy(null);
       if (asking.shortcut) void native.shortcutRefuse(asking.shortcut.request, "").catch(() => {});
     };
     return (
-      <Dialog label={t`Choose edition for ${entry.projectName}`} onClose={closeEdition}>
-        <div className="grid gap-4 p-1">
+      <Dialog label={t`Choose edition for ${entry.projectName}`} size={tv ? "wide" : "md"} className="own-copy-prompt" onClose={closeEdition}>
+        {tvBanner}
+        <div className="grid gap-4 px-6 pt-5 pb-6">
           <h2 className={DIALOG_TITLE_CLASS}>
             <Disc3 size={18} className="text-accent" aria-hidden="true" />
             <span>{t`Which edition do you have?`}</span>
@@ -271,13 +310,14 @@ export function OwnCopyPrompt() {
             <Trans>Choose the console copy you own for {entry.projectName}. You can switch editions later.</Trans>
           </p>
           <div className="grid gap-2">
-            {asking.editions.map((ed) => {
+            {asking.editions.map((ed, i) => {
               const consoleLabel = consoleNames[ed.console] ?? ed.console.toUpperCase();
               return (
                 <button
                   key={ed.id}
                   type="button"
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-field px-3.5 py-3 text-left transition-colors hover:border-accent hover:bg-field-hover focus-visible:border-accent focus-visible:outline-none"
+                  autoFocus={i === 0}
+                  className={`flex ${tv ? "min-h-12" : ""} cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-field px-3.5 py-3 text-left transition-colors hover:border-accent hover:bg-field-hover focus-visible:border-accent focus-visible:outline-none`}
                   onClick={() => {
                     setEdition(asking.id, asking.leadPortGameId!, ed.id);
                     setUpCopy(null);
@@ -296,7 +336,7 @@ export function OwnCopyPrompt() {
             })}
           </div>
           <div className="flex justify-end">
-            <button type="button" className="rounded-lg border border-line bg-field px-3.5 py-1.5 text-sm font-medium text-fg hover:bg-field-hover" onClick={closeEdition}>
+            <button type="button" className={`rounded-lg border border-line bg-field px-3.5 ${tv ? "min-h-11 py-2" : "py-1.5"} text-sm font-medium text-fg hover:bg-field-hover`} onClick={closeEdition}>
               <Trans>Cancel</Trans>
             </button>
           </div>
@@ -401,7 +441,7 @@ export function OwnCopyPrompt() {
   const skip = () => (dropUnpacked(), setHandled((h) => [...h, file.id]));
   const askAgain = () => (setCopy(entry.id, file.id, undefined), cancel());
   const choose = async (asFolder = false) => {
-    const path = await native.pickCopy(asFolder ? { ...file, kind: "folder" } : file).catch(() => null);
+    const path = await native.pickCopy(asFolder ? { ...file, kind: "folder" } : file, folders[0]).catch(() => null);
     if (path) void applyCopy(path);
   };
   // A folder of this game's console's copies (or, for a game on several consoles, of every console's), saved in Settings
@@ -421,7 +461,8 @@ export function OwnCopyPrompt() {
   const pct = progress && progress.total > 0 ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : null;
 
   return (
-    <Dialog label={t`Set up your copy for ${name}`} size="md" className="own-copy-prompt" onClose={busy ? () => {} : cancel}>
+    <Dialog label={t`Set up your copy for ${name}`} size={tv ? "wide" : "md"} className="own-copy-prompt" onClose={busy ? () => {} : cancel}>
+      {tvBanner}
       <div className="detail-body flex flex-col gap-3 px-6 pt-5 pb-6">
         {phase.kind === "done" ? (
           <>
@@ -481,7 +522,7 @@ export function OwnCopyPrompt() {
             ) : (
               <div className="row mt-1 grid grid-cols-2 gap-2">
                 <button
-                  className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover"
+                  className={`primary inline-flex ${tv ? "min-h-11" : "min-h-9"} items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover`}
                   autoFocus
                   onClick={() => (
                     close(),
@@ -498,7 +539,7 @@ export function OwnCopyPrompt() {
                   <Play size={16} aria-hidden="true" /> {t({ message: "Play", comment: "Button that starts an app" })}
                 </button>
                 <button
-                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong"
+                  className={`inline-flex ${tv ? "min-h-11" : "min-h-9"} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`}
                   onClick={cancel}
                 >
                   {t`Close`}
@@ -546,7 +587,7 @@ export function OwnCopyPrompt() {
                 return (
                   <>
                     {shown.length > 0 && (
-                      <div className="choices own-copy-choices my-1 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
+                      <div className="choices own-copy-choices -mx-1.5 my-0 grid max-h-[min(42vh,340px)] gap-2 overflow-y-auto overscroll-contain p-1.5 scroll-py-1.5">
                         {shown.map((f, i) => (
                           <button
                             key={f.path}
@@ -610,7 +651,7 @@ export function OwnCopyPrompt() {
             {phase.kind === "inside" && (
               <>
                 <p className="m-0 text-sm text-fg">{t`${fileName(phase.archive)} has more than one file in it that could be your copy. Choose the one ${name} needs.`}</p>
-                <div className="choices own-copy-choices my-1 grid max-h-[min(42vh,340px)] gap-1.5 overflow-y-auto overscroll-contain pr-1">
+                <div className="choices own-copy-choices -mx-1.5 my-0 grid max-h-[min(42vh,340px)] gap-2 overflow-y-auto overscroll-contain p-1.5 scroll-py-1.5">
                   {phase.found.map((f, i) => (
                     <button
                       key={f.path}
@@ -655,13 +696,14 @@ export function OwnCopyPrompt() {
               const count = 2 + Number(hasFolder) + Number(hasSkip) + Number(hasPlayWithout);
               const twoByTwo = count >= 4;
               const btnFlex = twoByTwo || count === 2 ? "w-full" : "flex-auto";
+              const btnH = tv ? "min-h-11" : "min-h-9";
               const primaryBtn = chooseNext
-                ? `primary inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover`
-                : `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
-              const pickerBtn = `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+                ? `primary inline-flex ${btnH} ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent hover:bg-accent-hover`
+                : `inline-flex ${btnH} ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+              const pickerBtn = `inline-flex ${btnH} ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
               const secondaryBtn = twoByTwo
-                ? "inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-transparent px-4 py-[7px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:border-line-strong hover:bg-field/60 hover:text-strong"
-                : `inline-flex min-h-9 ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
+                ? `inline-flex ${btnH} w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-transparent px-4 py-[7px] text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:border-line-strong hover:bg-field/60 hover:text-strong`
+                : `inline-flex ${btnH} ${btnFlex} items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap hover:bg-field-hover hover:text-strong`;
               const pickers = (
                 <>
                   {/* Made anew as the dialog moves on, so autoFocus takes again: a found copy takes focus in its place. */}

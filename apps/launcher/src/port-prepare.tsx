@@ -9,10 +9,10 @@ import { useState } from "react";
 import { Check, Copy, FileText, Minimize2, Play, RotateCcw, Square, TriangleAlert, Wrench } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { OS_NAMES } from "@quiverlauncher/ui";
+import { OS_NAMES, SourcedImage, cardSources, heroSources } from "@quiverlauncher/ui";
 import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { native } from "./native";
-import { useLauncher, usePrepareProgress, type Preparing } from "./store";
+import { bigTvOn, useLauncher, usePrepareProgress, type Preparing } from "./store";
 
 export function PortPreparePrompt() {
   const { preparing } = useLauncher();
@@ -23,14 +23,52 @@ export function PortPreparePrompt() {
 
 const percentOf = (fraction: number | null | undefined) => (fraction == null ? null : Math.round(fraction * 100));
 
+function TvPrepareBanner({ id, name }: { id: string; name: string }) {
+  const { catalog, settings, config } = useLauncher();
+  if (!bigTvOn(settings, config)) return null;
+  const entry = catalog[id];
+  const bannerArt = entry?.libraryArt?.hero ?? entry?.libraryArt?.capsule ?? entry?.artwork ?? null;
+  const thumbArt = entry?.libraryArt?.capsule ?? entry?.artwork ?? null;
+  return (
+    <div className="relative flex items-center gap-4 overflow-hidden border-b border-line bg-[#0e1520] px-6 py-4">
+      {bannerArt && (
+        <SourcedImage
+          className="pointer-events-none absolute inset-0 size-full object-cover opacity-22 [filter:blur(12px)_saturate(1.2)]"
+          sources={heroSources(bannerArt)}
+          alt=""
+          onFail={() => {}}
+        />
+      )}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0d141ee6] via-[#0d141ec8] to-[#0d141ee6]" aria-hidden="true" />
+      {thumbArt && (
+        <SourcedImage
+          className="relative z-1 h-16 w-12 shrink-0 rounded-lg border border-white/12 object-cover shadow-md"
+          sources={cardSources(thumbArt, "64px")}
+          alt=""
+          onFail={() => {}}
+        />
+      )}
+      <div className="relative z-1 min-w-0 flex-1">
+        <span className="text-[11px] font-bold tracking-[0.08em] text-accent uppercase">
+          <Trans>Easy setup</Trans>
+        </span>
+        <div className="truncate text-base font-bold text-strong">{name}</div>
+      </div>
+    </div>
+  );
+}
+
 function Running({ preparing }: { preparing: Preparing }) {
+  const { settings, config } = useLauncher();
+  const tv = bigTvOn(settings, config);
   const { id, name, label } = preparing;
   const progress = usePrepareProgress(id);
   const percent = percentOf(progress?.fraction);
   const title = t`Setting up ${name}`;
   return (
     // It goes on until it ends or is stopped: Escape and a click outside put it aside, still running.
-    <Dialog label={title} size="md" className="port-prepare" onClose={preparing.hide}>
+    <Dialog label={title} size={tv ? "lg" : "md"} className="port-prepare" onClose={preparing.hide}>
+      <TvPrepareBanner id={id} name={name} />
       <div className="detail-body port-prepare-body grid gap-3 px-6 pt-5 pb-6">
         <h2 className={DIALOG_TITLE_CLASS}>
           <Wrench size={18} aria-hidden="true" />
@@ -60,7 +98,7 @@ function Running({ preparing }: { preparing: Preparing }) {
         <div className="row flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="primary inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover"
+            className={`primary inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover`}
             autoFocus
             onClick={preparing.hide}
           >
@@ -68,7 +106,7 @@ function Running({ preparing }: { preparing: Preparing }) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
+            className={`inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong`}
             onClick={preparing.stop}
           >
             <Square size={14} aria-hidden="true" /> <Trans>Stop</Trans>
@@ -111,7 +149,8 @@ function Aside({ preparing }: { preparing: Preparing }) {
 }
 
 function Failed({ preparing }: { preparing: Preparing }) {
-  const { config, installs } = useLauncher();
+  const { config, installs, settings } = useLauncher();
+  const tv = bigTvOn(settings, config);
   const [copied, setCopied] = useState(false);
   const [noLog, setNoLog] = useState(false);
   const failed = preparing.failed!;
@@ -137,6 +176,7 @@ function Failed({ preparing }: { preparing: Preparing }) {
   };
   return (
     <Dialog label={title} size="lg" className="port-prepare" onClose={preparing.close}>
+      <TvPrepareBanner id={preparing.id} name={name} />
       <div className="detail-body port-prepare-body grid gap-3 px-6 pt-5 pb-6">
         <h2 className={DIALOG_TITLE_CLASS}>
           <TriangleAlert size={18} className="text-danger" aria-hidden="true" />
@@ -167,7 +207,7 @@ function Failed({ preparing }: { preparing: Preparing }) {
         )}
         <div className="row flex flex-wrap items-center gap-2">
           <button
-            className="primary inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover"
+            className={`primary inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover`}
             autoFocus
             onClick={preparing.playAnyway}
           >
@@ -175,7 +215,7 @@ function Failed({ preparing }: { preparing: Preparing }) {
           </button>
           <button
             type="button"
-            className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
+            className={`inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong`}
             onClick={preparing.retry}
           >
             <RotateCcw size={15} aria-hidden="true" /> <Trans>Try again</Trans>
@@ -184,23 +224,25 @@ function Failed({ preparing }: { preparing: Preparing }) {
             <>
               <button
                 type="button"
-                className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
+                className={`inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong`}
                 onClick={copy}
               >
                 {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />} {copied ? <Trans>Copied</Trans> : <Trans>Copy</Trans>}
               </button>
-              <button
-                type="button"
-                className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
-                onClick={() => void native.openSetupLog(preparing.id).catch(() => setNoLog(true))}
-              >
-                <FileText size={15} aria-hidden="true" /> <Trans>Open full log</Trans>
-              </button>
+              {!tv && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
+                  onClick={() => void native.openSetupLog(preparing.id).catch(() => setNoLog(true))}
+                >
+                  <FileText size={15} aria-hidden="true" /> <Trans>Open full log</Trans>
+                </button>
+              )}
             </>
           )}
           <button
             type="button"
-            className="inline-flex min-h-9 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong"
+            className={`inline-flex ${tv ? "min-h-11" : "min-h-9"} flex-[1_0_auto] items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-fg transition-colors hover:bg-field-hover hover:text-strong`}
             onClick={preparing.close}
           >
             <Trans>Close</Trans>

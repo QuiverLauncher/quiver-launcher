@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@lingui/core/macro";
 import { native, type PadLabels } from "./native";
-import { tvModeOn, useLauncher } from "./store";
+import { bigTvOn, useLauncher } from "./store";
 import { DEFAULT_PAD, buttonsNow, confirmButton, haloMoved, label, pageArea, quickButton, takesText, withDefaults, type Action, type Bindings } from "./spatial";
 import { boxZoom } from "./zoom";
 import { ArrowUpToLine, Check, ChevronsUpDown, Ellipsis, Keyboard, Play, Undo2 } from "lucide-react";
@@ -134,8 +134,8 @@ export function PadHints() {
   const { settings, config } = useLauncher();
   const pads = usePads();
   const labels = usePadLabels();
-  // Not under TV mode, which has its own: looking again at every change TV mode made, it searched the whole page each step.
-  const shown = pads.length > 0 && !settings.padOff && !settings.padHintsOff && !tvModeOn(settings, config);
+  // Not under fullscreen Big TV mode, which has its own; shown in Desktop TV mode and normal desktop.
+  const shown = pads.length > 0 && !settings.padOff && !settings.padHintsOff && !bigTvOn(settings, config);
   // The button a press of the controller's presses from the focus shows which: the Play or Get that Confirm presses on a
   // library card, where it has a word beside it (not an icon card's round Play, with no room); else the Get (or Play)
   // that Quick action presses (a catalog card's, or the page's), as A opens such a card. Not in Steam's desktop layout,

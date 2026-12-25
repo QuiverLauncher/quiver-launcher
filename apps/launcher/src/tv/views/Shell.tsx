@@ -4,7 +4,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
-import { useTv } from "../context";
+import { useTv, useInputHandler } from "../context";
+import { LAYER } from "../input/router";
 import { inLibraryView, type TvApp } from "../bridge";
 import { resolveConsole } from "../consoles/resolve";
 import { buildTabs, consoleTabId, cycleTab, keepTab } from "../consoles/tabs";
@@ -20,6 +21,7 @@ import { HintBar } from "./HintBar";
 import { Backdrop, GameHeader } from "./GameHeader";
 import { Details } from "./Details";
 import { Settings } from "./Settings";
+import { ConsoleJump } from "./ConsoleJump";
 import { Discover, newDiscoverState } from "./Discover";
 import { Flash, useFlash } from "./Flash";
 import { Downloads } from "./Downloads";
@@ -30,10 +32,10 @@ import { Home } from "./Home";
 import { Playlists } from "./Playlists";
 import { ShelfNavigator } from "../nav/shelf";
 
-type Overlay = { kind: "details"; app: TvApp } | { kind: "menu" } | { kind: "sort" } | null;
+type Overlay = { kind: "details"; app: TvApp } | { kind: "menu" } | { kind: "sort" } | { kind: "jump" } | null;
 
 export function Shell() {
-  const { bridge, settings, setSettings, consoles } = useTv();
+  const { bridge, settings, setSettings, consoles, router } = useTv();
   const { client, collections } = useLauncher();
 
   const consoleOf = useMemo(
@@ -50,10 +52,21 @@ export function Shell() {
 
   const [selectedId, setSelectedId] = useState(() => tabs[0].id);
   const tab = keepTab(tabs, selectedId);
+  const selectedRef = useRef(tab.id);
+  selectedRef.current = tab.id;
   // Its last game uninstalled: the console's tab is gone, so All is shown (and remembered).
   useEffect(() => {
     if (tab.id !== selectedId) setSelectedId(tab.id);
   }, [tab.id, selectedId]);
+  const libraryTabs = useMemo(() => tabs.filter((t) => t.kind !== "discover" && t.kind !== "downloads"), [tabs]);
+  const inLibrary = tab.kind !== "discover" && tab.kind !== "downloads";
+  /** Held LB / RB glides this preview highlight across library tabs without remounting pages until released. */
+  const [scrubId, showScrubId] = useState<string | null>(null);
+  const scrubRef = useRef<string | null>(null);
+  const setScrubId = (next: string | null) => {
+    scrubRef.current = next;
+    showScrubId(next);
+  };
 
   /** Each tab's focused app, so coming back to a tab finds the same tile. */
   const memory = useRef(new Map<string, string>());
@@ -68,26 +81,77 @@ export function Shell() {
   const [typing, setTyping] = useState(false);
   const searchBefore = useRef("");
   const [playlistKey, setPlaylistKey] = useState<string | null>(null);
+  /** Top menu bar focus when the player navigates Up into the tab strip with D-pad / stick / keyboard. */
+  const [topBarFocus, showTopBarFocus] = useState<string | null>(null);
+  const topBarFocusRef = useRef<string | null>(null);
+  const setTopBarFocus = (next: string | null) => {
+    topBarFocusRef.current = next;
+    showTopBarFocus(next);
+  };
+  const topBarItems = useMemo(() => {
+    const end = tabs.filter((t) => t.kind === "discover" || t.kind === "downloads");
+    const sectionTabs = inLibrary ? [...libraryTabs.map((t) => t.id), ...end.map((t) => t.id)] : ["__library", ...end.map((t) => t.id)];
+    return [
+      ...sectionTabs,
+      ...(bridge.config.os !== "android" ? ["__search"] : []),
+      ...(libraryTabs.length >= 4 ? ["__jump"] : []),
+      ...(bridge.config.os !== "android" ? ["__settings"] : []),
+    ];
+  }, [tabs, libraryTabs, inLibrary, bridge.config.os]);
+  const enterTopBar = () => setTopBarFocus(tab.id);
+  const leaveTopBar = () => setTopBarFocus(null);
+
+  // If the focused top-bar tab disappears (e.g. a console's last game uninstalled), snap to the active tab.
+  useEffect(() => {
+    if (topBarFocus && !topBarItems.includes(topBarFocus)) setTopBarFocus(tab.id);
+  }, [topBarFocus, topBarItems, tab.id]);
 
   /** Shows a tab, sliding the page in from the side it's on. */
   const go = (id: string) => {
-    if (id === tab.id) return;
-    setDirection(tabs.findIndex((t) => t.id === id) < tabs.findIndex((t) => t.id === tab.id) ? -1 : 1);
+    setScrubId(null);
+    if (id === selectedRef.current) return;
+    setDirection(tabs.findIndex((t) => t.id === id) < tabs.findIndex((t) => t.id === selectedRef.current) ? -1 : 1);
+    selectedRef.current = id;
     setSelectedId(id);
   };
-  /** The tab LB / RB or LT / RT came to: its name large for a moment, and a pop in the tab strip. */
+  const goRef = useRef(go);
+  goRef.current = go;
+  /** Section jumps (LT / RT), sort picks, and letter jumps briefly confirm their destination. */
   const { flash, show: showFlash } = useFlash();
   const goFlashing = (id: string) => {
-    if (id === tab.id) return;
+    if (id === selectedRef.current) return;
     go(id);
     const to = tabs.find((t) => t.id === id);
     if (to) showFlash(to.label);
   };
-  /** LB / RB: the next or previous tab. */
-  const step = (by: 1 | -1) => {
-    const i = tabs.findIndex((t) => t.id === tab.id);
-    goFlashing(tabs[Math.min(tabs.length - 1, Math.max(0, i + by))].id);
+  /**
+   * LB / RB: steps strictly within Library tabs (Home through Other), stopping at both ends so bumpers never
+   * spill across the divider into Discover. Quick taps switch immediately without flashing; holding scrubs the
+   * strip smoothly and commits once on release.
+   */
+  const step = (by: 1 | -1, repeat = false) => {
+    if (!inLibrary || !libraryTabs.length) return;
+    const cur = scrubRef.current ?? selectedRef.current;
+    const i = Math.max(0, libraryTabs.findIndex((t) => t.id === cur));
+    const next = libraryTabs[Math.min(libraryTabs.length - 1, Math.max(0, i + by))];
+    if (!next) return;
+    if (repeat) {
+      setScrubId(next.id);
+    } else {
+      go(next.id);
+    }
   };
+  useEffect(
+    () =>
+      router.onRelease((action) => {
+        if ((action === "tabPrev" || action === "tabNext") && scrubRef.current !== null) {
+          const target = scrubRef.current;
+          setScrubId(null);
+          goRef.current(target);
+        }
+      }),
+    [router],
+  );
   /** The library tab (Home, All or a console) last shown, to come back to from Discover and Downloads. */
   const library = useRef(tabs[0].id);
   if (tab.kind !== "discover" && tab.kind !== "downloads") library.current = tab.id;
@@ -115,15 +179,19 @@ export function Shell() {
     }
   });
   /** Actions every tab's view leaves to the frame. */
-  const global = (action: InputAction) => {
-    if (action === "tabPrev") step(-1);
-    else if (action === "tabNext") step(1);
+  const global = (action: InputAction, repeat = false) => {
+    if (action === "tabPrev") step(-1, repeat);
+    else if (action === "tabNext") step(1, repeat);
     else if (action === "pagePrev") cycle(-1);
     else if (action === "pageNext") cycle(1);
-    else if (action === "menu") setOverlay({ kind: "menu" });
+    else if (action === "menu") {
+      setScrubId(null);
+      setOverlay({ kind: "menu" });
+    }
     // X in the library's tabs: their order, but on a game that uses X itself.
     else if (action === "secondary" && (grid || tab.kind === "playlists") && !usesX(focused)) setOverlay({ kind: "sort" });
     else if (action === "search") {
+      setScrubId(null);
       // Home and Downloads have nothing to search in: All does.
       if (tab.kind === "home" || tab.kind === "downloads") go("all");
       searchBefore.current = search;
@@ -154,6 +222,60 @@ export function Shell() {
   const openDetails = (app: TvApp) => setOverlay({ kind: "details", app });
   const toDownloads = () => go("downloads");
   const consoleName = (app: TvApp) => consoles.get(consoleOf.get(app.id) ?? resolveConsole(app)).name;
+  const letterKey =
+    settings.sort === "name"
+      ? (a: TvApp) => a.title
+      : settings.sort === "game"
+        ? (a: TvApp) => a.gameTitle
+        : undefined;
+
+  useEffect(() => {
+    const onJumpEvent = () => setOverlay((cur) => (cur?.kind === "jump" ? null : cur === null ? { kind: "jump" } : cur));
+    window.addEventListener("quiver-tv-jump-console", onJumpEvent);
+    return () => window.removeEventListener("quiver-tv-jump-console", onJumpEvent);
+  }, []);
+
+  // Top menu bar D-pad / analog stick / keyboard navigation (Up from any tab enters here; Left/Right glides across
+  // tabs, Discover, Downloads, Jump, and Settings without wrap-around; A/Enter or Down selects and returns to content).
+  useInputHandler(
+    {
+      onAction(action, repeat) {
+        if (action === "tabPrev" || action === "tabNext" || action === "pagePrev" || action === "pageNext" || action === "menu" || action === "search") {
+          setTopBarFocus(null);
+          global(action, repeat);
+          return;
+        }
+        const cur = topBarFocusRef.current ?? tab.id;
+        const idx = Math.max(0, topBarItems.indexOf(cur));
+        if (action === "left") {
+          setTopBarFocus(topBarItems[Math.max(0, idx - 1)]);
+        } else if (action === "right") {
+          setTopBarFocus(topBarItems[Math.min(topBarItems.length - 1, idx + 1)]);
+        } else if (action === "accept") {
+          setTopBarFocus(null);
+          if (cur === "__library") go(keepTab(tabs, library.current).id);
+          else if (cur === "__search") global("search");
+          else if (cur === "__jump") setOverlay({ kind: "jump" });
+          else if (cur === "__settings") setOverlay({ kind: "menu" });
+          else go(cur);
+        } else if (action === "down") {
+          setTopBarFocus(null);
+          if (cur === "__library") go(keepTab(tabs, library.current).id);
+          else if (cur !== "__search" && cur !== "__jump" && cur !== "__settings") go(cur);
+        } else if (action === "back") {
+          setTopBarFocus(null);
+        }
+      },
+      hints: () => [
+        { action: "accept", label: t({ message: "Select", comment: "Controller hint on the TV mode top bar: opens the focused tab or icon" }) },
+        { action: "back", label: t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" }) },
+      ],
+    },
+    LAYER.view,
+    topBarFocus !== null && overlay === null && !typing,
+  );
+
+  const viewActive = topBarFocus === null;
 
   return (
     <>
@@ -161,8 +283,28 @@ export function Shell() {
       <TabStrip
         tabs={tabs}
         selected={tab.id}
-        onSelect={go}
-        pop={flash?.n}
+        scrubId={scrubId}
+        focusedId={topBarFocus}
+        onSelect={(id) => {
+          setTopBarFocus(null);
+          go(id);
+        }}
+        onLibrary={() => {
+          setTopBarFocus(null);
+          go(keepTab(tabs, library.current).id);
+        }}
+        onSearch={() => {
+          setTopBarFocus(null);
+          global("search");
+        }}
+        onJump={() => {
+          setTopBarFocus(null);
+          setOverlay({ kind: "jump" });
+        }}
+        onSettings={() => {
+          setTopBarFocus(null);
+          setOverlay({ kind: "menu" });
+        }}
       />
       <main className="tv-content relative z-1 min-h-0 overflow-hidden">
         <div
@@ -172,6 +314,9 @@ export function Shell() {
           {tab.kind === "home" ? (
             <Home
               nav={homeNav.current}
+              active={viewActive}
+              onTopEdge={enterTopBar}
+              onPointerFocus={leaveTopBar}
               onFocus={setFocused}
               onGlobal={global}
               onDetails={openDetails}
@@ -183,6 +328,9 @@ export function Shell() {
               selectedKey={playlistKey}
               onSelectKey={setPlaylistKey}
               memory={memory.current}
+              active={viewActive}
+              onTopEdge={enterTopBar}
+              onPointerFocus={leaveTopBar}
               focused={focused}
               onFocus={setFocused}
               onGlobal={global}
@@ -200,6 +348,9 @@ export function Shell() {
                 tabId={tab.id}
                 apps={apps}
                 memory={memory.current}
+                active={viewActive}
+                onEdge={(a) => a === "up" && enterTopBar()}
+                onPointerFocus={leaveTopBar}
                 onFocus={setFocused}
                 onGlobal={global}
                 back={toFirst}
@@ -207,12 +358,17 @@ export function Shell() {
                 onDownloads={toDownloads}
                 empty={search ? { title: t`Nothing matches “${search}”`, text: t`Search again, or B to clear the search.` } : undefined}
                 moreHints={usesX(focused) ? [] : [{ action: "secondary", label: sortHint() }]}
+                letterKey={letterKey}
+                onFlash={showFlash}
               />
             </div>
           ) : tab.kind === "discover" ? (
             <Discover
               state={discover.current}
               memory={memory.current}
+              active={viewActive}
+              onTopEdge={enterTopBar}
+              onPointerFocus={leaveTopBar}
               focused={focused}
               onFocus={setFocused}
               onGlobal={global}
@@ -222,10 +378,17 @@ export function Shell() {
               consoleName={consoleName}
               search={search}
               onGot={(app) => settings.afterGet === "library" && goToGame(app)}
-              flash={showFlash}
             />
           ) : (
-            <Downloads onFocus={setFocused} onGlobal={global} back={backToLibrary} onDetails={openDetails} />
+            <Downloads
+              active={viewActive}
+              onTopEdge={enterTopBar}
+              onPointerFocus={leaveTopBar}
+              onFocus={setFocused}
+              onGlobal={global}
+              back={backToLibrary}
+              onDetails={openDetails}
+            />
           )}
         </div>
         <Flash flash={flash} />
@@ -271,7 +434,24 @@ export function Shell() {
       {overlay?.kind === "details" && (
         <Details app={overlay.app} onClose={() => setOverlay(null)} onMenu={() => setOverlay({ kind: "menu" })} />
       )}
-      {overlay?.kind === "menu" && <Settings onClose={() => setOverlay(null)} />}
+      {overlay?.kind === "menu" && (
+        <Settings
+          onClose={() => setOverlay(null)}
+          onOpenEntry={(entry) => {
+            const app = bridge.apps.find((a) => a.id === entry.id || a.slug === entry.slug);
+            setOverlay(app ? { kind: "details", app } : null);
+          }}
+        />
+      )}
+      {overlay?.kind === "jump" && (
+        <ConsoleJump
+          tabs={tabs}
+          selectedId={tab.id}
+          onPickTab={goFlashing}
+          onOpenSettings={() => setOverlay({ kind: "menu" })}
+          onClose={() => setOverlay(null)}
+        />
+      )}
     </>
   );
 }

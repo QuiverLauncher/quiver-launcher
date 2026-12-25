@@ -79,21 +79,33 @@ describe("RepeatFilter", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("repeats a held direction after 380 ms, every 90 ms, then every 45 ms after 1.5 s", () => {
+  it("repeats a held direction after 240 ms, every 75 ms, then every 40 ms after 800 ms", () => {
     filter.input("pad0:DPadRight", "right", true);
     expect(events).toEqual([{ action: "right", phase: "press" }]);
-    vi.advanceTimersByTime(379);
+    vi.advanceTimersByTime(239);
     expect(repeats()).toBe(0);
     vi.advanceTimersByTime(1);
     expect(repeats()).toBe(1);
-    vi.advanceTimersByTime(90);
+    vi.advanceTimersByTime(75);
     expect(repeats()).toBe(2);
-    // 380, 470, … 1460: thirteen by 1.5 s.
-    vi.advanceTimersByTime(1500 - 470);
-    expect(repeats()).toBe(13);
-    // Then 1550, and every 45 ms: 1595, 1640.
-    vi.advanceTimersByTime(140);
-    expect(repeats()).toBe(16);
+    // 240, 315, 390, 465, 540, 615, 690, 765: eight repeats by 800 ms.
+    vi.advanceTimersByTime(800 - 315);
+    expect(repeats()).toBe(8);
+    // Next fires at 840 ms (last scheduled at 765+75), then every 40 ms: 880, 920.
+    vi.advanceTimersByTime(125);
+    expect(repeats()).toBe(11);
+  });
+
+  it("repeats held tab shoulder actions smoothly after 260 ms, every 95 ms", () => {
+    filter.input("pad0:RightTrigger", "tabNext", true);
+    expect(events).toEqual([{ action: "tabNext", phase: "press" }]);
+    vi.advanceTimersByTime(259);
+    expect(repeats()).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(repeats()).toBe(1);
+    vi.advanceTimersByTime(95);
+    expect(repeats()).toBe(2);
+    filter.input("pad0:RightTrigger", "tabNext", false);
   });
 
   it("stops repeating and releases when let go", () => {
@@ -278,5 +290,18 @@ describe("InputRouter", () => {
     router.refresh();
     expect(listener).toHaveBeenCalledTimes(2);
     expect(router.snapshot()).not.toBe(before);
+  });
+
+  it("notifies onRelease listeners when an action is released", () => {
+    const router = new InputRouter();
+    const released: InputAction[] = [];
+    const off = router.onRelease((a) => released.push(a));
+    router.push(handler().h);
+    router.dispatch(press("tabNext"));
+    router.dispatch(release("tabNext"));
+    expect(released).toEqual(["tabNext"]);
+    off();
+    router.dispatch(release("tabPrev"));
+    expect(released).toEqual(["tabNext"]);
   });
 });

@@ -24,7 +24,7 @@ type Props = {
   apps: TvApp[];
   memory: Map<string, string>;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
@@ -41,6 +41,9 @@ type Props = {
   empty?: { title: string; text: string };
   /** What else the buttons do here, after a tile's own (Discover's shoulder buttons). */
   moreHints?: ButtonHint[];
+  /** When sorted alphabetically, right-stick fast scroll jumps letter-by-letter and flashes the letter. */
+  letterKey?: (app: TvApp) => string;
+  onFlash?: (label: string) => void;
 };
 
 /** Sizes at 720p, times the scale. */
@@ -78,7 +81,7 @@ const tileIndex = (target: EventTarget) => {
 const WARM_ROWS = 4;
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 
-export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetails, onDownloads, active = true, onEdge, onNearEnd, onGet, onPointerFocus, empty, moreHints = [] }: Props) {
+export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetails, onDownloads, active = true, onEdge, onNearEnd, onGet, onPointerFocus, empty, moreHints = [], letterKey, onFlash }: Props) {
   const { scale, settings, pointer } = useTv();
   const actions = useTileActions(onDownloads, onGet);
   const scroller = useRef<HTMLDivElement>(null);
@@ -146,8 +149,8 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
   }, [firstRow, lastRow, rows, apps, m.columns, m.tileW]);
 
   useInputHandler({
-    onAction(action) {
-      if (onGlobal(action)) return;
+    onAction(action, repeat) {
+      if (onGlobal(action, repeat)) return;
       const nav = new GridNavigator().reset(apps.length, m.columns, index);
       switch (action) {
         case "up":
@@ -178,6 +181,61 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
     onHold: (action) => action === "secondary" && actions.cancel(app),
     hints: () => [...tileHints(app, back), ...moreHints],
   }, undefined, active);
+
+  // Right-stick fast scroll (letter jump when sorted alphabetically, else page-of-rows jump) & R3/Home back-to-top.
+  const fastRef = useRef({ active, apps, index, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash });
+  fastRef.current = { active, apps, index, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash };
+  useEffect(() => {
+    const letterOf = (a: TvApp, fn: (a: TvApp) => string) => {
+      const ch = fn(a).trim().charAt(0).toUpperCase();
+      return /[A-Z]/.test(ch) ? ch : "#";
+    };
+    const onFastScroll = (e: Event) => {
+      const s = fastRef.current;
+      if (!s.active || !s.apps.length) return;
+      const dir = (e as CustomEvent<number>).detail > 0 ? 1 : -1;
+      if (s.letterKey) {
+        const curLetter = letterOf(s.apps[s.index], s.letterKey);
+        if (dir > 0) {
+          const next = s.apps.findIndex((a, i) => i > s.index && letterOf(a, s.letterKey!) !== curLetter);
+          if (next >= 0) {
+            s.focusAt(next);
+            s.onFlash?.(letterOf(s.apps[next], s.letterKey));
+          }
+        } else {
+          // Step to the first item of the current letter, or if already there, the first item of the previous letter.
+          let firstCur = s.index;
+          while (firstCur > 0 && letterOf(s.apps[firstCur - 1], s.letterKey) === curLetter) firstCur--;
+          let target = firstCur;
+          if (firstCur === s.index && firstCur > 0) {
+            const prevLetter = letterOf(s.apps[firstCur - 1], s.letterKey);
+            target = firstCur - 1;
+            while (target > 0 && letterOf(s.apps[target - 1], s.letterKey) === prevLetter) target--;
+          }
+          if (target !== s.index) {
+            s.focusAt(target);
+            s.onFlash?.(letterOf(s.apps[target], s.letterKey));
+          }
+        }
+        return;
+      }
+      const pageRows = Math.max(2, Math.floor((s.height || 600) / Math.max(1, s.rowH)) - 1);
+      const next = Math.max(0, Math.min(s.apps.length - 1, s.index + dir * pageRows * s.columns));
+      if (next !== s.index) s.focusAt(next);
+    };
+    const onTop = () => {
+      const s = fastRef.current;
+      if (!s.active || !s.apps.length || s.index === 0) return;
+      s.focusAt(0);
+      if (s.letterKey) s.onFlash?.(letterOf(s.apps[0], s.letterKey));
+    };
+    window.addEventListener("quiver-tv-fast-scroll", onFastScroll);
+    window.addEventListener("quiver-tv-top", onTop);
+    return () => {
+      window.removeEventListener("quiver-tv-fast-scroll", onFastScroll);
+      window.removeEventListener("quiver-tv-top", onTop);
+    };
+  }, []);
 
   // More to load when focus nears the end.
   useEffect(() => {

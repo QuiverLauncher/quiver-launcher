@@ -4,6 +4,19 @@
  * settings-page.tsx's useFolding.
  */
 import type { ReactNode, Ref } from "react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+
+/** Shared section IDs and localized labels used by both desktop Settings and TV Mode Settings. */
+export type SettingsSection = "general" | "look" | "apps" | "controllers" | "updates" | "advanced";
+export const SETTINGS_SECTION_LIST: readonly [SettingsSection, MessageDescriptor][] = [
+  ["general", msg`General`],
+  ["look", msg({ message: "UI", comment: "Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks" })],
+  ["apps", msg({ message: "Apps", comment: "Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache" })],
+  ["controllers", msg({ message: "Navigation", comment: "Settings section in the side list: controllers, mouse and scrolling, keys" })],
+  ["updates", msg({ message: "Quiver App", comment: "Settings section: Quiver Launcher itself: its and the apps' updates, bringing a library back from Quiver Launcher 3 or a backup, and setup again" })],
+  ["advanced", msg({ message: "Integration", comment: "Settings section: connecting Quiver to other services, such as GitHub, GitLab and other hosts' tokens" })],
+];
 
 export const SETTINGS_SWITCH_CLASS =
   "m-0 h-5 w-9 flex-none cursor-pointer appearance-none rounded-full bg-line-strong bg-[image:radial-gradient(circle,#fff_6px,transparent_6.5px)] bg-size-[20px_20px] bg-left bg-no-repeat transition-[background-position,background-color] duration-150 ease-in-out checked:bg-[color-mix(in_srgb,var(--accent)_85%,#000)] checked:bg-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45";

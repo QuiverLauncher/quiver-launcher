@@ -23,8 +23,11 @@ import { TV_EMPTY, TV_PROGRESS_BAR } from "./TvPrimitives";
 const SESSION_START = Date.now();
 
 type Props = {
+  active?: boolean;
+  onTopEdge?: () => void;
+  onPointerFocus?: () => void;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
 };
@@ -60,7 +63,7 @@ function hintsFor(row: DownloadRow | undefined, back?: Back): ButtonHint[] {
   return hints;
 }
 
-export function Downloads({ onFocus, onGlobal, back, onDetails }: Props) {
+export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, onGlobal, back, onDetails }: Props) {
   const { bridge, settings } = useTv();
   const actions = useTileActions(() => {});
   const rows = useMemo(() => downloadRows(bridge.apps, SESSION_START), [bridge.apps]);
@@ -89,10 +92,12 @@ export function Downloads({ onFocus, onGlobal, back, onDetails }: Props) {
   };
 
   useInputHandler({
-    onAction(action) {
-      if (onGlobal(action)) return;
-      if (action === "up") move(index - 1);
-      else if (action === "down") move(index + 1);
+    onAction(action, repeat) {
+      if (onGlobal(action, repeat)) return;
+      if (action === "up") {
+        if (index === 0 || !rows.length) onTopEdge?.();
+        else move(index - 1);
+      } else if (action === "down") move(index + 1);
       else if (action === "back") back?.go();
       else act(row, action);
     },
@@ -100,7 +105,7 @@ export function Downloads({ onFocus, onGlobal, back, onDetails }: Props) {
     holdTarget: () => app?.id,
     onHold: (action) => action === "secondary" && actions.cancel(app),
     hints: () => hintsFor(row, back),
-  });
+  }, undefined, active);
 
   if (!rows.length) {
     return (
@@ -123,8 +128,9 @@ export function Downloads({ onFocus, onGlobal, back, onDetails }: Props) {
   return (
     <div className="tv-downloads flex h-full flex-col gap-2 overflow-y-auto px-[calc(var(--u)*120)] py-6 [scrollbar-width:none]" ref={list}>
       {rows.map((r, i) => {
-        const focused = i === index;
+        const focused = active && i === index;
         const click = () => {
+          if (!active) onPointerFocus?.();
           move(i);
           act(r, r.kind === "updateAll" ? "secondary" : "accept");
         };

@@ -30,7 +30,7 @@ import { musicForGame } from "./music";
 import { type SlotSetting, type SoundGroup, type SoundSlot } from "./ui-sound";
 import { appsOfRepository, catalogSlug, movedTo, bestGameArt, customEntry, customKey, folderNameFor, fromKey, freeFolder, isCustom, isLocal, localEntry, localKey, withGame, type CustomApp, type GameArt, type LocalApp } from "./custom";
 import { artFile, artFiles, isArtAddress, type ArtSlot, type Pictures } from "./custom-art";
-import { libraryArtUrls, sameCachedArt, withCachedArt, withRemoteArt, type CachedArt, type RemoteArt } from "./library-art";
+import { libraryArtUrls, withCachedArt, withRemoteArt, type CachedArt, type RemoteArt } from "./library-art";
 import { followTheme, type Theme } from "./theme";
 import type { LibraryView } from "./view";
 import { nearestInterfaceSize, pageZoom } from "./zoom";
@@ -1898,6 +1898,14 @@ async function inTurns<T, R>(items: T[], at: number, work: (item: T) => Promise<
 export const tvModeOn = (settings: Pick<Settings, "tvMode">, config: Pick<Config, "gameMode">) =>
   settings.tvMode === "on" || (settings.tvMode !== "off" && Boolean(config.gameMode));
 
+/** Whether fullscreen Big TV mode (taking over the screen over the desktop) is active. */
+export const bigTvOn = (settings: Pick<Settings, "tvMode" | "tv">, config: Pick<Config, "gameMode">) =>
+  tvModeOn(settings, config) && settings.tv?.style !== "desktop";
+
+/** Whether Desktop TV mode (4.3-style couch-scaled desktop layout in fullscreen) is active. */
+export const desktopTvOn = (settings: Pick<Settings, "tvMode" | "tv">, config: Pick<Config, "gameMode">) =>
+  tvModeOn(settings, config) && settings.tv?.style === "desktop";
+
 /** This computer's preferences; they don't sync. */
 export type Settings = {
   /** The download cache (cache.ts): what it keeps, where, and how much. Unset, off. */
@@ -2155,6 +2163,8 @@ export type Settings = {
   playlistsTipSeen?: boolean;
   /** A library that was here already was looked over once for installs of Quiver Launcher 3's, and any offered were answered. */
   oldInstallsChecked?: boolean;
+  /** Settings defaults baseline version (stamped on new/migrated installs so future default changes never overwrite existing users). */
+  defaultsVersion?: number;
   /** The first start's setup (setup.tsx) was finished or skipped. */
   setupDone?: boolean;
   /**
@@ -2378,9 +2388,10 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
         const usable = usableCatalog((boot.catalog as Record<string, CatalogEntry> | null) ?? {});
         if (settings.scale) settings.scale = nearestInterfaceSize(settings.scale);
         // Apply page zoom before first render so layout effects (such as enterLibrary) measure cards at the final zoom.
+        const desktopTvBoot = desktopTvOn(settings, boot.config!);
         document.documentElement.style.setProperty(
           "zoom",
-          String(pageZoom(settings.scale ?? 1, tvModeOn(settings, boot.config!), window.innerWidth)),
+          String(pageZoom(desktopTvBoot ? Math.max(settings.scale ?? 1, 1.2) : (settings.scale ?? 1), bigTvOn(settings, boot.config!), window.innerWidth)),
         );
         setSaved({
           config: boot.config!,
@@ -2885,9 +2896,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // that needs the player's own copy of the game has the ROM dialog instead (tv/programs/usePrograms.ts).
       if (!id || !installs[id] || !catalog[id] || failure.rom) return;
       track("app_failed", { ...playedRef(appRef(id, catalog[id].slug), installs[id].version), kind: failure.kind });
-      // TV mode says so itself (tv/views/Notices.tsx): the desktop's dialog would wait under it, to greet the player
-      // whenever they leave it.
-      if (!tvModeOn(forUsage.current.settings, config)) setFailed({ ...failure, at: Date.now() });
+      // Big TV mode says so itself (tv/views/Notices.tsx): the desktop's dialog would wait under it, to greet the player
+      // whenever they leave it. Desktop TV mode uses the desktop dialog directly.
+      if (!bigTvOn(forUsage.current.settings, config)) setFailed({ ...failure, at: Date.now() });
     });
     // Once the catalog and the account have had time to come in, so its counts are of the library as it is.
     const counted = setTimeout(() => {
@@ -2953,11 +2964,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // On Linux, Select is a mouse pointer during a game (gamepad.rs), once the player turned it on.
   useEffect(() => void native.selectPointer(Boolean(settings.selectPointer)).catch(() => {}), [settings.selectPointer]);
   const tv = tvModeOn(settings, config);
+  const bigTv = bigTvOn(settings, config);
+  const desktopTv = desktopTvOn(settings, config);
   // Again as the window changes: TV mode's going full screen, or the launcher moving to another screen.
   useEffect(() => {
     let last = document.documentElement.style.getPropertyValue("zoom");
     const apply = () => {
-      const next = String(pageZoom(settings.scale ?? 1, tv, window.innerWidth));
+      const effectiveScale = desktopTv ? Math.max(settings.scale ?? 1, 1.2) : (settings.scale ?? 1);
+      const next = String(pageZoom(effectiveScale, bigTv, window.innerWidth));
       if (next === last) return;
       last = next;
       document.documentElement.style.setProperty("zoom", next);
@@ -2965,7 +2979,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     apply();
     window.addEventListener("resize", apply, { passive: true });
     return () => window.removeEventListener("resize", apply);
-  }, [settings.scale, tv]);
+  }, [settings.scale, bigTv, desktopTv]);
   // TV mode fills the screen, as a console does, and leaving it puts the window back: unless full screen is the
   // player's own choice (Settings), which stays. Not at the start without TV mode, which would undo --fullscreen.
   const wasTv = useRef(false);
@@ -4164,7 +4178,17 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         .libraryArtSync(urls, prune)
         .then((synced) => {
           if (!live || !synced) return;
-          setCachedArt((prev) => (sameCachedArt(prev, synced) ? prev : synced));
+          // Only drop evicted entries mid-session so already-loaded https:// card thumbnails don't re-decode/flash
+          // into quiverart:// on first sync; newly cached files are persisted on disk for the next boot / offline use.
+          setCachedArt((prev) => {
+            let changed = false;
+            const kept: Record<string, string> = {};
+            for (const [url, file] of Object.entries(prev)) {
+              if (Object.hasOwn(synced, url) && synced[url] === file) kept[url] = file;
+              else changed = true;
+            }
+            return changed ? kept : prev;
+          });
         })
         .catch(() => {});
     }, delay);

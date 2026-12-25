@@ -1,18 +1,24 @@
 /**
  * Turns presses and releases into actions. Directions repeat while
- * held: after 380 ms, then every 90 ms, every 45 ms once held 1.5 s. Nothing
- * else repeats. A source is one physical control ("pad0:DPadUp", "key:ArrowUp");
- * two sources holding the same action press it once.
+ * held: after 240 ms, then every 75 ms, every 40 ms once held 800 ms.
+ * Tab shoulder buttons (`tabPrev` / `tabNext`) also repeat smoothly while held
+ * (after 260 ms, every 95 ms) so scrubbing across many console tabs feels effortless.
+ * A source is one physical control ("pad0:DPadUp", "key:ArrowUp"); two sources holding
+ * the same action press it once.
  */
 import { isDirection, type InputAction } from "./actions";
 
 export type InputPhase = "press" | "repeat" | "release";
 export type InputEvent = { action: InputAction; phase: InputPhase };
 
-export const REPEAT_DELAY = 380;
-export const REPEAT_EVERY = 90;
-export const REPEAT_FAST = 45;
-export const FAST_AFTER = 1500;
+export const REPEAT_DELAY = 240;
+export const REPEAT_EVERY = 75;
+export const REPEAT_FAST = 40;
+export const FAST_AFTER = 800;
+export const TAB_REPEAT_DELAY = 260;
+export const TAB_REPEAT_EVERY = 95;
+
+const isTabStep = (a: InputAction) => a === "tabPrev" || a === "tabNext";
 
 export class RepeatFilter {
   /** Which sources hold each action. */
@@ -32,7 +38,8 @@ export class RepeatFilter {
       this.holders.set(action, holders);
       if (holders.size > 1) return;
       this.emit({ action, phase: "press" });
-      if (isDirection(action)) this.schedule(action, this.now(), REPEAT_DELAY);
+      if (isDirection(action)) this.schedule(action, this.now(), REPEAT_DELAY, false);
+      else if (isTabStep(action)) this.schedule(action, this.now(), TAB_REPEAT_DELAY, true);
     } else {
       if (!holders.delete(source) || holders.size) return;
       this.holders.delete(action);
@@ -51,12 +58,13 @@ export class RepeatFilter {
     return this.holders.has(action);
   }
 
-  private schedule(action: InputAction, since: number, delay: number) {
+  private schedule(action: InputAction, since: number, delay: number, tab: boolean) {
     this.timers.set(
       action,
       setTimeout(() => {
         this.emit({ action, phase: "repeat" });
-        this.schedule(action, since, this.now() - since >= FAST_AFTER ? REPEAT_FAST : REPEAT_EVERY);
+        const nextDelay = tab ? TAB_REPEAT_EVERY : this.now() - since >= FAST_AFTER ? REPEAT_FAST : REPEAT_EVERY;
+        this.schedule(action, since, nextDelay, tab);
       }, delay),
     );
   }

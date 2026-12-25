@@ -9,12 +9,13 @@
  * held; a page at a time from the keys). A mouse's side buttons bind with the keys.
  */
 import { listen } from "@tauri-apps/api/event";
-import { aimSlider, headFor, padLookActive, setPadLook } from "./top-bar-look";
+import { aimSlider, headFor, setPadLook } from "./top-bar-look";
 import { hush, sound } from "./ui-sound";
 import { setPadUsed } from "./pad-used";
 import { t } from "@lingui/core/macro";
 import { native, type PadLabels } from "./native";
 import { closePicker, openPicker, pickerPanel } from "./select-picker";
+import { openDesktopOsk } from "./desktop-osk";
 import { boxZoom, windowBox, zoom as interfaceZoom } from "./zoom";
 
 type Direction = "up" | "down" | "left" | "right";
@@ -180,6 +181,8 @@ export function captureNext(kind: "keys" | "pad") {
   capture?.resolve(null);
   return new Promise<string | null>((resolve) => (capture = { kind, resolve }));
 }
+/** Whether a binding capture (`captureNext`) is currently listening for the next key or controller button press. */
+export const isCapturing = () => capture !== null;
 const finish = (binding: string | null) => {
   capture?.resolve(binding);
   capture = null;
@@ -285,10 +288,6 @@ function pressedByCard(el: HTMLElement) {
  * a card's only button, which the card's Confirm presses. Only those `near`
  * passes, if given, which is asked first: the rest is the costly part.
  */
-/** The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons', not the d-pad's. */
-const TOP_BAR_PAGES = ".topbar > nav button, .topbar > .page-button";
-const isPadPage = (el: Element | null | undefined) => Boolean(el && padLookActive() && el.matches(TOP_BAR_PAGES));
-
 function candidates(near?: (el: HTMLElement) => boolean) {
   const scope = pickerPanel() ?? everywhere(DIALOGS).at(-1);
   let pool: HTMLElement[];
@@ -331,8 +330,6 @@ function candidates(near?: (el: HTMLElement) => boolean) {
       !hiddenOnCard(el) &&
       shown(el) &&
       !foldedAway(el) &&
-      // The top bar's pages while a controller's in use (top-bar-look.ts): the shoulder buttons change them, not the d-pad.
-      !isPadPage(el) &&
       (el === document.activeElement || (el.getAttribute("tabindex") !== "-1" && !el.matches(".sidebar-edge, .back-to-top, .sticky-back") && !pressedByCard(el))),
   );
 }
@@ -493,6 +490,108 @@ function landing(direction: Direction, current: HTMLElement, best: HTMLElement, 
   return best;
 }
 
+/**
+ * Row-by-row controller/keyboard navigation inside TV Mode's unified Settings screen
+ * (`.tv-settings-tabs` + `.tv-settings-launcher-host`):
+ * - Down from the active section tab always lands on the very first control in the body (never skipping right-aligned switches).
+ * - Up/Down inside the body always visits every visual row in order (never skipping left-aligned buttons in favor of right-aligned toggles).
+ * - Left/Right stays on the current visual row (or glides across the section tabs).
+ * - Up from the top row always returns to the currently selected section tab (never yanking to a different tab).
+ */
+function moveTvSettings(direction: Direction, current: HTMLElement, all: HTMLElement[]): boolean {
+  if (pickerPanel()) return false;
+  const topDialog = everywhere(DIALOGS).at(-1);
+  if (!topDialog?.matches(".tv-settings")) return false;
+  const inTabs = Boolean(current.closest(".tv-settings-tabs"));
+  const host = current.closest<HTMLElement>(".tv-settings-launcher-host");
+  if (!inTabs && !host) return false;
+
+  if (inTabs) {
+    const tabs = all.filter((el) => el.closest(".tv-settings-tabs"));
+    const idx = tabs.indexOf(current);
+    if (direction === "left" || direction === "right") {
+      const next = tabs[idx + (direction === "right" ? 1 : -1)];
+      if (next) {
+        show(next, true);
+        next.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      return true;
+    }
+    if (direction === "down") {
+      const pane = topDialog.querySelector<HTMLElement>(".tv-settings-launcher-host");
+      const body = all
+        .filter((el) => pane?.contains(el))
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .sort((a, b) => (Math.abs(a.r.top - b.r.top) > 12 ? a.r.top - b.r.top : a.r.left - b.r.left));
+      if (body[0]) {
+        if (pane) easeTo(pane, 0);
+        reveal(body[0].el);
+        show(body[0].el, true);
+      }
+      return true;
+    }
+    return true;
+  }
+
+  // Inside `.tv-settings-launcher-host`
+  const from = current.getBoundingClientRect();
+  const fromCy = (from.top + from.bottom) / 2;
+  const fromCx = (from.left + from.right) / 2;
+  const sameRow = (r: DOMRect) =>
+    Math.abs((r.top + r.bottom) / 2 - fromCy) <= 18 || (r.bottom > from.top + 4 && r.top < from.bottom - 4);
+  const body = all.filter((el) => host!.contains(el)).map((el) => ({ el, r: el.getBoundingClientRect() }));
+
+  if (direction === "left" || direction === "right") {
+    const rowSiblings = body.filter(({ el, r }) => {
+      if (el === current || !sameRow(r)) return false;
+      const cx = (r.left + r.right) / 2;
+      return direction === "left" ? cx < fromCx - 2 : cx > fromCx + 2;
+    });
+    rowSiblings.sort((a, b) => Math.abs((a.r.left + a.r.right) / 2 - fromCx) - Math.abs((b.r.left + b.r.right) / 2 - fromCx));
+    if (rowSiblings[0]) {
+      reveal(rowSiblings[0].el);
+      show(rowSiblings[0].el, true);
+    }
+    return true;
+  }
+
+  if (direction === "down") {
+    const below = body.filter(({ el, r }) => el !== current && !sameRow(r) && (r.top + r.bottom) / 2 > fromCy);
+    if (!below.length) {
+      if (canScroll(host, 1)) easeTo(host!, headed(host!) + Math.round(host!.clientHeight * 0.45));
+      return true;
+    }
+    const minTop = Math.min(...below.map(({ r }) => r.top));
+    const nextRow = below.filter(({ r }) => r.top <= minTop + 20);
+    nextRow.sort((a, b) => Math.abs((a.r.left + a.r.right) / 2 - fromCx) - Math.abs((b.r.left + b.r.right) / 2 - fromCx));
+    const to = nextRow[0].el;
+    reveal(to.closest<HTMLElement>(".toggle, .ql-field, .view-choice, .setting-row") ?? to);
+    show(to, true);
+    return true;
+  }
+
+  // direction === "up"
+  const above = body.filter(({ el, r }) => el !== current && !sameRow(r) && (r.top + r.bottom) / 2 < fromCy);
+  if (above.length) {
+    const maxBottom = Math.max(...above.map(({ r }) => r.bottom));
+    const prevRow = above.filter(({ r }) => r.bottom >= maxBottom - 20);
+    prevRow.sort((a, b) => Math.abs((a.r.left + a.r.right) / 2 - fromCx) - Math.abs((b.r.left + b.r.right) / 2 - fromCx));
+    const to = prevRow[0].el;
+    reveal(to.closest<HTMLElement>(".toggle, .ql-field, .view-choice, .setting-row") ?? to);
+    show(to, true);
+    return true;
+  }
+
+  // Top row reached: scroll host to top and land back on the currently selected section tab.
+  easeTo(host!, 0);
+  const activeTab = topDialog.querySelector<HTMLElement>('.tv-settings-tabs [aria-selected="true"]');
+  if (activeTab) {
+    show(activeTab, true);
+    activeTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  return true;
+}
+
 export function move(direction: Direction) {
   const all = candidates();
   const current = document.activeElement as HTMLElement | null;
@@ -501,6 +600,7 @@ export function move(direction: Direction) {
     const start = libraryStart(all) ?? all.find((el) => !outside?.contains(el)) ?? all[0];
     return start && show(start);
   }
+  if (moveTvSettings(direction, current, all)) return;
   // Down from the Single row layout's cards: nothing, which sit at the window's foot with nothing under them (a step's
   // scroll there moved the page down and back).
   if (direction === "down" && current.closest(".group-row.bottom-row")) return;
@@ -1088,7 +1188,9 @@ function placeHalo() {
   haloFrame = 0;
   if (!halo) return;
   const el = haloFor;
-  const rect = el?.isConnected && !pointing && el !== document.body ? el.getBoundingClientRect() : null;
+  // Dialogs and launcher settings hosted inside TV mode (.tv-picker-layer / .tv-settings) draw their own CSS focus
+  // ring, so the desktop .pad-halo would be misaligned and bleed behind them.
+  const rect = el?.isConnected && !pointing && el !== document.body && !el.closest(".tv-picker-layer, .tv-settings") ? el.getBoundingClientRect() : null;
   haloSeen = rect ? seenAt(rect) : "";
   keepWatching();
   const on = Boolean(rect && rect.width && rect.height);
@@ -1264,7 +1366,15 @@ function startHalo() {
   halo.setAttribute("aria-hidden", "true");
   document.body.appendChild(halo);
   // The ring under the box at once, as the focus comes, rather than a frame later as the box is drawn.
-  document.addEventListener("focusin", (e) => ((haloFor = e.target instanceof Element ? haloTarget(e.target) : null), haloOff() || ringUnder(true), queueHalo()), true);
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      haloFor = e.target instanceof Element ? haloTarget(e.target) : null;
+      if (!haloOff() && haloFor && !haloFor.closest(".tv-picker-layer, .tv-settings")) ringUnder(true);
+      queueHalo();
+    },
+    true,
+  );
   document.addEventListener("focusout", (e) => e.relatedTarget === null && ((haloFor = null), queueHalo()), true);
   // Along with the page as it scrolls (a held d-pad's eased scroll too) and the window as it changes size.
   window.addEventListener("scroll", queueHalo, { capture: true, passive: true });
@@ -1407,7 +1517,10 @@ function aboveKeyboard(field: HTMLElement) {
 function edit(field: HTMLInputElement | HTMLTextAreaElement) {
   field.focus();
   void native.steamKeyboard(true).then((shown) => {
-    if (!shown) return;
+    if (!shown) {
+      if (document.querySelector(".shell.tv-mode, .tv-root")) openDesktopOsk(field);
+      return;
+    }
     document.documentElement.style.setProperty("--steam-keyboard", STEAM_KEYBOARD);
     // Once the room is made: a dialog moves up into it.
     requestAnimationFrame(() => aboveKeyboard(field));
@@ -1510,6 +1623,17 @@ function act(action: Action) {
   // theirs (left and right), gets the direction as an arrow key.
   else if (focused && ownArrow(focused, ARROWS[action as Direction])) {
     focused.dispatchEvent(new KeyboardEvent("keydown", { key: ARROWS[action as Direction], bubbles: true, cancelable: true }));
+  }
+  // Range sliders step with Left/Right on controller and keyboard while Up/Down still leaves them.
+  else if (focused instanceof HTMLInputElement && focused.type === "range" && (action === "left" || action === "right")) {
+    const stepVal = parseFloat(focused.step) || 1;
+    const min = focused.min !== "" ? parseFloat(focused.min) : 0;
+    const max = focused.max !== "" ? parseFloat(focused.max) : 100;
+    const next = Math.max(min, Math.min(max, (parseFloat(focused.value) || 0) + (action === "right" ? stepVal : -stepVal)));
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(focused, String(Number(next.toFixed(4))));
+    focused.dispatchEvent(new Event("input", { bubbles: true }));
+    focused.dispatchEvent(new Event("change", { bubbles: true }));
   }
   else move(action);
 }
@@ -1650,7 +1774,20 @@ function nextTab(step: -1 | 1) {
   const tabs = list ? [...list.querySelectorAll<HTMLElement>(pick)].filter(shown) : [];
   const at = heading && tabs.includes(heading) ? tabs.indexOf(heading) : tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true" || tab.getAttribute("aria-current") === "page");
   const to = tabs[at + step];
-  if (!to) return;
+  if (!to) {
+    // At the first or last inner tab on an app/game page: step along the top bar instead of dead-ending,
+    // so L1 from a Discover game page takes you straight back to Library.
+    if (list && !list.matches(".topbar") && !document.querySelector('[role="dialog"]')) {
+      const bar = [...document.querySelectorAll<HTMLElement>(".topbar")].find(shown);
+      if (bar) {
+        const barTabs = [...bar.querySelectorAll<HTMLElement>("[data-tabs] button, .page-button")].filter(shown);
+        const cur = heading && barTabs.includes(heading) ? barTabs.indexOf(heading) : barTabs.findIndex((tab) => tab.getAttribute("aria-current") === "page" || tab.classList.contains("active"));
+        const target = barTabs[cur + step] ?? (step < 0 ? barTabs[0] : undefined);
+        if (target) return pageFade(target);
+      }
+    }
+    return;
+  }
   const along = list!.contains(document.activeElement);
   // The top bar's pages: the whole page fades out, changes, and fades back in (the focus left where the page puts it).
   if (list!.matches(".topbar")) return pageFade(to);
@@ -1853,19 +1990,6 @@ export function startSpatialNavigation() {
   // Only a real move, not one the browser makes up as the page scrolls under a resting mouse.
   // The box goes with it: never the controller's box and the mouse's pick both at once.
   window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && (navigating(false), setPadLook(false), pointing || ((pointing = true), queueHalo())), { passive: true });
-  // The top bar's pages while a controller's in use (top-bar-look.ts) are the shoulder buttons' alone, never focused:
-  // the focus put there (a page changed from them) goes on into the page, the first thing on it, without a box on them.
-  document.addEventListener("focusin", (e) => {
-    const on = e.target instanceof Element && isPadPage(e.target);
-    if (!on) return;
-    requestAnimationFrame(() => {
-      if (!isPadPage(document.activeElement)) return;
-      const bar = topBar();
-      const to = candidates().find((el) => !bar?.contains(el));
-      if (to) show(to);
-      else (document.activeElement as HTMLElement).blur();
-    });
-  }, true);
   window.addEventListener("wheel", () => (navigating(false), pointing || ((pointing = true), queueHalo())), { passive: true, capture: true });
   // Back in front (from minimised, or another window) as a controller or the keys left it: the focus's ring
   // shows again, which the browser doesn't always put back. Focus put on what has it does nothing, so it's
@@ -1901,12 +2025,8 @@ export function startSpatialNavigation() {
       return again(450);
     }
     if (!action) return;
-    // The top bar as a controller has it: its pages in the middle, for the shoulder buttons (top-bar-look.ts).
+    // The top bar as a controller has it: its underline indicator tracks the active page (top-bar-look.ts).
     setPadLook(true);
-    // The focus left on one of its pages (by a click): never the controller's, whose box would show there. Let go, so
-    // the press starts from the page as if nothing had it.
-    const left = document.activeElement;
-    if (left instanceof HTMLElement && left.matches(".topbar nav button, .topbar > .page-button")) left.blur();
     if (scroll) return glide(scroll);
     act(action);
     if (action === "confirm" || action === "back" || action === "forward" || action === "options" || action === "quick" || action === "top" || action === "prevTab" || action === "nextTab") return;

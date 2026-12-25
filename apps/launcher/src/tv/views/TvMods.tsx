@@ -76,10 +76,19 @@ function DepsConfirmDialog({
     { action: "accept", label: t`Install all` },
     { action: "back", label: t`Cancel` },
   ];
+  const [focused, setFocused] = useState(0);
+  const atRef = useRef(0);
+  const moveTo = (i: number) => {
+    const next = Math.max(0, Math.min(1, i));
+    atRef.current = next;
+    setFocused(next);
+  };
   useInputHandler(
     {
       onAction(action) {
-        if (action === "accept") onConfirm();
+        if (action === "left" || action === "up") moveTo(atRef.current - 1);
+        else if (action === "right" || action === "down") moveTo(atRef.current + 1);
+        else if (action === "accept") (atRef.current === 0 ? onConfirm() : onCancel());
         else if (action === "back") onCancel();
       },
       hints: () => hints,
@@ -87,7 +96,15 @@ function DepsConfirmDialog({
     LAYER.dialog,
   );
   return (
-    <div className={TV_DIALOG_BACKDROP} role="dialog" aria-modal="true" aria-label={t`Required mods`}>
+    <div
+      className={TV_DIALOG_BACKDROP}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t`Required mods`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
       <section className={TV_DIALOG}>
         <div className={TV_DIALOG_BODY}>
           <h2 className={TV_DIALOG_TITLE}>
@@ -105,10 +122,22 @@ function DepsConfirmDialog({
             ))}
           </ul>
           <div className={TV_DIALOG_BUTTONS}>
-            <button type="button" className={TV_DIALOG_BUTTON_PRIMARY} onClick={onConfirm}>
+            <button
+              type="button"
+              data-focused={focused === 0 ? "true" : undefined}
+              className={focused === 0 ? TV_DIALOG_BUTTON_PRIMARY : TV_DIALOG_BUTTON}
+              onMouseMove={() => moveTo(0)}
+              onClick={onConfirm}
+            >
               <Glyph action="accept" size={22} /> {t`Install all`}
             </button>
-            <button type="button" className={TV_DIALOG_BUTTON} onClick={onCancel}>
+            <button
+              type="button"
+              data-focused={focused === 1 ? "true" : undefined}
+              className={focused === 1 ? TV_DIALOG_BUTTON_PRIMARY : TV_DIALOG_BUTTON}
+              onMouseMove={() => moveTo(1)}
+              onClick={onCancel}
+            >
               <Glyph action="back" size={22} /> {t`Cancel`}
             </button>
           </div>
@@ -130,13 +159,23 @@ function ModFilePickerDialog({
   onPick: (file: ModFile) => void;
   onCancel: () => void;
 }) {
-  const [index, setIndex] = useState(0);
+  const [index, showIndex] = useState(0);
+  const atRef = useRef(0);
+  const setIndex = (i: number) => {
+    const clamped = Math.max(0, Math.min(files.length - 1, i));
+    atRef.current = clamped;
+    showIndex(clamped);
+  };
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector(".focused")?.scrollIntoView({ block: "nearest" });
+  }, [index]);
   useInputHandler(
     {
       onAction(action) {
-        if (action === "up") setIndex((i) => Math.max(0, i - 1));
-        else if (action === "down") setIndex((i) => Math.min(files.length - 1, i + 1));
-        else if (action === "accept" && files[index]) onPick(files[index]);
+        if (action === "up") setIndex(atRef.current - 1);
+        else if (action === "down") setIndex(atRef.current + 1);
+        else if (action === "accept" && files[atRef.current]) onPick(files[atRef.current]);
         else if (action === "back") onCancel();
       },
       hints: () => [
@@ -147,13 +186,21 @@ function ModFilePickerDialog({
     LAYER.dialog,
   );
   return (
-    <div className={TV_DIALOG_BACKDROP} role="dialog" aria-modal="true" aria-label={t`Choose a mod file`}>
+    <div
+      className={TV_DIALOG_BACKDROP}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t`Choose a mod file`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
+    >
       <section className={TV_DIALOG}>
         <div className={TV_DIALOG_BODY}>
           <h2 className={TV_DIALOG_TITLE}>
             <Download aria-hidden="true" /> {t`Which file of ${pkg.name}?`}
           </h2>
-          <ul className={TV_ASSET_LIST}>
+          <ul ref={listRef} className={TV_ASSET_LIST}>
             {files.map((f, i) => (
               <li
                 key={f.name}
@@ -200,8 +247,24 @@ export function TvMods({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [askingDeps, setAskingDeps] = useState<{ pkg: ModPackage; missing: ModPackage[] } | null>(null);
   const [pickingFile, setPickingFile] = useState<{ pkg: ModPackage; files: ModFile[] } | null>(null);
-  const [index, setIndex] = useState(0);
+  const [index, showIndex] = useState(0);
   const atRef = useRef(0);
+  const setIndex = (i: number) => {
+    atRef.current = i;
+    showIndex(i);
+  };
+  const [focusArea, showFocusArea] = useState<"header" | "list">("list");
+  const focusAreaRef = useRef<"header" | "list">("list");
+  const setFocusArea = (next: "header" | "list") => {
+    focusAreaRef.current = next;
+    showFocusArea(next);
+  };
+  const [headerIdx, showHeaderIdx] = useState(0);
+  const headerIdxRef = useRef(0);
+  const setHeaderIdx = (i: number) => {
+    headerIdxRef.current = i;
+    showHeaderIdx(i);
+  };
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -339,11 +402,16 @@ export function TvMods({
 
   const at = items.length ? Math.min(index, items.length - 1) : -1;
   atRef.current = at;
-  const focused = at >= 0 ? items[at] : undefined;
+  const focused = focusArea === "list" && at >= 0 ? items[at] : undefined;
+  const headerControls: ("browse" | "installed" | "sort" | "search")[] =
+    tab === "browse" ? ["browse", "installed", "sort", "search"] : ["browse", "installed", "search"];
+  const clampedHeader = Math.min(headerIdx, headerControls.length - 1);
+  headerIdxRef.current = clampedHeader;
+  const headerFocus = focusArea === "header" ? headerControls[clampedHeader] : null;
 
   useEffect(() => {
-    listRef.current?.querySelector(".focused")?.scrollIntoView({ block: "nearest" });
-  }, [at, tab, items.length]);
+    if (focusArea === "list") listRef.current?.querySelector(".focused")?.scrollIntoView({ block: "nearest" });
+  }, [at, tab, items.length, focusArea]);
 
   const cycleSort = () => {
     const idx = SORTS.findIndex((s) => s.id === sort);
@@ -369,8 +437,10 @@ export function TvMods({
           return onClose();
         }
         if (action === "tabPrev" || action === "tabNext") {
-          setTab((cur) => (cur === "browse" ? "installed" : "browse"));
+          const nextTab = tab === "browse" ? "installed" : "browse";
+          setTab(nextTab);
           setIndex(0);
+          setHeaderIdx(nextTab === "browse" ? 0 : 1);
           return;
         }
         if (action === "search") {
@@ -378,8 +448,38 @@ export function TvMods({
           setTyping(true);
           return;
         }
-        if (action === "up" && items.length) setIndex((i) => Math.max(0, i - 1));
-        else if (action === "down" && items.length) setIndex((i) => Math.min(items.length - 1, i + 1));
+        if (focusAreaRef.current === "header") {
+          if (action === "left") setHeaderIdx(Math.max(0, headerIdxRef.current - 1));
+          else if (action === "right") setHeaderIdx(Math.min(headerControls.length - 1, headerIdxRef.current + 1));
+          else if (action === "down") {
+            if (items.length) setFocusArea("list");
+          } else if (action === "accept") {
+            const ctrl = headerControls[Math.min(headerIdxRef.current, headerControls.length - 1)];
+            if (ctrl === "browse") {
+              setTab("browse");
+              setIndex(0);
+              if (packages && packages.length) setFocusArea("list");
+            } else if (ctrl === "installed") {
+              setTab("installed");
+              setIndex(0);
+              if (installed.length) setFocusArea("list");
+            } else if (ctrl === "sort") {
+              cycleSort();
+            } else if (ctrl === "search") {
+              setSearchBefore(search);
+              setTyping(true);
+            }
+          }
+          return;
+        }
+        if (action === "up") {
+          if (atRef.current <= 0 || !items.length) {
+            setHeaderIdx(tab === "browse" ? 0 : 1);
+            setFocusArea("header");
+          } else {
+            setIndex(atRef.current - 1);
+          }
+        } else if (action === "down" && items.length) setIndex(Math.min(items.length - 1, atRef.current + 1));
         else if (action === "accept") runPrimary(currentItem());
         else if (action === "secondary") {
           const item = currentItem();
@@ -388,18 +488,27 @@ export function TvMods({
         }
       },
       holdFor: (action) => {
+        if (focusAreaRef.current !== "list") return undefined;
         const item = currentItem();
         return action === "secondary" && item?.kind === "mod" && item.record && !busy[item.key] ? HOLD_MS : undefined;
       },
       holdTarget: () => {
+        if (focusAreaRef.current !== "list") return undefined;
         const item = currentItem();
         return item?.kind === "mod" ? item.key : undefined;
       },
       onHold: (action) => {
+        if (focusAreaRef.current !== "list") return;
         const item = currentItem();
         if (action === "secondary" && item?.kind === "mod" && item.record && !busy[item.key]) void removeMod(item.key);
       },
       hints: (): ButtonHint[] => {
+        if (focusArea === "header") {
+          return [
+            { action: "accept", label: headerFocus === "sort" ? t`Cycle sort` : headerFocus === "search" ? t`Search` : t`Select` },
+            { action: "back", label: search ? t`Clear search` : t`Back` },
+          ];
+        }
         const out: ButtonHint[] = [];
         if (focused?.kind === "updateAll") {
           out.push({ action: "accept", label: t`Update all` });
@@ -436,16 +545,17 @@ export function TvMods({
               <Puzzle className="size-7 text-accent" aria-hidden="true" /> {t`Mods for ${app.title}`}
             </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 py-1">
             <Glyph action="tabPrev" size={20} />
             <button
               type="button"
               role="tab"
               aria-selected={tab === "browse"}
-              className={`rounded-full border px-3.5 py-1.5 font-[inherit] text-sm font-bold ${
+              data-focused={headerFocus === "browse" ? "true" : undefined}
+              className={`rounded-full border px-3.5 py-1.5 font-[inherit] text-sm font-bold transition-all ${
                 tab === "browse" ? "border-transparent bg-white text-[#0b1018]" : "border-white/12 bg-white/6 text-text-2"
-              } [.tv-root.tv-pointer_&]:cursor-pointer`}
-              onClick={() => (setTab("browse"), setIndex(0))}
+              }${headerFocus === "browse" ? " focused scale-105 ring-2 ring-accent ring-offset-2 ring-offset-[#070a10] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]" : ""} [.tv-root.tv-pointer_&]:cursor-pointer`}
+              onClick={() => (setTab("browse"), setIndex(0), setFocusArea("list"))}
             >
               <Trans>Browse</Trans>
               {packages ? ` (${packages.length})` : ""}
@@ -454,25 +564,45 @@ export function TvMods({
               type="button"
               role="tab"
               aria-selected={tab === "installed"}
-              className={`rounded-full border px-3.5 py-1.5 font-[inherit] text-sm font-bold ${
+              data-focused={headerFocus === "installed" ? "true" : undefined}
+              className={`rounded-full border px-3.5 py-1.5 font-[inherit] text-sm font-bold transition-all ${
                 tab === "installed" ? "border-transparent bg-white text-[#0b1018]" : "border-white/12 bg-white/6 text-text-2"
-              } [.tv-root.tv-pointer_&]:cursor-pointer`}
-              onClick={() => (setTab("installed"), setIndex(0))}
+              }${headerFocus === "installed" ? " focused scale-105 ring-2 ring-accent ring-offset-2 ring-offset-[#070a10] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]" : ""} [.tv-root.tv-pointer_&]:cursor-pointer`}
+              onClick={() => (setTab("installed"), setIndex(0), setFocusArea("list"))}
             >
               <Trans comment="A mod that's installed">Installed</Trans> ({installed.length})
             </button>
             <Glyph action="tabNext" size={20} />
           </div>
           {tab === "browse" && (
-            <span className="rounded-full border border-[#38bdf84d] bg-[#38bdf81a] px-3 py-1 text-[calc(var(--u)*12.5)] font-semibold text-[#bae6fd]">
+            <button
+              type="button"
+              data-focused={headerFocus === "sort" ? "true" : undefined}
+              className={`rounded-full border px-3 py-1.5 font-[inherit] text-[calc(var(--u)*12.5)] font-semibold transition-all [.tv-root.tv-pointer_&]:cursor-pointer ${
+                headerFocus === "sort"
+                  ? "focused scale-105 border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]"
+                  : "border-[#38bdf84d] bg-[#38bdf81a] text-[#bae6fd]"
+              }`}
+              onClick={cycleSort}
+            >
               {sortLabel}
-            </span>
+            </button>
           )}
-          {search && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf866] bg-[#0b1018cc] px-3 py-1 text-[calc(var(--u)*12.5)] font-semibold text-[#e0f2fe]">
-              <Search className="size-3.5 text-accent" aria-hidden="true" /> “{search}”
-            </span>
-          )}
+          <button
+            type="button"
+            data-focused={headerFocus === "search" ? "true" : undefined}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-[inherit] text-[calc(var(--u)*12.5)] font-semibold transition-all [.tv-root.tv-pointer_&]:cursor-pointer ${
+              headerFocus === "search"
+                ? "focused scale-105 border-transparent bg-white text-[#0b1018] shadow-[0_0_calc(var(--u)*16)_var(--tv-glow)]"
+                : search
+                  ? "border-[#38bdf866] bg-[#0b1018cc] text-[#e0f2fe]"
+                  : "border-white/12 bg-white/6 text-text-2"
+            }`}
+            onClick={() => (setSearchBefore(search), setTyping(true))}
+          >
+            <Search className={`size-3.5 ${headerFocus === "search" ? "text-[#0b1018]" : "text-accent"}`} aria-hidden="true" />
+            {search ? `“${search}”` : t`Search`}
+          </button>
         </header>
 
         {failed.length > 0 && (
@@ -494,7 +624,7 @@ export function TvMods({
         ) : (
           <ul ref={listRef} className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-0 [scrollbar-width:none]">
             {items.map((item, i) => {
-              const isFocused = i === at;
+              const isFocused = focusArea === "list" && i === at;
               if (item.kind === "updateAll") {
                 return (
                   <li
@@ -576,6 +706,7 @@ export function TvMods({
       {typing && (
         <Osk
           title={t`Search mods`}
+          placeholder={t`Type a mod's name`}
           value={search}
           onChange={setSearch}
           onDone={(v) => {

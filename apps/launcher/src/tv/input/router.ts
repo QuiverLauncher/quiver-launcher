@@ -46,6 +46,7 @@ export class InputRouter {
   private readonly layers = new Map<InputHandler, Layer>();
   private hold: (Hold & { timer: ReturnType<typeof setTimeout>; target: unknown }) | null = null;
   private readonly listeners = new Set<() => void>();
+  private readonly releaseListeners = new Set<(action: InputAction) => void>();
   private version = 0;
 
   constructor(private readonly now: () => number = () => Date.now()) {}
@@ -91,6 +92,7 @@ export class InputRouter {
     if (!handler) return;
     if (event.phase === "release") {
       if (this.hold?.action === event.action) this.cancelHold();
+      for (const listener of this.releaseListeners) listener(event.action);
       return;
     }
     // Anything else pressed while holding lets go of the hold: the focus may be moving off what it was for.
@@ -120,6 +122,12 @@ export class InputRouter {
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
+  };
+
+  /** Notified whenever any button or key action is released (used to commit held LB/RB tab scrubbing). */
+  onRelease = (listener: (action: InputAction) => void) => {
+    this.releaseListeners.add(listener);
+    return () => void this.releaseListeners.delete(listener);
   };
 
   private startHold(handler: InputHandler, action: InputAction, duration: number) {

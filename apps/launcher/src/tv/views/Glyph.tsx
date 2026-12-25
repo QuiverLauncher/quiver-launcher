@@ -40,12 +40,24 @@ const FITS: Record<InputFamily, (control: string) => boolean> = {
 const XBOX: PadLabels = { kind: "xbox", south: "A", east: "B", west: "X", north: "Y" };
 const folder = (family: InputFamily) => (family === "playstation" ? "playstation" : family === "keyboard" ? "keyboard" : "xbox");
 
-/** `keyControl`: the key shown on a keyboard in place of the action's own (ButtonHint's `key`). */
-export function Glyph({ action, size, keyControl }: { action: InputAction; size?: number; keyControl?: string }) {
-  const { family, router, bindings, labels } = useTv();
-  useSyncExternalStore(router.subscribe, router.snapshot);
-  const hold = router.holding;
-  const holding = hold?.action === action;
+/** Standalone button/key glyph that can render outside `TvContext` (e.g. `TvFileBrowser` and `TvDialogHintBar`). */
+export function GlyphIcon({
+  action,
+  family,
+  bindings,
+  labels,
+  size,
+  keyControl,
+  holding,
+}: {
+  action: InputAction;
+  family: InputFamily;
+  bindings: { keys: import("../../spatial").Bindings; pad: import("../../spatial").Bindings };
+  labels: PadLabels | null;
+  size?: number;
+  keyControl?: string;
+  holding?: { duration: number } | null;
+}) {
   const kind = family === "keyboard" ? "keys" : "pad";
   const control = kind === "keys" && keyControl ? keyControl : controlFor(action, bindings[kind], kind);
   const picture = control && FITS[family](control) ? (kind === "keys" ? KEY_PICTURES : PAD_PICTURES)[control] : undefined;
@@ -54,7 +66,7 @@ export function Glyph({ action, size, keyControl }: { action: InputAction; size?
   return (
     <span
       className={`tv-glyph relative inline-grid h-[calc(var(--u)*var(--size,26))] place-items-center${holding ? " holding" : ""}${url ? " w-[calc(var(--u)*var(--size,26))]" : " tv-glyph-text w-auto min-w-[calc(var(--u)*var(--size,26))]"}`}
-      style={{ "--hold": holding ? `${hold.duration}ms` : undefined, "--size": size } as CSSProperties}
+      style={{ "--hold": holding ? `${holding.duration}ms` : undefined, "--size": size } as CSSProperties}
     >
       {url ? (
         <img className="size-full [filter:drop-shadow(0_1px_2px_#0008)]" src={url} alt={name} draggable={false} />
@@ -69,4 +81,13 @@ export function Glyph({ action, size, keyControl }: { action: InputAction; size?
       )}
     </span>
   );
+}
+
+/** `keyControl`: the key shown on a keyboard in place of the action's own (ButtonHint's `key`). */
+export function Glyph({ action, size, keyControl }: { action: InputAction; size?: number; keyControl?: string }) {
+  const { family, router, bindings, labels } = useTv();
+  useSyncExternalStore(router.subscribe, router.snapshot);
+  const hold = router.holding;
+  const holding = hold?.action === action ? hold : null;
+  return <GlyphIcon action={action} family={family} bindings={bindings} labels={labels} size={size} keyControl={keyControl} holding={holding} />;
 }

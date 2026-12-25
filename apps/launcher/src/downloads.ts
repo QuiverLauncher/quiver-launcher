@@ -66,7 +66,7 @@ export function downloadsLine(d: Downloads, jobs: Record<string, Job>, name: (id
   return lines;
 }
 
-/** A file's size as it reads: "820 KB", "12.3 MB", "1.4 GB". */
+/** A file's size as it reads: "820 KB", "12.3 MB", "1.4 GB", "3.6 TB". */
 export function sizeLabel(bytes: number): string {
   const tenths = (n: number) => n.toLocaleString(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   if (bytes < 1024 * 1024) {
@@ -77,8 +77,12 @@ export function sizeLabel(bytes: number): string {
     const size = tenths(bytes / 1024 ** 2);
     return t({ message: `${size} MB`, comment: "A file's size in megabytes" });
   }
-  const size = tenths(bytes / 1024 ** 3);
-  return t({ message: `${size} GB`, comment: "A file's size in gigabytes" });
+  if (bytes < 1024 ** 4) {
+    const size = tenths(bytes / 1024 ** 3);
+    return t({ message: `${size} GB`, comment: "A file's size in gigabytes" });
+  }
+  const size = tenths(bytes / 1024 ** 4);
+  return t({ message: `${size} TB`, comment: "A file's size in terabytes" });
 }
 
 /** The updates Update all goes through: not an app whose update opens a setup window (`updatesWithSetup`). */

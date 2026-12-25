@@ -104,10 +104,27 @@ export function TvDrawer({
   emptyText,
 }: Props) {
   const { router } = useTv();
-  const [index, showIndex] = useState(0);
-  const atRef = useRef(0);
+  const initialIndex = () => {
+    const first = rows.findIndex((r) => !r.disabled);
+    return first >= 0 ? first : 0;
+  };
+  const [index, showIndex] = useState(initialIndex);
+  const atRef = useRef(index);
+  const userMoved = useRef(false);
   const pointerHeld = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
+
+  // If the drawer opened while data was still loading (or row 0 was disabled), land on the first actionable row once.
+  useEffect(() => {
+    if (userMoved.current || !rows.length) return;
+    if (rows[atRef.current]?.disabled) {
+      const first = rows.findIndex((r) => !r.disabled);
+      if (first >= 0 && first !== atRef.current) {
+        atRef.current = first;
+        showIndex(first);
+      }
+    }
+  }, [rows]);
 
   // Local optimistic values for fast Left/Right slider/choice stepping.
   const choiceValues = useRef(new Map<string, unknown>());
@@ -130,6 +147,7 @@ export function TvDrawer({
   const at = rows.length ? Math.min(index, rows.length - 1) : -1;
   atRef.current = at;
   const setIndex = (i: number) => {
+    userMoved.current = true;
     const clamped = rows.length ? Math.max(0, Math.min(rows.length - 1, i)) : -1;
     atRef.current = clamped;
     showIndex(clamped);
@@ -139,10 +157,11 @@ export function TvDrawer({
     const list = listRef.current;
     const item = list?.querySelector<HTMLElement>(".focused");
     if (!list || !item) return;
-    // Scroll only the drawer's own vertical list (never scrollIntoView, which can shift ancestor containers
-    // horizontally while the slide-in transform starts slightly past the right edge of the viewport).
-    const top = item.offsetTop;
-    const bottom = top + item.offsetHeight;
+    // Scroll the enclosing <li> (including any section heading above the row) with breathing room so focus rings and
+    // group titles never clip against the scroll edge.
+    const box = item.parentElement ?? item;
+    const top = Math.max(0, box.offsetTop - 12);
+    const bottom = item.offsetTop + item.offsetHeight + 12;
     if (top < list.scrollTop) list.scrollTop = top;
     else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }, [at, rows.length]);
@@ -186,8 +205,8 @@ export function TvDrawer({
         if (action === "back") return onClose();
         if (!rows.length) return;
         const row = currentRow();
-        if (action === "up") setIndex((atRef.current - 1 + rows.length) % rows.length);
-        else if (action === "down") setIndex((atRef.current + 1) % rows.length);
+        if (action === "up") setIndex(Math.max(0, atRef.current - 1));
+        else if (action === "down") setIndex(Math.min(rows.length - 1, atRef.current + 1));
         else if (action === "left") {
           if (row?.kind === "choice") stepChoice(row, -1);
           else if (row?.kind === "slider") stepRange(row, -1);
