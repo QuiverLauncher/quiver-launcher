@@ -1934,8 +1934,8 @@ function LookSettings({ topBar, look, inBigTv }: { topBar?: boolean; look?: "lib
         search={t({ message: "big tv desktop tv classic 4.3 couch layout style", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style" })}
         value={tvSettings(settings.tv).style}
         choices={[
-          ["big", t({ message: "Big TV", comment: "TV mode style setting: fullscreen console-style interface" }), <Tv size={15} aria-hidden="true" />],
           ["desktop", t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }), <Monitor size={15} aria-hidden="true" />],
+          ["big", t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }), <Tv size={15} aria-hidden="true" />],
         ]}
         onChange={(style) => setSettings({ ...settings, tv: savedTvSettings(settings.tv, { style: style as TvStyle }) })}
       />

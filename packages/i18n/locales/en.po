@@ -1642,11 +1642,6 @@ msgstr "Accent"
 msgid "Account"
 msgstr "Account"
 
-#. Settings → Top Bar: tooltip and label for the Account button chip, which can be reordered but cannot be hidden
-#: ../../apps/launcher/src/top-bar-buttons.tsx
-msgid "Account (always shown)"
-msgstr "Account (always shown)"
-
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
@@ -2860,21 +2855,17 @@ msgstr "Between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB (default {W
 msgid "big picture couch controller"
 msgstr "big picture couch controller"
 
-#. TV mode style setting: fullscreen console-style interface
-#. TV mode style setting: fullscreen console-style interface
+#. TV mode style setting: opt-in fullscreen console-style interface
+#. TV mode style setting: opt-in fullscreen console-style interface
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
-msgid "Big TV"
-msgstr "Big TV"
+msgid "Big TV (Beta)"
+msgstr "Big TV (Beta)"
 
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "big tv desktop tv classic 4.3 couch layout style"
 msgstr "big tv desktop tv classic 4.3 couch layout style"
-
-#: ../../apps/launcher/src/tv/views/Settings.tsx
-msgid "Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout"
-msgstr "Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout"
 
 #. Heading in Settings → Controllers: the key and the controller button for each action
 #: ../../apps/launcher/src/controls.tsx
@@ -4750,6 +4741,10 @@ msgstr "Desktop shortcut"
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Desktop TV"
 msgstr "Desktop TV"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface"
+msgstr "Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface"
 
 #. Controller hint: what Options does on an app card, opening its page
 #. Controller hint: what Options does on an app card, opening its page
@@ -14567,7 +14562,7 @@ msgstr "TV Mode"
 
 #. Setting: which TV mode interface opens when TV mode is turned on
 #. Setting: which TV mode interface opens when TV mode is turned on
-#. TV mode setting: fullscreen console-style Big TV or couch-scaled Desktop TV
+#. TV mode setting: couch-scaled Desktop TV or opt-in fullscreen console-style Big TV (Beta)
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "TV mode style"

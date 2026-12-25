@@ -646,11 +646,11 @@ export function Settings({
     {
       kind: "choice",
       group: displayGroup,
-      label: t({ message: "TV mode style", comment: "TV mode setting: fullscreen console-style Big TV or couch-scaled Desktop TV" }),
-      detail: t`Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout`,
+      label: t({ message: "TV mode style", comment: "TV mode setting: couch-scaled Desktop TV or opt-in fullscreen console-style Big TV (Beta)" }),
+      detail: t`Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface`,
       options: [
-        { value: "big", label: t({ message: "Big TV", comment: "TV mode style setting: fullscreen console-style interface" }) },
         { value: "desktop", label: t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }) },
+        { value: "big", label: t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }) },
       ],
       value: s.style,
       set: set("style"),

@@ -30,7 +30,13 @@ const watchFlashes = (s) =>
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
 const flashed = (s, text) => s.until(() => s.page.evaluate((t) => window.__flashes.includes(t), text));
-const tvSettings = (s) => s.app.execute(() => window.__files.settings.tv);
+const tvSettings = (s) =>
+  s.app.execute(() => {
+    const tv = window.__files.settings.tv;
+    if (!tv) return undefined;
+    const { style: _, ...rest } = tv;
+    return Object.keys(rest).length ? rest : undefined;
+  });
 const launcherSetting = (s, name) => s.app.execute((n) => window.__files.settings[n], name);
 /** The tile focused in the view showing. */
 const focusedTile = (s) => s.page.evaluate(() => document.querySelector(".tv-tile.focused")?.getAttribute("aria-label") ?? null);
@@ -87,7 +93,7 @@ const rowValue = async (s, label) => (await settingsRows(s)).find((r) => r.label
 
 /** TV mode open with `settings` (over tvMode on) and `more` state. */
 const openTv = (settings = {}, more = {}) =>
-  openApp({ state: { ...installed, ...more.state, settings: { tvMode: "on", ...settings } }, ready: ".tv-tab.selected", ...more.app });
+  openApp({ state: { ...installed, ...more.state, settings: { tvMode: "on", ...settings, tv: { style: "big", ...settings.tv } } }, ready: ".tv-tab.selected", ...more.app });
 
 /** `count` catalog apps installed, app-1 on, with `of(i)`'s catalog fields; Test Port too. */
 function many(count, of = () => ({}), install = () => ({ lastPlayed: undefined })) {
@@ -101,7 +107,7 @@ function many(count, of = () => ({}), install = () => ({ lastPlayed: undefined }
 // ---- turning TV mode on and off -------------------------------------------------------------------------------
 
 test("on: the top bar's TV button; off: Menu → Switch to desktop mode, by the d-pad and A", async () => {
-  const s = await openApp({ state: installed });
+  const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   try {
     await s.page.locator("article[data-slug]").first().waitFor();
     await s.page.locator(".tv-button").click();
@@ -133,7 +139,7 @@ test("on: saved as on, it opens straight into TV mode on Home", async () => {
 });
 
 test("Steam's Game Mode: opens in TV mode; Close Quiver closes the window; Switch to desktop mode saves off", async () => {
-  const s = await openApp({ state: installed, config: { gameMode: true }, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } }, config: { gameMode: true }, ready: ".tv-tab.selected" });
   try {
     await press(s, "Start");
     await s.page.locator(".tv-settings").waitFor();
@@ -304,7 +310,7 @@ const FACETS = CONSOLES.map((id) => ({ id, name: `${id.toUpperCase()} Long Conso
 async function crowded(width = 900, height = 600, settings = {}) {
   const lib = many(CONSOLES.length, (i) => ({ consoles: [CONSOLES[i]] }));
   const s = await openApp({
-    state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", ...settings } },
+    state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", ...settings, tv: { style: "big", ...settings.tv } } },
     prepare: (api) => {
       lib.prepare(api);
       api.setConsoles(FACETS);
@@ -452,7 +458,7 @@ const moved = async (s, k, check) => {
 
 test("Home: its shelves, the d-pad between them (each keeping its column), the edges, and the hints on each", async () => {
   const lib = homeLibrary();
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await s.until(async () => (await shelfTitles(s)).length === 3);
     assert.deepEqual(await shelfTitles(s), ["Recently played", "Updates available", "Recently installed"]);
@@ -517,7 +523,7 @@ test("Home: its shelves, the d-pad between them (each keeping its column), the e
 
 test("Home: A plays, Y opens Details (B closes it), X updates, A on Update all updates them all", async () => {
   const lib = homeLibrary();
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await s.until(async () => (await shelfTitles(s)).length === 3);
     await s.until(async () => (await homeFocus(s)) === "Test Port");
@@ -548,7 +554,7 @@ test("Home: A plays, Y opens Details (B closes it), X updates, A on Update all u
 
 test("Home: the mouse points at a tile to focus it, clicks to play it, right-clicks for Details", async () => {
   const lib = homeLibrary();
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await s.until(async () => (await shelfTitles(s)).length === 3);
     const tile = s.page.locator('.tv-shelf .tv-tile[aria-label="App 3"]');
@@ -575,7 +581,7 @@ const gridTiles = (s) => s.page.locator(".tv-grid .tv-tile").evaluateAll((ts) =>
 
 test("All: the d-pad goes along in reading order and round, down into a shorter last row, and stops at the top and bottom", async () => {
   const lib = many(10);
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await press(s, "RightTrigger");
     await untilId(s, "all");
@@ -636,7 +642,7 @@ test("All: the d-pad goes along in reading order and round, down into a shorter 
 test("All: X opens Sort at the order there is; each sort orders the games, flashes its name and is kept (only when not the default)", async () => {
   // Play time grows with the app's number; installed longer ago with it; Test Port played last and most.
   const lib = many(4, () => ({}), (i) => ({ lastPlayed: Date.now() - 86400_000 * (i + 2) }));
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await press(s, "RightTrigger");
     await untilId(s, "all");
@@ -710,7 +716,7 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
 
 test("All: the mouse points at a tile to focus it, clicks it to play, right-clicks for Details", async () => {
   const lib = many(4);
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await press(s, "RightTrigger");
     await untilId(s, "all");
@@ -743,7 +749,7 @@ const shownNames = async (s) => (await gridTiles(s)).map((t) => t.name);
 
 test("Search (View): from Home it goes to All; the on-screen keyboard types with the d-pad and A, X deletes, Y spaces, LB / RB move the caret, Menu is done", async () => {
   const lib = many(3);
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await s.until(async () => (await shelfTitles(s)).length > 0);
     await press(s, "Select");
@@ -814,7 +820,7 @@ test("Search (View): from Home it goes to All; the on-screen keyboard types with
 
 test("Search by keyboard: / opens it, typing filters live, Backspace deletes, Enter keeps it; Escape cancels back to the search before", async () => {
   const lib = many(12);
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await key(s, "e");
     await untilId(s, "all");
@@ -1099,7 +1105,7 @@ test("Settings by keyboard and mouse: arrows and Enter change rows, a click on a
 });
 
 test("Settings on Windows: no Select pointer row (it's Linux's)", async () => {
-  const s = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, config: { os: "windows" }, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, config: { os: "windows" }, ready: ".tv-tab.selected" });
   try {
     await openSettings(s);
     const labels = (await settingsRows(s)).map((r) => r.label);
@@ -1136,7 +1142,7 @@ test("Settings → Screen: the monitors Rust names, picked and kept, and TV mode
 
 test("Settings → Unassigned games: a game with no console is listed, its console picked, and it leaves Other for that console's tab", async () => {
   const lib = many(1, () => ({ consoles: [], tags: ["port"] }));
-  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on" } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: lib.library, installs: lib.installs, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: lib.prepare, ready: ".tv-tab.selected" });
   try {
     await s.page.locator('.tv-tab[data-tab="console:other"]').waitFor();
     await openSettings(s);
@@ -1218,7 +1224,7 @@ test("Settings → Reduce motion: no pop, no slide, no animation anywhere in TV 
 
 test("Settings → After getting a game: Stay keeps Discover; Go to it goes to the game's console tab with it focused", async () => {
   for (const afterGet of ["stay", "library"]) {
-    const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: afterGet === "library" ? { afterGet } : undefined } }, ready: ".tv-tab.selected" });
+    const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: afterGet === "library" ? { style: "big", afterGet } : { style: "big" } } }, ready: ".tv-tab.selected" });
     try {
       await press(s, "RightTrigger2");
       await untilId(s, "discover");
@@ -1247,7 +1253,7 @@ test("Settings → After getting a game: Stay keeps Discover; Go to it goes to t
 
 test("Settings → Offer TV mode when a controller connects: on, a controller turned on offers it and Start opens it; off, no offer", async () => {
   for (const offer of [true, false]) {
-    const s = await openApp({ state: { ...installed, settings: { tvMode: "off", tv: offer ? undefined : { offerOnController: false } } } });
+    const s = await openApp({ state: { ...installed, settings: { tvMode: "off", tv: offer ? { style: "big" } : { style: "big", offerOnController: false } } } });
     try {
       await s.page.locator("article[data-slug]").first().waitFor();
       await new Promise((r) => setTimeout(r, 500));
@@ -1286,7 +1292,7 @@ async function onAll(s) {
 }
 
 test("rebinding: Swap A and B in the desktop's Settings → Controllers, then TV mode: B plays and confirms, A goes back, and the hints say so", async () => {
-  const s = await openApp({ state: installed });
+  const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   try {
     await s.page.locator("article[data-slug]").first().waitFor();
     await s.page.locator('button[aria-label="Settings"]').click();
@@ -1423,7 +1429,7 @@ test("rebinding: Start bound to Quick action: Start sorts on All, Menu moves to 
 
 test("rebinding the keyboard: Confirm on K, Back on Backspace only; Enter does nothing TV mode's, and the hints show K and Backspace", async () => {
   const keys = { confirm: ["K"], back: ["Backspace"] };
-  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", keys } }, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" }, keys } }, ready: ".tv-tab.selected" });
   try {
     await key(s, "e");
     await untilId(s, "all");
@@ -1506,7 +1512,7 @@ test("the controller's kind: a PlayStation pad's glyphs once it's pressed, and t
 // ---- hold hints, and the hint bar by mouse ---------------------------------------------------------------------
 
 test("hold hints: a download's Cancel says hold, held X fills the glyph and cancels it, a short press doesn't; Details' Uninstall says hold", async () => {
-  const s = await openApp({ state: { library: [...installed.library, { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() }], installs: installed.installs, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { library: [...installed.library, { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() }], installs: installed.installs, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     // In the library, never installed: Install from Discover's In library.
     await press(s, "RightTrigger");
@@ -1648,7 +1654,7 @@ test("Menu (F10 or Start) opens Settings while on a game's Details page", async 
 });
 
 test("started with --tv-mode (a Steam shortcut's): TV mode opens and is saved on; QUIVER_TV_DEBUG shows the controller's events", async () => {
-  const s = await openApp({ state: installed });
+  const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   try {
     await s.page.addInitScript(() => {
       const invoke = window.__TAURI_INTERNALS__.invoke;
@@ -1700,7 +1706,7 @@ test("at 900×600 crowded: Discover, Downloads and the strip's arrows stay whole
 });
 
 test("hold by mouse: the Cancel hint held down cancels the download; clicked, it doesn't", async () => {
-  const s = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     await press(s, "RightTrigger2");
     await untilId(s, "discover");
@@ -1731,7 +1737,7 @@ test("hold by mouse: the Cancel hint held down cancels the download; clicked, it
 
 test("the controller's offer with Start bound to Quick action: it says Open TV mode, Start leaves it be, a click opens TV mode", async () => {
   const pad = { ...DEFAULT_PAD, quick: ["Start"] };
-  const s = await openApp({ state: { ...installed, settings: { tvMode: "off", pad } } });
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "off", tv: { style: "big" }, pad } } });
   try {
     await s.page.locator("article[data-slug]").first().waitFor();
     await new Promise((r) => setTimeout(r, 500));

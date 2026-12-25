@@ -7,8 +7,8 @@ describe("top bar button defaults", () => {
       for (const b of ["grid", "fullscreen", "sound"] as const) expect(topBarShows(topBarHidden(undefined, os), b)).toBe(false);
       for (const b of ["layout", "tv", "announcements", "theme", "account", "community", "downloads", "settings"] as const)
         expect(topBarShows(topBarHidden(undefined, os), b)).toBe(true);
-      // Account and Settings stay shown even if listed in saved hidden buttons.
-      expect(topBarShows(["account", "settings"], "account")).toBe(true);
+      // Account is shown by default, can be hidden by the player; Settings always stays shown.
+      expect(topBarShows(["account"], "account")).toBe(false);
       expect(topBarShows(["account", "settings"], "settings")).toBe(true);
     }
     // All shown again in Settings → Top Bar: saved as an empty list, which keeps them shown.

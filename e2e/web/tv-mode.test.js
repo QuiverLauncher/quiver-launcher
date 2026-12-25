@@ -30,7 +30,7 @@ const flashed = (s, text) => s.until(() => s.page.evaluate((t) => window.__flash
 const press = (s, key) => s.tap(key);
 
 test("the top bar's TV button opens TV mode over the desktop, and its Settings go back", async () => {
-  const s2 = await openApp({ state: installed });
+  const s2 = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   try {
     await s2.page.locator("article[data-slug]").first().waitFor();
     await s2.page.locator(".tv-button").click();
@@ -48,7 +48,7 @@ test("the top bar's TV button opens TV mode over the desktop, and its Settings g
 });
 
 test("a controller's shoulder buttons go between library tabs calmly, and its triggers jump to Discover and Downloads", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     assert.equal(await selectedTab(s2), "Home");
     await watchFlashes(s2);
@@ -68,7 +68,7 @@ test("a controller's shoulder buttons go between library tabs calmly, and its tr
 });
 
 test("Discover's consoles row follows the shoulder buttons past the screen's edge and back to All, with a sort picked", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected", width: 900, height: 600 });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected", width: 900, height: 600 });
   const { page } = s2;
   // More consoles than fit across.
   const MANY = ["nes", "gb", "snes", "vb", "n64", "gbc", "gc", "gba", "nds", "wii", "3ds", "wiiu", "switch", "sms", "gg", "saturn", "ps1", "ps2", "psp", "x360"].map((id) => ({ id, name: id.toUpperCase(), brand: "Nintendo" }));
@@ -126,7 +126,7 @@ test("Discover's consoles row follows the shoulder buttons past the screen's edg
 });
 
 test("Discover asks the catalog with the account's saved filters, and their order until another is picked", async () => {
-  const s2 = await openApp({ state: installed });
+  const s2 = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   const { page, api } = s2;
   const asked = () => api.apiRequests().filter((r) => r.startsWith("/api/v1/apps?"));
   try {
@@ -163,7 +163,7 @@ test("Discover asks the catalog with the account's saved filters, and their orde
 });
 
 test("on Discover the shoulder buttons step through the consoles cleanly without wrapping, and Filter (X) narrows them", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   const consoles = () => s2.page.locator(".tv-chip-row.consoles .tv-filter:not(.tv-filter-button)");
   const chosen = () => s2.page.locator(".tv-chip-row.consoles .tv-filter.chosen:not(.tv-filter-button)").innerText();
   try {
@@ -223,7 +223,7 @@ test("on Discover the shoulder buttons step through the consoles cleanly without
 });
 
 test("TV mode's buttons are the player's: with A and B swapped, B changes a setting and A goes back", async () => {
-  const swapped = { tvMode: "on", pad: { confirm: ["East"], back: ["South"] } };
+  const swapped = { tvMode: "on", tv: { style: "big" }, pad: { confirm: ["East"], back: ["South"] } };
   const s2 = await openApp({ state: { ...installed, settings: swapped }, ready: ".tv-tab.selected" });
   try {
     await press(s2, "Start");
@@ -240,7 +240,7 @@ test("TV mode's buttons are the player's: with A and B swapped, B changes a sett
 });
 
 test("Steam's Game Mode opens in TV mode, whose Settings have Close; with it off, a controller reaches the desktop's Close", async () => {
-  const tv = await openApp({ state: installed, width: 1113, height: 696, config: { gameMode: true }, ready: ".tv-tab.selected" });
+  const tv = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } }, width: 1113, height: 696, config: { gameMode: true }, ready: ".tv-tab.selected" });
   try {
     await press(tv, "Start");
     await tv.page.locator(".tv-settings li", { hasText: "Close Quiver" }).waitFor();
@@ -264,7 +264,7 @@ test("Play on a game that needs the player's own copy opens its setup over TV mo
     api.setEntry("test-port", {
       launcher: { folderName: "test-port", filesToAdd: ["portable.txt"], setupFiles: [{ id: "rom", label: "Test Port ROM", accepted: [], destination: "baserom.z64" }] },
     });
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, prepare: needsCopy, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, prepare: needsCopy, ready: ".tv-tab.selected" });
   try {
     await press(s2, "RightTrigger");
     await s2.until(async () => (await selectedTab(s2)) === "All");
@@ -304,7 +304,7 @@ test("an install's question about a file Quiver hasn't verified opens over TV mo
       },
     ]);
   const s2 = await openApp({
-    state: { library: installed.library, installs: {}, settings: { tvMode: "on" } },
+    state: { library: installed.library, installs: {}, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     prepare: changed,
     ready: ".tv-tab.selected",
@@ -358,7 +358,7 @@ test("an install's question about a file Quiver hasn't verified opens over TV mo
 
 test("a game with an update waiting is on Home's Updates shelf", async () => {
   const waiting = { ...installed, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version: "0.7.0" } } };
-  const tv = await openApp({ state: { ...waiting, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const tv = await openApp({ state: { ...waiting, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     await tv.page.getByText("Updates available").waitFor();
   } finally {
@@ -367,7 +367,7 @@ test("a game with an update waiting is on Home's Updates shelf", async () => {
 });
 
 test("Discover sorts by release date once a console is picked, not the whole catalog", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     await press(s2, "RightTrigger2");
     await s2.until(async () => (await selectedTab(s2)) === "Discover");
@@ -390,7 +390,7 @@ test("Discover sorts by release date once a console is picked, not the whole cat
 });
 
 test("X in the library's tabs opens Sort: a pick sorts every tab, flashes its name and is kept", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     await press(s2, "RightTrigger");
     await s2.until(async () => (await selectedTab(s2)) === "All");
@@ -406,26 +406,26 @@ test("X in the library's tabs opens Sort: a pick sorts every tab, flashes its na
     await list.locator("li", { hasText: "Most played" }).click();
     await list.waitFor({ state: "detached" });
     await flashed(s2, "Most played");
-    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { sort: "playtime" });
+    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { style: "big", sort: "playtime" });
     // B closes it without changing anything.
     await press(s2, "West");
     await list.waitFor();
     await press(s2, "East");
     await list.waitFor({ state: "detached" });
-    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { sort: "playtime" });
+    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { style: "big", sort: "playtime" });
   } finally {
     await s2.close();
   }
 });
 
 test("TV mode's settings are kept in the launcher's, only those changed", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     await press(s2, "Start");
     // Clicked, not focused first: the row clicked changes.
     await s2.page.locator(".tv-settings li", { hasText: "Reduce motion" }).click();
     await s2.page.locator(".tv-root.tv-reduce-motion").waitFor();
-    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { reduceMotion: true });
+    assert.deepEqual(await s2.app.execute(() => window.__files.settings.tv), { style: "big", reduceMotion: true });
   } finally {
     await s2.close();
   }
@@ -470,7 +470,7 @@ test("Easy setup (OwnCopyPrompt) opens visibly over TV mode, shows controller hi
     },
   };
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\Users\\Player\\Downloads" },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } }, browse, browseDefault: "C:\\Users\\Player\\Downloads" },
     config: { os: "windows", arch: "x64" },
     prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
     ready: ".tv-tab.selected",
@@ -576,7 +576,7 @@ test("TV File Browser folder mode picks the current folder with X and hands cont
     },
   };
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\Games" },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } }, browse, browseDefault: "C:\\Games" },
     config: { os: "windows", arch: "x64" },
     prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
     ready: ".tv-tab.selected",
@@ -624,7 +624,7 @@ test("TV File Browser folder mode picks the current folder with X and hands cont
 
 test("multi-game packs in TV Details can be navigated and launched with the controller", async () => {
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" } },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     prepare: (api) =>
       api.setEntry("test-port", {
@@ -652,7 +652,7 @@ test("multi-game packs in TV Details can be navigated and launched with the cont
 
 test("UpdatePrompt in TV mode supports D-pad/arrow navigation between buttons as well as face-button shortcuts", async () => {
   const waiting = { ...installed, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version: "0.7.0" } } };
-  const s2 = await openApp({ state: { ...waiting, settings: { tvMode: "on" } }, ready: ".tv-tab.selected" });
+  const s2 = await openApp({ state: { ...waiting, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
     // Wait for the catalog check to mark Test Port as having an update waiting before pressing South.
     await s2.page.getByText("Updates available").waitFor();
@@ -683,7 +683,7 @@ test("L3 opens Jump-to picker and TV Settings has full desktop parity with D-pad
     },
   };
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" }, browse, browseDefault: "C:\\ROMs" },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } }, browse, browseDefault: "C:\\ROMs" },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
   });
@@ -758,7 +758,7 @@ test("L3 opens Jump-to picker and TV Settings has full desktop parity with D-pad
 
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" } },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
   });
@@ -817,7 +817,7 @@ test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top ba
 
 test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB and D-pad Up+Left/Right", async () => {
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" } },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
   });
@@ -845,7 +845,7 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
   }
 });
 
-test("Desktop TV mode: selectable via Settings -> TV mode style, opens couch-scaled desktop without fullscreen TvMode overlay, and exits cleanly", async () => {
+test("Desktop TV mode is the default TV mode and Big TV (Beta) is opt-in via Settings -> TV mode style", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true } },
     config: { os: "windows", arch: "x64" },
@@ -853,28 +853,30 @@ test("Desktop TV mode: selectable via Settings -> TV mode style, opens couch-sca
   try {
     const { page } = s2;
     await page.setViewportSize({ width: 1440, height: 900 });
-    // Open Settings -> UI -> choose Desktop TV style.
-    await page.getByRole("button", { name: "Settings" }).click();
-    await page.locator(".settings-page").waitFor();
-    await page.locator('.settings-nav [data-section="look"]').click();
-    const interfaceToggle = page.locator(".settings-side-item", { hasText: /Interface/i });
-    await interfaceToggle.waitFor();
-    // In 3-column Settings, hovering a side item opens it (clicking an already-open item closes it).
-    await interfaceToggle.hover();
-    const styleChoice = page.getByRole("group", { name: "TV mode style" });
-    await styleChoice.waitFor();
-    await styleChoice.getByRole("button", { name: "Desktop TV" }).click();
 
-    // Click the topbar TV mode button -> enters Desktop TV (.shell.tv-mode) WITHOUT mounting .tv-root or inerting .tv-desktop.
+    // Clicking the topbar TV mode button with default settings opens Desktop TV (.shell.tv-mode) WITHOUT mounting .tv-root or inerting .tv-desktop.
     await page.locator(".topbar .tv-button").click();
     await page.locator(".shell.tv-mode").waitFor();
-    assert.equal(await page.locator(".tv-root").count(), 0, "Desktop TV must not mount Big TV overlay");
+    assert.equal(await page.locator(".tv-root").count(), 0, "Default Desktop TV must not mount Big TV overlay");
     assert.equal(await page.locator(".tv-desktop[inert]").count(), 0, "Desktop TV must keep desktop interactive");
     await page.locator(".desktop-tv-clock").waitFor();
     await page.locator(".exit-desktop-tv").waitFor();
     // Exiting via the Exit TV pill restores normal desktop mode cleanly.
     await page.locator(".exit-desktop-tv").click();
     await page.locator(".shell.tv-mode").waitFor({ state: "detached" });
+
+    // Opting into Big TV (Beta) via Settings -> UI -> TV mode style opens the fullscreen Big TV overlay.
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.locator(".settings-page").waitFor();
+    await page.locator('.settings-nav [data-section="look"]').click();
+    const interfaceToggle = page.locator(".settings-side-item", { hasText: /Interface/i });
+    await interfaceToggle.waitFor();
+    await interfaceToggle.hover();
+    const styleChoice = page.getByRole("group", { name: "TV mode style" });
+    await styleChoice.waitFor();
+    await styleChoice.getByRole("button", { name: "Big TV (Beta)" }).click();
+    await page.locator(".topbar .tv-button").click();
+    await page.locator(".tv-root").waitFor();
     assert.deepEqual(s2.errors, []);
   } finally {
     await s2.close();
@@ -883,7 +885,7 @@ test("Desktop TV mode: selectable via Settings -> TV mode style, opens couch-sca
 
 test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up and navigates across tabs and Settings", async () => {
   const s2 = await openApp({
-    state: { ...installed, settings: { tvMode: "on" } },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
   });
@@ -937,7 +939,7 @@ test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up an
 
 test("Desktop TV mode: topbar buttons stay visible after controller use on Settings and keypad types into inputs", async () => {
   const s2 = await openApp({
-    state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true } },
+    state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true, tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
   });
   try {
@@ -1033,7 +1035,7 @@ test("Big TV: holding RB scrubs smoothly without page remounts or Flash, stops a
     consoles.map((c, i) => [`entry_app-${i + 1}`, { version: "1.0.0", folder: `app-${i + 1}`, executables: [], installedAt: Date.now() - 3600_000 * (i + 1) }]),
   );
   const s2 = await openApp({
-    state: { library, installs, settings: { tvMode: "on" } },
+    state: { library, installs, settings: { tvMode: "on", tv: { style: "big" } } },
     prepare: (api) => {
       api.addApps(consoles.length, (i) => ({ consoles: [consoles[i]] }));
       api.setConsoles(consoles.map((id) => ({ id, name: `${id.toUpperCase()} Console`, brand: "Nintendo" })));

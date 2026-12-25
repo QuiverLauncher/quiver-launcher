@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Lock, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, Volume2, VolumeX } from "lucide-react";
+import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, Volume2, VolumeX } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { safeAreaInsets, zoom } from "./zoom";
 import { t } from "@lingui/core/macro";
@@ -72,7 +72,7 @@ export function topBarOrder(saved: string[] | undefined): TopBarItem[] {
 /**
  * The buttons and dividers the player hid. Until they choose: Full screen and Sound stay in the top bar's right-click
  * menu, while the Layout switch (`layout`), TV mode, Announcements, Theme, Account, Community, Downloads and Settings
- * all show. (`grid` stays tucked behind the Layout switch by default.) Account and Settings always stay visible.
+ * all show. (`grid` stays tucked behind the Layout switch by default.) Settings always stays visible.
  */
 const DEFAULT_HIDDEN = ["grid", "fullscreen", "sound"];
 export const topBarHidden = (saved: string[] | undefined, _os: string): string[] => saved ?? DEFAULT_HIDDEN;
@@ -84,8 +84,8 @@ const savedHidden = (list: string[], _os: string) => list;
 /** Whether the Full screen button can do anything: not on a phone, nor in Steam's Game Mode, which is always full screen. */
 export const fullscreenToggles = (config: { os: string; gameMode?: boolean }) => config.os !== "android" && !config.gameMode;
 
-/** Whether a button or divider shows in the top bar. Account and Settings always show. */
-export const topBarShows = (hidden: string[] | undefined, b: TopBarItem) => b === "settings" || b === "account" || !hidden?.includes(b);
+/** Whether a button or divider shows in the top bar. Settings always shows. */
+export const topBarShows = (hidden: string[] | undefined, b: TopBarItem) => b === "settings" || !hidden?.includes(b);
 
 const ICONS: Record<TopBarButton, ReactNode> = {
   account: <CircleUser size={16} aria-hidden="true" />,
@@ -261,7 +261,7 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
   // The button pressed last, which animates to its new look (app.css).
   const [toggled, setToggled] = useState<TopBarItem | null>(null);
   const toggle = (b: TopBarItem) => {
-    if (b === "account" || b === "settings") return;
+    if (b === "settings") return;
     setToggled(b);
     const next = hidden.includes(b) ? hidden.filter((h) => h !== b) : [...hidden, b];
     setSettings({ ...settings, topBarHidden: savedHidden(next, config.os) });
@@ -451,11 +451,10 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
           })
         }
       >
-        {/* Settings always shows last; Account always shows (cannot be hidden) but can be reordered here. */}
+        {/* Settings always shows last; all other buttons and dividers can be toggled and reordered here. */}
         {chipsOf(order)
           .map((b) => {
             const on = topBarShows(hidden, b);
-            const alwaysOn = b === "account";
             const isHeld = held?.b === b;
             const divider = isDivider(b);
             const page = !divider && isPageButton(b as TopBarButton);
@@ -465,16 +464,14 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
               ? t({ message: "Divider", comment: "Settings → Top Bar: a thin line between the top bar's buttons" })
               : isSwitch
                 ? switchLabel()
-                : alwaysOn
-                  ? t({ message: "Account (always shown)", comment: "Settings → Top Bar: tooltip and label for the Account button chip, which can be reordered but cannot be hidden" })
-                  : label(b);
+                : label(b);
             return (
               <button
                 key={b}
                 ref={(el) => void (el ? chips.current.set(b, el) : chips.current.delete(b))}
                 type="button"
-                className={`top-bar-chip${divider ? " divider-chip" : ""}${page ? " page-chip" : ""}${on ? " on" : ""}${isHeld ? " held" : ""}${toggled === b ? " toggled" : ""} relative inline-flex h-[38px] min-h-[38px] shrink-0 ${alwaysOn ? "cursor-grab" : "cursor-pointer"} items-center justify-center rounded-[10px] border-0 font-medium select-none transition-[opacity,background-color,color] duration-[60ms] after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-[5] after:-translate-x-1/2 after:translate-y-1 after:rounded-lg after:border after:border-line-strong after:bg-panel after:px-2.5 after:py-[5px] after:text-xs after:font-medium after:whitespace-nowrap after:text-strong after:opacity-0 after:shadow-[0_6px_18px_var(--shadow)] after:transition-[opacity,transform] after:duration-[120ms] after:content-[attr(data-tooltip)] hover:after:translate-y-0 hover:after:opacity-100 focus-visible:after:translate-y-0 focus-visible:after:opacity-100 ${
-                  isSwitch ? "w-16 p-0" : hasInitial ? (alwaysOn ? "w-auto gap-1 pr-3.5 pl-2.5" : "w-auto gap-1 px-2.5") : "w-[38px] p-0"
+                className={`top-bar-chip${divider ? " divider-chip" : ""}${page ? " page-chip" : ""}${on ? " on" : ""}${isHeld ? " held" : ""}${toggled === b ? " toggled" : ""} relative inline-flex h-[38px] min-h-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border-0 font-medium select-none transition-[opacity,background-color,color] duration-[60ms] after:pointer-events-none after:absolute after:bottom-[calc(100%+8px)] after:left-1/2 after:z-[5] after:-translate-x-1/2 after:translate-y-1 after:rounded-lg after:border after:border-line-strong after:bg-panel after:px-2.5 after:py-[5px] after:text-xs after:font-medium after:whitespace-nowrap after:text-strong after:opacity-0 after:shadow-[0_6px_18px_var(--shadow)] after:transition-[opacity,transform] after:duration-[120ms] after:content-[attr(data-tooltip)] hover:after:translate-y-0 hover:after:opacity-100 focus-visible:after:translate-y-0 focus-visible:after:opacity-100 ${
+                  isSwitch ? "w-16 p-0" : hasInitial ? "w-auto gap-1 px-2.5" : "w-[38px] p-0"
                 } ${
                   on
                     ? 'bg-[color-mix(in_srgb,var(--accent)_35%,transparent)] text-white opacity-100 hover:bg-[color-mix(in_srgb,#22d3ee_50%,transparent)] [[data-theme="light"]_&]:bg-accent [[data-theme="light"]_&]:hover:bg-[color-mix(in_srgb,var(--accent)_85%,#000)]'
@@ -482,12 +479,11 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
                 }${page ? ` before:pointer-events-none before:absolute before:bottom-[3px] before:left-1/2 before:h-[3px] before:w-3 before:-translate-x-1/2 before:rounded-[3px] before:content-[''] ${on ? "before:bg-current" : "before:bg-accent"}` : ""}${
                   isHeld ? " cursor-grabbing outline-2 outline-offset-2 outline-dashed outline-accent" : ""
                 }`}
-                aria-pressed={alwaysOn ? undefined : on}
+                aria-pressed={on}
                 // Its icon alone: its name on hover, in a tooltip (app.css), and for a screen reader.
                 aria-label={chipLabel}
                 data-tooltip={chipLabel}
                 data-button={b}
-                data-always-shown={alwaysOn || undefined}
                 data-reorder
                 data-held={isHeld || undefined}
                 onPointerDown={(e) => press(b, e)}
@@ -530,7 +526,6 @@ export function TopBarSettings({ shown }: { shown?: boolean }) {
                     {ICONS[b]}
                     {/* With its names on in the top bar (Show button or page names), its name's first letter here, cut short. */}
                     {hasInitial && <span className="chip-initial text-[12.5px] font-semibold">{label(b).charAt(0)}</span>}
-                    {alwaysOn && <Lock size={9} strokeWidth={2.5} className="pointer-events-none absolute right-[3px] bottom-[3px] opacity-80" aria-hidden="true" />}
                   </>
                 )}
               </button>

@@ -261,13 +261,26 @@ test("fresh-install defaults show Layout switch, Announcements, accented Sign in
     await page.keyboard.press("Escape");
     await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "detached" });
 
-    // Settings → UI → Top Bar reflects Layout switch enabled by default.
+    // Settings → UI → Top Bar reflects Layout switch enabled by default, and allows hiding Account while keeping it shown by default.
     await page.locator(".topbar .settings-button").click();
     await page.locator('.settings-nav button[data-section="look"]').click();
     const topBarSide = page.locator(".settings-side-item", { hasText: "Top Bar" });
     if (await topBarSide.count()) await topBarSide.first().click();
     const layoutSwitchToggle = page.getByRole("checkbox", { name: /Layout switch/ });
     assert.equal(await layoutSwitchToggle.isChecked(), true);
+
+    const accountChip = page.locator('.top-bar-chip[data-button="account"]');
+    await accountChip.waitFor();
+    assert.equal(await accountChip.getAttribute("aria-pressed"), "true", "Account is shown by default for new users");
+    await accountChip.click();
+    assert.equal(await accountChip.getAttribute("aria-pressed"), "false", "Account chip can be toggled off");
+    await page.locator(".topbar .account").waitFor({ state: "detached" });
+    // Right-clicking the top bar still exposes Show account while hidden.
+    await page.locator(".topbar .settings-button").click({ button: "right" });
+    await page.locator('[role="menu"] [role="menuitem"]', { hasText: "Show account" }).click();
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Sign in" }).waitFor({ state: "detached" });
     assert.deepEqual(opened.errors, []);
   } finally {
     await opened.close();

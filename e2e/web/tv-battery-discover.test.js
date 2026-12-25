@@ -24,7 +24,7 @@ const flashes = (s) => s.page.evaluate(() => window.__flashes);
 
 /** TV mode on, from Home, with Test Port installed (the usual state) unless `state` says otherwise. */
 const tv = ({ state = installed, settings = {}, ...rest } = {}) =>
-  openApp({ state: { ...state, settings: { tvMode: "on", ...settings } }, ready: ".tv-tab.selected", ...rest });
+  openApp({ state: { ...state, settings: { tvMode: "on", ...settings, tv: { style: "big", ...settings.tv } } }, ready: ".tv-tab.selected", ...rest });
 
 const toDiscover = async (s) => {
   await press(s, "RightTrigger2");
@@ -625,7 +625,7 @@ test("the Filter/Sort summary leaves room for the game title at 125% interface s
 
 /** Signs in as `name` (made first) on the desktop, with `defaults` saved, then opens TV mode on Discover. */
 const signedIn = async (defaults) => {
-  const s = await openApp({ state: installed });
+  const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
   const { page, api } = s;
   const made = await fetch(`${api.account}/signin`, { method: "POST", body: JSON.stringify({ username: "saver", password: "a password for the test", create: true }) });
   assert.ok(made.ok);

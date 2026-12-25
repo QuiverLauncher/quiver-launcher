@@ -41,8 +41,8 @@ async function opened(settings, width, height, check) {
 
 test("TV mode at 4K is twice its size at 1080p, on the screen, without zooming the page", async () => {
   let at1080p;
-  await opened({ tvMode: "on" }, 1920, 1080, async (page) => (at1080p = await measureTv(page)));
-  await opened({ tvMode: "on" }, 3840, 2160, async (page) => {
+  await opened({ tvMode: "on", tv: { style: "big" } }, 1920, 1080, async (page) => (at1080p = await measureTv(page)));
+  await opened({ tvMode: "on", tv: { style: "big" } }, 3840, 2160, async (page) => {
     const at4k = await measureTv(page);
     assert.equal(at1080p.zoom, 1);
     assert.equal(at4k.zoom, 1);
@@ -53,14 +53,14 @@ test("TV mode at 4K is twice its size at 1080p, on the screen, without zooming t
 });
 
 test("TV mode's interface size goes over the screen's", async () => {
-  await opened({ tvMode: "on", scale: 1.5 }, 3840, 2160, async (page) => {
+  await opened({ tvMode: "on", tv: { style: "big" }, scale: 1.5 }, 3840, 2160, async (page) => {
     const { u } = await measureTv(page);
     assert.ok(Math.abs(u - 4.5) < 0.001, `--u: ${u}`);
   });
 });
 
 test("TV mode's size follows the window", async () => {
-  await opened({ tvMode: "on" }, 1280, 720, async (page) => {
+  await opened({ tvMode: "on", tv: { style: "big" } }, 1280, 720, async (page) => {
     assert.ok(Math.abs((await measureTv(page)).u - 1) < 0.001);
     await page.setViewportSize({ width: 3840, height: 2160 });
     await page.waitForFunction(() => Math.abs(parseFloat(document.querySelector(".tv-root").style.getPropertyValue("--u")) - 3) < 0.001);

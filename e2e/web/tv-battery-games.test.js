@@ -34,7 +34,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** TV mode, opened with `state` as the saved files. */
 const tv = ({ library = [], installs = {}, settings = {}, ...more } = {}, options = {}) =>
-  openApp({ state: { library, installs, settings: { tvMode: "on", ...settings }, ...more }, ready: ".tv-tab.selected", ...options });
+  openApp({ state: { library, installs, settings: { tvMode: "on", ...settings, tv: { style: "big", ...settings.tv } }, ...more }, ready: ".tv-tab.selected", ...options });
 
 const item = (id, slug, addedAt = Date.now() - 86400_000) => ({ id, slug, addedAt });
 const inst = (folder, more = {}) => ({ version: "1.0.0", folder, executables: [], installedAt: Date.now() - 86400_000, ...more });

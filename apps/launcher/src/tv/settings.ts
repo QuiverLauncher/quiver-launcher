@@ -39,7 +39,7 @@ export type TvSettings = {
 };
 
 export const DEFAULT_SETTINGS: TvSettings = {
-  style: "big",
+  style: "desktop",
   offerOnController: true,
   updateBehavior: "ask",
   showHomeTab: true,

@@ -1643,11 +1643,6 @@ msgstr ""
 msgid "Account"
 msgstr ""
 
-#. Settings → Top Bar: tooltip and label for the Account button chip, which can be reordered but cannot be hidden
-#: ../../apps/launcher/src/top-bar-buttons.tsx
-msgid "Account (always shown)"
-msgstr ""
-
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Account: {name}"
@@ -2861,20 +2856,16 @@ msgstr ""
 msgid "big picture couch controller"
 msgstr "빅 픽처 소파 컨트롤러 TV"
 
-#. TV mode style setting: fullscreen console-style interface
-#. TV mode style setting: fullscreen console-style interface
+#. TV mode style setting: opt-in fullscreen console-style interface
+#. TV mode style setting: opt-in fullscreen console-style interface
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
-msgid "Big TV"
+msgid "Big TV (Beta)"
 msgstr ""
 
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "big tv desktop tv classic 4.3 couch layout style"
-msgstr ""
-
-#: ../../apps/launcher/src/tv/views/Settings.tsx
-msgid "Big TV is the fullscreen console interface; Desktop TV is the classic couch-scaled desktop layout"
 msgstr ""
 
 #. Heading in Settings → Controllers: the key and the controller button for each action
@@ -4750,6 +4741,10 @@ msgstr "바탕 화면 바로 가기"
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Desktop TV"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface"
 msgstr ""
 
 #. Controller hint: what Options does on an app card, opening its page
@@ -14568,7 +14563,7 @@ msgstr ""
 
 #. Setting: which TV mode interface opens when TV mode is turned on
 #. Setting: which TV mode interface opens when TV mode is turned on
-#. TV mode setting: fullscreen console-style Big TV or couch-scaled Desktop TV
+#. TV mode setting: couch-scaled Desktop TV or opt-in fullscreen console-style Big TV (Beta)
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "TV mode style"

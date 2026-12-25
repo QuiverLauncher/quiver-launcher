@@ -1899,13 +1899,13 @@ async function inTurns<T, R>(items: T[], at: number, work: (item: T) => Promise<
 export const tvModeOn = (settings: Pick<Settings, "tvMode">, config: Pick<Config, "gameMode">) =>
   settings.tvMode === "on" || (settings.tvMode !== "off" && Boolean(config.gameMode));
 
-/** Whether fullscreen Big TV mode (taking over the screen over the desktop) is active. */
+/** Whether fullscreen Big TV mode (opt-in beta taking over the screen over the desktop) is active. */
 export const bigTvOn = (settings: Pick<Settings, "tvMode" | "tv">, config: Pick<Config, "gameMode">) =>
-  tvModeOn(settings, config) && settings.tv?.style !== "desktop";
+  tvModeOn(settings, config) && settings.tv?.style === "big";
 
-/** Whether Desktop TV mode (4.3-style couch-scaled desktop layout in fullscreen) is active. */
+/** Whether Desktop TV mode (default 4.3-style couch-scaled desktop layout in fullscreen) is active. */
 export const desktopTvOn = (settings: Pick<Settings, "tvMode" | "tv">, config: Pick<Config, "gameMode">) =>
-  tvModeOn(settings, config) && settings.tv?.style === "desktop";
+  tvModeOn(settings, config) && settings.tv?.style !== "big";
 
 /** This computer's preferences; they don't sync. */
 export type Settings = {

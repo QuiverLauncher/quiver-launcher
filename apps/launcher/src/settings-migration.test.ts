@@ -57,19 +57,20 @@ describe("settings upgrade contract", () => {
     expect(savedView(resolved)).toMatchObject(v440Custom);
   });
 
-  test("TV mode style defaults to Big TV and cleanly switches to Desktop TV", () => {
-    expect(tvSettings(undefined).style).toBe("big");
-    expect(savedTvSettings(undefined, { style: "big" })).toBeUndefined();
-    expect(savedTvSettings(undefined, { style: "desktop" })).toEqual({ style: "desktop" });
+  test("TV mode style defaults to Desktop TV and cleanly opts into Big TV (Beta)", () => {
+    expect(tvSettings(undefined).style).toBe("desktop");
+    expect(savedTvSettings(undefined, { style: "desktop" })).toBeUndefined();
+    expect(savedTvSettings(undefined, { style: "big" })).toEqual({ style: "big" });
 
-    expect(bigTvOn({ tvMode: "on" }, { gameMode: false })).toBe(true);
-    expect(desktopTvOn({ tvMode: "on" }, { gameMode: false })).toBe(false);
+    expect(bigTvOn({ tvMode: "on" }, { gameMode: false })).toBe(false);
+    expect(desktopTvOn({ tvMode: "on" }, { gameMode: false })).toBe(true);
 
-    expect(bigTvOn({ tvMode: "on", tv: { style: "desktop" } }, { gameMode: false })).toBe(false);
-    expect(desktopTvOn({ tvMode: "on", tv: { style: "desktop" } }, { gameMode: false })).toBe(true);
+    expect(bigTvOn({ tvMode: "on", tv: { style: "big" } }, { gameMode: false })).toBe(true);
+    expect(desktopTvOn({ tvMode: "on", tv: { style: "big" } }, { gameMode: false })).toBe(false);
 
-    expect(desktopTvOn({ tvMode: "off", tv: { style: "desktop" } }, { gameMode: true })).toBe(false);
-    expect(desktopTvOn({ tv: { style: "desktop" } }, { gameMode: true })).toBe(true);
+    expect(desktopTvOn({ tvMode: "off" }, { gameMode: true })).toBe(false);
+    expect(desktopTvOn({}, { gameMode: true })).toBe(true);
+    expect(bigTvOn({ tv: { style: "big" } }, { gameMode: true })).toBe(true);
 
     // Desktop TV view overlay gives large couch cards without mutating saved desktop preferences.
     expect(TV_VIEW).toMatchObject({ layout: "grid", size: "large", cardScale: 1.3 });
