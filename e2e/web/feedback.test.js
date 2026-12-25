@@ -163,3 +163,57 @@ test("review editor opens in the wide primary column, sole own review is never b
     await s.close();
   }
 });
+
+test("app removed from catalog (404) shows dismissible notice that collapses to a quiet pill and retires Reviews cleanly", async () => {
+  const goneEntry = {
+    id: "entry_gone-port",
+    slug: "gone-port",
+    name: "Gone Port",
+    projectName: "Gone Port",
+    description: "No longer listed.",
+    games: [{ id: "game_gone", slug: "gone", title: "Gone Game" }],
+    tags: ["port"],
+    launcher: { folderName: "gone-port" },
+    projectType: "port",
+    supportedOS: ["linux", "windows"],
+    recommended: 2,
+    reviewCount: 4,
+    reportIssues: 2,
+    reportBroken: 0,
+    addedAt: Date.now() - 86400_000,
+    verified: { version: "1.0.0", releasedAt: Date.now() - 86400_000, prerelease: false, pinned: true },
+  };
+  const s = await openApp({
+    state: {
+      library: [{ id: goneEntry.id, slug: goneEntry.slug, addedAt: Date.now() - 86400_000 }],
+      catalog: { [goneEntry.id]: goneEntry },
+      installs: { [goneEntry.id]: { version: "1.0.0", folder: "gone-port", executables: [] } },
+      settings: { setupDone: true },
+    },
+  });
+  const { page } = s;
+  try {
+    await page.locator('article[data-slug="gone-port"] .card-open').click();
+    // Dismissible notice appears calmly once 404 is detected.
+    const notice = page.locator(".removed-catalog-notice");
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /No longer on Quiver/);
+    // Clicking Hide collapses it into a quiet pill in the hero row.
+    await notice.getByRole("button", { name: "Hide notice" }).click();
+    await notice.waitFor({ state: "detached" });
+    const pill = page.locator(".removed-catalog-pill");
+    await pill.waitFor();
+    // Clicking the quiet pill restores the notice if wanted.
+    await pill.click();
+    await notice.waitFor();
+    // Reviews tab explains reviews aren't available (no Try again or Be the first to review it).
+    await page.getByRole("tab", { name: /Reviews/ }).click();
+    await page.getByText("Reviews aren't available").waitFor();
+    await page.getByText("This app is no longer listed on Quiver.").waitFor();
+    assert.equal(await page.getByText("Try again").count(), 0);
+    assert.equal(await page.getByText("Share how it ran").count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

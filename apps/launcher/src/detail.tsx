@@ -60,20 +60,31 @@ export function useAppDetail(entry: Entry): {
   source: Source | null | undefined;
   detail: Detail | null | undefined;
   repoInfo: RepositoryInfo | null | undefined;
+  removed: boolean;
 } {
   const { client, library, providers } = useLauncher();
   const custom = library.find((i) => i.id === entry.id)?.custom;
   const own = isCustom(entry.id) || isLocal(entry.id);
   // One asked ahead (app-memory.ts) draws the page whole at once.
   const [detail, setDetail] = useState<Detail | null | undefined>(() => (own ? null : keptAnswer<Detail>(appKey.detail(entry.slug))));
+  const [removed, setRemoved] = useState(false);
   useEffect(() => {
+    setRemoved(false);
     if (own) return;
     let live = true;
     // The README with it, not after it.
     prefetchApp(client, entry.slug);
     answer(appKey.detail(entry.slug), () => client.app(entry.slug)).then(
-      (d) => live && setDetail(d),
-      () => live && setDetail(null),
+      (d) => {
+        if (!live) return;
+        setRemoved(false);
+        setDetail(d);
+      },
+      (err: unknown) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 404) setRemoved(true);
+        setDetail(null);
+      },
     );
     return () => void (live = false);
   }, [client, entry.slug, own]);
@@ -120,7 +131,7 @@ export function useAppDetail(entry: Entry): {
     );
     return () => void (live = false);
   }, [customKey, providers, source]);
-  return { source, detail, repoInfo };
+  return { source, detail, repoInfo, removed };
 }
 
 /** The catalog's apps for one the player added from its repository, once the catalog lists it. */

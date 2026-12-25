@@ -6245,6 +6245,7 @@ msgstr "Hidden from your library"
 #. Hides a post from everyone
 #. Right-click menu on the library's playlists: hides them (View options, Playlists: Hide)
 #. Where the library's playlists go: hidden, the library shows none
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -6331,6 +6332,10 @@ msgstr "Hide mostly AI-generated apps"
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Hide new catalog tags"
 msgstr "Hide new catalog tags"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Hide notice"
+msgstr "Hide notice"
 
 #. placeholder {0}: f.label
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -9037,6 +9042,14 @@ msgstr "No loaded releases match these filters."
 msgid "No loaded reviews match these filters yet."
 msgstr "No loaded reviews match these filters yet."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "No longer listed in the Quiver catalog. Click to show details."
+msgstr "No longer listed in the Quiver catalog. Click to show details."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "No longer on Quiver"
+msgstr "No longer on Quiver"
+
 #: ../ui/src/readme-chapters.tsx
 msgid "No matches for \"{trimmed}\" in README."
 msgstr "No matches for \"{trimmed}\" in README."
@@ -11596,6 +11609,10 @@ msgstr "Review video"
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Reviews"
 msgstr "Reviews"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Reviews aren't available"
+msgstr "Reviews aren't available"
 
 #. In Group by's tooltip, beside a mouse: right-clicking the button…
 #. In a tooltip, beside a mouse: right-clicking the button…
@@ -14202,6 +14219,18 @@ msgstr "This app has no saves on this computer yet."
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app has no saves on this device yet."
 msgstr "This app has no saves on this device yet."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
+msgstr "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "This app is no longer listed on Quiver, so its reviews aren't available."
+msgstr "This app is no longer listed on Quiver, so its reviews aren't available."
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This app is no longer listed on Quiver."
+msgstr "This app is no longer listed on Quiver."
 
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app isn't installed on this computer. Install it to restore a copy."

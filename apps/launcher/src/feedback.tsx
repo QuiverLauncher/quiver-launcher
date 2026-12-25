@@ -9,7 +9,7 @@ import { msg, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import { tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Page, type Release } from "@quiverlauncher/api";
+import { ApiError, tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Page, type Release } from "@quiverlauncher/api";
 import { OS_NAMES, PlatformIcons, Score, fullDate } from "@quiverlauncher/ui";
 import {
   FeedbackFilterBar,
@@ -442,6 +442,7 @@ export function FeedbackTab({
   onIntentDone,
   onShare,
   initialFilter = "all",
+  removedFromCatalog = false,
 }: {
   entry: Entry;
   /** Upstream repository source for the Ideas & Issues card. */
@@ -457,6 +458,8 @@ export function FeedbackTab({
   onShare: (intent: Intent) => void;
   /** Pre-selected compatibility tier filter (e.g. from clicking a health breakdown pill). */
   initialFilter?: Result | "all";
+  /** True when the app is no longer listed in the Quiver catalog (404). */
+  removedFromCatalog?: boolean;
 }) {
   const { client, config, installs, cache } = useLauncher();
   const { user } = useAccount();
@@ -510,6 +513,7 @@ export function FeedbackTab({
   const [list, setList] = useState<Feedback[] | undefined>(() => kept?.items);
   const [next, setNext] = useState<string | null>(() => (kept && !kept.isDone ? kept.nextCursor : null));
   const [loadError, setLoadError] = useState(false);
+  const [notFound, setNotFound] = useState(false);
   const [round, setRound] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -525,7 +529,10 @@ export function FeedbackTab({
     // The first page shared with one asked ahead; after a change (`round`), or if a cached empty
     // page disagrees with a non-zero report count, asked anew.
     if (cursor) setLoadingMore(true);
-    else setLoadError(false);
+    else {
+      setLoadError(false);
+      setNotFound(false);
+    }
     const staleEmpty = !cursor && !round && rawKept && rawKept.items.length === 0 && totalReports > 0;
     if (staleEmpty) forgetKey(appKey.reviews(entry.slug));
     const asked =
@@ -535,19 +542,24 @@ export function FeedbackTab({
     return asked.then(
       (page) => {
         setLoadError(false);
+        setNotFound(false);
         setList((l) => (cursor ? [...(l ?? []), ...page.items] : page.items));
         setNext(page.isDone ? null : page.nextCursor);
         if (cursor) setLoadingMore(false);
         return page;
       },
-      () => {
-        if (!cursor) setLoadError(true);
+      (err: unknown) => {
+        if (!cursor) {
+          if (err instanceof ApiError && err.status === 404) setNotFound(true);
+          else setLoadError(true);
+        }
         setList((l) => l ?? []);
         if (cursor) setLoadingMore(false);
         return null;
       },
     );
   }
+  const isRemoved = removedFromCatalog || notFound;
   useEffect(() => {
     setPageIndex(0);
     void load(null);
@@ -715,7 +727,7 @@ export function FeedbackTab({
             <span>
               <Trans comment="Heading over the player reviews list">Reviews</Trans>
             </span>
-            {totalReports > 0 && (
+            {totalReports > 0 && !isRemoved && (
               <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] font-semibold tabular-nums text-accent">
                 {totalReports}
               </span>
@@ -759,7 +771,7 @@ export function FeedbackTab({
           </div>
         </div>
 
-        {totalReports > 0 && (
+        {totalReports > 0 && !isRemoved && (
           <div className="mb-4">
             <FeedbackFilterBar
               collapsible
@@ -825,6 +837,15 @@ export function FeedbackTab({
               <p className="m-0 text-xs text-muted">
                 <Trans>Every review so far has been marked fixed in a newer update.</Trans>
               </p>
+            ) : isRemoved && empty ? (
+              <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
+                <p className="m-0 font-medium text-strong">
+                  <Trans>Reviews aren&apos;t available</Trans>
+                </p>
+                <p className="m-0 mt-1 text-xs text-muted">
+                  <Trans>This app is no longer listed on Quiver.</Trans>
+                </p>
+              </div>
             ) : loadError && empty ? (
               <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
                 <p className="m-0 font-medium text-strong">
@@ -887,7 +908,7 @@ export function FeedbackTab({
           onOpen={(tier) => setTierFilter(tier ?? "all")}
         />
 
-        {!(user && form) && (user && own && mine ? (
+        {!isRemoved && !(user && form) && (user && own && mine ? (
           <section className="share-prompt own-review panel overflow-hidden rounded-xl border border-accent/35 bg-panel" aria-label={t`My review`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-strong/3 px-4 py-3">
               <h2 className="m-0 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">

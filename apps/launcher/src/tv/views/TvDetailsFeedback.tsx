@@ -8,7 +8,7 @@ import { CheckCircle2, Loader2, MessageSquareText, TriangleAlert, XCircle } from
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
-import { tierOf, type Entry, type Feedback, type FeedbackTier, type Page } from "@quiverlauncher/api";
+import { ApiError, tierOf, type Entry, type Feedback, type FeedbackTier, type Page } from "@quiverlauncher/api";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { useLauncher } from "../../store";
 import { answer, appKey, forgetKey, keptAnswer } from "../../app-memory";
@@ -72,6 +72,7 @@ export function TvDetailsFeedback({
   const rawKept = entry.slug ? keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug)) : undefined;
   const kept = rawKept && (rawKept.items.length > 0 || total === 0) ? rawKept : undefined;
   const [reviews, setReviews] = useState<Feedback[] | undefined>(() => kept?.items);
+  const [notFound, setNotFound] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(() => (kept && !kept.isDone ? kept.nextCursor : null));
   const [loadingMore, setLoadingMore] = useState(false);
   const [filterIdx, setFilterIdx] = useState(0);
@@ -97,16 +98,22 @@ export function TvDetailsFeedback({
       setNextCursor(null);
     }
     let live = true;
+    setNotFound(false);
     const req = staleEmpty
       ? client.reviews(entry.slug, null, 10)
       : answer(appKey.reviews(entry.slug), () => client.reviews(entry.slug, null, 10));
     void req.then(
       (page) => {
         if (!live) return;
+        setNotFound(false);
         setReviews(page.items);
         setNextCursor(page.isDone ? null : page.nextCursor);
       },
-      () => live && setReviews([]),
+      (err: unknown) => {
+        if (!live) return;
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        setReviews([]);
+      },
     );
     return () => void (live = false);
   }, [client, entry.slug, total]);
@@ -262,7 +269,11 @@ export function TvDetailsFeedback({
           <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0d1420aa] py-12 text-center text-muted">
             <MessageSquareText className="size-6 text-accent/70" aria-hidden="true" />
             <p className="m-0 text-sm">
-              {filter === "all" ? t`No player reports for this app yet.` : t`No reports match this filter.`}
+              {notFound
+                ? t`This app is no longer listed on Quiver, so its reviews aren't available.`
+                : filter === "all"
+                  ? t`No player reports for this app yet.`
+                  : t`No reports match this filter.`}
             </p>
           </div>
         ) : (

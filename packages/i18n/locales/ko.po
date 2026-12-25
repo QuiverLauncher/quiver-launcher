@@ -6246,6 +6246,7 @@ msgstr "라이브러리에서 숨김"
 #. Hides a post from everyone
 #. Right-click menu on the library's playlists: hides them (View options, Playlists: Hide)
 #. Where the library's playlists go: hidden, the library shows none
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/discussions.tsx
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -6331,6 +6332,10 @@ msgstr "대부분 AI로 생성된 앱 숨기기"
 
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Hide new catalog tags"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Hide notice"
 msgstr ""
 
 #. placeholder {0}: f.label
@@ -9038,6 +9043,14 @@ msgstr ""
 msgid "No loaded reviews match these filters yet."
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
+msgid "No longer listed in the Quiver catalog. Click to show details."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "No longer on Quiver"
+msgstr ""
+
 #: ../ui/src/readme-chapters.tsx
 msgid "No matches for \"{trimmed}\" in README."
 msgstr ""
@@ -11596,6 +11609,10 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Reviews"
+msgstr ""
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Reviews aren't available"
 msgstr ""
 
 #. In Group by's tooltip, beside a mouse: right-clicking the button…
@@ -14203,6 +14220,18 @@ msgstr "이 앱은 아직 이 컴퓨터에 세이브가 없습니다."
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app has no saves on this device yet."
 msgstr "이 앱은 아직 이 기기에 세이브가 없습니다."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "This app is no longer listed on Quiver, so its reviews aren't available."
+msgstr ""
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "This app is no longer listed on Quiver."
+msgstr ""
 
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app isn't installed on this computer. Install it to restore a copy."

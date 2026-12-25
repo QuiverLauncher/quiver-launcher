@@ -2518,7 +2518,39 @@ function AppPage({
   }, [entry.id, installedAs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Apps the player added have no page on the site: no reviews or discussions there.
   const site = !isOwn(entry.id);
-  const { source, detail, repoInfo } = useAppDetail(entry);
+  const { source, detail, repoInfo, removed } = useAppDetail(entry);
+  const [removedNoticeHidden, setRemovedNoticeHidden] = useState(() => {
+    try {
+      const raw = localStorage.getItem("quiver-removed-notice-hidden");
+      const ids = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(ids) && ids.includes(entry.id);
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("quiver-removed-notice-hidden");
+      const ids = raw ? (JSON.parse(raw) as unknown) : [];
+      setRemovedNoticeHidden(Array.isArray(ids) && ids.includes(entry.id));
+    } catch {
+      setRemovedNoticeHidden(false);
+    }
+  }, [entry.id]);
+  const setRemovedNotice = (hidden: boolean) => {
+    setRemovedNoticeHidden(hidden);
+    try {
+      const raw = localStorage.getItem("quiver-removed-notice-hidden");
+      const prev = raw ? (JSON.parse(raw) as unknown) : [];
+      const set = new Set<string>(Array.isArray(prev) ? prev.filter((x): x is string => typeof x === "string") : []);
+      if (hidden) set.add(entry.id);
+      else set.delete(entry.id);
+      localStorage.setItem("quiver-removed-notice-hidden", JSON.stringify([...set]));
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+  const showRemovedBanner = removed && !removedNoticeHidden;
   const hasRepo = isCustom(entry.id) && Boolean(source);
   // The newest releases, which only the feedback form lists: asked for once the player opens the Feedback tab or
   // points at it (below), not with every page.
@@ -3185,6 +3217,7 @@ function AppPage({
           intent={intent}
           onIntentDone={() => setIntent(null)}
           onShare={share}
+          removedFromCatalog={removed}
         />
       )}
     </>
@@ -3429,7 +3462,7 @@ function AppPage({
                     const playedSeconds = install?.playTime ?? 0;
                     const hasPlayed = playedSeconds > 0 || Boolean(install?.lastPlayed);
                     const author = !developer ? repoInfo?.author : undefined;
-                    if (!developer && !author && !hasEasySetup(entry) && !versionBadge && !hasPlayed) return null;
+                    if (!developer && !author && !hasEasySetup(entry) && !versionBadge && !hasPlayed && !(removed && removedNoticeHidden)) return null;
                     return (
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-text-2">
                         {developer ? (
@@ -3448,6 +3481,19 @@ function AppPage({
                           </span>
                         ) : null}
                         {versionBadge}
+                        {removed && removedNoticeHidden && (
+                          <button
+                            type="button"
+                            className="removed-catalog-pill inline-flex cursor-pointer items-center gap-1 rounded-full border border-line bg-panel/75 px-2.5 py-0.5 text-xs text-muted transition-colors hover:border-line-strong hover:text-text-2 [.app-backdrop.has-art_&]:border-white/20 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.55)] [.app-backdrop.has-art_&]:text-[#cbd5e1]"
+                            title={t`No longer listed in the Quiver catalog. Click to show details.`}
+                            onClick={() => setRemovedNotice(false)}
+                          >
+                            <Info size={12} aria-hidden="true" />
+                            <span>
+                              <Trans>No longer on Quiver</Trans>
+                            </span>
+                          </button>
+                        )}
                         {hasEasySetup(entry) && <EasySetupChip />}
                         {hasPlayed && (
                           <span
@@ -3546,7 +3592,7 @@ function AppPage({
                           }`}
                         >
                           {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
-                          {site && (
+                          {site && !removed && (
                             <div className="app-feedback-spot w-full min-w-0">
                               <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
                             </div>
@@ -3578,8 +3624,37 @@ function AppPage({
           })()}
 
           {/* Full-width status notices strip (only rendered when there's an alert, update, or early release) */}
-          {(pulled || early || problem || switchable.length > 0 || install?.differs || (install && !install.local && install.updates === "pinned") || (update && hasUpdate(known, install)) || (update && install?.updates !== "pinned" && declinedUpdate(known, install)) || (install && !install.local && updatesOf(settings, install) === "auto" && skipped(known, install))) && (
+          {(showRemovedBanner || pulled || early || problem || switchable.length > 0 || install?.differs || (install && !install.local && install.updates === "pinned") || (update && hasUpdate(known, install)) || (update && install?.updates !== "pinned" && declinedUpdate(known, install)) || (install && !install.local && updatesOf(settings, install) === "auto" && skipped(known, install))) && (
             <div className="mt-3 flex flex-col gap-2 border-t border-line/60 pt-3">
+              {showRemovedBanner && (
+                <div
+                  className="removed-catalog-notice flex items-center justify-between gap-3 rounded-lg border border-line bg-panel/80 px-3.5 py-2 text-xs text-text-2"
+                  role="status"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Info size={14} className="shrink-0 text-muted" aria-hidden="true" />
+                    <span className="min-w-0 leading-[1.45]">
+                      <strong className="font-semibold text-strong">
+                        <Trans>No longer on Quiver</Trans>
+                      </strong>{" "}
+                      <span className="text-muted">
+                        <Trans>This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren&apos;t available.</Trans>
+                      </span>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-transparent px-2 py-1 text-xs font-medium text-muted transition-colors hover:border-line hover:bg-field hover:text-strong"
+                    aria-label={t`Hide notice`}
+                    onClick={() => setRemovedNotice(true)}
+                  >
+                    <X size={13} aria-hidden="true" />
+                    <span>
+                      <Trans>Hide</Trans>
+                    </span>
+                  </button>
+                </div>
+              )}
               {pulled && (
                 <div
                   className="withdrawn-notice flex max-w-[680px] items-start gap-3 rounded-lg border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] bg-[color-mix(in_srgb,var(--danger)_12%,var(--panel))] px-4 py-3 [&>svg]:mt-px [&>svg]:flex-none [&>svg]:text-danger"
