@@ -24,7 +24,7 @@ import { useLauncher } from "../../store";
 import { copiesNeeded, ezSetupOff, setupFiles } from "../../own-copy";
 import { playTimeLabel } from "../../sidebar";
 import { versionLabel } from "../../versions";
-import { portFeatures } from "../../detail";
+import { portFeatures, useAppDetail } from "../../detail";
 import { usePortSettings } from "../../port-settings";
 import { savesOn } from "../../saves";
 import { modSettings } from "../../mods";
@@ -230,7 +230,14 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const game = app.entry.games.length === 1 ? app.entry.games[0] : undefined;
   const gameData = useGameApps(game?.slug);
   const waysCount = gameData?.entries.length ?? 0;
-  const hasCatalogTabs = Boolean(app.slug && !isLocal(app.id));
+  const { removed } = useAppDetail(app.entry);
+  const hasCatalogTabs = Boolean(app.slug && !isLocal(app.id) && !removed);
+  useEffect(() => {
+    if (removed && detailsTab !== "overview") {
+      setDetailsTab("overview");
+      setTabsFocused(false);
+    }
+  }, [removed, detailsTab]);
   const detailTabs: { id: DetailsTab; label: string }[] = useMemo(
     () =>
       hasCatalogTabs
@@ -553,7 +560,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
             )}
             {notice && <p className="tv-details-hint m-0 text-[calc(var(--u)*13)] text-accent">{notice}</p>}
             <dl className="tv-details-facts mt-1 mb-0 flex flex-wrap gap-7 [&_dd]:m-0 [&_dd]:text-base [&_dd]:font-bold [&_dt]:text-xs [&_dt]:font-bold [&_dt]:tracking-[0.05em] [&_dt]:text-muted [&_dt]:uppercase [&>div]:flex [&>div]:flex-col [&>div]:gap-[calc(var(--u)*2)]">
-              {feedbackShare !== undefined && (
+              {feedbackShare !== undefined && !removed && (
                 <div>
                   <dt>
                     <Trans>Player feedback</Trans>

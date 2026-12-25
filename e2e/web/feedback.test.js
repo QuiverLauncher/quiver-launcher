@@ -164,7 +164,7 @@ test("review editor opens in the wide primary column, sole own review is never b
   }
 });
 
-test("app removed from catalog (404) shows dismissible notice that collapses to a quiet pill and retires Reviews cleanly", async () => {
+test("app removed from catalog (404) shows dismissible notice that collapses to a quiet pill and hides Reviews & Discussions tabs", async () => {
   const goneEntry = {
     id: "entry_gone-port",
     slug: "gone-port",
@@ -206,12 +206,11 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
     // Clicking the quiet pill restores the notice if wanted.
     await pill.click();
     await notice.waitFor();
-    // Reviews tab explains reviews aren't available (no Try again or Be the first to review it).
-    await page.getByRole("tab", { name: /Reviews/ }).click();
-    await page.getByText("Reviews aren't available").waitFor();
-    await page.getByText("This app is no longer listed on Quiver.").waitFor();
-    assert.equal(await page.getByText("Try again").count(), 0);
-    assert.equal(await page.getByText("Share how it ran").count(), 0);
+    // Reviews and Discussions tabs are hidden so there's no stale count or broken empty tab.
+    assert.equal(await page.getByRole("tab", { name: /Reviews/ }).count(), 0);
+    assert.equal(await page.getByRole("tab", { name: /Discussions/ }).count(), 0);
+    assert.equal(await page.getByRole("tab", { name: /Overview/ }).count(), 1);
+    assert.equal(await page.getByRole("tab", { name: /Manage/ }).count(), 1);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

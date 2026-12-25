@@ -14221,8 +14221,8 @@ msgid "This app has no saves on this device yet."
 msgstr "This app has no saves on this device yet."
 
 #: ../../apps/launcher/src/App.tsx
-msgid "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
-msgstr "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
+msgid "This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren't available."
+msgstr "This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren't available."
 
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "This app is no longer listed on Quiver, so its reviews aren't available."

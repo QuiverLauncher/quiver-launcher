@@ -2582,11 +2582,12 @@ function AppPage({
   }, [entry.id]);
   const toggleManageSection = (section: "updates" | "setup" | "saves") =>
     setManageOpen((prev) => ({ ...prev, [section]: !prev[section] }));
-  // Keep Manage / Releases tab aligned if the app is added to or removed from the library while open.
+  // Keep active tab valid when library status or catalog removal changes.
   useEffect(() => {
     if (tab === "releases" && hasManage) setTab("manage");
     else if (tab === "manage" && !hasManage && !isLocal(entry.id)) setTab(site ? "releases" : "overview");
-  }, [tab, hasManage, site, entry.id]);
+    else if (removed && (tab === "feedback" || tab === "discussions")) setTab("overview");
+  }, [tab, hasManage, site, removed, entry.id]);
   // Another tab: its content keeps the last one's height until it has come (nothing loading in it, and no longer
   // changing size), so More like this, under it, doesn't come up into sight for a moment and go down again.
   const content = useRef<HTMLDivElement>(null);
@@ -2714,8 +2715,12 @@ function AppPage({
   const siteTabs: PageTab[] = [
     overviewTab,
     hasManage ? manageTab : releasesTab,
-    ["feedback", t({ message: "Reviews", comment: "Tab of an app's page: player compatibility reviews" }), String(said)],
-    ["discussions", t({ message: "Discussions", comment: "Tab on an app's page: players' threads about it" }), threads === undefined ? undefined : threads >= 100 ? "100+" : String(threads)],
+    ...(removed
+      ? []
+      : ([
+          ["feedback", t({ message: "Reviews", comment: "Tab of an app's page: player compatibility reviews" }), String(said)],
+          ["discussions", t({ message: "Discussions", comment: "Tab on an app's page: players' threads about it" }), threads === undefined ? undefined : threads >= 100 ? "100+" : String(threads)],
+        ] satisfies PageTab[])),
     ...settingsTab,
   ];
   const tabs = site ? siteTabs : ownTabs.length > 1 ? ownTabs : [];
@@ -3574,7 +3579,7 @@ function AppPage({
 
                 {/* Right column on widescreen (aligned with 300px App Details); side-by-side strip on medium widths; stacked full-width on phones */}
                 {hasRightCol && (() => {
-                  const hasFeedbackStrip = Boolean(site || (install && foldersOn(config.os) && !(job && !("error" in job))));
+                  const hasFeedbackStrip = Boolean((site && !removed) || (install && foldersOn(config.os) && !(job && !("error" in job))));
                   return (
                     <div
                       className={`app-hero-meta col-span-full row-start-3 flex min-w-0 flex-col gap-2.5 @min-[1040px]/hero:col-span-1 @min-[1040px]/hero:col-start-3 @min-[1040px]/hero:row-start-1 @min-[1040px]/hero:row-span-2 @min-[1040px]/hero:flex-col @min-[1040px]/hero:items-stretch @min-[1040px]/hero:gap-2.5 @min-[1040px]/hero:border-t-0 @min-[1040px]/hero:pt-0 @min-[1040px]/hero:self-end ${
@@ -3638,7 +3643,7 @@ function AppPage({
                         <Trans>No longer on Quiver</Trans>
                       </strong>{" "}
                       <span className="text-muted">
-                        <Trans>This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren&apos;t available.</Trans>
+                        <Trans>This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren&apos;t available.</Trans>
                       </span>
                     </span>
                   </span>

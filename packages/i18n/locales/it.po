@@ -14222,7 +14222,7 @@ msgid "This app has no saves on this device yet."
 msgstr "Questa app non ha ancora salvataggi su questo dispositivo."
 
 #: ../../apps/launcher/src/App.tsx
-msgid "This app is no longer listed in the catalog. Installed copies still work, but updates and reviews aren't available."
+msgid "This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren't available."
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
