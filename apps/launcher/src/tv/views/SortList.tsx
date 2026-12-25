@@ -17,8 +17,36 @@ export const sortName = (sort: TvSort) => i18n._(LIBRARY_SORTS.find(([s]) => s =
 /** X's hint in the library's tabs. */
 export const sortHint = () => t({ message: "Sort", comment: "Label of the library's sort order" });
 
-export function SortList({ value, onPick, onClose }: { value: TvSort; onPick: (sort: TvSort) => void; onClose: () => void }) {
-  const rows: Row[] = TV_SORTS.map((sort) => ({ kind: "action", label: sortName(sort), value: sort === value ? "✓" : "", run: () => onPick(sort) }));
+export function SortList({
+  value,
+  installedOnly,
+  onToggleInstalledOnly,
+  onPick,
+  onClose,
+}: {
+  value: TvSort;
+  installedOnly?: boolean;
+  onToggleInstalledOnly?: (next: boolean) => void;
+  onPick: (sort: TvSort) => void;
+  onClose: () => void;
+}) {
+  const rows: Row[] = [
+    ...TV_SORTS.map((sort): Row => ({ kind: "action", label: sortName(sort), value: sort === value ? "✓" : "", run: () => onPick(sort) })),
+    ...(onToggleInstalledOnly
+      ? [
+          {
+            kind: "choice" as const,
+            label: t({ message: "Installed only", comment: "TV mode library filter: hide uninstalled library games from All and console tabs" }),
+            options: [
+              { value: false, label: t`Off` },
+              { value: true, label: t`On` },
+            ],
+            value: Boolean(installedOnly),
+            set: (next: unknown) => onToggleInstalledOnly(Boolean(next)),
+          },
+        ]
+      : []),
+  ];
   const list = useRows(rows, onClose, LAYER.overlay, true, t({ message: "Choose", comment: "Controller hint in TV mode's Sort list: sorts the games this way" }));
   // From the order there is now.
   useEffect(() => list.setIndex(Math.max(0, TV_SORTS.indexOf(value))), []); // eslint-disable-line react-hooks/exhaustive-deps

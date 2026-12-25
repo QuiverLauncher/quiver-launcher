@@ -31,6 +31,8 @@ describe("tvSettings", () => {
     expect(savedTvSettings(undefined, { reduceMotion: true })).toEqual({ reduceMotion: true });
     expect(savedTvSettings({ reduceMotion: true }, { sort: "released" })).toEqual({ reduceMotion: true, sort: "released" });
     expect(savedTvSettings({ reduceMotion: true }, { reduceMotion: false })).toBeUndefined();
+    expect(savedTvSettings(undefined, { installedOnly: true })).toEqual({ installedOnly: true });
+    expect(savedTvSettings({ installedOnly: true }, { installedOnly: false })).toBeUndefined();
     expect(savedTvSettings(undefined, { pinned: ["a", "b", "a"] })).toEqual({ pinned: ["a", "b"] });
     expect(savedTvSettings({ pinned: ["a"] }, { pinned: [] })).toBeUndefined();
   });

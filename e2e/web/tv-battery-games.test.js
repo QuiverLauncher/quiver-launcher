@@ -222,10 +222,19 @@ test("Details of an installed game: Options → Uninstall (held) keeps it in the
     await s.until(async () => (await calls(s, "uninstall")).length === 1);
     await s.until(async () => !(await files(s)).installs.includes(PORT));
     assert.ok((await files(s)).library.includes(PORT), "still in the library");
-    // Out of the library's tabs: its console's tab goes, and All has nothing.
+    // Stays in All and its console tab as an uninstalled library game (Install hint) unless "Installed only" is on.
+    await toTile(s, "Test Port");
+    await s.until(async () => /Install/.test(await hints(s)));
+    // Turning on "Installed only" via X hides uninstalled library games from All and console tabs.
+    await press(s, "West");
+    const sortList = s.page.locator(".tv-sort-list");
+    await sortList.waitFor();
+    await sortList.locator("li", { hasText: "Installed only" }).click();
+    await press(s, "East");
+    await sortList.waitFor({ state: "detached" });
     await s.until(async () => (await s.page.locator(".tv-tab", { hasText: "Nintendo 64" }).count()) === 0);
     await s.page.locator(".tv-empty").waitFor();
-    // Discover's Not installed has it, to install again.
+    // Discover's Not installed still has it, to install again.
     await toPage(s, "Discover");
     await toTile(s, "Test Port");
     await s.until(async () => /Install/.test(await hints(s)));
@@ -486,8 +495,9 @@ test("held X on a downloading tile stops it; Cancel isn't offered once it's inst
     await toTile(s, "Test Port");
     await hintsSay(s, /Downloads[\s\S]*Cancel\s*hold/i);
     await hold(s, "West", async () => (await calls(s, "cancel_install")).length === 1);
-    // Stopped, not installed: out of All again.
-    await s.page.locator(".tv-empty").waitFor();
+    // Stopped, not installed: remains in All as an uninstalled library tile offering Install.
+    await toTile(s, "Test Port");
+    await s.until(async () => /Install/.test(await hints(s)));
     assert.deepEqual((await files(s)).installs, []);
     assert.deepEqual(s.errors, []);
   } finally {

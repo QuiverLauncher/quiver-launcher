@@ -656,7 +656,7 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
       "Recently installed": (o) => o[0] === "App 1",
     };
     const names = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await press(s, "West");
       await list.waitFor();
       // From the order there is (an effect after the list shows).
@@ -680,9 +680,10 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
       assert.ok(saved?.sort, `${name} kept: ${JSON.stringify(saved)}`);
       if (expected[name]) await s.until(async () => expected[name](await order())).catch(async () => assert.fail(`${name}: ${(await order()).join(", ")}`));
     }
-    // On the last sort: Down stops at the bottom (never wraps); stepping Up back to App name clears saved sort.
+    // Step down onto the last row ("Installed only"): Down stops at the bottom (never wraps); stepping Up back to App name clears saved sort.
     await press(s, "West");
     await list.waitFor();
+    await press(s, "DPadDown");
     await s.until(() => list.locator("li:last-child.focused").count().then((n) => n === 1));
     await press(s, "DPadDown");
     await new Promise((r) => setTimeout(r, 150));
@@ -962,6 +963,7 @@ test("Settings: its rows (Linux), Up from the first goes round to the last, Down
       "Home tab",
       "Console tab order",
       "Sort",
+      "Installed only",
       "Unassigned games",
       "TV mode style",
       "Size",
@@ -1514,9 +1516,16 @@ test("the controller's kind: a PlayStation pad's glyphs once it's pressed, and t
 test("hold hints: a download's Cancel says hold, held X fills the glyph and cancels it, a short press doesn't; Details' Uninstall says hold", async () => {
   const s = await openApp({ state: { library: [...installed.library, { id: "entry_tampered-port", slug: "tampered-port", addedAt: Date.now() }], installs: installed.installs, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
-    // In the library, never installed: Install from Discover's In library.
+    // Focus the installed Test Port in All (Tampered Port is also listed as not installed) and open Details → Options → Uninstall (held).
     await press(s, "RightTrigger");
     await untilId(s, "all");
+    await s.until(async () => (await focusedTile(s)) !== null);
+    for (let i = 0; i < 4 && (await focusedTile(s)) !== "Test Port"; i++) {
+      const was = await focusedTile(s);
+      await press(s, "DPadRight");
+      await s.until(async () => (await focusedTile(s)) !== was);
+    }
+    assert.equal(await focusedTile(s), "Test Port");
     await press(s, "North");
     await s.page.locator(".tv-details").waitFor();
     // Open Options drawer (X) and step down to Uninstall (held).
@@ -1552,7 +1561,11 @@ test("hold hints: a download's Cancel says hold, held X fills the glyph and canc
     await press(s, "LeftTrigger2");
     await untilId(s, "all");
     await s.until(async () => (await focusedTile(s)) !== null);
-    for (let i = 0; i < 4 && (await focusedTile(s)) !== "Tampered Port"; i++) await press(s, "DPadRight");
+    for (let i = 0; i < 4 && (await focusedTile(s)) !== "Tampered Port"; i++) {
+      const was = await focusedTile(s);
+      await press(s, "DPadLeft");
+      await s.until(async () => (await focusedTile(s)) !== was);
+    }
     await s.until(async () => (await hints(s)).includes("X:Cancel (hold)")).catch(async () => assert.fail(`hints: ${await hints(s)}`));
     // A short X: still downloading (and no Sort opens: X is the tile's).
     await press(s, "West");

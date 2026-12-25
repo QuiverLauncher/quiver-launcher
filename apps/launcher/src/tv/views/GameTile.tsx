@@ -73,6 +73,7 @@ export const GameTile = memo(function GameTile({ app, focused, x, y, w, h, index
   const [failed, setFailed] = useState<string | null>(null);
   const art = app.art.capsule && failed !== app.art.capsule ? app.art.capsule : null;
   const busy = app.state === "downloading" || app.state === "updating";
+  const uninstalledInLibrary = app.state === "notInstalled" && app.inLibrary;
   return (
     <div
       className={`tv-tile absolute transition-transform duration-160 ease-[var(--tv-ease)] [.tv-root.tv-pointer_&]:cursor-pointer${focused ? " focused z-2 scale-108" : " scale-100"}${art ? "" : " no-art"}${app.fresh ? " fresh" : ""}`}
@@ -85,7 +86,9 @@ export const GameTile = memo(function GameTile({ app, focused, x, y, w, h, index
         className={`tv-tile-inner relative size-full overflow-hidden rounded-lg bg-[#1a2130] transition-[box-shadow,filter] duration-160 ease-in-out ${
           focused
             ? "filter-none shadow-[0_0_0_calc(var(--u)*2.5)_#fff,0_0_0_calc(var(--u)*6)_#38bdf84d,0_0_calc(var(--u)*30)_var(--tv-glow),0_calc(var(--u)*16)_calc(var(--u)*34)_#000c]"
-            : "[filter:brightness(0.82)_saturate(0.95)] shadow-[inset_0_0_0_1px_#ffffff12,0_calc(var(--u)*8)_calc(var(--u)*18)_#0008]"
+            : uninstalledInLibrary
+              ? "[filter:brightness(0.58)_saturate(0.45)] shadow-[inset_0_0_0_1px_#ffffff12,0_calc(var(--u)*8)_calc(var(--u)*18)_#0008]"
+              : "[filter:brightness(0.82)_saturate(0.95)] shadow-[inset_0_0_0_1px_#ffffff12,0_calc(var(--u)*8)_calc(var(--u)*18)_#0008]"
         }`}
       >
         {/* A copy about the tile's size (the site's resizer, as the desktop's cards ask for it), not the 600×900 original. */}

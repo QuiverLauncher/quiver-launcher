@@ -9,7 +9,7 @@ export function sortApps(apps: TvApp[], sort: LibrarySort, years: Record<string,
   const facts = new Map(
     apps.map((app): [string, SortFacts] => [
       app.id,
-      { lastPlayed: app.lastPlayed, addedAt: app.addedAt, installedAt: app.installedAt, playTime: app.playTime, year: app.entry.games[0] && years[app.entry.games[0].slug], installed: true },
+      { lastPlayed: app.lastPlayed, addedAt: app.addedAt, installedAt: app.installedAt, playTime: app.playTime, year: app.entry.games[0] && years[app.entry.games[0].slug], installed: isInstalled(app) },
     ]),
   );
   return apps

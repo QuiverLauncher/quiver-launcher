@@ -636,6 +636,16 @@ export function Settings({
       set: set("sort"),
     },
     {
+      kind: "choice",
+      group: libraryGroup,
+      toggle: true,
+      label: t({ message: "Installed only", comment: "TV mode library filter: hide uninstalled library games from All and console tabs" }),
+      detail: t`Only show installed games on All and console tabs; X there changes it too`,
+      options: onOffOptions,
+      value: s.installedOnly,
+      set: set("installedOnly"),
+    },
+    {
       kind: "action",
       group: libraryGroup,
       label: t`Unassigned games`,

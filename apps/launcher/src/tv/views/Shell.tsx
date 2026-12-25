@@ -36,18 +36,22 @@ type Overlay = { kind: "details"; app: TvApp } | { kind: "menu" } | { kind: "sor
 
 export function Shell() {
   const { bridge, settings, setSettings, consoles, router } = useTv();
-  const { client, collections } = useLauncher();
+  const { client, collections, settings: launcherSettings } = useLauncher();
 
   const consoleOf = useMemo(
     () => new Map(bridge.apps.map((app) => [app.id, resolveConsole(app)])),
     [bridge.apps],
   );
-  /** The library's tabs: installed games and first downloads. */
-  const installed = useMemo(() => bridge.apps.filter(inLibraryView), [bridge.apps]);
+  const hidden = useMemo(() => new Set(launcherSettings.hidden ?? []), [launcherSettings.hidden]);
+  /** The library's tabs: all non-hidden library games by default, or installed/downloading only when "Installed only" is enabled. */
+  const libraryVisible = useMemo(
+    () => bridge.apps.filter((a) => !hidden.has(a.id) && (!settings.installedOnly || inLibraryView(a))),
+    [bridge.apps, hidden, settings.installedOnly],
+  );
   const busy = bridge.apps.filter((a) => a.state === "downloading" || a.state === "updating" || a.state === "queued").length;
   const tabs = useMemo(
-    () => buildTabs(installed.map((a) => consoleOf.get(a.id)!), consoles, settings, busy, collections.length > 0),
-    [installed, consoleOf, consoles, settings, busy, collections.length],
+    () => buildTabs(libraryVisible.map((a) => consoleOf.get(a.id)!), consoles, settings, busy, collections.length > 0),
+    [libraryVisible, consoleOf, consoles, settings, busy, collections.length],
   );
 
   const [selectedId, setSelectedId] = useState(() => tabs[0].id);
@@ -213,11 +217,11 @@ export function Shell() {
   // The year each game first came out, looked up while a release date sort is on (game-years.ts).
   const years = useGameYears(client, bridge.apps.flatMap((a) => (a.entry.games[0]?.slug ? [a.entry.games[0].slug] : [])), byRelease(settings.sort));
   const apps = useMemo(() => {
-    const found = installed.filter((a) => matchesSearch(a, search));
+    const found = libraryVisible.filter((a) => matchesSearch(a, search));
     if (tab.kind === "all") return sortApps(found, settings.sort, years);
     if (tab.kind === "console") return sortApps(found.filter((a) => consoleOf.get(a.id) === tab.console!.id), settings.sort, years);
     return [];
-  }, [tab, installed, consoleOf, settings.sort, years, search]);
+  }, [tab, libraryVisible, consoleOf, settings.sort, years, search]);
   const shown = tab.kind === "downloads" ? null : focused;
   const openDetails = (app: TvApp) => setOverlay({ kind: "details", app });
   const toDownloads = () => go("downloads");
@@ -395,6 +399,11 @@ export function Shell() {
         {overlay?.kind === "sort" && (
           <SortList
             value={settings.sort}
+            installedOnly={settings.installedOnly}
+            onToggleInstalledOnly={(installedOnly) => {
+              setSettings({ installedOnly });
+              showFlash(installedOnly ? t`Installed only` : t`All library games`);
+            }}
             onPick={(sort) => {
               setSettings({ sort });
               setOverlay(null);

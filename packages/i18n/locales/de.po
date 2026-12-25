@@ -2025,6 +2025,10 @@ msgstr ""
 msgid "All files"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Shell.tsx
+msgid "All library games"
+msgstr ""
+
 #. Menu item, last under Manage: opens the app's page at its Manage tab
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "All options…"
@@ -7015,8 +7019,13 @@ msgid "Installed mods"
 msgstr "Installierte Mods"
 
 #. Download cache mode
+#. TV mode library filter: hide uninstalled library games from All and console tabs
+#. TV mode library filter: hide uninstalled library games from All and console tabs
 #: ../../apps/launcher/src/cache.ts
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/Shell.tsx
+#: ../../apps/launcher/src/tv/views/SortList.tsx
 msgid "Installed only"
 msgstr "Nur installierte"
 
@@ -9559,6 +9568,7 @@ msgstr "Hinweis"
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/SortList.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Off"
@@ -9601,6 +9611,7 @@ msgstr ""
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
+#: ../../apps/launcher/src/tv/views/SortList.tsx
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "On"
 msgstr ""
@@ -9678,6 +9689,10 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 msgid "Only hidden apps"
 msgstr "Nur ausgeblendete Apps"
+
+#: ../../apps/launcher/src/tv/views/Settings.tsx
+msgid "Only show installed games on All and console tabs; X there changes it too"
+msgstr ""
 
 #. placeholder {0}: s.needs[0]
 #. placeholder {1}: s.needs[1]
