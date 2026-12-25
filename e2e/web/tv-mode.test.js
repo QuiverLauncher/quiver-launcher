@@ -904,9 +904,11 @@ test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up an
     // Up from All grid -> LeftStickRight all the way to Settings gear icon, South opens Settings.
     await press(s2, "DPadUp");
     await page.locator('.tv-topbar [data-tab="all"][data-focused="true"]').waitFor();
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       if ((await page.locator('.tv-status-settings[data-focused="true"]').count()) > 0) break;
+      const was = await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className);
       await press(s2, "DPadRight");
+      await s2.until(async () => (await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className)) !== was);
     }
     await page.locator('.tv-status-settings[data-focused="true"]').waitFor();
     await press(s2, "South");
@@ -931,6 +933,24 @@ test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up an
       true,
       "Discover top-bar tab must not remount/pop when stepping Discover console filters",
     );
+
+    // Jump button is removed from the top bar; Exit TV mode button sits to the right of Settings and exits Big TV mode cleanly.
+    assert.equal(await page.locator(".tv-status-jump").count(), 0);
+    const settingsBox = await page.locator(".tv-status-settings").boundingBox();
+    const exitBox = await page.locator(".tv-status-exit").boundingBox();
+    assert.ok(settingsBox && exitBox && exitBox.x > settingsBox.x, "Exit TV button sits to the right of Settings");
+    await press(s2, "LeftTrigger2");
+    await s2.until(async () => (await selectedTab(s2)) === "All");
+    await press(s2, "DPadUp");
+    for (let i = 0; i < 10; i++) {
+      if ((await page.locator('.tv-status-exit[data-focused="true"]').count()) > 0) break;
+      const was = await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className);
+      await press(s2, "DPadRight");
+      await s2.until(async () => (await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className)) !== was);
+    }
+    await page.locator('.tv-status-exit[data-focused="true"]').waitFor();
+    await press(s2, "South");
+    await page.locator(".tv-root").waitFor({ state: "detached" });
     assert.deepEqual(s2.errors, []);
   } finally {
     await s2.close();

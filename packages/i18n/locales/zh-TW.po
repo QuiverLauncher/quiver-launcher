@@ -7294,12 +7294,7 @@ msgid "Jump to"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
-#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 msgid "Jump to console or section"
-msgstr ""
-
-#: ../../apps/launcher/src/tv/views/TabStrip.tsx
-msgid "Jump to console or section (L3 / J)"
 msgstr ""
 
 #. Installs the mod alone, without the ones it needs

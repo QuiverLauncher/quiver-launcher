@@ -35,7 +35,7 @@ import { ShelfNavigator } from "../nav/shelf";
 type Overlay = { kind: "details"; app: TvApp } | { kind: "menu" } | { kind: "sort" } | { kind: "jump" } | null;
 
 export function Shell() {
-  const { bridge, settings, setSettings, consoles, router } = useTv();
+  const { bridge, settings, setSettings, consoles, router, exit } = useTv();
   const { client, collections, settings: launcherSettings } = useLauncher();
 
   const consoleOf = useMemo(
@@ -97,9 +97,7 @@ export function Shell() {
     const sectionTabs = inLibrary ? [...libraryTabs.map((t) => t.id), ...end.map((t) => t.id)] : ["__library", ...end.map((t) => t.id)];
     return [
       ...sectionTabs,
-      ...(bridge.config.os !== "android" ? ["__search"] : []),
-      ...(libraryTabs.length >= 4 ? ["__jump"] : []),
-      ...(bridge.config.os !== "android" ? ["__settings"] : []),
+      ...(bridge.config.os !== "android" ? ["__search", "__settings", "__exit"] : []),
     ];
   }, [tabs, libraryTabs, inLibrary, bridge.config.os]);
   const enterTopBar = () => setTopBarFocus(tab.id);
@@ -259,13 +257,13 @@ export function Shell() {
           setTopBarFocus(null);
           if (cur === "__library") go(keepTab(tabs, library.current).id);
           else if (cur === "__search") global("search");
-          else if (cur === "__jump") setOverlay({ kind: "jump" });
           else if (cur === "__settings") setOverlay({ kind: "menu" });
+          else if (cur === "__exit") exit();
           else go(cur);
         } else if (action === "down") {
           setTopBarFocus(null);
           if (cur === "__library") go(keepTab(tabs, library.current).id);
-          else if (cur !== "__search" && cur !== "__jump" && cur !== "__settings") go(cur);
+          else if (cur !== "__search" && cur !== "__settings" && cur !== "__exit") go(cur);
         } else if (action === "back") {
           setTopBarFocus(null);
         }
@@ -301,13 +299,13 @@ export function Shell() {
           setTopBarFocus(null);
           global("search");
         }}
-        onJump={() => {
-          setTopBarFocus(null);
-          setOverlay({ kind: "jump" });
-        }}
         onSettings={() => {
           setTopBarFocus(null);
           setOverlay({ kind: "menu" });
+        }}
+        onExit={() => {
+          setTopBarFocus(null);
+          exit();
         }}
       />
       <main className="tv-content relative z-1 min-h-0 overflow-hidden">

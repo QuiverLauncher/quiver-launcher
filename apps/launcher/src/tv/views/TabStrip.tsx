@@ -5,7 +5,7 @@
  * console names when the full ones don't fit, and scroll if even those don't.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Gamepad2, LayoutGrid, LogOut, Menu, Search, Settings as SettingsIcon } from "lucide-react";
+import { Gamepad2, LogOut, Menu, Search, Settings as SettingsIcon } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -87,8 +87,8 @@ export function TabStrip({
   onSelect,
   onLibrary,
   onSearch,
-  onJump,
   onSettings,
+  onExit,
 }: {
   tabs: Tab[];
   selected: string;
@@ -97,8 +97,8 @@ export function TabStrip({
   onSelect: (id: string) => void;
   onLibrary?: () => void;
   onSearch?: () => void;
-  onJump?: () => void;
   onSettings?: () => void;
+  onExit?: () => void;
 }) {
   const { pads, tap, scale, touch, exit, bridge } = useTv();
   const android = bridge.config.os === "android";
@@ -150,7 +150,7 @@ export function TabStrip({
   }, [compact, key, scale, resized, inLibrary]);
   // The underline follows the scrubbing or selected tab; when navigating along the top bar, reveal the focused tab too.
   useLayoutEffect(() => {
-    const activeTarget = focusedId && focusedId !== "__search" && focusedId !== "__jump" && focusedId !== "__settings" ? focusedId : activeTabId;
+    const activeTarget = focusedId && focusedId !== "__search" && focusedId !== "__settings" && focusedId !== "__exit" ? focusedId : activeTabId;
     const revealed = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTarget)}"]`);
     if (inLibrary) revealInRow(scroller.current, revealed);
     const tab = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTabId)}"]`);
@@ -297,22 +297,6 @@ export function TabStrip({
             <Search className="size-[calc(var(--u)*15)]" aria-hidden="true" />
           </button>
         )}
-        {onJump && library.length >= 4 && (
-          <button
-            type="button"
-            data-focused={focusedId === "__jump" ? "true" : undefined}
-            className={`tv-status-jump inline-flex size-[calc(var(--u)*30)] cursor-pointer items-center justify-center rounded-lg border transition-[background-color,color,box-shadow] hover:bg-white/12 hover:text-white ${
-              focusedId === "__jump"
-                ? "focused border-transparent bg-white/18 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
-                : "border-white/10 bg-white/5 text-text-2"
-            }`}
-            aria-label={t`Jump to console or section`}
-            title={t`Jump to console or section (L3 / J)`}
-            onClick={onJump}
-          >
-            <LayoutGrid className="size-[calc(var(--u)*16)]" aria-hidden="true" />
-          </button>
-        )}
         {onSettings && !android && (
           <button
             type="button"
@@ -327,6 +311,22 @@ export function TabStrip({
             onClick={onSettings}
           >
             <SettingsIcon className="size-[calc(var(--u)*16)]" aria-hidden="true" />
+          </button>
+        )}
+        {!android && (
+          <button
+            type="button"
+            data-focused={focusedId === "__exit" ? "true" : undefined}
+            className={`tv-status-exit inline-flex size-[calc(var(--u)*30)] cursor-pointer items-center justify-center rounded-lg border transition-[background-color,color,box-shadow] hover:bg-white/12 hover:text-white ${
+              focusedId === "__exit"
+                ? "focused border-transparent bg-white/18 text-white shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                : "border-white/10 bg-white/5 text-text-2"
+            }`}
+            aria-label={t`Exit TV mode`}
+            title={t`Exit TV mode`}
+            onClick={onExit ?? exit}
+          >
+            <LogOut className="size-[calc(var(--u)*16)]" aria-hidden="true" />
           </button>
         )}
         {!touch && (
