@@ -4,7 +4,7 @@
  * what the desktop always has of it; TV mode itself (TvMode.tsx) loads when it opens.
  */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { useLauncher } from "../store";
+import { bigTvOn, useLauncher } from "../store";
 import { native } from "../native";
 import { FilePicker } from "../file-picker";
 import { OwnCopyPrompt } from "../own-copy-setup";
@@ -28,8 +28,8 @@ const DesktopOsk = lazy(() => import("./views/DesktopOsk").then((m) => ({ defaul
 export function TvHost({ children }: { children: ReactNode }) {
   const tv = useTvMode();
   const { settings } = useTvSettings();
-  const bigTv = tv.open && settings.style === "big";
-  const { settings: launcherSettings, settingUpCopy, savesConflict, savesFull, savesPlaces, preparing, asking: askingInstall, askingSetup, placing, notice } = useLauncher();
+  const { config, settings: launcherSettings, settingUpCopy, savesConflict, savesFull, savesPlaces, preparing, asking: askingInstall, askingSetup, placing, notice } = useLauncher();
+  const bigTv = bigTvOn(launcherSettings, config);
   const [debug, setDebug] = useState(false);
   /** The launcher's file browser is open (Steam's Game Mode): over TV mode, which lets it have the controls. */
   const [picking, setPicking] = useState(false);

@@ -1019,9 +1019,11 @@ test("Desktop TV mode: topbar buttons stay visible after controller use on Setti
     await press(s2, "South");
     await s2.until(async () => (await searchInput.inputValue()) === "q");
     await press(s2, "DPadRight");
+    await page.locator('.desktop-osk button[data-focused="true"][data-osk-key="w"]').waitFor();
     await press(s2, "South");
     await s2.until(async () => (await searchInput.inputValue()) === "qw");
     await press(s2, "LeftTrigger2");
+    await page.locator('.desktop-osk button[data-focused="true"][data-osk-key="W"]').waitFor();
     await press(s2, "South");
     await s2.until(async () => (await searchInput.inputValue()) === "qwW");
     await press(s2, "West");

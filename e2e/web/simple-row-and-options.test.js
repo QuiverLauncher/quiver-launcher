@@ -327,21 +327,20 @@ test("Switching between Grid, Simple and List never calls set_min_size while the
   }
 });
 
-test("Account stays in the top bar, cannot be turned off in Settings → UI → Top Bar, and defaults keep backgrounds, hover blur and bottom scroll mask off", async () => {
+test("Account shows by default, can be hidden and reordered in Settings → UI → Top Bar, and defaults keep backgrounds, hover blur and bottom scroll mask off", async () => {
   const s = await openApp({
     state: {
       library,
       installs,
-      // Even if a saved config previously hid account, it must remain shown.
-      settings: { topBarHidden: ["account", "tv"] },
+      settings: { topBarHidden: ["tv"] },
     },
   });
   const { page } = s;
   try {
     await page.locator(".library-grid .entry-card").first().waitFor();
 
-    // Account button is visible in the top bar.
-    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Account button always shows in header");
+    // Account button is shown by default in the top bar.
+    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Account button shows by default in header");
 
     // Defaults: no blurred coloured background layer, no hover-blur on cards, and no bottom mask-image on cards.
     assert.equal(await page.locator(".library-background").count(), 0, "blurred background off by default");
@@ -358,7 +357,7 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
     assert.equal(rootOpacity, 1, "resizing never fades the app to blank");
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Settings → UI → Top Bar keeps Account in the strip so it can be reordered, but clicking it cannot hide it.
+    // Settings → UI → Top Bar lets the player hide Account, show it again, and reorder it.
     await page.locator(".topbar button[aria-label='Settings']").click();
     await page.locator(".settings-nav").waitFor();
     await page.locator('.settings-nav button[data-section="look"]').click();
@@ -370,11 +369,12 @@ test("Account stays in the top bar, cannot be turned off in Settings → UI → 
     }
     await page.locator(".top-bar-chips").waitFor();
     const accountChip = page.locator('.top-bar-chips .top-bar-chip[data-button="account"]');
-    assert.equal(await accountChip.count(), 1, "Account chip is present for reordering");
-    assert.equal(await accountChip.getAttribute("data-always-shown"), "true", "Account chip is marked always shown");
+    assert.equal(await accountChip.count(), 1, "Account chip is present for toggling and reordering");
     await accountChip.click();
-    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Clicking Account chip cannot hide it");
-    assert.ok((await accountChip.getAttribute("class"))?.includes("on"), "Account chip remains active after click");
+    assert.equal(await page.locator(".topbar .account").count(), 0, "Clicking Account chip hides it from top bar");
+    await accountChip.click();
+    assert.equal(await page.locator(".topbar .account").isVisible(), true, "Clicking Account chip again restores it");
+    assert.ok((await accountChip.getAttribute("class"))?.includes("on"), "Account chip is active again after restoring");
 
     // Reordering Account via keyboard moves it in the top bar (two ArrowRight steps cross the divider and Community).
     const indexOfAccount = () =>

@@ -71,6 +71,9 @@ describe("settings upgrade contract", () => {
     expect(desktopTvOn({ tvMode: "off" }, { gameMode: true })).toBe(false);
     expect(desktopTvOn({}, { gameMode: true })).toBe(true);
     expect(bigTvOn({ tv: { style: "big" } }, { gameMode: true })).toBe(true);
+    // Android keeps fullscreen Big TV as its default.
+    expect(bigTvOn({ tvMode: "on" }, { gameMode: false, os: "android" })).toBe(true);
+    expect(desktopTvOn({ tvMode: "on" }, { gameMode: false, os: "android" })).toBe(false);
 
     // Desktop TV view overlay gives large couch cards without mutating saved desktop preferences.
     expect(TV_VIEW).toMatchObject({ layout: "grid", size: "large", cardScale: 1.3 });

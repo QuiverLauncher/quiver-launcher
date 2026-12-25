@@ -1928,17 +1928,19 @@ function LookSettings({ topBar, look, inBigTv }: { topBar?: boolean; look?: "lib
         ]}
         onChange={(tv) => setSettings({ ...settings, tvMode: tv === "auto" ? undefined : (tv as "on" | "off") })}
       />
-      <TabChoice
-        name={<Trans comment="Setting: which TV mode interface opens when TV mode is turned on">TV mode style</Trans>}
-        label={t({ message: "TV mode style", comment: "Setting: which TV mode interface opens when TV mode is turned on" })}
-        search={t({ message: "big tv desktop tv classic 4.3 couch layout style", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style" })}
-        value={tvSettings(settings.tv).style}
-        choices={[
-          ["desktop", t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }), <Monitor size={15} aria-hidden="true" />],
-          ["big", t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }), <Tv size={15} aria-hidden="true" />],
-        ]}
-        onChange={(style) => setSettings({ ...settings, tv: savedTvSettings(settings.tv, { style: style as TvStyle }) })}
-      />
+      {config.os !== "android" && (
+        <TabChoice
+          name={<Trans comment="Setting: which TV mode interface opens when TV mode is turned on">TV mode style</Trans>}
+          label={t({ message: "TV mode style", comment: "Setting: which TV mode interface opens when TV mode is turned on" })}
+          search={t({ message: "big tv desktop tv classic 4.3 couch layout style", comment: "Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style" })}
+          value={tvSettings(settings.tv).style}
+          choices={[
+            ["desktop", t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }), <Monitor size={15} aria-hidden="true" />],
+            ["big", t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }), <Tv size={15} aria-hidden="true" />],
+          ]}
+          onChange={(style) => setSettings({ ...settings, tv: savedTvSettings(settings.tv, { style: style as TvStyle }) })}
+        />
+      )}
       {/* The window's title bar is in Top Bar (top-bar-buttons.tsx). */}
       </SubSection>
       {!inBigTv && (

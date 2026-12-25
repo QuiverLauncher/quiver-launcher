@@ -653,18 +653,22 @@ export function Settings({
       value: String(unassigned),
       run: () => setScreen("unassigned"),
     },
-    {
-      kind: "choice",
-      group: displayGroup,
-      label: t({ message: "TV mode style", comment: "TV mode setting: couch-scaled Desktop TV or opt-in fullscreen console-style Big TV (Beta)" }),
-      detail: t`Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface`,
-      options: [
-        { value: "desktop", label: t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }) },
-        { value: "big", label: t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }) },
-      ],
-      value: s.style,
-      set: set("style"),
-    },
+    ...(!android
+      ? [
+          {
+            kind: "choice" as const,
+            group: displayGroup,
+            label: t({ message: "TV mode style", comment: "TV mode setting: couch-scaled Desktop TV or opt-in fullscreen console-style Big TV (Beta)" }),
+            detail: t`Desktop TV is the classic couch-scaled desktop layout; Big TV (Beta) is the opt-in fullscreen console interface`,
+            options: [
+              { value: "desktop", label: t({ message: "Desktop TV", comment: "TV mode style setting: couch-scaled full-screen desktop layout (classic 4.3 TV style)" }) },
+              { value: "big", label: t({ message: "Big TV (Beta)", comment: "TV mode style setting: opt-in fullscreen console-style interface" }) },
+            ],
+            value: s.style,
+            set: set("style"),
+          },
+        ]
+      : []),
     {
       kind: "choice",
       group: displayGroup,
