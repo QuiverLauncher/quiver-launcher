@@ -5,16 +5,18 @@
  * console names when the full ones don't fit, and scroll if even those don't.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Gamepad2, LogOut, Menu, Search, Settings as SettingsIcon } from "lucide-react";
+import { ArrowUpCircle, Gamepad2, LogOut, Menu, Search, Settings as SettingsIcon } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
+import { useLauncherUpdate } from "../../update";
+import { versionLabel } from "../../versions";
 import { useTv } from "../context";
 import type { Tab } from "../consoles/tabs";
 import { Glyph } from "./Glyph";
 import { revealInRow } from "./glide";
 
-function TabLabel({ tab, selected, scrubbing, dimmed, focused, compact, onSelect }: { tab: Tab; selected: boolean; scrubbing: boolean; dimmed: boolean; focused: boolean; compact: boolean; onSelect: (id: string) => void }) {
+function TabLabel({ tab, selected, scrubbing, dimmed, focused, compact, hasLauncherUpdate = false, onSelect }: { tab: Tab; selected: boolean; scrubbing: boolean; dimmed: boolean; focused: boolean; compact: boolean; hasLauncherUpdate?: boolean; onSelect: (id: string) => void }) {
   return (
     <span
       role="tab"
@@ -38,6 +40,11 @@ function TabLabel({ tab, selected, scrubbing, dimmed, focused, compact, onSelect
         <span className="tv-tab-count min-w-[calc(var(--u)*18)] rounded-full bg-accent px-1.5 py-[calc(var(--u)*1)] text-center text-[calc(var(--u)*11)] font-extrabold text-on-accent">
           {tab.count}
         </span>
+      ) : tab.kind === "downloads" && hasLauncherUpdate ? (
+        <span
+          className="tv-tab-update-dot inline-block size-2 rounded-full bg-accent shadow-[0_0_calc(var(--u)*8)_var(--tv-glow)]"
+          aria-hidden="true"
+        />
       ) : null}
     </span>
   );
@@ -86,6 +93,7 @@ export function TabStrip({
   focusedId = null,
   onSelect,
   onLibrary,
+  onLauncherUpdate,
   onSearch,
   onSettings,
   onExit,
@@ -96,11 +104,13 @@ export function TabStrip({
   focusedId?: string | null;
   onSelect: (id: string) => void;
   onLibrary?: () => void;
+  onLauncherUpdate?: () => void;
   onSearch?: () => void;
   onSettings?: () => void;
   onExit?: () => void;
 }) {
   const { pads, tap, scale, touch, exit, bridge } = useTv();
+  const { available: launcherUpdate } = useLauncherUpdate();
   const android = bridge.config.os === "android";
   const clock = useClock();
   const nav = useRef<HTMLElement>(null);
@@ -125,6 +135,7 @@ export function TabStrip({
       dimmed={Boolean(scrubId && scrubId !== tab.id)}
       focused={focusedId === tab.id}
       compact={compact}
+      hasLauncherUpdate={Boolean(launcherUpdate)}
       onSelect={onSelect}
     />
   );
@@ -150,7 +161,7 @@ export function TabStrip({
   }, [compact, key, scale, resized, inLibrary]);
   // The underline follows the scrubbing or selected tab; when navigating along the top bar, reveal the focused tab too.
   useLayoutEffect(() => {
-    const activeTarget = focusedId && focusedId !== "__search" && focusedId !== "__settings" && focusedId !== "__exit" ? focusedId : activeTabId;
+    const activeTarget = focusedId && focusedId !== "__update" && focusedId !== "__search" && focusedId !== "__settings" && focusedId !== "__exit" ? focusedId : activeTabId;
     const revealed = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTarget)}"]`);
     if (inLibrary) revealInRow(scroller.current, revealed);
     const tab = nav.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(activeTabId)}"]`);
@@ -281,6 +292,29 @@ export function TabStrip({
       )}
       <div className="tv-status ml-auto flex shrink-0 items-center gap-3 pl-3 text-text-2">
         <DownloadStatus />
+        {launcherUpdate && onLauncherUpdate && (() => {
+          const ver = versionLabel(launcherUpdate.version);
+          const label = t`Quiver Launcher ${ver} is available`;
+          return (
+            <button
+              type="button"
+              data-focused={focusedId === "__update" ? "true" : undefined}
+              className={`tv-status-update inline-flex h-[calc(var(--u)*30)] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[calc(var(--u)*12.5)] font-bold whitespace-nowrap transition-[background-color,color,box-shadow] ${
+                focusedId === "__update"
+                  ? "focused border-transparent bg-accent text-on-accent shadow-[0_0_0_calc(var(--u)*2)_#fff,0_0_calc(var(--u)*18)_var(--tv-glow)]"
+                  : "border-accent/55 bg-accent/18 text-[#e0f2fe] hover:bg-accent/28 hover:text-white"
+              }`}
+              aria-label={label}
+              title={label}
+              onClick={onLauncherUpdate}
+            >
+              <ArrowUpCircle className={`size-[calc(var(--u)*15)] shrink-0 ${focusedId === "__update" ? "text-on-accent" : "text-accent"}`} aria-hidden="true" />
+              <span>
+                <Trans comment="Short pill in Big TV top bar when a Quiver Launcher update is ready">Update</Trans>
+              </span>
+            </button>
+          );
+        })()}
         {onSearch && !android && (
           <button
             type="button"

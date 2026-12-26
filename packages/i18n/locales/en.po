@@ -2620,6 +2620,10 @@ msgstr "Available"
 msgid "Available {availableLabel}"
 msgstr "Available {availableLabel}"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Available on GitHub"
+msgstr "Available on GitHub"
+
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
@@ -3993,6 +3997,7 @@ msgstr "Clicks and soft motion cues as you move around the launcher."
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
@@ -5052,6 +5057,10 @@ msgstr "Downloading {count, plural, one {# app} other {# apps}}."
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Downloading {name} {version}"
 msgstr "Downloading {name} {version}"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloading {pct}%"
+msgstr "Downloading {pct}%"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -7086,6 +7095,10 @@ msgstr "Installing"
 #: ../../apps/launcher/src/downloads.ts
 msgid "Installing {app}."
 msgstr "Installing {app}."
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Installing update…"
+msgstr "Installing update…"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Installing: confirm it when Android asks"
@@ -10807,6 +10820,14 @@ msgstr "Quiver keeps backups of your library as it changes. Choose one to bring 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver keeps running and updating apps in the system tray."
 msgstr "Quiver keeps running and updating apps in the system tray."
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Quiver Launcher {ver}"
+msgstr "Quiver Launcher {ver}"
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Quiver Launcher {ver} is available"
+msgstr "Quiver Launcher {ver} is available"
 
 #: ../../apps/launcher/src/update.tsx
 msgid "Quiver Launcher {version} is out."
@@ -14854,9 +14875,11 @@ msgstr "Up to date"
 #. Button: update the one app with an update
 #. Button: update the one app with an update
 #. Button: update the one app with an update
+#. Short pill in Big TV top bar when a Quiver Launcher update is ready
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Update"
@@ -14899,6 +14922,7 @@ msgstr "Update and restart"
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/GameTile.tsx
 msgid "Update available"
 msgstr "Update available"
@@ -14935,6 +14959,7 @@ msgstr "Update method"
 msgid "Update notes"
 msgstr "Update notes"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Update now"
 msgstr "Update now"
@@ -15330,6 +15355,10 @@ msgstr "View on {0}"
 msgid "View on {host}"
 msgstr "View on {host}"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "View on GitHub"
+msgstr "View on GitHub"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "View options"
@@ -15576,6 +15605,7 @@ msgstr "What's it about?"
 msgid "What's it for? (optional)"
 msgstr "What's it for? (optional)"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new"
 msgstr "What's new"
@@ -15584,6 +15614,10 @@ msgstr "What's new"
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new in {name}"
 msgstr "What's new in {name}"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "What's new in Quiver Launcher {ver}"
+msgstr "What's new in Quiver Launcher {ver}"
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "What's wrong or missing?"

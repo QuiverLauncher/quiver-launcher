@@ -2621,6 +2621,10 @@ msgstr "可用"
 msgid "Available {availableLabel}"
 msgstr "可用 {availableLabel}"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Available on GitHub"
+msgstr ""
+
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
@@ -3994,6 +3998,7 @@ msgstr ""
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
@@ -5053,6 +5058,10 @@ msgstr "正在下载 {count, plural, one {# 个应用} other {# 个应用}}。"
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Downloading {name} {version}"
 msgstr "正在下载 {name} {version}"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloading {pct}%"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -7087,6 +7096,10 @@ msgstr "正在安装"
 #: ../../apps/launcher/src/downloads.ts
 msgid "Installing {app}."
 msgstr "正在安装 {app}。"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Installing update…"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Installing: confirm it when Android asks"
@@ -10807,6 +10820,14 @@ msgstr ""
 #. Under the Close to tray setting
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver keeps running and updating apps in the system tray."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Quiver Launcher {ver}"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Quiver Launcher {ver} is available"
 msgstr ""
 
 #: ../../apps/launcher/src/update.tsx
@@ -14855,9 +14876,11 @@ msgstr "已是最新版本"
 #. Button: update the one app with an update
 #. Button: update the one app with an update
 #. Button: update the one app with an update
+#. Short pill in Big TV top bar when a Quiver Launcher update is ready
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Update"
@@ -14900,6 +14923,7 @@ msgstr "更新并重启"
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/GameTile.tsx
 msgid "Update available"
 msgstr "有可用更新"
@@ -14936,6 +14960,7 @@ msgstr ""
 msgid "Update notes"
 msgstr "更新说明"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Update now"
 msgstr "立即更新"
@@ -15331,6 +15356,10 @@ msgstr "在 {0} 上查看"
 msgid "View on {host}"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "View on GitHub"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "查看选项"
@@ -15577,6 +15606,7 @@ msgstr "它是什么？"
 msgid "What's it for? (optional)"
 msgstr "它有什么用途？（可选）"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new"
 msgstr "更新内容"
@@ -15585,6 +15615,10 @@ msgstr "更新内容"
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new in {name}"
 msgstr "{name} 的更新内容"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "What's new in Quiver Launcher {ver}"
+msgstr ""
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "What's wrong or missing?"

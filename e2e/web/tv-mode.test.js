@@ -1124,3 +1124,57 @@ test("Big TV: holding RB scrubs smoothly without page remounts or Flash, stops a
     await s2.close();
   }
 });
+
+test("Big TV surfaces Quiver Launcher updates in the top bar and Downloads tab with What's new and live progress", async () => {
+  const s2 = await openApp({
+    state: {
+      ...installed,
+      launcherUpdate: {
+        version: "4.4.2",
+        notes: "## Fixes\n- Smoother Big TV self-updates",
+        url: "https://github.com/QuiverLauncher/quiver-launcher/releases/tag/v4.4.2",
+        manual: false,
+      },
+      settings: { tvMode: "on", tv: { style: "big" } },
+    },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    // Top bar Update pill and Downloads tab dot appear once check_update resolves.
+    const updatePill = page.locator(".tv-status-update");
+    await updatePill.waitFor();
+    await page.locator('.tv-tab[data-tab="downloads"] .tv-tab-update-dot').waitFor();
+
+    // Navigate up into the top bar and activate the Update pill -> jumps to Downloads with the launcher update row focused.
+    await press(s2, "DPadUp");
+    for (let i = 0; i < 10; i++) {
+      if ((await page.locator('.tv-status-update[data-focused="true"]').count()) > 0) break;
+      const was = await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className);
+      await press(s2, "DPadRight");
+      await s2.until(async () => (await page.locator('.tv-topbar [data-focused="true"]').evaluate((el) => el.getAttribute("data-tab") || el.className)) !== was);
+    }
+    await page.locator('.tv-status-update[data-focused="true"]').waitFor();
+    await press(s2, "South");
+    await s2.until(async () => (await page.locator(".tv-tab.selected").getAttribute("data-tab")) === "downloads");
+    const updateRow = page.locator(".tv-dl-row.launcher-update.focused");
+    await updateRow.waitFor();
+    assert.match(await updateRow.innerText(), /Quiver Launcher v4\.4\.2/);
+
+    // Y opens the TV-scaled What's new dialog; B closes it cleanly.
+    await press(s2, "North");
+    const notes = page.locator(".tv-launcher-notes");
+    await notes.waitFor();
+    await notes.getByText("Smoother Big TV self-updates").waitFor();
+    await press(s2, "East");
+    await notes.waitFor({ state: "detached" });
+
+    // A starts installing the launcher update.
+    await press(s2, "South");
+    await s2.until(() => s2.app.execute(() => window.__calls.some((c) => c.cmd === "install_update" && c.args?.version === "4.4.2")));
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});

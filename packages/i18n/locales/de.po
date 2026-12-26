@@ -2621,6 +2621,10 @@ msgstr "Verfügbar"
 msgid "Available {availableLabel}"
 msgstr "Verfügbar: {availableLabel}"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Available on GitHub"
+msgstr ""
+
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
@@ -3994,6 +3998,7 @@ msgstr ""
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
@@ -5053,6 +5058,10 @@ msgstr "{count, plural, one {# App wird} other {# Apps werden}} heruntergeladen.
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Downloading {name} {version}"
 msgstr "{name} {version} wird heruntergeladen"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloading {pct}%"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -7087,6 +7096,10 @@ msgstr "Wird installiert"
 #: ../../apps/launcher/src/downloads.ts
 msgid "Installing {app}."
 msgstr "{app} wird installiert."
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Installing update…"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Installing: confirm it when Android asks"
@@ -10807,6 +10820,14 @@ msgstr ""
 #. Under the Close to tray setting
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver keeps running and updating apps in the system tray."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Quiver Launcher {ver}"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Quiver Launcher {ver} is available"
 msgstr ""
 
 #: ../../apps/launcher/src/update.tsx
@@ -14855,9 +14876,11 @@ msgstr "Aktuell"
 #. Button: update the one app with an update
 #. Button: update the one app with an update
 #. Button: update the one app with an update
+#. Short pill in Big TV top bar when a Quiver Launcher update is ready
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Update"
@@ -14900,6 +14923,7 @@ msgstr "Aktualisieren und neu starten"
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/GameTile.tsx
 msgid "Update available"
 msgstr "Update verfügbar"
@@ -14936,6 +14960,7 @@ msgstr ""
 msgid "Update notes"
 msgstr "Notizen aktualisieren"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Update now"
 msgstr "Jetzt aktualisieren"
@@ -15331,6 +15356,10 @@ msgstr ""
 msgid "View on {host}"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "View on GitHub"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "Ansichtsoptionen"
@@ -15577,6 +15606,7 @@ msgstr "Worum geht es?"
 msgid "What's it for? (optional)"
 msgstr "Wofür ist sie gedacht? (optional)"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new"
 msgstr "Neuigkeiten"
@@ -15585,6 +15615,10 @@ msgstr "Neuigkeiten"
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new in {name}"
 msgstr "Neu in {name}"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "What's new in Quiver Launcher {ver}"
+msgstr ""
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "What's wrong or missing?"

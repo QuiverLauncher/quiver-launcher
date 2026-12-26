@@ -2621,6 +2621,10 @@ msgstr "사용 가능"
 msgid "Available {availableLabel}"
 msgstr "사용 가능: {availableLabel}"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Available on GitHub"
+msgstr ""
+
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
@@ -3994,6 +3998,7 @@ msgstr ""
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Close"
@@ -5053,6 +5058,10 @@ msgstr "{count, plural, other {앱 #개}} 다운로드 중."
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Downloading {name} {version}"
 msgstr "{name} {version} 다운로드 중"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloading {pct}%"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -7087,6 +7096,10 @@ msgstr "설치 중"
 #: ../../apps/launcher/src/downloads.ts
 msgid "Installing {app}."
 msgstr "{app} 설치 중."
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Installing update…"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Installing: confirm it when Android asks"
@@ -10807,6 +10820,14 @@ msgstr ""
 #. Under the Close to tray setting
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver keeps running and updating apps in the system tray."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Quiver Launcher {ver}"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
+msgid "Quiver Launcher {ver} is available"
 msgstr ""
 
 #: ../../apps/launcher/src/update.tsx
@@ -14855,9 +14876,11 @@ msgstr "최신 버전"
 #. Button: update the one app with an update
 #. Button: update the one app with an update
 #. Button: update the one app with an update
+#. Short pill in Big TV top bar when a Quiver Launcher update is ready
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/TabStrip.tsx
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Update"
@@ -14900,6 +14923,7 @@ msgstr "업데이트 후 다시 시작"
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/GameTile.tsx
 msgid "Update available"
 msgstr "업데이트 가능"
@@ -14936,6 +14960,7 @@ msgstr ""
 msgid "Update notes"
 msgstr "메모 수정"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Update now"
 msgstr "지금 업데이트"
@@ -15331,6 +15356,10 @@ msgstr ""
 msgid "View on {host}"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "View on GitHub"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "보기 옵션"
@@ -15577,6 +15606,7 @@ msgstr "어떤 내용인가요?"
 msgid "What's it for? (optional)"
 msgstr "어떤 용도인가요? (선택 사항)"
 
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new"
 msgstr "새로운 기능"
@@ -15585,6 +15615,10 @@ msgstr "새로운 기능"
 #: ../../apps/launcher/src/update.tsx
 msgid "What's new in {name}"
 msgstr "{name}의 새로운 기능"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "What's new in Quiver Launcher {ver}"
+msgstr ""
 
 #: ../../apps/launcher/src/correction.tsx
 msgid "What's wrong or missing?"

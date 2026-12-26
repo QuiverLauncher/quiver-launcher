@@ -11,6 +11,7 @@ import { resolveConsole } from "../consoles/resolve";
 import { buildTabs, consoleTabId, cycleTab, keepTab } from "../consoles/tabs";
 import type { InputAction } from "../input/actions";
 import { useLauncher } from "../../store";
+import { useLauncherUpdate } from "../../update";
 import { byRelease } from "../../sort";
 import { useGameYears } from "../../game-years";
 import { SortList, sortHint, sortName } from "./SortList";
@@ -37,6 +38,7 @@ type Overlay = { kind: "details"; app: TvApp } | { kind: "menu" } | { kind: "sor
 export function Shell() {
   const { bridge, settings, setSettings, consoles, router, exit } = useTv();
   const { client, collections, settings: launcherSettings } = useLauncher();
+  const { available: launcherUpdate, installing: launcherInstalling } = useLauncherUpdate();
 
   const consoleOf = useMemo(
     () => new Map(bridge.apps.map((app) => [app.id, resolveConsole(app)])),
@@ -48,7 +50,7 @@ export function Shell() {
     () => bridge.apps.filter((a) => !hidden.has(a.id) && (!settings.installedOnly || inLibraryView(a))),
     [bridge.apps, hidden, settings.installedOnly],
   );
-  const busy = bridge.apps.filter((a) => a.state === "downloading" || a.state === "updating" || a.state === "queued").length;
+  const busy = bridge.apps.filter((a) => a.state === "downloading" || a.state === "updating" || a.state === "queued").length + (launcherInstalling ? 1 : 0);
   const tabs = useMemo(
     () => buildTabs(libraryVisible.map((a) => consoleOf.get(a.id)!), consoles, settings, busy, collections.length > 0),
     [libraryVisible, consoleOf, consoles, settings, busy, collections.length],
@@ -97,9 +99,10 @@ export function Shell() {
     const sectionTabs = inLibrary ? [...libraryTabs.map((t) => t.id), ...end.map((t) => t.id)] : ["__library", ...end.map((t) => t.id)];
     return [
       ...sectionTabs,
+      ...(launcherUpdate ? ["__update"] : []),
       ...(bridge.config.os !== "android" ? ["__search", "__settings", "__exit"] : []),
     ];
-  }, [tabs, libraryTabs, inLibrary, bridge.config.os]);
+  }, [tabs, libraryTabs, inLibrary, launcherUpdate, bridge.config.os]);
   const enterTopBar = () => setTopBarFocus(tab.id);
   const leaveTopBar = () => setTopBarFocus(null);
 
@@ -256,6 +259,7 @@ export function Shell() {
         } else if (action === "accept") {
           setTopBarFocus(null);
           if (cur === "__library") go(keepTab(tabs, library.current).id);
+          else if (cur === "__update") go("downloads");
           else if (cur === "__search") global("search");
           else if (cur === "__settings") setOverlay({ kind: "menu" });
           else if (cur === "__exit") exit();
@@ -263,7 +267,7 @@ export function Shell() {
         } else if (action === "down") {
           setTopBarFocus(null);
           if (cur === "__library") go(keepTab(tabs, library.current).id);
-          else if (cur !== "__search" && cur !== "__settings" && cur !== "__exit") go(cur);
+          else if (cur !== "__update" && cur !== "__search" && cur !== "__settings" && cur !== "__exit") go(cur);
         } else if (action === "back") {
           setTopBarFocus(null);
         }
@@ -295,6 +299,14 @@ export function Shell() {
           setTopBarFocus(null);
           go(keepTab(tabs, library.current).id);
         }}
+        onLauncherUpdate={
+          launcherUpdate
+            ? () => {
+                setTopBarFocus(null);
+                go("downloads");
+              }
+            : undefined
+        }
         onSearch={() => {
           setTopBarFocus(null);
           global("search");
