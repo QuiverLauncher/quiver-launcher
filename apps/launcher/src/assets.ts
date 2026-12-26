@@ -5,6 +5,8 @@ export const AUXILIARY =
   /\.(json|sha\d*|md5|sig|asc|minisig|pdb|txt)$|(^|[._-])(checksums?|sha\d*sums?|sources?|src|symbols)([._-]|$)/i;
 /** A debug build, as an Android port's "app-debug.apk": taken only where there's nothing else. */
 const DEBUG = /(^|[._-])debug([._-]|$)/i;
+/** An unsigned Android build, which Android's package installer always refuses with INSTALL_PARSE_FAILED_NO_CERTIFICATES. */
+const UNSIGNED = /(^|[._-])unsigned([._-]|$)/i;
 /** What the launcher can install, best first. */
 const FORMATS = [
   /\.zip$/i,
@@ -248,8 +250,8 @@ export function installable(assets: Asset[], os: Os): Asset[] {
       (!isScript(a.filename) || os === "windows") &&
       (!isDiskImage(a.filename) || os === "macos") &&
       // Android installs APKs, which only Android does, and an archive with one in it, as apps often ship it zipped.
-      // Not a RAR there, which Android can't unpack yet.
-      (os === "android" ? isApk(a.filename) || (isArchive(a.filename) && !/\.rar$/i.test(a.filename)) : !isApk(a.filename)),
+      // Not a RAR there, which Android can't unpack yet, and never an unsigned Android build (Android rejects it).
+      (os === "android" ? !UNSIGNED.test(a.filename) && (isApk(a.filename) || (isArchive(a.filename) && !/\.rar$/i.test(a.filename))) : !isApk(a.filename)),
   );
   const builds = found.filter((a) => !DEBUG.test(a.filename));
   return builds.length ? builds : found;

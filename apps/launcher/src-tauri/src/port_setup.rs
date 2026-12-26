@@ -541,6 +541,14 @@ pub fn with_own_launcher(words: Words) -> Words {
             skip_value = true;
             continue;
         }
+        // `--done=<path>` / `--done <path>` only pairs with `--prepare` or `--play` (e.g. PrimeRecomp exits 2 if passed alone).
+        if arg.eq_ignore_ascii_case("--done") {
+            skip_value = true;
+            continue;
+        }
+        if arg.to_ascii_lowercase().starts_with("--done=") {
+            continue;
+        }
         if skips_launcher(arg) {
             continue;
         }
@@ -623,6 +631,16 @@ mod tests {
         let own = with_own_launcher(words);
         assert_eq!(own.args, ["--data", "/a/recompdata", "--no-update-check", "--set", "audio=1", "--game", "/c/game.iso"]);
         assert_eq!(own.env, vec![("RECOMPLAUNCHER_DATA".to_string(), "/a/recompdata".to_string()), ("SDL_HINT".to_string(), "1".to_string())]);
+
+        // PrimeRecomp pairs `--play` with `--done=<path>`; opening its own launcher must drop `--done` too.
+        let prime = with_own_launcher(Words { args: vec!["--play".into(), "--done=/a/recompdata/primerecomp.prepared".into()], env: vec![] });
+        assert!(prime.args.is_empty());
+
+        let split_done = with_own_launcher(Words {
+            args: vec!["--play".into(), "--done".into(), "/a/recompdata/primerecomp.prepared".into(), "--data".into(), "/a/recompdata".into()],
+            env: vec![],
+        });
+        assert_eq!(split_done.args, vec!["--data", "/a/recompdata"]);
     }
 
     #[test]

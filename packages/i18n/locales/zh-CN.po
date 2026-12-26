@@ -8817,6 +8817,7 @@ msgid "Never offer Easy setup"
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
+#: ../../apps/launcher/src/port-prepare.tsx
 msgid "Never offer Easy setup for this app"
 msgstr ""
 
