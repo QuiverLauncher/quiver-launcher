@@ -4660,8 +4660,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const patterns = program || launch?.executable ? install.executables : startPatterns(install, entry, config.os);
       const starting = setupFile ? { ...launch, setupFile } : launch;
       // The port's own setup step first, when it hasn't run for this release or these copies (port_prepare.rs), in a
-      // window a shortcut's Quiver shows for it. Skipped when staff pinned setupSource to "catalog".
-      const prepare = desktop && !useCatalogSetup ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null) : null;
+      // window a shortcut's Quiver shows for it. Skipped when staff pinned setupSource to "catalog", when Easy setup
+      // is off for this app, or when the player chose to play without Easy setup.
+      const prepare =
+        desktop && !useCatalogSetup && !withoutCopy && !ezSetupOff(settings, id)
+          ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null)
+          : null;
       if (prepare) {
         // One setup step at a time: another's runs on in the corner, and this one waits to be asked for again.
         const other = preparingNow.current;

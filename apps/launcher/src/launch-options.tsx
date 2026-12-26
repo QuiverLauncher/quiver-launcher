@@ -252,7 +252,7 @@ export function LaunchOptionsButton({ id }: { id: string }) {
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !install) return;
-    setExecutable(install.launch?.executable);
+    setExecutable(install.launch?.executable ?? (install.launch?.programs?.length === 1 ? install.launch.programs[0] : undefined));
     setRunner(install.launch?.runner);
     setCommand(install.launch?.command ?? "");
     setPrefix(install.launch?.prefix ?? "");

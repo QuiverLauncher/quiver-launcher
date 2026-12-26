@@ -256,6 +256,7 @@ pub async fn install(
         // player turned that off: then it's kept, as any other file.
         let installer = tokio::task::spawn_blocking(move || -> Result<Option<(PathBuf, crate::setup::Kind)>, String> {
             extract(&file, &filename, &unpacked)?;
+            flatten(&unpacked).map_err(text)?;
             // An app's only: a mod that is one archive (mods.rs) stays as its game wants it.
             unpack_inner(&unpacked)?;
             flatten(&unpacked).map_err(text)?;
@@ -723,14 +724,16 @@ pub(crate) fn extract(file: &Path, name: &str, out: &Path) -> Result<(), String>
     Ok(())
 }
 
-/// A build's artifact is often an archive holding just one archive (a zip with a .tar.gz in it): that one's
-/// unpacked in its place. One that won't unpack stays as it came, as it would without this.
+/// A build's artifact is often an archive holding just one archive (a zip with a .tar.gz or Mac .dmg in it): that
+/// one's unpacked in its place. One that won't unpack stays as it came, as it would without this.
 fn unpack_inner(out: &Path) -> Result<(), String> {
-    let entries: Vec<_> = fs::read_dir(out).map_err(text)?.flatten().collect();
+    let all: Vec<_> = fs::read_dir(out).map_err(text)?.flatten().collect();
+    let entries: Vec<_> = all.iter().filter(|e| e.file_name().to_string_lossy() != "__MACOSX").collect();
     let [only] = entries.as_slice() else { return Ok(()) };
     let name = only.file_name().to_string_lossy().into_owned();
     let lower = name.to_lowercase();
-    let archive = tarball(&lower).is_some() || [".zip", ".7z", ".rar"].iter().any(|end| lower.ends_with(end));
+    let archive =
+        tarball(&lower).is_some() || [".zip", ".7z", ".rar"].iter().any(|end| lower.ends_with(end)) || (cfg!(target_os = "macos") && lower.ends_with(".dmg"));
     if !archive || !only.file_type().ok().is_some_and(|t| t.is_file()) {
         return Ok(());
     }
@@ -740,6 +743,9 @@ fn unpack_inner(out: &Path) -> Result<(), String> {
     if unpack(&staged, &name, out).is_err() {
         // What it got out before failing goes, and the archive back where it was.
         for entry in fs::read_dir(out).map_err(text)?.flatten() {
+            if entry.file_name().to_string_lossy() == "__MACOSX" {
+                continue;
+            }
             let path = entry.path();
             writable(&path);
             let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
@@ -747,6 +753,10 @@ fn unpack_inner(out: &Path) -> Result<(), String> {
         return fs::rename(&staged, out.join(&name)).map_err(text);
     }
     let _ = fs::remove_file(&staged);
+    let macosx = out.join("__MACOSX");
+    if macosx.is_dir() {
+        let _ = fs::remove_dir_all(&macosx);
+    }
     #[cfg(unix)]
     open_up(out);
     Ok(())
@@ -2863,6 +2873,69 @@ mod tests {
         flatten(&out).unwrap();
         assert!(out.join("Game.exe").is_file());
         assert!(!out.join("Game-windows.zip").exists() && !dir.path().join("Game.inner").exists());
+    }
+
+    #[test]
+    fn unpacks_an_inner_archive_beside_macosx_metadata_and_wrapper_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let inner = {
+            let mut w = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+            w.start_file("Game/Game.exe", zip::write::SimpleFileOptions::default()).unwrap();
+            io::Write::write_all(&mut w, b"MZ").unwrap();
+            w.finish().unwrap().into_inner()
+        };
+        let outer = {
+            let mut w = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+            w.start_file("Game-inner.zip", zip::write::SimpleFileOptions::default()).unwrap();
+            io::Write::write_all(&mut w, &inner).unwrap();
+            w.start_file("__MACOSX/._Game-inner.zip", zip::write::SimpleFileOptions::default()).unwrap();
+            io::Write::write_all(&mut w, b"finder").unwrap();
+            w.finish().unwrap().into_inner()
+        };
+        let file = dir.path().join("artifact.zip");
+        fs::write(&file, outer).unwrap();
+        let out = dir.path().join("Game");
+        extract(&file, "artifact.zip", &out).unwrap();
+        flatten(&out).unwrap();
+        unpack_inner(&out).unwrap();
+        flatten(&out).unwrap();
+        assert!(out.join("Game.exe").is_file());
+        assert!(!out.join("__MACOSX").exists());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn unpacks_a_dmg_wrapped_inside_a_zip_on_macos() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("src");
+        let program = src.join("2s2h.app/Contents/MacOS/2s2h");
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(&program, b"#!/bin/sh\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let dmg = dir.path().join("2Ship.dmg");
+        let made = std::process::Command::new("/usr/bin/hdiutil")
+            .args(["create", "-srcfolder"])
+            .arg(&src)
+            .args(["-format", "UDZO", "-ov"])
+            .arg(&dmg)
+            .status()
+            .unwrap();
+        assert!(made.success(), "hdiutil create failed");
+        let outer = {
+            let mut w = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+            w.start_file("2Ship.dmg", zip::write::SimpleFileOptions::default()).unwrap();
+            io::Write::write_all(&mut w, &fs::read(&dmg).unwrap()).unwrap();
+            w.finish().unwrap().into_inner()
+        };
+        let zip_path = dir.path().join("2Ship-Mac.zip");
+        fs::write(&zip_path, outer).unwrap();
+        let out = dir.path().join("out");
+        extract(&zip_path, "2Ship-Mac.zip", &out).unwrap();
+        flatten(&out).unwrap();
+        unpack_inner(&out).unwrap();
+        flatten(&out).unwrap();
+        assert_eq!(find_executable(&out, &[], "macos"), Some(out.join("2s2h.app")));
+        assert!(!out.join("2Ship.dmg").exists());
     }
 
     #[test]

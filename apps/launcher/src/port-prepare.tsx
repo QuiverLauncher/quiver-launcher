@@ -149,7 +149,7 @@ function Aside({ preparing }: { preparing: Preparing }) {
 }
 
 function Failed({ preparing }: { preparing: Preparing }) {
-  const { config, installs, settings } = useLauncher();
+  const { config, installs, settings, setSettings } = useLauncher();
   const tv = bigTvOn(settings, config);
   const [copied, setCopied] = useState(false);
   const [noLog, setNoLog] = useState(false);
@@ -246,6 +246,18 @@ function Failed({ preparing }: { preparing: Preparing }) {
             onClick={preparing.close}
           >
             <Trans>Close</Trans>
+          </button>
+        </div>
+        <div className="border-t border-line pt-3">
+          <button
+            type="button"
+            className="link-button inline-flex min-h-0 w-auto cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left text-xs text-muted hover:text-strong hover:underline"
+            onClick={() => {
+              setSettings((s) => ({ ...s, easySetupOff: [...new Set([...(s.easySetupOff ?? []), preparing.id])] }));
+              preparing.playAnyway();
+            }}
+          >
+            <Trans>Never offer Easy setup for this app</Trans>
           </button>
         </div>
       </div>
