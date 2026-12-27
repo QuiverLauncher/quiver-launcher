@@ -180,4 +180,38 @@ describe("shared AppDetailsCard", () => {
     expect(queryByText("Available version")).toBeNull();
     expect(queryByText("48h wait")).toBeNull();
   });
+
+  it("never renders RecompLauncher or other launcher URLs as Website and constrains long links against overflow", () => {
+    const { queryByText, getByRole, rerender } = render(
+      <AppDetailsCard
+        supportedOS={["windows", "linux"]}
+        repoUrl="https://github.com/nacholuver1/Crimson-Skies-High-Road-To-Revenge-Repo"
+        websiteUrl="https://recomplauncher.com/game/crimson-skies-high-road-to-revenge-repo"
+        repoStats={{
+          homepage: "https://recomplauncher.com/game/crimson-skies-high-road-to-revenge-repo",
+        }}
+      />,
+    );
+    expect(queryByText("Website")).toBeNull();
+
+    // Other third-party launchers are also blocked, while a clean fallback homepage still works.
+    rerender(
+      <AppDetailsCard
+        supportedOS={["windows"]}
+        websiteUrl="https://lutris.net/games/crimson-skies/"
+        repoStats={{
+          homepage: "https://crimson-skies-recomp.example.org/docs/very-long-getting-started-guide",
+        }}
+      />,
+    );
+    const link = getByRole("link", { name: /crimson-skies-recomp\.example\.org/ });
+    expect(link.getAttribute("href")).toBe(
+      "https://crimson-skies-recomp.example.org/docs/very-long-getting-started-guide",
+    );
+    expect(link.className).toContain("max-w-full");
+    expect(link.className).toContain("min-w-0");
+    const labelSpan = link.querySelector("span");
+    expect(labelSpan?.className).toContain("min-w-0");
+    expect(labelSpan?.className).toContain("truncate");
+  });
 });

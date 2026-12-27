@@ -20,6 +20,7 @@ export type ProjectType = "port" | "tool" | "emulator" | "game";
 export const VERDICTS = ["runs", "minor", "major", "broken", "unrated"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 export { GENRES, canonicalGenre, canonicalGenres, genreBits, primaryGenre, type Genre } from "./genres";
+export { BLOCKED_WEBSITE_HOSTS, cleanWebsiteUrl, isBlockedWebsiteUrl } from "./website-policy";
 import type { Genre } from "./genres";
 /** Downloadable release asset formats in canonical order (quiverlauncher.com convex/releaseFormats.ts). */
 export const RELEASE_FORMATS = ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] as const;

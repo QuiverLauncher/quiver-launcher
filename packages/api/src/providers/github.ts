@@ -1,4 +1,5 @@
 import { ApiError } from "../errors";
+import { cleanWebsiteUrl } from "../website-policy";
 import { inferPlatform } from "../platform";
 import type { RateLimit, Readme, Release } from "../index";
 import { refusal } from "./refusal";
@@ -162,7 +163,8 @@ function normalizeHomepage(value?: string | null): string | undefined {
   if (!withScheme) return undefined;
   try {
     const u = new URL(withScheme);
-    return u.protocol === "http:" || u.protocol === "https:" ? u.href : undefined;
+    if (u.protocol !== "http:" && u.protocol !== "https:") return undefined;
+    return cleanWebsiteUrl(u.href);
   } catch {
     return undefined;
   }
