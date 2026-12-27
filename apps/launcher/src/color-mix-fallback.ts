@@ -8,11 +8,17 @@
  * transparent)`, the focus box's faint fill, became a solid accent block over the item it marks, and the Sign in
  * button's `var(--accent) 16%, var(--panel)` an accent square with accent text on it.
  *
- * This puts the colour with the larger share of each mix in the fallback instead (the first on a tie): a faint tint
- * falls back to its `transparent` or to the colour under it, and a mostly-solid colour to itself. Only fallbacks that
- * Tailwind left without a `color-mix()` are changed; one it kept has fixed colours that the build works out on its own.
+ * This puts the colour with the larger share of each mix in the fallback instead (the first on a tie), so a tint over
+ * another colour falls back to the colour under it. Against `transparent` the colour stays from a quarter up
+ * (`FAINT`): a faint fill falls back to nothing, while a ring, outline or highlight that is only its tint still shows.
+ * A mix with a share that isn't a plain percentage (`var(--tw-shadow-alpha)`) keeps Tailwind's fallback. Only
+ * fallbacks that Tailwind left without a `color-mix()` are changed; one it kept has fixed colours that the build works
+ * out on its own.
  */
-import postcss, { type AtRule, type ChildNode, type Container, type Declaration, type Rule } from "postcss";
+import postcss, { type AtRule, type ChildNode, type Container, type Declaration } from "postcss";
+
+/** Below this share, a colour mixed with `transparent` falls back to `transparent`. */
+const FAINT = 25;
 
 const SUPPORTS = /^\(\s*color\s*:\s*color-mix\(\s*in\s+lab\s*,\s*red\s*,\s*red\s*\)\s*\)$/i;
 
@@ -24,10 +30,13 @@ export function colorMixFallbacks(css: string): string {
   root.walkAtRules("supports", (rule) => {
     if (!SUPPORTS.test(rule.params.trim())) return;
     const parent = rule.parent;
-    // Tailwind's own output nests the block in the rule it belongs to (a dev server's); the build flattens it into a
-    // rule of its own with the same selector, after the one with the fallback.
-    if (parent?.type === "rule") {
-      for (const decl of declarationsOf(rule)) changed = fix(fallbackBefore(parent as Rule, rule, decl.prop), decl) || changed;
+    // Tailwind's own output nests the block, as declarations, in the rule (or a variant's @media in it) it belongs to:
+    // a dev server's. The build flattens it into a rule of its own with the same selector, after the one with the
+    // fallback.
+    const own = declarationsOf(rule);
+    if (own.length > 0) {
+      if (parent && parent.type !== "root")
+        for (const decl of own) changed = fix(fallbackBefore(parent as Container<ChildNode>, rule, decl.prop), decl) || changed;
       return;
     }
     rule.each((child) => {
@@ -43,7 +52,7 @@ function declarationsOf(container: Container): Declaration[] {
 }
 
 /** The last declaration of `prop` in `rule`, before `before` if given. */
-function fallbackBefore(rule: Rule, before: ChildNode | undefined, prop: string): Declaration | undefined {
+function fallbackBefore(rule: Container<ChildNode>, before: ChildNode | undefined, prop: string): Declaration | undefined {
   const nodes = rule.nodes ?? [];
   const end = before ? nodes.indexOf(before) : nodes.length;
   for (let i = end - 1; i >= 0; i--) {
@@ -105,18 +114,22 @@ function largerOf(args: string): string | undefined {
   const parts = splitTop(args);
   if (parts.length !== 3 || !/^in\s/i.test(parts[0])) return undefined;
   const [a, b] = [colourAndShare(parts[1]), colourAndShare(parts[2])];
+  if (!a || !b) return undefined;
   const shareA = a.share ?? (b.share === undefined ? 50 : 100 - b.share);
   const shareB = b.share ?? 100 - shareA;
+  const clear = (side: { colour: string }) => side.colour.toLowerCase() === "transparent";
+  if (clear(b) && !clear(a)) return shareA >= FAINT ? a.colour : b.colour;
+  if (clear(a) && !clear(b)) return shareB >= FAINT ? b.colour : a.colour;
   return shareB > shareA ? b.colour : a.colour;
 }
 
-function colourAndShare(part: string): { colour: string; share?: number } {
+/** One colour and its share if a plain percentage; nothing for anything else (a share in a `var()` or `calc()`). */
+function colourAndShare(part: string): { colour: string; share?: number } | undefined {
   const words = splitWords(part.trim());
   const at = words.findIndex((word) => /^-?[\d.]+%$/.test(word));
-  if (at < 0) return { colour: words.join(" ") };
-  const share = parseFloat(words[at]);
-  words.splice(at, 1);
-  return { colour: words.join(" "), share };
+  const share = at < 0 ? undefined : parseFloat(words[at]);
+  if (at >= 0) words.splice(at, 1);
+  return words.length === 1 ? { colour: words[0], share } : undefined;
 }
 
 /** Split on commas outside brackets. */

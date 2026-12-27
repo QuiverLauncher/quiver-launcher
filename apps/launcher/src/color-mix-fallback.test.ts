@@ -5,10 +5,16 @@ const SUPPORTS = "@supports (color: color-mix(in lab, red, red))";
 
 describe("largerColours", () => {
   it("picks the colour with the larger share", () => {
-    expect(largerColours("color-mix(in srgb, var(--accent) 9%, transparent)")).toBe("transparent");
     expect(largerColours("color-mix(in srgb, var(--accent) 16%, var(--panel))")).toBe("var(--panel)");
     expect(largerColours("color-mix(in oklab, var(--text) 60%, transparent)")).toBe("var(--text)");
     expect(largerColours("color-mix(in srgb, transparent, var(--accent) 70%)")).toBe("var(--accent)");
+  });
+
+  it("against transparent, drops a faint tint but keeps one from a quarter up", () => {
+    expect(largerColours("color-mix(in srgb, var(--accent) 9%, transparent)")).toBe("transparent");
+    expect(largerColours("color-mix(in srgb, var(--accent) 24%, transparent)")).toBe("transparent");
+    expect(largerColours("color-mix(in srgb, var(--accent) 25%, transparent)")).toBe("var(--accent)");
+    expect(largerColours("color-mix(in srgb, transparent 68%, var(--accent))")).toBe("var(--accent)");
   });
 
   it("takes the first colour on a tie or when no share is given", () => {
@@ -18,7 +24,7 @@ describe("largerColours", () => {
   });
 
   it("handles each mix in a longer value, and mixes inside mixes", () => {
-    expect(largerColours("0 0 22px 2px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 1px color-mix(in srgb,var(--line) 80%,#000)")).toBe(
+    expect(largerColours("0 0 22px 2px color-mix(in srgb, var(--accent) 15%, transparent), inset 0 1px color-mix(in srgb,var(--line) 80%,#000)")).toBe(
       "0 0 22px 2px transparent, inset 0 1px var(--line)",
     );
     expect(largerColours("color-mix(in srgb, color-mix(in srgb, var(--a) 20%, var(--b)) 90%, transparent)")).toBe("var(--b)");
@@ -28,6 +34,10 @@ describe("largerColours", () => {
   it("leaves a value it can't read as it was", () => {
     expect(largerColours("color-mix(var(--a), var(--b))")).toBe("color-mix(var(--a), var(--b))");
     expect(largerColours("var(--accent)")).toBe("var(--accent)");
+    // Tailwind's shadow colours carry their share in a variable.
+    const shadow = "0 1px var(--tw-shadow-color, color-mix(in oklab, var(--accent) var(--tw-shadow-alpha), transparent))";
+    expect(largerColours(shadow)).toBe(shadow);
+    expect(largerColours("color-mix(in srgb, var(--a) calc(var(--p) * 1%), transparent)")).toBe("color-mix(in srgb, var(--a) calc(var(--p) * 1%), transparent)");
   });
 });
 
@@ -38,6 +48,11 @@ describe("colorMixFallbacks", () => {
     expect(out).toContain("background: transparent;");
     expect(out).toContain("background: color-mix(in srgb, var(--accent) 9%, transparent);");
     expect(out).toContain("border: 3px solid var(--accent);");
+  });
+
+  it("fixes the fallback of a block inside a variant's @media in its rule", () => {
+    const css = `.c {\n  &:hover {\n    @media (hover: hover) {\n      color: var(--accent);\n      ${SUPPORTS} {\n        color: color-mix(in srgb, var(--accent) 9%, transparent);\n      }\n    }\n  }\n}`;
+    expect(colorMixFallbacks(css)).toContain("color: transparent;");
   });
 
   it("fixes the fallback in the rule before a flattened block (a build's output)", () => {
