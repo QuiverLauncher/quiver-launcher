@@ -34,6 +34,7 @@ import { libraryArtUrls, withCachedArt, withRemoteArt, type CachedArt, type Remo
 import { followTheme, type Theme } from "./theme";
 import type { LibraryView } from "./view";
 import { nearestInterfaceSize, pageZoom } from "./zoom";
+import { applySafeArea } from "./safe-area";
 import { setupFileText } from "./port-setup";
 import { copiesNeeded, ezSetupOff, launchCopies, portFilesFor, withWrongInput } from "./own-copy";
 import { reportSaveLocations, reportSaveWarning, savesChanged, savesOf, savesOn, savesOnComputer } from "./saves";
@@ -2418,6 +2419,8 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
           "zoom",
           String(pageZoom(desktopTvBoot ? Math.max(settings.scale ?? 1, 1.2) : (settings.scale ?? 1), bigTvOn(settings, boot.config!), window.innerWidth)),
         );
+        // Android's system bar room is in the page's pixels, so it follows the zoom (safe-area.ts).
+        applySafeArea();
         setSaved({
           config: boot.config!,
           library: savedLibrary,
@@ -3000,6 +3003,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (next === last) return;
       last = next;
       document.documentElement.style.setProperty("zoom", next);
+      applySafeArea();
     };
     apply();
     window.addEventListener("resize", apply, { passive: true });

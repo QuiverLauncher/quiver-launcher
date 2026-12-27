@@ -22,9 +22,9 @@ test("Android's insets, in device pixels, become CSS pixels no smaller than the 
   Object.defineProperty(window, "devicePixelRatio", { value: 2.625, configurable: true });
   bridge({ top: 63, right: 0, bottom: 126, left: "x" });
   applySafeArea();
-  expect(root().getPropertyValue("--safe-top")).toBe("max(env(safe-area-inset-top, 0px), 24px)");
-  expect(root().getPropertyValue("--safe-bottom")).toBe("max(env(safe-area-inset-bottom, 0px), 48px)");
-  expect(root().getPropertyValue("--safe-left")).toBe("max(env(safe-area-inset-left, 0px), 0px)");
+  expect(root().getPropertyValue("--safe-top")).toBe("max(calc(env(safe-area-inset-top, 0px) / 1), 24px)");
+  expect(root().getPropertyValue("--safe-bottom")).toBe("max(calc(env(safe-area-inset-bottom, 0px) / 1), 48px)");
+  expect(root().getPropertyValue("--safe-left")).toBe("max(calc(env(safe-area-inset-left, 0px) / 1), 0px)");
 });
 
 test("a change Android sends is applied, and a broken answer is ignored", () => {
@@ -32,11 +32,19 @@ test("a change Android sends is applied, and a broken answer is ignored", () => 
   startSafeArea();
   bridge({ top: 0, right: 48 });
   window.dispatchEvent(new Event("quiver-safe-area"));
-  expect(root().getPropertyValue("--safe-top")).toBe("max(env(safe-area-inset-top, 0px), 0px)");
-  expect(root().getPropertyValue("--safe-right")).toBe("max(env(safe-area-inset-right, 0px), 48px)");
+  expect(root().getPropertyValue("--safe-top")).toBe("max(calc(env(safe-area-inset-top, 0px) / 1), 0px)");
+  expect(root().getPropertyValue("--safe-right")).toBe("max(calc(env(safe-area-inset-right, 0px) / 1), 48px)");
   (window as unknown as { quiverSafeArea: unknown }).quiverSafeArea = { get: () => "not json" };
   window.dispatchEvent(new Event("quiver-safe-area"));
-  expect(root().getPropertyValue("--safe-right")).toBe("max(env(safe-area-inset-right, 0px), 48px)");
+  expect(root().getPropertyValue("--safe-right")).toBe("max(calc(env(safe-area-inset-right, 0px) / 1), 48px)");
+});
+
+test("at another interface size (html's zoom) the room is the bars' size on the screen", () => {
+  Object.defineProperty(window, "devicePixelRatio", { value: 2, configurable: true });
+  document.documentElement.style.setProperty("zoom", "0.5");
+  bridge({ top: 48 });
+  applySafeArea();
+  expect(root().getPropertyValue("--safe-top")).toBe("max(calc(env(safe-area-inset-top, 0px) / 0.5), 48px)");
 });
 
 test("the launcher keeps clear of the system bars only through the --safe-* variables", () => {
