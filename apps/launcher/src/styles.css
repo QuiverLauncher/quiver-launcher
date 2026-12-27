@@ -31,3 +31,11 @@
     vertical-align: -0.15em;
   }
 }
+
+/* Webviews before Chromium 113 (Android's built-in WebView 109) give a button align-items: flex-start of their own,
+   which shrank a column button's children to their content: Discover's card covers to a few pixels. Today's default. */
+@layer base {
+  button {
+    align-items: normal;
+  }
+}
