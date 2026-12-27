@@ -1,4 +1,5 @@
 import { ApiError } from "../errors";
+import { cleanWebsiteUrl } from "../website-policy";
 import { inferPlatform } from "../platform";
 import type { Release } from "../index";
 import { refusal } from "./refusal";
@@ -115,7 +116,7 @@ export const bitbucketProvider: RepositoryProvider = {
     const pushedAt = Date.parse(r.updated_on ?? "") || 0;
     const author = r.owner?.display_name?.trim() || r.owner?.nickname?.trim() || r.workspace?.name?.trim() || r.workspace?.slug?.trim();
     const rawSite = r.website?.trim();
-    const homepage = rawSite && /^https?:\/\//i.test(rawSite) ? rawSite : undefined;
+    const homepage = cleanWebsiteUrl(rawSite);
     return {
       ...(r.description?.trim() ? { description: r.description.trim() } : {}),
       ...(author ? { author } : {}),

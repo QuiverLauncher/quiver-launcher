@@ -1,4 +1,5 @@
 import { ApiError } from "../errors";
+import { cleanWebsiteUrl } from "../website-policy";
 import { inferPlatform } from "../platform";
 import type { Release } from "../index";
 import { refusal } from "./refusal";
@@ -133,7 +134,7 @@ export const giteaProvider: RepositoryProvider = {
     const pushedAt = time(r.updated_at ?? undefined);
     const author = r.owner?.username?.trim() || r.owner?.login?.trim();
     const rawSite = r.website?.trim();
-    const homepage = rawSite && /^https?:\/\//i.test(rawSite) ? rawSite : undefined;
+    const homepage = cleanWebsiteUrl(rawSite);
     return {
       ...(r.description?.trim() ? { description: r.description.trim() } : {}),
       ...(author ? { author } : {}),

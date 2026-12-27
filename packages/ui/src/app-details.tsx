@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Archive, ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
-import type { InstalledSizeStat, LauncherStats, RepoStats } from "@quiverlauncher/api";
+import { isBlockedWebsiteUrl, type InstalledSizeStat, type LauncherStats, type RepoStats } from "@quiverlauncher/api";
 import { i18n } from "@quiverlauncher/i18n";
 import { OS_ICONS, OS_NAMES, fullDate, isStale, relativeTime } from "./index";
 
@@ -183,7 +183,7 @@ export function AppDetailsRow({
 }) {
   if (stacked) {
     return (
-      <div className={`flex flex-col gap-1 py-2 first:pt-1 last:pb-0 ${className}`}>
+      <div className={`flex min-w-0 flex-col gap-1 py-2 first:pt-1 last:pb-0 ${className}`}>
         <dt className="text-[12px] font-normal text-muted">{label}</dt>
         <dd className="m-0 min-w-0 font-medium text-fg [overflow-wrap:anywhere]" title={title}>
           {value}
@@ -192,7 +192,7 @@ export function AppDetailsRow({
     );
   }
   return (
-    <div className={`flex items-baseline justify-between gap-3 py-2 first:pt-1 last:pb-0 ${className}`}>
+    <div className={`flex min-w-0 items-baseline justify-between gap-3 py-2 first:pt-1 last:pb-0 ${className}`}>
       <dt className="shrink-0 text-[13px] font-normal text-muted">{label}</dt>
       <dd
         className="m-0 min-w-0 text-right text-[13px] font-semibold text-strong tabular-nums [overflow-wrap:anywhere]"
@@ -315,11 +315,14 @@ export function AppDetailsCard({
 
   const license = cleanLicense(repoStats);
 
-  const rawWebsite = (websiteUrl || repoStats?.homepage || "").trim();
-  const normalizedWebsite = normalizeUrlForCompare(rawWebsite);
   const normalizedRepo = normalizeUrlForCompare(repoUrl);
-  const shownWebsite =
-    normalizedWebsite && normalizedWebsite !== normalizedRepo ? rawWebsite : undefined;
+  const shownWebsite = [websiteUrl, repoStats?.homepage]
+    .map((candidate) => candidate?.trim())
+    .find((candidate) => {
+      if (!candidate || isBlockedWebsiteUrl(candidate)) return false;
+      const normalized = normalizeUrlForCompare(candidate);
+      return Boolean(normalized && normalized !== normalizedRepo);
+    });
 
   const forkParent = repoStats?.isFork && repoStats.parentRepository ? repoStats.parentRepository : undefined;
 
@@ -354,7 +357,7 @@ export function AppDetailsCard({
 
   return (
     <section
-      className={`panel content-panel project-details rounded-xl border border-line bg-panel ${open ? "p-4" : "px-4 py-3.5"} ${className}`}
+      className={`panel content-panel project-details min-w-0 rounded-xl border border-line bg-panel ${open ? "p-4" : "px-4 py-3.5"} ${className}`}
       data-open={open || undefined}
       aria-label={t`App details`}
     >
@@ -535,10 +538,10 @@ export function AppDetailsCard({
                   onOpenUrl ? (
                     <button
                       type="button"
-                      className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-link hover:underline focus-visible:underline"
+                      className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-semibold text-link hover:underline focus-visible:underline"
                       onClick={() => onOpenUrl(shownWebsite)}
                     >
-                      <span className="truncate">{websiteDisplayLabel(shownWebsite)}</span>
+                      <span className="min-w-0 truncate">{websiteDisplayLabel(shownWebsite)}</span>
                       <ArrowUpRight size={12} className="shrink-0" aria-hidden="true" />
                     </button>
                   ) : (
@@ -546,9 +549,9 @@ export function AppDetailsCard({
                       href={shownWebsite}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-link hover:underline"
+                      className="inline-flex max-w-full min-w-0 items-center gap-1 font-semibold text-link hover:underline"
                     >
-                      <span className="truncate">{websiteDisplayLabel(shownWebsite)}</span>
+                      <span className="min-w-0 truncate">{websiteDisplayLabel(shownWebsite)}</span>
                       <ArrowUpRight size={12} className="shrink-0" aria-hidden="true" />
                     </a>
                   )
