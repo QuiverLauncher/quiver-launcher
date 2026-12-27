@@ -230,6 +230,49 @@ test("Android hides desktop-only settings/add-app options and shows Grid Spacing
   }
 });
 
+test("the top bar and page keep clear of Android's system bars when the webview reports no safe area (issue 861)", async () => {
+  // A Pixel 7 (2.625 device pixels a CSS pixel): a 24 dp status bar and a 48 dp navigation bar, as MainActivity reads them
+  // from Android. This Chromium, like System WebView 109, reports env(safe-area-inset-*) as 0.
+  const s = await openPhone({ device: "Pixel 7", theme: "dark", state, safeArea: { top: 63, right: 0, bottom: 126, left: 0 } });
+  try {
+    const { page } = s;
+    const measure = () =>
+      page.evaluate(() => {
+        const bar = document.querySelector(".topbar");
+        const tops = [...bar.children].filter((el) => el.getBoundingClientRect().height > 0).map((el) => el.getBoundingClientRect().top);
+        const shell = getComputedStyle(document.querySelector(".shell"));
+        return { content: Math.min(...tops), bottom: parseFloat(shell.paddingBottom), left: parseFloat(shell.paddingLeft), right: parseFloat(shell.paddingRight) };
+      });
+    let at = await measure();
+    assert.ok(at.content >= 24, `the top bar's logo and buttons start below the 24 px status bar (at ${at.content}px)`);
+    assert.ok(at.bottom >= 48 - 0.5, `the page keeps clear of the 48 px navigation bar (padding ${at.bottom}px)`);
+
+    // Turned to landscape, the navigation bar moves to the side: MainActivity sends the new insets.
+    await page.evaluate(() => {
+      window.quiverSafeArea = { get: () => JSON.stringify({ top: 63, right: 126, bottom: 0, left: 0 }) };
+      window.dispatchEvent(new Event("quiver-safe-area"));
+    });
+    at = await measure();
+    assert.ok(Math.abs(at.right - 48) < 0.5, `the page keeps clear of the navigation bar at the side (padding ${at.right}px)`);
+    assert.ok(at.bottom < 1, `and no longer of one at the bottom (padding ${at.bottom}px)`);
+
+    // A newer webview that reports the insets itself still counts, where Android's bridge says less.
+    await page.evaluate(() => {
+      window.quiverSafeArea = { get: () => JSON.stringify({ top: 0, right: 0, bottom: 0, left: 0 }) };
+      window.dispatchEvent(new Event("quiver-safe-area"));
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 30, topMax: 30 } });
+    await page.waitForFunction(() => {
+      const bar = document.querySelector(".topbar");
+      return Math.min(...[...bar.children].filter((el) => el.getBoundingClientRect().height > 0).map((el) => el.getBoundingClientRect().top)) >= 30;
+    });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("TV mode on Android locks landscape, shows touch Menu/Exit controls, and backs out cleanly", async () => {
   const s = await openPhone({ device: "Pixel 7", theme: "dark", state });
   try {

@@ -49,7 +49,7 @@ export function LinkedGameChips({
           panelLabel={t`Linked games`}
           role="group"
           className="group game-chip game-chip-more inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-strong/80 bg-panel px-2.5 py-[3px] text-xs leading-[1.4] font-semibold text-text-2 transition-[background-color,color,border-color] duration-150 hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:border-line-strong focus-visible:bg-field-hover focus-visible:text-strong aria-expanded:border-line-strong aria-expanded:bg-field-hover aria-expanded:text-strong motion-reduce:transition-none"
-          panel="linked-games-panel w-[min(360px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
+          panel="linked-games-panel w-[min(360px,calc(100vw-32px-var(--safe-left)-var(--safe-right)))] max-w-[calc(100vw-16px-var(--safe-left)-var(--safe-right))] p-2"
           icon={
             <>
               <span>{plural(hiddenCount, { one: "+# more", other: "+# more" })}</span>
@@ -295,7 +295,7 @@ export function WaysToPlay({ entry, onOpenApp, onOpenGame }: { entry: Entry; onO
         role="group"
         noTip
         className={`ways-chip ${WAYS_TO_PLAY_PILL_CLASS}`}
-        panel="port-panel ways-panel w-[min(640px,calc(100vw-32px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-16px-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px))] p-2"
+        panel="port-panel ways-panel w-[min(640px,calc(100vw-32px-var(--safe-left)-var(--safe-right)))] max-w-[calc(100vw-16px-var(--safe-left)-var(--safe-right))] p-2"
         icon={<WaysToPlayPillContent label={waysLabel} />}
       >
         {(close) => (

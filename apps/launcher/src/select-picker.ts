@@ -93,7 +93,7 @@ export function openPicker(select: HTMLSelectElement, pointer = false) {
     top: "0px",
     minWidth: `${r.width / zoom}px`,
     // Above a phone's navigation bar and the controller hints too.
-    maxHeight: `calc(${Math.max(160, (up ? r.top : below) / zoom - 14)}px - ${up ? "0px" : "max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px))"})`,
+    maxHeight: `calc(${Math.max(160, (up ? r.top : below) / zoom - 14)}px - ${up ? "0px" : "max(var(--safe-bottom), var(--pad-hints, 0px))"})`,
     overflowY: "auto",
   });
   // In an open dialog or TV-hosted launcher surface, mount inside it so modal top-layer, z-index, and dark TV tokens stay intact.

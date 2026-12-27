@@ -96,7 +96,7 @@ function BrowseBar({ ids, shown, menu, onSelectAll, onDone }: BarProps) {
   const items = (part: Part) => (close: () => void) => <BrowseTickedItems ids={ids} part={part} close={close} onDone={onDone} />;
   return (
     <div
-      className="tick-bar fixed bottom-[calc(20px+var(--pad-hints,env(safe-area-inset-bottom,0px)))] left-1/2 z-[24] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-line-strong bg-raised py-2 pr-2.5 pl-2 text-strong shadow-[0_12px_32px_rgb(0_0_0/0.5)]"
+      className="tick-bar fixed bottom-[calc(20px+var(--pad-hints,var(--safe-bottom)))] left-1/2 z-[24] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 rounded-xl border border-line-strong bg-raised py-2 pr-2.5 pl-2 text-strong shadow-[0_12px_32px_rgb(0_0_0/0.5)]"
       role="toolbar"
       aria-label={t`Selected apps`}
     >

@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# MainActivity's safe-area bridge, called by name from the page (safe-area.ts).
+-keepclassmembers class com.quiverlauncher.app.SafeAreaBridge {
+  @android.webkit.JavascriptInterface public <methods>;
+}

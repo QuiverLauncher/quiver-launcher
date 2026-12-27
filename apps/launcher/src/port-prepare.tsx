@@ -125,7 +125,7 @@ function Aside({ preparing }: { preparing: Preparing }) {
   return (
     <button
       type="button"
-      className="port-prepare-aside fixed right-6 bottom-[calc(24px+var(--pad-hints,env(safe-area-inset-bottom,0px)))] z-[24] flex w-[min(320px,calc(100vw-48px))] items-center gap-2.5 rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-left text-[13px] text-strong shadow-[0_10px_28px_rgb(0_0_0/0.45)] transition-colors hover:bg-button-hover [body:has(.tick-bar)_&]:bottom-[calc(92px+var(--pad-hints,env(safe-area-inset-bottom,0px)))] [&>svg]:flex-none [&>svg]:text-accent"
+      className="port-prepare-aside fixed right-6 bottom-[calc(24px+var(--pad-hints,var(--safe-bottom)))] z-[24] flex w-[min(320px,calc(100vw-48px))] items-center gap-2.5 rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-left text-[13px] text-strong shadow-[0_10px_28px_rgb(0_0_0/0.45)] transition-colors hover:bg-button-hover [body:has(.tick-bar)_&]:bottom-[calc(92px+var(--pad-hints,var(--safe-bottom)))] [&>svg]:flex-none [&>svg]:text-accent"
       onClick={preparing.show}
       title={progress?.text || undefined}
     >

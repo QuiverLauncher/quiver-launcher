@@ -178,7 +178,7 @@ export function PageScrollbar({ target, screen }: { target: RefObject<HTMLElemen
   return (
     <div
       ref={barRef}
-      className="page-scrollbar page-scrollbar-off group/scrollbar fixed top-[var(--sb-start,0px)] right-[env(safe-area-inset-right,0px)] z-[9] w-3 touch-none select-none px-[3px]"
+      className="page-scrollbar page-scrollbar-off group/scrollbar fixed top-[var(--sb-start,0px)] right-[var(--safe-right)] z-[9] w-3 touch-none select-none px-[3px]"
       style={{ display: "none" }}
       aria-hidden="true"
       onPointerDown={onPointerDown}

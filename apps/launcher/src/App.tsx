@@ -117,7 +117,7 @@ const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimE
 const SITE = "https://quiverlauncher.com";
 
 const OVERLAY_CLASS =
-  "overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))]";
+  "overlay fixed inset-0 z-10 flex items-center justify-center bg-overlay pt-[calc(24px+var(--safe-top))] pr-[calc(24px+var(--safe-right))] pl-[calc(24px+var(--safe-left))] pb-[calc(24px+max(var(--safe-bottom),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+var(--safe-top))] [@media(max-height:500px)]:pb-[calc(10px+max(var(--safe-bottom),var(--pad-hints,0px),var(--steam-keyboard,0px)))]";
 const DETAIL_CHOOSE_CLASS =
   "detail choose relative max-h-full min-w-0 max-w-full w-[min(480px,100%)] overflow-auto overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]";
 const DETAIL_BODY_CLASS = "detail-body flex flex-col gap-3 px-6 pt-5 pb-6";
@@ -1129,7 +1129,7 @@ function BackToTop() {
   return (
     // A click doesn't take the focus, so it goes up from wherever it was.
     <button
-      className="back-to-top fixed right-[calc(var(--gutter)+env(safe-area-inset-right,0px))] bottom-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px)))] z-4 grid size-11 place-items-center rounded-full border border-line-strong bg-panel p-0 text-strong shadow-[0_6px_18px_rgb(0_0_0/0.3)] hover:border-accent hover:text-accent"
+      className="back-to-top fixed right-[calc(var(--gutter)+var(--safe-right))] bottom-[calc(24px+max(var(--safe-bottom),var(--pad-hints,0px)))] z-4 grid size-11 place-items-center rounded-full border border-line-strong bg-panel p-0 text-strong shadow-[0_6px_18px_rgb(0_0_0/0.3)] hover:border-accent hover:text-accent"
       aria-label={t`Back to top`}
       title={t`Back to top`}
       onMouseDown={(e) => e.preventDefault()}
@@ -4445,7 +4445,7 @@ export function Notice() {
   if (!notice.stays) {
     return (
       <div
-        className={`toast${notice.action ? " has-action flex items-center gap-4 py-2" : " py-3"} fixed bottom-[calc(24px+var(--pad-hints,env(safe-area-inset-bottom,0px)))] left-1/2 z-25 w-max max-w-[min(640px,calc(100vw-48px))] -translate-x-1/2 cursor-pointer rounded-lg border border-line-strong bg-raised px-[18px] text-sm text-strong shadow-[0_10px_28px_rgb(0_0_0/0.45)] [body:has(.tick-bar)_&]:bottom-[calc(92px+var(--pad-hints,env(safe-area-inset-bottom,0px)))]`}
+        className={`toast${notice.action ? " has-action flex items-center gap-4 py-2" : " py-3"} fixed bottom-[calc(24px+var(--pad-hints,var(--safe-bottom)))] left-1/2 z-25 w-max max-w-[min(640px,calc(100vw-48px))] -translate-x-1/2 cursor-pointer rounded-lg border border-line-strong bg-raised px-[18px] text-sm text-strong shadow-[0_10px_28px_rgb(0_0_0/0.45)] [body:has(.tick-bar)_&]:bottom-[calc(92px+var(--pad-hints,var(--safe-bottom)))]`}
         role="status"
         onClick={close}
       >

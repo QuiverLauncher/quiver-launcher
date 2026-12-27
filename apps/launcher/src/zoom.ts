@@ -59,7 +59,7 @@ export function safeAreaInsets() {
     safeProbe = document.createElement("div");
     safeProbe.setAttribute("aria-hidden", "true");
     safeProbe.style.cssText =
-      "position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1;padding-top:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)";
+      "position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1;padding-top:var(--safe-top);padding-right:var(--safe-right);padding-bottom:var(--safe-bottom);padding-left:var(--safe-left)";
     document.body.appendChild(safeProbe);
   }
   const cs = getComputedStyle(safeProbe);
