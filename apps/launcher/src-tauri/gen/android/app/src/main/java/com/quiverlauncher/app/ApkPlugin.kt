@@ -13,6 +13,8 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.result.ActivityResult
@@ -29,6 +31,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 @InvokeArg
 class ApkArgs {
@@ -68,6 +71,12 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
     var immersive: Boolean = false
     @Volatile
     var lightSystemBars: Boolean? = null
+    @Volatile
+    private var activeInstall: Result? = null
+
+    fun onHostResume() {
+      activeInstall?.onHostResume()
+    }
 
     fun applySystemBars(activity: Activity, light: Boolean?) {
       val useLight = light ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES)
@@ -230,7 +239,9 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
         }
         val id = installer.createSession(params)
         val action = "${activity.packageName}.INSTALL_RESULT.$id"
-        ContextCompat.registerReceiver(activity, Result(invoke, info), IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+        val receiver = Result(invoke, info, id, current?.let { PackageInfoCompat.getLongVersionCode(it) })
+        activeInstall = receiver
+        ContextCompat.registerReceiver(activity, receiver, IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
         installer.openSession(id).use { session ->
           file.inputStream().use { input ->
             session.openWrite("base.apk", 0, file.length()).use { output ->
@@ -242,8 +253,10 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
           val done = PendingIntent.getBroadcast(activity, id, Intent(action).setPackage(activity.packageName), flags)
           session.commit(done.intentSender)
         }
+        receiver.scheduleCommitWatchdog()
       } catch (e: Exception) {
-        invoke.reject("Couldn't install the app: ${e.message}")
+        activeInstall?.abandonAndReject("Couldn't install the app: ${e.message}")
+          ?: invoke.reject("Couldn't install the app: ${e.message}")
       }
     }.start()
   }
@@ -296,39 +309,135 @@ class ApkPlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   /** The package installer's answer for one install. */
-  private inner class Result(private val invoke: Invoke, private val info: PackageInfo) : BroadcastReceiver() {
+  private inner class Result(
+    private val invoke: Invoke,
+    private val info: PackageInfo,
+    private val sessionId: Int,
+    private val previousVersionCode: Long?,
+  ) : BroadcastReceiver() {
+    private val settled = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
+    private var promptedUser = false
+    @Volatile
+    private var resumeCheck: Runnable? = null
+    private val commitWatchdog = Runnable {
+      if (settled.get() || promptedUser) return@Runnable
+      // Android never delivered STATUS_PENDING_USER_ACTION or a completion broadcast (e.g. blocked prompt on OEM ROMs).
+      settleFromSystemState("Android didn't show the install prompt. Try again, or check Install unknown apps for Quiver Launcher in Android's settings.")
+    }
+
+    fun scheduleCommitWatchdog() {
+      mainHandler.postDelayed(commitWatchdog, 15_000L)
+    }
+
+    fun onHostResume() {
+      if (settled.get() || !promptedUser) return
+      resumeCheck?.let { mainHandler.removeCallbacks(it) }
+      val check = Runnable {
+        if (!settled.get()) {
+          settleFromSystemState("cancelled")
+        }
+      }
+      resumeCheck = check
+      // Give PackageInstaller a brief window to deliver STATUS_SUCCESS / STATUS_FAILURE after the dialog closes.
+      mainHandler.postDelayed(check, 3_500L)
+    }
+
+    fun abandonAndReject(message: String) {
+      finish {
+        try {
+          packages.packageInstaller.abandonSession(sessionId)
+        } catch (_: Exception) {}
+        invoke.reject(message)
+      }
+    }
+
+    private fun settleFromSystemState(fallbackError: String) {
+      val now = installed(info.packageName)
+      val targetCode = PackageInfoCompat.getLongVersionCode(info)
+      val nowInstalled = now != null && (
+        previousVersionCode == null || PackageInfoCompat.getLongVersionCode(now) >= targetCode
+      )
+      if (nowInstalled) {
+        finish { invoke.resolve(describe(info)) }
+      } else {
+        val stillActive = try {
+          packages.packageInstaller.mySessions.any { it.sessionId == sessionId && it.isActive }
+        } catch (_: Exception) {
+          false
+        }
+        if (stillActive && fallbackError == "cancelled") {
+          // Session is still installing in the background; check once more after another grace period.
+          mainHandler.postDelayed({
+            if (!settled.get()) {
+              settleFromSystemState("Android didn't finish installing the app. Please try again.")
+            }
+          }, 12_000L)
+          return
+        }
+        abandonAndReject(fallbackError)
+      }
+    }
+
+    private fun finish(block: () -> Unit) {
+      if (!settled.compareAndSet(false, true)) return
+      mainHandler.removeCallbacks(commitWatchdog)
+      resumeCheck?.let { mainHandler.removeCallbacks(it) }
+      if (activeInstall === this) activeInstall = null
+      try {
+        activity.unregisterReceiver(this)
+      } catch (_: Exception) {}
+      block()
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
       val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
       if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+        mainHandler.removeCallbacks(commitWatchdog)
+        promptedUser = true
         @Suppress("DEPRECATION")
         val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         } else {
           intent.getParcelableExtra(Intent.EXTRA_INTENT)
         }
-        confirm?.let { activity.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (confirm == null) {
+          abandonAndReject("Android didn't provide an install confirmation prompt. Please try again.")
+          return
+        }
+        try {
+          activity.startActivity(confirm)
+        } catch (_: Exception) {
+          try {
+            activity.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          } catch (e: Exception) {
+            abandonAndReject("Android blocked the install confirmation prompt: ${e.message}")
+          }
+        }
         return
       }
-      activity.unregisterReceiver(this)
-      when (status) {
-        PackageInstaller.STATUS_SUCCESS -> invoke.resolve(describe(info))
-        PackageInstaller.STATUS_FAILURE_ABORTED -> invoke.reject("cancelled")
-        PackageInstaller.STATUS_FAILURE_CONFLICT ->
-          invoke.reject("A different copy of this app is already installed (signed by someone else, or newer). Uninstall it from Android's settings, then try again.")
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> invoke.reject("This app doesn't run on this device.")
-        PackageInstaller.STATUS_FAILURE_STORAGE -> invoke.reject("There isn't enough space on this device to install it.")
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> invoke.reject("This device blocked installing the app.")
-        else -> {
-          val said = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "no reason given"
-          invoke.reject(
-            when {
-              // A newer copy uninstalled with its data kept isn't an installed app, so the check before installing can't see it.
-              "INSTALL_FAILED_VERSION_DOWNGRADE" in said && "DELETE_KEEP_DATA" in said ->
-                "Android kept the data of a newer copy of this app when it was uninstalled, and won't install an older one over it. Install a newer version, or remove what's left of that copy in Android's settings first."
-              "INSTALL_FAILED_VERSION_DOWNGRADE" in said -> NEWER_COPY
-              else -> "Android couldn't install the app: $said."
-            }
-          )
+      finish {
+        when (status) {
+          PackageInstaller.STATUS_SUCCESS -> invoke.resolve(describe(info))
+          PackageInstaller.STATUS_FAILURE_ABORTED -> invoke.reject("cancelled")
+          PackageInstaller.STATUS_FAILURE_CONFLICT ->
+            invoke.reject("A different copy of this app is already installed (signed by someone else, or newer). Uninstall it from Android's settings, then try again.")
+          PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> invoke.reject("This app doesn't run on this device.")
+          PackageInstaller.STATUS_FAILURE_STORAGE -> invoke.reject("There isn't enough space on this device to install it.")
+          PackageInstaller.STATUS_FAILURE_BLOCKED -> invoke.reject("This device blocked installing the app.")
+          else -> {
+            val said = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "no reason given"
+            invoke.reject(
+              when {
+                // A newer copy uninstalled with its data kept isn't an installed app, so the check before installing can't see it.
+                "INSTALL_FAILED_VERSION_DOWNGRADE" in said && "DELETE_KEEP_DATA" in said ->
+                  "Android kept the data of a newer copy of this app when it was uninstalled, and won't install an older one over it. Install a newer version, or remove what's left of that copy in Android's settings first."
+                "INSTALL_FAILED_VERSION_DOWNGRADE" in said -> NEWER_COPY
+                else -> "Android couldn't install the app: $said."
+              }
+            )
+          }
         }
       }
     }

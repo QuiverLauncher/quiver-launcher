@@ -81,6 +81,21 @@ test("a Mac disk image installs on a Mac, and nowhere else", () => {
   expect(installFormat("Game.dmg")).toBe("archive");
 });
 
+test("never offers unsigned Android builds, which Android refuses to install", () => {
+  const unsignedZip = asset("arena-evolved-1.0.0-rc13.1-android-unsigned.zip", "android", "unknown");
+  const unsignedApk = asset("game-unsigned.apk", "android", "arm64");
+  const winZip = asset("arena-evolved-1.0.0-rc13.1-windows64.zip", "windows", "x64");
+  const files = [unsignedZip, unsignedApk, winZip];
+  expect(installable([unsignedZip, unsignedApk], "android")).toEqual([]);
+  expect(bestAssets(files, "android", "arm64")).toEqual([]);
+  expect(runsHere(unsignedZip, "android", "arm64")).toBe(false);
+  expect(runsHere(unsignedApk, "android", "arm64")).toBe(false);
+  // Signed Android builds still install normally, and desktop unsigned archives are unaffected.
+  const signed = asset("arena-evolved-1.0.0-rc13.1-android.apk", "android", "arm64");
+  expect(bestAssets([...files, signed], "android", "arm64")).toEqual([signed]);
+  expect(installable([asset("game-unsigned.zip", "windows", "x64")], "windows")).toHaveLength(1);
+});
+
 test("every file this computer could install, for the player to pick when none is marked for it", () => {
   const files = [asset("Game-mac.zip", "macos", "arm64"), asset("Game.zip.sha256", "macos"), asset("Game-1.0.msi", "linux"), asset("Game.apk", "android")];
   expect(bestAssets(files, "windows", "x64")).toEqual([]);

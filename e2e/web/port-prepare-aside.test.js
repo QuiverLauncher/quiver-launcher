@@ -85,6 +85,14 @@ test("a setup step that fails while put aside is shown", async () => {
     assert.ok(failedWidth <= 610, `expected failed setup dialog width <= 610px, got ${failedWidth}px`);
     assert.equal(await own.page.locator(".port-prepare-aside").count(), 0);
     assert.equal(await own.page.evaluate(() => window.__launches), 0);
+    // Turning off Easy setup from the failed setup dialog launches the app and stops blocking future Play clicks.
+    await failedDialog.getByRole("button", { name: "Never offer Easy setup for this app" }).click();
+    await own.until(() => own.page.evaluate(() => window.__launches === 1));
+    assert.equal(await own.page.getByRole("dialog").count(), 0);
+    // Playing again skips port_prepare_needed and launches straight away.
+    await own.page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await own.until(() => own.page.evaluate(() => window.__launches === 2));
+    assert.equal(await own.page.evaluate(() => window.__prepares), 1);
   } finally {
     await own.close();
   }
