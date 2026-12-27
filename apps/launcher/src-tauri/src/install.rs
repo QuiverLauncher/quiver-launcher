@@ -2906,6 +2906,8 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn unpacks_a_dmg_wrapped_inside_a_zip_on_macos() {
+        use std::os::unix::fs::PermissionsExt;
+
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("src");
         let program = src.join("2s2h.app/Contents/MacOS/2s2h");
