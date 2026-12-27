@@ -1475,6 +1475,10 @@ msgstr "10"
 msgid "3"
 msgstr "3"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "48h wait"
+msgstr "48h wait"
+
 #. Library view option, Banners: how many slides
 #: ../../apps/launcher/src/view.ts
 msgid "5"
@@ -2623,6 +2627,10 @@ msgstr "Available {availableLabel}"
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Available on GitHub"
 msgstr "Available on GitHub"
+
+#: ../ui/src/app-details.tsx
+msgid "Available version"
+msgstr "Available version"
 
 #. Controller hint: what Back does, closing or going back
 #. Controller hint: what Back does, closing or going back
@@ -7613,6 +7621,11 @@ msgstr "Latest release {version}"
 msgid "Latest release {version} · {date}"
 msgstr "Latest release {version} · {date}"
 
+#: ../../apps/launcher/src/detail.tsx
+#: ../ui/src/app-details.tsx
+msgid "Latest release offered automatically after Quiver's 48-hour wait."
+msgstr "Latest release offered automatically after Quiver's 48-hour wait."
+
 #: ../ui/src/app-details.tsx
 msgid "Latest version"
 msgstr "Latest version"
@@ -9968,6 +9981,10 @@ msgstr "Other ways to add"
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 msgid "Other ways to play"
 msgstr "Other ways to play"
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "Out less than 48 hours. Quiver waits 48 hours before offering updates automatically."
+msgstr "Out less than 48 hours. Quiver waits 48 hours before offering updates automatically."
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Outside the game's folder (left untouched on updates)"

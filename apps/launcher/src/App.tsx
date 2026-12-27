@@ -3237,6 +3237,7 @@ function AppPage({
               detail={detail}
               repoInfo={repoInfo}
               source={source}
+              historyItems={history.items}
               latestHistory={history.items?.[0]}
               customReleases={hasRepo ? history.all : undefined}
               onOpenReleases={site || hasRepo ? openReleasesTab : undefined}
@@ -3928,7 +3929,8 @@ function AppPage({
                       detail={detail}
                       repoInfo={repoInfo}
                       source={source}
-                      latestHistory={history.items?.[0]}
+                      historyItems={history.items}
+              latestHistory={history.items?.[0]}
                       customReleases={hasRepo ? history.all : undefined}
                       onOpenReleases={site || hasRepo ? openReleasesTab : undefined}
                       hideFeatures={features.length > 0}

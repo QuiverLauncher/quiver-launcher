@@ -312,3 +312,71 @@ test("stale release-history missing lastReleaseVersion does not poison persisted
     await second.close();
   }
 });
+
+test("App Details shows Latest version (48h wait) + Available version on Wait 48h, and clean Latest version on Newest right away", async () => {
+  const unverifiedV2 = {
+    releaseId: "rel_test-port_2.0.0",
+    version: "2.0.0",
+    releasedAt: when(2026, 1),
+    prerelease: false,
+    state: "unverified",
+    reasons: [],
+    checkEndsAt: Date.now() + 36 * 3600_000,
+    scan: { verdict: "clean", url: "https://example.com/vt" },
+    assets: [
+      {
+        id: "test-port-2.0.0",
+        url: "https://example.com/Port-2.0.0-Windows.zip",
+        filename: "Port-2.0.0-Windows.zip",
+        os: "windows",
+        architecture: "x64",
+        format: "zip",
+        checksum: `sha256:${"b".repeat(64)}`,
+      },
+    ],
+  };
+  const prepare = (api) => {
+    api.setEntry("test-port", { lastReleaseVersion: "2.0.0", lastReleaseAt: when(2026, 1) });
+    api.setReleases("test-port", [release("1.0.0", when(2026, 0), ["Port-1.0.0-Windows.zip", "windows"])]);
+    api.setUnverified("test-port", [unverifiedV2]);
+  };
+  const baseState = {
+    library: [{ id: ID, slug: "test-port", addedAt: 1 }],
+    installs: { [ID]: { version: "1.0.0", releasedAt: when(2026, 0), folder: "test-port", executables: [] } },
+  };
+
+  // 1. Wait 48 hours (default): App Details shows both Latest version (48h wait · v2.0.0) and Available version (v1.0.0).
+  const wait = await openApp({
+    config: onWindows,
+    state: { ...baseState, settings: { setupDone: true, appUpdates: "wait" } },
+    prepare,
+  });
+  try {
+    await wait.page.locator('article[data-slug="test-port"]').first().hover();
+    await wait.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const details = wait.page.locator("section.project-details").first();
+    await details.getByText("Available version").waitFor();
+    assert.equal(await details.getByText("48h wait").count(), 1);
+    assert.equal(await details.getByRole("button", { name: "v2.0.0" }).count(), 1);
+    assert.equal(await details.getByRole("button", { name: "v1.0.0" }).count(), 1);
+  } finally {
+    await wait.close();
+  }
+
+  // 2. Newest right away: App Details shows only a clean Latest version (v2.0.0) with no 48h wait pill and no Available version row.
+  const newest = await openApp({
+    config: onWindows,
+    state: { ...baseState, settings: { setupDone: true, appUpdates: "newest" } },
+    prepare,
+  });
+  try {
+    await newest.page.locator('article[data-slug="test-port"]').first().hover();
+    await newest.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const details = newest.page.locator("section.project-details").first();
+    await details.getByRole("button", { name: "v2.0.0" }).waitFor();
+    assert.equal(await details.getByText("48h wait").count(), 0);
+    assert.equal(await details.getByText("Available version").count(), 0);
+  } finally {
+    await newest.close();
+  }
+});

@@ -145,4 +145,39 @@ describe("shared AppDetailsCard", () => {
     expect(queryByText("First release")).toBeNull();
     expect(queryByText("Website")).toBeNull();
   });
+
+  it("renders Latest version with 48h wait note and a separate Available version row when a newer release is waiting", () => {
+    const onOpenReleases = vi.fn();
+    const { getByText, queryByText, rerender } = render(
+      <AppDetailsCard
+        latestVersion="v1.28.0"
+        latestVersionNote="48h wait"
+        latestVersionTitle="Out less than 48 hours."
+        availableVersion="v1.27.0"
+        latestReleaseAt={Date.UTC(2026, 11, 27, 8)}
+        supportedOS={["windows"]}
+        onOpenReleases={onOpenReleases}
+      />,
+    );
+
+    expect(getByText("Latest version")).toBeTruthy();
+    expect(getByText("48h wait")).toBeTruthy();
+    expect(getByText("Available version")).toBeTruthy();
+    fireEvent.click(getByText("v1.28.0"));
+    fireEvent.click(getByText("v1.27.0"));
+    expect(onOpenReleases).toHaveBeenCalledTimes(2);
+
+    // When availableVersion matches latestVersion (or is omitted), the extra row disappears.
+    rerender(
+      <AppDetailsCard
+        latestVersion="v1.28.0"
+        availableVersion="v1.28.0"
+        latestReleaseAt={Date.UTC(2026, 11, 27, 8)}
+        supportedOS={["windows"]}
+        onOpenReleases={onOpenReleases}
+      />,
+    );
+    expect(queryByText("Available version")).toBeNull();
+    expect(queryByText("48h wait")).toBeNull();
+  });
 });

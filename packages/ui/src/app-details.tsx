@@ -5,7 +5,7 @@
  * (`LauncherStats`).
  */
 import type { ReactNode } from "react";
-import { Archive, ArrowUpRight, ChevronDown } from "lucide-react";
+import { Archive, ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import type { InstalledSizeStat, LauncherStats, RepoStats } from "@quiverlauncher/api";
 import { i18n } from "@quiverlauncher/i18n";
@@ -215,6 +215,17 @@ export type AppDetailsCardProps = {
   topSlot?: ReactNode;
   /** Latest release version string (already formatted, e.g. "v0.1.31"). */
   latestVersion?: string;
+  /** Optional compact note beside `latestVersion` when the newest release is still in Quiver's 48-hour wait (e.g. "48h wait"). */
+  latestVersionNote?: string;
+  /** Optional tooltip explaining `latestVersion` / `latestVersionNote`. */
+  latestVersionTitle?: string;
+  /**
+   * Latest release already offered by Quiver after its 48-hour wait, rendered on a separate
+   * "Available version" row only when `latestVersion` is a newer release still in its 48-hour wait.
+   */
+  availableVersion?: string;
+  /** Optional tooltip explaining `availableVersion`. */
+  availableVersionTitle?: string;
   /** Latest release timestamp in ms. */
   latestReleaseAt?: number;
   /** Optional download archive size in bytes (used as fallback when unpacked installed size isn't available yet). */
@@ -254,6 +265,10 @@ export function AppDetailsCard({
   onToggle,
   topSlot,
   latestVersion,
+  latestVersionNote,
+  latestVersionTitle,
+  availableVersion,
+  availableVersionTitle,
   latestReleaseAt,
   downloadBytes,
   preferredOs,
@@ -384,14 +399,41 @@ export function AppDetailsCard({
             {latestVersion && (
               <AppDetailsRow
                 label={t`Latest version`}
+                title={latestVersionTitle}
                 value={
-                  onOpenReleases ? (
-                    <button type="button" className={interactiveValueClass} onClick={onOpenReleases}>
-                      {latestVersion}
-                    </button>
-                  ) : (
-                    latestVersion
-                  )
+                  <span className="inline-flex items-center justify-end gap-1.5">
+                    {latestVersionNote && (
+                      <span className="inline-flex items-center rounded border border-caution/40 px-1.5 py-0.5 text-[11px] font-medium leading-none text-caution">
+                        {latestVersionNote}
+                      </span>
+                    )}
+                    {onOpenReleases ? (
+                      <button type="button" className={interactiveValueClass} onClick={onOpenReleases}>
+                        {latestVersion}
+                      </button>
+                    ) : (
+                      latestVersion
+                    )}
+                  </span>
+                }
+              />
+            )}
+
+            {availableVersion && availableVersion !== latestVersion && (
+              <AppDetailsRow
+                label={t`Available version`}
+                title={availableVersionTitle ?? t`Latest release offered automatically after Quiver's 48-hour wait.`}
+                value={
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <ShieldCheck size={13} aria-hidden="true" className="shrink-0 text-green" />
+                    {onOpenReleases ? (
+                      <button type="button" className={interactiveValueClass} onClick={onOpenReleases}>
+                        {availableVersion}
+                      </button>
+                    ) : (
+                      availableVersion
+                    )}
+                  </span>
                 }
               />
             )}

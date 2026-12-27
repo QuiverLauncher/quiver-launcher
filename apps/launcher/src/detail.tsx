@@ -21,7 +21,7 @@ import { ReadmeChapters, ReadmeSearchInput, splitReadmeChapters } from "@quiverl
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, onlyPrereleases, pulledVerified, updatesOf, useLauncher, type Install, type Settings } from "./store";
+import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, updatesOf, useLauncher, wantsPrereleases, type CatalogEntry, type Install, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -2007,11 +2007,103 @@ export function DeveloperLink({ developer, name, own, badges }: { developer: { k
  * via `@quiverlauncher/ui/app-details`; folds away to a line and remembers
  * the choice across apps.
  */
+export type DetailsVersionSummary = {
+  latestVersion?: string;
+  latestVersionNote?: string;
+  latestVersionTitle?: string;
+  availableVersion?: string;
+  availableVersionTitle?: string;
+  latestReleaseAt?: number;
+};
+
+/**
+ * Resolves the `Latest version`, optional `Available version`, and `Latest release` date for `AppDetailsCard`:
+ * - Normal state (newest release already passed Quiver's 48h wait): 1 row (`Latest version`).
+ * - Newer unverified release waiting + **Newest right away** (`rightAway: true`): 1 clean row (`Latest version`, no pill).
+ * - Newer unverified release waiting + **Wait 48 hours** (`rightAway: false`): 2 rows (`Latest version` with `48h wait`
+ *   note + `Available version` showing the latest release offered automatically).
+ */
+export function projectDetailsVersions({
+  entry,
+  install,
+  detail,
+  historyItems,
+  latestHistory,
+  rightAway,
+  wantsPre,
+  unchecked = false,
+}: {
+  entry: CatalogEntry;
+  install?: Install;
+  detail?: Detail | null;
+  historyItems?: readonly HistoryRelease[];
+  latestHistory?: HistoryRelease;
+  rightAway: boolean;
+  wantsPre: boolean;
+  unchecked?: boolean;
+}): DetailsVersionSummary {
+  const offered = unchecked ? undefined : entry.verified;
+  if (!offered) {
+    return {
+      latestVersion: entry.lastReleaseVersion ? versionLabel(entry.lastReleaseVersion) : undefined,
+      latestReleaseAt: entry.lastReleaseAt,
+    };
+  }
+  const mainOnly = !wantsPre && Boolean(mainRelease(entry)) && !onlyPrereleases(entry);
+  const isNewerWaiting = (candidate: { version: string; releasedAt: number } | undefined) =>
+    Boolean(candidate && bare(candidate.version) !== bare(offered.version) && candidate.releasedAt > offered.releasedAt);
+
+  const earlyCandidate =
+    entry.early?.release && entry.early.of === earlyKey(entry, install) && isNewerWaiting(entry.early.release)
+      ? entry.early.release
+      : undefined;
+  const historyList = historyItems ?? (latestHistory ? [latestHistory] : []);
+  const historyMatch = historyList.find(
+    (r) =>
+      r.state === "unverified" &&
+      r.assets.length > 0 &&
+      !(mainOnly && r.prerelease) &&
+      !entry.withdrawn?.some((w) => bare(w.version) === bare(r.version)) &&
+      isNewerWaiting(r),
+  );
+  const historyCandidate = historyMatch ? { version: historyMatch.version, releasedAt: historyMatch.releasedAt } : undefined;
+  const checkingCandidate =
+    detail?.checking &&
+    !(mainOnly && detail.checking.prerelease) &&
+    !entry.withdrawn?.some((w) => bare(w.version) === bare(detail.checking!.version)) &&
+    isNewerWaiting(detail.checking)
+      ? { version: detail.checking.version, releasedAt: detail.checking.releasedAt }
+      : undefined;
+
+  const waiting = earlyCandidate ?? historyCandidate ?? checkingCandidate;
+  if (!waiting) {
+    return {
+      latestVersion: versionLabel(offered.version),
+      latestReleaseAt: offered.releasedAt,
+    };
+  }
+  if (rightAway) {
+    return {
+      latestVersion: versionLabel(waiting.version),
+      latestReleaseAt: waiting.releasedAt,
+    };
+  }
+  return {
+    latestVersion: versionLabel(waiting.version),
+    latestVersionNote: t`48h wait`,
+    latestVersionTitle: t`Out less than 48 hours. Quiver waits 48 hours before offering updates automatically.`,
+    availableVersion: versionLabel(offered.version),
+    availableVersionTitle: t`Latest release offered automatically after Quiver's 48-hour wait.`,
+    latestReleaseAt: waiting.releasedAt,
+  };
+}
+
 export function ProjectDetails({
   entry,
   detail,
   repoInfo,
   source,
+  historyItems,
   latestHistory,
   customReleases,
   onOpenReleases,
@@ -2023,6 +2115,8 @@ export function ProjectDetails({
   /** Upstream repository metadata for manually added repository apps. */
   repoInfo?: RepositoryInfo | null;
   source: Source | null | undefined;
+  /** Cached release history entries, used to surface waiting releases matching the user's pre-release setting. */
+  historyItems?: readonly HistoryRelease[];
   /** Latest cached release history entry, used to surface download size before unpacked size samples arrive. */
   latestHistory?: HistoryRelease;
   /** Full cached upstream releases for manually added repository apps (populates release count when loaded). */
@@ -2034,14 +2128,20 @@ export function ProjectDetails({
   /** True for manually added repository apps (omits catalog-only rows such as AI use). */
   unchecked?: boolean;
 }) {
-  const { config, settings, setSettings } = useLauncher();
+  const { catalog, config, installs, settings, setSettings } = useLauncher();
   const open = !settings.projectDetailsClosed;
-  const latestVersion = entry.verified
-    ? versionLabel(entry.verified.version)
-    : entry.lastReleaseVersion
-      ? versionLabel(entry.lastReleaseVersion)
-      : undefined;
-  const latestReleaseAt = entry.verified?.releasedAt ?? entry.lastReleaseAt;
+  const catalogEntry: CatalogEntry = catalog[entry.id] ?? entry;
+  const install = installs[entry.id];
+  const { latestVersion, latestVersionNote, latestVersionTitle, availableVersion, availableVersionTitle, latestReleaseAt } = projectDetailsVersions({
+    entry: catalogEntry,
+    install,
+    detail,
+    historyItems,
+    latestHistory,
+    rightAway: pioneerOn(settings, entry.id),
+    wantsPre: wantsPrereleases(settings, install),
+    unchecked,
+  });
   const matchingAsset = latestHistory?.assets.find((a) => runsHere(a, config.os, config.arch) && typeof a.size === "number" && a.size > 0);
   const fallbackAsset = latestHistory?.assets.find((a) => typeof a.size === "number" && a.size > 0);
   const downloadBytes = matchingAsset?.size ?? fallbackAsset?.size;
@@ -2075,6 +2175,10 @@ export function ProjectDetails({
       open={open}
       onToggle={() => setSettings({ ...settings, projectDetailsClosed: open || undefined })}
       latestVersion={latestVersion}
+      latestVersionNote={latestVersionNote}
+      latestVersionTitle={latestVersionTitle}
+      availableVersion={availableVersion}
+      availableVersionTitle={availableVersionTitle}
       latestReleaseAt={latestReleaseAt}
       downloadBytes={downloadBytes}
       preferredOs={config.os}
