@@ -10,6 +10,11 @@ export type BatchedLookupOptions<Task, Result> = {
   startDelayMs?: number;
   /** Debounce window to coalesce completed results into a single batched `onFlush` call. */
   flushDelayMs: number;
+  /**
+   * Optional cooldown (ms) before re-enqueueing the same key after a skipped (`undefined`) or failed lookup,
+   * preventing retry loops across React re-renders while still retrying once a stale cache copy expires.
+   */
+  retryCooldownMs?: number;
   /** Executes a single lookup; returning `undefined` skips writing a result for this task. */
   run: (task: Task) => Promise<Result | undefined>;
   /** Applies a batch of completed results (id → result). */
@@ -22,11 +27,13 @@ export class BatchedLookupQueue<Task, Result> {
   private readonly concurrency: number;
   private readonly startDelayMs: number;
   private readonly flushDelayMs: number;
+  private readonly retryCooldownMs: number;
   private runFn: (task: Task) => Promise<Result | undefined>;
   private onFlushFn: (batch: Map<string, Result>) => void;
 
   private readonly queue: Queued<Task>[] = [];
   private readonly active = new Set<string>();
+  private readonly cooldownUntil = new Map<string, number>();
   private readonly latestKeyById = new Map<string, string>();
   private readonly pending = new Map<string, Result>();
   private running = 0;
@@ -39,6 +46,7 @@ export class BatchedLookupQueue<Task, Result> {
     this.concurrency = Math.max(1, options.concurrency);
     this.startDelayMs = options.startDelayMs ?? 0;
     this.flushDelayMs = options.flushDelayMs;
+    this.retryCooldownMs = Math.max(0, options.retryCooldownMs ?? 0);
     this.runFn = options.run;
     this.onFlushFn = options.onFlush;
   }
@@ -49,9 +57,10 @@ export class BatchedLookupQueue<Task, Result> {
     this.onFlushFn = onFlush;
   }
 
-  /** Queues a lookup if its key isn't already queued or in flight. */
+  /** Queues a lookup if its key isn't already queued, in flight, or cooling down from a skipped/failed read. */
   enqueue(key: string, id: string, task: Task): boolean {
     if (this.disposed || this.active.has(key)) return false;
+    if (this.retryCooldownMs > 0 && (this.cooldownUntil.get(key) ?? 0) > Date.now()) return false;
     this.active.add(key);
     this.latestKeyById.set(id, key);
     this.queue.push({ key, id, task });
@@ -85,15 +94,23 @@ export class BatchedLookupQueue<Task, Result> {
     try {
       while (!this.disposed && this.queue.length > 0) {
         const next = this.queue.shift()!;
+        let retryLater = false;
         try {
           const result = await this.runFn(next.task);
-          if (!this.disposed && result !== undefined && this.latestKeyById.get(next.id) === next.key) {
+          if (result === undefined) {
+            retryLater = true;
+          } else if (!this.disposed && this.latestKeyById.get(next.id) === next.key) {
+            this.cooldownUntil.delete(next.key);
             this.pending.set(next.id, result);
             this.scheduleFlush();
           }
         } catch {
-          // Transient offline/API error: key is released in `finally` so a future render or refresh can retry.
+          // Transient offline/API error: key is released in `finally` (with cooldown if configured) so a future refresh can retry.
+          retryLater = true;
         } finally {
+          if (retryLater && !this.disposed && this.retryCooldownMs > 0) {
+            this.cooldownUntil.set(next.key, Date.now() + this.retryCooldownMs);
+          }
           this.active.delete(next.key);
         }
       }
@@ -137,6 +154,7 @@ export class BatchedLookupQueue<Task, Result> {
     }
     this.queue.length = 0;
     this.active.clear();
+    this.cooldownUntil.clear();
     this.latestKeyById.clear();
     this.pending.clear();
   }

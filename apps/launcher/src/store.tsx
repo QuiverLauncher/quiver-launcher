@@ -1549,6 +1549,30 @@ export const pulledVerified = (entry: CatalogEntry | undefined) => {
 
 const newerThan = (release: { version: string; releasedAt?: number }, install: Install) => bare(install.version) !== bare(release.version) && cameAfter(release, install);
 
+/**
+ * Cooldown (ms) before retrying a lookup whose per-app CDN snapshot lagged behind `release-status.json`
+ * (matches the CDN's 60-second browser `max-age`).
+ */
+const STALE_LOOKUP_COOLDOWN_MS = 60_000;
+
+/**
+ * Whether a fetched `releases` or `releaseHistory` list is stale relative to the expected version from
+ * `release-status.json` (`entry.verified` for `forHere`, or `entry.lastReleaseVersion` for `early`).
+ * Returns `true` when the list omits the expected version and has no release at or after its timestamp,
+ * so a stale per-app CDN copy never poisons persisted `forHere`/`early` state with a false negative.
+ */
+export function isStaleReleaseList(
+  list: readonly { version: string; releasedAt: number }[],
+  expectedVersion: string | undefined,
+  expectedReleasedAt?: number,
+): boolean {
+  if (!expectedVersion) return false;
+  const target = bare(expectedVersion);
+  if (list.some((r) => bare(r.version) === target)) return false;
+  if (expectedReleasedAt !== undefined && list.some((r) => r.releasedAt >= expectedReleasedAt)) return false;
+  return true;
+}
+
 /** What `forHere` was looked up for: this verified release, and the kind of build installed. */
 export const forHereKey = (verified: { version: string }, install: Install) =>
   `${bare(verified.version)}:${install.wine ? "windows" : "own"}:${install.installer === "msi" ? "msi" : "files"}`;
@@ -3264,9 +3288,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // in-flight lookups or discards buffered results (disposed only on unmount or client change).
   type ForHereTask = { item: LibraryItem; entry: CatalogEntry; install: Install; of: string };
   const forHereQueue = useRef<BatchedLookupQueue<ForHereTask, NonNullable<CatalogEntry["forHere"]>> | null>(null);
-  const runForHere = async ({ item, entry, install, of }: ForHereTask): Promise<NonNullable<CatalogEntry["forHere"]>> => {
+  const runForHere = async ({ item, entry, install, of }: ForHereTask): Promise<NonNullable<CatalogEntry["forHere"]> | undefined> => {
     const custom = isCustom(item.id) ? (item.custom ?? fromKey(item.id)) : null;
     const list = await (custom ? releasesOf(custom) : client.releases(entry.slug, 100, null, prereleasesFor(item.id)).then((p) => p.items));
+    // A stale per-app CDN snapshot can lag behind release-status.json and omit the newly verified release;
+    // skip committing `forHere` so we don't persist a stale/false-negative result to disk.
+    if (!custom && isStaleReleaseList(list, entry.verified?.version, entry.verified?.releasedAt)) return undefined;
     const found = releaseHere(entry, list, Boolean(custom), install);
     const release = found && { version: found.version, releasedAt: found.releasedAt };
     return { of, ...(release ? { release } : {}) };
@@ -3288,6 +3315,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       concurrency: 4,
       startDelayMs: 150,
       flushDelayMs: 200,
+      retryCooldownMs: STALE_LOOKUP_COOLDOWN_MS,
       run: runForHere,
       onFlush: flushForHere,
     });
@@ -3358,8 +3386,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const rightAwayFor = (id: string) => pioneerOn(settings, id);
   type EarlyTask = { item: LibraryItem; entry: CatalogEntry; install?: Install; of: string; pre: boolean };
   const earlyQueue = useRef<BatchedLookupQueue<EarlyTask, NonNullable<CatalogEntry["early"]>> | null>(null);
-  const runEarly = async ({ item, entry, install, of, pre }: EarlyTask): Promise<NonNullable<CatalogEntry["early"]>> => {
+  const runEarly = async ({ item, entry, install, of, pre }: EarlyTask): Promise<NonNullable<CatalogEntry["early"]> | undefined> => {
     const { items } = await client.releaseHistory(entry.slug, 100);
+    // A stale per-app CDN snapshot can lag behind release-status.json and omit `lastReleaseVersion`;
+    // skip committing `early` so we don't persist `{ of, release: undefined }` and permanently hide the update.
+    if (isStaleReleaseList(items, entry.lastReleaseVersion, entry.lastReleaseAt)) return undefined;
     const found = earlyHere(entry, items, install);
     const release = found && { version: found.version, releasedAt: found.releasedAt };
     return { of, ...(release ? { release } : {}), ...(rightAwayFor(item.id) ? { now: true as const } : {}), ...(pre ? { pre: true as const } : {}) };
@@ -3381,6 +3412,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       concurrency: 4,
       startDelayMs: 200,
       flushDelayMs: 200,
+      retryCooldownMs: STALE_LOOKUP_COOLDOWN_MS,
       run: runEarly,
       onFlush: flushEarly,
     });

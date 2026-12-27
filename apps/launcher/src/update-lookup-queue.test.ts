@@ -106,4 +106,39 @@ describe("BatchedLookupQueue", () => {
     expect(resolved.get("app-1")).toBe("ok-app-1");
     pool.dispose();
   });
+
+  test("skipped (undefined) lookup enforces retryCooldownMs before allowing a retry", async () => {
+    let attempts = 0;
+    const resolved = new Map<string, string>();
+    const pool = new BatchedLookupQueue<string, string>({
+      concurrency: 2,
+      flushDelayMs: 5,
+      retryCooldownMs: 60,
+      run: async (id) => {
+        attempts++;
+        if (attempts === 1) return undefined;
+        return `fresh-${id}`;
+      },
+      onFlush: (batch) => {
+        for (const [id, v] of batch) resolved.set(id, v);
+      },
+    });
+
+    expect(pool.enqueue("app-1@v2", "app-1", "app-1")).toBe(true);
+    await delay(20);
+    expect(resolved.size).toBe(0);
+    // Immediate re-enqueue (e.g. from sibling React flush) is suppressed during cooldown.
+    expect(pool.enqueue("app-1@v2", "app-1", "app-1")).toBe(false);
+    // A newer version key is NOT blocked by the old key's cooldown.
+    expect(pool.enqueue("app-1@v3", "app-1", "app-1")).toBe(true);
+    await delay(25);
+    expect(resolved.get("app-1")).toBe("fresh-app-1");
+
+    // After the original cooldown expires, retrying that key works too.
+    await delay(50);
+    expect(pool.enqueue("app-1@v2", "app-1", "app-1")).toBe(true);
+    await delay(25);
+    expect(attempts).toBe(3);
+    pool.dispose();
+  });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -1298,5 +1298,33 @@ describe("large-library static CDN metadata sync", () => {
     } finally {
       Object.defineProperty(globalThis, "localStorage", { configurable: true, value: prev });
     }
+  });
+});
+
+describe("isStaleReleaseList", () => {
+  it("flags a stale per-app CDN list that lags behind release-status.json", () => {
+    const staleHistory = [
+      { version: "v1.27.0-au-test1", releasedAt: 200 },
+      { version: "v1.27.0", releasedAt: 100 },
+    ];
+    // Missing v1.28.0 (releasedAt: 300) -> stale.
+    expect(isStaleReleaseList(staleHistory, "v1.28.0", 300)).toBe(true);
+    // Missing expected version with no timestamp -> stale.
+    expect(isStaleReleaseList(staleHistory, "v1.28.0")).toBe(true);
+    // Empty list when a version is expected -> stale.
+    expect(isStaleReleaseList([], "v1.28.0", 300)).toBe(true);
+  });
+
+  it("accepts a list containing the expected version (with or without v prefix) or a newer release", () => {
+    const freshHistory = [
+      { version: "v1.28.0", releasedAt: 300 },
+      { version: "v1.27.0", releasedAt: 100 },
+    ];
+    expect(isStaleReleaseList(freshHistory, "1.28.0", 300)).toBe(false);
+    expect(isStaleReleaseList(freshHistory, "v1.28.0", 300)).toBe(false);
+    // Newer release present even if the expected one was deleted upstream -> not stale.
+    expect(isStaleReleaseList([{ version: "v1.29.0", releasedAt: 400 }], "v1.28.0", 300)).toBe(false);
+    // No expected version -> not stale.
+    expect(isStaleReleaseList([], undefined)).toBe(false);
   });
 });

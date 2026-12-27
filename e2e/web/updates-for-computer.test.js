@@ -244,3 +244,71 @@ test("large library with many verified and Newest-right-away updates resolves 12
     await s.close();
   }
 });
+
+test("stale release-history missing lastReleaseVersion does not poison persisted early state", async () => {
+  const staleState = {
+    library: [{ id: ID, slug: "test-port", addedAt: 1 }],
+    installs: { [ID]: { version: "1.0.0", releasedAt: when(2026, 0), folder: "test-port", executables: [] } },
+    settings: { setupDone: true, appUpdates: "newest" },
+  };
+  // 1. First load: release-status advertises lastReleaseVersion 2.0.0, but release-history is stale (only 1.0.0).
+  const first = await openApp({
+    config: onWindows,
+    state: staleState,
+    prepare(api) {
+      api.setEntry("test-port", { lastReleaseVersion: "2.0.0", lastReleaseAt: when(2026, 1) });
+      api.setReleases("test-port", [release("1.0.0", when(2026, 0), ["Port-1.0.0-Windows.zip", "windows"])]);
+      api.setUnverified("test-port", []);
+    },
+  });
+  let savedCatalog;
+  try {
+    await first.until(() => first.api.catalogQueries().some((q) => q.path === "catalog:releaseHistory"));
+    await first.page.waitForTimeout(350);
+    // The stale lookup must NOT have persisted a poisoned `early: { of: "2.0.0:...", release: undefined }`.
+    const saves = await first.page.evaluate(() => window.__calls.filter((c) => c.cmd === "save_state"));
+    savedCatalog = saves.at(-1)?.args?.state?.catalog;
+    assert.equal(savedCatalog?.[ID]?.early, undefined);
+  } finally {
+    await first.close();
+  }
+
+  // 2. Next load with the persisted catalog once release-history catches up immediately surfaces v2.0.0.
+  const second = await openApp({
+    config: onWindows,
+    state: { ...staleState, ...(savedCatalog ? { catalog: savedCatalog } : {}) },
+    prepare(api) {
+      api.setEntry("test-port", { lastReleaseVersion: "2.0.0", lastReleaseAt: when(2026, 1) });
+      api.setReleases("test-port", [release("1.0.0", when(2026, 0), ["Port-1.0.0-Windows.zip", "windows"])]);
+      api.setUnverified("test-port", [
+        {
+          releaseId: "rel_test-port_2.0.0",
+          version: "2.0.0",
+          releasedAt: when(2026, 1),
+          prerelease: false,
+          state: "unverified",
+          reasons: [],
+          checkEndsAt: Date.now() + 36 * 3600_000,
+          scan: { verdict: "clean", url: "https://example.com/vt" },
+          assets: [
+            {
+              id: "test-port-2.0.0",
+              url: "https://example.com/Port-2.0.0-Windows.zip",
+              filename: "Port-2.0.0-Windows.zip",
+              os: "windows",
+              architecture: "x64",
+              format: "zip",
+              checksum: `sha256:${"b".repeat(64)}`,
+            },
+          ],
+        },
+      ]);
+    },
+  });
+  try {
+    await second.page.locator(UPDATE).first().waitFor({ state: "attached" });
+    await second.page.locator("button", { hasText: /Updates\s*\(1\)/ }).first().waitFor();
+  } finally {
+    await second.close();
+  }
+});
