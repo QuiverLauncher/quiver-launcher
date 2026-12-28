@@ -1244,7 +1244,7 @@ export function SectionBody({ section, v3, topBar, look, part, inBigTv, onRunSet
           {foldersOn(config.os) && (
             <SubSection icon={<FolderOpen size={17} aria-hidden="true" />} title={t({ message: "App install folders", comment: "Heading in Settings → Apps folder: the folders apps install in, and how new installs go there" })}
               summary={t({ message: "Change or move where apps install", comment: "Settings: short description under the App install folders heading" })}
-              details={t({ message: "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
+              details={t({ message: "The folders apps install into and the space left in them, adding extra folders across drives, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up.", comment: "Settings: description under the App install folders heading, while it's open" })}
             >
               <SettingsGroup icon={<FolderOpen size={16} aria-hidden="true" />} title={<Trans comment="Settings → App install folders: the group of the folders apps install in">Folders</Trans>} />
               <AppsFolder />
@@ -3003,7 +3003,7 @@ function MoveMessage({ message }: { message: MoveOutcome }) {
  * has got.
  */
 export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (busy: boolean) => void } = {}) {
-  const { config, jobs, movableApps, switchAppsFolder, relocateAppsFolder, reconnectMissingApps, dismissMissingInstalls, moveApps, settings, setSettings, sortPlan, moveApp, installs, catalog, library } = useLauncher();
+  const { config, jobs, movableApps, addAppsFolder, removeAppsFolder, switchAppsFolder, relocateAppsFolder, reconnectMissingApps, dismissMissingInstalls, moveApps, settings, setSettings, sortPlan, moveApp, installs, catalog, library } = useLauncher();
   const [asking, setAsking] = useState<{ to: string } | null>(null);
   // Moving the apps along is the player's choice; keeping them where they are is instant and first.
   const [keep, setKeep] = useState(true);
@@ -3033,7 +3033,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
   const busy = Object.values(jobs).some((j) => !("error" in j));
   const { placed } = movableApps();
   const dir = config.appsDir;
-  const folders = useMemo(() => listAppsFolders(installs, dir), [installs, dir]);
+  const folders = useMemo(() => listAppsFolders(installs, dir, settings.extraAppsFolders), [installs, dir, settings.extraAppsFolders]);
   const [home, ...others] = folders;
   const count = home.apps.length;
   const kept = others.reduce((n, f) => n + f.apps.length, 0);
@@ -3281,10 +3281,10 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
     const item = library.find((i) => i.id === app.id);
     return item?.local?.name ?? app.folder;
   };
-  const selectFolder = (to: string) => {
+  const selectFolder = (to: string, options?: { keepOld?: boolean }) => {
     setAsking(null);
     setMessage(null);
-    switchAppsFolder(to).then(
+    switchAppsFolder(to, options).then(
       () =>
         setMessage({
           text: count
@@ -3296,6 +3296,29 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
         }),
       (e) => setMessage({ text: String(e), error: true }),
     );
+  };
+  const addFolder = async () => {
+    setMessage(null);
+    const to = await native.pickFolder(t`Choose an apps folder to add`, dir);
+    if (!to) return;
+    if (samePath(to, dir)) return setMessage({ text: t`That folder is already your default apps folder.`, error: true });
+    if (folders.some((f) => samePath(f.path, to))) return setMessage({ text: t`That folder is already in your list.`, error: true });
+    const clash = folderClash(to, folders);
+    if (clash) return setMessage({ text: clash, error: true });
+    const adopted = await addAppsFolder(to);
+    setMessage({
+      text: adopted
+        ? plural(adopted, {
+            one: `Added ${to} with # installed app already there.`,
+            other: `Added ${to} with # installed apps already there.`,
+          })
+        : t`Added ${to}.`,
+    });
+  };
+  const removeFolder = (path: string) => {
+    setMessage(null);
+    removeAppsFolder(path);
+    setMessage({ text: t`Removed ${path} from your list. Nothing on disk was deleted.` });
   };
   /** Checks there's room, then moves: the default's apps when `inside`, and those of the folders in `from`. */
   const checkThenMove = async (to: string, inside: boolean, from: AppsFolderRow[]) => {
@@ -3372,12 +3395,18 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
       {!inSetup && desktop && (
         <div className="apps-folders-bar flex max-w-[760px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="muted m-0 text-[13px] text-muted">
-            <Trans>Check your folders for moved or missing apps.</Trans>
+            <Trans>Add extra folders across drives, or scan for moved or missing apps.</Trans>
           </p>
-          <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
-            <RefreshCw size={14} aria-hidden="true" />
-            <Trans>Scan folders</Trans>
-          </Button>
+          <div className="row flex flex-none flex-wrap gap-2">
+            <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void addFolder()}>
+              <FolderPlus size={14} aria-hidden="true" />
+              <Trans>Add folder…</Trans>
+            </Button>
+            <Button disabled={busy || !idle || scanning} title={waitTitle} onClick={() => void scanFolders()}>
+              <RefreshCw size={14} aria-hidden="true" />
+              <Trans>Scan folders</Trans>
+            </Button>
+          </div>
         </div>
       )}
       {/* The folders first, the page's main thing; then where in them new apps go. */}
@@ -3418,7 +3447,7 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                     )}
                   </p>
                   <p className={notFound ? "job-error m-0 break-words text-[13px] text-danger" : "muted m-0 break-words text-[13px] text-muted"}>
-                    {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
+                    {f.default ? t`New apps install here.` : fromV3(f.path) ? t`From Quiver Launcher 3. Keep this folder until you move its apps.` : f.saved ? t`Additional apps folder.` : t`Kept here from before.`} {plural(f.apps.length, { one: "# app", other: "# apps" })}
                     {status}
                   </p>
                 </div>
@@ -3434,6 +3463,11 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                         {f.default && (
                           <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} onClick={() => void pick()}>
                             <Trans>Change default…</Trans>
+                          </Button>
+                        )}
+                        {!f.default && f.saved && f.apps.length === 0 && (
+                          <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} aria-label={t`Remove ${f.path} from list`} onClick={() => removeFolder(f.path)}>
+                            <Trans>Remove</Trans>
                           </Button>
                         )}
                       </>
@@ -3455,12 +3489,19 @@ export function AppsFolder({ inSetup, onBusy }: { inSetup?: boolean; onBusy?: (b
                           </Button>
                         ) : allMissing || f.unlisted ? null : (
                           <>
-                            <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
-                              <Trans>Move into default</Trans>
-                            </Button>
-                            <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path)}>
+                            {f.apps.length > 0 && (
+                              <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} onClick={() => setBringing(f)}>
+                                <Trans>Move into default</Trans>
+                              </Button>
+                            )}
+                            <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} onClick={() => selectFolder(f.path, { keepOld: Boolean(f.saved) })}>
                               <Trans>Make default</Trans>
                             </Button>
+                            {f.saved && f.apps.length === 0 && (
+                              <Button className="flex-none whitespace-nowrap" disabled={busy} title={waitTitle} aria-label={t`Remove ${f.path} from list`} onClick={() => removeFolder(f.path)}>
+                                <Trans>Remove</Trans>
+                              </Button>
+                            )}
                           </>
                         )}
                       </>

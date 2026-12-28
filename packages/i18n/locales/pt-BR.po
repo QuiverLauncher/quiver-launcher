@@ -447,6 +447,10 @@ msgstr "{active, plural, one {# baixando} other {# baixando}}"
 msgid "{activePlayers90d, plural, one {# active player on Quiver Launcher in the last 90 days} other {# active players on Quiver Launcher in the last 90 days}}"
 msgstr ""
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{adopted, plural, one {Added {to} with # installed app already there.} other {Added {to} with # installed apps already there.}}"
+msgstr ""
+
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "{app} closed right after starting"
 msgstr ""
@@ -1825,6 +1829,10 @@ msgstr "Adicionar outro…"
 msgid "Add apps from each app's menu. It also shows apps that match these filters:"
 msgstr "Adicione apps pelo menu de cada app. Ela também mostra os apps que correspondem a estes filtros:"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Add extra folders across drives, or scan for moved or missing apps."
+msgstr ""
+
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
 msgid "Add files to folder"
@@ -1835,6 +1843,7 @@ msgid "Add files to folder…"
 msgstr "Adicionar arquivos à pasta…"
 
 #: ../../apps/launcher/src/own-copy-settings.tsx
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Add folder…"
 msgstr "Adicionar pasta…"
 
@@ -1914,6 +1923,10 @@ msgstr "Adicionar sua pasta de jogos…"
 msgid "Add your own app"
 msgstr "Adicionar seu próprio app"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Added {to}."
+msgstr ""
+
 #: ../../apps/launcher/src/custom.ts
 msgid "Added from {site}. Quiver hasn't checked this app."
 msgstr "Adicionado de {site}. O Quiver não verificou este app."
@@ -1938,6 +1951,10 @@ msgstr "Adicionar não move nada: seus apps instalados ficam onde o Quiver Launc
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Adding to Steam: {done} of {total}…"
 msgstr "Adicionando à Steam: {done} de {total}…"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Additional apps folder."
+msgstr ""
 
 #: ../ui/src/feedback.tsx
 msgid "Additional feedback filters"
@@ -3478,10 +3495,6 @@ msgstr "Verificar agora"
 msgid "Check your connection and try again."
 msgstr ""
 
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Check your folders for moved or missing apps."
-msgstr ""
-
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Check your quotes — there's an unclosed quote in the launch arguments."
 msgstr ""
@@ -3683,6 +3696,10 @@ msgstr "Escolha um app que inicia o app."
 msgid "Choose an AppImage or another program that starts the app."
 msgstr "Escolha um AppImage ou outro programa que inicia o app."
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose an apps folder to add"
+msgstr ""
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Choose another program…"
 msgstr "Escolher outro programa…"
@@ -3869,6 +3886,10 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Choose which file of {name} {version} to install."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Choose which folder or drive to install to"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
@@ -6956,6 +6977,7 @@ msgstr "Instalar esta versão"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Install to…"
 msgstr "Instalar em…"
 
@@ -8560,8 +8582,13 @@ msgstr "Mover para a direita"
 msgid "Move them now"
 msgstr "Mover agora"
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Move this game to another folder or drive"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Move to…"
 msgstr "Mover para…"
 
@@ -8641,6 +8668,7 @@ msgstr "Movendo apps… {0} de {1}"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Moving…"
 msgstr "Movendo…"
 
@@ -11247,6 +11275,11 @@ msgstr ""
 msgid "Remove {0} from library shelf"
 msgstr ""
 
+#. placeholder {0}: f.path
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Remove {0} from list"
+msgstr ""
+
 #. placeholder {0}: parentEntry.projectName
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Remove {0}…"
@@ -11370,6 +11403,10 @@ msgstr "Remover esta cópia da sua conta"
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Remove token"
 msgstr "Remover token"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Removed {path} from your list. Nothing on disk was deleted."
+msgstr ""
 
 #. Downloads, Download cache: the file went as it downloaded, as antivirus software (Windows Defender) removes a file it flags
 #: ../../apps/launcher/src/downloads-page.tsx
@@ -13780,6 +13817,14 @@ msgstr "Essa pasta não tem o Quiver Launcher 3. Escolha a pasta onde fica o pro
 msgid "That folder doesn't have Quiver Launcher 3 or any of these apps in it."
 msgstr "Essa pasta não tem o Quiver Launcher 3 nem nenhum desses apps."
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That folder is already in your list."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That folder is already your default apps folder."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "That isn't a copy this game takes."
 msgstr "Essa não é uma cópia que este jogo aceita."
@@ -13972,7 +14017,7 @@ msgstr "A pasta com o programa do Quiver Launcher 3. Para uma cópia portátil, 
 
 #. Settings: description under the App install folders heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
+msgid "The folders apps install into and the space left in them, adding extra folders across drives, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx

@@ -374,6 +374,11 @@ pub fn resolve_settings(value: &mut Value, data: &Path) {
             }
         }
     }
+    if let Some(extra) = obj.get_mut("extraAppsFolders").and_then(Value::as_array_mut) {
+        for slot in extra.iter_mut() {
+            resolve_str(slot, &base, false);
+        }
+    }
     if let Some(consoles) = obj.get_mut("consoleFolders").and_then(Value::as_object_mut) {
         for slot in consoles.values_mut() {
             resolve_str(slot, &base, true);
@@ -406,6 +411,11 @@ pub fn relativize_settings(value: &mut Value, data: &Path) {
                     relativize_str(slot, &root);
                 }
             }
+        }
+    }
+    if let Some(extra) = obj.get_mut("extraAppsFolders").and_then(Value::as_array_mut) {
+        for slot in extra.iter_mut() {
+            relativize_str(slot, &root);
         }
     }
     if let Some(consoles) = obj.get_mut("consoleFolders").and_then(Value::as_object_mut) {
@@ -546,6 +556,7 @@ mod tests {
         let mut settings = json!({
             "syncFolder": pack_a.join("Saves").to_string_lossy(),
             "cache": { "dir": pack_a.join("Cache").to_string_lossy() },
+            "extraAppsFolders": [pack_a.join("ExtraApps").to_string_lossy()],
             "copyFolders": { "n64": [pack_a.join("ROMs").to_string_lossy()] },
             "consoleFolders": {
                 "port:n64": "Ports/N64",
@@ -555,6 +566,7 @@ mod tests {
         relativize_settings(&mut settings, &data_a);
         assert_eq!(settings["syncFolder"], "./Saves");
         assert_eq!(settings["cache"]["dir"], "./Cache");
+        assert_eq!(settings["extraAppsFolders"][0], "./ExtraApps");
         assert_eq!(settings["copyFolders"]["n64"][0], "./ROMs");
         assert_eq!(settings["consoleFolders"]["port:n64"], "Ports/N64");
         assert_eq!(settings["consoleFolders"]["port:ps1"], "./PS1Games");
@@ -576,6 +588,7 @@ mod tests {
         resolve_settings(&mut settings, &data_b);
         assert_eq!(settings["syncFolder"], pack_b.join("Saves").to_string_lossy().as_ref());
         assert_eq!(settings["cache"]["dir"], pack_b.join("Cache").to_string_lossy().as_ref());
+        assert_eq!(settings["extraAppsFolders"][0], pack_b.join("ExtraApps").to_string_lossy().as_ref());
         assert_eq!(settings["copyFolders"]["n64"][0], pack_b.join("ROMs").to_string_lossy().as_ref());
         assert_eq!(settings["consoleFolders"]["port:n64"], "Ports/N64");
         assert_eq!(settings["consoleFolders"]["port:ps1"], pack_b.join("PS1Games").to_string_lossy().as_ref());
@@ -691,11 +704,14 @@ mod tests {
             "music": ext_music.to_string_lossy(),
             "syncFolder": ext_saves.to_string_lossy(),
             "libraryBackground": int_wall.to_string_lossy(),
+            "extraAppsFolders": [user_dir.join("ExternalApps").to_string_lossy(), pack_in_downloads.join("MoreApps").to_string_lossy()],
             "copyFolders": { "n64": [user_dir.join("ROMs").to_string_lossy()] }
         });
         relativize_settings(&mut settings, &data_a);
         assert_eq!(settings["music"], ext_music.to_string_lossy().as_ref());
         assert_eq!(settings["syncFolder"], ext_saves.to_string_lossy().as_ref());
+        assert_eq!(settings["extraAppsFolders"][0], user_dir.join("ExternalApps").to_string_lossy().as_ref());
+        assert_eq!(settings["extraAppsFolders"][1], "./MoreApps");
         assert_eq!(settings["copyFolders"]["n64"][0], user_dir.join("ROMs").to_string_lossy().as_ref());
         assert_eq!(settings["libraryBackground"], "./Art/wall.png");
 
@@ -728,6 +744,8 @@ mod tests {
         resolve_settings(&mut settings, &data_b);
         assert_eq!(settings["music"], ext_music.to_string_lossy().as_ref());
         assert_eq!(settings["syncFolder"], ext_saves.to_string_lossy().as_ref());
+        assert_eq!(settings["extraAppsFolders"][0], user_dir.join("ExternalApps").to_string_lossy().as_ref());
+        assert_eq!(settings["extraAppsFolders"][1], pack_moved.join("MoreApps").to_string_lossy().as_ref());
         assert_eq!(settings["copyFolders"]["n64"][0], user_dir.join("ROMs").to_string_lossy().as_ref());
         assert_eq!(settings["libraryBackground"], pack_moved.join("Art").join("wall.png").to_string_lossy().as_ref());
 

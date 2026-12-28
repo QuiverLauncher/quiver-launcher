@@ -447,6 +447,10 @@ msgstr "{active, plural, one {正在下载 # 项} other {正在下载 # 项}}"
 msgid "{activePlayers90d, plural, one {# active player on Quiver Launcher in the last 90 days} other {# active players on Quiver Launcher in the last 90 days}}"
 msgstr ""
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "{adopted, plural, one {Added {to} with # installed app already there.} other {Added {to} with # installed apps already there.}}"
+msgstr ""
+
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "{app} closed right after starting"
 msgstr ""
@@ -1825,6 +1829,10 @@ msgstr "再添加…"
 msgid "Add apps from each app's menu. It also shows apps that match these filters:"
 msgstr "从每个应用的菜单中添加应用。这里还会显示符合以下筛选条件的应用："
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Add extra folders across drives, or scan for moved or missing apps."
+msgstr ""
+
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
 msgid "Add files to folder"
@@ -1835,6 +1843,7 @@ msgid "Add files to folder…"
 msgstr "向文件夹添加文件…"
 
 #: ../../apps/launcher/src/own-copy-settings.tsx
+#: ../../apps/launcher/src/settings-page.tsx
 msgid "Add folder…"
 msgstr "添加文件夹…"
 
@@ -1914,6 +1923,10 @@ msgstr "添加你的游戏文件夹…"
 msgid "Add your own app"
 msgstr "添加自己的应用"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Added {to}."
+msgstr ""
+
 #: ../../apps/launcher/src/custom.ts
 msgid "Added from {site}. Quiver hasn't checked this app."
 msgstr "已从 {site} 添加。Quiver 尚未检查此应用。"
@@ -1938,6 +1951,10 @@ msgstr "添加不会移动任何内容：已安装的应用留在 Quiver Launche
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "Adding to Steam: {done} of {total}…"
 msgstr "正在添加到 Steam：{done}/{total}…"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Additional apps folder."
+msgstr ""
 
 #: ../ui/src/feedback.tsx
 msgid "Additional feedback filters"
@@ -3478,10 +3495,6 @@ msgstr "立即检查"
 msgid "Check your connection and try again."
 msgstr ""
 
-#: ../../apps/launcher/src/settings-page.tsx
-msgid "Check your folders for moved or missing apps."
-msgstr ""
-
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Check your quotes — there's an unclosed quote in the launch arguments."
 msgstr ""
@@ -3683,6 +3696,10 @@ msgstr "选择用于启动该应用的应用程序。"
 msgid "Choose an AppImage or another program that starts the app."
 msgstr "选择 AppImage 或其他用于启动该应用的程序。"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Choose an apps folder to add"
+msgstr ""
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Choose another program…"
 msgstr "选择其他程序…"
@@ -3869,6 +3886,10 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Choose which file of {name} {version} to install."
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Choose which folder or drive to install to"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
@@ -6956,6 +6977,7 @@ msgstr "安装此版本"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Install to…"
 msgstr "安装到…"
 
@@ -8560,8 +8582,13 @@ msgstr "右移"
 msgid "Move them now"
 msgstr "现在移动"
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Move this game to another folder or drive"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Move to…"
 msgstr "移动到…"
 
@@ -8641,6 +8668,7 @@ msgstr "正在移动应用… 第 {0} 个，共 {1} 个"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Moving…"
 msgstr "正在移动…"
 
@@ -11247,6 +11275,11 @@ msgstr ""
 msgid "Remove {0} from library shelf"
 msgstr ""
 
+#. placeholder {0}: f.path
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Remove {0} from list"
+msgstr ""
+
 #. placeholder {0}: parentEntry.projectName
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "Remove {0}…"
@@ -11370,6 +11403,10 @@ msgstr "从你的账号中移除此副本"
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Remove token"
 msgstr "移除令牌"
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Removed {path} from your list. Nothing on disk was deleted."
+msgstr ""
 
 #. Downloads, Download cache: the file went as it downloaded, as antivirus software (Windows Defender) removes a file it flags
 #: ../../apps/launcher/src/downloads-page.tsx
@@ -13780,6 +13817,14 @@ msgstr "该文件夹中没有 Quiver Launcher 3。请选择其程序所在的文
 msgid "That folder doesn't have Quiver Launcher 3 or any of these apps in it."
 msgstr "该文件夹中没有 Quiver Launcher 3，也没有这些应用。"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That folder is already in your list."
+msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "That folder is already your default apps folder."
+msgstr ""
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "That isn't a copy this game takes."
 msgstr "此游戏不接受该副本。"
@@ -13972,7 +14017,7 @@ msgstr "包含 Quiver Launcher 3 程序的文件夹。如果是便携版，就�
 
 #. Settings: description under the App install folders heading, while it's open
 #: ../../apps/launcher/src/settings-page.tsx
-msgid "The folders apps install into and the space left in them, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
+msgid "The folders apps install into and the space left in them, adding extra folders across drives, moving existing installs to another drive, reconnecting a folder you moved by hand, whether Quiver asks where to install each app, a folder for each system, and how new installs are set up."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
