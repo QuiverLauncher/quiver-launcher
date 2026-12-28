@@ -1,7 +1,7 @@
 /**
  * End-to-end coverage for quick-win issue fixes:
  * - #857: "Not installed first" sort in Library.
- * - #865: "Play with" (select exe) directly inside the card's Manage submenu (no "More" step).
+ * - #865: "Choose executable" (select exe) directly inside the card's Manage submenu (no "More" step).
  * - #717: Switching/linking a custom repo app into an official catalog entry that is already in the library
  *         (uninstalled), preserving the install and deduplicating playlists, plus "Link to a catalog app" on custom repos.
  */
@@ -42,7 +42,7 @@ test("#857: Not installed first sort puts uninstalled apps before installed apps
   }
 });
 
-test("#865: Play with is directly inside the Manage submenu without opening More", async () => {
+test("#865: Choose executable is directly inside the Manage submenu without opening More", async () => {
   const s = await openApp({
     state: {
       settings: {},
@@ -63,7 +63,7 @@ test("#865: Play with is directly inside the Manage submenu without opening More
     await page.locator(".game-menu").waitFor();
     // Open Manage directly (without clicking More)
     await page.locator('.game-menu [role="menuitem"]', { hasText: "Manage" }).click();
-    const playWithTrigger = page.locator('.game-submenu [role="menuitem"]', { hasText: "Play with" });
+    const playWithTrigger = page.locator('.game-submenu [role="menuitem"]', { hasText: "Choose executable" });
     await playWithTrigger.waitFor();
     await playWithTrigger.click();
     // Both executables from list_programs appear as checkable menu items

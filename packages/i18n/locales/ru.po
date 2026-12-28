@@ -3725,6 +3725,11 @@ msgstr "Нажмите «Создать токен на GitLab» и войдит
 msgid "Choose edition for {0}"
 msgstr ""
 
+#: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
+msgid "Choose executable"
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose executable…"
@@ -10368,14 +10373,6 @@ msgstr ""
 msgid "Play will start {0}."
 msgstr ""
 
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Play with"
-msgstr "Запустить через"
-
-#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
-msgid "Play with menu"
-msgstr ""
-
 #: ../../apps/launcher/src/App.tsx
 msgid "Play with the saves on this computer"
 msgstr ""
@@ -14093,12 +14090,12 @@ msgid "The problem you reported with {app} was fixed. Thanks!"
 msgstr "Проблема, о которой вы сообщили в {app}, исправлена. Спасибо!"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "The programs Play offers are under Play with in the app's menu."
-msgstr "Программы, которые предлагает «Играть», находятся в пункте «Запустить через» меню приложения."
+msgid "The programs Play offers are under Choose executable in the app's Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx
-msgid "The programs you picked under Play with in its menu."
-msgstr "Программы, выбранные в пункте «Запустить через» её меню."
+msgid "The programs you picked under Choose executable in its Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "The release's files Quiver doesn't offer. They may not run on your computer."

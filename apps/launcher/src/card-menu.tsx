@@ -609,7 +609,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   const [places, setPlaces] = useState<Partial<Record<Sub["key"], Place>>>({});
   const [name, setName] = useState("");
   const [newTag, setNewTag] = useState("");
-  // The programs in the app's folder, looked for as Play with opens.
+  // The programs in the app's folder, looked for as Choose executable opens.
   const [found, setFound] = useState<string[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const subMenu = useRef<HTMLDivElement>(null);
@@ -619,7 +619,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   const trigger = (key: Sub["key"]) => root.current?.querySelector<HTMLElement>(`[data-sub="${key}"]`);
   // Submenus nested under Manage stay beside it while Manage remains visible behind them.
   const isManageChild = (key?: Sub["key"]) => key === "steam" || key === "programs";
-  // Manage stays open behind its child submenus (Play with, Add to Steam), so its item stays lit and Back steps into it, not out of the menu.
+  // Manage stays open behind its child submenus (Choose executable, Add to Steam), so its item stays lit and Back steps into it, not out of the menu.
   const showing = (key: Sub["key"]) => sub?.key === key || (key === "manage" && isManageChild(sub?.key));
   // Escape and Back close an open submenu first, its item keeping focus.
   escape.current = () => {
@@ -631,7 +631,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   };
 
   const install = installs[entry.id];
-  // Play with: for an app in its own folder, not one the player added from where it is, or one its Windows installer put elsewhere.
+  // Choose executable: for an app in its own folder, not one the player added from where it is, or one its Windows installer put elsewhere.
   const programsOn = Boolean(install && !install.program && !install.installer && foldersOn(config.os));
   useEffect(() => {
     if (sub?.key !== "programs" || found || !install) return;
@@ -662,7 +662,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
 
   const inLibrary = library.find((i) => i.id === entry.id);
   const manage: Item[] = [];
-  if (programsOn) manage.push({ glyph: <AppWindow size={15} aria-hidden="true" />, text: t`Play with`, act: () => {}, sub: "programs" });
+  if (programsOn) manage.push({ glyph: <AppWindow size={15} aria-hidden="true" />, text: t`Choose executable`, act: () => {}, sub: "programs" });
   if (inLibrary) manage.push({ glyph: <Pencil size={15} aria-hidden="true" />, text: t({ message: "Rename…", comment: "Menu item: gives an app in the library a name of the player's own" }), act: () => askName(entry.id) });
   const openFolder: Item | undefined = install && foldersOn(config.os) ? { glyph: <FolderOpen size={15} aria-hidden="true" />, text: t`Open folder`, act: () => void native.openFolder(entry.id).catch((e) => setNotice(String(e), { stays: true })) } : undefined;
   if (renamable(install) && foldersOn(config.os) && !busy) manage.push({ glyph: <FolderPen size={15} aria-hidden="true" />, text: t`Rename folder…`, act: () => askRename(entry) });
@@ -1005,7 +1005,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   const inCardSub = inCard && sub !== null;
   const programsPanel = submenu(
     "programs",
-    t`Play with`,
+    t`Choose executable`,
     <>
       <div className={SUBMENU_SCROLL} onScroll={haloMoved}>
         {found === null ? (

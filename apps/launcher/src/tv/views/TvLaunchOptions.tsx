@@ -3,7 +3,7 @@
  * - When you press Play (own launcher vs go straight in, when supported)
  * - Run with (Linux + Windows program: Automatic / Direct / Wine / Proton list)
  * - Start program (pick from programs in folder, Let Quiver choose, or file picker)
- * - Play with menu (toggle multiple programs to prompt when pressing Play)
+ * - Choose executable (toggle multiple programs to prompt when pressing Play)
  * - Launch arguments (edited via TV mode's on-screen keyboard, with quote check)
  */
 import { useEffect, useState } from "react";
@@ -173,13 +173,13 @@ export function TvLaunchOptions({
     run: () => setSub("program"),
   });
 
-  // 4. Play with multi-program list (when app has a folder)
+  // 4. Choose executable multi-program list (when app has a folder)
   if (!install.program && !install.installer) {
     rows.push({
       kind: "action",
       id: "play-with",
       icon: <Play aria-hidden="true" />,
-      label: t`Play with menu`,
+      label: t`Choose executable`,
       detail: t`Pick multiple programs to choose from each time you press Play`,
       value: pickedPrograms.length ? String(pickedPrograms.length) : t`Off`,
       chevron: true,
@@ -260,7 +260,7 @@ export function TvLaunchOptions({
     },
   ];
 
-  // Sub-drawer: Play with multi-select
+  // Sub-drawer: Choose executable multi-select
   const playWithRows: DrawerRow[] = (programs ?? []).map((path): DrawerRow => {
     const active = pickedPrograms.includes(path);
     return {
@@ -298,7 +298,7 @@ export function TvLaunchOptions({
       )}
       {sub === "play-with" && (
         <TvDrawer
-          title={t`Play with menu`}
+          title={t`Choose executable`}
           subtitle={t`Tick programs to choose between when pressing Play`}
           rows={playWithRows}
           onClose={() => setSub(null)}

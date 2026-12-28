@@ -4748,7 +4748,7 @@ export function SavesPlacesPrompt() {
   );
 }
 
-/** Play, for an app with more than one of its programs picked (its menu's Play with): which one starts. */
+/** Play, for an app with more than one of its programs picked (Manage → Choose executable): which one starts. */
 function ProgramPrompt() {
   const { choosingProgram: choice, chooseProgram, installs, catalog, play, setLaunch } = useLauncher();
   if (!choice?.programs.length) return null;
@@ -4785,7 +4785,7 @@ function ProgramPrompt() {
           {remember ? (
             <Trans>Its folder has more than one program, and the catalog doesn&apos;t say which starts it here. Play remembers the one you pick: change it in Launch options.</Trans>
           ) : (
-            <Trans>The programs Play offers are under Play with in the app&apos;s menu.</Trans>
+            <Trans>The programs Play offers are under Choose executable in the app&apos;s Manage menu.</Trans>
           )}
         </p>
       </div>

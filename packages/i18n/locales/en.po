@@ -3724,6 +3724,11 @@ msgstr "Choose Create a token on GitLab, and sign in to GitLab."
 msgid "Choose edition for {0}"
 msgstr "Choose edition for {0}"
 
+#: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
+msgid "Choose executable"
+msgstr "Choose executable"
+
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose executable…"
@@ -10367,14 +10372,6 @@ msgstr "Play will pick the program automatically."
 msgid "Play will start {0}."
 msgstr "Play will start {0}."
 
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Play with"
-msgstr "Play with"
-
-#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
-msgid "Play with menu"
-msgstr "Play with menu"
-
 #: ../../apps/launcher/src/App.tsx
 msgid "Play with the saves on this computer"
 msgstr "Play with the saves on this computer"
@@ -14092,12 +14089,12 @@ msgid "The problem you reported with {app} was fixed. Thanks!"
 msgstr "The problem you reported with {app} was fixed. Thanks!"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "The programs Play offers are under Play with in the app's menu."
-msgstr "The programs Play offers are under Play with in the app's menu."
+msgid "The programs Play offers are under Choose executable in the app's Manage menu."
+msgstr "The programs Play offers are under Choose executable in the app's Manage menu."
 
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx
-msgid "The programs you picked under Play with in its menu."
-msgstr "The programs you picked under Play with in its menu."
+msgid "The programs you picked under Choose executable in its Manage menu."
+msgstr "The programs you picked under Choose executable in its Manage menu."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "The release's files Quiver doesn't offer. They may not run on your computer."
