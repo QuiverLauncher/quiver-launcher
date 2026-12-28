@@ -453,9 +453,10 @@ it("mutation-hardened cloud-saves guards: acrossAndroid empty/mismatched roots a
   };
   expect(acrossAndroid(badRoots, "windows", "android")).toBe(false);
 
-  // sendCurrent returns null without calling begin when off, hash is missing, or hash is already synced.
+  // sendCurrent returns null without calling begin when off, held, hash is missing, or hash is already synced.
   for (const state of [
     { os: "windows" as const, off: true, hash: A, synced: undefined },
+    { os: "windows" as const, off: false, hold: true, hash: A, synced: undefined },
     { os: "windows" as const, off: false, hash: undefined, synced: undefined },
     { os: "windows" as const, off: false, hash: A, synced: A },
   ]) {
@@ -463,4 +464,8 @@ it("mutation-hardened cloud-saves guards: acrossAndroid empty/mismatched roots a
     expect(await sendCurrent(of, "e1", w.via)).toBeNull();
     expect(w.api.begin).not.toHaveBeenCalled();
   }
+
+  // A held auto-found folder still downloads newer cloud copies before play (doesn't break syncing down).
+  const heldFetch = world({ state: { os: "windows" as const, off: false, hold: true, hash: A, synced: A }, copies: [copy(B)] });
+  expect(await beforePlay(of, entry, heldFetch.via)).toEqual({ go: true, fetched: copy(B) });
 });

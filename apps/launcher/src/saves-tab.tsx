@@ -33,7 +33,7 @@ import { native, type SaveBackup, type SavesFolder, type SavesInfo, type SavesLo
 import { restoreFromFolder } from "./sync-folder";
 import { onSavesChanged, reportSaveWarning, savesOf, savesOnComputer } from "./saves";
 import { telemetryChoice } from "./telemetry";
-import { fetchCopy, lastSent, restoreBackup, sendBackup, type CloudCopy, type CloudMine } from "./cloud-saves";
+import { fetchCopy, lastSent, restoreBackup, sendBackup, sendCurrent, type CloudCopy, type CloudMine } from "./cloud-saves";
 import { useAccount } from "./account";
 import { isLocal } from "./custom";
 import { useLauncher } from "./store";
@@ -170,8 +170,11 @@ export function SavesTab({
   const backUp = () =>
     run(async () => {
       const made = await native.savesBackup(of, "manual");
-      // Sent to the account too; how that went shows in the cloud part.
-      if (made && api && cloudOn) await sendBackup(of, entry.id, made, { api, native, manual: true });
+      // Sent to the account too unless a flagged auto-found folder is waiting for the player to confirm it.
+      if (made && api && cloudOn) {
+        const state = await native.savesCloud(of).catch(() => null);
+        if (!state?.hold) await sendBackup(of, entry.id, made, { api, native, manual: true });
+      }
       // And kept in the sync folder; how that went shows in its part.
       if (made && folder) await native.savesFolderPut(of, folder, made.name).catch((e) => setKeptSaid({ text: String(e), error: true }));
       return made ? t({ message: "Backed up.", comment: "Said after a save backup was made" }) : t`Nothing changed since the last backup.`;
@@ -260,12 +263,13 @@ export function SavesTab({
       await native.savesChoose(of, path);
       return null;
     });
-  /** The player says the places hold their saves: the note goes, and staff are told, as for a warning. */
+  /** The player says the places hold their saves: the note goes, staff are told, and any held cloud upload goes up. */
   const fine = () =>
     run(async () => {
       await native.savesFine(of);
       if (known.slug && !isLocal(entry.id) && telemetryChoice().enabled && savesOnComputer(config.os))
         void reportSaveWarning(of, known, { warning: native.savesWarning, warned: native.savesWarned, send: (app, report) => client.saveWarning(app, report) }).catch(() => {});
+      if (api && cloudOn) await sendCurrent(of, entry.id, { api, native });
       return null;
     });
   const unchoose = () =>
@@ -396,6 +400,11 @@ export function SavesTab({
             {android
               ? t`These saves are too big for cloud saves (${max}). They're backed up on this device only.`
               : t`These saves are too big for cloud saves (${max}). They're backed up on this computer only.`}
+          </p>
+        )}
+        {!info!.cloudOff && info!.from === "found" && info!.look && !info!.look.reasons.includes("tooBig") && (
+          <p className="save-said m-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] bg-field/80 px-3 py-2 text-xs text-fg" role="status">
+            <Trans>Automatic cloud uploads are paused for this app until you confirm “These are my saves” above or choose its save folder.</Trans>
           </p>
         )}
         {unsent && sent !== "big" && (

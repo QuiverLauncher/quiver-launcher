@@ -2893,7 +2893,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     if (!api || !made) return folder;
     const cloud = native
       .savesCloud(savesOf(id, install, forUsage.current.catalog[id]))
-      .then((state) => (state.off ? null : sendBackup(savesOf(id, install, forUsage.current.catalog[id]), id, made, { api, native })))
+      .then((state) => (state.off || state.hold ? null : sendBackup(savesOf(id, install, forUsage.current.catalog[id]), id, made, { api, native })))
       .then(() => savesChanged(id))
       .catch(() => {});
     return Promise.all([folder, cloud]);

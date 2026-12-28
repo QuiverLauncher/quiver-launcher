@@ -421,6 +421,8 @@ export type SavesCloud = {
   synced?: string | null;
   /** The player switched cloud saves off for this app. */
   off: boolean;
+  /** Automatic cloud uploads are held until the player confirms a flagged auto-found folder or picks another. */
+  hold?: boolean;
   os: "windows" | "linux" | "macos" | "android";
   /** The player said this app's saves load on any system. */
   anywhere?: boolean;
