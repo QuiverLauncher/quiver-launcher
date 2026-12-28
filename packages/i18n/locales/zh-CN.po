@@ -2619,6 +2619,10 @@ msgstr ""
 msgid "Automatic (no Proton or Wine found)"
 msgstr "自动（未找到 Proton 或 Wine）"
 
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Automatic cloud uploads are paused for this app until you confirm “These are my saves” above or choose its save folder."
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Automatic uses a Proton that Steam has, which comes with what most games need, or Wine where there's no Proton. An app's own launch options can choose another."
 msgstr "“自动”会使用 Steam 提供的 Proton，其中包含大多数游戏所需的组件；如果没有 Proton，则使用 Wine。应用自身的启动选项也可以指定其他选项。"

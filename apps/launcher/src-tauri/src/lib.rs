@@ -1468,6 +1468,10 @@ struct SavesCloud {
     synced: Option<String>,
     /// The player switched cloud saves off for this app.
     off: bool,
+    /// True when the folder was guessed by watching the app and its newest backup looks like more than saves:
+    /// automatic cloud uploads wait until the player confirms the folder ("These are my saves") or picks another.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hold: bool,
     os: &'static str,
     /// The player said this app's saves load on any system.
     anywhere: bool,
@@ -1477,11 +1481,12 @@ struct SavesCloud {
 async fn saves_cloud(data: State<'_, Data>, of: SavesOf) -> Result<SavesCloud, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
     let state = saves::state(&store);
-    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     saves_reach(&store, &state, &places)?;
     let hash = saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?;
-    Ok(SavesCloud { hash, synced: state.synced, off: state.cloud_off, os, anywhere: state.anywhere })
+    let hold = from == "found" && saves::looks(&store, &state, &places).is_some();
+    Ok(SavesCloud { hash, synced: state.synced, off: state.cloud_off, hold, os, anywhere: state.anywhere })
 }
 
 /// Remembers that the saves with this checksum match the account's newest copy, or with none that nothing does.

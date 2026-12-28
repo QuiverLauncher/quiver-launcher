@@ -62,28 +62,173 @@ const NOT_SAVES: &[&str] = &[
 /// and downloads not finished yet. A game keeps none of these as saves. Apart from `NOT_SAVES` because older backups
 /// can hold them: those are left in the backup, not refused.
 const BUILD_FILES: [&str; 8] = ["c", "cc", "cpp", "h", "hpp", "inl", "prof", "part"];
-/// Kinds of file players' backups held that are never saves (admin Cloud saves page, 2026-12-04): Python and Visual
-/// Studio build leftovers, a web view's usage stats, sound and video banks, games' data archives, disc tracks and
-/// compiled GPU or AI models. Left out like `BUILD_FILES`, so a backup made before still restores.
-const LATER_FILES: [&str; 33] = [
-    "pyd", "whl", "idl", "iobj", "ipdb", "pma", "xwb", "sfd", "m2v", "mpg", "pcm", "adx", "snu", "xmv", "big", "pac", "pck", "pkz", "fpk", "forge", "fbrb",
-    "hip", "pk3", "cvm", "xnb", "bfgrp", "raw2352", "xa2336", "cubin", "onnx", "wem",
+/// Kinds of file players' backups held that are never saves (admin Cloud saves page, 2026-12-04 and 2026-12-28):
+/// Python, Rust, Zig, C#, Conda, NuGet and Visual Studio build leftovers, Chromium/WebView runtime & incomplete
+/// downloads, TLS certificates, console executables/ROMs/patches, sound and video banks, games' data archives,
+/// compiled textures/fonts/models, trophy metadata, disc tracks and compiled GPU or AI models. Left out like
+/// `BUILD_FILES`, so a backup made before still restores.
+const LATER_FILES: &[&str] = &[
+    // Build leftovers, packages, source code, profiling and debug symbols.
+    "pyd",
+    "whl",
+    "idl",
+    "iobj",
+    "ipdb",
+    "conda",
+    "nupkg",
+    "tar",
+    "cab",
+    "rs",
+    "rlib",
+    "zig",
+    "cs",
+    "asm",
+    "tcl",
+    "css",
+    "cmake",
+    "ninja",
+    "vcxproj",
+    "vcproj",
+    "sln",
+    "profdata",
+    "profraw",
+    "dbg",
+    "syms",
+    // Web view usage stats, Chromium spellcheck dictionaries, incomplete downloads and TLS certificates.
+    "pma",
+    "bdic",
+    "download",
+    "crdownload",
+    "pem",
+    "crt",
+    "cer",
+    "p12",
+    "pfx",
+    // Console executables, modules, ROMs and binary patches.
+    "dol",
+    "prx",
+    "sprx",
+    "skprx",
+    "self",
+    "nso",
+    "xexp",
+    "xbx",
+    "nca",
+    "rom",
+    "rom1",
+    "rom2",
+    "srl",
+    "gb",
+    "ipa",
+    "xdelta",
+    "bps",
+    "ips",
+    "ups",
+    "bbpatch",
+    "pspatch",
+    // Sound and video banks.
+    "xwb",
+    "sfd",
+    "m2v",
+    "mpg",
+    "pcm",
+    "adx",
+    "snu",
+    "xmv",
+    "wem",
+    "pss",
+    "thp",
+    "pam",
+    "vp6",
+    "bik2",
+    "bks",
+    "brstm",
+    "bfstm",
+    "at3",
+    "at9",
+    "fsb",
+    "bank",
+    "bnk",
+    "acb",
+    "awb",
+    "sf2",
+    "aiff",
+    "aif",
+    "xma",
+    "sndbig",
+    // Game data archives, compiled textures/fonts/models, trophy packs, disc tracks and compiled GPU/AI models.
+    "big",
+    "pac",
+    "pck",
+    "pkz",
+    "fpk",
+    "forge",
+    "fbrb",
+    "hip",
+    "pk3",
+    "cvm",
+    "xnb",
+    "bfgrp",
+    "raw2352",
+    "xa2336",
+    "cubin",
+    "onnx",
+    "afs",
+    "cpk",
+    "psarc",
+    "rpf",
+    "utoc",
+    "ucas",
+    "ipk3",
+    "pk4",
+    "wad0",
+    "wad2",
+    "wad3",
+    "rarc",
+    "szs",
+    "sbfres",
+    "carc",
+    "dcx",
+    "txd",
+    "gtf",
+    "gxt",
+    "bft",
+    "vtf",
+    "ppm",
+    "bffnt",
+    "bcfnt",
+    "bwfon",
+    "bmd",
+    "tmd",
+    "mdl",
+    "ukx",
+    "icns",
+    "ico",
+    "svg",
+    "trp",
     // What a database keeps beside itself while it's open: gone, or folded in, once the app closes.
-    "db-wal", "db-shm",
+    "db-wal",
+    "db-shm",
 ];
 /// Folders that hold a build, its tools or what an app shows rather than saves: `toolchains`, `build-kits`, and
 /// pictures and docs it reads. A folder still downloading (`v3.0.0.part`) and any shader cache, whatever its name
 /// (`mesa_shader_cache`, `shadercache_pcsx2`), count too. Older backups can hold them, like `BUILD_FILES`.
 const BUILD_DIRS: [&str; 9] = ["build", "build-cache", "build-kits", "toolchains", "assets", "artwork", "covers", "fonts", "docs"];
-/// Folders players' launchers backed up that never hold saves (2026-12-04): what a web view (Electron, WebView2) keeps
-/// beside an app's pages, the game's files unpacked from its disc or downloads, and tools and texts shipped with it. Any
-/// folder with "cache" in its name (`GPUCache`, `Code Cache`, `DawnWebGPUCache`) and an Apple `.framework` count too.
-/// A web view's `Local Storage` and `IndexedDB` stay: web games save there. Left out like `BUILD_DIRS`.
-const LATER_DIRS: [&str; 19] = [
+/// Folders players' launchers backed up that never hold saves (2026-12-04 and 2026-12-28): what a web view (Electron,
+/// WebView2) keeps beside an app's pages, the game's files unpacked from its disc or downloads, package managers,
+/// certificates, and tools and texts shipped with it. Any folder with "cache" in its name (`GPUCache`, `Code Cache`,
+/// `DawnWebGPUCache`) and an Apple `.framework` count too. A web view's `Local Storage` and `IndexedDB` stay: web
+/// games save there. Left out like `BUILD_DIRS`.
+const LATER_DIRS: &[&str] = &[
     "browsermetrics",
     "crashpad",
     "blob_storage",
     "service worker",
+    "dictionaries",
+    "downloads",
+    "widevinecdm",
+    "webrtc_event_logs",
+    "extension state",
     "extracted",
     "romfs",
     "exefs",
@@ -99,6 +244,25 @@ const LATER_DIRS: [&str; 19] = [
     "mingw64",
     "llvm",
     "bundled_mods",
+    "conda",
+    "pkgs",
+    "envs",
+    "nuget",
+    "node_modules",
+    "venv",
+    ".venv",
+    "site-packages",
+    "cmakefiles",
+    "certs",
+    "ssl",
+    "ca-certificates",
+    "captures",
+    "hd_textures",
+    "videos",
+    "movies",
+    "cutscenes",
+    "roms",
+    "patches",
 ];
 /// Pictures: a save can keep one, but a backup that's mostly pictures is more likely screenshots or textures.
 const PICTURES: [&str; 9] = ["png", "jpg", "jpeg", "bmp", "gif", "webp", "tga", "tif", "tiff"];
@@ -126,9 +290,9 @@ const NOT_SAVE_DIRS: [&str; 18] = [
 /// Files a system runs by themselves or on a double click, or an app starts with: scripts, shortcuts and settings a
 /// system loads. No app keeps its saves as these, so they're never backed up, removed or put back: a backup that
 /// came from somewhere else can't swap an app's start script, or leave something to be run later.
-const SCRIPTS: [&str; 29] = [
-    "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "jse", "wsf", "wsh", "hta", "lnk", "scr", "com", "pif", "cpl", "reg", "sh", "bash", "zsh", "fish",
-    "command", "desktop", "service", "jar", "url", "inf", "py", "pyw",
+const SCRIPTS: &[&str] = &[
+    "bat", "cmd", "ps1", "psm1", "psd1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "lnk", "scr", "com", "pif", "cpl", "reg", "sh", "bash", "zsh", "fish",
+    "command", "desktop", "service", "jar", "url", "inf", "py", "pyw", "asi",
 ];
 /// Places in one backup: more than the catalog lists for an app or the launcher finds.
 const MAX_PLACES: usize = 16;
@@ -166,6 +330,7 @@ pub struct TreeRules {
     skip_dir_ends: Vec<&'static str>,
     skip_types: Vec<&'static str>,
     skip_files_with: Vec<&'static str>,
+    skip_file_ends: Vec<&'static str>,
     max_file: u64,
     max_files: usize,
     max_bytes: u64,
@@ -174,11 +339,12 @@ pub struct TreeRules {
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn tree_rules() -> TreeRules {
     TreeRules {
-        skip_dirs: NOT_SAVE_DIRS.iter().chain(&BUILD_DIRS).chain(&LATER_DIRS).copied().collect(),
+        skip_dirs: NOT_SAVE_DIRS.iter().chain(&BUILD_DIRS).chain(LATER_DIRS).copied().collect(),
         skip_dirs_with: vec!["cache"],
         skip_dir_ends: vec![".part", ".framework"],
-        skip_types: NOT_SAVES.iter().chain(&BUILD_FILES).chain(&LATER_FILES).chain(&SCRIPTS).copied().collect(),
+        skip_types: NOT_SAVES.iter().chain(&BUILD_FILES).chain(LATER_FILES).chain(SCRIPTS).copied().collect(),
         skip_files_with: vec!["cache"],
+        skip_file_ends: vec!["-wal", "-shm", "-journal"],
         max_file: MAX_FILE,
         max_files: MAX_FILES,
         max_bytes: MAX_PLACE,
@@ -550,8 +716,15 @@ fn is_save_file(name: &str, size: u64) -> bool {
 
 fn build_file(name: &str) -> bool {
     let extension = extension(name);
-    // A cache by its own name (`pipeline_cache.db`, `shadercache.bin`), like a folder named so.
-    BUILD_FILES.contains(&extension.as_str()) || LATER_FILES.contains(&extension.as_str()) || name.to_ascii_lowercase().contains("cache")
+    let lower = name.to_ascii_lowercase();
+    // A cache by its own name (`pipeline_cache.db`, `shadercache.bin`), and any SQLite sidecar
+    // (`save.sqlite-wal`, `game.db-journal`), like a folder named so.
+    BUILD_FILES.contains(&extension.as_str())
+        || LATER_FILES.contains(&extension.as_str())
+        || lower.contains("cache")
+        || lower.ends_with("-wal")
+        || lower.ends_with("-shm")
+        || lower.ends_with("-journal")
 }
 
 fn skip_dir(name: &str) -> bool {
@@ -1501,6 +1674,36 @@ fn holds_programs(dir: &Path) -> bool {
     false
 }
 
+/// Everything save-eligible in an app-data folder (`localData/Game`, `data/Game`, etc.), when it's small and holds
+/// no programs: then the whole folder can be a save place. Skipped folders like shader caches don't count against
+/// it, since `walk` skips them anyway; executables anywhere under it still disqualify the whole folder so
+/// Electron/Conda/toolchain directories narrow to their save subfolder.
+fn small_data_folder(dir: &Path) -> bool {
+    let (mut total, mut looked) = (0u64, 0usize);
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            looked += 1;
+            let Ok(meta) = entry.metadata() else { continue };
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if meta.file_type().is_symlink() {
+                continue;
+            }
+            if meta.is_dir() {
+                if !skip_dir(&name) {
+                    stack.push(entry.path());
+                }
+            } else if meta.is_file() && is_save_file(&name, meta.len()) {
+                total += meta.len();
+            }
+            if looked > 2_000 || total > SMALL_FOLDER {
+                return false;
+            }
+        }
+    }
+    !holds_programs(dir)
+}
+
 /// Everything in a folder, when it's small and holds no programs: then it can be a save place whole.
 fn small_folder(dir: &Path) -> bool {
     let (mut total, mut looked) = (0u64, 0usize);
@@ -1625,19 +1828,20 @@ pub fn watch_end(watch: Watch, roots: &Roots) -> Vec<String> {
         if changed.is_empty() {
             continue;
         }
-        if template != "app" {
+        if template != "app" && small_data_folder(&dir) {
             out.push(template);
             continue;
         }
+        let check_small = |path: &Path| if template == "app" { small_folder(path) } else { small_data_folder(path) };
         for file in changed {
             let Ok(rel) = file.strip_prefix(&dir) else { continue };
             let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-            // The highest folder under the app's that is small enough to be only saves.
+            // The highest folder under `dir` that is small enough to be only saves.
             let folder = (1..parts.len()).find(|n| {
                 let path = parts[..*n].iter().fold(dir.clone(), |p, part| p.join(part));
-                *small.entry(path.clone()).or_insert_with(|| small_folder(&path))
+                *small.entry(path.clone()).or_insert_with(|| check_small(&path))
             });
-            let place = format!("app/{}", parts[..folder.unwrap_or(parts.len())].join("/"));
+            let place = format!("{template}/{}", parts[..folder.unwrap_or(parts.len())].join("/"));
             if valid_template(&place) {
                 out.push(place);
             }
@@ -2449,6 +2653,95 @@ mod tests {
         assert_eq!(fs::read_to_string(saves.join("lib/_ssl.pyd")).unwrap(), "not saves");
     }
 
+    #[test]
+    fn leaves_out_downloads_certs_console_assets_and_sqlite_journals_without_breaking_old_backups() {
+        let (_dir, roots, store) = world();
+        let saves = roots.app.join("saves");
+        // Real saves, save thumbnails, raw memory cards and automaps stay.
+        let kept = ["slot.sav", "thumb.png", "MemoryCardA.raw", "world.map", "save.sqlite", "controls.keys"];
+        for name in kept {
+            write(&saves.join(name), name);
+        }
+        // Newly excluded file types and SQLite sidecars.
+        for name in [
+            "partial.download",
+            "pending.crdownload",
+            "en-US.bdic",
+            "ca.pem",
+            "cert.crt",
+            "pkg.conda",
+            "lib.nupkg",
+            "main.rs",
+            "libfoo.rlib",
+            "build.zig",
+            "CMakeLists.cmake",
+            "build.ninja",
+            "app.vcxproj",
+            "pgo.profdata",
+            "boot.dol",
+            "mod.prx",
+            "plugin.asi",
+            "bundle.js",
+            "style.css",
+            "game.nca",
+            "bios.rom",
+            "patch.xdelta",
+            "cutscene.pss",
+            "bgm.brstm",
+            "bank.fsb",
+            "data.afs",
+            "archive.cpk",
+            "tex.txd",
+            "frame.ppm",
+            "TROPHY.trp",
+            "save.sqlite-wal",
+            "save.sqlite-shm",
+            "save.db-journal",
+        ] {
+            write(&saves.join(name), "not saves");
+        }
+        for folder in ["Dictionaries", "Downloads", "conda", "nuget", "node_modules", "CMakeFiles", "certs", "captures", "hd_textures", "movies", "roms"] {
+            write(&saves.join(folder).join("x.dat"), "not saves");
+        }
+        let made = backup(&store, &["app/saves".into()], &roots, &[], &STAMP).unwrap().unwrap();
+        let manifest = read_manifest(&store.join(&made.name)).unwrap();
+        let mut want = kept.to_vec();
+        want.sort();
+        let mut got: Vec<&str> = manifest.files.iter().map(|f| f.path.as_str()).collect();
+        got.sort();
+        assert_eq!(got, want);
+        // An older backup made before these were excluded still restores its real saves cleanly,
+        // and leaves excluded files on disk untouched.
+        let entries = [
+            ("0/slot.sav", "restored"),
+            ("0/partial.download", "x"),
+            ("0/plugin.asi", "x"),
+            ("0/bundle.js", "x"),
+            ("0/save.sqlite-wal", "x"),
+            ("0/Dictionaries/x.dat", "x"),
+        ];
+        let places = vec!["app/saves".to_string()];
+        let name = forged(
+            &store,
+            &manifest_of(
+                &[("app/saves", Kind::Folder)],
+                &[
+                    (0, "slot.sav", "restored"),
+                    (0, "partial.download", "x"),
+                    (0, "plugin.asi", "x"),
+                    (0, "bundle.js", "x"),
+                    (0, "save.sqlite-wal", "x"),
+                    (0, "Dictionaries/x.dat", "x"),
+                ],
+            ),
+            &entries,
+        );
+        assert_eq!(restore(&store, &name, &roots, &[], &STAMP, &knowing(&places)).unwrap(), 1);
+        assert_eq!(fs::read_to_string(saves.join("slot.sav")).unwrap(), "restored");
+        assert_eq!(fs::read_to_string(saves.join("plugin.asi")).unwrap(), "not saves");
+        assert_eq!(fs::read_to_string(saves.join("partial.download")).unwrap(), "not saves");
+    }
+
     fn info(path: &str, size: u64) -> FileInfo {
         FileInfo { place: 0, path: path.into(), size, sha256: String::new() }
     }
@@ -2565,6 +2858,25 @@ mod tests {
         let mut found = watch_end(watch, &roots);
         found.sort();
         assert_eq!(found, ["app/runtime/save.dat", "app/saves", "app/settings.ini", "config/Zelda64Recompiled"]);
+    }
+
+    #[test]
+    fn narrows_large_or_program_holding_app_data_folders_without_breaking_small_ones() {
+        let (dir, roots, _) = world();
+        // An app-data folder with executables (e.g. Electron/Conda/toolchain) narrows to its save subfolder.
+        write(&dir.path().join("local/HeavyPort/runtime/python.exe"), "program");
+        write(&dir.path().join("local/HeavyPort/saves/old.sav"), "old");
+        // A small app-data folder whose only bulk is a skipped shader cache stays whole.
+        write(&dir.path().join("config/SmallPort/shadercache/huge.bin"), &"x".repeat(1024));
+        write(&dir.path().join("config/SmallPort/slot0.sav"), "old");
+
+        let watch = watch_start(&roots, &["HeavyPort".into(), "SmallPort".into()]);
+        write(&dir.path().join("local/HeavyPort/saves/slot1.sav"), "new");
+        write(&dir.path().join("config/SmallPort/slot1.sav"), "new");
+
+        let mut found = watch_end(watch, &roots);
+        found.sort();
+        assert_eq!(found, ["config/SmallPort", "localData/HeavyPort/saves"]);
     }
 
     #[test]
