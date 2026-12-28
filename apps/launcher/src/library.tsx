@@ -2460,6 +2460,7 @@ const SORT_ICONS: Record<LibrarySort, typeof Clock> = {
   game: Gamepad2,
   rating: Star,
   installed: HardDrive,
+  "not-installed": CloudDownload,
 };
 
 /** How a filter reads on its chip, here and in the catalog's. */

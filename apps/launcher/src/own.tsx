@@ -514,11 +514,12 @@ export function ChangeGame({ id }: { id: string }) {
 }
 
 /**
- * Puts a local app under the catalog's app it is: that app's page, artwork and reviews. Found among its game's apps and
- * by name, and only ever the player's say-so, as names alone match too loosely. Its files stay theirs (`switchToCatalog`).
+ * Puts a manually added app (local or custom repo) under the catalog's app it is: that app's page, artwork and reviews.
+ * Found among its game's apps and by name, and only ever the player's say-so, as names alone match too loosely. Its
+ * files stay theirs (`switchToCatalog`), and uninstalled catalog cards already in the library can be merged into.
  */
 export function LinkToCatalog({ id }: { id: string }) {
-  const { client, library, catalog, switchToCatalog } = useLauncher();
+  const { client, library, installs, catalog, switchToCatalog } = useLauncher();
   const item = library.find((i) => i.id === id);
   const slug = item?.art?.game.slug;
   const [open, setOpen] = useState(false);
@@ -533,7 +534,7 @@ export function LinkToCatalog({ id }: { id: string }) {
       const ofGame = slug ? client.game(slug).then((detail) => detail?.entries ?? []) : Promise.resolve([]);
       Promise.all([ofGame.catch((): Entry[] => []), named.catch((): Entry[] => [])]).then((lists) => {
         if (!live) return;
-        const all = lists.flat().filter((e) => !library.some((i) => i.id === e.id));
+        const all = lists.flat().filter((e) => !installs[e.id]);
         setFound(all.filter((e, i) => all.findIndex((o) => o.id === e.id) === i).slice(0, 8));
       });
     }, 300);

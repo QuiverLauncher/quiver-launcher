@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { compareApps, sortTitle, type LibrarySort, type SortFacts } from "./sort";
+import { compareApps, isLibrarySort, sortTitle, type LibrarySort, type SortFacts } from "./sort";
 
 const app = (projectName: string, game?: string) => ({ id: projectName, projectName, games: game ? [{ id: game, slug: game, title: game }] : [] }) as unknown as Entry;
 const sorted = (sort: LibrarySort, apps: Entry[], facts: Record<string, Partial<SortFacts>> = {}) =>
@@ -25,6 +25,13 @@ describe("library sorting", () => {
     const apps = [app("C"), app("A"), app("B")];
     const facts = { B: { installed: true }, C: { installed: true } };
     expect(sorted("installed", apps, facts)).toEqual(["B", "C", "A"]);
+  });
+
+  it("puts not-installed apps first", () => {
+    const apps = [app("C"), app("A"), app("B")];
+    const facts = { B: { installed: true }, C: { installed: true } };
+    expect(isLibrarySort("not-installed")).toBe(true);
+    expect(sorted("not-installed", apps, facts)).toEqual(["A", "B", "C"]);
   });
 
   it("puts whichever was latest first, played, added or updated", () => {

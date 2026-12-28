@@ -1,7 +1,7 @@
 /**
  * How the library can be sorted: recently played, added, updated or installed (or Recent, whichever was latest), most
- * played, by name or by the game an app plays, by when that game first came out, best rated first, or installed apps
- * first. Names sort without a leading "The", "A" or "An", as in Quiver Launcher 3.
+ * played, by name or by the game an app plays, by when that game first came out, best rated first, installed apps
+ * first, or not-installed apps first. Names sort without a leading "The", "A" or "An", as in Quiver Launcher 3.
  */
 import { msg } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
@@ -21,7 +21,8 @@ export type LibrarySort =
   | "released"
   | "released-new"
   | "rating"
-  | "installed";
+  | "installed"
+  | "not-installed";
 
 // Put in the language when shown (i18n._), not here, where the module loads before any is picked.
 export const LIBRARY_SORTS: [LibrarySort, MessageDescriptor][] = [
@@ -37,6 +38,7 @@ export const LIBRARY_SORTS: [LibrarySort, MessageDescriptor][] = [
   ["released-new", msg({ message: "Release date, newest first", comment: "Library sort: by the year the game an app plays first came out (not the app's own release)" })],
   ["rating", msg`Top rated`],
   ["installed", msg`Installed first`],
+  ["not-installed", msg`Not installed first`],
 ];
 
 /** What each sort does, for its tooltip: on the sort's button, for the one chosen, and on its line in the list. */
@@ -53,6 +55,7 @@ export const SORT_TIPS: Record<LibrarySort, MessageDescriptor> = {
   "released-new": msg({ message: "By the year the game each app plays first came out, newest first. Games with no year known go last.", comment: "Tooltip on the library's Release date, newest first sort" }),
   rating: msg({ message: "The apps players rate best first.", comment: "Tooltip on the library's Top rated sort" }),
   installed: msg({ message: "The apps installed on this computer first.", comment: "Tooltip on the library's Installed first sort" }),
+  "not-installed": msg({ message: "The apps not installed on this computer first.", comment: "Tooltip on the library's Not installed first sort" }),
 };
 
 export const isLibrarySort = (value: unknown): value is LibrarySort => LIBRARY_SORTS.some(([sort]) => sort === value);
@@ -126,6 +129,8 @@ export function compareApps(sort: LibrarySort, a: Entry, b: Entry, facts: (entry
       return rating(b) - rating(a) || name;
     case "installed":
       return Number(fb.installed) - Number(fa.installed) || name;
+    case "not-installed":
+      return Number(fa.installed) - Number(fb.installed) || name;
     case "name":
       return name;
   }

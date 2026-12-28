@@ -9408,6 +9408,10 @@ msgstr "Not in your library"
 msgid "Not installed"
 msgstr "Not installed"
 
+#: ../../apps/launcher/src/sort.ts
+msgid "Not installed first"
+msgstr "Not installed first"
+
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "not installed on this computer"
 msgstr "not installed on this computer"
@@ -13895,6 +13899,11 @@ msgstr "The apps installed on this computer first."
 #: ../../apps/launcher/src/sort.ts
 msgid "The apps installed on this computer most lately first."
 msgstr "The apps installed on this computer most lately first."
+
+#. Tooltip on the library's Not installed first sort
+#: ../../apps/launcher/src/sort.ts
+msgid "The apps not installed on this computer first."
+msgstr "The apps not installed on this computer first."
 
 #. Tooltip on the library's Top rated sort
 #: ../../apps/launcher/src/sort.ts

@@ -9409,6 +9409,10 @@ msgstr "라이브러리에 없음"
 msgid "Not installed"
 msgstr "설치 안 됨"
 
+#: ../../apps/launcher/src/sort.ts
+msgid "Not installed first"
+msgstr ""
+
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "not installed on this computer"
 msgstr "이 컴퓨터에 설치되지 않음"
@@ -13896,6 +13900,11 @@ msgstr ""
 #: ../../apps/launcher/src/sort.ts
 msgid "The apps installed on this computer most lately first."
 msgstr "이 컴퓨터에 가장 최근에 설치한 앱부터 표시합니다."
+
+#. Tooltip on the library's Not installed first sort
+#: ../../apps/launcher/src/sort.ts
+msgid "The apps not installed on this computer first."
+msgstr ""
 
 #. Tooltip on the library's Top rated sort
 #: ../../apps/launcher/src/sort.ts

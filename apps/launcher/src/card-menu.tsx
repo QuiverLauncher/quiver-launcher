@@ -613,18 +613,20 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   const [found, setFound] = useState<string[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const subMenu = useRef<HTMLDivElement>(null);
-  const steamSubMenu = useRef<HTMLDivElement>(null);
+  const nestedSubMenu = useRef<HTMLDivElement>(null);
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(pending.current), []);
   const trigger = (key: Sub["key"]) => root.current?.querySelector<HTMLElement>(`[data-sub="${key}"]`);
-  // Manage stays open behind its Add to Steam submenu, so its item stays lit and Back steps into it, not out of the menu.
-  const showing = (key: Sub["key"]) => sub?.key === key || (key === "manage" && sub?.key === "steam");
+  // Submenus nested under Manage stay beside it while Manage remains visible behind them.
+  const isManageChild = (key?: Sub["key"]) => key === "steam" || key === "programs";
+  // Manage stays open behind its child submenus (Play with, Add to Steam), so its item stays lit and Back steps into it, not out of the menu.
+  const showing = (key: Sub["key"]) => sub?.key === key || (key === "manage" && isManageChild(sub?.key));
   // Escape and Back close an open submenu first, its item keeping focus.
   escape.current = () => {
     if (!sub) return false;
     trigger(sub.key)?.focus();
-    // Back out of Add to Steam into Manage, rather than shutting the menu.
-    setSub(sub.key === "steam" ? { key: "manage", by: "click" } : null);
+    // Back out of a Manage child submenu into Manage, rather than shutting the menu.
+    setSub(isManageChild(sub.key) ? { key: "manage", by: "click" } : null);
     return true;
   };
 
@@ -660,6 +662,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
 
   const inLibrary = library.find((i) => i.id === entry.id);
   const manage: Item[] = [];
+  if (programsOn) manage.push({ glyph: <AppWindow size={15} aria-hidden="true" />, text: t`Play with`, act: () => {}, sub: "programs" });
   if (inLibrary) manage.push({ glyph: <Pencil size={15} aria-hidden="true" />, text: t({ message: "Rename…", comment: "Menu item: gives an app in the library a name of the player's own" }), act: () => askName(entry.id) });
   const openFolder: Item | undefined = install && foldersOn(config.os) ? { glyph: <FolderOpen size={15} aria-hidden="true" />, text: t`Open folder`, act: () => void native.openFolder(entry.id).catch((e) => setNotice(String(e), { stays: true })) } : undefined;
   if (renamable(install) && foldersOn(config.os) && !busy) manage.push({ glyph: <FolderPen size={15} aria-hidden="true" />, text: t`Rename folder…`, act: () => askRename(entry) });
@@ -787,7 +790,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   useLayoutEffect(() => {
     if (!sub) return;
     const key = sub.key;
-    const el = key === "steam" ? steamSubMenu.current : subMenu.current;
+    const el = isManageChild(key) ? nestedSubMenu.current : subMenu.current;
     const panel = el?.offsetParent;
     const item = trigger(key);
     if (!el || !panel || !item) return;
@@ -829,7 +832,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   // Once a keyboard/controller-opened submenu is positioned and visible, move focus to its first item.
   useLayoutEffect(() => {
     if (!sub?.focus || !places[sub.key]) return;
-    const el = sub.key === "steam" ? steamSubMenu.current : subMenu.current;
+    const el = isManageChild(sub.key) ? nestedSubMenu.current : subMenu.current;
     const first = el?.querySelector<HTMLElement>("[data-item]:not(:disabled)");
     if (first) {
       first.focus();
@@ -857,7 +860,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   };
   // Heading for the open submenu: inside the triangle from where the pointer was to the submenu's near edge (a little taller than it, for a hand that isn't steady).
   const heading = (x: number, y: number) => {
-    const el = sub?.key === "steam" ? steamSubMenu.current : subMenu.current;
+    const el = isManageChild(sub?.key) ? nestedSubMenu.current : subMenu.current;
     const place = sub && places[sub.key];
     const from = trail.current[0];
     if (!el || !from || !place || place.side === "below" || (from[0] === x && from[1] === y)) return false;
@@ -904,8 +907,8 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       aria-haspopup="menu"
       aria-expanded={showing(key)}
       onClick={(e) => {
-        if (sub?.key === key && sub.by === "click") setSub(key === "steam" ? { key: "manage", by: "click" } : null);
-        else if (key === "manage" && sub?.key === "steam") setSub({ key: "manage", by: "click" });
+        if (sub?.key === key && sub.by === "click") setSub(isManageChild(key) ? { key: "manage", by: "click" } : null);
+        else if (key === "manage" && isManageChild(sub?.key)) setSub({ key: "manage", by: "click" });
         else setSub({ key, by: "click", focus: inCard || e.detail === 0 });
       }}
       onPointerMove={hover(key)}
@@ -919,13 +922,13 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     if (inCard) {
       if (sub?.key !== key) return null;
       return (
-        <div ref={key === "steam" ? steamSubMenu : subMenu} className={`game-submenu in-card flex flex-col ${className}`} role="menu" aria-label={label}>
+        <div ref={isManageChild(key) ? nestedSubMenu : subMenu} className={`game-submenu in-card flex flex-col ${className}`} role="menu" aria-label={label}>
           <button
             type="button"
             role="menuitem"
             data-item
             className="mb-1 flex items-center gap-1.5 rounded-lg border-b border-white/15 px-2 py-1.5 text-left text-xs font-semibold text-white/80 hover:bg-white/14 hover:text-white"
-            onClick={() => setSub(key === "steam" ? { key: "manage", by: "click" } : null)}
+            onClick={() => setSub(isManageChild(key) ? { key: "manage", by: "click" } : null)}
           >
             <ChevronLeft size={14} aria-hidden="true" />
             <span>{label}</span>
@@ -936,15 +939,15 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     }
     const here = places[key];
     const side = here?.side ?? "right";
-    const isSteam = className.includes("steam");
+    const isNested = isManageChild(key);
     const subClass =
       side === "below"
-        ? `game-submenu below ${className} static flex min-w-0 flex-col border-0 bg-transparent p-0 shadow-none ${isSteam ? "z-[2] pl-6" : "z-[1] pl-3"}`
-        : `game-submenu ${side} ${className} absolute flex min-w-[190px] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)] ${scrollable ? "overflow-hidden" : ""} ${isSteam ? "z-[2]" : "z-[1]"} ${side === "left" ? "right-[calc(100%-2px)]" : "left-[calc(100%-2px)]"}`;
+        ? `game-submenu below ${className} static flex min-w-0 flex-col border-0 bg-transparent p-0 shadow-none ${isNested ? "z-[2] pl-6" : "z-[1] pl-3"}`
+        : `game-submenu ${side} ${className} absolute flex min-w-[190px] flex-col rounded-lg border border-line-strong bg-panel p-1.5 shadow-[0_12px_30px_var(--shadow)] ${scrollable ? "overflow-hidden" : ""} ${isNested ? "z-[2]" : "z-[1]"} ${side === "left" ? "right-[calc(100%-2px)]" : "left-[calc(100%-2px)]"}`;
     return (
       showing(key) && (
         <div
-          ref={key === "steam" ? steamSubMenu : subMenu}
+          ref={isNested ? nestedSubMenu : subMenu}
           className={subClass}
           role="menu"
           aria-label={label}
@@ -987,7 +990,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
         haloMoved();
       }
       if (!inSub) setSub(null);
-      else if (sub?.key === "steam" && list === subMenu.current) setSub({ key: "manage", by: "click" });
+      else if (isManageChild(sub?.key) && list === subMenu.current) setSub({ key: "manage", by: "click" });
     } else if (e.key === "ArrowRight" && !typing && from.dataset.sub) {
       e.preventDefault();
       setSub({ key: from.dataset.sub as Sub["key"], by: "click", focus: true });
@@ -1000,26 +1003,6 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   };
 
   const inCardSub = inCard && sub !== null;
-  const managePanel = submenu(
-    "manage",
-    t({ message: "Manage", comment: "Menu item opening an app's folder, shortcuts and uninstalling" }),
-    <>
-      {manage.map((i) => (
-        <Fragment key={i.text}>
-          {item(i, "manage")}
-          {!inCard && i.sub === "steam" && steamChoices}
-        </Fragment>
-      ))}
-      <hr className={hrClass} />
-      {leave.map((i) => item(i, "manage"))}
-      {(inLibrary || install) && (
-        <>
-          <hr className={hrClass} />
-          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, "manage")}
-        </>
-      )}
-    </>,
-  );
   const programsPanel = submenu(
     "programs",
     t`Play with`,
@@ -1052,6 +1035,27 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     </>,
     "",
     true,
+  );
+  const managePanel = submenu(
+    "manage",
+    t({ message: "Manage", comment: "Menu item opening an app's folder, shortcuts and uninstalling" }),
+    <>
+      {manage.map((i) => (
+        <Fragment key={i.text}>
+          {item(i, "manage")}
+          {!inCard && i.sub === "steam" && steamChoices}
+          {!inCard && i.sub === "programs" && programsPanel}
+        </Fragment>
+      ))}
+      <hr className={hrClass} />
+      {leave.map((i) => item(i, "manage"))}
+      {(inLibrary || install) && (
+        <>
+          <hr className={hrClass} />
+          {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, "manage")}
+        </>
+      )}
+    </>,
   );
   const addPanel = submenu(
     "add",
@@ -1164,8 +1168,6 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       {more && (
         <>
           {top.map((i) => item(i))}
-          {programsOn && opens("programs", t`Play with`, <AppWindow size={15} aria-hidden="true" />)}
-          {!inCard && programsPanel}
           {inLibrary && opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
           {inLibrary && !inCard && addPanel}
           {inLibrary && opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}

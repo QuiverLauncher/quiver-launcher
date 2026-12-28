@@ -4244,7 +4244,10 @@ fn fps_report(line: String) {
 }
 
 #[tauri::command]
-fn set_fullscreen(window: tauri::WebviewWindow, on: bool, title_bar: bool) -> Result<(), String> {
+fn set_fullscreen(app: tauri::AppHandle, window: tauri::WebviewWindow, on: bool, title_bar: bool) -> Result<(), String> {
+    if shortcut_play::is_hidden_host(&app, &window) {
+        return Ok(());
+    }
     fullscreen(&window, on, title_bar).map_err(|e| e.to_string())
 }
 

@@ -4211,8 +4211,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return () => void (live = false);
   }, [hasCustom]); // eslint-disable-line react-hooks/exhaustive-deps
   const inCatalog = useMemo(
-    () => new Set(library.flatMap((i) => (i.custom && appsOfRepository(statusList, i.custom, moved[i.id]).some((s) => !library.some((l) => l.id === s.id)) ? [i.id] : []))),
-    [library, statusList, moved],
+    () => new Set(library.flatMap((i) => (i.custom && appsOfRepository(statusList, i.custom, moved[i.id]).some((s) => !installs[s.id]) ? [i.id] : []))),
+    [library, installs, statusList, moved],
   );
   // The pictures nothing uses any more: replaced, or their app removed. Once a run, as the library was saved at the last.
   useEffect(() => {
@@ -4409,14 +4409,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     },
     switchToCatalog(id, entry) {
       const old = library.find((i) => i.id === id);
-      if (!(old?.custom || old?.local) || library.some((i) => i.id === entry.id)) return;
+      if (!(old?.custom || old?.local) || installs[entry.id]) return;
+      const existing = library.find((i) => i.id === entry.id);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
-      const synced = userId ?? old.account;
+      const synced = userId ?? existing?.account ?? old.account;
+      const mergedTags = [...new Set([...(existing?.overrides?.tags ?? []), ...(old.overrides?.tags ?? [])])];
+      const mergedConsoles = [...new Set([...(existing?.overrides?.consoles ?? []), ...(old.overrides?.consoles ?? [])])];
+      const overrides =
+        old.overrides || existing?.overrides
+          ? {
+              ...old.overrides,
+              ...existing?.overrides,
+              ...(mergedTags.length ? { tags: mergedTags } : {}),
+              ...(mergedConsoles.length ? { consoles: mergedConsoles } : {}),
+            }
+          : undefined;
       const moved: LibraryItem = {
         id: entry.id,
         slug: entry.slug,
-        addedAt: old.addedAt,
-        ...(old.overrides ? { overrides: old.overrides } : {}),
+        addedAt: existing ? Math.min(old.addedAt, existing.addedAt) : old.addedAt,
+        ...(overrides ? { overrides } : {}),
         ...(synced ? { account: synced, pending: { added: true } } : {}),
       };
       // The old one goes as a removal does: from its account too, once synced.
@@ -4434,7 +4446,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         all.map((c) => {
           if (c.removed || !(c.apps?.includes(id) || c.icon === id)) return c;
           const account = c.account ?? userId;
-          return { ...c, apps: c.apps?.map((a) => (a === id ? entry.id : a)), ...(c.icon === id ? { icon: entry.id } : {}), account, pending: account ? true : undefined };
+          const nextApps = c.apps?.map((a) => (a === id ? entry.id : a)).filter((a, idx, arr) => arr.indexOf(a) === idx);
+          return { ...c, apps: nextApps, ...(c.icon === id ? { icon: entry.id } : {}), account, pending: account ? true : undefined };
         }),
       );
       setSwitched((m) => ({ ...m, [id]: entry.id }));

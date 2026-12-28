@@ -2547,7 +2547,7 @@ function AppPage({
   const item = library.find((i) => i.id === id);
   // The player's own name and artwork, live as they change them.
   const entry = withOverrides(catalog[id] ?? opened, item?.overrides, cachedArt);
-  const switchable = useListed(entry).filter((app) => !library.some((i) => i.id === app.id));
+  const switchable = useListed(entry).filter((app) => !installs[app.id]);
   const install = installs[entry.id];
   const job = jobs[entry.id];
   // The other way to start a port that has its own launcher window, beside Play.
@@ -3076,10 +3076,10 @@ function AppPage({
               <Tags id={item.id} />
             </div>
 
-            {(isOwn(item.id) || isLocal(item.id)) && (
+            {isOwn(item.id) && (
               <div className="flex flex-col gap-2 border-t border-line pt-3">
-                {isOwn(item.id) && <ChangeGame id={item.id} />}
-                {isLocal(item.id) && <LinkToCatalog id={item.id} />}
+                <ChangeGame id={item.id} />
+                {switchable.length === 0 && <LinkToCatalog id={item.id} />}
               </div>
             )}
           </section>

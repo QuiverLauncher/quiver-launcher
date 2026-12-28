@@ -9409,6 +9409,10 @@ msgstr "不在你的遊戲庫中"
 msgid "Not installed"
 msgstr "未安裝"
 
+#: ../../apps/launcher/src/sort.ts
+msgid "Not installed first"
+msgstr ""
+
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "not installed on this computer"
 msgstr "未安裝在此電腦上"
@@ -13896,6 +13900,11 @@ msgstr ""
 #: ../../apps/launcher/src/sort.ts
 msgid "The apps installed on this computer most lately first."
 msgstr "最近安裝在這台電腦上的應用程式在前。"
+
+#. Tooltip on the library's Not installed first sort
+#: ../../apps/launcher/src/sort.ts
+msgid "The apps not installed on this computer first."
+msgstr ""
 
 #. Tooltip on the library's Top rated sort
 #: ../../apps/launcher/src/sort.ts

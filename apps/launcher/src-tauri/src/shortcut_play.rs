@@ -470,6 +470,17 @@ pub fn shortcut_window(app: AppHandle, show: bool) {
     }
 }
 
+/// Whether a `--shortcut-host` Quiver should stay hidden rather than letting TV focus/fullscreen commands map it
+/// (which would flip `is_visible()` to true and block `quit_if_done` from exiting once the game closes).
+pub fn should_stay_hidden(quits: bool, visible: bool) -> bool {
+    quits && !visible
+}
+
+/// True when this process is running as a hidden `--shortcut-host` window that has not been intentionally shown.
+pub fn is_hidden_host(app: &AppHandle, window: &tauri::WebviewWindow) -> bool {
+    app.try_state::<Host>().is_some_and(|h| should_stay_hidden(h.quits.load(Ordering::SeqCst), window.is_visible().unwrap_or(false)))
+}
+
 /// Quits a Quiver a shortcut started once it has nothing left to do: no shortcut waiting, no game running, no saves
 /// being sent, and its window not open.
 fn quit_if_done(app: &AppHandle) {
@@ -886,5 +897,13 @@ mod tests {
     fn tokens_differ() {
         assert_ne!(token(), token());
         assert_eq!(token().len(), 32);
+    }
+
+    #[test]
+    fn hidden_shortcut_host_stays_hidden_until_shown() {
+        assert!(should_stay_hidden(true, false));
+        assert!(!should_stay_hidden(true, true));
+        assert!(!should_stay_hidden(false, false));
+        assert!(!should_stay_hidden(false, true));
     }
 }
