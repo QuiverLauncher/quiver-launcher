@@ -12,6 +12,8 @@ import {
   Disc3,
   Eye,
   EyeOff,
+  FolderDown,
+  FolderInput,
   FolderOpen,
   Gamepad2,
   HardDriveDownload,
@@ -39,7 +41,7 @@ import type { TvApp } from "../bridge";
 import { isInstalled } from "../bridge";
 import { isCustom, isLocal, isOwn } from "../../custom";
 import { foldersOn, shortcutRequest, shortcutsOn, steamRunsUsNote } from "../../detail";
-import { canGet, pulledVerified, updatesByItself, useLauncher, versionKnown } from "../../store";
+import { canGet, movable, pulledVerified, updatesByItself, useLauncher, versionKnown } from "../../store";
 import { bare, versionLabel } from "../../versions";
 import { toggleHidden } from "../../browse-hidden";
 import { cacheOf, isSelected, withSelected } from "../../cache";
@@ -183,6 +185,8 @@ export function AppOptionsDrawer({
     setPrereleases,
     reinstall,
     get,
+    askPlace,
+    appMoves,
   } = useLauncher();
 
   const [sub, setSub] = useState<SubDrawer>(null);
@@ -495,6 +499,47 @@ export function AppOptionsDrawer({
       detail: t`Create a desktop shortcut that starts this game`,
       run: () => runShortcut(native.createShortcut),
     });
+  }
+  if (foldersOn(config.os) && !busy && !isLocal(app.id)) {
+    if (appMoves[app.id]) {
+      rows.push({
+        kind: "action",
+        id: "move-to",
+        group: filesGroup,
+        icon: <FolderInput aria-hidden="true" />,
+        label: t`Moving…`,
+        disabled: true,
+        run: () => {},
+      });
+    } else if (installed && movable(install)) {
+      rows.push({
+        kind: "action",
+        id: "move-to",
+        group: filesGroup,
+        icon: <FolderInput aria-hidden="true" />,
+        label: t`Move to…`,
+        detail: t`Move this game to another folder or drive`,
+        chevron: true,
+        run: () => {
+          onClose();
+          askPlace(latest);
+        },
+      });
+    } else if (!installed && canGet(latest, config.os) && !pulledVerified(latest)) {
+      rows.push({
+        kind: "action",
+        id: "install-to",
+        group: filesGroup,
+        icon: <FolderDown aria-hidden="true" />,
+        label: t`Install to…`,
+        detail: t`Choose which folder or drive to install to`,
+        chevron: true,
+        run: () => {
+          onClose();
+          askPlace(latest);
+        },
+      });
+    }
   }
   if (installed && foldersOn(config.os)) {
     rows.push({

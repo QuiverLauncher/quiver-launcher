@@ -577,9 +577,17 @@ type Launcher = {
   consoleFolderOf: (id: string) => string | undefined;
   /**
    * Makes `to` the folder new apps install in, moving nothing: the apps in the old one stay there and play from it,
-   * which becomes one more apps folder. Apps already in `to` become its own again.
+   * which becomes one more apps folder. Apps already in `to` become its own again. When `keepOld` is true (Make
+   * default on an existing folder row), the previous default stays in `settings.extraAppsFolders` even if empty.
    */
-  switchAppsFolder: (to: string) => Promise<void>;
+  switchAppsFolder: (to: string, options?: { keepOld?: boolean }) => Promise<void>;
+  /**
+   * Saves `path` as an additional apps folder in Settings › Apps (kept even when empty) and marks any ad-hoc installs
+   * already directly inside it as belonging to that apps folder. Resolves to how many existing installs were adopted.
+   */
+  addAppsFolder: (path: string) => Promise<number>;
+  /** Removes a saved secondary apps folder from Settings › Apps without deleting any files on disk. */
+  removeAppsFolder: (path: string) => void;
   /**
    * Points a moved apps folder (`from`) at where its apps are now (`to`), updating each matched app's recorded path
    * (and copies/launch paths inside it) without moving any files. If `changeDefault` is true (default when `from` is
@@ -627,8 +635,8 @@ export const movable = (install: Install | undefined) => Boolean(install && !ins
 /** `placed`: how many apps are in folders the player chose for each, which moving the apps folder leaves be. */
 export type MovableApps = { inside: MovingApp[]; elsewhere: MovingApp[]; placed: number };
 
-/** A folder apps are installed in: the default, which new apps install in, or another the player's apps are kept in. */
-export type AppsFolder = { path: string; default: boolean; apps: MovingApp[] };
+/** A folder apps are installed in: the default, which new apps install in, or another the player's apps are kept in or added. */
+export type AppsFolder = { path: string; default: boolean; apps: MovingApp[]; saved?: true };
 
 /**
  * Each system's folder name, by the catalog's console ids (its facets): its usual abbreviation, as its tag shows
@@ -824,8 +832,8 @@ const within = (inner: string, outer: string) => {
   return false;
 };
 
-/** The apps folders: the default (`appsDir`) first, then each other folder apps are kept in, by path. */
-export function appsFolders(installs: Record<string, Install>, appsDir: string): AppsFolder[] {
+/** The apps folders: the default (`appsDir`) first, then each other folder apps are kept in or the player added, by path. */
+export function appsFolders(installs: Record<string, Install>, appsDir: string, extraFolders: readonly string[] = []): AppsFolder[] {
   const { inside, elsewhere } = movableApps(installs);
   const folders: AppsFolder[] = [{ path: appsDir, default: true, apps: [...inside] }];
   for (const app of elsewhere) {
@@ -834,7 +842,62 @@ export function appsFolders(installs: Record<string, Install>, appsDir: string):
     if (folder) folder.apps.push(app);
     else folders.push({ path, default: false, apps: [app] });
   }
+  for (const raw of extraFolders) {
+    const path = raw.trim();
+    if (!path) continue;
+    const folder = folders.find((f) => samePath(f.path, path));
+    if (folder) {
+      if (!folder.default) folder.saved = true;
+    } else {
+      folders.push({ path, default: false, apps: [], saved: true });
+    }
+  }
   return [folders[0], ...folders.slice(1).sort((a, b) => a.path.localeCompare(b.path))];
+}
+
+/** Adds or removes `path` from the saved extra apps folders list, deduplicating by `samePath`. */
+export function withExtraAppsFolder(folders: readonly string[] | undefined, path: string, keep: boolean): string[] | undefined {
+  const trimmed = path.trim();
+  const cleaned = (folders ?? []).filter((f) => f.trim());
+  if (keep) {
+    if (!trimmed) return cleaned.length ? cleaned : undefined;
+    if (cleaned.some((f) => samePath(f, trimmed))) return cleaned;
+    return [...cleaned, trimmed];
+  }
+  const next = cleaned.filter((f) => !samePath(f, trimmed));
+  return next.length ? next : undefined;
+}
+
+/**
+ * Updates `extraAppsFolders` when promoting an existing secondary folder (`newDefault`) to default via Make default:
+ * removes `newDefault` (now `appsDir`) and keeps `oldDefault` saved so swapping defaults never drops an empty folder.
+ */
+export function swappedExtraAppsFolders(folders: readonly string[] | undefined, oldDefault: string, newDefault: string): string[] | undefined {
+  const withoutNew = withExtraAppsFolder(folders, newDefault, false);
+  return withExtraAppsFolder(withoutNew, oldDefault, true);
+}
+
+/** Updates `extraAppsFolders` when a saved folder (`from`) is relocated on disk to `to`. */
+export function relocatedExtraAppsFolders(folders: readonly string[] | undefined, from: string, to: string, appsDir: string): string[] | undefined {
+  if (!folders?.some((f) => samePath(f, from))) return folders?.length ? [...folders] : undefined;
+  const withoutOld = withExtraAppsFolder(folders, from, false);
+  return samePath(to, appsDir) ? withoutOld : withExtraAppsFolder(withoutOld, to, true);
+}
+
+/** Marks any existing ad-hoc (`!inApps`) installs sitting directly inside `folder` as belonging to that apps folder. */
+export function withAppsFolderMarked(installs: Record<string, Install>, appsDir: string, folder: string): { next: Record<string, Install>; adopted: number } {
+  let adopted = 0;
+  const next: Record<string, Install> = {};
+  for (const [id, i] of Object.entries(installs)) {
+    if (i.inApps || !i.dir || i.local || i.installer || !samePath(parentOf(i.dir), folder)) {
+      next[id] = i;
+      continue;
+    }
+    const updated = locatedInApps(i, appsDir, [folder]);
+    if (updated.inApps) adopted++;
+    next[id] = updated;
+  }
+  return adopted ? { next, adopted } : { next: installs, adopted: 0 };
 }
 
 /**
@@ -2076,6 +2139,8 @@ export type Settings = {
   openOwnLauncher?: boolean;
   /** How many downloads run at once (download-slots.ts); unset: DOWNLOADS_AT_ONCE. */
   downloadsAtOnce?: number;
+  /** Additional apps folders added in Settings → Apps → App install folders (kept even when empty). */
+  extraAppsFolders?: string[];
   /** Every new install asks where it goes first (Install to…), whichever button started it. */
   askWhereToInstall?: boolean;
   /** New installs go in a folder for their console inside the apps folder (`groupFolder`). */
@@ -2618,12 +2683,6 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return () => void [off, closed].forEach((o) => o.then((stop) => stop()));
   }, [saved]);
 
-  // Every folder the player's apps are in is a path usage data never carries.
-  const folderPaths = appsFolders(installs, config.appsDir)
-    .map((f) => f.path)
-    .join("\n");
-  useEffect(() => setTelemetryAppsFolders(folderPaths.split("\n")), [folderPaths]);
-
   usePersist("library", allItems);
   usePersist("installs", installs);
   usePersist("catalog", rawCatalog);
@@ -2714,6 +2773,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   }, []);
   const [settings, setSettings] = useState(saved.settings);
   usePersist("settings", settings);
+  // Every folder the player's apps are in is a path usage data never carries.
+  const folderPaths = appsFolders(installs, config.appsDir, settings.extraAppsFolders)
+    .map((f) => f.path)
+    .join("\n");
+  useEffect(() => setTelemetryAppsFolders(folderPaths.split("\n")), [folderPaths]);
   const downloadsAtOnce = settings.downloadsAtOnce ?? DOWNLOADS_AT_ONCE;
   useEffect(() => {
     atOnce.current = downloadsAtOnce;
@@ -3968,7 +4032,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const launch = withReplaced(old && Boolean(i[entry.id]?.wine) !== wine ? launchAcross(old, wine) : old, done.replaced, done.dir);
         // Kept where it was, or in the folder it went in: one that's an apps folder already is one of its apps.
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
-        const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
+        const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir, now.current.settings.extraAppsFolders).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
         return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
@@ -4866,7 +4930,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const placed = locatedInApps(
         install,
         config.appsDir,
-        appsFolders(now.current.installs, config.appsDir).map((f) => f.path),
+        appsFolders(now.current.installs, config.appsDir, now.current.settings.extraAppsFolders).map((f) => f.path),
       );
       // From its page it may not be in the library yet.
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
@@ -4988,10 +5052,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     dismiss: (id) => setJobs(({ [id]: _, ...rest }) => rest),
     fail: (id, error) => fail(id, error),
     movableApps: () => movableApps(installs),
-    appsFolders: () => appsFolders(installs, config.appsDir),
+    appsFolders: () => appsFolders(installs, config.appsDir, settings.extraAppsFolders),
     sortPlan: () => sortPlan(installs, config.appsDir, catalog, consoleNames, ownConsoles, settings),
     consoleFolderOf: (id) => (catalog[id] && !isLocal(id) ? systemKey(withOwnConsoles(catalog[id], ownConsoles[id])) : undefined),
-    async switchAppsFolder(to) {
+    async addAppsFolder(path) {
+      const trimmed = path.trim();
+      if (!trimmed) return 0;
+      setSettings((s) => ({ ...s, extraAppsFolders: withExtraAppsFolder(s.extraAppsFolders, trimmed, true) }));
+      const { next, adopted } = withAppsFolderMarked(now.current.installs, config.appsDir, trimmed);
+      if (adopted > 0) {
+        await native.writeState("installs", next);
+        setInstalls((i) => withAppsFolderMarked(i, config.appsDir, trimmed).next);
+      }
+      track("apps_folder_added", { adopted });
+      return adopted;
+    },
+    removeAppsFolder(path) {
+      setSettings((s) => ({ ...s, extraAppsFolders: withExtraAppsFolder(s.extraAppsFolders, path, false) }));
+      track("apps_folder_removed", {});
+    },
+    async switchAppsFolder(to, options) {
       const from = config.appsDir;
       if (samePath(to, from)) return;
       // Saved before the default changes, so even a launcher closed mid-way finds every app: each one in the old folder
@@ -5003,6 +5083,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setInstalls((i) => ownedBy(i, switched.appsDir));
       setConfig((c) => ({ ...c, appsDir: switched.appsDir }));
       setTelemetryAppsDir(switched.appsDir);
+      if (options?.keepOld) {
+        setSettings((s) => ({ ...s, extraAppsFolders: swappedExtraAppsFolders(s.extraAppsFolders, from, switched.appsDir) }));
+      }
       track("apps_folder_changed", { kept: movableApps(installs).inside.length });
     },
     async relocateAppsFolder(from, to, found, options) {
@@ -5019,6 +5102,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!samePath(newAppsDir, oldAppsDir)) {
         setConfig((c) => ({ ...c, appsDir: newAppsDir }));
         setTelemetryAppsDir(newAppsDir);
+      }
+      if (now.current.settings.extraAppsFolders?.some((f) => samePath(f, from))) {
+        setSettings((s) => ({ ...s, extraAppsFolders: relocatedExtraAppsFolders(s.extraAppsFolders, from, to, newAppsDir) }));
       }
       // Clear any previous "folder isn't there any more" errors for the apps we just relocated.
       const ids = new Set(found.map((f) => f.id));
@@ -5161,7 +5247,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const home = key ? consoleHome(key, settings, consoleNames) : sorted && install.group ? { group: install.group } : undefined;
         const group = home && "group" in home ? home.group : undefined;
         // A console folder elsewhere is the player's for those apps alone, which moving the apps folder leaves be.
-        const listed = !(home && "path" in home) && appsFolders(installs, config.appsDir).some((f) => samePath(f.path, to));
+        const listed = !(home && "path" in home) && appsFolders(now.current.installs, config.appsDir, now.current.settings.extraAppsFolders).some((f) => samePath(f.path, to));
         const moved = await native.moveApp(id, install.folder, install.dir, home ? consoleHomePath(home, to) : to, { inApps: listed, group });
         setInstalls((i) => {
           const now = i[id];

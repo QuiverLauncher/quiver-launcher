@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -727,6 +727,41 @@ describe("several apps folders", () => {
       ["D:\\Games", true, ["here"]],
       ["C:/QuiverLauncher3/Apps", false, ["zelda", "mario"]],
     ]);
+  });
+
+  it("includes saved extra folders even when empty, deduplicates against default and existing folders, and supports add/remove/swap/relocate/adopt", () => {
+    const folders = appsFolders(installs, "D:\\Games", [
+      "d:/games/",
+      "E:\\BackupApps",
+      "c:\\quiverlauncher3\\apps",
+      "E:/BackupApps/",
+    ]);
+    expect(folders.map((f) => [f.path, f.default, Boolean(f.saved), f.apps.map((a) => a.id)])).toEqual([
+      ["D:\\Games", true, false, ["here"]],
+      ["C:/QuiverLauncher3/Apps", false, true, ["zelda", "mario"]],
+      ["E:\\BackupApps", false, true, []],
+    ]);
+
+    expect(withExtraAppsFolder(undefined, "E:\\BackupApps", true)).toEqual(["E:\\BackupApps"]);
+    expect(withExtraAppsFolder(["E:\\BackupApps"], "e:/backupapps/", true)).toEqual(["E:\\BackupApps"]);
+    expect(withExtraAppsFolder(["E:\\BackupApps"], "e:/backupapps/", false)).toBeUndefined();
+
+    expect(swappedExtraAppsFolders(["E:\\BackupApps"], "D:\\Games", "e:/backupapps")).toEqual(["D:\\Games"]);
+    expect(relocatedExtraAppsFolders(["E:\\BackupApps"], "e:/backupapps", "F:\\MovedApps", "D:\\Games")).toEqual(["F:\\MovedApps"]);
+    expect(relocatedExtraAppsFolders(["E:\\BackupApps"], "e:/backupapps", "d:/games", "D:\\Games")).toBeUndefined();
+
+    const withExistingInDefault = {
+      ...installs,
+      renamed: { ...base, folder: "renamed", dir: "D:\\Games\\RenamedV3", inApps: true as const },
+    };
+    const { next, adopted } = withAppsFolderMarked(withExistingInDefault, "D:\\Games", "E:/Fast SSD");
+    expect(adopted).toBe(1);
+    expect(next.placed.inApps).toBe(true);
+    expect(next.renamed).toBe(withExistingInDefault.renamed);
+    expect(next.msi.inApps).toBeUndefined();
+    expect(appsFolders(next, "D:\\Games", ["E:/Fast SSD"]).find((f) => f.path === "E:/Fast SSD")?.apps.map((a) => a.id)).toEqual(["placed"]);
+    // Calling again on an already-marked folder adopts 0.
+    expect(withAppsFolderMarked(next, "D:\\Games", "E:/Fast SSD").adopted).toBe(0);
   });
 
   it("keeps the default's apps where they are before another folder becomes the default", () => {
