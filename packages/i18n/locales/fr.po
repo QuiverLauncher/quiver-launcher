@@ -3725,6 +3725,11 @@ msgstr "Choisissez « Créer un jeton sur GitLab », puis connectez-vous à GitL
 msgid "Choose edition for {0}"
 msgstr ""
 
+#: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
+msgid "Choose executable"
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose executable…"
@@ -9409,6 +9414,10 @@ msgstr "Pas dans votre bibliothèque"
 msgid "Not installed"
 msgstr "Non installé"
 
+#: ../../apps/launcher/src/sort.ts
+msgid "Not installed first"
+msgstr ""
+
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "not installed on this computer"
 msgstr "non installée sur cet ordinateur"
@@ -10362,14 +10371,6 @@ msgstr ""
 #. placeholder {0}: fileName(path)
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Play will start {0}."
-msgstr ""
-
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Play with"
-msgstr "Jouer avec"
-
-#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
-msgid "Play with menu"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -13897,6 +13898,11 @@ msgstr ""
 msgid "The apps installed on this computer most lately first."
 msgstr "Les apps installées le plus récemment sur cet ordinateur d'abord."
 
+#. Tooltip on the library's Not installed first sort
+#: ../../apps/launcher/src/sort.ts
+msgid "The apps not installed on this computer first."
+msgstr ""
+
 #. Tooltip on the library's Top rated sort
 #: ../../apps/launcher/src/sort.ts
 msgid "The apps players rate best first."
@@ -14084,12 +14090,12 @@ msgid "The problem you reported with {app} was fixed. Thanks!"
 msgstr "Le problème que vous avez signalé sur {app} a été corrigé. Merci !"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "The programs Play offers are under Play with in the app's menu."
-msgstr "Les programmes que propose Jouer se trouvent sous Jouer avec, dans le menu de l'app."
+msgid "The programs Play offers are under Choose executable in the app's Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx
-msgid "The programs you picked under Play with in its menu."
-msgstr "Les programmes choisis sous Jouer avec, dans son menu."
+msgid "The programs you picked under Choose executable in its Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "The release's files Quiver doesn't offer. They may not run on your computer."

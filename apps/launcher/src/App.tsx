@@ -2547,7 +2547,7 @@ function AppPage({
   const item = library.find((i) => i.id === id);
   // The player's own name and artwork, live as they change them.
   const entry = withOverrides(catalog[id] ?? opened, item?.overrides, cachedArt);
-  const switchable = useListed(entry).filter((app) => !library.some((i) => i.id === app.id));
+  const switchable = useListed(entry).filter((app) => !installs[app.id]);
   const install = installs[entry.id];
   const job = jobs[entry.id];
   // The other way to start a port that has its own launcher window, beside Play.
@@ -3076,10 +3076,10 @@ function AppPage({
               <Tags id={item.id} />
             </div>
 
-            {(isOwn(item.id) || isLocal(item.id)) && (
+            {isOwn(item.id) && (
               <div className="flex flex-col gap-2 border-t border-line pt-3">
-                {isOwn(item.id) && <ChangeGame id={item.id} />}
-                {isLocal(item.id) && <LinkToCatalog id={item.id} />}
+                <ChangeGame id={item.id} />
+                {switchable.length === 0 && <LinkToCatalog id={item.id} />}
               </div>
             )}
           </section>
@@ -4748,7 +4748,7 @@ export function SavesPlacesPrompt() {
   );
 }
 
-/** Play, for an app with more than one of its programs picked (its menu's Play with): which one starts. */
+/** Play, for an app with more than one of its programs picked (Manage → Choose executable): which one starts. */
 function ProgramPrompt() {
   const { choosingProgram: choice, chooseProgram, installs, catalog, play, setLaunch } = useLauncher();
   if (!choice?.programs.length) return null;
@@ -4785,7 +4785,7 @@ function ProgramPrompt() {
           {remember ? (
             <Trans>Its folder has more than one program, and the catalog doesn&apos;t say which starts it here. Play remembers the one you pick: change it in Launch options.</Trans>
           ) : (
-            <Trans>The programs Play offers are under Play with in the app&apos;s menu.</Trans>
+            <Trans>The programs Play offers are under Choose executable in the app&apos;s Manage menu.</Trans>
           )}
         </p>
       </div>

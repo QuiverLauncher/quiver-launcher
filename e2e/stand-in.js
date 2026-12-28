@@ -173,6 +173,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     find_existing_install: ({ path }) => files.existingInstalls?.[path] ?? null,
     controllers: () => [],
     list_protons: () => [],
+    list_programs: ({ folder }) => files.programs?.[folder] ?? [],
     prefix_layout: () => "other",
     flatten_prefix: () => null,
     automatic_runner: () => null,

@@ -656,7 +656,8 @@ test("All: X opens Sort at the order there is; each sort orders the games, flash
       "Recently installed": (o) => o[0] === "App 1",
     };
     const names = [];
-    for (let i = 0; i < 10; i++) {
+    // Step through every sort row (every row except the trailing "Installed only" toggle).
+    for (let i = 0; i === 0 || i < names.length - 2; i++) {
       await press(s, "West");
       await list.waitFor();
       // From the order there is (an effect after the list shows).

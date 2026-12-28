@@ -3725,6 +3725,11 @@ msgstr "選擇“在 GitLab 上建立權杖”，然後登入 GitLab。"
 msgid "Choose edition for {0}"
 msgstr ""
 
+#: ../../apps/launcher/src/card-menu.tsx
+#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
+msgid "Choose executable"
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose executable…"
@@ -9409,6 +9414,10 @@ msgstr "不在你的遊戲庫中"
 msgid "Not installed"
 msgstr "未安裝"
 
+#: ../../apps/launcher/src/sort.ts
+msgid "Not installed first"
+msgstr ""
+
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "not installed on this computer"
 msgstr "未安裝在此電腦上"
@@ -10362,14 +10371,6 @@ msgstr ""
 #. placeholder {0}: fileName(path)
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Play will start {0}."
-msgstr ""
-
-#: ../../apps/launcher/src/card-menu.tsx
-msgid "Play with"
-msgstr "使用以下方式遊玩"
-
-#: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
-msgid "Play with menu"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -13897,6 +13898,11 @@ msgstr ""
 msgid "The apps installed on this computer most lately first."
 msgstr "最近安裝在這台電腦上的應用程式在前。"
 
+#. Tooltip on the library's Not installed first sort
+#: ../../apps/launcher/src/sort.ts
+msgid "The apps not installed on this computer first."
+msgstr ""
+
 #. Tooltip on the library's Top rated sort
 #: ../../apps/launcher/src/sort.ts
 msgid "The apps players rate best first."
@@ -14084,12 +14090,12 @@ msgid "The problem you reported with {app} was fixed. Thanks!"
 msgstr "你報告的 {app} 問題已修復。謝謝！"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "The programs Play offers are under Play with in the app's menu."
-msgstr "在應用程式選單的“使用以下方式遊玩”中，可以找到“遊玩”提供的程式。"
+msgid "The programs Play offers are under Choose executable in the app's Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/tv/programs/ProgramPrompt.tsx
-msgid "The programs you picked under Play with in its menu."
-msgstr "你在其選單的「使用以下方式遊玩」中選擇的程式。"
+msgid "The programs you picked under Choose executable in its Manage menu."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "The release's files Quiver doesn't offer. They may not run on your computer."

@@ -28,7 +28,10 @@ pub fn tv_launch_args() -> LaunchArgs {
 /// Async so it runs off the main thread: window calls from a synchronous command can deadlock on Windows.
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn tv_focus(window: tauri::WebviewWindow) -> bool {
+pub async fn tv_focus(app: tauri::AppHandle, window: tauri::WebviewWindow) -> bool {
+    if crate::shortcut_play::is_hidden_host(&app, &window) {
+        return false;
+    }
     let _ = window.unminimize();
     let _ = window.show();
     // tao tries SetForegroundWindow, then again after a simulated Alt press.
@@ -57,7 +60,10 @@ pub async fn tv_focus(_window: tauri::WebviewWindow) -> bool {
 /// when there's none (or it's gone). Resolves to the monitor used.
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn tv_use_monitor(window: tauri::WebviewWindow, name: Option<String>) -> Result<Option<String>, String> {
+pub async fn tv_use_monitor(app: tauri::AppHandle, window: tauri::WebviewWindow, name: Option<String>) -> Result<Option<String>, String> {
+    if crate::shortcut_play::is_hidden_host(&app, &window) {
+        return Ok(window.current_monitor().ok().flatten().and_then(|m| m.name().cloned()));
+    }
     // Steam's Game Mode (gamescope) owns the display and must stay fullscreen.
     if crate::in_game_mode() {
         return Ok(window.current_monitor().ok().flatten().and_then(|m| m.name().cloned()));

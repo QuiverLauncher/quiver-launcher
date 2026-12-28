@@ -1,6 +1,6 @@
 /**
  * Play's question in TV mode, which of an app's programs starts (store.tsx's `choosingProgram`), with the controller:
- * the programs the player picked under Play with, or, when the app's folder doesn't say, the ones in it, and the pick
+ * the programs the player picked under Choose executable, or, when the app's folder doesn't say, the ones in it, and the pick
  * kept as its program. The desktop's is App.tsx's ProgramPrompt.
  */
 import { useEffect, useRef, useState } from "react";
@@ -80,7 +80,7 @@ export function ProgramPrompt() {
           <p className={TV_DIALOG_LEAD}>
             {choice.remember
               ? t`Its folder has more than one program, and the catalog doesn't say which starts it here. Play remembers the one you pick.`
-              : t`The programs you picked under Play with in its menu.`}
+              : t`The programs you picked under Choose executable in its Manage menu.`}
           </p>
           <ul ref={listRef} className={TV_ASSET_LIST}>
             {programs.map((path, i) => (
