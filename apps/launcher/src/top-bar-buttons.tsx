@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, UserRound, Volume2, VolumeX } from "lucide-react";
+import { staticAvatarUrl } from "@quiverlauncher/ui";
 import { menuArrows } from "./card-menu";
 import { safeAreaInsets, zoom } from "./zoom";
 import { t } from "@lingui/core/macro";
@@ -709,14 +710,15 @@ export function TopBarOverflowMenu({
   }
   const acts = expanded.filter((b) => !isPageButton(b));
   const pages = expanded.filter((b) => isPageButton(b));
+  const avatarSrc = staticAvatarUrl(accountAvatar);
   const iconOf = (b: TopBarButton): ReactNode => {
-    if (b === "account" && accountAvatar && brokenAvatar !== accountAvatar) {
+    if (b === "account" && avatarSrc && brokenAvatar !== avatarSrc) {
       return (
         <img
-          src={accountAvatar}
+          src={avatarSrc}
           alt=""
           className="size-4 shrink-0 rounded-full object-cover"
-          onError={() => setBrokenAvatar(accountAvatar)}
+          onError={() => setBrokenAvatar(avatarSrc)}
         />
       );
     }

@@ -13,6 +13,7 @@ import { msg, t } from "@lingui/core/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Feedback, FeedbackSpecs, FeedbackTier, Os } from "@quiverlauncher/api";
+import { staticAvatarUrl } from "@quiverlauncher/ui";
 import { native, type Config } from "./native";
 import { signedOutWhenRefreshFails } from "./auth-client";
 import { errorText } from "./boundary";
@@ -364,7 +365,7 @@ function ConvexAccountState({
         ? {
             id: me._id,
             name: me.displayName,
-            ...(me.avatar ? { avatar: me.avatar } : {}),
+            ...(me.avatar ? { avatar: staticAvatarUrl(me.avatar) } : {}),
             role: me.role,
             provider: me.provider,
             createdAt: me._creationTime,

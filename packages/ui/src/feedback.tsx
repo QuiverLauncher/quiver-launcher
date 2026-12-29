@@ -9,6 +9,7 @@ import { msg, t } from "@lingui/core/macro";
 import type { FeedbackSpecs, FeedbackTier } from "@quiverlauncher/api";
 import { i18n } from "@quiverlauncher/i18n";
 import { OS_ICONS, OS_NAMES, Score } from "./index";
+import { staticAvatarUrl } from "./avatar";
 
 export type ReviewResult = FeedbackTier;
 
@@ -54,15 +55,16 @@ const AVATAR_TONES = [
 /** Reviewer avatar image with deterministic tinted monogram circle fallback. */
 export function ReviewAvatar({ name, avatar, className = "" }: { name: string; avatar?: string; className?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  if (avatar && broken !== avatar) {
+  const src = staticAvatarUrl(avatar);
+  if (src && broken !== src) {
     return (
       <img
         className={`avatar h-8 w-8 shrink-0 rounded-full border border-line object-cover ${className}`.trim()}
-        src={avatar}
+        src={src}
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setBroken(avatar)}
+        onError={() => setBroken(src)}
       />
     );
   }

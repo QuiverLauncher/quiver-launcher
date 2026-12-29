@@ -15,6 +15,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { AlertKind } from "./markdown";
+export { staticAvatarUrl } from "./avatar";
 
 export const OS_NAMES: Record<string, string> = {
   windows: "Windows",
