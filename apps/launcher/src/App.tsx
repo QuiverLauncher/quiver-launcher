@@ -10,7 +10,7 @@ import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
-import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
+import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, Camera, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Upload, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -162,6 +162,7 @@ export function App() {
   // Browse, once shown, is kept while the player is in the library, as the library is while they're in Browse (kept-screen.tsx).
   const [browseShown, setBrowseShown] = useState(tab === "browse");
   const [signingIn, setSigningIn] = useState(false);
+  const [editingAvatar, setEditingAvatar] = useState(false);
   // Read before this start counts as one (useTelemetrySetup).
   const [settingUp, setSettingUp] = useState(() => showsSetup(settings));
   const [adding, setAdding] = useState(false);
@@ -755,7 +756,7 @@ export function App() {
           const nameText = name && <span className={pageBtn ? TOPBAR_PAGE_NAME_CLASS : TOPBAR_ACTION_NAME_CLASS}>{name}</span>;
           switch (b) {
             case "account":
-              return <AccountButton key={b} onSignIn={() => setSigningIn(true)} named={Boolean(name)} />;
+              return <AccountButton key={b} onSignIn={() => setSigningIn(true)} onEditAvatar={() => setEditingAvatar(true)} named={Boolean(name)} />;
             case "layout":
             case "grid":
             case "row": {
@@ -1052,6 +1053,7 @@ export function App() {
         </Suspense>
       )}
       {signingIn && <SignIn onClose={() => setSigningIn(false)} />}
+      {editingAvatar && accountUser && <ProfilePictureDialog onClose={() => setEditingAvatar(false)} />}
       {announcementsOpen && <AnnouncementsDialog onClose={() => setAnnouncementsOpen(false)} />}
       {adding && <AddApp onClose={() => setAdding(false)} onOpen={openApp} />}
       {!bigTv && <ChooseFile />}
@@ -4209,7 +4211,7 @@ function Customize({ id, compact }: { id: string; compact?: boolean }) {
 }
 
 /** `named`: the player's name (or Sign in) beside the icon, as Show button names has the other buttons'; else the icon alone. */
-function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: boolean }) {
+function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void; onEditAvatar: () => void; named?: boolean }) {
   const { ready, user } = useAccount();
   const { unsynced, signOut } = useLauncher();
   const [asked, setAsked] = useState(false);
@@ -4241,12 +4243,14 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
                 <img
                   src={avatar}
                   alt=""
-                  className="size-5 flex-none rounded-full object-cover"
+                  width={24}
+                  height={24}
+                  className="size-6 flex-none rounded-full object-cover"
                   onError={() => setBrokenAvatar(user.avatar ?? null)}
                 />
               ) : (
-                <span className="inline-flex size-5 flex-none items-center justify-center rounded-full border border-line bg-field text-muted">
-                  <UserRound size={12} aria-hidden="true" />
+                <span className="inline-flex size-6 flex-none items-center justify-center rounded-full border border-line bg-field text-muted">
+                  <UserRound size={14} aria-hidden="true" />
                 </span>
               )}
               <span className={named ? 'min-w-0 truncate max-[520px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden [.tv-mode_&]:hidden' : "hidden"}>{user.name}</span>
@@ -4285,6 +4289,9 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
                     <Mail size={15} aria-hidden="true" /> <Trans>Add an email</Trans>
                   </button>
                 )}
+                <button className="flex items-center gap-2 [&>svg]:text-text-3" role="menuitem" onClick={() => (onEditAvatar(), close())}>
+                  <Camera size={15} aria-hidden="true" /> <Trans>Profile picture</Trans>
+                </button>
                 <button className="flex items-center gap-2 [&>svg]:text-text-3" role="menuitem" onClick={() => (unsynced ? setAsked(true) : void signOut().then(close))}>
                   <LogOut size={15} aria-hidden="true" /> <Trans>Sign out</Trans>
                 </button>
@@ -4306,6 +4313,168 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
         </button>
       )}
     </div>
+  );
+}
+
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+const AVATAR_ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
+
+/** Lets a signed-in player upload or remove their profile picture without leaving Quiver Launcher. */
+function ProfilePictureDialog({ onClose }: { onClose: () => void }) {
+  const { user, checkAvatarAvailable, uploadAvatar, removeAvatar } = useAccount();
+  const [available, setAvailable] = useState<boolean | undefined>(undefined);
+  const [busy, setBusy] = useState<"uploading" | "removing" | null>(null);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let live = true;
+    void (checkAvatarAvailable ? checkAvatarAvailable() : Promise.resolve(false)).then((ok) => {
+      if (live) setAvailable(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, [checkAvatarAvailable]);
+
+  const avatar = user?.avatar && brokenAvatar !== user.avatar ? user.avatar : null;
+
+  async function onPick(file: File | undefined) {
+    if (!file || !uploadAvatar) return;
+    setStatus("");
+    setError("");
+    if (file.type && !AVATAR_ALLOWED_TYPES.has(file.type)) {
+      setError(t`Choose a PNG, JPEG, WebP, GIF, or AVIF image.`);
+      return;
+    }
+    if (file.size === 0 || file.size > AVATAR_MAX_BYTES) {
+      setError(t`Profile pictures must be 5 MB or smaller.`);
+      return;
+    }
+    setBusy("uploading");
+    try {
+      await uploadAvatar(file);
+      setBrokenAvatar(null);
+      setStatus(t`Profile picture updated.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t`Couldn't upload your profile picture. Try again.`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onRemove() {
+    if (!removeAvatar) return;
+    setStatus("");
+    setError("");
+    setBusy("removing");
+    try {
+      await removeAvatar();
+      setBrokenAvatar(null);
+      setStatus(t`Profile picture removed.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t`Couldn't remove your profile picture. Try again.`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Dialog label={t`Profile picture`} onClose={onClose}>
+      <div className={DETAIL_BODY_CLASS}>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <Trans>Profile picture</Trans>
+        </h2>
+        <div className="flex flex-wrap items-center gap-4 py-2">
+          <div className="flex size-20 flex-none items-center justify-center overflow-hidden rounded-full border border-line bg-field">
+            {avatar ? (
+              <img
+                src={avatar}
+                alt=""
+                width={80}
+                height={80}
+                className="size-full object-cover"
+                onError={() => setBrokenAvatar(user?.avatar ?? null)}
+              />
+            ) : (
+              <UserRound size={32} className="text-muted" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {available !== false && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    aria-label={t`Choose a profile picture`}
+                    className="sr-only"
+                    disabled={busy !== null || available === undefined}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      void onPick(file);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={`${BTN_PRIMARY} inline-flex items-center gap-1.5`}
+                    disabled={busy !== null || available === undefined}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    {busy === "uploading" ? (
+                      <Trans>Uploading…</Trans>
+                    ) : user?.avatar ? (
+                      <Trans>Change picture</Trans>
+                    ) : (
+                      <Trans>Upload picture</Trans>
+                    )}
+                  </button>
+                </>
+              )}
+              {user?.avatar && (
+                <button
+                  type="button"
+                  className={BTN_SECONDARY}
+                  disabled={busy !== null}
+                  onClick={() => void onRemove()}
+                >
+                  {busy === "removing" ? <Trans>Removing…</Trans> : <Trans>Remove picture</Trans>}
+                </button>
+              )}
+            </div>
+            {available === false ? (
+              <p className="muted m-0 text-xs text-muted">
+                <Trans>Profile picture uploads aren't available right now.</Trans>
+              </p>
+            ) : (
+              <p className="muted m-0 text-xs text-muted">
+                <Trans>PNG, JPEG, WebP, GIF, or AVIF up to 5 MB. Cropped to a square.</Trans>
+              </p>
+            )}
+          </div>
+        </div>
+        {status && (
+          <p role="status" className="m-0 text-[13px] text-green">
+            {status}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="m-0 text-[13px] text-danger">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end pt-1">
+          <button type="button" className={BTN_SECONDARY} onClick={onClose}>
+            <Trans>Done</Trans>
+          </button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

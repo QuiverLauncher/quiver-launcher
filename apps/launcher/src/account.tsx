@@ -112,6 +112,12 @@ export type Account = {
   setAnalytics: (enabled: boolean) => Promise<void>;
   /** The account's cloud saves (cloud-saves.ts, the website's cloudSaves); null signed out. */
   cloudSaves: CloudApi | null;
+  /** Checks whether the site currently supports profile picture uploads. */
+  checkAvatarAvailable?: () => Promise<boolean>;
+  /** Uploads a new profile picture for the signed-in account and returns its CDN URL. Rejects with a message to show. */
+  uploadAvatar?: (file: File) => Promise<string>;
+  /** Removes the signed-in account's profile picture. Rejects with a message to show. */
+  removeAvatar?: () => Promise<void>;
 };
 
 /** The signed-in account, as the website's users.me has it. */
@@ -159,6 +165,8 @@ const REVIEW_FAILED = msg`Couldn't save your feedback. Try again.`;
 
 const CORRECTION_FAILED = msg`Couldn't send it. Try again.`;
 const SETUP_FAILED = msg`Couldn't share it. Try again.`;
+const AVATAR_UPLOAD_FAILED = msg`Couldn't upload your profile picture. Try again.`;
+const AVATAR_REMOVE_FAILED = msg`Couldn't remove your profile picture. Try again.`;
 
 const AccountContext = createContext<Account | null>(null);
 export const useAccount = () => useContext(AccountContext)!;
@@ -220,6 +228,10 @@ const fns = {
   cloudFinish: ref("action", "cloudSaves:finishUpload"),
   cloudDownload: ref("action", "cloudSaves:download"),
   cloudRemove: ref("mutation", "cloudSaves:remove"),
+  avatarAvailable: ref("query", "avatars:available"),
+  avatarUploadUrl: ref("mutation", "avatars:generateUploadUrl"),
+  avatarSave: ref("action", "avatarsNode:save"),
+  avatarRemove: ref("mutation", "avatars:remove"),
   github: [ref("mutation", "auth:startSignInGithub"), ref("mutation", "auth:completeSignInGithub")],
   discord: [ref("mutation", "auth:startSignInDiscord"), ref("mutation", "auth:completeSignInDiscord")],
 };
@@ -470,6 +482,31 @@ function ConvexAccountState({
       },
       unshareList: async (slug) => void (await client.mutation(fns.unshareList, { slug })),
       setAnalytics: async (enabled) => void (await actionsRef.current.setAnalytics({ enabled })),
+      checkAvatarAvailable: () =>
+        (client.query(fns.avatarAvailable, {}) as Promise<boolean>).then(Boolean, () => false),
+      async uploadAvatar(file) {
+        try {
+          const uploadUrl = (await client.mutation(fns.avatarUploadUrl, {})) as string;
+          const response = await fetch(uploadUrl, {
+            method: "POST",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          if (!response.ok) throw new Error(`Upload failed (${response.status})`);
+          const { storageId } = (await response.json()) as { storageId: string };
+          const { avatarUrl } = (await client.action(fns.avatarSave, { storageId })) as { avatarUrl: string };
+          return avatarUrl;
+        } catch (e) {
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(AVATAR_UPLOAD_FAILED));
+        }
+      },
+      async removeAvatar() {
+        try {
+          await client.mutation(fns.avatarRemove, {});
+        } catch (e) {
+          throw new Error(e instanceof ConvexError && typeof e.data === "string" ? e.data : i18n._(AVATAR_REMOVE_FAILED));
+        }
+      },
       cloudSaves,
     }),
     [ready, user, emailLogin, loadAuthProviders, me, items, collections, correctionNotices, cloudSaves, client],
@@ -660,6 +697,24 @@ function TestAccount({ base, returnTo, children }: { base: string; returnTo: str
     async setAnalytics(enabled) {
       setUser((u) => u && { ...u, analyticsOptOut: enabled ? undefined : true });
       await write(call("/analytics", { enabled }));
+    },
+    checkAvatarAvailable: () => call("/avatar/available").then((r) => Boolean(r?.available), () => false),
+    async uploadAvatar(file) {
+      const response = await write(
+        fetch(base + "/avatar/upload", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        }),
+      );
+      const answer = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(answer?.error ?? i18n._(AVATAR_UPLOAD_FAILED));
+      setUser((u) => u && { ...u, avatar: answer.avatarUrl });
+      return answer.avatarUrl as string;
+    },
+    async removeAvatar() {
+      setUser((u) => u && { ...u, avatar: undefined });
+      await write(call("/avatar/remove", {}));
     },
     cloudSaves: user
       ? {

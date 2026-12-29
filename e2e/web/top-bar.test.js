@@ -144,6 +144,26 @@ test("the top bar shows a signed-in player's avatar and falls back to the icon i
     // A broken avatar URL falls back cleanly to the icon.
     api.setAvatar(name, `${origin}/does-not-exist.png`);
     await opened.until(async () => (await account.locator("img").count()) === 0);
+
+    // Players can upload and remove their profile picture directly from the launcher's account menu.
+    await account.click();
+    await page.getByRole("menuitem", { name: "Profile picture" }).click();
+    const avatarDialog = page.getByRole("dialog", { name: "Profile picture" });
+    await avatarDialog.waitFor();
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=",
+      "base64",
+    );
+    await avatarDialog.locator('input[type="file"]').setInputFiles({
+      name: "avatar.png",
+      mimeType: "image/png",
+      buffer: pngBytes,
+    });
+    await avatarDialog.getByText("Profile picture updated.").waitFor();
+    await account.locator("img").waitFor();
+    await avatarDialog.getByRole("button", { name: "Remove picture" }).click();
+    await avatarDialog.getByText("Profile picture removed.").waitFor();
+    await opened.until(async () => (await account.locator("img").count()) === 0);
   } finally {
     await opened.close();
   }
