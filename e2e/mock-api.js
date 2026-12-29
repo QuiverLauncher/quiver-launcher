@@ -949,6 +949,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     setCatalogDefaults: account.setCatalogDefaults,
     /** Makes an account staff on the website ("maintainer", "admin" or "owner"), or a player again with undefined. */
     setRole: account.setRole,
+    /** Sets or clears an account's profile picture URL, as uploading on the website does. */
+    setAvatar: account.setAvatar,
     /** The playlists an account has saved, as libraryCollections keeps them. */
     collections: account.collections,
     reviews: account.reviews,
@@ -1131,6 +1133,7 @@ function mockAccount(entries) {
         user: {
           id: user.id,
           name,
+          ...(user.avatar ? { avatar: user.avatar } : {}),
           provider: user.password ? "password" : "github",
           // Staff on the website: "maintainer", "admin" or "owner"; a player has none here.
           ...(user.role ? { role: user.role } : {}),
@@ -1373,6 +1376,10 @@ function mockAccount(entries) {
     const user = users.get(name);
     if (user) user.role = role;
   };
+  const setAvatar = (name, avatar) => {
+    const user = users.get(name);
+    if (user) user.avatar = avatar || undefined;
+  };
   const collections = (name) => [...(users.get(name)?.collections.values() ?? [])];
-  return { handle, reviews, corrections, setups, resolveCorrection, feedback, lists, analyticsCalls, setAnalytics, setCatalogDefaults, setRole, collections, cloud };
+  return { handle, reviews, corrections, setups, resolveCorrection, feedback, lists, analyticsCalls, setAnalytics, setCatalogDefaults, setRole, setAvatar, collections, cloud };
 }

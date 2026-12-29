@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, Volume2, VolumeX } from "lucide-react";
+import { AppWindow, ArrowLeftRight, Blend, CaseSensitive, CircleUser, Download, Droplets, Expand, EyeOff, Gamepad, LayoutGrid, Megaphone, MessagesSquare, Minimize, MonitorCog, Moon, Palette, PanelLeft, PanelTop, Plus, RectangleHorizontal, Settings as SettingsIcon, Square, SquareDashed, Sun, SunMoon, Trash2, Tv, UserRound, Volume2, VolumeX } from "lucide-react";
 import { menuArrows } from "./card-menu";
 import { safeAreaInsets, zoom } from "./zoom";
 import { t } from "@lingui/core/macro";
@@ -672,6 +672,7 @@ export function TopBarOverflowMenu({
   sidebarFits,
   themeName,
   accountName,
+  accountAvatar,
   badges,
   onAct,
   onSettings,
@@ -685,12 +686,14 @@ export function TopBarOverflowMenu({
   sidebarFits: boolean;
   themeName: string;
   accountName?: string;
+  accountAvatar?: string;
   badges?: Partial<Record<TopBarButton, number>>;
   onAct: (b: TopBarButton) => void;
   onSettings: () => void;
   onClose: () => void;
 }) {
   const { settings, config } = useLauncher();
+  const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   const tv = tvModeOn(settings, config);
   const full = Boolean(settings.fullscreen);
   const muted = Boolean(settings.soundMuted);
@@ -707,6 +710,23 @@ export function TopBarOverflowMenu({
   const acts = expanded.filter((b) => !isPageButton(b));
   const pages = expanded.filter((b) => isPageButton(b));
   const iconOf = (b: TopBarButton): ReactNode => {
+    if (b === "account" && accountAvatar && brokenAvatar !== accountAvatar) {
+      return (
+        <img
+          src={accountAvatar}
+          alt=""
+          className="size-4 shrink-0 rounded-full object-cover"
+          onError={() => setBrokenAvatar(accountAvatar)}
+        />
+      );
+    }
+    if (b === "account" && accountName) {
+      return (
+        <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-line bg-field text-muted">
+          <UserRound size={10} aria-hidden="true" />
+        </span>
+      );
+    }
     if (b === "sound" && muted) return <VolumeX size={16} aria-hidden="true" />;
     if (b === "fullscreen" && full) return <Minimize size={16} aria-hidden="true" />;
     if (b === "theme") return settings.theme === "light" ? <Sun size={16} aria-hidden="true" /> : settings.theme === "dark" ? <Moon size={16} aria-hidden="true" /> : <MonitorCog size={16} aria-hidden="true" />;
