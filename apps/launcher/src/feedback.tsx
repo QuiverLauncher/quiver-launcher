@@ -167,7 +167,7 @@ function splitMasonryColumns(items: readonly Feedback[]): [Feedback[], Feedback[
 }
 
 /** Single review card with semantic left accent, compact header, readable clamped body, and zero empty stretching. */
-function ReviewCard({ review, isOwn }: { review: Feedback; isOwn: boolean }) {
+function ReviewCard({ review, isOwn, ownAvatar }: { review: Feedback; isOwn: boolean; ownAvatar?: string }) {
   const [expanded, setExpanded] = useState(false);
   const tier = tierOf(review);
   const body = review.body.trim();
@@ -180,7 +180,7 @@ function ReviewCard({ review, isOwn }: { review: Feedback; isOwn: boolean }) {
     >
       <div className="review-header flex items-start justify-between gap-2.5">
         <div className="review-author flex min-w-0 items-center gap-2.5">
-          <ReviewAvatar name={review.author} />
+          <ReviewAvatar name={review.author} avatar={isOwn ? ownAvatar : review.avatar} />
           <div className="flex min-w-0 flex-col">
             <strong className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-strong">
               <span className="truncate">{review.author}</span>
@@ -261,6 +261,7 @@ function ReviewCard({ review, isOwn }: { review: Feedback; isOwn: boolean }) {
           {review.replies.map((reply) => (
             <div key={reply.id} className="review-reply">
               <div className="review-reply-head flex flex-wrap items-center gap-1.5 text-xs">
+                <ReviewAvatar name={reply.author} avatar={reply.avatar} className="size-5 text-[10px]" />
                 <strong className="text-strong">{reply.author}</strong>
                 <span className="developer-tag inline-flex items-center gap-[3px] rounded-full bg-[color-mix(in_srgb,var(--green)_16%,transparent)] px-[7px] py-px text-[10.5px] font-semibold text-green">
                   <BadgeCheck size={11} aria-hidden /> <Trans comment="Tag on a reply from the app's verified developer">Developer</Trans>
@@ -679,12 +680,12 @@ export function FeedbackTab({
       <div className="grid grid-cols-2 items-start gap-3.5">
         <div className="flex min-w-0 flex-col gap-3.5">
           {leftCol.map((r) => (
-            <ReviewCard key={r.id} review={r} isOwn={user?.id === r.userId} />
+            <ReviewCard key={r.id} review={r} isOwn={user?.id === r.userId} ownAvatar={user?.avatar} />
           ))}
         </div>
         <div className="flex min-w-0 flex-col gap-3.5">
           {rightCol.map((r) => (
-            <ReviewCard key={r.id} review={r} isOwn={user?.id === r.userId} />
+            <ReviewCard key={r.id} review={r} isOwn={user?.id === r.userId} ownAvatar={user?.avatar} />
           ))}
         </div>
       </div>
@@ -710,6 +711,7 @@ export function FeedbackTab({
           <ReviewEditor
             userId={user.id}
             userName={user.name}
+            userAvatar={user.avatar}
             entry={entry}
             mine={mine}
             picked={form.picked}
@@ -948,7 +950,7 @@ export function FeedbackTab({
                 <article key={review.id} className="review flex flex-col gap-3 p-4" tabIndex={0}>
                   <div className="review-header flex flex-wrap items-start justify-between gap-2">
                     <div className="review-author flex min-w-0 items-center gap-2.5">
-                      <ReviewAvatar name={review.author} />
+                      <ReviewAvatar name={review.author} avatar={user ? user.avatar : review.avatar} />
                       <div className="flex min-w-0 flex-col text-xs">
                         <strong className="flex flex-wrap items-center gap-1.5 text-strong">
                           <span className="truncate">{review.author}</span>
@@ -1084,6 +1086,7 @@ const CHOICES: [Result, MessageDescriptor][] = [
 function ReviewEditor({
   userId,
   userName,
+  userAvatar,
   entry,
   mine,
   picked,
@@ -1095,6 +1098,7 @@ function ReviewEditor({
 }: {
   userId: string;
   userName: string;
+  userAvatar?: string;
   entry: Entry;
   /** Their feedback on it, one for each platform, newest first; undefined while loading. */
   mine: Feedback[] | undefined;
@@ -1229,7 +1233,7 @@ function ReviewEditor({
     >
       <div className="review-header mb-4 flex flex-wrap items-center justify-between gap-2.5 border-b border-line pb-3.5">
         <div className="review-author flex items-center gap-2.5">
-          <ReviewAvatar name={existing?.author ?? userName} />
+          <ReviewAvatar name={existing?.author ?? userName} avatar={userAvatar ?? existing?.avatar} />
           <div className="flex flex-col text-xs">
             <strong className="flex items-center gap-1.5 text-strong">
               <span>{existing?.author ?? userName}</span>

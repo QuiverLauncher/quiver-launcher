@@ -1071,6 +1071,8 @@ function mockAccount(entries) {
   // Cloud saves, as the site's cloudSaves functions and its private bucket: rows { id, user, entryId, status, size,
   // hash, os, device, files, version, reason, madeAt, createdAt } and each stored object's bytes by row id.
   const cloud = { rows: [], objects: new Map(), limit: 250 * 1024 * 1024, maxCopy: 100 * 1024 * 1024, keep: 5, on: true, why: undefined, off: new Set(), next: 1 };
+  const avatars = new Map();
+  let avatarSeq = 0;
   const cloudUsed = (name) => cloud.rows.filter((r) => r.user === name).reduce((n, r) => n + r.size, 0);
   const cloudDrop = (rows) => {
     for (const row of rows) cloud.objects.delete(row.id);
@@ -1094,6 +1096,25 @@ function mockAccount(entries) {
   async function handle(req, res, path) {
     if (req.method === "OPTIONS") return send(res, {});
     if (path.startsWith("/cloud-saves/object/")) return bucket(req, res, path.slice(20));
+    if (path.startsWith("/avatar/file/")) {
+      const stored = avatars.get(path.slice(13));
+      if (!stored) return res.writeHead(404).end();
+      res.writeHead(200, { "Content-Type": stored.type, "Content-Length": stored.bytes.length, "Access-Control-Allow-Origin": "*" });
+      return res.end(stored.bytes);
+    }
+    if (path === "/avatar/upload" && req.method === "POST") {
+      const name = tokens.get((req.headers.authorization ?? "").replace("Bearer ", ""));
+      const user = users.get(name);
+      if (!user) return send(res, {}, 401);
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const bytes = Buffer.concat(chunks);
+      if (!bytes.length || bytes.length > 5 * 1024 * 1024) return send(res, { error: "Profile pictures must be 5 MB or smaller." }, 400);
+      const id = `${++avatarSeq}.png`;
+      avatars.set(id, { bytes, type: req.headers["content-type"] || "image/png" });
+      user.avatar = `http://${req.headers.host}/account/avatar/file/${id}`;
+      return send(res, { avatarUrl: user.avatar });
+    }
     const body = req.method === "POST" ? await read(req) : {};
     // GitHub/Discord: start, the provider page that sends the browser back, and redeem.
     if (path === "/oauth/start") {
@@ -1127,6 +1148,11 @@ function mockAccount(entries) {
     const name = tokens.get((req.headers.authorization ?? "").replace("Bearer ", ""));
     const user = users.get(name);
     if (!user) return send(res, {}, 401);
+    if (path === "/avatar/available") return send(res, { available: true });
+    if (path === "/avatar/remove") {
+      user.avatar = undefined;
+      return send(res, null);
+    }
     if (path === "/library")
       return send(res, {
         // As users.me: the account's usage data setting too.

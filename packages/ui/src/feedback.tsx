@@ -2,7 +2,7 @@
  * Shared Player Feedback / Reviews UI primitives for Quiver Launcher and quiverlauncher.com.
  * Pure Tailwind v4 presentation components (zero data fetching or platform IPC).
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, BadgeCheck, CircleCheck, CircleX, Cpu, EyeOff, Gamepad2, Globe, MessageSquare, Monitor, PackageCheck, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
@@ -51,8 +51,21 @@ const AVATAR_TONES = [
   "bg-cyan-500/15 text-cyan-400 border-cyan-500/25",
 ];
 
-/** Deterministic tinted monogram circle for a reviewer or discussion author. */
-export function ReviewAvatar({ name, className = "" }: { name: string; className?: string }) {
+/** Reviewer avatar image with deterministic tinted monogram circle fallback. */
+export function ReviewAvatar({ name, avatar, className = "" }: { name: string; avatar?: string; className?: string }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (avatar && broken !== avatar) {
+    return (
+      <img
+        className={`avatar h-8 w-8 shrink-0 rounded-full border border-line object-cover ${className}`.trim()}
+        src={avatar}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setBroken(avatar)}
+      />
+    );
+  }
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) | 0;
   const tone = AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
