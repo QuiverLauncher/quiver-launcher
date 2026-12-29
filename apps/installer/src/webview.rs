@@ -461,7 +461,6 @@ fn setup_controller(hwnd: HWND, controller: ICoreWebView2Controller, state: Rc<R
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(hwnd, &mut rc) };
     let _ = unsafe { controller.SetBounds(windows::Win32::Foundation::RECT { left: rc.left, top: rc.top, right: rc.right, bottom: rc.bottom }) };
-    let _ = unsafe { controller.SetZoomFactor(state.borrow().zoom) };
     let _ = unsafe { controller.SetIsVisible(true) };
 
     // Handle JS -> Rust messages.
@@ -507,6 +506,7 @@ fn handle_js_message(state: &Rc<RefCell<WindowState>>, msg: JsMessage) {
                 "passive": s.config.passive,
                 "standaloneUninstaller": s.config.standalone_uninstaller,
                 "preview": s.config.preview,
+                "zoom": s.zoom,
             });
             s.post_json(payload);
         }

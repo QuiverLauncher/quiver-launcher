@@ -843,6 +843,9 @@ html, body {
   $('shell').addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     if (e.target.closest('button, a, input')) return;
+    // A press on a scrollbar should scroll, not move the window.
+    const t = e.target;
+    if (t.scrollHeight > t.clientHeight && e.offsetX >= t.clientWidth) return;
     post({ type: 'drag' });
   });
 
@@ -921,6 +924,10 @@ html, body {
           state.installDir = msg.installDir || '';
           state.isInstalled = Boolean(msg.isInstalled);
           state.standaloneUninstaller = Boolean(msg.standaloneUninstaller);
+          // Below 1 only when the window was capped to the screen at a large text size.
+          if (typeof msg.zoom === 'number' && msg.zoom > 0 && msg.zoom < 1) {
+            document.documentElement.style.zoom = String(msg.zoom);
+          }
           $('versionChip').textContent = state.version ? `v${state.version}` : '';
 
           if (msg.preview === 'progress') {
