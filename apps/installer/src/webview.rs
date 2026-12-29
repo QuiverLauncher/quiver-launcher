@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use crate::window_fit::{fit_window, text_scale_from_percent};
+
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2, ICoreWebView2Controller, ICoreWebView2Controller2, ICoreWebView2Settings3, COREWEBVIEW2_COLOR,
 };
@@ -77,6 +79,8 @@ struct WindowState {
     busy: bool,
     revealed: bool,
     bg_brush: HBRUSH,
+    /// Page zoom below 1.0 when the window had to be capped to the screen.
+    zoom: f64,
 }
 
 impl WindowState {
@@ -279,8 +283,8 @@ fn run_inner(config: AppConfig, user_data_dir: &Path) -> Result<(), String> {
         return Err("Couldn't register installer window class.".into());
     }
 
-    // Center on the monitor containing the mouse pointer, scaled to that monitor's DPI.
-    let (x, y, width, height) = initial_window_rect();
+    // Center on the monitor containing the mouse pointer, scaled to that monitor's DPI and text size.
+    let (x, y, width, height, zoom) = initial_window_rect();
 
     let hwnd = unsafe {
         CreateWindowExW(
@@ -314,6 +318,7 @@ fn run_inner(config: AppConfig, user_data_dir: &Path) -> Result<(), String> {
         busy: false,
         revealed: false,
         bg_brush,
+        zoom,
     }));
 
     // Store raw Rc pointer in GWLP_USERDATA; reclaimed on exit.
@@ -355,7 +360,8 @@ fn run_inner(config: AppConfig, user_data_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn initial_window_rect() -> (i32, i32, i32, i32) {
+/// Window rect centered on the monitor under the pointer, plus the page zoom that fits it.
+fn initial_window_rect() -> (i32, i32, i32, i32, f64) {
     let mut pt = POINT { x: 0, y: 0 };
     unsafe { GetCursorPos(&mut pt) };
     let monitor = unsafe { MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST) };
@@ -363,19 +369,31 @@ fn initial_window_rect() -> (i32, i32, i32, i32) {
     let mut dpi_x = 96u32;
     let mut dpi_y = 96u32;
     let _ = unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y) };
-    let scale = (dpi_x as f32 / 96.0).max(1.0);
-    let w = (LOGICAL_WIDTH as f32 * scale).round() as i32;
-    let h = (LOGICAL_HEIGHT as f32 * scale).round() as i32;
+    let work = monitor_work_area(monitor);
+    let (ww, wh) = work.map(|r| (r.right - r.left, r.bottom - r.top)).unwrap_or((0, 0));
+    let fit = fit_window(LOGICAL_WIDTH, LOGICAL_HEIGHT, dpi_x as f64 / 96.0, windows_text_scale(), ww, wh);
 
+    if let Some(work) = work {
+        let x = work.left + (ww - fit.width) / 2;
+        let y = work.top + (wh - fit.height) / 2;
+        return (x, y, fit.width, fit.height, fit.zoom);
+    }
+    (200, 200, fit.width, fit.height, fit.zoom)
+}
+
+fn monitor_work_area(monitor: windows_sys::Win32::Graphics::Gdi::HMONITOR) -> Option<RECT> {
     let mut info: MONITORINFO = unsafe { std::mem::zeroed() };
     info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-    if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
-        let work = info.rcWork;
-        let x = work.left + ((work.right - work.left) - w) / 2;
-        let y = work.top + ((work.bottom - work.top) - h) / 2;
-        return (x, y, w, h);
-    }
-    (200, 200, w, h)
+    (unsafe { GetMonitorInfoW(monitor, &mut info) } != 0).then_some(info.rcWork)
+}
+
+/// Windows "Text size" (Settings > Accessibility), which WebView2 multiplies into its page scale.
+fn windows_text_scale() -> f64 {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+    let percent =
+        RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Accessibility").and_then(|key| key.get_value::<u32, _>("TextScaleFactor")).ok();
+    text_scale_from_percent(percent)
 }
 
 fn apply_dwm_chrome(hwnd: HWND) {
@@ -443,6 +461,7 @@ fn setup_controller(hwnd: HWND, controller: ICoreWebView2Controller, state: Rc<R
     let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
     unsafe { GetClientRect(hwnd, &mut rc) };
     let _ = unsafe { controller.SetBounds(windows::Win32::Foundation::RECT { left: rc.left, top: rc.top, right: rc.right, bottom: rc.bottom }) };
+    let _ = unsafe { controller.SetZoomFactor(state.borrow().zoom) };
     let _ = unsafe { controller.SetIsVisible(true) };
 
     // Handle JS -> Rust messages.
