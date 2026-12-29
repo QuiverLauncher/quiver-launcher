@@ -2,7 +2,7 @@
  * Shared Discussions presentation primitives for Quiver Launcher and quiverlauncher.com.
  * Router-free & backend-free: callers inject navigation links and Convex/HTTP data adapters.
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { EyeOff, Lock, Pin } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
@@ -51,8 +51,16 @@ export function Linkified({ text, external = true }: { text: string; external?: 
 
 /** Author avatar image or initial monogram fallback. */
 export function DiscussionAvatar({ author, className = "" }: { author: Pick<DiscussionAuthor, "author" | "avatar">; className?: string }) {
-  return author.avatar ? (
-    <img className={`avatar size-7 shrink-0 rounded-full object-cover ${className}`.trim()} src={author.avatar} alt="" />
+  const [broken, setBroken] = useState<string | null>(null);
+  return author.avatar && broken !== author.avatar ? (
+    <img
+      className={`avatar size-7 shrink-0 rounded-full object-cover ${className}`.trim()}
+      src={author.avatar}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setBroken(author.avatar ?? null)}
+    />
   ) : (
     <span
       className={`avatar grid size-7 shrink-0 place-items-center rounded-full bg-field text-xs font-semibold text-text-2 ${className}`.trim()}

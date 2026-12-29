@@ -84,6 +84,16 @@ describe("shared Feedback primitives", () => {
     fireEvent.click(majorButtons[1]!);
     expect(onTier).toHaveBeenCalledWith("major");
   });
+
+  it("renders ReviewAvatar image when avatar is provided and falls back to monogram on error", () => {
+    const { container, getByText } = render(<ReviewAvatar name="MagicTurtle" avatar="https://cdn.quiverlauncher.com/avatars/v1/u1/abc.webp" />);
+    const img = container.querySelector("img");
+    expect(img).toBeTruthy();
+    expect(img?.getAttribute("src")).toBe("https://cdn.quiverlauncher.com/avatars/v1/u1/abc.webp");
+    fireEvent.error(img!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(getByText("M")).toBeTruthy();
+  });
 });
 
 describe("shared Releases timeline & grouping", () => {
