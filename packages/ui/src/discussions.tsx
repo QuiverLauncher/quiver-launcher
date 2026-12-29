@@ -3,6 +3,7 @@
  * Router-free & backend-free: callers inject navigation links and Convex/HTTP data adapters.
  */
 import { useState, type ReactNode } from "react";
+import { staticAvatarUrl } from "./avatar";
 import { EyeOff, Lock, Pin } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
@@ -52,14 +53,15 @@ export function Linkified({ text, external = true }: { text: string; external?: 
 /** Author avatar image or initial monogram fallback. */
 export function DiscussionAvatar({ author, className = "" }: { author: Pick<DiscussionAuthor, "author" | "avatar">; className?: string }) {
   const [broken, setBroken] = useState<string | null>(null);
-  return author.avatar && broken !== author.avatar ? (
+  const src = staticAvatarUrl(author.avatar);
+  return src && broken !== src ? (
     <img
       className={`avatar size-7 shrink-0 rounded-full object-cover ${className}`.trim()}
-      src={author.avatar}
+      src={src}
       alt=""
       loading="lazy"
       decoding="async"
-      onError={() => setBroken(author.avatar ?? null)}
+      onError={() => setBroken(src)}
     />
   ) : (
     <span

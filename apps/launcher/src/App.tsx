@@ -16,7 +16,7 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { MessageDescriptor } from "@lingui/core";
-import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, warmImage } from "@quiverlauncher/ui";
+import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, staticAvatarUrl, warmImage } from "@quiverlauncher/ui";
 import { CatalogViewToggle, GameCard, type CatalogView } from "@quiverlauncher/ui/game";
 import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/included-games";
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
@@ -4218,7 +4218,8 @@ function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   if (!ready) return null;
   const name = user?.name ?? "";
-  const avatar = user?.avatar && brokenAvatar !== user.avatar ? user.avatar : null;
+  const avatarSrc = staticAvatarUrl(user?.avatar);
+  const avatar = avatarSrc && brokenAvatar !== avatarSrc ? avatarSrc : null;
   return (
     <div
       data-topbar-item="account"
@@ -4246,7 +4247,7 @@ function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void
                   width={24}
                   height={24}
                   className="size-6 flex-none rounded-full object-cover"
-                  onError={() => setBrokenAvatar(user.avatar ?? null)}
+                  onError={() => setBrokenAvatar(avatarSrc ?? null)}
                 />
               ) : (
                 <span className="inline-flex size-6 flex-none items-center justify-center rounded-full border border-line bg-field text-muted">
@@ -4339,7 +4340,8 @@ function ProfilePictureDialog({ onClose }: { onClose: () => void }) {
     };
   }, [checkAvatarAvailable]);
 
-  const avatar = user?.avatar && brokenAvatar !== user.avatar ? user.avatar : null;
+  const avatarSrc = staticAvatarUrl(user?.avatar);
+  const avatar = avatarSrc && brokenAvatar !== avatarSrc ? avatarSrc : null;
 
   async function onPick(file: File | undefined) {
     if (!file || !uploadAvatar) return;
@@ -4396,7 +4398,7 @@ function ProfilePictureDialog({ onClose }: { onClose: () => void }) {
                 width={80}
                 height={80}
                 className="size-full object-cover"
-                onError={() => setBrokenAvatar(user?.avatar ?? null)}
+                onError={() => setBrokenAvatar(avatarSrc ?? null)}
               />
             ) : (
               <UserRound size={32} className="text-muted" aria-hidden="true" />

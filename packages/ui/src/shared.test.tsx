@@ -6,7 +6,8 @@ import { KpiCard, KpiStrip } from "./kpi";
 import { FeedbackFilterBar, HowItRunsCard, ResultBadge, ReviewAvatar, SpecsLine } from "./feedback";
 import { ReleaseFilterBar, ReleaseRunGroup, ReleaseTimelineItem, buildReleaseTimeline, groupReleaseRuns, releaseKindOf } from "./releases";
 import { AiUseCompactRow, AiUseEvidencePanel, aiUseFindings } from "./ai-use";
-import { DiscussionAuthorName, DiscussionFlags, DiscussionHiddenNote, Linkified } from "./discussions";
+import { DiscussionAuthorName, DiscussionAvatar, DiscussionFlags, DiscussionHiddenNote, Linkified } from "./discussions";
+import { staticAvatarUrl } from "./avatar";
 
 afterEach(cleanup);
 
@@ -93,6 +94,31 @@ describe("shared Feedback primitives", () => {
     fireEvent.error(img!);
     expect(container.querySelector("img")).toBeNull();
     expect(getByText("M")).toBeTruthy();
+  });
+
+  it("rewrites animated Discord avatar URLs to static WebP still frames", () => {
+    expect(staticAvatarUrl(undefined)).toBeUndefined();
+    expect(staticAvatarUrl("")).toBeUndefined();
+    expect(staticAvatarUrl("https://cdn.discordapp.com/avatars/108693936909869056/a_37803cdbf9eaf757fefade01da20a397.gif")).toBe(
+      "https://cdn.discordapp.com/avatars/108693936909869056/a_37803cdbf9eaf757fefade01da20a397.webp",
+    );
+    expect(staticAvatarUrl("https://media.discordapp.net/avatars/123/a_deadbeef.GIF?size=256&animated=true")).toBe(
+      "https://media.discordapp.net/avatars/123/a_deadbeef.webp?size=256",
+    );
+    expect(staticAvatarUrl("https://cdn.discordapp.com/avatars/123/a_deadbeef.webp?animated=true")).toBe(
+      "https://cdn.discordapp.com/avatars/123/a_deadbeef.webp",
+    );
+    expect(staticAvatarUrl("https://cdn.discordapp.com/avatars/123/static.png")).toBe("https://cdn.discordapp.com/avatars/123/static.png");
+    expect(staticAvatarUrl("https://cdn.quiverlauncher.com/avatars/v1/u1/abc.webp")).toBe("https://cdn.quiverlauncher.com/avatars/v1/u1/abc.webp");
+
+    const discordGif = "https://cdn.discordapp.com/avatars/108693936909869056/a_37803cdbf9eaf757fefade01da20a397.gif";
+    const expectedStatic = "https://cdn.discordapp.com/avatars/108693936909869056/a_37803cdbf9eaf757fefade01da20a397.webp";
+
+    const review = render(<ReviewAvatar name="Dyne" avatar={discordGif} />);
+    expect(review.container.querySelector("img")?.getAttribute("src")).toBe(expectedStatic);
+
+    const discussion = render(<DiscussionAvatar author={{ author: "Dyne", avatar: discordGif }} />);
+    expect(discussion.container.querySelector("img")?.getAttribute("src")).toBe(expectedStatic);
   });
 });
 
