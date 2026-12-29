@@ -10,7 +10,7 @@ import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
-import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
+import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -922,6 +922,7 @@ export function App() {
           sidebarFits={sidebarFits}
           themeName={themeName}
           accountName={accountUser?.name}
+          accountAvatar={accountUser?.avatar}
           badges={topBarOverflow.badges}
           onAct={topBarAct}
           onSettings={() => open({ kind: "settings", section: "look", anchor: "top-bar" })}
@@ -4212,8 +4213,10 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
   const { ready, user } = useAccount();
   const { unsynced, signOut } = useLauncher();
   const [asked, setAsked] = useState(false);
+  const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
   if (!ready) return null;
   const name = user?.name ?? "";
+  const avatar = user?.avatar && brokenAvatar !== user.avatar ? user.avatar : null;
   return (
     <div
       data-topbar-item="account"
@@ -4234,7 +4237,18 @@ function AccountButton({ onSignIn, named }: { onSignIn: () => void; named?: bool
           panel="account-menu min-w-[200px]"
           icon={
             <>
-              <CircleUser size={18} aria-hidden="true" />
+              {avatar ? (
+                <img
+                  src={avatar}
+                  alt=""
+                  className="size-5 flex-none rounded-full object-cover"
+                  onError={() => setBrokenAvatar(user.avatar ?? null)}
+                />
+              ) : (
+                <span className="inline-flex size-5 flex-none items-center justify-center rounded-full border border-line bg-field text-muted">
+                  <UserRound size={12} aria-hidden="true" />
+                </span>
+              )}
               <span className={named ? 'min-w-0 truncate max-[520px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden [.tv-mode_&]:hidden' : "hidden"}>{user.name}</span>
               <ChevronDown size={14} aria-hidden="true" />
             </>

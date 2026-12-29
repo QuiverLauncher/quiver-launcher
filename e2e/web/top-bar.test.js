@@ -116,6 +116,39 @@ test("a long name leaves the bar when it doesn't fit, and is in the account's me
   }
 });
 
+test("the top bar shows a signed-in player's avatar and falls back to the icon if it fails to load", async () => {
+  const name = "AvatarPlayer";
+  const opened = await openApp({ state: { settings: { topBarNames: true } } });
+  const { page, api } = opened;
+  try {
+    await page.locator(".account button").click();
+    const dialog = page.locator('[role="dialog"]');
+    await dialog.waitFor();
+    await dialog.locator('form > button[type="button"]').last().click();
+    await dialog.locator('input[autocomplete="new-password"]').waitFor();
+    await dialog.locator('input[autocomplete="username"]').fill(name);
+    await dialog.locator('input[autocomplete="new-password"]').fill("a password for the test");
+    await dialog.locator("button.primary").click();
+    const account = page.locator(".account-button");
+    await account.waitFor();
+
+    // Without an avatar, the default icon renders.
+    assert.equal(await account.locator("img").count(), 0);
+
+    // Once the account has an avatar URL, the top bar renders it.
+    const origin = new URL(api.api).origin;
+    const avatarUrl = `${origin}/art/test-port-icon.png`;
+    api.setAvatar(name, avatarUrl);
+    await account.locator(`img[src="${avatarUrl}"]`).waitFor();
+
+    // A broken avatar URL falls back cleanly to the icon.
+    api.setAvatar(name, `${origin}/does-not-exist.png`);
+    await opened.until(async () => (await account.locator("img").count()) === 0);
+  } finally {
+    await opened.close();
+  }
+});
+
 test("the window's buttons stay in the corner of a bar still too wide", async () => {
   const opened = await openApp({ state: { settings: { language: "de" } } });
   const { page } = opened;

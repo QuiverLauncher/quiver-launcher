@@ -118,6 +118,7 @@ export type Account = {
 export type AccountUser = {
   id: string;
   name: string;
+  avatar?: string;
   role?: string;
   provider?: string;
   createdAt?: number;
@@ -287,6 +288,7 @@ function ConvexAccountState({
         _id: string;
         _creationTime: number;
         displayName: string;
+        avatar?: string;
         role?: string;
         provider?: string;
         analyticsOptOut?: boolean;
@@ -350,6 +352,7 @@ function ConvexAccountState({
         ? {
             id: me._id,
             name: me.displayName,
+            ...(me.avatar ? { avatar: me.avatar } : {}),
             role: me.role,
             provider: me.provider,
             createdAt: me._creationTime,
