@@ -4670,6 +4670,9 @@ pub fn run() {
             .command_line_arg("--disable-extensions", None::<String>)
             .command_line_arg("--disk-cache-size", Some(webview_cache::disk_cache_bytes(webview_cache::DEFAULT_DISK_CACHE_MB).to_string()))
             .command_line_arg("--media-cache-size", Some(webview_cache::media_cache_bytes(webview_cache::DEFAULT_DISK_CACHE_MB).to_string()))
+            // No wallet: Chromium would open KWallet or the GNOME keyring at every start, for the key to cookies and saved
+            // passwords, and Quiver keeps neither (its sign-in is in secrets.rs).
+            .secret_storage(tauri_runtime_cef::SecretStorage::Mock)
             .profile_preference("safebrowsing.enabled", false)
             .profile_preference("scroll_to_text_fragment_enabled", false);
         let cef = if args.iter().any(|a| a == "--disable-gpu") { cef.command_line_arg("--disable-gpu", None::<String>) } else { cef };
