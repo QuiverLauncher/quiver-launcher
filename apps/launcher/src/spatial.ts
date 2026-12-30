@@ -171,7 +171,7 @@ export function suspendSpatialNavigation(on: boolean) {
     if (halo) halo.hidden = false;
     queueHalo();
     // The focus put back if it went while suspended (startSpatialNavigation's observer waited meanwhile).
-    window.setTimeout(refocus, 50);
+    window.setTimeout(() => suspended || refocus(), 50);
   }
 }
 
@@ -1905,7 +1905,8 @@ export function startSpatialNavigation() {
     // Not while TV mode has the controls: its every step changes the page, and looking for a focus to put back
     // restyled the whole of it, the desktop under it too.
     if (suspended) return;
-    pending ||= window.setTimeout(() => ((pending = 0), refocus()), 50);
+    // Nor once TV mode has taken them back meanwhile: a dialog of its own closing would leave a second focus ring under it.
+    pending ||= window.setTimeout(() => ((pending = 0), suspended || refocus()), 50);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
 
   window.addEventListener(

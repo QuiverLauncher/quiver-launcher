@@ -253,6 +253,8 @@ export function startTooltips() {
     // Never render a tooltip from an element sitting behind an open modal dialog.
     const openModal = document.querySelector(".overlay, [role='dialog']");
     if (openModal && !el.closest(".overlay, [role='dialog']")) return;
+    // Over TV mode the dialogs are zoomed on their own, which WebKit leaves out of where they are: it covered the button.
+    if (el.closest(".tv-picker-layer")) return;
     const { box, parts } = made();
     const custom = "tipCustom" in el.dataset ? t({ message: "Custom", comment: "Marked in tooltips about a library layout's own settings: the word as Custom settings and Toggle between Custom and Global have it" }) : undefined;
     sayMarked(parts.text, text, custom);

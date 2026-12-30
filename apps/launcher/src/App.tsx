@@ -22,13 +22,13 @@ import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/inc
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
-import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { ChangelogDialog, DeveloperLink, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { ChangelogDialog, DeveloperLink, EarlyStatus, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -3763,11 +3763,7 @@ function AppPage({
               {early && (
                 <p className={RELEASE_PINNED_LINE_CLASS}>
                   <span>
-                    {stillWaiting(early.releasedAt) ? (
-                      <Trans>{earlyVersion} is less than 48 hours old, so Quiver Launcher isn&apos;t offering it yet.</Trans>
-                    ) : (
-                      <Trans>{earlyVersion} is out, but Quiver Launcher isn&apos;t offering it yet.</Trans>
-                    )}
+                    <EarlyStatus version={earlyVersion} releasedAt={early.releasedAt} />
                   </span>
                   <button type="button" className={LINK_BTN_CLASS} onClick={() => void get(known, undefined, { early: true })}>
                     {install ? <Trans>Update early…</Trans> : <Trans>Install latest…</Trans>}

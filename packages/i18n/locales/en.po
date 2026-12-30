@@ -727,11 +727,11 @@ msgstr "{downloadCount, plural, one {{downloads} download} other {{downloads} do
 msgid "{downloadCount, plural, one {{downloads} view} other {{downloads} views}}"
 msgstr "{downloadCount, plural, one {{downloads} view} other {{downloads} views}}"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "{earlyVersion} is less than 48 hours old, so Quiver Launcher isn't offering it yet."
 msgstr "{earlyVersion} is less than 48 hours old, so Quiver Launcher isn't offering it yet."
 
-#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/detail.tsx
 msgid "{earlyVersion} is out, but Quiver Launcher isn't offering it yet."
 msgstr "{earlyVersion} is out, but Quiver Launcher isn't offering it yet."
 
@@ -3589,7 +3589,6 @@ msgstr "Change theme"
 
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
-#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Change version"
 msgstr "Change version"
 
@@ -7184,6 +7183,7 @@ msgid "Install latest ({latestVersion})…"
 msgstr "Install latest ({latestVersion})…"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Install latest…"
 msgstr "Install latest…"
 
@@ -7212,10 +7212,6 @@ msgstr "Install the Windows version (Wine)"
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Install this file"
 msgstr "Install this file"
-
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "Install this version"
-msgstr "Install this version"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -7258,7 +7254,6 @@ msgid "Installed"
 msgstr "Installed"
 
 #. The version installed, then a version
-#. This release is the one on this computer
 #. This release is the one on this computer
 #. This version is the one on this computer
 #: ../../apps/launcher/src/detail.tsx
@@ -7348,14 +7343,6 @@ msgstr "Installed, not played yet"
 #: ../../apps/launcher/src/App.tsx
 msgid "Installed, version unknown"
 msgstr "Installed, version unknown"
-
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "Installed: {installed}"
-msgstr "Installed: {installed}"
-
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "Installed: nothing yet"
-msgstr "Installed: nothing yet"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
@@ -7862,7 +7849,6 @@ msgid "Last updated"
 msgstr "Last updated"
 
 #. The newest version, then a version
-#. This release is the newest
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Latest"
@@ -8255,10 +8241,6 @@ msgstr "Loading README…"
 #: ../../apps/launcher/src/detail.tsx
 msgid "Loading releases"
 msgstr "Loading releases"
-
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "Loading releases…"
-msgstr "Loading releases…"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Loading settings…"
@@ -10855,11 +10837,6 @@ msgstr "Post"
 #: ../../apps/launcher/src/discussions.tsx
 msgid "Posting…"
 msgstr "Posting…"
-
-#. After a release's date: its developer marked it as not yet stable
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "pre-release"
-msgstr "pre-release"
 
 #. A release its developer marked as a pre-release: an early or experimental build
 #: ../../apps/launcher/src/detail.tsx
@@ -15447,6 +15424,7 @@ msgid "Update early to {earlier}…"
 msgstr "Update early to {earlier}…"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "Update early…"
 msgstr "Update early…"
 

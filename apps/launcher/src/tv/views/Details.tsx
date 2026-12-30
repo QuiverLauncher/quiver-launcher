@@ -5,26 +5,26 @@
  * right-hand Options drawer with full per-app management, shortcuts, launch
  * options, updates policy, playlists, Pin to Home, and hold-to-uninstall.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowUpCircle, Disc3, Download, History, Layers, MoreHorizontal, Play, Puzzle, SlidersHorizontal } from "lucide-react";
-import type { Release } from "@quiverlauncher/api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Archive, ArrowUpCircle, Disc3, Download, Layers, MoreHorizontal, Play, Puzzle, SlidersHorizontal } from "lucide-react";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
 import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
 import { resolvePackGames } from "../../packs";
 import { useGameArts } from "../../game-art";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { i18n } from "@quiverlauncher/i18n";
 import { useTv, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 import type { TvApp } from "../bridge";
 import { isInstalled } from "../bridge";
 import { resolveConsole } from "../consoles/resolve";
-import { useLauncher } from "../../store";
+import { canGet, earlyGetOffer, earlyOffer, useLauncher } from "../../store";
 import { copiesNeeded, ezSetupOff, setupFiles } from "../../own-copy";
 import { playTimeLabel } from "../../sidebar";
 import { versionLabel } from "../../versions";
-import { portFeatures, useAppDetail } from "../../detail";
+import { EarlyStatus, VersionsDialog, portFeatures, useAppDetail } from "../../detail";
+import { setTvSpatialOverlay } from "../mode";
 import { usePortSettings } from "../../port-settings";
 import { savesOn } from "../../saves";
 import { modSettings } from "../../mods";
@@ -32,6 +32,7 @@ import { useGameApps } from "../../ways-to-play";
 import { GameChips, GameLogo, playedWhen } from "./GameHeader";
 import { ConsolePicker } from "./Settings";
 import { AppOptionsDrawer } from "./AppOptionsDrawer";
+import { TvDialogHintBar } from "./TvDialogHintBar";
 import { TvPortSettings } from "./TvPortSettings";
 import { TvLaunchOptions } from "./TvLaunchOptions";
 import { TvSaves } from "./TvSaves";
@@ -45,16 +46,8 @@ import { reportCount } from "../../catalog";
 import { isLocal } from "../../custom";
 import { HINT, isBusy } from "./tileActions";
 import {
-  TV_DIALOG,
-  TV_DIALOG_BACKDROP,
-  TV_DIALOG_BODY,
-  TV_DIALOG_LEAD,
-  TV_DIALOG_LEAD_SMALL,
-  TV_DIALOG_TITLE,
   TV_ERROR,
-  TV_SETTINGS_LIST,
   tvDetailsButtonClass,
-  tvSettingsRowClass,
 } from "./TvPrimitives";
 
 const back = () => t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" });
@@ -63,104 +56,10 @@ type Button = { id: string; label: string; icon: ReactNode; run: () => void };
 type SubView = "options" | "version" | "console" | "port-settings" | "launch-options" | "saves" | "mods" | "ways" | null;
 type DetailsTab = "overview" | "readme" | "feedback";
 
-/** The catalog's releases of the game: the player picks one to install (and stays on it until they update). */
-function VersionPicker({ app, onClose }: { app: TvApp; onClose: () => void }) {
-  const { bridge } = useTv();
-  const [releases, setReleases] = useState<Release[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [index, showIndex] = useState(0);
-  const atRef = useRef(0);
-  const setIndex = (i: number) => {
-    const clamped = Math.max(0, Math.min((releases?.length ?? 1) - 1, i));
-    atRef.current = clamped;
-    showIndex(clamped);
-  };
-  const listRef = useRef<HTMLUListElement>(null);
-  useEffect(() => {
-    let live = true;
-    // Request 100 so packages/api serves the static R2 CDN snapshot (v1/apps/{slug}/releases.json).
-    void bridge
-      .releases(app.slug, 100)
-      .then((page) => live && setReleases(page.items))
-      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
-    return () => void (live = false);
-  }, [bridge, app.slug]);
-  const pick = (release: Release) => {
-    void bridge.install(app.entry, release);
-    onClose();
-  };
-  useInputHandler(
-    {
-      onAction(action) {
-        if (action === "up") setIndex(atRef.current - 1);
-        else if (action === "down") setIndex(atRef.current + 1);
-        else if (action === "accept" && releases?.[atRef.current]) pick(releases[atRef.current]);
-        else if (action === "back") onClose();
-      },
-      hints: () => [
-        { action: "accept", label: t`Install this version` },
-        { action: "back", label: back() },
-      ],
-    },
-    LAYER.dialog,
-  );
-  useEffect(() => {
-    listRef.current?.querySelector(".focused")?.scrollIntoView({ block: "nearest" });
-  }, [index]);
-  const installed = app.installedVersion && versionLabel(app.installedVersion);
-  return (
-    <div
-      className={TV_DIALOG_BACKDROP}
-      role="dialog"
-      aria-label={t`Change version`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <section className={`${TV_DIALOG} tv-picker`}>
-        <div className={TV_DIALOG_BODY}>
-          <h2 className={TV_DIALOG_TITLE}>
-            <History aria-hidden="true" /> <Trans>Change version</Trans>
-          </h2>
-          <p className={TV_DIALOG_LEAD}>{installed ? t`Installed: ${installed}` : t`Installed: nothing yet`}</p>
-          {error ? (
-            <p className={TV_ERROR}>{error}</p>
-          ) : !releases ? (
-            <p className={TV_DIALOG_LEAD_SMALL}>
-              <Trans>Loading releases…</Trans>
-            </p>
-          ) : (
-            <ul ref={listRef} className={`${TV_SETTINGS_LIST} tv-version-list max-h-[calc(var(--u)*380)]`}>
-              {releases.map((r, i) => (
-                <li key={r.id} className={tvSettingsRowClass(i === index)} onMouseMove={() => setIndex(i)} onClick={() => pick(r)}>
-                  <span className="tv-settings-label flex flex-col gap-[calc(var(--u)*3)] [&>small]:text-[calc(var(--u)*12.5)] [&>small]:font-medium [&>small]:text-muted">
-                    {versionLabel(r.version)}
-                    <small>
-                      {new Date(r.releasedAt).toLocaleDateString(i18n.locale)}
-                      {r.prerelease ? ` · ${t({ message: "pre-release", comment: "After a release's date: its developer marked it as not yet stable" })}` : ""}
-                    </small>
-                  </span>
-                  <span className="tv-settings-value inline-flex flex-none items-center gap-1.5 text-[#e0f2fe]">
-                    {r.version === app.installedVersion
-                      ? t({ message: "Installed", context: "release", comment: "This release is the one on this computer" })
-                      : r.version === app.latestVersion
-                        ? t({ message: "Latest", comment: "This release is the newest" })
-                        : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-    </div>
-  );
-}
-
 /** `app` as it was opened; shown live from the library when it's in it (a game from Discover may not be). */
 export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose: () => void; onMenu?: () => void }) {
   const { bridge, play, consoles } = useTv();
-  const { client, installs, config, settings: launcherSettings, play: playPack, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles } = useLauncher();
+  const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles } = useLauncher();
   const [stack, setStack] = useState<TvApp[]>([opened]);
   useEffect(() => {
     setStack([opened]);
@@ -230,7 +129,17 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const game = app.entry.games.length === 1 ? app.entry.games[0] : undefined;
   const gameData = useGameApps(game?.slug);
   const waysCount = gameData?.entries.length ?? 0;
-  const { removed } = useAppDetail(app.entry);
+  const { removed, source } = useAppDetail(app.entry);
+  // Change version is the desktop's own list and questions, driven by spatial.ts over TV mode. While its pick waits or
+  // downloads it's out of the way, and comes back if the player backs out of a question.
+  const versionsShown = sub === "version" && source !== undefined && !isBusy(app);
+  const layered = sub === "version" ? versionsShown : Boolean(sub);
+  useLayoutEffect(() => {
+    setTvSpatialOverlay(versionsShown);
+    return () => setTvSpatialOverlay(false);
+  }, [versionsShown]);
+  // Waiting 48 hours for updates: the newest release, which the player can take early, as on the desktop's page.
+  const early = isBusy(app) ? undefined : (earlyOffer(app.entry, install) ?? (canGet(app.entry, config.os) ? earlyGetOffer(app.entry, install) : undefined));
   const hasCatalogTabs = Boolean(app.slug && !isLocal(app.id) && !removed);
   useEffect(() => {
     if (removed && detailsTab !== "overview") {
@@ -268,6 +177,9 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
       : []),
     ...(app.state === "updateAvailable"
       ? [{ id: "update", label: t`Update to ${next}`, icon: <ArrowUpCircle />, run: () => void bridge.update(app.id) }]
+      : []),
+    ...(early
+      ? [{ id: "early", label: install ? t`Update early…` : t`Install latest…`, icon: install ? <ArrowUpCircle /> : <Download />, run: () => void bridge.get(app.entry, undefined, { early: true }) }]
       : []),
     ...(hasEasySetup
       ? [{ id: "easy-setup", label: missingEasy.length ? t`Set up copy` : t`Easy setup`, icon: <Disc3 />, run: openEasySetup }]
@@ -314,7 +226,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   };
 
   useEffect(() => {
-    if (sub || detailsTab !== "overview") return;
+    if (layered || detailsTab !== "overview") return;
     const onFast = (e: Event) => {
       const dir = (e as CustomEvent<number>).detail > 0 ? 1 : -1;
       bodyRef.current?.scrollBy({ top: dir * 260, behavior: "smooth" });
@@ -329,7 +241,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
       window.removeEventListener("quiver-tv-fast-scroll", onFast);
       window.removeEventListener("quiver-tv-top", onTop);
     };
-  }, [sub, detailsTab]);
+  }, [layered, detailsTab]);
 
   useInputHandler(
     {
@@ -416,7 +328,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
       },
     },
     LAYER.overlay,
-    !sub && (detailsTab === "overview" || tabsFocused),
+    !layered && (detailsTab === "overview" || tabsFocused),
   );
 
   const hero = app.art.hero ?? app.art.capsule;
@@ -486,7 +398,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
         {detailsTab === "readme" ? (
           <TvDetailsReadme
             entry={app.entry}
-            active={!sub && !tabsFocused && detailsTab === "readme"}
+            active={!layered && !tabsFocused && detailsTab === "readme"}
             onTabStep={stepDetailsTab}
             onTopUp={() => setTabsFocused(true)}
             onOptions={() => setSub("options")}
@@ -496,7 +408,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
         ) : detailsTab === "feedback" ? (
           <TvDetailsFeedback
             entry={app.entry}
-            active={!sub && !tabsFocused && detailsTab === "feedback"}
+            active={!layered && !tabsFocused && detailsTab === "feedback"}
             onTabStep={stepDetailsTab}
             onTopUp={() => setTabsFocused(true)}
             onOptions={() => setSub("options")}
@@ -546,6 +458,11 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                 </span>
               )}
             </div>
+            {early && (
+              <p className="tv-details-early m-0 text-[calc(var(--u)*14)] text-text-2">
+                <EarlyStatus version={versionLabel(early.version)} releasedAt={early.releasedAt} />
+              </p>
+            )}
             {features.length > 0 && (
               <div className="tv-details-features flex flex-wrap gap-2">
                 {features.map((f) => (
@@ -665,7 +582,11 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
               : undefined
           }
           onOpenWays={() => setSub("ways")}
-          onOpenVersion={() => setSub("version")}
+          onOpenVersion={() => {
+            // The list doesn't show over a download that failed: put that away, as Play does.
+            if (app.error) dismiss(app.id);
+            setSub("version");
+          }}
           onOpenConsole={() => setSub("console")}
           onOpenPortSettings={() => setSub("port-settings")}
           onOpenLaunchOptions={() => setSub("launch-options")}
@@ -686,7 +607,17 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
           onClose={() => setSub(null)}
         />
       )}
-      {sub === "version" && <VersionPicker app={app} onClose={() => setSub(null)} />}
+      {/* Over the dialogs' layer, as TvHost puts it for the questions an install asks. */}
+      {versionsShown && createPortal(<TvDialogHintBar />, document.body)}
+      {sub === "version" && source !== undefined && (
+        <VersionsDialog
+          entry={app.entry}
+          hidden={isBusy(app)}
+          installWith={bridge.get}
+          // Its install over, only itself: the player may be in another of the page's screens by then.
+          onClose={() => setSub((now) => (now === "version" ? null : now))}
+        />
+      )}
       {sub === "console" && <ConsolePicker app={app} onClose={() => setSub(null)} />}
       {sub === "port-settings" && <TvPortSettings app={app} state={portSettings} onClose={() => setSub(null)} />}
       {sub === "launch-options" && <TvLaunchOptions app={app} onClose={() => setSub(null)} onNotice={setNotice} />}

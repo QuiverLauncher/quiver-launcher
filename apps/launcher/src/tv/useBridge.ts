@@ -1,7 +1,7 @@
 /** The bridge over the live store, for TV mode's views. */
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { AppQuery, Entry, Release } from "@quiverlauncher/api";
-import { useLauncher } from "../store";
+import { useLauncher, type GetOptions } from "../store";
 import { InstallQueue, libraryApps, toTvApp, type BridgeInput } from "./bridge";
 
 /** One queue for the one store. */
@@ -51,6 +51,15 @@ export function useBridge() {
           await settle();
           await latest.current.get(entry, release);
         });
+      },
+      /** As the store's `get` (Change version's, or a release taken early), in its turn: "cancelled" when the player backed out of a question. */
+      get: async (entry: Entry, release?: Release, options?: GetOptions): Promise<"cancelled" | void> => {
+        let result: "cancelled" | void = undefined;
+        await queue.enqueue(entry.id, async () => {
+          await settle();
+          result = await latest.current.get(entry, release, options);
+        });
+        return result;
       },
       /** Installs the newest verified release over the installed one. */
       update: (id: string) =>

@@ -21,7 +21,7 @@ import { ReadmeChapters, ReadmeSearchInput, splitReadmeChapters } from "@quiverl
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, updatesOf, useLauncher, wantsPrereleases, type CatalogEntry, type Install, type Settings } from "./store";
+import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, stillWaiting, updatesOf, useLauncher, wantsPrereleases, type CatalogEntry, type Install, type Launcher, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -646,6 +646,15 @@ export function CheckingStatus({ checking }: { checking: Checking }) {
   return hours <= 0
     ? t({ message: "not offered yet · available shortly", comment: "Follows “Version 1.2 is”" })
     : plural(hours, { one: "not offered yet · available in about # hour", other: "not offered yet · available in about # hours" });
+}
+
+/** Why the newest release isn't offered yet, beside the button that takes it early (`earlyOffer`, `earlyGetOffer`). */
+export function EarlyStatus({ version: earlyVersion, releasedAt }: { version: string; releasedAt?: number }) {
+  return stillWaiting(releasedAt) ? (
+    <Trans>{earlyVersion} is less than 48 hours old, so Quiver Launcher isn&apos;t offering it yet.</Trans>
+  ) : (
+    <Trans>{earlyVersion} is out, but Quiver Launcher isn&apos;t offering it yet.</Trans>
+  );
 }
 
 /**
@@ -2432,6 +2441,8 @@ export function Versions({
   start,
   getting,
   over,
+  hidden,
+  installWith,
 }: {
   entry: Entry;
   source: Source | null | undefined;
@@ -2443,8 +2454,14 @@ export function Versions({
   getting?: boolean;
   /** Its dialog over a floating panel that stays open under it (Dialog's `over`). */
   over?: boolean;
+  /** Out of the way while what was picked waits its turn (TV mode's queue), as it is while it downloads. */
+  hidden?: boolean;
+  /** Installs in place of the store's `get`: TV mode's queue, which runs one install at a time. */
+  installWith?: Launcher["get"];
 }) {
-  const { client, providers, installs, get, jobs, setUpdates, catalog, config, settings, library } = useLauncher();
+  const launcher = useLauncher();
+  const get = installWith ?? launcher.get;
+  const { client, providers, installs, jobs, setUpdates, catalog, config, settings, library } = launcher;
   // On Linux, an app with a build for each: Windows' runs through Wine, which plays some apps better.
   const builds: Os[] = getting && config.os === "linux" && entry.supportedOS.includes("linux") && entry.supportedOS.includes("windows") ? ["linux", "windows"] : [];
   const [platform, setPlatform] = useState<Os | undefined>(builds[0]);
@@ -2478,7 +2495,7 @@ export function Versions({
     setStarted(chosen);
     pick(chosen, false, Boolean(start.pickFile));
   }, [versions]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (source === undefined || jobs[entry.id]) return null;
+  if (source === undefined || hidden || jobs[entry.id]) return null;
   async function load() {
     setVersions("loading");
     const upstream = async (count = 50) => (!source ? [] : providers.releases(source, count));
@@ -2980,11 +2997,11 @@ export const OverMenu = createContext(false);
  * The app's versions in a dialog of their own, from a library card's Install button or its menu's Change version;
  * from the Releases tab, the one release the player chose (`start`). Inside OverMenu, over the panel it came from.
  */
-export function VersionsDialog({ entry, onClose, start, getting }: { entry: Entry; onClose: () => void; start?: { version: string; asset?: string; pickFile?: boolean }; getting?: boolean }) {
+export function VersionsDialog({ entry, onClose, start, getting, hidden, installWith }: { entry: Entry; onClose: () => void; start?: { version: string; asset?: string; pickFile?: boolean }; getting?: boolean; hidden?: boolean; installWith?: Launcher["get"] }) {
   const { source } = useAppDetail(entry);
   const over = useContext(OverMenu);
   // Over the page, not in the card, which a lifted (transformed) card would hold it inside.
-  return createPortal(<Versions entry={entry} source={source} onClose={onClose} start={start} getting={getting} over={over} />, document.body);
+  return createPortal(<Versions entry={entry} source={source} onClose={onClose} start={start} getting={getting} over={over} hidden={hidden} installWith={installWith} />, document.body);
 }
 
 /**
