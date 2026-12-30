@@ -243,7 +243,7 @@ test("banner compatibility buttons open Reviews, filter by tier and restore all 
       if (index % 2) await chip.press("Enter");
       else await chip.click();
       await check([authors[index]]);
-      await reviews.locator('[role="region"]:focus').waitFor();
+      await reviews.locator('[role="region"] [data-clear-tier]:focus').waitFor();
       assert.equal(await page.getByRole("tab", { name: /Reviews/ }).getAttribute("aria-selected"), "true");
       assert.equal(await chip.getAttribute("aria-pressed"), "true");
       const health = reviews.locator(".how-it-runs").getByRole("button", { name: new RegExp(label) });
@@ -251,7 +251,7 @@ test("banner compatibility buttons open Reviews, filter by tier and restore all 
       if (index % 2) await reviews.getByRole("button", { name: /Clear filter/ }).click();
       else await health.press("Space");
       await check(authors);
-      await reviews.locator('[role="region"]:focus').waitFor();
+      await reviews.locator('[role="region"] button[aria-expanded]:focus', { hasText: "Filters" }).waitFor();
       assert.equal(await chip.getAttribute("aria-pressed"), "false");
     }
     assert.deepEqual(s.errors, []);
@@ -259,3 +259,34 @@ test("banner compatibility buttons open Reviews, filter by tier and restore all 
     await s.close();
   }
 });
+
+for (const [where, card] of [["the game's banner", ".feedback-box"], ["Overall health", ".how-it-runs"]])
+  test(`with a controller, Down after a tier is picked in ${where}, or cleared, goes on in the reviews`, async () => {
+    const s = await openApp({
+      state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+      height: 700,
+      prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 }),
+    });
+    try {
+      const { page } = s;
+      await page.locator('article[data-slug="test-port"] .card-open').first().click();
+      if (card === ".how-it-runs") await page.getByRole("tab", { name: /Reviews/ }).click();
+      const list = page.locator('section.feedback [role="region"]');
+      const inList = () => page.evaluate(() => (document.activeElement?.closest('section.feedback [role="region"]') ? "in the reviews" : document.activeElement?.outerHTML.slice(0, 200)));
+      const chip = page.locator(card).getByRole("button", { name: /Major issues/ });
+      await chip.focus();
+      await s.tap("South");
+      await list.locator("[data-clear-tier]:focus").waitFor();
+      await s.tap("DPadDown");
+      assert.equal(await inList(), "in the reviews", "Down after picking it");
+      // Cleared from the same button: on in the reviews again.
+      await chip.focus();
+      await s.tap("South");
+      await list.locator("button[aria-expanded]:focus").waitFor();
+      await s.tap("DPadDown");
+      assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest("section.feedback"))), true, "Down after clearing it");
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });

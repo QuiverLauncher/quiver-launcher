@@ -9415,6 +9415,10 @@ msgstr ""
 msgid "No loaded releases match these filters."
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "No loaded reports match yet."
+msgstr ""
+
 #: ../../apps/launcher/src/feedback.tsx
 msgid "No loaded reviews match these filters yet."
 msgstr ""

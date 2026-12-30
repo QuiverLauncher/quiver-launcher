@@ -758,6 +758,7 @@ export function FeedbackTab({
           {tierFilter !== "all" && (
             <button
               type="button"
+              data-clear-tier=""
               aria-label={t`Clear filter: ${i18n._(SHORT_REVIEW_RESULTS[tierFilter])}`}
               className="rounded-full border border-accent bg-accent-soft px-3 py-1 text-xs text-strong"
               onClick={() => onOpen()}

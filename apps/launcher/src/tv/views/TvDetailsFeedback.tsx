@@ -269,7 +269,9 @@ export function TvDetailsFeedback({
                 ? t`This app is no longer listed on Quiver, so its reviews aren't available.`
                 : filter === "all"
                   ? t`No player reports for this app yet.`
-                  : t`No reports match this filter.`}
+                  : nextCursor
+                    ? t`No loaded reports match yet.`
+                    : t`No reports match this filter.`}
             </p>
           </div>
         ) : (
@@ -309,17 +311,17 @@ export function TvDetailsFeedback({
                 </article>
               );
             })}
-            {nextCursor && (
-              <button
-                type="button"
-                className="self-center rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer"
-                disabled={loadingMore}
-                onClick={loadMore}
-              >
-                {loadingMore ? t`Loading…` : t`Load more reports`}
-              </button>
-            )}
           </>
+        )}
+        {reviews !== undefined && !notFound && nextCursor && (
+          <button
+            type="button"
+            className="self-center rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer"
+            disabled={loadingMore}
+            onClick={loadMore}
+          >
+            {loadingMore ? t`Loading…` : t`Load more reports`}
+          </button>
         )}
       </div>
     </div>

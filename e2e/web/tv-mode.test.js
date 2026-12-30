@@ -864,6 +864,43 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
   }
 });
 
+test("TV Details' Feedback: a tier whose report is on a later page says so, with Load more for the mouse and A", async () => {
+  for (const how of ["A", "a click"]) {
+    const s2 = await openApp({
+      prepare: (api) => {
+        api.setEntry("test-port", { recommended: 13, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
+        // Newer than lin's, the one with major issues, which that leaves for the second page.
+        for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "runs", "Fine here.", Date.UTC(2026, 8, 21, i));
+      },
+      state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+      config: { os: "windows", arch: "x64" },
+      ready: ".tv-tab.selected",
+    });
+    try {
+      await press(s2, "North");
+      await s2.page.locator(".tv-details").waitFor();
+      await press(s2, "RightTrigger");
+      await press(s2, "RightTrigger");
+      const feedback = s2.page.locator(".tv-details-feedback");
+      await feedback.getByText("player11", { exact: true }).waitFor();
+      await feedback.getByRole("tab", { name: "Major issues (1)" }).click();
+      await feedback.getByText("No loaded reports match yet.").waitFor();
+      const more = feedback.getByRole("button", { name: "Load more reports" });
+      await more.waitFor();
+      if (how === "A") await press(s2, "South");
+      else await more.click();
+      await feedback.getByText("lin", { exact: true }).waitFor();
+      assert.equal(await more.count(), 0, "nothing more to load");
+      // With everything loaded, a tier with nothing in it says just that.
+      await feedback.getByRole("tab", { name: "Doesn't run (0)" }).click();
+      await feedback.getByText("No reports match this filter.").waitFor();
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  }
+});
+
 test("Desktop TV mode is the default TV mode and Big TV (Beta) is opt-in via Settings -> TV mode style", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { setupDone: true, telemetryNoticeSeen: true, oldLibraryNoticeSeen: true, copyFoldersAsked: true, appUpdatesAsked: true } },
