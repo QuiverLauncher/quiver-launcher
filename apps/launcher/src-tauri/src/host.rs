@@ -11,6 +11,9 @@
 //! starts through Quiver needs it back: without it the game had no overlay and kept the desktop's controller settings,
 //! not the shortcut's. So the AppImage's runtime, which starts before the loader, keeps it as
 //! QUIVER_LD_PRELOAD (scripts/tauri-cef.sh), and a program of the system's gets it back as LD_PRELOAD.
+//!
+//! It also gives Quiver a cache folder of its own, AppImage-Cache in the player's. A Quiver started again with that as
+//! its XDG_CACHE_HOME made another inside it, and ran on a browser profile that wasn't the player's.
 use std::ffi::OsStr;
 use std::process::{Command, Stdio};
 
@@ -26,6 +29,8 @@ pub fn changes() -> Vec<(String, Option<String>)> {
 
 /// LD_PRELOAD as it was before the AppImage's loader took it out, which the AppImage's runtime keeps here.
 const KEPT_PRELOAD: &str = "QUIVER_LD_PRELOAD";
+/// The player's cache folder, which the AppImage's loader keeps here: the XDG_CACHE_HOME they set, or the usual one.
+const KEPT_CACHE: &str = "HOST_XDG_CACHE_HOME";
 
 fn restored(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(String, Option<String>)> {
     let appdir = appdir.trim_end_matches('/');
@@ -35,7 +40,11 @@ fn restored(vars: impl Iterator<Item = (String, String)>, appdir: &str) -> Vec<(
     let preloads = vars.iter().any(|(name, _)| name == "LD_PRELOAD");
     let kept = vars.iter().find(|(name, _)| name == KEPT_PRELOAD).map(|(_, value)| value.clone());
     let preload = kept.filter(|value| !preloads && !value.trim().is_empty()).map(|value| ("LD_PRELOAD".to_string(), Some(value)));
+    let cache = vars.iter().find(|(name, value)| name == KEPT_CACHE && !value.is_empty()).map(|(_, value)| value.clone());
     let restored = vars.into_iter().filter_map(|(name, value)| {
+        if let Some(cache) = cache.as_ref().filter(|_| name == "XDG_CACHE_HOME") {
+            return (*cache != value).then(|| (name, Some(cache.clone())));
+        }
         if name == KEPT_PRELOAD {
             return Some((name, None));
         }
@@ -163,8 +172,25 @@ mod tests {
         assert_eq!(vars(&[]), vec![("APPDIR".into(), None)]);
     }
 
+    #[test]
+    fn gives_back_the_players_cache_folder() {
+        let cache = |vars: &[(&str, &str)]| {
+            let changes = restored(vars.iter().map(|(n, v)| (n.to_string(), v.to_string())), "/tmp/.mount_Q");
+            changes.into_iter().find(|(name, _)| name == "XDG_CACHE_HOME").map(|(_, value)| value)
+        };
+        let kept = |path: &str| Some(Some(path.to_string()));
+        assert_eq!(cache(&[("XDG_CACHE_HOME", "/home/p/.cache/AppImage-Cache"), ("HOST_XDG_CACHE_HOME", "/home/p/.cache")]), kept("/home/p/.cache"));
+        // One the player set themselves.
+        assert_eq!(cache(&[("HOST_XDG_CACHE_HOME", "/big/cache"), ("XDG_CACHE_HOME", "/big/cache/AppImage-Cache")]), kept("/big/cache"));
+        // A portable copy's, in a folder beside the AppImage: the new one finds that again itself.
+        assert_eq!(cache(&[("XDG_CACHE_HOME", "/games/Quiver.AppImage.cache"), ("HOST_XDG_CACHE_HOME", "/home/p/.cache")]), kept("/home/p/.cache"));
+        // The AppImage left it as it was (USE_HOST_XDG_CACHE_HOME), or an AppImage whose loader keeps nothing.
+        assert_eq!(cache(&[("XDG_CACHE_HOME", "/big/cache"), ("HOST_XDG_CACHE_HOME", "/big/cache")]), None);
+        assert_eq!(cache(&[("XDG_CACHE_HOME", "/big/cache")]), None);
+    }
+
     /// After an update, and to wait for Steam: neither gets the paths into this one's AppImage, and both get back what
-    /// Steam preloaded.
+    /// Steam preloaded and the player's cache folder.
     #[test]
     fn a_quiver_started_again_gets_the_systems_environment() {
         const INSIDE: &str = "QUIVER_TEST_IN_AN_APPIMAGE";
@@ -180,6 +206,8 @@ mod tests {
                 .env("APPDIR", "/tmp/.mount_old")
                 .env("SHARUN_DIR", "/tmp/.mount_old")
                 .env("XDG_DATA_DIRS", "/tmp/.mount_old/share:/var/lib/flatpak/exports/share:/usr/share")
+                .env("XDG_CACHE_HOME", "/big/cache/AppImage-Cache")
+                .env("HOST_XDG_CACHE_HOME", "/big/cache")
                 .env("QUIVER_DATA", "/home/p/quiver")
                 .env("QUIVER_LD_PRELOAD", "/steam/overlay.so")
                 .env_remove("LD_PRELOAD")
@@ -203,6 +231,7 @@ mod tests {
             assert_eq!(given("SHARUN_DIR"), Some(None));
             assert_eq!(given("XDG_DATA_DIRS"), Some(Some("/var/lib/flatpak/exports/share:/usr/share".into())));
             assert_eq!(given("LD_PRELOAD"), Some(Some("/steam/overlay.so".into())));
+            assert_eq!(given("XDG_CACHE_HOME"), Some(Some("/big/cache".into())));
             assert_eq!(given("QUIVER_DATA"), None);
         }
     }
