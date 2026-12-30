@@ -582,7 +582,7 @@ export function ReviewTierButtons({ said, activeTier, onOpen }: {
   onOpen: (tier?: ReviewResult) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
       {REVIEW_TIERS.filter((tier) => said[tier] > 0).map((tier) => {
         const selected = activeTier === tier;
         return (

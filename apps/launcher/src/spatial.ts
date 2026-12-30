@@ -449,11 +449,6 @@ const LANDINGS = [
 function landing(direction: Direction, current: HTMLElement, best: HTMLElement, all: HTMLElement[]) {
   const vertical = direction === "up" || direction === "down";
   const among = (el: HTMLElement | null) => (el && all.includes(el) ? el : undefined);
-  // In the split library the tier buttons can sit below and slightly left of Install.
-  // Down reaches those buttons. Left from the action row returns to the selected game.
-  if (direction === "left" && best.closest(".feedback-box") && current.closest(".library-pane .app-actions")) {
-    return among(current.closest(".library-split")?.querySelector<HTMLElement>(".library-sidebar [aria-current]") ?? null) ?? best;
-  }
   const list = best.closest(".settings-nav, .library-sidebar");
   // Down from Settings' search: into what it found, else the list's first section (not the open one's, nor the
   // section's first control, which may be nearer).
@@ -683,7 +678,10 @@ export function move(direction: Direction) {
   // Within the bar first, where it has a row below (the search under the playlists): wholly below, not a button a few
   // pixels lower on the same row (Group by, in the search).
   const fromBar = stuck && inStuck && direction === "down" ? (ahead(direction, current, among.filter((el) => stuck.bar.contains(el) && el.getBoundingClientRect().top >= from.bottom - 1)) ?? ahead(direction, current, among.filter((el) => !stuck.bar.contains(el)), new DOMRect(from.left, -1e5, from.width, 1))) : undefined;
-  let best = land(fromBar ?? (level.length ? ahead(direction, current, level) : undefined) ?? ahead(direction, current, among));
+  // Left from the start of a line in the library's pane: the sidebar beside it, not a control on the line above or
+  // below that starts further left (the review counts under Install).
+  const beside = direction === "left" && current.closest(".library-pane") ? among.filter((el) => el.closest(".library-sidebar")) : [];
+  let best = land(fromBar ?? (level.length ? ahead(direction, current, level) : undefined) ?? ahead(direction, current, beside) ?? ahead(direction, current, among));
   // Past more than a step of what's between (a README's text, a release's notes), a step's
   // scroll instead, until the next control is near: so the d-pad reads through it. Not past a dropdown's
   // list's last option, which would scroll the page from under it.
