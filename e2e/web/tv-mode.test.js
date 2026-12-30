@@ -762,6 +762,38 @@ test("L3 opens Jump-to picker and TV Settings has full desktop parity with D-pad
   }
 });
 
+test("TV Settings: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big", updateBehavior: "ask" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    await press(s2, "Start");
+    const focused = page.locator(".tv-settings .tv-settings-list li.focused");
+    await focused.filter({ hasText: "Updates when playing" }).waitFor();
+
+    // To the tabs and back down into the list, then on to its second row.
+    await burst("DPadUp", "DPadDown", "DPadDown");
+    await focused.filter({ hasText: "After getting a game" }).waitFor();
+
+    // Up to the tabs, then Right twice: past General (where spatial.ts takes over) to UI, with no setting changed.
+    await burst("DPadUp", "DPadUp", "DPadRight", "DPadRight");
+    await page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: /^UI$/ }).waitFor();
+    assert.equal(await s2.app.execute(() => window.__files.settings.tv.updateBehavior ?? "ask"), "ask", "Right went to the tabs, not the setting under them");
+  } finally {
+    await s2.close();
+  }
+});
+
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },

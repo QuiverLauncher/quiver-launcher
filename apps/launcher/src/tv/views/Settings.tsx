@@ -7,6 +7,7 @@
  * Also exports `ConsolePicker`, `useRows`, and `RowList` used across TV overlays.
  */
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ChevronLeft, ChevronRight, Compass, Gamepad2, LayoutGrid, Loader2, Monitor, X } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "@lingui/core/macro";
@@ -505,10 +506,14 @@ export function Settings({
     }
   };
 
+  // A press that moves the controls elsewhere (list to tabs, or TV mode's router to spatial.ts) draws at once: the next
+  // press can come before React's own render, and went to what had them before (Up then Right changed the first setting).
+  const moveFocusArea = (area: "body" | "tabs") => flushSync(() => setFocusArea(area));
+
   const stepSection = (by: -1 | 1, focus: "tab" | "body" = "tab") => {
     const idx = sections.findIndex((sec) => sec.id === section);
     const nextIdx = Math.max(0, Math.min(sections.length - 1, Math.max(0, idx) + by));
-    if (nextIdx !== idx) selectSection(sections[nextIdx].id, focus);
+    if (nextIdx !== idx) flushSync(() => selectSection(sections[nextIdx].id, focus));
   };
 
   const playGroup: RowGroup = {
@@ -734,7 +739,7 @@ export function Settings({
     screen === "main" && section === "tv" && focusArea === "body",
     undefined,
     (by) => stepSection(by, "body"),
-    () => setFocusArea("tabs"),
+    () => moveFocusArea("tabs"),
   );
 
   // Tab bar handler when on TV Mode tab and focus moved Up onto the section tabs.
@@ -743,7 +748,7 @@ export function Settings({
       onAction(action) {
         if (action === "right" || action === "tabNext") stepSection(1, "tab");
         else if (action === "tabPrev") stepSection(-1, "tab");
-        else if (action === "down" || action === "accept") setFocusArea("body");
+        else if (action === "down" || action === "accept") moveFocusArea("body");
         else if (action === "back" || action === "menu") onClose();
       },
       hints: () => [
