@@ -7,6 +7,11 @@ import { staticAvatarUrl } from "./avatar";
 import { EyeOff, Lock, Pin } from "lucide-react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
+import {
+  MembershipTierBadge,
+  membershipAvatarRingClass,
+  type PaidTier,
+} from "./membership";
 
 export type DiscussionCategory = "general";
 
@@ -15,6 +20,7 @@ export type DiscussionAuthor = {
   author: string;
   avatar?: string;
   badge?: "developer" | "staff";
+  membershipTier?: PaidTier;
   developerKey?: string;
 };
 
@@ -50,13 +56,20 @@ export function Linkified({ text, external = true }: { text: string; external?: 
   );
 }
 
-/** Author avatar image or initial monogram fallback. */
-export function DiscussionAvatar({ author, className = "" }: { author: Pick<DiscussionAuthor, "author" | "avatar">; className?: string }) {
+/** Author avatar image or initial monogram fallback, with optional Pro/Max tier ring. */
+export function DiscussionAvatar({
+  author,
+  className = "",
+}: {
+  author: Pick<DiscussionAuthor, "author" | "avatar" | "membershipTier">;
+  className?: string;
+}) {
   const [broken, setBroken] = useState<string | null>(null);
+  const ring = membershipAvatarRingClass(author.membershipTier);
   const src = staticAvatarUrl(author.avatar);
   return src && broken !== src ? (
     <img
-      className={`avatar size-7 shrink-0 rounded-full object-cover ${className}`.trim()}
+      className={`avatar size-7 shrink-0 rounded-full object-cover ${ring} ${className}`.trim()}
       src={src}
       alt=""
       loading="lazy"
@@ -65,7 +78,7 @@ export function DiscussionAvatar({ author, className = "" }: { author: Pick<Disc
     />
   ) : (
     <span
-      className={`avatar grid size-7 shrink-0 place-items-center rounded-full bg-field text-xs font-semibold text-text-2 ${className}`.trim()}
+      className={`avatar grid size-7 shrink-0 place-items-center rounded-full bg-field text-xs font-semibold text-text-2 ${ring} ${className}`.trim()}
       aria-hidden="true"
     >
       {author.author.slice(0, 1).toUpperCase()}
@@ -100,6 +113,9 @@ export function DiscussionAuthorName({
         <span className="developer-tag inline-flex items-center rounded-full border border-chip-line bg-chip-bg px-2 py-px text-[11px] font-medium text-chip-fg">
           {t({ message: "Quiver staff", comment: "Tag after the name of someone who runs Quiver" })}
         </span>
+      )}
+      {author.membershipTier && (
+        <MembershipTierBadge tier={author.membershipTier} size="sm" compact />
       )}
       {me === author.userId && (
         <span className="you-tag inline-flex items-center rounded-full border border-line bg-field px-2 py-px text-[11px] font-medium text-text-2">
