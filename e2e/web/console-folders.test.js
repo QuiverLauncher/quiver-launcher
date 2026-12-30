@@ -273,3 +273,53 @@ test("a controller gets down from Move to the apps that stay, an app's systems a
     await s.close();
   }
 });
+
+test("one tap of the d-pad moves once however busy the page is, and holding it still repeats", async () => {
+  const s = await openApp({ state: state() });
+  const { page } = s;
+  try {
+    await consoleFolders(page);
+    const moves = await page.evaluate(async () => {
+      const tauri = window.__TAURI_INTERNALS__;
+      const emit = (down) => tauri.invoke("plugin:event|emit", { event: "pad", payload: { key: "DPadDown", down } });
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      // Heard after the app has acted on a press: the page kept busy past the 300 ms before a repeat, as a slow render
+      // does, and the release sent only then, behind the repeat already due.
+      let busy = 0;
+      const heard = tauri.transformCallback(({ payload }) => {
+        if (!payload.down || !busy) return;
+        for (const end = performance.now() + busy; performance.now() < end; );
+        emit(false);
+      });
+      await tauri.invoke("plugin:event|listen", { event: "pad", target: { kind: "Any" }, handler: heard });
+      let count = 0;
+      document.addEventListener("focusin", () => count++, true);
+      const start = () => {
+        document.querySelector(".settings-nav button").focus({ focusVisible: true });
+        // Already moving by controller: the first press of all only shows where the focus starts (spatial.ts).
+        document.documentElement.setAttribute("data-navigating", "");
+        count = 0;
+      };
+      start();
+      busy = 400;
+      emit(true);
+      await wait(700);
+      const tapped = count;
+      start();
+      busy = 0;
+      emit(true);
+      await wait(1000);
+      emit(false);
+      await wait(50);
+      const held = count;
+      await wait(500);
+      return { tapped, held, after: count };
+    });
+    assert.equal(moves.tapped, 1);
+    assert.ok(moves.held >= 3, `held for a second, it moved ${moves.held} times`);
+    assert.equal(moves.after, moves.held);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
