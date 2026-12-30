@@ -252,10 +252,28 @@ test("at 900x600 with many consoles (no Filter pick), holding RB scrubs along wi
     await s.pad("RightTrigger", true);
     await s.until(async () => (await s.page.locator(`${CH}[data-scrubbing="true"]`).count()) === 1);
     await new Promise((r) => setTimeout(r, 320));
-    const scrubbedLabel = await s.page.locator(`${CH}[data-scrubbing="true"]`).innerText();
+    // Track the final scrubbed chip right up until release clears data-scrubbing, so a 95 ms repeat tick queued before
+    // the release IPC round-trip can't make the expected label stale on a busy runner.
+    const scrubbedLabel = await s.page.evaluate(
+      (sel) =>
+        new Promise((resolve) => {
+          let last = document.querySelector(sel)?.innerText?.trim() ?? "";
+          const row = document.querySelector(".tv-chip-row.consoles");
+          const obs = new MutationObserver(() => {
+            const cur = document.querySelector(sel);
+            if (cur) last = cur.innerText.trim();
+            else {
+              obs.disconnect();
+              resolve(last);
+            }
+          });
+          obs.observe(row, { subtree: true, attributes: true, attributeFilter: ["data-scrubbing"] });
+          window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key: "RightTrigger", down: false } });
+        }),
+      `${CH}[data-scrubbing="true"]`,
+    );
+    assert.notEqual(scrubbedLabel, "");
     assert.notEqual(scrubbedLabel, "All consoles");
-    await s.pad("RightTrigger", false);
-    await s.until(async () => (await s.page.locator(`${CH}[data-scrubbing="true"]`).count()) === 0);
     assert.equal(await chosen(s), scrubbedLabel, "releasing RB commits the scrubbed console");
     await s.until(async () => (await inRow(s, CH)) === true);
     // Hold LB back to All consoles: stops cleanly at All consoles with Filter/Sort back in view.
