@@ -342,6 +342,9 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         )
         .map(withVersion);
       const allGames = games();
+      // An added app's own game (addApps), which games() doesn't list.
+      for (const e of matchingEntries)
+        for (const g of e.games) allGames[g.slug] ??= { game: { ...g, originalSystems: e.consoles }, apps: [e.slug] };
       const grouped = [];
       for (const [slug, info] of Object.entries(allGames)) {
         if (info.malformed) continue;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Entry } from "@quiverlauncher/api";
-import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import type { Entry, GameCatalogItem } from "@quiverlauncher/api";
+import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 
 describe("hiding an app from Browse", () => {
   it("hides it, and shows it again the second time", () => {
@@ -58,5 +58,39 @@ describe("the apps Browse shows", () => {
 
   it("keep the library's apps out unless they're asked for, as they are without hidden apps", () => {
     expect(shown("hide", true)).toEqual(["a", "owned"]);
+  });
+});
+
+describe("the games Browse shows", () => {
+  const game = (id: string, ...appIds: string[]) =>
+    ({ id, slug: id, title: id, appCount: appIds.length, appIds, singleApp: appIds.length === 1 ? { id: appIds[0], slug: appIds[0], projectName: appIds[0] } : undefined }) as GameCatalogItem;
+  const games = [game("free", "a"), game("mine", "owned"), game("away", "hid"), game("mix", "owned", "hid", "both"), game("part", "a", "owned", "hid")];
+  const shownGames = (view: HiddenView, showOwned = false) =>
+    gamesShown(games, { owned: new Set(["owned", "both"]), showOwned, hidden: new Set(["hid", "both"]), view }).map((g) => `${g.id} ${g.appCount}`);
+
+  it("leave out one whose every app is in the library or hidden, and count the ways left of the rest", () => {
+    expect(shownGames("hide")).toEqual(["free 1", "part 1"]);
+    expect(shownGames("show")).toEqual(["free 1", "away 1", "mix 1", "part 2"]);
+    expect(shownGames("hide", true)).toEqual(["free 1", "mine 1", "mix 1", "part 2"]);
+    expect(shownGames("only")).toEqual(["away 1", "mix 2", "part 1"]);
+  });
+
+  it("are the site's own, as they came, with the filters off", () => {
+    expect(gamesShown(games, { owned: new Set(["owned"]), showOwned: true, hidden: new Set(["hid"]), view: "show" })).toEqual(games);
+  });
+
+  it("keep one whose apps the site doesn't say", () => {
+    const old = { ...game("old", "owned"), appIds: undefined };
+    expect(gamesShown([old], { owned: new Set(["owned"]), showOwned: false, hidden: new Set(), view: "hide" })).toEqual([old]);
+  });
+
+  it("are, for Only hidden apps, each hidden app's games, found by their title or the app's name", () => {
+    const app = (id: string, ...titles: string[]) =>
+      ({ id, slug: id, projectName: `App ${id}`, projectType: "port", supportedOS: ["windows"], games: titles.map((title) => ({ id: title, slug: title, title })) }) as unknown as Entry;
+    const hiddenApps = [app("one", "Zelda", "Mario"), app("two", "Zelda"), app("pack", "Sonic", "Sonic")];
+    const found = (search: string) => gamesOfHidden(hiddenApps, (e) => hiddenMatches(e, search, {})).map((g) => [g.title, g.appCount, g.singleApp?.id]);
+    expect(found("")).toEqual([["Zelda", 2, undefined], ["Mario", 1, "one"], ["Sonic", 1, "pack"]]);
+    expect(found("zel")).toEqual([["Zelda", 2, undefined]]);
+    expect(found("app two")).toEqual([["Zelda", 1, "two"]]);
   });
 });

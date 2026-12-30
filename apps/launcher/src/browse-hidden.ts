@@ -4,7 +4,7 @@
  * the library's own hidden apps, which are in it and only tucked away.
  * Each by its slug too, to ask the site for them alone in Only hidden apps.
  */
-import { canonicalGenres, ratingVerdict, type AppQuery, type Entry } from "@quiverlauncher/api";
+import { canonicalGenres, ratingVerdict, type AppQuery, type Entry, type GameCatalogItem } from "@quiverlauncher/api";
 import { hasEasySetup } from "@quiverlauncher/ui";
 
 export type HiddenApp = { id: string; slug: string };
@@ -41,6 +41,8 @@ export function hiddenMatches(
 /** How Browse treats hidden apps: out of it (the default), in it with the rest, or alone. */
 export type HiddenView = "hide" | "show" | "only";
 
+type ShownBy = { owned: ReadonlySet<string>; showOwned: boolean; hidden: ReadonlySet<string>; view: HiddenView };
+
 /**
  * The apps Browse shows of `entries`. `owned`: the apps in the library when
  * their page came, out of it unless `showOwned`. `hidden`: the apps the
@@ -48,9 +50,61 @@ export type HiddenView = "hide" | "show" | "only";
  */
 export function browseShown<T extends { id: string }>(
   entries: T[],
-  { owned, showOwned, hidden, view }: { owned: ReadonlySet<string>; showOwned: boolean; hidden: ReadonlySet<string>; view: HiddenView },
+  { owned, showOwned, hidden, view }: ShownBy,
 ): T[] {
   // Only hidden apps: all of them, those in the library too, so none of them seems lost.
   if (view === "only") return entries.filter((e) => hidden.has(e.id));
   return entries.filter((e) => (showOwned || !owned.has(e.id)) && (view === "show" || !hidden.has(e.id)));
+}
+
+/**
+ * The games Browse's Games view shows of `games`, by the same rules: each with only the ways to play it that Browse
+ * shows (its count and its one app are of those), and none left with no way at all.
+ */
+export function gamesShown(games: GameCatalogItem[], by: ShownBy): GameCatalogItem[] {
+  return games.flatMap((game) => {
+    // A site that doesn't say which apps they are: nothing to go by.
+    if (!game.appIds) return [game];
+    const appIds = browseShown(game.appIds.map((id) => ({ id })), by).map((e) => e.id);
+    if (!appIds.length) return [];
+    if (appIds.length === game.appIds.length) return [game];
+    return [{ ...game, appIds, appCount: appIds.length, singleApp: undefined }];
+  });
+}
+
+/**
+ * Only hidden apps in the Games view: the games the hidden apps play, from the apps themselves, as the catalog's pages
+ * could have them anywhere in it. `matches` is hiddenMatches with the search and filters, which finds a game by its
+ * title as well as by its app's name.
+ */
+export function gamesOfHidden(entries: Entry[], matches: (entry: Entry) => boolean): GameCatalogItem[] {
+  const games = new Map<string, GameCatalogItem>();
+  for (const entry of entries)
+    for (const game of entry.games) {
+      const genres = game.genres ?? entry.genres;
+      if (!matches({ ...entry, genres }) && !matches({ ...entry, genres, projectName: game.title })) continue;
+      const before = games.get(game.id);
+      // A pack can have the same game twice: one way to play it.
+      if (before?.appIds?.includes(entry.id)) continue;
+      const appIds = [...(before?.appIds ?? []), entry.id];
+      games.set(game.id, {
+        id: game.id,
+        slug: game.slug,
+        title: game.title,
+        ...(game.art ? { libraryArt: { capsule: game.art } } : { libraryArt: entry.libraryArt, artwork: entry.artwork }),
+        ...before,
+        originalSystems: [...new Set([...(before?.originalSystems ?? []), ...(entry.consoles ?? [])])],
+        genres,
+        appCount: appIds.length,
+        appIds,
+        singleApp: before ? undefined : { id: entry.id, slug: entry.slug, projectName: entry.projectName },
+        supportedOS: [...new Set([...(before?.supportedOS ?? []), ...entry.supportedOS])],
+        easySetup: before?.easySetup || hasEasySetup(entry),
+        recommended: entry.recommended,
+        reportIssues: entry.reportIssues,
+        reportBroken: entry.reportBroken,
+        addedAt: entry.addedAt,
+      });
+    }
+  return [...games.values()];
 }
