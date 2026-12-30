@@ -2495,7 +2495,8 @@ export function Versions({
     setStarted(chosen);
     pick(chosen, false, Boolean(start.pickFile));
   }, [versions]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (source === undefined || hidden || jobs[entry.id]) return null;
+  // As a dialog, it shows it's loading meanwhile, so closing it is giving up on it.
+  if ((source === undefined && !onClose) || hidden || jobs[entry.id]) return null;
   async function load() {
     setVersions("loading");
     const upstream = async (count = 50) => (!source ? [] : providers.releases(source, count));
@@ -2836,7 +2837,9 @@ export function Versions({
       body
     );
   if (versions === null)
-    return onClose ? null : (
+    return onClose ? (
+      shown(<span className="spinner" />)
+    ) : (
       <button
         className="panel-action opens flex min-h-[38px] w-full items-center gap-2.5 rounded-lg bg-field px-3 py-2 text-left text-sm font-medium whitespace-nowrap hover:bg-field-hover after:mr-[3px] after:ml-auto after:size-1.5 after:flex-none after:-rotate-45 after:border-r-[1.5px] after:border-b-[1.5px] after:border-muted after:content-['']"
         onClick={load}

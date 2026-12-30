@@ -129,10 +129,21 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const game = app.entry.games.length === 1 ? app.entry.games[0] : undefined;
   const gameData = useGameApps(game?.slug);
   const waysCount = gameData?.entries.length ?? 0;
-  const { removed, source } = useAppDetail(app.entry);
-  // Change version is the desktop's own list and questions, driven by spatial.ts over TV mode. While its pick waits or
-  // downloads it's out of the way, and comes back if the player backs out of a question.
-  const versionsShown = sub === "version" && source !== undefined && !isBusy(app);
+  const { removed } = useAppDetail(app.entry);
+  // Change version is the desktop's own list and questions, driven by spatial.ts over TV mode. From its pick to the end
+  // of the install (`picked`: the app's own state has gaps, as its turn comes or it fails) it's out of the way, and comes
+  // back if the player backs out of a question.
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const getPicked: typeof bridge.get = async (entry, release, options) => {
+    setPicked((ids) => [...ids, entry.id]);
+    try {
+      return await bridge.get(entry, release, options);
+    } finally {
+      setPicked((ids) => ids.filter((id) => id !== entry.id));
+    }
+  };
+  const versionsHidden = isBusy(app) || picked.includes(app.id);
+  const versionsShown = sub === "version" && !versionsHidden;
   const layered = sub === "version" ? versionsShown : Boolean(sub);
   useLayoutEffect(() => {
     setTvSpatialOverlay(versionsShown);
@@ -609,11 +620,11 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
       )}
       {/* Over the dialogs' layer, as TvHost puts it for the questions an install asks. */}
       {versionsShown && createPortal(<TvDialogHintBar />, document.body)}
-      {sub === "version" && source !== undefined && (
+      {sub === "version" && (
         <VersionsDialog
           entry={app.entry}
-          hidden={isBusy(app)}
-          installWith={bridge.get}
+          hidden={versionsHidden}
+          installWith={getPicked}
           // Its install over, only itself: the player may be in another of the page's screens by then.
           onClose={() => setSub((now) => (now === "version" ? null : now))}
         />

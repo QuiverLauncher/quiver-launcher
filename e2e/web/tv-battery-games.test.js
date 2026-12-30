@@ -1529,6 +1529,105 @@ test("Change version's Choose file… lists a release's files, backs out to the 
   }
 });
 
+test("Change version says it's loading while the game's details are slow, and B gives up on it for good", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
+  try {
+    // Asked for as its page opens: held until `answer`.
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
+    await s.page.route(/\/api\/v1\/apps\/test-port$/, async (route) => (await held, route.continue()));
+    await details(s);
+    await openOptions(s);
+    await toDrawerRow(s, "version");
+    const list = s.page.locator(".versions-window");
+    await press(s, "South");
+    await list.locator(".spinner").waitFor({ timeout: 3000 });
+    assert.match(await s.page.locator(".tv-dialog-hints").innerText(), /Back/);
+    await press(s, "East");
+    await list.waitFor({ state: "detached" });
+    // Details has the controller, and the answer coming later opens nothing.
+    await openOptions(s);
+    await press(s, "East");
+    await s.page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    // Asked again, and waited for this time: the list comes in its place.
+    await openOptions(s);
+    await toDrawerRow(s, "version");
+    await press(s, "South");
+    await list.locator(".spinner").waitFor();
+    await press(s, "East");
+    await list.waitFor({ state: "detached" });
+    answer();
+    await pause(800);
+    assert.equal(await list.count(), 0);
+    await changeVersion(s);
+    await toVersion(s, "v1.1.0", "Install");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Change version stays out of the way from its pick to the end of the install: waiting its turn, starting, and failing", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
+  try {
+    await toPage(s, "Discover");
+    await toTile(s, "Tampered Port");
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(TAMPERED));
+    await toPage(s, "Home");
+    await toTab(s, "All");
+    await toTile(s, "Test Port");
+    await details(s);
+    await changeVersion(s);
+    await toVersion(s, "0.9.0", "Install");
+    await press(s, "South");
+    await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
+    await s.page.locator(".versions-window").waitFor({ state: "detached" });
+    // Every time the list or its hints are put on the page from here on, however briefly.
+    await s.page.evaluate(() => {
+      window.__flashes = [];
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes)
+          for (const n of addedNodes)
+            for (const what of [".versions-window", ".tv-dialog-hints"]) if (n instanceof Element && (n.matches(what) || n.querySelector(what))) window.__flashes.push(what);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await finish(s, TAMPERED);
+    await s.until(async () => (await underWay(s)).includes(PORT));
+    await failInstall(s, PORT, "The server said no.");
+    await s.page.locator(".tv-details .tv-error", { hasText: "The server said no." }).waitFor();
+    await pause(300);
+    assert.deepEqual(await s.page.evaluate(() => window.__flashes), []);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a version picked for a game from Discover is in Downloads while it waits its turn", async () => {
+  const s = await tv({}, { prepare: checking() });
+  try {
+    await toPage(s, "Discover");
+    await toTile(s, "Tampered Port");
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(TAMPERED));
+    await toTile(s, "Test Port");
+    await details(s);
+    await changeVersion(s);
+    await toVersion(s, "0.9.0", "Install");
+    await press(s, "South");
+    await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
+    await press(s, "East");
+    await s.page.locator(".tv-details").waitFor({ state: "detached" });
+    await toPage(s, "Downloads");
+    await s.page.locator(".tv-dl-row.queued", { hasText: "Test Port" }).waitFor({ timeout: 4000 });
+    assert.deepEqual(await requests(s), [TAMPERED]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Details' Options → Change version lists the releases; Install installs the one picked, B closes it, a failed update doesn't hide it", async () => {
   const s = await tv(portInstalled(), { prepare: checking() });
   try {

@@ -54,6 +54,9 @@ export function useBridge() {
       },
       /** As the store's `get` (Change version's, or a release taken early), in its turn: "cancelled" when the player backed out of a question. */
       get: async (entry: Entry, release?: Release, options?: GetOptions): Promise<"cancelled" | void> => {
+        // In the library at once, as `install` has it, so Downloads shows it waiting.
+        latest.current.cache([entry]);
+        latest.current.add(entry);
         let result: "cancelled" | void = undefined;
         await queue.enqueue(entry.id, async () => {
           await settle();

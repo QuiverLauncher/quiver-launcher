@@ -41,6 +41,20 @@ const window_ = (page) => page.getByRole("dialog", { name: "Setup choices for Te
 const prepared = (own) => own.page.evaluate(() => window.prepared);
 const launches = (own) => own.page.evaluate(() => window.launches);
 
+test("a prompt over the desktop keeps its tooltips, though it's in the layer TV mode shows its own in", async () => {
+  const own = await open();
+  const { page } = own;
+  try {
+    await openPage(own);
+    await play(page);
+    await window_(page).getByRole("link", { name: "Build tools license" }).hover();
+    await page.locator(".fluent-tooltip", { hasText: TERMS }).waitFor();
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
 test("Play asks first, for a port that needs no file: a license starts off and holds the setup until the player ticks it", async () => {
   const own = await open();
   const { page } = own;
