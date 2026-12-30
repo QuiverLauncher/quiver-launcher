@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, setupWaits, withoutKeptSetup, updatesByItself, updatesWithSetup, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -1361,5 +1361,34 @@ describe("isStaleReleaseList", () => {
     expect(isStaleReleaseList([{ version: "v1.29.0", releasedAt: 400 }], "v1.28.0", 300)).toBe(false);
     // No expected version -> not stale.
     expect(isStaleReleaseList([], undefined)).toBe(false);
+  });
+});
+
+describe("a setup program kept as a file", () => {
+  const kept = { version: "1.0.0", folder: "game", executables: [], keptSetup: "tools/Game.exe" };
+  it("is what Play has to start until its setup has run", () => {
+    expect(setupWaits("windows", kept)).toBe(true);
+    expect(setupWaits("windows", { ...kept, launch: { command: "-windowed" } })).toBe(true);
+    expect(setupWaits("windows", { ...kept, launch: { executable: "Tools\\game.exe" } })).toBe(true);
+    expect(setupWaits("windows", { ...kept, keptSetup: undefined })).toBe(false);
+    expect(setupWaits("windows", undefined)).toBe(false);
+  });
+  it("isn't once the player chose another program, or off Windows, where Wine opens it", () => {
+    expect(setupWaits("windows", { ...kept, launch: { executable: "D:\\Games\\Game.exe" } })).toBe(false);
+    expect(setupWaits("windows", { ...kept, launch: { programs: ["tools/Game.exe", "Other.exe"] } })).toBe(false);
+    expect(setupWaits("linux", kept)).toBe(false);
+  });
+  it("is never what Play starts after its setup ran", () => {
+    expect(withoutKeptSetup({ executable: "tools\\GAME.exe", programs: ["tools/Game.exe", "Other.exe"], command: "-w" }, "tools/Game.exe")).toEqual({ programs: ["Other.exe"], command: "-w" });
+    expect(withoutKeptSetup({ executable: "D:\\Game.exe" }, "Game.exe")).toEqual({ executable: "D:\\Game.exe" });
+    expect(withoutKeptSetup(undefined, "Game.exe")).toBeUndefined();
+  });
+  it("updates only when the player says, as an app its setup installed", () => {
+    expect(updatesByItself(kept)).toBe(false);
+    expect(updatesWithSetup(kept)).toBe(true);
+    expect(updatesByItself({ ...kept, keptSetup: undefined })).toBe(true);
+  });
+  it("is forgotten when the player says they have a newer version", () => {
+    expect(installedAs(kept, { version: "2.0.0" }).keptSetup).toBeUndefined();
   });
 });

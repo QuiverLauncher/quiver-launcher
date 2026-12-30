@@ -701,6 +701,68 @@ test("a Windows installer's setup question opens over TV mode: Cancel or B leave
   }
 });
 
+test("a download that's a setup program asks over TV mode without holding up the queue: B keeps the file, and Details runs its setup later", async () => {
+  const exe = (api) => api.setReleases("test-port", releaseOf(asset("Port.exe")));
+  const s = await tv({ library: [item(PORT, "test-port")] }, { config: { os: "windows", arch: "x64" }, prepare: exe });
+  const comesIn = () => s.app.execute((id) => (window.__installs.get(id).resolve({ keptSetup: "Port.exe" }), window.__installs.delete(id)), PORT);
+  const setups = () => calls(s, "run_kept_setup");
+  const setupEnds = (error) => s.app.execute((error) => (error ? window.__setups.get("test-port").reject(error) : window.__setups.get("test-port").resolve({ setup: true, installer: null }), window.__setups.delete("test-port")), error);
+  try {
+    await toPage(s, "Discover");
+    for (const title of ["Test Port", "Test Remake"]) {
+      await toTile(s, title);
+      await press(s, "South");
+      await s.until(async () => !/Get|Install/.test(await hints(s)));
+    }
+    await s.until(async () => (await underWay(s)).includes(PORT));
+    await comesIn();
+    const prompt = s.page.locator(".setup-prompt");
+    await prompt.waitFor();
+    assert.equal(await reachable(prompt), true);
+    await s.until(async () => (await activeText(s)) === "Run its setup");
+    // The next in the queue downloads meanwhile.
+    await s.until(async () => (await underWay(s)).includes(REMAKE));
+    // B keeps the file: nothing runs, and TV mode has the controller again.
+    await press(s, "East");
+    await prompt.waitFor({ state: "detached" });
+    await tvHasController(s);
+    assert.deepEqual(await setups(), []);
+    // Its tile's Play in the library asks again; Keep the file with the d-pad and A.
+    await press(s, "LeftTrigger2");
+    await s.until(async () => !/^(Discover|Downloads)/.test(await selectedTab(s)));
+    await toTab(s, "All");
+    await toTile(s, "Test Port");
+    await s.until(async () => /Play/.test(await hints(s)));
+    await press(s, "South");
+    await prompt.waitFor();
+    await s.until(async () => (await activeText(s)) === "Run its setup");
+    await press(s, "DPadRight");
+    await s.until(async () => (await activeText(s)) === "Keep the file");
+    await press(s, "South");
+    await prompt.waitFor({ state: "detached" });
+    assert.deepEqual(await calls(s, "launch"), []);
+    // Details says so, and its button runs it: closed the first time, installed the second.
+    await toTile(s, "Test Port");
+    await details(s);
+    assert.match(await s.page.locator(".tv-details-setup").innerText(), /setup program, and it hasn't run yet/);
+    assert.ok(!(await buttons(s)).includes("Play"));
+    await toButton(s, "Run its setup");
+    await press(s, "South");
+    await s.until(async () => (await setups()).length === 1);
+    await setupEnds("cancelled");
+    await s.until(async () => (await buttons(s)).includes("Run its setup"));
+    await toButton(s, "Run its setup");
+    await press(s, "South");
+    await s.until(async () => (await setups()).length === 2);
+    await setupEnds();
+    await s.until(async () => (await buttons(s))[0] === "Play");
+    assert.equal(await s.page.locator(".tv-details-setup").count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("a release with several files for this computer: TV mode's own Which download?, with the d-pad, A and B", async () => {
   const two = (api) => api.setReleases("test-port", releaseOf(asset("Port-linux-a.zip", "linux"), asset("Port-linux-b.zip", "linux")));
   const s = await tv({ library: [item(PORT, "test-port")] }, { prepare: two });

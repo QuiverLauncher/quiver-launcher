@@ -30,6 +30,8 @@ export type TvApp = {
   error?: string;
   /** The error is a download's or an update's, not a launch's. */
   downloadFailed?: boolean;
+  /** The version it has is a setup program that hasn't run, kept as a file. */
+  keptSetup?: boolean;
   /** Upstream's per-app update choice: undefined asks. */
   updates?: Install["updates"];
   lastPlayed?: number;
@@ -102,6 +104,7 @@ export function toTvApp(entry: CatalogEntry, input: BridgeInput, item?: LibraryI
     phase: job && !("error" in job) ? job.phase : undefined,
     error: job && "error" in job ? job.error : undefined,
     downloadFailed: Boolean(job && "error" in job && job.download),
+    keptSetup: Boolean(install?.keptSetup),
     updates: install?.updates,
     lastPlayed: install?.lastPlayed,
     installedAt: install?.installedAt,

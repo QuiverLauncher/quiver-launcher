@@ -89,6 +89,8 @@ pub struct Installed {
     pub replaced: Option<Replaced>,
     /// Unpacked byte size of the release's own files installed on disk, when measured cleanly.
     pub installed_bytes: Option<u64>,
+    /// The setup program it is, kept in the app's folder rather than run (kept_setup.rs).
+    pub kept_setup: Option<String>,
 }
 
 /// The programs an update took away, and the one in their place: names in the app's folder.
@@ -239,6 +241,7 @@ pub async fn install(
                 setup: false,
                 replaced: None,
                 installed_bytes: None,
+                kept_setup: None,
             });
         }
         // Android asks the player to confirm installing an APK.
@@ -271,7 +274,7 @@ pub async fn install(
             let keep = req.program.clone().map(PathBuf::from);
             let (outcome, installed_bytes) = tokio::task::spawn_blocking(move || -> Result<(crate::setup::Outcome, Option<u64>), String> {
                 let fresh = !dir.exists() || fs::read_dir(&dir).map(|mut it| it.next().is_none()).unwrap_or(false);
-                let outcome = crate::setup::install(&installer, kind, &dir, &preferred, keep.as_deref(), &version)?;
+                let outcome = crate::kept_setup::out_of_the_way(&dir, || crate::setup::install(&installer, kind, &dir, &preferred, keep.as_deref(), &version))?;
                 let mut bytes = None;
                 if matches!(&outcome, crate::setup::Outcome::Installed(setup) if setup.here) {
                     set_files(&dir, &files, &[])?;
@@ -300,10 +303,12 @@ pub async fn install(
                     setup: true,
                     replaced: None,
                     installed_bytes,
+                    kept_setup: None,
                 });
             }
         }
-        let (replaced, installed_bytes) = tokio::task::spawn_blocking(move || -> Result<(Option<Replaced>, Option<u64>), String> {
+        type Put = (Option<Replaced>, Option<u64>, Option<crate::kept_setup::Kept>);
+        let (replaced, installed_bytes, kept) = tokio::task::spawn_blocking(move || -> Result<Put, String> {
             // On Android an archive is only an app with an APK in it: one without (another system's build the player
             // picked) fails before it's put in the folder.
             #[cfg(target_os = "android")]
@@ -320,6 +325,7 @@ pub async fn install(
             // and mods already in `dir` are never counted.
             let measured = dir_size(&out);
             let installed_bytes = (measured > 0).then_some(measured);
+            let kept = crate::kept_setup::found(&out, run_setup, cfg!(windows));
             // This release's Flatpak bundle, where it lands: not one an earlier build left in the folder.
             let bundle = crate::flatpak::bundle_in(&out).and_then(|b| b.strip_prefix(&out).ok().map(|rel| dir.join(rel)));
             // Marked as Quiver's before anything goes in, so an install cut short can still be retried or removed.
@@ -364,8 +370,9 @@ pub async fn install(
                 fs::write(dir.join(crate::android::FILE), installed?.package_name).map_err(text)?;
             }
             set_files(&dir, &files, &[])?;
+            crate::kept_setup::record(&dir, kept.as_ref())?;
             fs::write(dir.join(VERSION_FILE), &version).map_err(text)?;
-            Ok((replaced, installed_bytes))
+            Ok((replaced, installed_bytes, kept))
         })
         .await
         .map_err(text)??;
@@ -380,6 +387,7 @@ pub async fn install(
             setup: false,
             replaced,
             installed_bytes,
+            kept_setup: kept.map(|k| k.program),
         })
     }
     .await;
@@ -965,8 +973,16 @@ pub(crate) fn flatten(dir: &Path) -> io::Result<()> {
 /// `msiexec /x` with the product's code).
 fn records() -> Vec<&'static str> {
     #[allow(unused_mut)]
-    let mut names =
-        vec![VERSION_FILE, crate::flatpak::FILE, crate::msi::FILE, crate::msi::V3_FILE, crate::setup::FILE, crate::script::FILE, crate::mods::RECORD];
+    let mut names = vec![
+        VERSION_FILE,
+        crate::flatpak::FILE,
+        crate::msi::FILE,
+        crate::msi::V3_FILE,
+        crate::setup::FILE,
+        crate::kept_setup::FILE,
+        crate::script::FILE,
+        crate::mods::RECORD,
+    ];
     #[cfg(target_os = "android")]
     names.push(crate::android::FILE);
     names

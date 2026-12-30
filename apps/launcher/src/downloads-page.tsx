@@ -11,7 +11,7 @@ import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { Artwork, cardSources, coverOf } from "@quiverlauncher/ui";
-import { updateFor, useJobs, useLauncher } from "./store";
+import { getTogether, updateFor, useJobs, useLauncher } from "./store";
 import { downloadsLine, downloadsOf, leftOutOfUpdateAll, offersUpdates, sizeLabel, updateAllLabel, updateAllOf, updateKeysOf } from "./downloads";
 import { LauncherNotes, useLauncherUpdate } from "./update";
 import { namesOf } from "./library-tile";
@@ -137,7 +137,7 @@ export function DownloadsStrip({
       {updates && updateAllOf(downloads.updates, installs).length > 0 && (
         <button
           className="primary inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover max-[520px]:px-[9px]"
-          onClick={() => updateAllOf(downloads.updates, installs).forEach((id) => void get(catalog[id]))}
+          onClick={() => getTogether(updateAllOf(downloads.updates, installs).map((id) => catalog[id]), get)}
         >
           {downloads.updates.length === 1 ? t({ message: "Update", comment: "Button: update the one app with an update" }) : t`Update all`}
         </button>
@@ -281,7 +281,7 @@ export function DownloadsPage({
           updateCount > 0 && (
             <button
               className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-              onClick={() => updateAll.forEach((id) => void get(catalog[id]))}
+              onClick={() => getTogether(updateAll.map((id) => catalog[id]), get)}
             >
               {updateAllLabel(updateCount)}
             </button>
@@ -390,7 +390,7 @@ export function DownloadsPage({
               const entry = entryOf(f.id);
               return row(
                 f.id,
-                f.update ? t`Updated to ${version} · ${when}` : t`Installed ${version} · ${when}`,
+                installs[f.id].keptSetup ? t`Downloaded ${version}, but its setup hasn't run yet · ${when}` : f.update ? t`Updated to ${version} · ${when}` : t`Installed ${version} · ${when}`,
                 <span className="download-buttons flex w-full flex-wrap gap-2 md:w-auto md:flex-nowrap">
                   {f.update && entry && (
                     <button

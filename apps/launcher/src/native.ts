@@ -191,7 +191,11 @@ export type Installed = {
   replaced?: { from: string[]; to: string } | null;
   /** Unpacked byte size of the release's own files installed on disk, when measured cleanly. */
   installedBytes?: number | null;
+  /** The setup program it is, kept in the app's folder rather than run (kept_setup.rs). */
+  keptSetup?: string | null;
 };
+/** What running a kept setup program came to: `setup` false when it installed nothing, so the file is the app itself. */
+export type RanSetup = Pick<Installed, "installer" | "program" | "location"> & { setup: boolean };
 
 /** A game as Discord shows it while it runs: its name, and a picture Discord can fetch from the web. */
 /** A window's place and size, in the screen's pixels. */
@@ -855,6 +859,9 @@ export const native = {
     invoke<InstalledMod>("install_mod", { folder, dir, config, package: pkg, file }),
   uninstallMod: (folder: string, dir: string | undefined, config: ModSettings, key: string) => invoke<void>("uninstall_mod", { folder, dir, config, key }),
   /** Writes the release the player says an app's folder holds into its version file, as installing it does. */
+  /** Runs the setup program kept in an app's folder and waits for it; fails with "cancelled" when the player closed it. */
+  runKeptSetup: (folder: string, dir: string | undefined, version: string, preferred: string[]) =>
+    invoke<RanSetup>("run_kept_setup", { folder, dir, version, preferred }),
   markVersion: (folder: string, dir: string | undefined, version: string) => invoke<void>("mark_version", { folder, dir, version }),
   /** True when Steam was asked: the launcher runs under Steam or Gamescope. */
   steamKeyboard: (open: boolean) => invoke<boolean>("steam_keyboard", { open }),

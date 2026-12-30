@@ -14,6 +14,7 @@ mod game_log;
 mod gamepad;
 mod host;
 mod install;
+mod kept_setup;
 mod keyboard;
 mod launch;
 mod library_art;
@@ -4018,6 +4019,21 @@ fn mark_version(data: State<'_, Data>, folder: String, dir: Option<String>, vers
     install::mark_version(&present_app_dir(&data, &folder, dir)?, &version)
 }
 
+/// Runs the setup program kept in an app's folder (kept_setup.rs), which the player said to, and waits for it. Fails
+/// with "cancelled" when they closed it.
+#[tauri::command]
+async fn run_kept_setup(
+    app: tauri::AppHandle,
+    folder: String,
+    dir: Option<String>,
+    version: String,
+    preferred: Vec<String>,
+) -> Result<kept_setup::Ran, String> {
+    let dir = present_app_dir(&app.state::<Data>(), &folder, dir)?;
+    // It waits for the player, so not on the window's thread.
+    tauri::async_runtime::spawn_blocking(move || kept_setup::run(&dir, &preferred, &version)).await.map_err(|e| e.to_string())?
+}
+
 /// Removes an installed app; fails with "cancelled" when the player says no to Windows uninstalling it.
 #[tauri::command]
 async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -> Result<(), String> {
@@ -4032,6 +4048,7 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
         if setup::installed(&dir) {
             setup::uninstall(&dir)?;
         }
+        kept_setup::forget(&dir);
         // Android removes an app installed from an APK, once the player confirms it.
         #[cfg(target_os = "android")]
         if let Some(package) = android::package(&dir) {
@@ -4922,6 +4939,7 @@ pub fn run() {
             restore_snapshot,
             start_empty_library,
             install,
+            run_kept_setup,
             launch,
             uninstall,
             find_v3_library,
