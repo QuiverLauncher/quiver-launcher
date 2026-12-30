@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { getConfig } from "@lingui/conf";
 import linguiMacro from "@lingui/babel-plugin-lingui-macro";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { colorMixFallbacks } from "./src/color-mix-fallback";
 
 // The translations' config (@quiverlauncher/i18n), named here: Lingui would look for it where Vite was started from,
 // which for the e2e tests is another folder.
@@ -18,6 +19,8 @@ const { version } = JSON.parse(readFileSync(new URL("./src-tauri/tauri.conf.json
 export default defineConfig({
   plugins: [
     tailwindcss(),
+    // Older webviews (Android's built-in WebView 109) get a faint colour's own fallback, not a solid block of it.
+    { name: "quiver:color-mix-fallbacks", transform: { filter: { id: /\.css(?:\?|$)/ }, handler: (code: string) => ({ code: colorMixFallbacks(code), map: null }) } },
     // Translations: the macros turn `t` and <Trans> into catalog lookups, keeping the English so a string not yet
     // translated still shows.
     react({ babel: { plugins: [[linguiMacro, { descriptorFields: "message", linguiConfig }]] } }),
