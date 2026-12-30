@@ -290,3 +290,53 @@ for (const [where, card] of [["the game's banner", ".feedback-box"], ["Overall h
       await s.close();
     }
   });
+
+for (const [where, card] of [["the game's banner", ".feedback-box"], ["Overall health", ".how-it-runs"]])
+  test(`a tier picked in ${where}, then cleared, scrolls only the page: the top bar stays whole`, async () => {
+    const s = await openApp({
+      state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+      width: 1280,
+      height: 700,
+      prepare(api) {
+        api.setEntry("test-port", { recommended: 1, reportIssues: 13, reportMinor: 12, reportBroken: 0 });
+        // More than a page of them, so the list is long whether filtered or not.
+        for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "minor", "A little stutter in menus.", Date.UTC(2026, 8, 21, i));
+      },
+    });
+    try {
+      const { page } = s;
+      await page.locator('article[data-slug="test-port"] .card-open').first().click();
+      if (card === ".how-it-runs") await page.getByRole("tab", { name: /Reviews/ }).click();
+      const list = page.locator('section.feedback [role="region"]');
+      const check = async (when) => {
+        const at = await page.evaluate(async () => {
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const main = document.querySelector(".shell > main");
+          const scrolled = window.scrollY ? [`window ${window.scrollY}`] : [];
+          for (let el = main.parentElement; el; el = el.parentElement) if (el.scrollTop) scrolled.push(`${el.tagName} ${el.scrollTop}`);
+          const box = (el) => (({ top, bottom }) => ({ top, bottom }))(el.getBoundingClientRect());
+          return { scrolled, bar: box(document.querySelector(".topbar")), page: main.scrollTop, view: box(main), list: box(document.querySelector('section.feedback [role="region"]')), focus: box(document.activeElement) };
+        });
+        assert.deepEqual(at.scrolled, [], `${when}: nothing around the page scrolled`);
+        assert.ok(at.bar.top >= 0 && at.bar.bottom > at.bar.top && at.bar.bottom <= at.view.top + 1, `${when}: the top bar shows whole ${JSON.stringify(at)}`);
+        assert.ok(at.page > 0, `${when}: the page itself scrolled`);
+        assert.ok(at.list.top >= at.view.top && at.list.top < at.view.top + 150, `${when}: the reviews start near the page's top ${JSON.stringify(at)}`);
+        assert.ok(at.focus.top >= at.view.top && at.focus.bottom <= at.view.bottom, `${when}: what has the focus shows ${JSON.stringify(at)}`);
+      };
+      const chip = page.locator(card).getByRole("button", { name: /Minor issues/ });
+      await chip.click();
+      await list.locator("[data-clear-tier]:focus").waitFor();
+      await check("picked");
+      await chip.click();
+      await list.locator("button[aria-expanded]:focus", { hasText: "Filters" }).waitFor();
+      await check("cleared from the same button");
+      await chip.click();
+      await list.locator("[data-clear-tier]:focus").waitFor();
+      await list.locator("[data-clear-tier]").click();
+      await list.locator("button[aria-expanded]:focus", { hasText: "Filters" }).waitFor();
+      await check("cleared from the list");
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });

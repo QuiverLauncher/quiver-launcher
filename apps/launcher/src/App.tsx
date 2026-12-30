@@ -49,7 +49,7 @@ import { FOCUS_REST, POINTER_REST, aheadOn } from "./ahead";
 import { KeptScreen } from "./kept-screen";
 import { keepGameGrid, keepGames, keepGrid, keptEntry, keptGameGrid, keptGames, keptGrid } from "./browse-memory";
 import { ErrorBoundary } from "./boundary";
-import { FORWARD, focusShownPage, moveFocus, pageArea, toTop } from "./spatial";
+import { FORWARD, focusShownPage, moveFocus, pageArea, pageTo, toTop } from "./spatial";
 import { StickyBack } from "./sticky-back";
 import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
@@ -2750,7 +2750,7 @@ function AppPage({
     requestAnimationFrame(() => {
       const list = reviewList.current;
       if (!list) return;
-      list.scrollIntoView({ block: "start" });
+      pageTo(list);
       // A control in the list (the tier's own clear button, else Filters), not the list itself, which the d-pad can't
       // step from: its next press went to the page's first control, Back.
       moveFocus(list.querySelector<HTMLElement>("[data-clear-tier], button[aria-expanded]") ?? list);

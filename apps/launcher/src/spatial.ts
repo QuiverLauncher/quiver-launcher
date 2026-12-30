@@ -846,6 +846,19 @@ function reveal(el: HTMLElement) {
   }
 }
 
+/**
+ * The page scrolled so `el` starts at its top, inside its scroll padding and `el`'s own scroll margin. Not
+ * scrollIntoView, which where the page has no room left to scroll moves the window's frame (.shell) for the rest: that
+ * hides its overflow, but still scrolls by script, and the top bar went up out of sight.
+ */
+export function pageTo(el: HTMLElement) {
+  const page = pageArea();
+  const zoom = boxZoom();
+  const inset = page.clientTop + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+  stopEasing(page);
+  page.scrollTop += (el.getBoundingClientRect().top - page.getBoundingClientRect().top) / zoom - inset;
+}
+
 /** What scrolls sideways around a control, if anything does. */
 function sidewaysRow(el: Element) {
   for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
