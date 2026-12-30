@@ -248,12 +248,13 @@ test("Ways to play stands out beside the linked game chip and opens both the por
     assert.match(await panel.textContent(), /Ways to play Test Port \(original\)/);
     assert.equal(await panel.locator(".way-row").count(), 2, "popover lists both ports for the game");
     await panel.locator('.way-row[data-slug="test-remake"] .port-open').click();
-    await own.page.getByRole("heading", { name: "Test Remake" }).waitFor();
+    // Level 1 targets the app page's <h1> title, avoiding a strict-mode collision if the README's "# Test Remake" (<h3 class="md-h1">) finishes loading first.
+    await own.page.getByRole("heading", { level: 1, name: "Test Remake" }).waitFor();
 
     // Clicking the game chip opens the game page directly without going through the popover.
     await own.page.locator('section.app-page[aria-label="Test Remake"] .app-path-games .game-chip[data-game="test-port"]').click();
     await own.page.locator(".game-page").waitFor();
-    await own.page.getByRole("heading", { name: "Test Port (original)" }).waitFor();
+    await own.page.getByRole("heading", { level: 1, name: "Test Port (original)" }).waitFor();
   } finally {
     await own.close();
   }
