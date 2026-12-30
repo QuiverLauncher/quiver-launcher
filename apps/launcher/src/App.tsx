@@ -87,7 +87,7 @@ const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
 const SavesTab = lazy(() => import("./saves-tab").then((m) => ({ default: m.SavesTab })));
 const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !settings.launched && !settings.setupDone;
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
-import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gameApps, gameHidden, gamesShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
@@ -1295,6 +1295,11 @@ function BrowsePage({
   const [remembered] = useState(() => keptGrid(gridKey(filters, search)));
   const [rememberedGames] = useState(() => keptGameGrid(gameGridKey(filters, gameSort, search)));
   const [owned, setOwned] = useState<Set<string>>(() => new Set(remembered?.owned));
+  // The Games view's own: the apps of its games in the library when their page came, so a game added since stays, with its badge.
+  const [gameOwned, setGameOwned] = useState<Set<string>>(() => {
+    const mine = new Set(library.map((i) => i.id));
+    return new Set(rememberedGames?.flatMap((p) => p.items.flatMap(gameApps)).filter((id) => mine.has(id)));
+  });
   // The account can load after Browse opens: its saved filters apply until the player picks their own.
   const picked = useRef(Boolean(kept || genreJump));
   useEffect(() => {
@@ -1449,7 +1454,10 @@ function BrowsePage({
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (request !== latestGames.current) return;
         nextGamesUp.current = page.isDone || !page.nextCursor ? null : { key, cursor: page.nextCursor };
+        const mine = new Set(libraryNow.current.map((i) => i.id));
+        const left = page.items.flatMap(gameApps).filter((id) => mine.has(id));
         startTransition(() => {
+          setGameOwned((o) => new Set([...(cursor ? o : []), ...left]));
           setGamePages((p) => {
             if (!cursor) return [page];
             const shown = new Set(p.flatMap((q) => q.items.map((g) => g.id)));
@@ -1662,7 +1670,12 @@ function BrowsePage({
   // Another search or filters' list has no next page here: its first is on its way.
   const last = only || pagesFor !== gridKey(filters, query) ? undefined : pages.at(-1);
   const lastGames = gamePagesFor !== gameGridKey(filters, gameSort, query) ? undefined : gamePages.at(-1);
-  const gameItems = gamePages.flatMap((p) => p.items);
+  const allGames = gamePages.flatMap((p) => p.items);
+  // Hidden games and those in the library out, as apps are (issue 897).
+  const shownGames = (o: { showOwned?: boolean; view?: HiddenView }) => gamesShown(allGames, { owned: gameOwned, showOwned, hidden, view: hiddenView, ...o });
+  const gameItems = shownGames({});
+  const gamesLeft = showOwned ? 0 : shownGames({ showOwned: true }).length - gameItems.length;
+  const hiddenGamesLeft = hiddenView === "hide" ? shownGames({ view: "show" }).length - gameItems.length : 0;
   const waiting = gamesMode ? gamesLoading : only ? !hiddenApps && !error : loading;
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
   const refresh = () => (gamesMode ? loadGames(null, true) : only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));
@@ -1999,16 +2012,32 @@ function BrowsePage({
                           )
                         : undefined
                     }
-                    badge={ownedGame ? t`In library` : undefined}
+                    badge={gameHidden(game, hidden) ? t`Hidden` : ownedGame ? t`In library` : undefined}
                     onOpen={() => openGameCard(game)}
                   />
                 </div>
               );
             })}
           </div>
-          {!waiting && !gameItems.length && (
+          {!waiting && (!allGames.length || (!gameItems.length && !gamesLeft && !hiddenGamesLeft && (!lastGames || lastGames.isDone))) && (
             <p className={EMPTY_CLASS}>
               <Trans>Nothing matches that search and those filters.</Trans>
+            </p>
+          )}
+          {!waiting && gamesLeft > 0 && (
+            <p className={gameItems.length ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+              <Plural value={gamesLeft} one="# game here is already in your library." other="# games here are already in your library." />{" "}
+              <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(true)}>
+                <Plural value={gamesLeft} one="Show it" other="Show them" />
+              </button>
+            </p>
+          )}
+          {!waiting && hiddenGamesLeft > 0 && (
+            <p className={gameItems.length || gamesLeft ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+              <Plural value={hiddenGamesLeft} one="# game here is hidden." other="# games here are hidden." />{" "}
+              <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
+                <Plural value={hiddenGamesLeft} one="Show it" other="Show them" />
+              </button>
             </p>
           )}
           {waiting ? (

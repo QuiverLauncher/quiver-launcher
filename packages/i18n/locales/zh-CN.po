@@ -771,6 +771,14 @@ msgstr "{files, plural, other {“卸载并移除”会把已安装的 # 个应�
 msgid "{filters, plural, one {# tag filter, as a playlist} other {# tag filters, as playlists}}"
 msgstr "{filters, plural, other {# 个标签筛选器，作为播放列表}}"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "{gamesLeft, plural, one {# game here is already in your library.} other {# games here are already in your library.}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{gamesLeft, plural, one {Show it} other {Show them}}"
+msgstr ""
+
 #. A storage size in gigabytes
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "{gb} GB"
@@ -799,6 +807,14 @@ msgstr ""
 
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "{hiddenCount, plural, one {+# more} other {+# more}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{hiddenGamesLeft, plural, one {# game here is hidden.} other {# games here are hidden.}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{hiddenGamesLeft, plural, one {Show it} other {Show them}}"
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx

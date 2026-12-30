@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gamesShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
 
 describe("hiding an app from Browse", () => {
   it("hides it, and shows it again the second time", () => {
@@ -58,5 +58,33 @@ describe("the apps Browse shows", () => {
 
   it("keep the library's apps out unless they're asked for, as they are without hidden apps", () => {
     expect(shown("hide", true)).toEqual(["a", "owned"]);
+  });
+});
+
+// Issue 897: Discover's Games view left in games whose apps were hidden or in the library.
+const games = [
+  { id: "fresh", appIds: ["a"] },
+  { id: "owned", appIds: ["mine", "a2"] },
+  { id: "hid", appIds: ["h1", "h2"] },
+  { id: "half-hid", appIds: ["h1", "b"] },
+  { id: "single-hid", singleApp: { id: "h1" } },
+  { id: "no-apps" },
+];
+const shownGames = (view: HiddenView, showOwned = false) =>
+  gamesShown(games, { owned: new Set(["mine"]), showOwned, hidden: new Set(["h1", "h2"]), view }).map((g) => g.id);
+
+describe("the games Discover's Games view shows", () => {
+  it("leave out games whose every app is hidden, and those with an app in the library", () => {
+    expect(shownGames("hide")).toEqual(["fresh", "half-hid", "no-apps"]);
+  });
+
+  it("show them again when asked", () => {
+    expect(shownGames("show")).toEqual(["fresh", "hid", "half-hid", "single-hid", "no-apps"]);
+    expect(shownGames("hide", true)).toEqual(["fresh", "owned", "half-hid", "no-apps"]);
+    expect(shownGames("show", true)).toEqual(games.map((g) => g.id));
+  });
+
+  it("show hidden games alone, those in the library too", () => {
+    expect(shownGames("only")).toEqual(["hid", "single-hid"]);
   });
 });

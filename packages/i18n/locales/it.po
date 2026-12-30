@@ -771,6 +771,14 @@ msgstr "{files, plural, one {«Disinstalla e rimuovi» manda nel cestino i file 
 msgid "{filters, plural, one {# tag filter, as a playlist} other {# tag filters, as playlists}}"
 msgstr "{filters, plural, one {# filtro per tag, come playlist} other {# filtri per tag, come playlist}}"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "{gamesLeft, plural, one {# game here is already in your library.} other {# games here are already in your library.}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{gamesLeft, plural, one {Show it} other {Show them}}"
+msgstr ""
+
 #. A storage size in gigabytes
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "{gb} GB"
@@ -799,6 +807,14 @@ msgstr ""
 
 #: ../../apps/launcher/src/ways-to-play.tsx
 msgid "{hiddenCount, plural, one {+# more} other {+# more}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{hiddenGamesLeft, plural, one {# game here is hidden.} other {# games here are hidden.}}"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{hiddenGamesLeft, plural, one {Show it} other {Show them}}"
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx

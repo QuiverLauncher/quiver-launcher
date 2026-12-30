@@ -54,3 +54,26 @@ export function browseShown<T extends { id: string }>(
   if (view === "only") return entries.filter((e) => hidden.has(e.id));
   return entries.filter((e) => (showOwned || !owned.has(e.id)) && (view === "show" || !hidden.has(e.id)));
 }
+
+/** A game card's apps: those of its ways to play that match the filters. */
+export const gameApps = (game: { appIds?: string[]; singleApp?: { id: string } }) => (game.appIds?.length ? game.appIds : game.singleApp ? [game.singleApp.id] : []);
+
+/** A game whose every way to play the player hid: hidden as its apps are. One with an app still shown stays, as hiding one port isn't hiding the game. */
+export const gameHidden = (game: { appIds?: string[]; singleApp?: { id: string } }, hidden: ReadonlySet<string>) => {
+  const apps = gameApps(game);
+  return apps.length > 0 && apps.every((id) => hidden.has(id));
+};
+
+/**
+ * The games Discover's Games view shows of `games`, as `browseShown` does for
+ * apps. `owned`: the apps in the library when the games' page came; a game
+ * with any of them is in the library (its card's "In library"). `hidden`: the
+ * apps the player hid; a game is hidden once all its apps are.
+ */
+export function gamesShown<T extends { id: string; appIds?: string[]; singleApp?: { id: string } }>(
+  games: T[],
+  { owned, showOwned, hidden, view }: { owned: ReadonlySet<string>; showOwned: boolean; hidden: ReadonlySet<string>; view: HiddenView },
+): T[] {
+  if (view === "only") return games.filter((g) => gameHidden(g, hidden));
+  return games.filter((g) => (showOwned || !gameApps(g).some((id) => owned.has(id))) && (view === "show" || !gameHidden(g, hidden)));
+}
