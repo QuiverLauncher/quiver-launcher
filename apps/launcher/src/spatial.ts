@@ -449,6 +449,11 @@ const LANDINGS = [
 function landing(direction: Direction, current: HTMLElement, best: HTMLElement, all: HTMLElement[]) {
   const vertical = direction === "up" || direction === "down";
   const among = (el: HTMLElement | null) => (el && all.includes(el) ? el : undefined);
+  // In the split library the tier buttons can sit below and slightly left of Install.
+  // Down reaches those buttons. Left from the action row returns to the selected game.
+  if (direction === "left" && best.closest(".feedback-box") && current.closest(".library-pane .app-actions")) {
+    return among(current.closest(".library-split")?.querySelector<HTMLElement>(".library-sidebar [aria-current]") ?? null) ?? best;
+  }
   const list = best.closest(".settings-nav, .library-sidebar");
   // Down from Settings' search: into what it found, else the list's first section (not the open one's, nor the
   // section's first control, which may be nearer).
