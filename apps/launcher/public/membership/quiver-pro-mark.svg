@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-404 0 808 784">
+  <title>Quiver Pro</title>
+  <defs>
+    <linearGradient id="proArrowL" gradientUnits="userSpaceOnUse" x1="-120" y1="24" x2="0" y2="522">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".35" stop-color="#d2f3ff"/>
+      <stop offset=".72" stop-color="#7cdbff"/>
+      <stop offset="1" stop-color="#47c2ff"/>
+    </linearGradient>
+    <linearGradient id="proArrowR" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="120" y2="522">
+      <stop offset="0" stop-color="#72d8ff"/>
+      <stop offset=".45" stop-color="#2faeff"/>
+      <stop offset="1" stop-color="#1a6be8"/>
+    </linearGradient>
+    <linearGradient id="proWingL" gradientUnits="userSpaceOnUse" x1="-381" y1="261" x2="-92" y2="501">
+      <stop offset="0" stop-color="#b4ecff"/>
+      <stop offset=".55" stop-color="#52c4ff"/>
+      <stop offset="1" stop-color="#268af2"/>
+    </linearGradient>
+    <linearGradient id="proWingR" gradientUnits="userSpaceOnUse" x1="381" y1="261" x2="92" y2="501">
+      <stop offset="0" stop-color="#60ceff"/>
+      <stop offset=".5" stop-color="#2994f0"/>
+      <stop offset="1" stop-color="#175cd0"/>
+    </linearGradient>
+    <linearGradient id="proBaseL" gradientUnits="userSpaceOnUse" x1="-268" y1="504" x2="0" y2="756">
+      <stop offset="0" stop-color="#74d6ff"/>
+      <stop offset=".5" stop-color="#32a0ff"/>
+      <stop offset="1" stop-color="#1960dc"/>
+    </linearGradient>
+    <linearGradient id="proBaseR" gradientUnits="userSpaceOnUse" x1="0" y1="504" x2="268" y2="756">
+      <stop offset="0" stop-color="#359eff"/>
+      <stop offset=".55" stop-color="#1e62d4"/>
+      <stop offset="1" stop-color="#13429e"/>
+    </linearGradient>
+    <clipPath id="proCrown">
+      <path d="M-8.57 51.72 A9 9 0 0 1 8.57 51.72 L126.84 420.42 L356.03 277.03 A9 9 0 0 1 369.03 288.32 L295.32 453.9 A4 4 0 0 1 292.55 456.18 L0.88 521.8 A4 4 0 0 1 -0.88 521.8 L-292.55 456.18 A4 4 0 0 1 -295.32 453.9 L-369.03 288.32 A9 9 0 0 1 -356.03 277.03 L-126.84 420.42 Z"/>
+    </clipPath>
+    <clipPath id="proBase">
+      <path d="M-268.56 509.28 A5 5 0 0 1 -262.7 502.89 L0 562 L262.7 502.89 A5 5 0 0 1 268.56 509.28 L231.66 625.81 A6 6 0 0 1 228.87 629.23 L2.93 755.76 A6 6 0 0 1 -2.93 755.76 L-228.87 629.23 A6 6 0 0 1 -231.66 625.81 Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#proCrown)">
+    <path fill="url(#proWingL)" d="M-381.01 261.4 L-126.84 420.42 L-92.48 501.19 L-294.51 455.74 Z"/>
+    <path fill="url(#proWingR)" d="M381.01 261.4 L126.84 420.42 L92.48 501.19 L294.51 455.74 Z"/>
+    <path fill="url(#proArrowL)" d="M0 25 L-126.84 420.42 L-92.48 501.19 L0 522 Z"/>
+    <path fill="url(#proArrowR)" d="M0 25 L126.84 420.42 L92.48 501.19 L0 522 Z"/>
+    <path fill="#ffffff" fill-opacity=".46" d="M0 25 L-52 256 L0 308 Z"/>
+  </g>
+  <g clip-path="url(#proBase)">
+    <path fill="url(#proBaseL)" d="M-400 462 L0 462 L0 800 L-400 800 Z"/>
+    <path fill="url(#proBaseR)" d="M400 462 L0 462 L0 800 L400 800 Z"/>
+    <path fill="#bceeff" fill-opacity=".7" d="M-400 462 L0 462 L0 598 L-258.91 539.74 Z"/>
+    <path fill="#58c6ff" fill-opacity=".55" d="M400 462 L0 462 L0 598 L258.91 539.74 Z"/>
+  </g>
+  <!-- Option B primary crisp corner star floating in upper-right notch -->
+  <path fill="#ffffff" d="M228 88 Q244 158 314 174 Q244 190 228 260 Q212 190 142 174 Q212 158 228 88 Z"/>
+  <!-- Tiny delicate secondary glint on the upper-right spire bevel -->
+  <path fill="#ffffff" fill-opacity=".88" d="M52 162 Q56.5 185.5 80 190 Q56.5 194.5 52 218 Q47.5 194.5 24 190 Q47.5 185.5 52 162 Z"/>
+</svg>

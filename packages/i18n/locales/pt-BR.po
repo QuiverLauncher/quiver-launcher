@@ -360,6 +360,11 @@ msgstr ""
 msgid "{0} also needs these mods to run:"
 msgstr ""
 
+#. placeholder {0}: atCapApps.length
+#: ../ui/src/membership.tsx
+msgid "{0} apps at backup cap"
+msgstr ""
+
 #. placeholder {0}: formatByteSize(downloadBytes)
 #: ../ui/src/app-details.tsx
 msgid "{0} download"
@@ -486,6 +491,22 @@ msgstr "Versões de {app}"
 #: ../../apps/launcher/src/App.tsx
 msgid "{app}'s folder is now {renamed}."
 msgstr "A pasta de {app} agora se chama {renamed}."
+
+#: ../ui/src/membership.tsx
+msgid "{appName} hit your {keepPerApp}-backup limit — older saves rotate out until you upgrade to 15, 30, or 50 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} is at {copies} of {keepPerApp} backups. Upgrade for up to 50 backups per app and up to 25 GB (100×) of storage."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} reached your {keepPerApp}-backup limit. Quiver Max expands retention to 50 backups per app with 25 GB of storage."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} reached your {keepPerApp}-backup limit. Quiver Pro doubles retention to 30 backups per app with 10 GB of storage."
+msgstr ""
 
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "{apps, plural, one {# app} other {# apps}}"
@@ -667,6 +688,10 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{count, plural, one {Your # installed app is still in Quiver Launcher 3's folder, and plays from there.} other {Your # installed apps are still in Quiver Launcher 3's folder, and play from there.}}"
 msgstr "{count, plural, one {Seu # app instalado ainda está na pasta do Quiver Launcher 3 e abre de lá.} other {Seus # apps instalados ainda estão na pasta do Quiver Launcher 3 e abrem de lá.}}"
+
+#: ../ui/src/membership.tsx
+msgid "{count} apps hit your {keepPerApp}-backup limit — older saves rotate out until you upgrade to 15, 30, or 50 backups per app."
+msgstr ""
 
 #. A mod's newer version: v1.3 is out
 #: ../../apps/launcher/src/mods.tsx
@@ -859,6 +884,14 @@ msgstr "{left} de {most} requisições restantes nesta hora, até {until}."
 #: ../../apps/launcher/src/gitlab-token.tsx
 msgid "{left} of {most} requests left this minute."
 msgstr "{left} de {most} requisições restantes neste minuto."
+
+#: ../ui/src/membership.tsx
+msgid "{leftText} left"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "{limit} cloud storage active · {keep} backups kept per app"
+msgstr ""
 
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{listed} and {more} more"
@@ -1160,6 +1193,10 @@ msgstr "{off, plural, one {do catálogo, # oculta} other {do catálogo, # oculta
 msgid "{out} is out. You have {have}."
 msgstr "{out} já saiu. Você tem a {have}."
 
+#: ../ui/src/membership.tsx
+msgid "{pct}% full · {leftText} left"
+msgstr ""
+
 #. How much of an update has downloaded
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
 msgid "{percent}%"
@@ -1354,6 +1391,10 @@ msgstr "{usedLabel} de {limitLabel} em uso"
 msgid "{usedLabel} used"
 msgstr "{usedLabel} em uso"
 
+#: ../ui/src/membership.tsx
+msgid "{usedText} of {limitText} used"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{verifiedVersion} · downloads can't be checked"
 msgstr "{verifiedVersion} · os downloads não podem ser conferidos"
@@ -1438,6 +1479,10 @@ msgstr "{years, plural, one {Sem versão há # ano+} other {Sem versão há # an
 msgid "{years, plural, one {Played # yr ago} other {Played # yrs ago}}"
 msgstr "{years, plural, one {Jogado há # ano} other {Jogado há # anos}}"
 
+#: ../ui/src/membership.tsx
+msgid "/ mo USD"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "+ Add a tag…"
 msgstr ""
@@ -1466,6 +1511,10 @@ msgstr "<0>/…/</0> é uma expressão regular: <1>/^game-(win|linux)/</1>"
 msgid "0 KB"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "1 app at backup cap"
+msgstr ""
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "1. Choose a slot"
 msgstr ""
@@ -1475,9 +1524,33 @@ msgstr ""
 msgid "10"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "100× storage"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "120 FPS widescreen with zero stutters."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "15 backups kept per app"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "250 MB Cloud Saves (1×)"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "250 MB free · 2 GB (8×) with Plus · 10 GB (40×) with Pro · 25 GB (100×) with Max"
+msgstr ""
+
 #. Library view option, Banners: how many slides
 #: ../../apps/launcher/src/view.ts
 msgid "3"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "30 backups kept per app"
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
@@ -1487,6 +1560,14 @@ msgstr ""
 #. Library view option, Banners: how many slides
 #: ../../apps/launcher/src/view.ts
 msgid "5"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "5 backups per app"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "50 backups kept per app"
 msgstr ""
 
 #: ../../apps/launcher/src/setup.tsx
@@ -1660,6 +1741,10 @@ msgstr ""
 msgid "Account: {name}"
 msgstr "Conta: {name}"
 
+#: ../ui/src/membership.tsx
+msgid "Across discussions, your profile, and Quiver Launcher"
+msgstr ""
+
 #. Library view option, Search bar colour: frosted glass
 #. Top bar colour setting: frosted glass, what's behind it blurred
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -1694,6 +1779,10 @@ msgstr ""
 #. Top bar's right-click menu
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Activate TV mode"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Active"
 msgstr ""
 
 #. When a discussion last had a comment, as in “active 2 days ago”
@@ -2098,6 +2187,14 @@ msgstr ""
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Allow in Android settings"
 msgstr "Permitir nas configurações do Android"
+
+#: ../ui/src/membership.tsx
+msgid "Almost full · {leftText} left"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Already using Cloud Saves?"
+msgstr ""
 
 #. placeholder {0}: game.matched
 #: ../ui/src/game.tsx
@@ -2722,6 +2819,10 @@ msgstr "Fazer backup agora"
 msgid "Back up, restore, or manage cloud saves"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Backed up my whole retro library with room to spare."
+msgstr ""
+
 #. Said after a save backup was made
 #. Said after a save backup was made
 #: ../../apps/launcher/src/saves-tab.tsx
@@ -2907,6 +3008,26 @@ msgstr ""
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "big tv desktop tv classic 4.3 couch layout style"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $144 yearly · save 20%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $36 yearly · save 25%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $84 yearly · save 22%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed monthly · cancel anytime"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billing cycle"
 msgstr ""
 
 #. Heading in Settings → Controllers: the key and the controller button for each action
@@ -3220,6 +3341,10 @@ msgstr "Cancelar"
 #: ../../apps/launcher/src/spatial.ts
 msgid "Cancel / Back"
 msgstr "Cancelar / Voltar"
+
+#: ../ui/src/membership.tsx
+msgid "Cancel anytime. Cancelling never deletes your existing cloud saves."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -3546,6 +3671,10 @@ msgstr "Verificando…"
 msgid "Checking… {0} of {1}"
 msgstr "Conferindo… {0} de {1}"
 
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Checkout opens in your browser on quiverlauncher.com. Your Quiver account syncs perks back here right away."
+msgstr ""
+
 #. Controller hint in TV mode's Sort list: sorts the games this way
 #: ../../apps/launcher/src/tv/views/SortList.tsx
 msgid "Choose"
@@ -3787,6 +3916,10 @@ msgstr "Escolha “Generate token”, copie o token, cole acima e escolha “Sal
 msgid "Choose its executable…"
 msgstr "Escolher o executável…"
 
+#: ../ui/src/membership.tsx
+msgid "Choose Max"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Choose music to play in the background"
 msgstr "Escolha uma música para tocar de fundo"
@@ -3794,6 +3927,14 @@ msgstr "Escolha uma música para tocar de fundo"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Choose my Quiver Launcher 3 folder…"
 msgstr "Escolher minha pasta do Quiver Launcher 3…"
+
+#: ../ui/src/membership.tsx
+msgid "Choose Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Choose Pro"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose Proton, Wine, or run directly on Linux"
@@ -4106,6 +4247,10 @@ msgstr ""
 msgid "Cloud saves"
 msgstr "Saves na nuvem"
 
+#: ../ui/src/membership.tsx
+msgid "Cloud Saves"
+msgstr ""
+
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Cloud saves are for apps from Quiver's catalog. This app's backups stay on this computer."
 msgstr "Os saves na nuvem são para apps do catálogo do Quiver. Os backups deste app ficam neste computador."
@@ -4156,6 +4301,14 @@ msgstr "Os saves na nuvem ainda não estão disponíveis. Os backups ficam neste
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Cloud saves for this game"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Cloud Saves storage used"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Cloud saves synced straight to my Steam Deck."
 msgstr ""
 
 #: ../../apps/launcher/src/cloud-saves-page.tsx
@@ -4210,6 +4363,10 @@ msgstr "Vindo do Quiver Launcher 3?"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Coming from Quiver Launcher 3? Show Quiver where its folder is, and your apps will appear here."
 msgstr "Vindo do Quiver Launcher 3? Mostre ao Quiver onde fica a pasta dele, e seus apps vão aparecer aqui."
+
+#: ../ui/src/membership.tsx
+msgid "Coming soon"
+msgstr ""
 
 #. Button that posts a comment
 #: ../../apps/launcher/src/discussions.tsx
@@ -4622,6 +4779,10 @@ msgstr "Cria um arquivo vazio para cada nome. Separe vários nomes com vírgulas
 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Current"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Current plan"
 msgstr ""
 
 #. Badge on the release file the player currently has installed, in Which download?
@@ -5327,6 +5488,10 @@ msgstr "Emulador"
 msgid "Emulators"
 msgstr "Emuladores"
 
+#: ../ui/src/membership.tsx
+msgid "Ends soon"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Enter a limit between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
 msgstr ""
@@ -5386,6 +5551,10 @@ msgstr ""
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Every tag is hidden."
 msgstr "Todas as tags estão ocultas."
+
+#: ../ui/src/membership.tsx
+msgid "Everyday cloud saves across your devices"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Everything bigger or smaller, on top of fitting the screen: the launcher's interface size"
@@ -5461,6 +5630,10 @@ msgstr ""
 #. Button on an expanded release card to read its release notes in a full-width dialog
 #: ../../apps/launcher/src/detail.tsx
 msgid "Expand notes"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Expand your Quiver Cloud Saves, keep deeper backup history, and unlock your profile badge and Discord role."
 msgstr ""
 
 #. Settings sections start: open
@@ -5812,6 +5985,14 @@ msgstr ""
 msgid "Frame & crop"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Free forever"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Free plan"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Free up space"
 msgstr "Liberar espaço"
@@ -5864,6 +6045,10 @@ msgstr "Do catálogo"
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 #: ../../apps/launcher/src/view.ts
 msgid "Full"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Full launcher & catalog"
 msgstr ""
 
 #. Full screen setting: Quiver filling the screen
@@ -6037,6 +6222,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Get free key"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Get Pro"
 msgstr ""
 
 #. Button on the player's Discord profile that opens Quiver Launcher's download page, for their friends. Discord cuts it at 32 characters
@@ -6649,6 +6838,10 @@ msgstr ""
 msgid "How to make one"
 msgstr "Como criar um"
 
+#: ../ui/src/membership.tsx
+msgid "How your badge & avatar ring appear"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "I already have an account"
 msgstr "Já tenho uma conta"
@@ -6831,6 +7024,10 @@ msgstr "Incluir versões prévias dos apps"
 #: ../../apps/launcher/src/update.tsx
 msgid "Include preview updates"
 msgstr "Incluir versões prévias"
+
+#: ../ui/src/membership.tsx
+msgid "Included with every account"
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Increased internal resolution"
@@ -7787,6 +7984,10 @@ msgstr ""
 msgid "Left out"
 msgstr "Excluído"
 
+#: ../ui/src/membership.tsx
+msgid "Legacy Patreon"
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
@@ -8271,6 +8472,18 @@ msgstr "Cria uma pasta dentro da sua pasta de apps para colocar o app."
 msgid "Manage"
 msgstr "Gerenciar"
 
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Pro"
+msgstr ""
+
 #. Button: opens the window listing the player's tags and the catalog's
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Manage tags"
@@ -8327,10 +8540,22 @@ msgstr "Jogos correspondentes"
 msgid "Matching them with the catalog."
 msgstr "Associando-os ao catálogo."
 
+#: ../ui/src/membership.tsx
+msgid "Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Max diamond badge & avatar ring"
+msgstr ""
+
 #. Window button
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Maximize"
 msgstr "Maximizar"
+
+#: ../ui/src/membership.tsx
+msgid "Maximum capacity for collectors & top supporters"
+msgstr ""
 
 #: ../ui/src/media.tsx
 msgid "Media"
@@ -8422,6 +8647,10 @@ msgstr "Os mods ficam em {modsPath}, na pasta do app. Os arquivos que você mesm
 msgid "Mods to browse"
 msgstr "Mods para explorar"
 
+#: ../ui/src/membership.tsx
+msgid "Monthly"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "more"
 msgstr ""
@@ -8497,6 +8726,10 @@ msgstr "Mais jogos primeiro"
 #: ../../apps/launcher/src/sort.ts
 msgid "Most played"
 msgstr "Mais jogados"
+
+#: ../ui/src/membership.tsx
+msgid "Most popular"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Most relevant"
@@ -8698,6 +8931,10 @@ msgstr "Movendo apps…"
 msgid "Moving apps… {0} of {1}"
 msgstr "Movendo apps… {0} de {1}"
 
+#: ../ui/src/membership.tsx
+msgid "Moving from Patreon? Switch with {trialDays} days free"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -8858,6 +9095,10 @@ msgstr "Navegar para cima"
 #: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Navigation"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Need more room? Plus gives 2 GB (8×), Pro gives 10 GB (40×), and Max gives 25 GB (100×)."
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -9912,6 +10153,10 @@ msgstr "Abrir no {site}"
 msgid "Open on its site"
 msgstr "Abrir no site dele"
 
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Open on quiverlauncher.com"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 msgid "Open port"
 msgstr ""
@@ -9952,6 +10197,14 @@ msgstr "Abrir a página da versão"
 #: ../../apps/launcher/src/tv/ControllerToast.tsx
 msgid "Open TV mode"
 msgstr "Abrir modo TV"
+
+#: ../ui/src/membership.tsx
+msgid "Opening billing…"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Opening checkout…"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Opening folder…"
@@ -10518,6 +10771,18 @@ msgstr "Posição das playlists"
 msgid "Plays that track immediately for preview."
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Plenty of room for big libraries & multi-device play"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Plus profile badge"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "PNG, JPEG, WebP, GIF, or AVIF up to 5 MB. Cropped to a square."
 msgstr ""
@@ -10656,6 +10921,14 @@ msgstr "Aba anterior"
 
 #: ../ui/src/media.tsx
 msgid "Previous video"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Pro profile badge & avatar ring"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -11001,6 +11274,18 @@ msgstr "O Quiver os deixa onde você os colocou."
 msgid "Quiver makes a folder for it in {dir} and opens it. Put the app's files there; Play starts the first program in it."
 msgstr "O Quiver cria uma pasta para ele em {dir} e a abre. Coloque os arquivos do app nela; Jogar inicia o primeiro programa que estiver lá."
 
+#: ../ui/src/membership.tsx
+msgid "Quiver Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Max Discord role"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Quiver Membership"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver needs the catalog to know their system. Try again once you're online."
 msgstr "O Quiver precisa do catálogo para saber o sistema deles. Tente de novo quando estiver online."
@@ -11008,6 +11293,27 @@ msgstr "O Quiver precisa do catálogo para saber o sistema deles. Tente de novo 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Quiver needs your OK to read this folder. Android calls it “All files access”. Quiver only uses it for your apps' save folders."
 msgstr "O Quiver precisa do seu OK para ler esta pasta. O Android chama isso de “Acesso a todos os arquivos”. O Quiver só usa isso para as pastas de saves dos seus apps."
+
+#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/membership.tsx
+msgid "Quiver Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Plus Discord role"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Quiver Plus, Pro and Max membership plans"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Pro Discord role"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Quiver remembers the one you pick."
@@ -11940,6 +12246,10 @@ msgstr ""
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Save token"
 msgstr "Salvar token"
+
+#: ../ui/src/membership.tsx
+msgid "Save up to 25%"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Saved in your library"
@@ -12970,6 +13280,10 @@ msgstr "Entre e sincronize"
 msgid "Sign in on desktop for cloud saves"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Sign in to check usage"
+msgstr ""
+
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Sign in to keep your saves with your Quiver account, so they follow you to another computer."
@@ -12983,6 +13297,10 @@ msgstr "Entre para manter seus saves na sua conta Quiver e levá-los para outro 
 #: ../../apps/launcher/src/App.tsx
 msgid "Sign in to Quiver"
 msgstr "Entrar no Quiver"
+
+#: ../ui/src/membership.tsx
+msgid "Sign in to see how close you are to your storage and backup limits."
+msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Sign in to share a playlist others can add to their library."
@@ -13561,6 +13879,10 @@ msgstr "Parar de usar esta pasta"
 msgid "Storage"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Storage full"
+msgstr ""
+
 #. Download cache setting: the most storage it uses
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Storage limit"
@@ -13643,6 +13965,10 @@ msgstr ""
 msgid "Switch edition"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Switch plan in billing"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to {name}"
 msgstr "Mudar para {name}"
@@ -13660,8 +13986,32 @@ msgstr ""
 msgid "Switch to desktop mode"
 msgstr "Mudar para o modo desktop"
 
+#: ../ui/src/membership.tsx
+msgid "Switch to Max (30 days free)"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Monthly"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Switch to Offer"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Plus (30 days free)"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Pro (30 days free)"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -13678,6 +14028,10 @@ msgstr "Mudar para a versão para Linux"
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Switch to the Windows version (Wine)"
 msgstr "Mudar para a versão para Windows (Wine)"
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Yearly"
+msgstr ""
 
 #. Settings → Sounds, Advanced: the sound as a switch is turned off
 #. Settings → Sounds, Advanced: the sound as a switch is turned off
@@ -15239,6 +15593,10 @@ msgstr "Atualizações ao jogar"
 msgid "Updates won't install it for you, but you can still install it here. You'll be asked to confirm first."
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Updating plan…"
+msgstr ""
+
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "Updating Quiver Launcher"
 msgstr "Atualizando o Quiver Launcher"
@@ -15260,6 +15618,18 @@ msgstr "Atualizando para {version}… O Quiver Launcher reinicia quando terminar
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Updating…"
 msgstr "Atualizando…"
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade in billing"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade to Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade to Pro"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Upload newest backup to cloud"
@@ -15480,6 +15850,10 @@ msgstr "Ver o README completo no {host}"
 msgid "View list"
 msgstr ""
 
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "View membership plans"
+msgstr ""
+
 #. placeholder {0}: providerName(source.provider, source.host)
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "View on {0}"
@@ -15496,6 +15870,10 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "Opções de exibição"
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "View plans"
+msgstr ""
 
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "View repository"
@@ -16020,6 +16398,10 @@ msgstr "Retirada:"
 msgid "Working…"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Yearly"
+msgstr ""
+
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
 msgid "Yellow"
@@ -16102,6 +16484,18 @@ msgstr "Você está em dia."
 msgid "You're all set"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Free limit ({leftText} left). Upgrade to Quiver Plus for 2 GB (8×) and 15 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Quiver Plus limit ({leftText} left). Upgrade to Quiver Pro for 10 GB and 30 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Quiver Pro limit ({leftText} left). Upgrade to Quiver Max for 25 GB and 50 backups per app."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "You're installing {version}, an older version. Automatic won't put the latest back right away, but it will install the next new release by itself. Switch how this app updates?"
 msgstr ""
@@ -16114,9 +16508,29 @@ msgstr "Você entrou como {name}."
 msgid "You're signed in, so this follows your Quiver account's setting, as on quiverlauncher.com."
 msgstr "Você está conectado, então isso segue a configuração da sua conta do Quiver, como em quiverlauncher.com."
 
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Free limit ({keepPerApp} backups kept per app). Upgrade anytime for up to 100× more space."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Max storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Plus storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Pro storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "You've chosen to wait 48 hours for updates, so Quiver Launcher won't install {release} yet unless you choose to."
 msgstr "Você escolheu esperar 48 horas pelas atualizações, então o Quiver Launcher ainda não instala {release}, a menos que você decida."
+
+#: ../ui/src/membership.tsx
+msgid "You've hit your {limitText} Free limit. New backups pause until you free space or upgrade — Quiver Plus gives you 2 GB (8×), or go Pro for 10 GB (40×)."
+msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "You've reached the {limit}-character limit."
@@ -16125,6 +16539,10 @@ msgstr "Você atingiu o limite de {limit} caracteres."
 #: ../../apps/launcher/src/discussions.tsx
 msgid "You've reached the {max}-character limit."
 msgstr "Você atingiu o limite de {max} caracteres."
+
+#: ../ui/src/membership.tsx
+msgid "Your {legacyTier} Patreon support is still honored. Start Quiver Plus, Pro, or Max below to get {trialDays} days free while you cancel on Patreon, with no double billing."
+msgstr ""
 
 #: ../../apps/launcher/src/library-sidebar.tsx
 msgid "Your apps"
@@ -16156,6 +16574,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Your cloud saves stay in your account as a backup. These become your newest."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Cloud Saves usage"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -16237,6 +16659,10 @@ msgstr "Seu feedback está aguardando a revisão de um moderador antes que outro
 msgid "Your feedback isn't shared yet. What you wrote is still here."
 msgstr "Seu feedback ainda não foi compartilhado. O que você escreveu continua aqui."
 
+#: ../ui/src/membership.tsx
+msgid "Your Free Cloud Saves"
+msgstr ""
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "Your game files always stay on your computer."
 msgstr ""
@@ -16272,6 +16698,10 @@ msgstr "Suas próprias pastas e programas"
 msgid "Your own tags, which you can rename or delete on every app at once, and the tags your apps have from the catalog, which you can hide on this computer."
 msgstr "Suas próprias tags, que você pode renomear ou excluir em todos os apps de uma vez, e as tags que seus apps têm do catálogo, que você pode ocultar neste computador."
 
+#: ../ui/src/membership.tsx
+msgid "Your Patreon support is still honored. Start Quiver Plus, Pro, or Max below to get {trialDays} days free while you cancel on Patreon, with no double billing."
+msgstr ""
+
 #: ../../apps/launcher/src/announcements-ui.tsx
 #: ../../apps/launcher/src/correction.tsx
 msgid "Your problem report"
@@ -16284,6 +16714,18 @@ msgstr "Seus apps do Quiver Launcher 3 estão na sua biblioteca"
 #. Settings: description under the Coming from Quiver Launcher 3? heading, while it's open
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Your Quiver Launcher 3 apps come over with their tags, hidden apps, pictures and tag filters. Nothing downloads again, and nothing is moved or deleted."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Max Cloud Saves"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Plus Cloud Saves"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Pro Cloud Saves"
 msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
@@ -16312,6 +16754,10 @@ msgstr "Seus saves de {device} foram aplicados. Os que estavam aqui têm backup.
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Your saves sync across computers when signed into a Quiver account"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Your saves, everywhere you play."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx

@@ -71,7 +71,8 @@ import { useDiscordPresence, useTray } from "./desktop-presence";
 import { useDownloadCache } from "./cache-fetch";
 import { CacheChoice } from "./cache-page";
 import { MANAGE_TAGS } from "./tag-settings";
-import { OPEN_APP } from "./app-events";
+import { OPEN_APP, OPEN_MEMBERSHIP } from "./app-events";
+import { MembershipTierBadge, QuiverMarkGlyph, membershipAvatarRingClass } from "@quiverlauncher/ui/membership";
 import { OPEN_GAME } from "./ways-to-play";
 import { savesChanged, savesOf, savesOn } from "./saves";
 import type { CloudUsage } from "./cloud-saves";
@@ -79,6 +80,7 @@ import { PortSettingsTab, usePortSettings } from "./port-settings";
 
 // Heavy non-initial pages and dialogs split out of the startup bundle.
 const SettingsPage = lazy(() => import("./settings-page").then((m) => ({ default: m.SettingsPage })));
+const MembershipPage = lazy(() => import("./membership-page").then((m) => ({ default: m.MembershipPage })));
 const CustomizeDialog = lazy(() => import("./customize-dialog").then((m) => ({ default: m.CustomizeDialog })));
 const OldLibrary = lazy(() => import("./old-library").then((m) => ({ default: m.OldLibrary })));
 const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
@@ -108,7 +110,8 @@ type View =
   | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "library-look" | "library-cards" }
   // ("copies" and "cloud": Apps, at its Game copies or App cloud saves.)
   // A discussion opens in Community, at it, from wherever there's a link to one (a followed one's, the site's).
-  | { kind: "community"; thread?: string };
+  | { kind: "community"; thread?: string }
+  | { kind: "membership" };
 const viewKey = (v: View) => (v.kind === "app" ? `app:${v.entry.id}` : v.kind === "game" ? `game:${v.game.slug}` : v.kind);
 const shorten = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text);
 /** "v1.2" for "1.2" or "v1.2": releases are tagged either way. */
@@ -204,7 +207,7 @@ export function App() {
     setBrowseShown(true);
     requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
   }, []);
-  const isBarPage = (v: View) => v.kind === "downloads" || v.kind === "settings" || (v.kind === "community" && !v.thread);
+  const isBarPage = (v: View) => v.kind === "downloads" || v.kind === "settings" || v.kind === "membership" || (v.kind === "community" && !v.thread);
   /** Switches between top-level header pages (Community, Downloads, Settings) without stacking them over each other, while still pushing over an app page or discussion thread so Back returns there. */
   const openBarPage = useCallback((view: View) => {
     ahead.current = [];
@@ -219,6 +222,7 @@ export function App() {
   }, []);
   const openDownloads = useCallback(() => openBarPage({ kind: "downloads" }), [openBarPage]);
   const openSettings = useCallback(() => openBarPage({ kind: "settings" }), [openBarPage]);
+  const openMembership = useCallback(() => openBarPage({ kind: "membership" }), [openBarPage]);
   const openSavesSettings = useCallback(() => open({ kind: "settings", section: "cloud" }), [open]);
   const openCommunity = useCallback(() => openBarPage({ kind: "community" }), [openBarPage]);
   const openDiscussion = useCallback((id: string) => open({ kind: "community", thread: id }), [open]);
@@ -280,6 +284,10 @@ export function App() {
     window.addEventListener(OPEN_APP, page);
     return () => window.removeEventListener(OPEN_APP, page);
   }, [openApp]);
+  useEffect(() => {
+    window.addEventListener(OPEN_MEMBERSHIP, openMembership);
+    return () => window.removeEventListener(OPEN_MEMBERSHIP, openMembership);
+  }, [openMembership]);
   // A library card's list of a game's ports asks for the game's page, with all its ways to play (ways-to-play.tsx).
   useEffect(() => {
     const page = (e: Event) => openGame((e as CustomEvent<GameLink>).detail);
@@ -476,7 +484,9 @@ export function App() {
             ? t`Downloads`
             : below.kind === "community"
               ? t`Community`
-              : t`Settings`;
+              : below.kind === "membership"
+                ? t`Quiver Plus`
+                : t`Settings`;
   };
   // The Sidebar layout's foot says how downloads are going, in place of the strip.
   const { view: libraryView, set: setLibraryView, picked: pickedLayout } = useLibraryView();
@@ -756,7 +766,7 @@ export function App() {
           const nameText = name && <span className={pageBtn ? TOPBAR_PAGE_NAME_CLASS : TOPBAR_ACTION_NAME_CLASS}>{name}</span>;
           switch (b) {
             case "account":
-              return <AccountButton key={b} onSignIn={() => setSigningIn(true)} onEditAvatar={() => setEditingAvatar(true)} named={Boolean(name)} />;
+              return <AccountButton key={b} onSignIn={() => setSigningIn(true)} onEditAvatar={() => setEditingAvatar(true)} onMembership={openMembership} named={Boolean(name)} />;
             case "layout":
             case "grid":
             case "row": {
@@ -983,6 +993,10 @@ export function App() {
                     </Suspense>
                   ) : view.kind === "community" ? (
                     <CommunityPage asked={view} back={backFrom(i)} onBack={goBack} />
+                  ) : view.kind === "membership" ? (
+                    <Suspense fallback={null}>
+                      <MembershipPage back={backFrom(i)} onBack={goBack} onSignIn={signIn} />
+                    </Suspense>
                   ) : (
                     <GamePage
                       game={view.game}
@@ -4211,8 +4225,8 @@ function Customize({ id, compact }: { id: string; compact?: boolean }) {
 }
 
 /** `named`: the player's name (or Sign in) beside the icon, as Show button names has the other buttons'; else the icon alone. */
-function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void; onEditAvatar: () => void; named?: boolean }) {
-  const { ready, user } = useAccount();
+function AccountButton({ onSignIn, onEditAvatar, onMembership, named }: { onSignIn: () => void; onEditAvatar: () => void; onMembership: () => void; named?: boolean }) {
+  const { ready, user, membership } = useAccount();
   const { unsynced, signOut } = useLauncher();
   const [asked, setAsked] = useState(false);
   const [brokenAvatar, setBrokenAvatar] = useState<string | null>(null);
@@ -4244,14 +4258,16 @@ function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void
                 <img
                   src={avatar}
                   alt=""
-                  width={24}
-                  height={24}
-                  className="size-6 flex-none rounded-full object-cover"
+                  width={20}
+                  height={20}
+                  className={`size-5 flex-none rounded-full object-cover ${membershipAvatarRingClass(membership?.tier, "sm")}`.trim()}
                   onError={() => setBrokenAvatar(avatarSrc ?? null)}
                 />
               ) : (
-                <span className="inline-flex size-6 flex-none items-center justify-center rounded-full border border-line bg-field text-muted">
-                  <UserRound size={14} aria-hidden="true" />
+                <span
+                  className={`inline-flex size-5 flex-none items-center justify-center rounded-full bg-field text-muted ${membershipAvatarRingClass(membership?.tier, "sm") || "border border-line"}`.trim()}
+                >
+                  <UserRound size={12} aria-hidden="true" />
                 </span>
               )}
               <span className={named ? 'min-w-0 truncate max-[520px]:hidden [[data-compact="2"]_&]:hidden [[data-compact="3"]_&]:hidden [.tv-mode_&]:hidden' : "hidden"}>{user.name}</span>
@@ -4293,6 +4309,16 @@ function AccountButton({ onSignIn, onEditAvatar, named }: { onSignIn: () => void
                 <button className="flex items-center gap-2 [&>svg]:text-text-3" role="menuitem" onClick={() => (onEditAvatar(), close())}>
                   <Camera size={15} aria-hidden="true" /> <Trans>Profile picture</Trans>
                 </button>
+                <button className="flex items-center gap-2 [&>svg]:text-accent" role="menuitem" onClick={() => (onMembership(), close())}>
+                  {membership && membership.tier !== "free" ? (
+                    <MembershipTierBadge tier={membership.tier} />
+                  ) : (
+                    <>
+                      <QuiverMarkGlyph size={15} />
+                      <Trans>Quiver Plus</Trans>
+                    </>
+                  )}
+                </button>
                 <button className="flex items-center gap-2 [&>svg]:text-text-3" role="menuitem" onClick={() => (unsynced ? setAsked(true) : void signOut().then(close))}>
                   <LogOut size={15} aria-hidden="true" /> <Trans>Sign out</Trans>
                 </button>
@@ -4322,7 +4348,7 @@ const AVATAR_ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "
 
 /** Lets a signed-in player upload or remove their profile picture without leaving Quiver Launcher. */
 function ProfilePictureDialog({ onClose }: { onClose: () => void }) {
-  const { user, checkAvatarAvailable, uploadAvatar, removeAvatar } = useAccount();
+  const { user, membership, checkAvatarAvailable, uploadAvatar, removeAvatar } = useAccount();
   const [available, setAvailable] = useState<boolean | undefined>(undefined);
   const [busy, setBusy] = useState<"uploading" | "removing" | null>(null);
   const [status, setStatus] = useState("");
@@ -4390,7 +4416,9 @@ function ProfilePictureDialog({ onClose }: { onClose: () => void }) {
           <Trans>Profile picture</Trans>
         </h2>
         <div className="flex flex-wrap items-center gap-4 py-2">
-          <div className="flex size-20 flex-none items-center justify-center overflow-hidden rounded-full border border-line bg-field">
+          <div
+            className={`flex size-20 flex-none items-center justify-center overflow-hidden rounded-full border border-line bg-field ${membershipAvatarRingClass(membership?.tier)}`.trim()}
+          >
             {avatar ? (
               <img
                 src={avatar}

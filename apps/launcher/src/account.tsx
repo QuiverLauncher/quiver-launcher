@@ -14,6 +14,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Feedback, FeedbackSpecs, FeedbackTier, Os } from "@quiverlauncher/api";
 import { staticAvatarUrl } from "@quiverlauncher/ui";
+import type { MembershipTier } from "@quiverlauncher/ui/membership";
 import { native, type Config } from "./native";
 import { signedOutWhenRefreshFails } from "./auth-client";
 import { errorText } from "./boundary";
@@ -63,6 +64,24 @@ export type OwnCorrection = {
 };
 
 export type Provider = "github" | "discord";
+
+/** The account's Quiver Plus / Pro / Max membership state (the website's membership.mine). */
+export type AccountMembership = {
+  tier: MembershipTier;
+  source: "stripe" | "patreon" | "none";
+  status: string | null;
+  interval: "month" | "year" | null;
+  currentPeriodEnd: number | null;
+  cancelAtPeriodEnd: boolean;
+  adFree: boolean;
+  limits: { bytes: number; keep: number; maxCopy: number; multiplier?: number };
+  patreonLegacy: {
+    linked: boolean;
+    active: boolean;
+    tierName: string | null;
+    eligibleForMigrationTrial: boolean;
+  };
+};
 
 export type Account = {
   /** False until the saved session, and the account it's for, have been checked. */
@@ -119,6 +138,8 @@ export type Account = {
   uploadAvatar?: (file: File) => Promise<string>;
   /** Removes the signed-in account's profile picture. Rejects with a message to show. */
   removeAvatar?: () => Promise<void>;
+  /** The account's membership tier & limits, live; undefined while signed out or on an older site. */
+  membership?: AccountMembership | null;
 };
 
 /** The signed-in account, as the website's users.me has it. */
@@ -233,6 +254,7 @@ const fns = {
   avatarUploadUrl: ref("mutation", "avatars:generateUploadUrl"),
   avatarSave: ref("action", "avatarsNode:save"),
   avatarRemove: ref("mutation", "avatars:remove"),
+  membershipMine: ref("query", "membership:mine"),
   github: [ref("mutation", "auth:startSignInGithub"), ref("mutation", "auth:completeSignInGithub")],
   discord: [ref("mutation", "auth:startSignInDiscord"), ref("mutation", "auth:completeSignInDiscord")],
 };
@@ -326,6 +348,7 @@ function ConvexAccountState({
   const collections = useOptionalQuery<ServerCollection[]>(client, fns.collections, isAuthenticated);
   // New on the site: an older one has none.
   const correctionNotices = useOptionalQuery<OwnCorrection[]>(client, fns.correctionNotices, isAuthenticated);
+  const membership = useOptionalQuery<AccountMembership | null>(client, fns.membershipMine, isAuthenticated);
   // Loaded once on demand (when signing in or checking a password account's email) rather than subscribing live on every signed-out launch.
   const [providers, setProviders] = useState<{ email?: boolean } | undefined>();
   const providersLoaded = useRef(false);
@@ -509,8 +532,9 @@ function ConvexAccountState({
         }
       },
       cloudSaves,
+      membership: me ? membership : undefined,
     }),
-    [ready, user, emailLogin, loadAuthProviders, me, items, collections, correctionNotices, cloudSaves, client],
+    [ready, user, emailLogin, loadAuthProviders, me, items, collections, correctionNotices, cloudSaves, membership, client],
   );
   return (
     <AccountContext.Provider value={account}>

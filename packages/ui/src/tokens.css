@@ -2,7 +2,8 @@
    roles (dark, and light under data-theme), and the type, spacing, corner and
    shadow scales. Each app imports this file first and takes these from it. A
    colour is named for its job, so a rule reads var(--muted), never a hex code. */
-:root {
+:root,
+[data-surface="dark"] {
   --bg: #090f17;
   --panel: #131922;
   --card: #141a23;

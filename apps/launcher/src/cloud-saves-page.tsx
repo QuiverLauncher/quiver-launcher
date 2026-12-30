@@ -10,6 +10,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { Artwork, cardSources } from "@quiverlauncher/ui";
+import { MembershipSummaryCard } from "@quiverlauncher/ui/membership";
 import { sizeLabel } from "./downloads";
 import { native } from "./native";
 import { onSavesChanged, savesChanged, savesOf } from "./saves";
@@ -19,11 +20,12 @@ import { useAccount } from "./account";
 import { OptionText, SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
 import { useLauncher } from "./store";
 
-import { OPEN_APP } from "./app-events";
+import { OPEN_APP, OPEN_MEMBERSHIP } from "./app-events";
 
 type App = CloudUsage["apps"][number];
 
 const openPage = (entry: Entry) => window.dispatchEvent(new CustomEvent<Entry>(OPEN_APP, { detail: entry }));
+const openMembership = () => window.dispatchEvent(new CustomEvent(OPEN_MEMBERSHIP));
 
 export function CloudSavesSettings() {
   const { settings, setSettings, installs, catalog, cloudCatchUp, client, confirmSavePlaces, config } = useLauncher();
@@ -148,6 +150,15 @@ export function CloudSavesSettings() {
             <Trans>Sign in to keep your saves with your Quiver account, so they follow you to another computer.</Trans>
           )}
         </p>
+        <div className="max-w-[760px]">
+          <MembershipSummaryCard
+            tier="free"
+            source="none"
+            storageText={t`250 MB free · 2 GB (8×) with Plus · 10 GB (40×) with Pro · 25 GB (100×) with Max`}
+            actionLabel={t`View membership plans`}
+            onAction={openMembership}
+          />
+        </div>
       </>
     );
   if (!usage)
@@ -179,6 +190,24 @@ export function CloudSavesSettings() {
           <span className={`block h-full rounded-lg ${full ? "bg-danger" : "bg-accent"}`} style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
         </div>
         <p className="muted m-0 text-[13px] text-muted">{t`${used} of ${limit} used. Each app keeps its newest ${keep} copies. If an app's saves don't work across systems, each system keeps its own ${keep}.`}</p>
+        <div className="max-w-[760px]">
+          <MembershipSummaryCard
+            tier={account.membership?.tier ?? "free"}
+            source={account.membership?.source ?? "none"}
+            storageText={
+              account.membership && account.membership.tier !== "free"
+                ? t`${limit} cloud storage active · ${keep} backups kept per app`
+                : t`Need more room? Plus gives 2 GB (8×), Pro gives 10 GB (40×), and Max gives 25 GB (100×).`
+            }
+            cancelAtPeriodEnd={account.membership?.cancelAtPeriodEnd}
+            actionLabel={
+              account.membership && account.membership.tier !== "free"
+                ? t`View plans`
+                : t`Get Pro`
+            }
+            onAction={openMembership}
+          />
+        </div>
         {usage.why === "paused" && (
           <p className="save-said m-0 text-[13px] text-fg" role="status">
             {android ? <Trans>Cloud saves are paused for now, so nothing new is being sent. Your copies are safe, and backups carry on on this device.</Trans> : <Trans>Cloud saves are paused for now, so nothing new is being sent. Your copies are safe, and backups carry on on this computer.</Trans>}

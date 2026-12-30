@@ -360,6 +360,11 @@ msgstr ""
 msgid "{0} also needs these mods to run:"
 msgstr ""
 
+#. placeholder {0}: atCapApps.length
+#: ../ui/src/membership.tsx
+msgid "{0} apps at backup cap"
+msgstr ""
+
 #. placeholder {0}: formatByteSize(downloadBytes)
 #: ../ui/src/app-details.tsx
 msgid "{0} download"
@@ -486,6 +491,22 @@ msgstr "{app} 的版本"
 #: ../../apps/launcher/src/App.tsx
 msgid "{app}'s folder is now {renamed}."
 msgstr "{app} 的資料夾現已重新命名為 {renamed}。"
+
+#: ../ui/src/membership.tsx
+msgid "{appName} hit your {keepPerApp}-backup limit — older saves rotate out until you upgrade to 15, 30, or 50 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} is at {copies} of {keepPerApp} backups. Upgrade for up to 50 backups per app and up to 25 GB (100×) of storage."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} reached your {keepPerApp}-backup limit. Quiver Max expands retention to 50 backups per app with 25 GB of storage."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "{appName} reached your {keepPerApp}-backup limit. Quiver Pro doubles retention to 30 backups per app with 10 GB of storage."
+msgstr ""
 
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "{apps, plural, one {# app} other {# apps}}"
@@ -667,6 +688,10 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{count, plural, one {Your # installed app is still in Quiver Launcher 3's folder, and plays from there.} other {Your # installed apps are still in Quiver Launcher 3's folder, and play from there.}}"
 msgstr "{count, plural, other {你已安裝的 # 個應用程式仍在 Quiver Launcher 3 的資料夾中，並從那裡執行。}}"
+
+#: ../ui/src/membership.tsx
+msgid "{count} apps hit your {keepPerApp}-backup limit — older saves rotate out until you upgrade to 15, 30, or 50 backups per app."
+msgstr ""
 
 #. A mod's newer version: v1.3 is out
 #: ../../apps/launcher/src/mods.tsx
@@ -859,6 +884,14 @@ msgstr "本小時還剩 {left}/{most} 次請求，截止時間：{until}。"
 #: ../../apps/launcher/src/gitlab-token.tsx
 msgid "{left} of {most} requests left this minute."
 msgstr "本分鐘還剩 {left}/{most} 次請求。"
+
+#: ../ui/src/membership.tsx
+msgid "{leftText} left"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "{limit} cloud storage active · {keep} backups kept per app"
+msgstr ""
 
 #: ../../apps/launcher/src/library-ticking.tsx
 msgid "{listed} and {more} more"
@@ -1160,6 +1193,10 @@ msgstr "{off, plural, other {個目錄標籤，# 個已隱藏}}"
 msgid "{out} is out. You have {have}."
 msgstr "{out} 已釋出。你擁有的是 {have}。"
 
+#: ../ui/src/membership.tsx
+msgid "{pct}% full · {leftText} left"
+msgstr ""
+
 #. How much of an update has downloaded
 #: ../../apps/launcher/src/tv/updates/PlayFlow.tsx
 msgid "{percent}%"
@@ -1354,6 +1391,10 @@ msgstr "已使用 {usedLabel}，共 {limitLabel}"
 msgid "{usedLabel} used"
 msgstr "已使用 {usedLabel}"
 
+#: ../ui/src/membership.tsx
+msgid "{usedText} of {limitText} used"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{verifiedVersion} · downloads can't be checked"
 msgstr "{verifiedVersion}：無法檢查下載"
@@ -1438,6 +1479,10 @@ msgstr "{years, plural, one {已有 # 年以上未釋出新版本} other {已有
 msgid "{years, plural, one {Played # yr ago} other {Played # yrs ago}}"
 msgstr "{years, plural, one {# 年前遊玩過} other {# 年前遊玩過}}"
 
+#: ../ui/src/membership.tsx
+msgid "/ mo USD"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "+ Add a tag…"
 msgstr ""
@@ -1466,6 +1511,10 @@ msgstr "<0>/…/</0> 是正規表示式：<1>/^game-(win|linux)/</1>"
 msgid "0 KB"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "1 app at backup cap"
+msgstr ""
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "1. Choose a slot"
 msgstr ""
@@ -1475,9 +1524,33 @@ msgstr ""
 msgid "10"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "100× storage"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "120 FPS widescreen with zero stutters."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "15 backups kept per app"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "250 MB Cloud Saves (1×)"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "250 MB free · 2 GB (8×) with Plus · 10 GB (40×) with Pro · 25 GB (100×) with Max"
+msgstr ""
+
 #. Library view option, Banners: how many slides
 #: ../../apps/launcher/src/view.ts
 msgid "3"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "30 backups kept per app"
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
@@ -1487,6 +1560,14 @@ msgstr ""
 #. Library view option, Banners: how many slides
 #: ../../apps/launcher/src/view.ts
 msgid "5"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "5 backups per app"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "50 backups kept per app"
 msgstr ""
 
 #: ../../apps/launcher/src/setup.tsx
@@ -1660,6 +1741,10 @@ msgstr ""
 msgid "Account: {name}"
 msgstr "帳戶：{name}"
 
+#: ../ui/src/membership.tsx
+msgid "Across discussions, your profile, and Quiver Launcher"
+msgstr ""
+
 #. Library view option, Search bar colour: frosted glass
 #. Top bar colour setting: frosted glass, what's behind it blurred
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -1694,6 +1779,10 @@ msgstr ""
 #. Top bar's right-click menu
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 msgid "Activate TV mode"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Active"
 msgstr ""
 
 #. When a discussion last had a comment, as in “active 2 days ago”
@@ -2098,6 +2187,14 @@ msgstr ""
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Allow in Android settings"
 msgstr "在 Android 設定中允許"
+
+#: ../ui/src/membership.tsx
+msgid "Almost full · {leftText} left"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Already using Cloud Saves?"
+msgstr ""
 
 #. placeholder {0}: game.matched
 #: ../ui/src/game.tsx
@@ -2722,6 +2819,10 @@ msgstr "立即備份"
 msgid "Back up, restore, or manage cloud saves"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Backed up my whole retro library with room to spare."
+msgstr ""
+
 #. Said after a save backup was made
 #. Said after a save backup was made
 #: ../../apps/launcher/src/saves-tab.tsx
@@ -2907,6 +3008,26 @@ msgstr ""
 #. Extra words, separated by spaces, that a search in Settings finds this setting by, besides its name: TV mode style
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "big tv desktop tv classic 4.3 couch layout style"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $144 yearly · save 20%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $36 yearly · save 25%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed $84 yearly · save 22%"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billed monthly · cancel anytime"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Billing cycle"
 msgstr ""
 
 #. Heading in Settings → Controllers: the key and the controller button for each action
@@ -3220,6 +3341,10 @@ msgstr "取消"
 #: ../../apps/launcher/src/spatial.ts
 msgid "Cancel / Back"
 msgstr "取消 / 返回"
+
+#: ../ui/src/membership.tsx
+msgid "Cancel anytime. Cancelling never deletes your existing cloud saves."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -3546,6 +3671,10 @@ msgstr "正在檢查 →"
 msgid "Checking… {0} of {1}"
 msgstr "正在檢查 → {0}/{1}"
 
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Checkout opens in your browser on quiverlauncher.com. Your Quiver account syncs perks back here right away."
+msgstr ""
+
 #. Controller hint in TV mode's Sort list: sorts the games this way
 #: ../../apps/launcher/src/tv/views/SortList.tsx
 msgid "Choose"
@@ -3787,6 +3916,10 @@ msgstr "選擇“生成權杖”，複製權杖並貼上到上方，然後選擇
 msgid "Choose its executable…"
 msgstr "選擇它的執行檔…"
 
+#: ../ui/src/membership.tsx
+msgid "Choose Max"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Choose music to play in the background"
 msgstr "選擇要在後臺播放的音樂"
@@ -3794,6 +3927,14 @@ msgstr "選擇要在後臺播放的音樂"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Choose my Quiver Launcher 3 folder…"
 msgstr "選擇我的 Quiver Launcher 3 資料夾 →"
+
+#: ../ui/src/membership.tsx
+msgid "Choose Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Choose Pro"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Choose Proton, Wine, or run directly on Linux"
@@ -4106,6 +4247,10 @@ msgstr ""
 msgid "Cloud saves"
 msgstr "雲端存檔"
 
+#: ../ui/src/membership.tsx
+msgid "Cloud Saves"
+msgstr ""
+
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Cloud saves are for apps from Quiver's catalog. This app's backups stay on this computer."
 msgstr "雲端存檔適用於 Quiver 目錄中的應用程式。此應用程式的備份會保留在這部電腦上。"
@@ -4156,6 +4301,14 @@ msgstr "雲端存檔尚未開放。備份會保留在這部裝置上。"
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Cloud saves for this game"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Cloud Saves storage used"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Cloud saves synced straight to my Steam Deck."
 msgstr ""
 
 #: ../../apps/launcher/src/cloud-saves-page.tsx
@@ -4210,6 +4363,10 @@ msgstr "從 Quiver Launcher 3 遷移過來？"
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Coming from Quiver Launcher 3? Show Quiver where its folder is, and your apps will appear here."
 msgstr "從 Quiver Launcher 3 遷移過來？向 Quiver 指定其資料夾位置，你的應用程式就會顯示在這裡。"
+
+#: ../ui/src/membership.tsx
+msgid "Coming soon"
+msgstr ""
 
 #. Button that posts a comment
 #: ../../apps/launcher/src/discussions.tsx
@@ -4622,6 +4779,10 @@ msgstr "為每個名稱建立一個空檔案。多個名稱請用逗號分隔。
 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Current"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Current plan"
 msgstr ""
 
 #. Badge on the release file the player currently has installed, in Which download?
@@ -5327,6 +5488,10 @@ msgstr "模擬器"
 msgid "Emulators"
 msgstr "模擬器"
 
+#: ../ui/src/membership.tsx
+msgid "Ends soon"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Enter a limit between {WEBVIEW_CACHE_MIN_MB} and {WEBVIEW_CACHE_MAX_MB} MB."
 msgstr ""
@@ -5386,6 +5551,10 @@ msgstr ""
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Every tag is hidden."
 msgstr "所有標籤都已隱藏。"
+
+#: ../ui/src/membership.tsx
+msgid "Everyday cloud saves across your devices"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Everything bigger or smaller, on top of fitting the screen: the launcher's interface size"
@@ -5461,6 +5630,10 @@ msgstr ""
 #. Button on an expanded release card to read its release notes in a full-width dialog
 #: ../../apps/launcher/src/detail.tsx
 msgid "Expand notes"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Expand your Quiver Cloud Saves, keep deeper backup history, and unlock your profile badge and Discord role."
 msgstr ""
 
 #. Settings sections start: open
@@ -5812,6 +5985,14 @@ msgstr ""
 msgid "Frame & crop"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Free forever"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Free plan"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Free up space"
 msgstr "騰出空間"
@@ -5864,6 +6045,10 @@ msgstr "來自目錄"
 #: ../../apps/launcher/src/top-bar-buttons.tsx
 #: ../../apps/launcher/src/view.ts
 msgid "Full"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Full launcher & catalog"
 msgstr ""
 
 #. Full screen setting: Quiver filling the screen
@@ -6037,6 +6222,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Get free key"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Get Pro"
 msgstr ""
 
 #. Button on the player's Discord profile that opens Quiver Launcher's download page, for their friends. Discord cuts it at 32 characters
@@ -6649,6 +6838,10 @@ msgstr ""
 msgid "How to make one"
 msgstr "如何建立"
 
+#: ../ui/src/membership.tsx
+msgid "How your badge & avatar ring appear"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "I already have an account"
 msgstr "我已經有帳戶"
@@ -6831,6 +7024,10 @@ msgstr "包含應用程式的預釋出版本"
 #: ../../apps/launcher/src/update.tsx
 msgid "Include preview updates"
 msgstr "包含預覽版更新"
+
+#: ../ui/src/membership.tsx
+msgid "Included with every account"
+msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Increased internal resolution"
@@ -7787,6 +7984,10 @@ msgstr ""
 msgid "Left out"
 msgstr "已排除"
 
+#: ../ui/src/membership.tsx
+msgid "Legacy Patreon"
+msgstr ""
+
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
@@ -8271,6 +8472,18 @@ msgstr "在你的應用程式資料夾中建立一個資料夾，用於存放該
 msgid "Manage"
 msgstr "管理"
 
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Manage Quiver Pro"
+msgstr ""
+
 #. Button: opens the window listing the player's tags and the catalog's
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Manage tags"
@@ -8327,10 +8540,22 @@ msgstr "匹配的遊戲"
 msgid "Matching them with the catalog."
 msgstr "正在與目錄比對。"
 
+#: ../ui/src/membership.tsx
+msgid "Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Max diamond badge & avatar ring"
+msgstr ""
+
 #. Window button
 #: ../../apps/launcher/src/window-bar.tsx
 msgid "Maximize"
 msgstr "最大化"
+
+#: ../ui/src/membership.tsx
+msgid "Maximum capacity for collectors & top supporters"
+msgstr ""
 
 #: ../ui/src/media.tsx
 msgid "Media"
@@ -8422,6 +8647,10 @@ msgstr "模組應放在應用程式資料夾中的 {modsPath}。你自行放入�
 msgid "Mods to browse"
 msgstr "可瀏覽的模組"
 
+#: ../ui/src/membership.tsx
+msgid "Monthly"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "more"
 msgstr ""
@@ -8497,6 +8726,10 @@ msgstr "遊戲最多的優先"
 #: ../../apps/launcher/src/sort.ts
 msgid "Most played"
 msgstr "遊玩最久"
+
+#: ../ui/src/membership.tsx
+msgid "Most popular"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Most relevant"
@@ -8698,6 +8931,10 @@ msgstr "正在移動應用程式 →"
 msgid "Moving apps… {0} of {1}"
 msgstr "正在移動應用程式… 第 {0} 個，共 {1} 個"
 
+#: ../ui/src/membership.tsx
+msgid "Moving from Patreon? Switch with {trialDays} days free"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -8858,6 +9095,10 @@ msgstr "向上導航"
 #: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Navigation"
+msgstr ""
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Need more room? Plus gives 2 GB (8×), Pro gives 10 GB (40×), and Max gives 25 GB (100×)."
 msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -9912,6 +10153,10 @@ msgstr "在 {site} 上開啟"
 msgid "Open on its site"
 msgstr "在其網站上開啟"
 
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Open on quiverlauncher.com"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/TvWaysToPlay.tsx
 msgid "Open port"
 msgstr ""
@@ -9952,6 +10197,14 @@ msgstr "開啟版本頁面"
 #: ../../apps/launcher/src/tv/ControllerToast.tsx
 msgid "Open TV mode"
 msgstr "開啟電視模式"
+
+#: ../ui/src/membership.tsx
+msgid "Opening billing…"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Opening checkout…"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Opening folder…"
@@ -10518,6 +10771,18 @@ msgstr "播放清單位置"
 msgid "Plays that track immediately for preview."
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Plenty of room for big libraries & multi-device play"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Plus profile badge"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "PNG, JPEG, WebP, GIF, or AVIF up to 5 MB. Cropped to a square."
 msgstr ""
@@ -10656,6 +10921,14 @@ msgstr "上一個標籤頁"
 
 #: ../ui/src/media.tsx
 msgid "Previous video"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Pro profile badge & avatar ring"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -11001,6 +11274,18 @@ msgstr "Quiver 會將它們留在你放置的位置。"
 msgid "Quiver makes a folder for it in {dir} and opens it. Put the app's files there; Play starts the first program in it."
 msgstr "Quiver 會在 {dir} 中為它建立資料夾並開啟該資料夾。請將應用程式檔案放入其中；按“遊玩”會啟動其中的第一個程式。"
 
+#: ../ui/src/membership.tsx
+msgid "Quiver Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Max Discord role"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Quiver Membership"
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Quiver needs the catalog to know their system. Try again once you're online."
 msgstr "Quiver 需要目錄才能知道它們的系統。連上網路後請再試一次。"
@@ -11008,6 +11293,27 @@ msgstr "Quiver 需要目錄才能知道它們的系統。連上網路後請再�
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Quiver needs your OK to read this folder. Android calls it “All files access”. Quiver only uses it for your apps' save folders."
 msgstr "Quiver 需要你的同意才能讀取這個資料夾。Android 稱之為「所有檔案存取權」。Quiver 只把它用於你的應用程式的存檔資料夾。"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/membership.tsx
+msgid "Quiver Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Plus Discord role"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Quiver Plus, Pro and Max membership plans"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Quiver Pro Discord role"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "Quiver remembers the one you pick."
@@ -11940,6 +12246,10 @@ msgstr ""
 #: ../../apps/launcher/src/repository-tokens.tsx
 msgid "Save token"
 msgstr "儲存權杖"
+
+#: ../ui/src/membership.tsx
+msgid "Save up to 25%"
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Saved in your library"
@@ -12970,6 +13280,10 @@ msgstr "登入並同步"
 msgid "Sign in on desktop for cloud saves"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Sign in to check usage"
+msgstr ""
+
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Sign in to keep your saves with your Quiver account, so they follow you to another computer."
@@ -12983,6 +13297,10 @@ msgstr "登入後可將存檔保存到你的 Quiver 帳號，換一部裝置也�
 #: ../../apps/launcher/src/App.tsx
 msgid "Sign in to Quiver"
 msgstr "登入 Quiver"
+
+#: ../ui/src/membership.tsx
+msgid "Sign in to see how close you are to your storage and backup limits."
+msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Sign in to share a playlist others can add to their library."
@@ -13561,6 +13879,10 @@ msgstr "停止使用這個資料夾"
 msgid "Storage"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Storage full"
+msgstr ""
+
 #. Download cache setting: the most storage it uses
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Storage limit"
@@ -13643,6 +13965,10 @@ msgstr ""
 msgid "Switch edition"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Switch plan in billing"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "Switch to {name}"
 msgstr "切換到 {name}"
@@ -13660,8 +13986,32 @@ msgstr ""
 msgid "Switch to desktop mode"
 msgstr "切換到桌面模式"
 
+#: ../ui/src/membership.tsx
+msgid "Switch to Max (30 days free)"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Monthly"
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Switch to Offer"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Plus"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Plus (30 days free)"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Pro"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Pro (30 days free)"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -13678,6 +14028,10 @@ msgstr "切換到 Linux 版本"
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Switch to the Windows version (Wine)"
 msgstr "切換到 Windows 版本（Wine）"
+
+#: ../ui/src/membership.tsx
+msgid "Switch to Yearly"
+msgstr ""
 
 #. Settings → Sounds, Advanced: the sound as a switch is turned off
 #. Settings → Sounds, Advanced: the sound as a switch is turned off
@@ -15239,6 +15593,10 @@ msgstr "遊玩時的更新"
 msgid "Updates won't install it for you, but you can still install it here. You'll be asked to confirm first."
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Updating plan…"
+msgstr ""
+
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "Updating Quiver Launcher"
 msgstr "正在更新 Quiver Launcher"
@@ -15260,6 +15618,18 @@ msgstr "正在更新到 {version} → 更新完成後，Quiver Launcher 會重�
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Updating…"
 msgstr "正在更新 →"
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade in billing"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade to Max"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Upgrade to Pro"
+msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Upload newest backup to cloud"
@@ -15480,6 +15850,10 @@ msgstr "在 {host} 上檢視完整 README"
 msgid "View list"
 msgstr ""
 
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "View membership plans"
+msgstr ""
+
 #. placeholder {0}: providerName(source.provider, source.host)
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "View on {0}"
@@ -15496,6 +15870,10 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 msgid "View options"
 msgstr "檢視選項"
+
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "View plans"
+msgstr ""
 
 #: ../../apps/launcher/src/card-menu.tsx
 msgid "View repository"
@@ -16020,6 +16398,10 @@ msgstr "已撤回："
 msgid "Working…"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "Yearly"
+msgstr ""
+
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
 msgid "Yellow"
@@ -16102,6 +16484,18 @@ msgstr "你已全部更新到最新。"
 msgid "You're all set"
 msgstr ""
 
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Free limit ({leftText} left). Upgrade to Quiver Plus for 2 GB (8×) and 15 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Quiver Plus limit ({leftText} left). Upgrade to Quiver Pro for 10 GB and 30 backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're at {pct}% of your {limitText} Quiver Pro limit ({leftText} left). Upgrade to Quiver Max for 25 GB and 50 backups per app."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "You're installing {version}, an older version. Automatic won't put the latest back right away, but it will install the next new release by itself. Switch how this app updates?"
 msgstr ""
@@ -16114,9 +16508,29 @@ msgstr "你已登入為 {name}。"
 msgid "You're signed in, so this follows your Quiver account's setting, as on quiverlauncher.com."
 msgstr "你已登入，因此此設定會遵循你的 Quiver 帳戶設定，與 quiverlauncher.com 上的設定一致。"
 
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Free limit ({keepPerApp} backups kept per app). Upgrade anytime for up to 100× more space."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Max storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Plus storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "You're using {pct}% of your {limitText} Quiver Pro storage ({leftText} left) with {keepPerApp} backups per app."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "You've chosen to wait 48 hours for updates, so Quiver Launcher won't install {release} yet unless you choose to."
 msgstr "你已選擇等待 48 小時再更新，因此 Quiver Launcher 暫時不會安裝 {release}，除非你主動選擇安裝。"
+
+#: ../ui/src/membership.tsx
+msgid "You've hit your {limitText} Free limit. New backups pause until you free space or upgrade — Quiver Plus gives you 2 GB (8×), or go Pro for 10 GB (40×)."
+msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "You've reached the {limit}-character limit."
@@ -16125,6 +16539,10 @@ msgstr "已達到 {limit} 個字元的上限。"
 #: ../../apps/launcher/src/discussions.tsx
 msgid "You've reached the {max}-character limit."
 msgstr "已達到 {max} 個字元的上限。"
+
+#: ../ui/src/membership.tsx
+msgid "Your {legacyTier} Patreon support is still honored. Start Quiver Plus, Pro, or Max below to get {trialDays} days free while you cancel on Patreon, with no double billing."
+msgstr ""
 
 #: ../../apps/launcher/src/library-sidebar.tsx
 msgid "Your apps"
@@ -16156,6 +16574,10 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Your cloud saves stay in your account as a backup. These become your newest."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Cloud Saves usage"
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
@@ -16237,6 +16659,10 @@ msgstr "你的反饋正在等待版主稽核，稽核透過後其他人才能看
 msgid "Your feedback isn't shared yet. What you wrote is still here."
 msgstr "你的反饋尚未共享。你寫下的內容仍保留在這裡。"
 
+#: ../ui/src/membership.tsx
+msgid "Your Free Cloud Saves"
+msgstr ""
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "Your game files always stay on your computer."
 msgstr ""
@@ -16272,6 +16698,10 @@ msgstr "你自己的資料夾和程式"
 msgid "Your own tags, which you can rename or delete on every app at once, and the tags your apps have from the catalog, which you can hide on this computer."
 msgstr "你自己的標籤可以在所有應用程式上一次重新命名或刪除；應用程式來自目錄的標籤可以在這台電腦上隱藏。"
 
+#: ../ui/src/membership.tsx
+msgid "Your Patreon support is still honored. Start Quiver Plus, Pro, or Max below to get {trialDays} days free while you cancel on Patreon, with no double billing."
+msgstr ""
+
 #: ../../apps/launcher/src/announcements-ui.tsx
 #: ../../apps/launcher/src/correction.tsx
 msgid "Your problem report"
@@ -16284,6 +16714,18 @@ msgstr "你在 Quiver Launcher 3 中的應用程式已加入遊戲庫"
 #. Settings: description under the Coming from Quiver Launcher 3? heading, while it's open
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Your Quiver Launcher 3 apps come over with their tags, hidden apps, pictures and tag filters. Nothing downloads again, and nothing is moved or deleted."
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Max Cloud Saves"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Plus Cloud Saves"
+msgstr ""
+
+#: ../ui/src/membership.tsx
+msgid "Your Quiver Pro Cloud Saves"
 msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
@@ -16312,6 +16754,10 @@ msgstr "已換上來自 {device} 的存檔。原本在這裡的存檔已備份�
 
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Your saves sync across computers when signed into a Quiver account"
+msgstr ""
+
+#: ../../apps/launcher/src/membership-page.tsx
+msgid "Your saves, everywhere you play."
 msgstr ""
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
