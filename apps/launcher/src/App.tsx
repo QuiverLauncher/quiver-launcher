@@ -384,16 +384,22 @@ export function App() {
     let later = 0;
     let scrolling = false;
     let scrollSettle = 0;
+    let laterFromFocus = false;
     let lastX = -1;
     let lastY = -1;
-    const pauseForScroll = () => {
+    const pauseForScroll = (e: Event) => {
       scrolling = true;
-      slug = undefined;
-      window.clearTimeout(later);
       window.clearTimeout(scrollSettle);
       scrollSettle = window.setTimeout(() => {
         scrolling = false;
       }, 300);
+      // Cancel pointer hover prefetches during wheel/scroll, and cancel any prefetch on explicit wheel input,
+      // but keep a keyboard/controller focus prefetch alive when `.focus()` itself scrolls the card into view.
+      if (e.type === "wheel" || !laterFromFocus) {
+        slug = undefined;
+        laterFromFocus = false;
+        window.clearTimeout(later);
+      }
     };
     const onPointerMove = (e: PointerEvent) => {
       const moved = Boolean(e.movementX || e.movementY) || (lastX >= 0 && Math.hypot(e.clientX - lastX, e.clientY - lastY) >= 2);
@@ -408,17 +414,27 @@ export function App() {
     const rest = (e: Event) => {
       // Ignore synthetic pointerover fired as cards slide under a resting cursor during wheel/scroll.
       if (e.type === "pointerover" && scrolling) return;
-      const wait = e.type === "focusin" ? FOCUS_REST : POINTER_REST;
+      const fromFocus = e.type === "focusin";
+      const wait = fromFocus ? FOCUS_REST : POINTER_REST;
       // A game's page too, from a link to it (an app's "Based on", its ways to play).
       const game = e.target instanceof Element ? e.target.closest("button[data-game]")?.getAttribute("data-game") : null;
       const at = e.target instanceof Element ? e.target.closest(".entry-card[data-slug], .sidebar-row[data-slug], .featured-slide[data-slug], .port-row[data-slug]")?.getAttribute("data-slug") : null;
       const key = game ? `game:${game}` : at ?? undefined;
       if (key === slug) return;
       slug = key;
+      laterFromFocus = false;
       window.clearTimeout(later);
-      if (game) later = window.setTimeout(() => prefetchGame(client, game), wait);
+      if (game) {
+        laterFromFocus = fromFocus;
+        later = window.setTimeout(() => {
+          laterFromFocus = false;
+          prefetchGame(client, game);
+        }, wait);
+      }
       if (!at || game) return;
+      laterFromFocus = fromFocus;
       later = window.setTimeout(() => {
+        laterFromFocus = false;
         const { catalog, cachedArt, library, remember, os } = known.current;
         // Browse's cards are all the catalog's; the library's may be the player's own.
         const item = library.find((i) => i.slug === at);

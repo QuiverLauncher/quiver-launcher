@@ -266,7 +266,7 @@ export function MembershipSummaryCard({
             : "border-line bg-panel"
       }`}
     >
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-[min(100%,14rem)] flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           {paid ? (
             <MembershipTierBadge tier={tier} size="md" />
