@@ -23,7 +23,7 @@ const VIEW = {
   ],
   unreadable: [],
 };
-let s, page;
+let s, page, url;
 
 /** The launcher's answers: `view` for the tab, and a change sets the chosen value. */
 const settingsAre = (view) =>
@@ -50,10 +50,16 @@ const openPage = async () => {
 before(async () => {
   s = await openApp({ state });
   ({ page } = s);
+  url = page.url();
 });
 
 beforeEach(async () => {
-  await page.reload();
+  // Unload the previous test's page first so any aborted in-flight background fetches (such as the 400 ms-delayed
+  // /api/v1/announcements check, which WebKit reports as "... due to access control checks") are cleared before the
+  // fresh page loads, while still catching any real errors during the new load.
+  await page.goto("about:blank");
+  s.errors.length = 0;
+  await page.goto(url);
   await page.locator("article[data-slug]").first().waitFor();
 });
 

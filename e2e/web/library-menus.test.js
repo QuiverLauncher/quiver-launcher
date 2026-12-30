@@ -350,36 +350,67 @@ test("with the mouse, a submenu switches at once, unless the pointer is heading 
   await page.locator(".library-tile").first().click({ button: "right" });
   // Its other items are under More (card-menu.tsx).
   await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
-  const add = page.locator('.game-menu [role="menuitem"]', { hasText: "Add to playlist" });
-  const tags = page.locator('.game-menu [role="menuitem"]', { hasText: "Tags" });
+  const add = page.locator('.game-menu > [role="menuitem"]', { hasText: "Add to playlist" });
+  const tags = page.locator('.game-menu > [role="menuitem"]', { hasText: "Tags" });
   await add.waitFor();
-  // Read once the pointer's last move has been drawn: two frames on, well short of AIM_RESTS (card-menu.tsx), so a submenu
-  // that only opens after that wait still isn't open, and one that switched at once is.
-  const open = () =>
-    app.execute(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector(".game-submenu")?.getAttribute("aria-label") ?? null))),
-        ),
-    );
-  const middle = async (item) => {
-    const b = await item.boundingBox();
-    return [b.x + b.width / 2, b.y + b.height / 2];
-  };
-  // On the way from where the menu opened, the pointer may cross another submenu's item: resting on Add to playlist opens its own.
-  await page.mouse.move(...(await middle(add)), { steps: 4 });
-  await page.waitForTimeout(200);
-  assert.equal(await open(), "Add to playlist");
-  // Straight down onto Tags, away from the open submenu: it opens with no wait.
-  await page.mouse.move(...(await middle(tags)), { steps: 4 });
-  assert.equal(await open(), "Tags", "switched at once");
-  // Back up, then across Tags towards the open submenu's near edge: it stays open, the pointer heading into it.
-  await page.mouse.move(...(await middle(add)), { steps: 4 });
-  assert.equal(await open(), "Add to playlist");
-  const b = await tags.boundingBox();
-  await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 4 });
-  assert.equal(await open(), "Add to playlist", "kept open on the way into it");
-  // Resting on Tags opens its own.
-  await page.waitForTimeout(200);
-  assert.equal(await open(), "Tags", "resting on Tags opens it");
+  // Measure each submenu switch inside the page relative to the last mouse pointermove: an immediate switch commits in
+  // the same frame (~a few ms, well under AIM_RESTS = 80 ms in card-menu.tsx), while a switch deferred while aiming
+  // into the open submenu only happens once AIM_RESTS has elapsed. Measuring in-page avoids Playwright IPC and rAF
+  // jitter on busy CI runners racing the 80 ms timer.
+  await app.execute(() => {
+    const menu = document.querySelector(".game-menu");
+    let lastMove = performance.now();
+    let current = menu.querySelector(".game-submenu")?.getAttribute("aria-label") ?? null;
+    window.__submenuChanges = [];
+    const onMove = (e) => {
+      if (e.pointerType === "mouse") lastMove = performance.now();
+    };
+    menu.addEventListener("pointermove", onMove, true);
+    const observer = new MutationObserver(() => {
+      const next = menu.querySelector(".game-submenu")?.getAttribute("aria-label") ?? null;
+      if (next !== current) {
+        current = next;
+        window.__submenuChanges.push({ label: next, afterMs: performance.now() - lastMove });
+      }
+    });
+    observer.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label"] });
+    window.__stopSubmenuObserver = () => {
+      observer.disconnect();
+      menu.removeEventListener("pointermove", onMove, true);
+    };
+  });
+  try {
+    const resetChanges = () => app.execute(() => { window.__submenuChanges.length = 0; });
+    const lastChange = () => app.execute(() => window.__submenuChanges.at(-1) ?? null);
+    const middle = async (item) => {
+      const b = await item.boundingBox();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    };
+    // On the way from where the menu opened, the pointer may cross another submenu's item: resting on Add to playlist opens its own.
+    await page.mouse.move(...(await middle(add)), { steps: 4 });
+    await page.locator('.game-submenu[aria-label="Add to playlist"]').waitFor();
+    // Straight down onto Tags, away from the open submenu: it opens with no wait.
+    await resetChanges();
+    await page.mouse.move(...(await middle(tags)), { steps: 4 });
+    await page.locator('.game-submenu[aria-label="Tags"]').waitFor();
+    const toTags = await lastChange();
+    assert.equal(toTags?.label, "Tags", "switched to Tags");
+    assert.ok(toTags.afterMs < 70, `switched at once (took ${toTags.afterMs.toFixed(1)} ms)`);
+    // Back up, then across Tags towards the open submenu's near edge: it stays open while heading into it, and resting on Tags opens its own.
+    await resetChanges();
+    await page.mouse.move(...(await middle(add)), { steps: 4 });
+    await page.locator('.game-submenu[aria-label="Add to playlist"]').waitFor();
+    const toAdd = await lastChange();
+    assert.equal(toAdd?.label, "Add to playlist", "switched back to Add to playlist");
+    assert.ok(toAdd.afterMs < 70, `switched back at once (took ${toAdd.afterMs.toFixed(1)} ms)`);
+    await resetChanges();
+    const b = await tags.boundingBox();
+    await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 4 });
+    await page.locator('.game-submenu[aria-label="Tags"]').waitFor();
+    const diagToTags = await lastChange();
+    assert.equal(diagToTags?.label, "Tags", "resting on Tags opens it");
+    assert.ok(diagToTags.afterMs >= 75, `kept Add to playlist open while heading into it before resting on Tags (switched after ${diagToTags.afterMs.toFixed(1)} ms)`);
+  } finally {
+    await app.execute(() => window.__stopSubmenuObserver?.());
+  }
 });
