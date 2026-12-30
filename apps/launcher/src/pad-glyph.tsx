@@ -25,6 +25,38 @@ const ARROW: Record<string, string> = {
   Vertical: "M12 3.5l3 3.5H9zM12 20.5l3-3.5H9z",
 };
 
+/**
+ * PlayStation's symbols, by what spatial.ts's label calls them, drawn on one 12 by 12 grid: as text, each came at the
+ * size (and height on the line) its character has in whichever font has it, the square's far smaller than the rest.
+ * Each is 8 tall before its stroke; the triangle, wider and a little higher, as it looks smaller and lower than it is.
+ */
+export const SYMBOL_PATHS: Record<string, string> = {
+  "✕": "M2 2l8 8M10 2l-8 8",
+  "○": "M2 6a4 4 0 1 0 8 0a4 4 0 1 0-8 0z",
+  "□": "M2 2h8v8H2z",
+  "△": "M6 1.5l4.6 8H1.4z",
+};
+const SYMBOL_STROKE = 1.6;
+
+/** A button's name as a prompt shows it: a PlayStation symbol drawn, in the text's colour and size; any other as text. */
+export function PadName({ name }: { name: string }) {
+  const path = SYMBOL_PATHS[name];
+  if (!path) return name;
+  return (
+    <svg className="pad-symbol inline-block size-[1em] flex-none align-[-0.125em]" viewBox="0 0 12 12" data-symbol={name} aria-hidden="true">
+      <path d={path} fill="none" stroke="currentColor" strokeWidth={SYMBOL_STROKE} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The same symbol in its ring, as a CSS mask for the mark on a card's or page's button (app.css); none for other names. */
+export function symbolMask(name: string) {
+  const path = SYMBOL_PATHS[name];
+  if (!path) return "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="9.4" stroke-width="1.2"/><path transform="translate(5 5) scale(.8333)" stroke-width="${SYMBOL_STROKE}" d="${path}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 /** Whether a binding is one of the four face buttons. */
 export const isFace = (binding: string) => binding in FACE_AT;
 
@@ -102,7 +134,7 @@ export function PadGlyph({ binding, labels, generic, icon }: { binding: string; 
     shape = (
       <>
         <Face binding={binding as keyof typeof FACE_AT} icon={icon} />
-        {!generic && <span className="pad-name font-semibold">{name}</span>}
+        {!generic && <span className="pad-name inline-flex items-center font-semibold"><PadName name={name} /></span>}
       </>
     );
   else if (binding.startsWith("DPad") && way) shape = <DPad way={way} />;
