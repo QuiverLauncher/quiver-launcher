@@ -18,8 +18,8 @@ import { versionLabel } from "../../versions";
 import { useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 
-type Filter = "all" | "runs" | "issues" | "broken";
-const FILTERS: Filter[] = ["all", "runs", "issues", "broken"];
+type Filter = "all" | FeedbackTier;
+const FILTERS: Filter[] = ["all", "runs", "minor", "major", "broken"];
 
 function tierBadge(tier: FeedbackTier) {
   if (tier === "runs") {
@@ -135,15 +135,10 @@ export function TvDetailsFeedback({
   const shown = useMemo(() => {
     const list = reviews ?? [];
     if (filter === "all") return list;
-    return list.filter((r) => {
-      const tier = tierOf(r);
-      if (filter === "runs") return tier === "runs";
-      if (filter === "issues") return tier === "minor" || tier === "major";
-      return tier === "broken";
-    });
+    return list.filter((r) => tierOf(r) === filter);
   }, [reviews, filter]);
 
-  const stepFilter = (by: -1 | 1) => {
+  const stepFilter = (by: number) => {
     const next = Math.max(0, Math.min(FILTERS.length - 1, filterRef.current + by));
     if (next === filterRef.current) return;
     filterRef.current = next;
@@ -202,7 +197,8 @@ export function TvDetailsFeedback({
   const filterLabels: Record<Filter, string> = {
     all: t`All (${total})`,
     runs: t`Runs great (${runsCount})`,
-    issues: t`Issues (${issuesCount})`,
+    minor: t`Minor issues (${entry.reportMinor ?? 0})`,
+    major: t`Major issues (${issuesCount - (entry.reportMinor ?? 0)})`,
     broken: t`Doesn't run (${brokenCount})`,
   };
 
@@ -246,7 +242,7 @@ export function TvDetailsFeedback({
                     ? "border-transparent bg-accent text-[#04121b] shadow-[0_0_calc(var(--u)*12)_var(--tv-glow)]"
                     : "border-white/12 bg-white/6 text-text-2 hover:bg-white/12 hover:text-white"
                 }`}
-                onClick={() => ((filterRef.current = i), setFilterIdx(i))}
+                onClick={() => stepFilter((isCur ? 0 : i) - filterRef.current)}
               >
                 {filterLabels[f]}
               </button>

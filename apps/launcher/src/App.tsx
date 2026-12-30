@@ -35,7 +35,7 @@ import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDi
 import { LaunchOptionsButton, opensOwnLauncher, outsideFolder, ownLauncherAction, useOwnLauncher } from "./launch-options";
 import { AddFilesButton, AddFilesDialogBody } from "./app-files";
 import { versionLabel, wayOffLabel } from "./versions";
-import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent } from "./feedback";
+import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent, type Result } from "./feedback";
 import { playTimeLabel } from "./sidebar";
 import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, ThreadDetails, useDiscussionCount, useDiscussionsAhead, useThread } from "./discussions";
 import { useWiderThan } from "./wide";
@@ -2742,6 +2742,16 @@ function AppPage({
       ? { manage: wantHistory, releases: wantHistory }
       : {};
   const history = useReleaseHistory(entry, (site || hasRepo) && historyFor === entry.id, source);
+  const [reviewTier, setReviewTier] = useState<Result | "all">("all");
+  const reviewList = useRef<HTMLDivElement>(null);
+  function showReviews(tier?: Result) {
+    setReviewTier(tier ?? "all");
+    setTab("feedback");
+    requestAnimationFrame(() => {
+      reviewList.current?.focus({ preventScroll: true });
+      reviewList.current?.scrollIntoView({ block: "start" });
+    });
+  }
   // Sharing feedback asked for here; signing in comes first when needed.
   const [intent, setIntent] = useState<Intent | null>(null);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -3305,6 +3315,10 @@ function AppPage({
           own={own}
           mine={mine}
           onSaved={refresh}
+          tierFilter={reviewTier}
+          setTierFilter={setReviewTier}
+          reviewList={reviewList}
+          onOpen={showReviews}
           intent={intent}
           onIntentDone={() => setIntent(null)}
           onShare={share}
@@ -3685,7 +3699,7 @@ function AppPage({
                           {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
                           {site && !removed && (
                             <div className="app-feedback-spot w-full min-w-0">
-                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
+                              <FeedbackBox activeTier={reviewTier} onOpen={showReviews} entry={entry} count={said} own={own} onShare={share} />
                             </div>
                           )}
                         </div>

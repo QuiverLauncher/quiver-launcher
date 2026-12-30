@@ -216,3 +216,46 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
     await s.close();
   }
 });
+
+test("banner compatibility buttons open Reviews, filter by tier and restore all reports", async () => {
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+    prepare(api) {
+      api.setEntry("test-port", { recommended: 1, reportIssues: 2, reportMinor: 1, reportBroken: 1 });
+      api.seedReview("sam", "minor", "A little stutter in menus.", Date.UTC(2026, 8, 21));
+      api.seedReview("jo", "broken", "Stops at launch.", Date.UTC(2026, 8, 22));
+    },
+  });
+  try {
+    const { page } = s;
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const banner = page.locator(".feedback-box");
+    const reviews = page.locator("section.feedback");
+    const authors = ["ada", "sam", "lin", "jo"];
+    const check = async (expected) => {
+      for (const author of authors) {
+        await reviews.getByText(author, { exact: true }).waitFor({ state: expected.includes(author) ? "visible" : "hidden" });
+      }
+    };
+    for (const [index, label] of ["Runs great", "Minor issues", "Major issues", "Doesn't run"].entries()) {
+      const chip = banner.getByRole("button", { name: new RegExp(label) });
+      if (index % 2) await chip.press("Enter");
+      else await chip.click();
+      await check([authors[index]]);
+      await reviews.locator('[role="region"]:focus').waitFor();
+      assert.equal(await page.getByRole("tab", { name: /Reviews/ }).getAttribute("aria-selected"), "true");
+      assert.equal(await chip.getAttribute("aria-pressed"), "true");
+      const health = reviews.locator(".how-it-runs").getByRole("button", { name: new RegExp(label) });
+      assert.equal(await health.getAttribute("aria-pressed"), "true");
+      if (index % 2) await reviews.getByRole("button", { name: /Clear filter/ }).click();
+      else await health.press("Space");
+      await check(authors);
+      await reviews.locator('[role="region"]:focus').waitFor();
+      assert.equal(await chip.getAttribute("aria-pressed"), "false");
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

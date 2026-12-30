@@ -4119,6 +4119,11 @@ msgstr "Svuota cache"
 msgid "Clear cache…"
 msgstr "Svuota cache…"
 
+#. placeholder {0}: i18n._(SHORT_REVIEW_RESULTS[tierFilter])
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Clear filter: {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "Clear list"
 msgstr "Svuota elenco"
@@ -7425,10 +7430,6 @@ msgstr ""
 msgid "Is for"
 msgstr "È per"
 
-#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
-msgid "Issues ({issuesCount})"
-msgstr ""
-
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It closed right after starting. This is what it said:"
 msgstr ""
@@ -8431,6 +8432,11 @@ msgstr "Solo versioni principali"
 msgid "Major issues"
 msgstr "Problemi gravi"
 
+#. placeholder {0}: issuesCount - (entry.reportMinor ?? 0)
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Major issues ({0})"
+msgstr ""
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Make a copy"
 msgstr "Crea una copia"
@@ -8619,6 +8625,11 @@ msgstr "Riduci a icona"
 #: ../ui/src/index.tsx
 msgid "Minor issues"
 msgstr "Problemi minori"
+
+#. placeholder {0}: entry.reportMinor ?? 0
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Minor issues ({0})"
+msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Miss the tag filters from Quiver Launcher 3? Try the side panel view that holds your playlists."

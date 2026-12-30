@@ -823,6 +823,9 @@ test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top ba
 
 test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB and D-pad Up+Left/Right", async () => {
   const s2 = await openApp({
+    prepare: (api) => {
+      api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
+    },
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
@@ -841,6 +844,16 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Feedback" }).waitFor();
     await s2.page.locator(".tv-details-feedback").waitFor();
     await press(s2, "DPadDown");
+    const tiers = s2.page.locator(".tv-details-feedback");
+    await press(s2, "DPadRight");
+    await press(s2, "DPadRight");
+    await tiers.getByRole("tab", { name: /Minor issues/, selected: true }).waitFor();
+    const major = tiers.getByRole("tab", { name: /Major issues/ });
+    await major.click();
+    assert.equal(await major.getAttribute("aria-selected"), "true");
+    await tiers.getByText("lin", { exact: true }).waitFor();
+    await major.click();
+    await tiers.getByRole("tab", { name: /All/, selected: true }).waitFor();
     // LB still steps back to README, LB again to Overview.
     await press(s2, "LeftTrigger");
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
