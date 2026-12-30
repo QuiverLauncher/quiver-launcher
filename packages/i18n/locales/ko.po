@@ -2741,6 +2741,10 @@ msgstr ""
 msgid "Automatic: {name}"
 msgstr "자동: {name}"
 
+#: ../../apps/launcher/src/update.tsx
+msgid "Automatically check for Quiver updates"
+msgstr ""
+
 #. A release Quiver Launcher offers: its files have been out for 48 hours
 #. A release Quiver Launcher offers: its files have been out for 48 hours
 #: ../../apps/launcher/src/detail.tsx

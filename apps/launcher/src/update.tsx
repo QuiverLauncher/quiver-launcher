@@ -12,6 +12,7 @@ import { useLauncher } from "./store";
 import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
+import { scheduleLauncherCheck } from "./launcher-check";
 import { versionLabel } from "./versions";
 
 type State = {
@@ -36,17 +37,23 @@ const useUpdateState = () =>
     () => state,
   );
 
-async function check(preview: boolean, asked: boolean) {
+let automaticOffer = false;
+
+async function check(preview: boolean, signal?: AbortSignal) {
+  const asked = !signal;
   set({ checking: true, error: null, upToDate: false });
   try {
     const available = await native.checkUpdate(preview);
+    if (signal?.aborted) return;
+    automaticOffer = !asked && !!available;
     set({ available, upToDate: asked && !available, dismissed: asked ? false : state.dismissed });
   } catch (e) {
+    if (signal?.aborted) return;
     // A check that fails on its own is quiet; one the player asked for says why.
     if (asked) set({ error: String(e) });
     captureFailure("launcher_update_check", e, { asked });
   } finally {
-    set({ checking: false });
+    if (!signal?.aborted) set({ checking: false });
   }
 }
 
@@ -69,10 +76,21 @@ async function install(version: string) {
 /** Checks once shortly after the launcher starts, past first paint. */
 export function useUpdateCheck() {
   const { settings } = useLauncher();
+  const enabled = settings.autoLauncherUpdates !== false;
+  const preview = Boolean(settings.previewUpdates);
   useEffect(() => {
-    const timer = window.setTimeout(() => void check(Boolean(settings.previewUpdates), false), 600);
-    return () => window.clearTimeout(timer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // Drop an automatic offer when checks stop or the release channel changes.
+    if (automaticOffer && !state.installing) {
+      automaticOffer = false;
+      set({ available: null, dismissed: false, error: null });
+    }
+    if (!enabled) return;
+    return scheduleLauncherCheck(async (signal) => {
+      if (state.checking || state.installing || state.available || state.upToDate) return;
+      signal.addEventListener("abort", () => set({ checking: false }));
+      await check(preview, signal);
+    });
+  }, [enabled, preview]);
 }
 
 /** The launcher's own update, for Downloads: what's out, and installing it. */
@@ -251,11 +269,20 @@ export function UpdateSettings() {
         <button
           className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg transition-colors hover:enabled:bg-field-hover hover:enabled:text-strong"
           disabled={checking}
-          onClick={() => void check(Boolean(settings.previewUpdates), true)}
+          onClick={() => void check(Boolean(settings.previewUpdates))}
         >
           {checking ? t`Checking…` : t`Check for updates`}
         </button>
       </div>
+      <label className={settingsToggleClass(settings.autoLauncherUpdates !== false)}>
+        <input
+          className={SETTINGS_SWITCH_CLASS}
+          type="checkbox"
+          checked={settings.autoLauncherUpdates !== false}
+          onChange={(e) => setSettings({ ...settings, autoLauncherUpdates: e.target.checked })}
+        />
+        <Trans>Automatically check for Quiver updates</Trans>
+      </label>
       <label className={settingsToggleClass(Boolean(settings.previewUpdates))}>
         <input
           className={SETTINGS_SWITCH_CLASS}

@@ -2279,6 +2279,8 @@ export type Settings = {
   prereleases?: boolean;
   /** Offer preview releases of Quiver Launcher too. */
   previewUpdates?: boolean;
+  /** Check for Quiver Launcher updates at startup by default. */
+  autoLauncherUpdates?: boolean;
   /**
    * The kind of file new Linux installs take when a release has more than one (`installPreference`): `automatic`, or
    * unset, asks. Settings > Apps, Download format; `preferFlatpak` is an earlier test build's checkbox.

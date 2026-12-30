@@ -1542,7 +1542,7 @@ const PREFERENCES: (keyof Settings)[] = [
   "askWhereToInstall", "groupByConsole", "systemFolderNames", "updatesBannerOff", "keys", "pad", "padOff", "padHintsOff", "padHintIconsOff", "padPrompts",
   "closeComboOff", "closeCombo", "byConsole", "groupBy", "browseShowsLibrary", "browseCards", "librarySort", "libraryTab",
   "libraryFilters", "platforms", "library", "sidebarWidth", "appUpdates", "autoUpdates", "prereleases",
-  "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
+  "autoLauncherUpdates", "previewUpdates", "preferredInstallFormat", "preferFlatpak", "webviewCacheMb", "hardwareAcceleration",
   "ezSetupNever", "ezPillsHidden", "pioneerApps", "pioneerOffApps",
 ];
 
