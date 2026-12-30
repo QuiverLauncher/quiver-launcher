@@ -336,6 +336,8 @@ jobs:
           cat $RUNNER_TEMP/app.log $QUIVER_DATA/quiver.log 2>/dev/null || true
           # 124: still running when the timeout stopped it.
           test $status -eq 124
+      - name: Chromium leaves the wallet alone
+        run: xvfb-run -a .github/cef-wallet-check.sh apps/launcher/src-tauri/target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: Quiver Launcher for Linux (AppImage)
