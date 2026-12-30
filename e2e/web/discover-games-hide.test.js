@@ -12,10 +12,16 @@ after(() => stop());
 const mine = (slug) => ({ id: `entry_${slug}`, slug, addedAt: Date.now() - 86400_000 });
 const hid = (slug) => ({ id: `entry_${slug}`, slug });
 
-/** Discover's Games view, with these apps in the library and these hidden. */
-async function openGames(library, hidden, prepare) {
+/** Discover, with these apps in the library and these hidden. */
+async function openDiscover(library, hidden, prepare) {
   const s = await openApp({ state: { settings: { browseHidden: hidden.map(hid) }, library: library.map(mine) }, prepare });
   await s.page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
+  return s;
+}
+
+/** Its Games view. */
+async function openGames(library, hidden, prepare) {
+  const s = await openDiscover(library, hidden, prepare);
   await s.page.getByRole("button", { name: "Games", exact: true }).click();
   const game = (slug) => s.page.locator(`[data-game-card="${slug}"]`);
   return { ...s, game, note: (text) => s.page.locator("p", { hasText: text }) };
@@ -86,6 +92,32 @@ test("Only hidden apps shows the games of the hidden apps alone, without page af
   }
 });
 
+test("Only hidden apps finds a hidden game that the catalog has beyond its first page", async () => {
+  const s = await openGames([], ["app-55"], (api) => api.addApps(60, () => ({ consoles: ["n64"] })));
+  try {
+    await s.game("app-1").waitFor();
+    assert.equal(await s.game("app-54").count(), 0, "its neighbours aren't on the first page");
+    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
+    await s.game("app-55").waitFor();
+    await s.game("app-1").waitFor({ state: "detached" });
+    assert.equal(await s.page.locator("[data-game-card]").count(), 1);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a first page with most of its games left out is followed by the next without scrolling", async () => {
+  const s = await openGames([], Array.from({ length: 18 }, (_, i) => `app-${i + 1}`), (api) => api.addApps(40, () => ({ consoles: ["n64"] })));
+  try {
+    await s.game("app-19").waitFor();
+    await s.game("app-40").waitFor();
+    assert.equal(await s.game("app-18").count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
 test("pages whose games are all left out don't stop the list: the next ones come by themselves", async () => {
   // The first three pages (24 each) are all in the library or hidden.
   const added = Array.from({ length: 70 }, (_, i) => `app-${i + 1}`);
@@ -110,5 +142,31 @@ test("with every game left out, the notes say why", async () => {
     assert.equal(await s.page.getByText("Nothing matches that search and those filters.").count(), 0);
   } finally {
     await s.close();
+  }
+});
+
+// Each filter off alone still leaves these out, so a note for each would count none, and nothing would say they're there.
+test("apps that are in the library and hidden at once have a note of their own, in both views, which shows them", async () => {
+  const both = ["tampered-port"];
+  const shot = async (s, name) => process.env.SHOTS && (await s.page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }));
+  for (const view of ["Games", "Apps"]) {
+    const s = await openDiscover(both, both);
+    try {
+      await s.page.getByRole("button", { name: view, exact: true }).click();
+      await s.page.getByLabel("Search the catalog").fill("tampered");
+      const card = s.page.locator(view === "Games" ? '[data-game-card="tampered-port"]' : 'article[data-slug="tampered-port"]');
+      const note = s.page.locator("p", { hasText: "1 app here is in your library and hidden." });
+      const nothing = s.page.getByText("Nothing matches that search and those filters.");
+      await note.or(nothing).first().waitFor();
+      await shot(s, `${view.toLowerCase()}-both-1`);
+      assert.equal(await nothing.count(), 0);
+      assert.equal(await card.count(), 0);
+      await note.getByRole("button", { name: "Show it" }).click();
+      await card.locator(".cover-badge", { hasText: /hidden/i }).waitFor();
+      await shot(s, `${view.toLowerCase()}-both-2`);
+      assert.equal(await note.count(), 0);
+    } finally {
+      await s.close();
+    }
   }
 });

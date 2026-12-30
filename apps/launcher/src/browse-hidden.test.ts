@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, GameCatalogItem } from "@quiverlauncher/api";
-import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, toggleHidden, type HiddenView } from "./browse-hidden";
 
 describe("hiding an app from Browse", () => {
   it("hides it, and shows it again the second time", () => {
@@ -58,6 +58,30 @@ describe("the apps Browse shows", () => {
 
   it("keep the library's apps out unless they're asked for, as they are without hidden apps", () => {
     expect(shown("hide", true)).toEqual(["a", "owned"]);
+  });
+});
+
+describe("the apps the notes under the list offer to show", () => {
+  const of = (ids: string[], view: HiddenView = "hide", showOwned = false) =>
+    leftOutOf(ids.map((id) => ({ id })), { owned: new Set(["owned", "both"]), showOwned, hidden: new Set(["hid", "both"]), view });
+
+  it("are the library's and the hidden ones, each by its own filter", () => {
+    expect(of(["a", "owned", "hid", "both"])).toEqual({ left: 1, hiddenLeft: 1, bothLeft: 0 });
+  });
+
+  it("are those that are both when neither filter off alone shows any", () => {
+    expect(of(["both"])).toEqual({ left: 0, hiddenLeft: 0, bothLeft: 1 });
+    expect(of(["a", "both"])).toEqual({ left: 0, hiddenLeft: 0, bothLeft: 1 });
+  });
+
+  it("are left to the other filter once one is off", () => {
+    expect(of(["both"], "hide", true)).toEqual({ left: 0, hiddenLeft: 1, bothLeft: 0 });
+    expect(of(["both"], "show")).toEqual({ left: 1, hiddenLeft: 0, bothLeft: 0 });
+  });
+
+  it("are none with both off, or in Only hidden apps", () => {
+    expect(of(["both"], "show", true)).toEqual({ left: 0, hiddenLeft: 0, bothLeft: 0 });
+    expect(of(["both"], "only")).toEqual({ left: 0, hiddenLeft: 0, bothLeft: 0 });
   });
 });
 

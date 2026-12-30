@@ -87,7 +87,7 @@ const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
 const SavesTab = lazy(() => import("./saves-tab").then((m) => ({ default: m.SavesTab })));
 const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !settings.launched && !settings.setupDone;
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
-import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, toggleHidden, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
@@ -1672,13 +1672,11 @@ function BrowsePage({
   const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
   // The apps the list is of, which the notes under it count: in the Games view the games' ways to play, one that plays several games once.
   const counted: { id: string }[] = gamesMode ? [...new Set(listedGames.flatMap((g) => g.appIds ?? []))].map((id) => ({ id })) : all;
-  const shown = (o: { showOwned?: boolean; view?: HiddenView }) => browseShown(counted, { owned: gamesMode ? ownedWays : owned, showOwned, hidden, view: hiddenView, ...o });
-  const showing = shown({});
-  // What the notes under the list offer to show: apps in the library, and hidden ones.
-  const left = showOwned ? 0 : shown({ showOwned: true }).length - showing.length;
-  const hiddenLeft = hiddenView === "hide" ? shown({ view: "show" }).length - showing.length : 0;
+  const by = { owned: gamesMode ? ownedWays : owned, showOwned, hidden, view: hiddenView };
+  // What the notes under the list offer to show: apps in the library, hidden ones, and those that are both.
+  const { left, hiddenLeft, bothLeft } = leftOutOf(counted, by);
   // Only hidden apps has those in the library whichever way this is, so it offers nothing there.
-  const mine = showOwned && hiddenView !== "only" ? showing.filter((e) => inLibrary.has(e.id)).length : 0;
+  const mine = showOwned && hiddenView !== "only" ? browseShown(counted, by).filter((e) => inLibrary.has(e.id)).length : 0;
   // Another search or filters' list has no next page here: its first is on its way.
   const last = only || pagesFor !== gridKey(filters, query) ? undefined : pages.at(-1);
   const lastGames = only || gamePagesFor !== gameGridKey(filters, gameSort, query) ? undefined : gamePages.at(-1);
@@ -1709,6 +1707,21 @@ function BrowsePage({
           <Plural value={hiddenLeft} one="# app here is hidden." other="# apps here are hidden." />{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
             <Plural value={hiddenLeft} one="Show it" other="Show them" />
+          </button>
+        </p>
+      )}
+      {!waiting && bothLeft > 0 && (
+        <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+          <Plural value={bothLeft} one="# app here is in your library and hidden." other="# apps here are in your library and hidden." />{" "}
+          <button
+            type="button"
+            className={LINK_BTN_CLASS}
+            onClick={() => {
+              setShowOwned(true);
+              setHiddenView("show");
+            }}
+          >
+            <Plural value={bothLeft} one="Show it" other="Show them" />
           </button>
         </p>
       )}
@@ -2055,7 +2068,7 @@ function BrowsePage({
               );
             })}
           </div>
-          {!waiting && !gameItems.length && !left && !hiddenLeft && (!lastGames || lastGames.isDone) && (
+          {!waiting && !gameItems.length && !left && !hiddenLeft && !bothLeft && (!lastGames || lastGames.isDone) && (
             <p className={EMPTY_CLASS}>
               <Trans>Nothing matches that search and those filters.</Trans>
             </p>
@@ -2107,7 +2120,7 @@ function BrowsePage({
             ))}
           </div>
           {/* Or apps came, and none of them is for here, with no note below to say why: Only hidden apps, with none in these filters. */}
-          {!waiting && (!all.length || (!entries.length && !left && !hiddenLeft && last?.isDone)) && (
+          {!waiting && (!all.length || (!entries.length && !left && !hiddenLeft && !bothLeft && last?.isDone)) && (
             <p className={EMPTY_CLASS}>
               <Trans>Nothing matches that search and those filters.</Trans>
             </p>

@@ -58,6 +58,21 @@ export function browseShown<T extends { id: string }>(
 }
 
 /**
+ * How many of `apps` the filters leave out, for the notes under the list that offer to show them: `left` with the
+ * library's apps shown, `hiddenLeft` with the hidden ones. `bothLeft`: when neither filter off alone shows any, those
+ * in the library and hidden at once, which only both off show.
+ */
+export function leftOutOf(apps: { id: string }[], by: ShownBy) {
+  const now = browseShown(apps, by).length;
+  const more = (off: Partial<ShownBy>) => browseShown(apps, { ...by, ...off }).length - now;
+  const left = more({ showOwned: true });
+  // Only hidden apps has every hidden one already.
+  const hiddenLeft = by.view === "hide" ? more({ view: "show" }) : 0;
+  const bothLeft = by.view === "hide" && !left && !hiddenLeft ? more({ showOwned: true, view: "show" }) : 0;
+  return { left, hiddenLeft, bothLeft };
+}
+
+/**
  * The games Browse's Games view shows of `games`, by the same rules: each with only the ways to play it that Browse
  * shows (its count and its one app are of those), and none left with no way at all.
  */
