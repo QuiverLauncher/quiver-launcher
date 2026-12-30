@@ -234,7 +234,7 @@ export function install(app) {
       await settle();
       return describe(el);
     }
-    window.__reach = { explore, cutOff, inSight, press, pressOn, describe, candidates, focused: () => describe(document.activeElement) };
+    window.__reach = { explore, cutOff, inSight, emit, press, pressOn, describe, candidates, focused: () => describe(document.activeElement) };
   });
 }
 
