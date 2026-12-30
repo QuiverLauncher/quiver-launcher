@@ -3112,12 +3112,12 @@ export function Popover({
             aria-label={panelLabel ?? label}
             style={
               pin
-                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+                ? { left: pin.left, top: pin.top, right: "auto", transform: "none", maxHeight: `calc(${window.innerHeight / zoom()}px - ${pin.top + 12}px - max(var(--safe-bottom), var(--pad-hints, 0px)))`, overflowY: "auto" }
                 : sheet && at.beside
-                ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+                ? { left: at.beside.left, top: at.beside.top, maxWidth: `calc(${window.innerWidth / zoom()}px - ${at.beside.left + 12}px)`, maxHeight: `calc(${window.innerHeight / zoom()}px - ${at.beside.top + 12}px - max(var(--safe-bottom), var(--pad-hints, 0px)))`, overflowY: "auto" }
                 : sheet
                 ? // No wider than the window (a phone's is narrower than the panel would be) and clear of its system bars: Android's navigation bar is at a side in landscape.
-                  { left: "auto", right: "calc(12px + env(safe-area-inset-right, 0px))", top: "50%", transform: "translateY(-50%)", maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`, maxHeight: `calc(${window.innerHeight / zoom()}px - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`, overflowY: "auto" }
+                  { left: "auto", right: "calc(12px + var(--safe-right))", top: "50%", transform: "translateY(-50%)", maxWidth: `calc(${window.innerWidth / zoom()}px - 24px - var(--safe-left) - var(--safe-right))`, maxHeight: `calc(${window.innerHeight / zoom()}px - 24px - var(--safe-top) - var(--safe-bottom))`, overflowY: "auto" }
                 : at.point
                 ? { left: Math.max(8, at.left), top: Math.max(8, at.top) }
                 : up
@@ -3125,13 +3125,13 @@ export function Popover({
                   : at.above !== undefined
                     ? { ...(align === "center" ? { left: at.center, transform: "translateX(-50%)" } : align ? { left: "auto", right: Math.max(8, at.right) } : { left: at.left }), bottom: at.bottom, maxHeight: at.above, overflowY: "auto" }
                     : at.over !== undefined
-                      ? { ...(align === "center" ? { left: at.center, transform: "translateX(-50%)" } : align ? { left: "auto", right: Math.max(8, at.right) } : { left: at.left }), top: at.over, maxHeight: `calc(${window.innerHeight / zoom() - at.over - 8}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`, overflowY: "auto" }
+                      ? { ...(align === "center" ? { left: at.center, transform: "translateX(-50%)" } : align ? { left: "auto", right: Math.max(8, at.right) } : { left: at.left }), top: at.over, maxHeight: `calc(${window.innerHeight / zoom() - at.over - 8}px - max(var(--safe-bottom), var(--pad-hints, 0px)))`, overflowY: "auto" }
                       : {
                           ...(align === "center" ? { left: at.center, transform: "translateX(-50%)" } : align ? { left: "auto", right: Math.max(8, at.right) } : { left: at.left }),
                           top: at.top,
                           // No taller than the window below its button: a long panel (View, in a short window) scrolls inside.
                           // Above a phone's navigation bar and the controller hints too, or its last option sat under them.
-                          maxHeight: `calc(${Math.max(160, window.innerHeight / zoom() - at.top - 8)}px - max(env(safe-area-inset-bottom, 0px), var(--pad-hints, 0px)))`,
+                          maxHeight: `calc(${Math.max(160, window.innerHeight / zoom() - at.top - 8)}px - max(var(--safe-bottom), var(--pad-hints, 0px)))`,
                           overflowY: "auto",
                         }
             }
@@ -3290,7 +3290,7 @@ export function Dialog({
   const scrolls = !className?.includes("overflow-hidden");
   const content = (
     <div
-      className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] pt-[calc(24px+env(safe-area-inset-top,0px))] pr-[calc(24px+env(safe-area-inset-right,0px))] pl-[calc(24px+env(safe-area-inset-left,0px))] pb-[calc(24px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+env(safe-area-inset-top,0px))] [@media(max-height:500px)]:pb-[calc(10px+max(env(safe-area-inset-bottom,0px),var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
+      className={`overlay fixed inset-0 flex items-center justify-center bg-[var(--overlay)] pt-[calc(24px+var(--safe-top))] pr-[calc(24px+var(--safe-right))] pl-[calc(24px+var(--safe-left))] pb-[calc(24px+max(var(--safe-bottom),var(--pad-hints,0px),var(--steam-keyboard,0px)))] [@media(max-height:500px)]:pt-[calc(10px+var(--safe-top))] [@media(max-height:500px)]:pb-[calc(10px+max(var(--safe-bottom),var(--pad-hints,0px),var(--steam-keyboard,0px)))] ${over ? "over-menu z-[25]" : "z-10"}`}
       data-over-menu={over ? "" : undefined}
       {...closesOutside(onClose)}
     >

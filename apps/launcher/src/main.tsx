@@ -28,7 +28,10 @@ import { showTheme, systemTheme } from "./theme";
 import { startFpsProbe } from "./fps-probe";
 import { TvHost } from "./tv/TvHost";
 import { boxZoom, zoom } from "./zoom";
+import { startSafeArea } from "./safe-area";
 
+// Android's status and navigation bar sizes, before the first paint (safe-area.ts).
+startSafeArea();
 // Until settings load, the window's own theme (set from them at start, or the system's).
 showTheme(systemTheme());
 // Every dropdown opens Quiver's own list (select-picker.ts), its keys before spatial navigation's.

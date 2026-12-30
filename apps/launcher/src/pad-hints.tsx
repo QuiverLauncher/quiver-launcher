@@ -303,7 +303,7 @@ export function PadHints() {
     // Only what the buttons say already: not for a screen reader, nor anything to move to.
     <footer
       ref={bar}
-      className="pad-hints pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-wrap content-center items-center justify-center gap-x-[26px] gap-y-1.5 border-t border-line bg-[var(--topbar)] px-4 pt-[9px] pb-[calc(9px+env(safe-area-inset-bottom,0px))] text-[13px] text-muted"
+      className="pad-hints pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-wrap content-center items-center justify-center gap-x-[26px] gap-y-1.5 border-t border-line bg-[var(--topbar)] px-4 pt-[9px] pb-[calc(9px+var(--safe-bottom))] text-[13px] text-muted"
       aria-hidden="true"
       data-kind={labels?.kind}
       style={left ? { left, right, minHeight: foot || undefined } : undefined}

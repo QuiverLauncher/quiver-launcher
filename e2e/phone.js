@@ -31,9 +31,10 @@ export const ANNOUNCEMENTS = [
  * Starts the web side and Chromium as a phone (Pixel 7 unless `device` says
  * otherwise). `state` is what the launcher's saved files hold (library,
  * installs, settings…); `theme` the phone's light or dark; `computerOnly` the
- * apps (slugs) with no Android release.
+ * apps (slugs) with no Android release; `safeArea` the system bar insets
+ * Android's MainActivity hands the page (device pixels: top, right, bottom, left).
  */
-export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}, computerOnly = [], prepare } = {}) {
+export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}, computerOnly = [], prepare, safeArea } = {}) {
   const mock = process.env.QUIVER_PHONE_API ? null : await startMockApi();
   if (mock) prepare?.(mock);
   const api = process.env.QUIVER_PHONE_API ?? mock.api;
@@ -72,6 +73,8 @@ export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}
   }
   // As the Android build answers: its apps in its own folder, and the window always filling the screen.
   await page.addInitScript(standInForRust, { api, state, maximized: true, config: { os: "android", arch: "arm64", appsDir: "/data/user/0/com.quiverlauncher.app/files/apps", home: null } });
+  // MainActivity's bridge (safe-area.ts), as the Android build has it.
+  if (safeArea) await page.addInitScript((insets) => (window.quiverSafeArea = { get: () => JSON.stringify(insets) }), safeArea);
   await page.goto(url);
   await page.locator(".topbar").waitFor();
   return {
