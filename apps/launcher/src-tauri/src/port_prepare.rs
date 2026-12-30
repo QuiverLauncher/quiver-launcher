@@ -311,6 +311,11 @@ fn changed(before: Option<&Ran>, ticks: &[Tick]) -> bool {
     ticks.iter().any(|t| t.answered && t.on != before.is_some_and(|r| r.options.contains(&t.choice.id)))
 }
 
+/// The options it ran with, whether or not they're offered or answered now.
+fn ran_with(step: &Step, ran: &Ran) -> Vec<Tick> {
+    step.options.iter().filter(|c| ran.options.contains(&c.id)).map(|c| Tick { choice: c.clone(), on: true, answered: true }).collect()
+}
+
 fn hash(parts: &[String]) -> String {
     let mut h = Sha256::new();
     for p in parts {
@@ -402,7 +407,11 @@ pub fn needed_for_game(
     let before = ran_for(data_dir, app_dir, scope);
     let fresh = before.as_ref().is_some_and(|r| r.release == release_key(m, &step, app_dir));
     // Copies the player took away since don't count: one that keeps what it needs builds again without them.
-    let same_copies = before.as_ref().is_some_and(|r| r.copies == copies_key(&step, inputs, ticks)) || !used.iter().any(|id| inputs.contains_key(id));
+    // Nor do those of an option it didn't run with: turning one on is a changed answer, and one never answered waits.
+    let same_copies = before.as_ref().is_some_and(|r| {
+        let with = ran_with(&step, r);
+        r.copies == copies_key(&step, inputs, &with) || !inputs_used(&step, &with).iter().any(|id| inputs.contains_key(id))
+    });
     let run =
         if done(m).is_empty() || scope.is_some() { !(fresh && same_copies) } else { !left_all(m, app_dir) || (before.is_some() && !(fresh && same_copies)) };
     (run || changed(before.as_ref(), ticks)).then_some(step)
@@ -992,6 +1001,34 @@ mod tests {
             assert_eq!((asked(&on), asked(&[("sdk", true)])), (0, 1));
             // One an update no longer has, or this computer isn't offered, isn't a change.
             assert!(!changed(ran_for(data.path(), app, None).as_ref(), &[]));
+        }
+    }
+
+    #[test]
+    fn the_copy_of_an_option_never_answered_does_not_run_it_again() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(app.join("game.exe"), "v1").unwrap();
+        std::fs::write(app.join("game.pak"), "").unwrap();
+        for done in [r#","done":["{install}/game.pak"]"#, ""] {
+            let m = manifest(&format!(
+                r#"{{"format":1,"inputs":[{{"id":"game"}},{{"id":"dlc","optional":true}}],"prepare":{{"program":"game.exe","args":["--game","{{input:game}}"]{done},"options":[{{"id":"dlc","label":"DLC","args":["--dlc","{{input:dlc}}"]}}]}}}}"#
+            ));
+            let given = inputs(&[("game", "/roms/a.iso"), ("dlc", "/roms/a.dlc")]);
+            let ticks = |list: &[(&str, bool)]| ticks_for_game(&m, app, false, &said("", list), None);
+            let runs = |given: &BTreeMap<String, PathBuf>, list: &[(&str, bool)]| needed_for_game(data.path(), &m, app, given, None, &ticks(list)).is_some();
+            // Set up before Quiver had options, with the DLC given long ago: the option starts on, and waits.
+            record_for_game(data.path(), &m, app, &given, None, &[]);
+            assert!(ticks(&[])[0].on);
+            assert!(!runs(&given, &[]));
+            assert!(!runs(&given, &[("dlc", false)]));
+            assert!(runs(&given, &[("dlc", true)]));
+            // Once it ran with it, another DLC file counts, and the same one doesn't.
+            record_for_game(data.path(), &m, app, &given, None, &ticks(&[("dlc", true)]));
+            assert!(!runs(&given, &[("dlc", true)]));
+            assert!(!runs(&given, &[]));
+            assert!(runs(&inputs(&[("game", "/roms/a.iso"), ("dlc", "/roms/b.dlc")]), &[("dlc", true)]));
         }
     }
 
