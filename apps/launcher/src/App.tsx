@@ -1319,6 +1319,8 @@ function BrowsePage({
   const searching = Boolean(query.trim());
   // Only the newest request's answer is shown: an older one can arrive after it, and superseded requests are aborted.
   const latest = useRef(0);
+  // The search and filters of the list being drawn: set as its first page is asked for.
+  const listKey = useRef(gridKey(filters, search));
   const latestGames = useRef(0);
   const appsAbort = useRef<AbortController | null>(null);
   const gamesAbort = useRef<AbortController | null>(null);
@@ -1346,6 +1348,7 @@ function BrowsePage({
     const controller = new AbortController();
     if (!cursor) appsAbort.current = controller;
     const request = ++latest.current;
+    if (!cursor) listKey.current = key;
     const start = () => {
       setLoading(true);
       setRefreshing(fresh);
@@ -1374,6 +1377,8 @@ function BrowsePage({
           // site's next one, and an app whose rating or update moved since comes on both.
           setPages((p) => {
             if (!cursor) return [page];
+            // This runs when the transition renders, maybe after another filter's first page was asked for: a page of the old list isn't this one's.
+            if (listKey.current !== key) return p;
             const shown = new Set(p.flatMap((q) => q.items.map((e) => e.id)));
             return [...p, { ...page, items: page.items.filter((e) => !shown.has(e.id)) }];
           });
@@ -1625,7 +1630,11 @@ function BrowsePage({
   const inLibrary = new Set(library.map((i) => i.id));
   // What this computer runs, where the catalog was asked for more (Linux's and Windows' apps: catalogOs).
   const runs = (e: Entry) => !filters.platforms?.length || filters.platforms.some((p) => (p === "here" ? availableOn(e, config.os) : e.supportedOS.includes(p)));
-  const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatches(e, query, filters, makers)) : pages.flatMap((p) => p.items);
+  const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatches(e, query, filters, makers)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
+      pagesFor === gridKey(filters, query)
+      ? // Whatever the site or the cache sent, the kinds picked are the only kinds shown.
+        pages.flatMap((p) => p.items).filter((e) => !filters.projectTypes?.length || filters.projectTypes.includes(e.projectType))
+      : [];
   const all = matching.filter(runs);
   const shown = (o: { showOwned?: boolean; view?: HiddenView }) => browseShown(all, { owned, showOwned, hidden, view: hiddenView, ...o });
   const entries = shown({});
