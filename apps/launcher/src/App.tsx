@@ -2695,11 +2695,20 @@ function AppPage({
     // Its own height, under the one it's held at: from its top to its last part's foot.
     const natural = () => (el.lastElementChild ? el.lastElementChild.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0);
     const letGo = () => {
-      // What the page can lose without the browser scrolling it up.
-      const spare = view ? view.scrollHeight - view.clientHeight - view.scrollTop : Infinity;
+      // Hidden under another page, which scrolls the same view: its place, and the height that needs, wait for its return.
+      if (!el.offsetHeight) return;
+      // What the page can lose without the browser scrolling it up: all of it at the top, where there may be nothing to
+      // scroll. Never less than nothing, as a rounded scroll place can have it.
+      const spare = view && view.scrollTop > 0 ? Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop) : Infinity;
       const needed = Math.ceil(el.offsetHeight - spare);
       if (needed > natural() / boxZoom()) return void (el.style.minHeight = `${needed}px`);
       el.style.minHeight = "";
+      stop();
+    };
+    // Looked at again as the page scrolls, and as the window or the content changes size or the page is shown again.
+    const resized = new ResizeObserver(letGo);
+    const stop = () => {
+      resized.disconnect();
       view?.removeEventListener("scroll", letGo);
     };
     const start = performance.now();
@@ -2710,6 +2719,8 @@ function AppPage({
       was = now;
       if (still >= 8 || performance.now() - start > 4000) {
         view?.addEventListener("scroll", letGo, { passive: true });
+        if (view) resized.observe(view);
+        resized.observe(el);
         return letGo();
       }
       frame = requestAnimationFrame(watch);
@@ -2717,7 +2728,7 @@ function AppPage({
     frame = requestAnimationFrame(watch);
     return () => {
       cancelAnimationFrame(frame);
-      view?.removeEventListener("scroll", letGo);
+      stop();
       el.style.minHeight = "";
     };
   }, [tab]);
