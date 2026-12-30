@@ -27,6 +27,7 @@ import { GameHeader } from "./GameHeader";
 import { revealInRow } from "./glide";
 import { Glyph } from "./Glyph";
 import { GridTab, type Back } from "./GridTab";
+import { useScrub } from "./scrub";
 import { usesX } from "./tileActions";
 import { RowList, useRows, type Row } from "./Settings";
 import { discoverApps, matchesSearch, sortApps, type LibraryFilter } from "./lists";
@@ -315,12 +316,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   ];
   const consoleChips = useMemo(() => [{ id: null, label: t`All consoles` }, ...shown.map((c) => ({ id: c.id as string | null, label: c.short }))], [shown]);
   /** Held LB / RB glides this preview highlight across console chips without intermediate grid reloads until released. */
-  const [scrubConsoleId, showScrubConsoleId] = useState<string | null | undefined>(undefined);
-  const scrubConsoleRef = useRef<string | null | undefined>(undefined);
-  const setScrubConsole = useCallback((next: string | null | undefined) => {
-    scrubConsoleRef.current = next;
-    showScrubConsoleId(next);
-  }, []);
+  const { scrubbed: scrubConsoleId, scrubbing: scrubConsoleRef, scrubTo: setScrubConsole } = useScrub<string | null>(router, (id) => showConsole(id));
   const shownConsoleId = scrubConsoleId !== undefined ? scrubConsoleId : consoleId;
   const at = Math.max(0, consoleChips.findIndex((c) => c.id === shownConsoleId));
 
@@ -351,15 +347,6 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     else showConsole(next.id);
     return true;
   };
-  useEffect(
-    () =>
-      router.onRelease((action) => {
-        if ((action === "tabPrev" || action === "tabNext") && scrubConsoleRef.current !== undefined) {
-          showConsole(scrubConsoleRef.current);
-        }
-      }),
-    [router, showConsole],
-  );
   /** X: Filter's list, but on a game that uses X itself. */
   const filterKey = (action: InputAction, game?: TvApp | null) => {
     if (action !== "secondary" || usesX(game)) return false;
