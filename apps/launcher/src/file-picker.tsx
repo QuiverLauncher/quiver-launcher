@@ -6,7 +6,7 @@
  * Up, a row for each folder (and file, for a program), and Choose this
  * folder or Cancel; B cancels.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, File, Folder, FolderCheck, FolderOpen } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -23,7 +23,9 @@ export function FilePicker({ tv = false, onAsking }: { tv?: boolean; onAsking?: 
   }, []);
   const ask = asks[0];
   const asking = Boolean(ask);
-  useEffect(() => onAsking?.(asking), [asking, onAsking]);
+  // As the browser goes, not some time after (useEffect): TV mode gives the controls back to the dialog under it on
+  // hearing this, and a press in between would be dropped.
+  useLayoutEffect(() => onAsking?.(asking), [asking, onAsking]);
   if (!ask) return null;
   const done = (path: string | null) => {
     void native.picked(ask.id, path);
