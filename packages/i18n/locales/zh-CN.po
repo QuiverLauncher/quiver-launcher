@@ -1030,6 +1030,11 @@ msgstr "{name} 插画"
 msgid "{name} box art"
 msgstr "{name} 封面图"
 
+#. placeholder {0}: needed.label
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "{name} can't be set up without this: {0}"
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} changed after {release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since."
 msgstr "{name} 在 {release} 完成 48 小时等待期后发生了变化，新文件发布还不到 48 小时。Quiver 会安装它所检测到的文件，并拒绝安装此后发生变化的文件。"
@@ -1061,6 +1066,10 @@ msgstr "{name} 未能更新"
 
 #: ../../apps/launcher/src/linux-build-ui.tsx
 msgid "{name} has a Linux version now. Yours is the Windows version."
+msgstr ""
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "{name} has its own setup step to run before it can start. Choose what goes into it."
 msgstr ""
 
 #: ../../apps/launcher/src/library-view.tsx
@@ -3324,6 +3333,7 @@ msgstr "无法添加：Quiver Launcher 不知道它的来源"
 #: ../../apps/launcher/src/release-files.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
@@ -6913,6 +6923,10 @@ msgstr "如果应用把存档保存在别处，请选择那个文件夹。"
 msgid "If this app has its own launcher window, Quiver skips it unless you choose it here."
 msgstr ""
 
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "If you change these, {name} runs its setup step again the next time you play."
+msgstr ""
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
 msgstr "如果你已安装并愿意接受风险，可以继续使用；否则，请将其移除并改为安装可用版本。"
@@ -9132,6 +9146,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Never offer Easy setup for this app"
 msgstr ""
 
@@ -9595,6 +9610,11 @@ msgstr "此版本的文件均不适用于此设备。"
 #: ../../apps/launcher/src/store.tsx
 msgid "None of this release's files match your release files filter \"{filter}\". Change it under Release files, on the app's Manage tab."
 msgstr "此版本没有文件匹配你的版本文件筛选 \"{filter}\"。请在应用的“管理”标签页中的“版本文件”里修改。"
+
+#. None of the choices for an app's setup step are ticked
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "None turned on"
+msgstr ""
 
 #. Library view option, Padding
 #. Mouse wheel speed: the system's
@@ -10617,6 +10637,7 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Play anyway"
 msgstr "仍要游玩"
 
@@ -12199,6 +12220,7 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/own.tsx
 #: ../../apps/launcher/src/release-files.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Save"
 msgstr "保存"
@@ -12718,6 +12740,7 @@ msgstr ""
 
 #. Button that sets up the player's copy of the game, then starts the app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Set up and play"
 msgstr "设置并游玩"
 
@@ -12812,6 +12835,14 @@ msgstr "设置分区"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Setup"
 msgstr "应用配置"
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Setup choices"
+msgstr ""
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Setup choices for {name}"
+msgstr ""
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Setup couldn't use the one you chose."
@@ -14946,6 +14977,11 @@ msgstr "这会更新你在 {0} 上的反馈。你对其他平台的反馈保持�
 
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Tick programs to choose between when pressing Play"
+msgstr ""
+
+#. placeholder {0}: o.license.name
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Ticking this accepts its license: <0>{0}<1/></0>"
 msgstr ""
 
 #. Heading of a README's tip callout, as on GitHub

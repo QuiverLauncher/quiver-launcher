@@ -4,7 +4,7 @@
  * it), checks it and puts it where the game reads it. Play opens the dialog when the game still needs a copy.
  */
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleCheck, CircleDashed, Disc3, FolderOpen, FolderPlus, LoaderCircle, Play, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleDashed, Disc3, FolderOpen, FolderPlus, ListChecks, LoaderCircle, Play, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry, SetupFile } from "@quiverlauncher/api";
@@ -12,6 +12,7 @@ import { SourcedImage, cardSources, heroSources } from "@quiverlauncher/ui";
 import { native, type CheckedCopy, type CopyProgress } from "./native";
 import { bigTvOn, useLauncher, type Install, type OwnCopy } from "./store";
 import { DIALOG_TITLE_CLASS, Dialog } from "./library";
+import { optionsOn, useOptionsName } from "./setup-options";
 import { copiesNeeded, copyFoldersFor, copyNeeded, delivered, EVERY_CONSOLE, ezPillsHidden, ezSetupOff, rankCopies, setupFiles, sizeText, withCopyFolder } from "./own-copy";
 
 /** Shortens very long setup-file labels for compact hero chips. */
@@ -200,7 +201,7 @@ export function OwnCopyPrompt() {
   // Play asked for it: the game starts once its last copy is in place.
   const [launching, setLaunching] = useState(false);
   const needsEdition = Boolean(asking?.editions && asking.editions.length >= 2 && asking.leadPortGameId);
-  const open = Boolean(asking && entry && install && (needsEdition || file));
+  const open = Boolean(asking && entry && install && !asking.options && (needsEdition || file));
   const tv = bigTvOn(settings, config);
   const asked = useRef(0);
   // A copy unpacked from the archive the player chose and not yet placed: taken away if they don't go on with it.
@@ -796,9 +797,11 @@ export function OwnCopyPrompt() {
 
 /** Flat Easy setup management rows inside an app's Manage → Setup card (no extra nested panel). */
 export function EasySetupPanel({ entry, install }: { entry: Entry; install: Install }) {
-  const { config, settings, setSettings, setCopy, setUpCopy } = useLauncher();
+  const { config, settings, setSettings, setCopy, setUpCopy, prepareOptions } = useLauncher();
   const files = setupFiles(entry, config.os, install);
-  if (!files.length) return null;
+  const options = prepareOptions[entry.id] ?? [];
+  const optionsName = useOptionsName(entry.id);
+  if (!files.length && !options.length) return null;
   const appOff = Boolean(settings.easySetupOff?.includes(entry.id));
   const pillsHidden = Boolean(settings.setupPillsHidden?.includes(entry.id));
   const toggleAppOff = (off: boolean) =>
@@ -815,7 +818,7 @@ export function EasySetupPanel({ entry, install }: { entry: Entry; install: Inst
     <div className="easy-setup-panel mt-3 grid gap-2.5 border-t border-line pt-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
-          <Trans>Easy setup files</Trans>
+          {files.length ? <Trans>Easy setup files</Trans> : <Trans>Easy setup</Trans>}
         </span>
       </div>
       <div className="grid divide-y divide-line">
@@ -860,19 +863,39 @@ export function EasySetupPanel({ entry, install }: { entry: Entry; install: Inst
             </div>
           );
         })}
+        {options.map((asked) => (
+          <div key={asked.scope ?? ""} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+            <div className="flex min-w-0 items-start gap-2">
+              <ListChecks size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium text-fg">{optionsName(asked)}</div>
+                <div className="text-xs text-muted">{optionsOn(asked)}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="inline-flex h-8 items-center rounded-lg bg-field px-2.5 text-xs font-medium text-fg hover:bg-field-hover hover:text-strong"
+              onClick={() => setUpCopy({ id: entry.id, options: asked })}
+            >
+              {t`Change`}
+            </button>
+          </div>
+        ))}
       </div>
       <div className="grid gap-1.5 border-t border-line pt-2.5 text-[13px]">
-        <label className="flex cursor-pointer items-center justify-between gap-3 text-text-2">
-          <span>
-            <Trans>Show setup chips beside Play</Trans>
-          </span>
-          <input
-            type="checkbox"
-            checked={!pillsHidden && !settings.ezPillsHidden}
-            disabled={appOff || Boolean(settings.ezSetupNever) || Boolean(settings.ezPillsHidden)}
-            onChange={(e) => togglePillsHidden(!e.target.checked)}
-          />
-        </label>
+        {files.length > 0 && (
+          <label className="flex cursor-pointer items-center justify-between gap-3 text-text-2">
+            <span>
+              <Trans>Show setup chips beside Play</Trans>
+            </span>
+            <input
+              type="checkbox"
+              checked={!pillsHidden && !settings.ezPillsHidden}
+              disabled={appOff || Boolean(settings.ezSetupNever) || Boolean(settings.ezPillsHidden)}
+              onChange={(e) => togglePillsHidden(!e.target.checked)}
+            />
+          </label>
+        )}
         <label className="flex cursor-pointer items-center justify-between gap-3 text-text-2">
           <span>
             <Trans>Never offer Easy setup for this app</Trans>

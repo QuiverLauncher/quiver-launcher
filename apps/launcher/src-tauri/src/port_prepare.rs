@@ -3,9 +3,10 @@
 //! run for the release installed, when the player's copy changed since, or when a file it leaves (`done`) is gone. It
 //! prints `progress 0.4 Unpacking menu art` lines as it goes, and exits with 0 when it worked; anything else is a
 //! failed setup, shown with the last lines it printed. Quiver keeps which release it ran for, and from which copies,
-//! in `port-prepared.json` in its data folder.
+//! with which of its options on (prepare_options.rs), in `port-prepared.json` in its data folder.
 use crate::port_inputs::{self, Ask, Wrong};
 use crate::port_setup::{self, Manifest};
+use crate::prepare_options::{self, Answers, Choice, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -37,6 +38,8 @@ pub struct Step {
     pub label: Option<String>,
     /// It can run again from what it kept of the copy, without the copy.
     keeps_copy: bool,
+    /// What the player is asked before it runs (prepare_options.rs).
+    options: Vec<Choice>,
 }
 
 fn strings(v: Option<&Value>) -> Vec<String> {
@@ -57,7 +60,8 @@ pub fn step(m: &Manifest) -> Option<Step> {
     let env =
         p.get("env").and_then(Value::as_object).map(|e| e.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default();
     let label = p.get("label").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(120).collect());
-    Some(Step { programs, args: strings(p.get("args")), env, label, keeps_copy: p.get("keeps_copy").and_then(Value::as_bool) == Some(true) })
+    let keeps_copy = p.get("keeps_copy").and_then(Value::as_bool) == Some(true);
+    Some(Step { programs, args: strings(p.get("args")), env, label, keeps_copy, options: prepare_options::list(p.get("options")) })
 }
 
 /// The files the step leaves when it has finished (`prepare.done`), as the file writes them.
@@ -145,6 +149,32 @@ pub fn program(step: &Step, app_dir: &Path, windows: bool) -> Option<PathBuf> {
     })
 }
 
+/// The system the step's options are offered for: Windows for a Windows program run through Wine or Proton.
+fn options_system(step: &Step, app_dir: &Path, windows: bool) -> &'static str {
+    match std::env::consts::OS {
+        "linux" if program(step, app_dir, windows).map_or(windows, |p| system(&p.to_string_lossy()) == "windows") => "windows",
+        os => os,
+    }
+}
+
+/// The options the player is offered here, on or off. `windows`: as for `program`. `answers`: what they said before,
+/// kept for the game when the step is its own (`prepare_scope`).
+pub fn ticks_for_game(m: &Manifest, app_dir: &Path, windows: bool, answers: &Answers, game_id: Option<&str>) -> Vec<Tick> {
+    let Some(step) = step(m).filter(|s| !s.options.is_empty()) else { return Vec::new() };
+    let said = answers.get(prepare_scope(m, &step, game_id).unwrap_or_default());
+    prepare_options::ticks(&step.options, options_system(&step, app_dir, windows), crate::specs::gpu_name, said)
+}
+
+/// Whether each game of the pack has the step to itself, with answers of its own.
+pub fn per_game(m: &Manifest) -> bool {
+    step(m).is_some_and(|s| uses_claimed(m, &s))
+}
+
+/// The game the player's answers are kept for (`Answers`), when the step is its own.
+pub fn answers_scope(m: &Manifest, game_id: Option<&str>) -> Option<String> {
+    prepare_scope(m, &step(m)?, game_id).map(str::to_string)
+}
+
 /// `{input:<id>}` (and the older `{game}`) in `text`: the inputs it names.
 fn named_inputs(text: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -170,9 +200,14 @@ fn needs(m: &Manifest, id: &str) -> bool {
     !input.optional && matches!(input.role.as_str(), "game" | "disc")
 }
 
-/// Every input the step is given.
-fn inputs_used(step: &Step) -> Vec<String> {
-    let mut all: Vec<String> = step.args.iter().chain(step.env.values()).flat_map(|t| named_inputs(t)).collect();
+/// The arguments of the options that are on, in the file's order.
+fn option_args(ticks: &[Tick]) -> impl Iterator<Item = &String> {
+    ticks.iter().filter(|t| t.on).flat_map(|t| &t.choice.args)
+}
+
+/// Every input the step is given, by itself or by an option that's on.
+fn inputs_used(step: &Step, ticks: &[Tick]) -> Vec<String> {
+    let mut all: Vec<String> = step.args.iter().chain(step.env.values()).chain(option_args(ticks)).flat_map(|t| named_inputs(t)).collect();
     all.sort();
     all.dedup();
     all
@@ -192,12 +227,12 @@ fn fill(text: &str, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows:
     port_setup::fill(&out, app_dir, windows)
 }
 
-/// The step's arguments and environment. An argument for an input the player hasn't given is left out, with its
-/// flag before it ("--patch", "{input:patch}").
-pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows: bool) -> (Vec<String>, Vec<(String, String)>) {
+/// `list` filled in. An argument for an input the player hasn't given is left out, with its flag before it
+/// ("--patch", "{input:patch}").
+fn filled(list: &[String], app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows: bool) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     let mut flag_before = false;
-    for arg in &step.args {
+    for arg in list {
         match fill(arg, app_dir, inputs, windows) {
             Some(filled) => {
                 flag_before = arg.starts_with('-');
@@ -211,6 +246,15 @@ pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, wi
                 flag_before = false;
             }
         }
+    }
+    args
+}
+
+/// The step's arguments, then those of each option that's on, and its environment.
+pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, windows: bool, ticks: &[Tick]) -> (Vec<String>, Vec<(String, String)>) {
+    let mut args = filled(&step.args, app_dir, inputs, windows);
+    for tick in ticks.iter().filter(|t| t.on) {
+        args.extend(filled(&tick.choice.args, app_dir, inputs, windows));
     }
     let env = step
         .env
@@ -231,18 +275,21 @@ pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, wi
 /// Files the port calls optional aren't asked for, nor ones it downloads (`runtime`).
 #[cfg(test)]
 pub fn missing(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) -> Vec<Ask> {
-    missing_for_game(data_dir, m, app_dir, inputs, None)
+    missing_for_game(data_dir, m, app_dir, inputs, None, &[])
 }
 
-/// Like `missing`, scoped to `game_id` when `m` defines `games[]` and `prepare` references per-game/edition inputs.
-pub fn missing_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) -> Vec<Ask> {
+/// Like `missing`, scoped to `game_id` when `m` defines `games[]` and `prepare` references per-game/edition inputs, and
+/// for the options that are on: one the player changed runs the step again, so it needs its files again.
+pub fn missing_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>, ticks: &[Tick]) -> Vec<Ask> {
     let Some(step) = step(m) else { return Vec::new() };
     let scope = prepare_scope(m, &step, game_id);
+    let before = ran_for(data_dir, app_dir, scope);
+    let set_up = (scope.is_none() && left_all(m, app_dir)) || (done(m).is_empty() && before.is_some());
     // One that keeps its copy builds again without it, once it has had it.
-    if (scope.is_none() && left_all(m, app_dir)) || ((step.keeps_copy || done(m).is_empty()) && ran_before_for(data_dir, app_dir, scope)) {
+    if (set_up && !changed(before.as_ref(), ticks)) || (step.keeps_copy && before.is_some()) {
         return Vec::new();
     }
-    port_inputs::missing_for_game(m, &inputs_used(&step), inputs, game_id)
+    port_inputs::missing_for_game(m, &inputs_used(&step, ticks), inputs, game_id)
 }
 
 // ---- When it runs ----
@@ -253,6 +300,15 @@ struct Ran {
     release: String,
     /// The player's copies it ran with.
     copies: String,
+    /// The options that were on. None from before Quiver had them, when it ran without their arguments.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    options: Vec<String>,
+}
+
+/// Whether the player's answers aren't the ones it ran with. An option they haven't answered doesn't count: it's asked
+/// about before the step next runs, and never makes it run by itself. Nor does one this computer isn't offered.
+fn changed(before: Option<&Ran>, ticks: &[Tick]) -> bool {
+    ticks.iter().any(|t| t.answered && t.on != before.is_some_and(|r| r.options.contains(&t.choice.id)))
 }
 
 fn hash(parts: &[String]) -> String {
@@ -277,8 +333,8 @@ fn release_key(m: &Manifest, step: &Step, app_dir: &Path) -> String {
     hash(&parts)
 }
 
-fn copies_key(step: &Step, inputs: &BTreeMap<String, PathBuf>) -> String {
-    let used = inputs_used(step);
+fn copies_key(step: &Step, inputs: &BTreeMap<String, PathBuf>, ticks: &[Tick]) -> String {
+    let used = inputs_used(step, ticks);
     hash(&inputs.iter().filter(|(id, _)| used.contains(id)).map(|(id, p)| format!("{id}={}", p.display())).collect::<Vec<_>>())
 }
 
@@ -297,15 +353,20 @@ fn key_for(app_dir: &Path, scope: Option<&str>) -> String {
     }
 }
 
+/// Whether the step takes an input that belongs to one of the file's games.
+fn uses_claimed(m: &Manifest, step: &Step) -> bool {
+    let claimed = port_setup::claimed_input_ids(m);
+    inputs_used(step, &[]).iter().any(|id| claimed.contains(id))
+}
+
 /// When `prepare` consumes any input claimed by a game/edition in `games[]`, its completion is tracked per game/edition.
 fn prepare_scope<'a>(m: &Manifest, step: &Step, game_id: Option<&'a str>) -> Option<&'a str> {
-    let gid = game_id?;
-    let claimed = port_setup::claimed_input_ids(m);
-    if inputs_used(step).iter().any(|id| claimed.contains(id)) {
-        Some(gid)
-    } else {
-        None
-    }
+    game_id.filter(|_| uses_claimed(m, step))
+}
+
+/// Its last run here that worked.
+fn ran_for(data_dir: &Path, app_dir: &Path, scope: Option<&str>) -> Option<Ran> {
+    all_ran(data_dir).remove(&key_for(app_dir, scope))
 }
 
 /// Whether the step ever worked here, for any release.
@@ -315,14 +376,22 @@ fn ran_before_for(data_dir: &Path, app_dir: &Path, scope: Option<&str>) -> bool 
 
 #[cfg(test)]
 pub fn needed(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) -> Option<Step> {
-    needed_for_game(data_dir, m, app_dir, inputs, None)
+    needed_for_game(data_dir, m, app_dir, inputs, None, &[])
 }
 
-/// Like `needed`, scoped to `game_id` when `prepare` uses per-game or per-edition inputs.
-pub fn needed_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) -> Option<Step> {
+/// Like `needed`, scoped to `game_id` when `prepare` uses per-game or per-edition inputs, and with the options as the
+/// player has them: an answer changed since it ran makes it run again.
+pub fn needed_for_game(
+    data_dir: &Path,
+    m: &Manifest,
+    app_dir: &Path,
+    inputs: &BTreeMap<String, PathBuf>,
+    game_id: Option<&str>,
+    ticks: &[Tick],
+) -> Option<Step> {
     let step = step(m)?;
     let scope = prepare_scope(m, &step, game_id);
-    let used = inputs_used(&step);
+    let used = inputs_used(&step, ticks);
     let kept = step.keeps_copy && ran_before_for(data_dir, app_dir, scope);
     let all_ids: Vec<String> = port_inputs::list(m).into_iter().map(|i| i.id).collect();
     let scoped_ids = port_setup::scoped_input_ids(m, game_id, &all_ids);
@@ -330,26 +399,37 @@ pub fn needed_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &B
     if used.iter().filter(|id| in_scope(id)).any(|id| !inputs.contains_key(id) && needs(m, id)) && !kept {
         return None;
     }
-    let before = all_ran(data_dir).remove(&key_for(app_dir, scope));
+    let before = ran_for(data_dir, app_dir, scope);
     let fresh = before.as_ref().is_some_and(|r| r.release == release_key(m, &step, app_dir));
     // Copies the player took away since don't count: one that keeps what it needs builds again without them.
-    let same_copies = before.as_ref().is_some_and(|r| r.copies == copies_key(&step, inputs)) || !used.iter().any(|id| inputs.contains_key(id));
+    let same_copies = before.as_ref().is_some_and(|r| r.copies == copies_key(&step, inputs, ticks)) || !used.iter().any(|id| inputs.contains_key(id));
     let run =
         if done(m).is_empty() || scope.is_some() { !(fresh && same_copies) } else { !left_all(m, app_dir) || (before.is_some() && !(fresh && same_copies)) };
-    run.then_some(step)
+    (run || changed(before.as_ref(), ticks)).then_some(step)
 }
 
-/// The step worked, for this release and these copies.
+/// Whether the player has something to say before the step runs: an option they haven't answered, or one it can't run
+/// without that's off.
+pub fn asks(ticks: &[Tick]) -> bool {
+    ticks.iter().any(|t| !t.answered) || prepare_options::required_off(ticks).is_some()
+}
+
+/// The step worked, for this release, these copies and these options.
 #[cfg(test)]
 pub fn record(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) {
-    record_for_game(data_dir, m, app_dir, inputs, None);
+    record_for_game(data_dir, m, app_dir, inputs, None, &[]);
 }
 
-pub fn record_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>) {
+pub fn record_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, game_id: Option<&str>, ticks: &[Tick]) {
     let Some(step) = step(m) else { return };
     let scope = prepare_scope(m, &step, game_id);
+    let ran = Ran {
+        release: release_key(m, &step, app_dir),
+        copies: copies_key(&step, inputs, ticks),
+        options: ticks.iter().filter(|t| t.on).map(|t| t.choice.id.clone()).collect(),
+    };
     let mut all = all_ran(data_dir);
-    all.insert(key_for(app_dir, scope), Ran { release: release_key(m, &step, app_dir), copies: copies_key(&step, inputs) });
+    all.insert(key_for(app_dir, scope), ran);
     if let Ok(text) = serde_json::to_string_pretty(&all) {
         let path = data_dir.join(RAN_FILE);
         let tmp = path.with_extension("json.tmp");
@@ -569,10 +649,10 @@ mod tests {
         ))
         .unwrap();
         let app = Path::new("/games/G");
-        let (args, env) = words(&s, app, &inputs(&[("game", "/roms/g.iso")]), false);
+        let (args, env) = words(&s, app, &inputs(&[("game", "/roms/g.iso")]), false, &[]);
         assert_eq!(args, ["--prepare", "--game", "/roms/g.iso", "--out=/games/G/build", "/roms/g.iso"]);
         assert_eq!(env, [("GAME_SRC".to_string(), "/roms/g.iso".to_string())]);
-        let (args, _) = words(&s, app, &inputs(&[("game", "/roms/g.iso")]), true);
+        let (args, _) = words(&s, app, &inputs(&[("game", "/roms/g.iso")]), true, &[]);
         assert_eq!(args[2], "Z:\\roms\\g.iso");
         assert_eq!(args[3], "--out=Z:\\games\\G/build");
     }
@@ -683,7 +763,7 @@ mod tests {
         let discs = inputs(&[("disc1", "/d/1.iso"), ("disc2", "/d/2.iso"), ("disc3", "/d/3.iso"), ("disc4", "/d/4.iso")]);
         // Every disc, no DLC: it runs, the DLC's arguments left out.
         let step = needed(data.path(), &m, app, &discs).expect("runs with the discs");
-        let (args, _) = words(&step, app, &discs, false);
+        let (args, _) = words(&step, app, &discs, false, &[]);
         assert_eq!(&args[..5], ["--prepare-content", "--disc1=/d/1.iso", "--disc2=/d/2.iso", "--disc3=/d/3.iso", "--disc4=/d/4.iso"]);
         assert!(!args.iter().any(|a| a.starts_with("--dlc")));
         assert!(args.last().unwrap().starts_with("--destination="));
@@ -745,7 +825,7 @@ mod tests {
         assert!(asked[0].or_folder);
         let copy = inputs(&[("game", "/d/kirby.nup")]);
         assert!(missing(data.path(), &inhale, app, &copy).is_empty());
-        let (args, _) = words(&needed(data.path(), &inhale, app, &copy).expect("runs with the copy"), app, &copy, false);
+        let (args, _) = words(&needed(data.path(), &inhale, app, &copy).expect("runs with the copy"), app, &copy, false, &[]);
         assert_eq!(args[..4], ["--cli", "--prepare", "--game", "/d/kirby.nup"]);
         // Only a folder will do.
         let m = manifest(
@@ -767,7 +847,7 @@ mod tests {
         );
         let game = inputs(&[("game", "/d/game.xci")]);
         let step = needed(data.path(), &m, app, &game).expect("runs with the game alone");
-        let (args, _) = words(&step, app, &game, false);
+        let (args, _) = words(&step, app, &game, false, &[]);
         assert_eq!(args, ["--prepare", "--game", "/d/game.xci"]);
         // Without the game it still doesn't.
         assert!(needed(data.path(), &m, app, &BTreeMap::new()).is_none());
@@ -837,12 +917,137 @@ mod tests {
         );
         let sw_in = BTreeMap::from([("sw".into(), app.join("sw.nup"))]);
         let ps4_in = BTreeMap::from([("ps4".into(), app.join("ps4.pkg"))]);
-        assert_eq!(missing_for_game(data.path(), &m, app, &BTreeMap::new(), Some("sw")).iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["sw"]);
-        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw")).is_some());
-        record_for_game(data.path(), &m, app, &sw_in, Some("sw"));
+        assert_eq!(missing_for_game(data.path(), &m, app, &BTreeMap::new(), Some("sw"), &[]).iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["sw"]);
+        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw"), &[]).is_some());
+        record_for_game(data.path(), &m, app, &sw_in, Some("sw"), &[]);
         assert!(set_up_for_game(data.path(), &m, app, Some("sw")));
-        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw")).is_none());
+        assert!(needed_for_game(data.path(), &m, app, &sw_in, Some("sw"), &[]).is_none());
         assert!(!set_up_for_game(data.path(), &m, app, Some("ps4")));
-        assert!(needed_for_game(data.path(), &m, app, &ps4_in, Some("ps4")).is_some());
+        assert!(needed_for_game(data.path(), &m, app, &ps4_in, Some("ps4"), &[]).is_some());
+    }
+
+    /// The player's answers to an app's own options, none of which has a license.
+    fn said(scope: &str, list: &[(&str, bool)]) -> Answers {
+        let answers = list.iter().map(|(id, on)| (id.to_string(), prepare_options::Answer { on: *on, license: None })).collect();
+        BTreeMap::from([(scope.to_string(), answers)])
+    }
+
+    #[test]
+    fn adds_the_arguments_of_the_options_that_are_on_after_its_own_in_the_files_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let m = manifest(
+            r#"{"format":1,"prepare":{"program":"g.exe","args":["--prepare","--fast"],"options":[
+              {"id":"z","label":"Z","args":["--z","{install}/z"]},
+              {"id":"off","label":"Off","args":["--off"],"default":false},
+              {"id":"dlc","label":"DLC","args":["{input:dlc}","--dlc","{input:dlc}","--rest"]},
+              {"id":"a","label":"A","args":["--a"],"default":false},
+              {"id":"hidden","label":"Hidden","args":["--hidden"],"os":["macos"]}]}}"#,
+        );
+        let s = step(&m).unwrap();
+        let args = |answers: &Answers| words(&s, app, &BTreeMap::new(), false, &ticks_for_game(&m, app, false, answers, None)).0;
+        let z = format!("{}/z", app.display());
+        if std::env::consts::OS != "macos" {
+            // One for a file the player hasn't given goes, with its own flag and never the step's.
+            assert_eq!(args(&BTreeMap::new()), ["--prepare", "--fast", "--z", &z, "--rest"]);
+            assert_eq!(args(&said("", &[("a", true), ("z", true), ("dlc", false), ("hidden", true)])), ["--prepare", "--fast", "--z", &z, "--a"]);
+        }
+    }
+
+    #[test]
+    fn runs_again_for_a_changed_answer_and_not_for_one_never_given() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(app.join("game.exe"), "v1").unwrap();
+        std::fs::write(app.join("game.pak"), "").unwrap();
+        for done in [r#","done":["{install}/game.pak"]"#, ""] {
+            let m = manifest(&format!(
+                r#"{{"format":1,"inputs":[{{"id":"game"}}],"prepare":{{"program":"game.exe","args":["--game","{{input:game}}"]{done},"options":[{{"id":"hd","label":"HD","args":["--hd"]}},{{"id":"sdk","label":"SDK","args":["--sdk"],"default":false}}]}}}}"#
+            ));
+            let iso = inputs(&[("game", "/roms/a.iso")]);
+            let ticks = |list: &[(&str, bool)]| ticks_for_game(&m, app, false, &said("", list), None);
+            let runs = |list: &[(&str, bool)]| needed_for_game(data.path(), &m, app, &iso, None, &ticks(list)).is_some();
+            // Set up by a Quiver that had no options: its record has none, and nothing to set up again.
+            let before = format!(
+                r#"{{"{}":{{"release":"{}","copies":"{}"}}}}"#,
+                key(app).replace('\\', "\\\\"),
+                release_key(&m, &step(&m).unwrap(), app),
+                copies_key(&step(&m).unwrap(), &iso, &[])
+            );
+            std::fs::write(data.path().join(RAN_FILE), before).unwrap();
+            assert!(!runs(&[]));
+            assert!(asks(&ticks(&[])));
+            assert!(!runs(&[("hd", false), ("sdk", false)]));
+            // The player turns one on: it runs with it, once.
+            let on = [("hd", true), ("sdk", false)];
+            assert!(runs(&on));
+            assert!(!asks(&ticks(&on)));
+            record_for_game(data.path(), &m, app, &iso, None, &ticks(&on));
+            assert!(!runs(&on));
+            assert!(runs(&[("hd", true), ("sdk", true)]));
+            assert!(runs(&[("hd", false), ("sdk", false)]));
+            // Its files are asked for again when they're gone, and only for a changed answer.
+            let asked = |list: &[(&str, bool)]| missing_for_game(data.path(), &m, app, &BTreeMap::new(), None, &ticks(list)).len();
+            assert_eq!((asked(&on), asked(&[("sdk", true)])), (0, 1));
+            // One an update no longer has, or this computer isn't offered, isn't a change.
+            assert!(!changed(ran_for(data.path(), app, None).as_ref(), &[]));
+        }
+    }
+
+    #[test]
+    fn a_record_without_options_is_written_as_before() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(app.join("game.exe"), "v1").unwrap();
+        let m = manifest(r#"{"format":1,"prepare":{"program":"game.exe","args":["--prepare"]}}"#);
+        record(data.path(), &m, app, &BTreeMap::new());
+        assert!(!std::fs::read_to_string(data.path().join(RAN_FILE)).unwrap().contains("options"));
+        assert!(needed(data.path(), &m, app, &BTreeMap::new()).is_none());
+        assert!(ticks_for_game(&m, app, false, &BTreeMap::new(), None).is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_windows_build_run_through_wine_is_offered_the_windows_options() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let m = manifest(
+            r#"{"format":1,"prepare":{"program":["Game.exe","Game.AppImage"],"options":[
+              {"id":"win","label":"W","args":[],"os":["windows"]},{"id":"linux","label":"L","args":[],"os":["linux"]}]}}"#,
+        );
+        let offered = |windows: bool| ticks_for_game(&m, app, windows, &BTreeMap::new(), None).into_iter().map(|t| t.choice.id).collect::<Vec<_>>();
+        std::fs::write(app.join("Game.exe"), "").unwrap();
+        // Its only program is a Windows one, so that's what runs.
+        assert_eq!(offered(false), ["win"]);
+        std::fs::write(app.join("Game.AppImage"), "").unwrap();
+        assert_eq!(offered(false), ["linux"]);
+        assert_eq!(offered(true), ["win"]);
+    }
+
+    #[test]
+    fn keeps_the_answers_of_each_game_whose_step_is_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let pack = |args: &str| {
+            manifest(&format!(
+                r#"{{"format":1,"inputs":[{{"id":"a"}},{{"id":"b"}}],
+                "games":[{{"id":"one","name":"One","inputs":["a"]}},{{"id":"two","name":"Two","inputs":["b"]}}],
+                "prepare":{{"program":"game.exe","args":[{args}],"options":[{{"id":"hd","label":"HD","args":["--hd"]}}]}}}}"#
+            ))
+        };
+        let answers = said("one", &[("hd", false)]);
+        let own = pack(r#""{input:a}","{input:b}""#);
+        assert!(per_game(&own));
+        assert_eq!(answers_scope(&own, Some("one")).as_deref(), Some("one"));
+        let tick = |m: &Manifest, game: &str| ticks_for_game(m, app, false, &answers, Some(game)).remove(0);
+        assert_eq!((tick(&own, "one").on, tick(&own, "one").answered), (false, true));
+        assert_eq!((tick(&own, "two").on, tick(&own, "two").answered), (true, false));
+        // One step for them all: the app's own answers, whichever is played.
+        let shared = pack(r#""--all""#);
+        assert!(!per_game(&shared));
+        assert_eq!(answers_scope(&shared, Some("one")), None);
+        assert!(!tick(&shared, "one").answered);
     }
 }

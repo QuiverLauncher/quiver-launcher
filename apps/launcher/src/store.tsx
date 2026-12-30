@@ -15,7 +15,7 @@ import { tvNative } from "./tv/tvNative";
 import type { DiscoverRows } from "./discover-rows";
 import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
-import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareFailed, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
+import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
 import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
@@ -196,6 +196,8 @@ export type Install = {
   copies?: Record<string, OwnCopy>;
   /** The files its own setup step asked for at Play that the catalog doesn't ask for (own-copy.ts portFilesFor). Kept through updates. */
   portFiles?: SetupFile[];
+  /** The player's answers to what its own setup step asks before it runs (setup-options.tsx). Kept through updates. */
+  prepareAnswers?: PrepareAnswers;
   /** Chosen console edition id from `recomplauncher.json` `edition_of` groups, keyed by the lead game id. */
   editions?: Record<string, string>;
   /** Per-sub-game play time (seconds) and lastPlayed (ms) for multi-game packs, keyed by portGameId or gameId. */
@@ -317,6 +319,8 @@ export type SetUpCopyRequest = {
   leadPortGameId?: string;
   /** Console editions to choose from before file inputs (`edition_of`). */
   editions?: EditionInfo[];
+  /** What the port's own setup step asks (setup-options.tsx), in place of files. */
+  options?: PrepareOptions;
 };
 
 /** The port's own setup step for an app, as Play runs it before the game (port_prepare.rs). */
@@ -456,6 +460,10 @@ type Launcher = {
   play: (id: string, executable?: string, withoutCopy?: boolean, shortcut?: ShortcutPlay, ownLauncher?: boolean, pack?: { portGameId?: string; gameId?: string }) => Promise<void>;
   /** Finds the files an installed app's own setup step needs, as Play does, so its page says so before Play is pressed. */
   checkPortFiles: (id: string) => Promise<void>;
+  /** What each installed app's own setup step asks, as `checkPortFiles` found it: one for the app, or one a game of a pack the player answered for. */
+  prepareOptions: Readonly<Record<string, PrepareOptions[]>>;
+  /** Saves the player's answers, by option: a changed one runs the setup step again at the next Play. */
+  answerOptions: (id: string, asked: PrepareOptions, on: Record<string, boolean>) => void;
   /** Runs a Windows installer's setup again, for the version installed. */
   reinstall: (id: string) => Promise<void>;
   /** Stops a download; whatever was installed before stays as it was. */
@@ -2371,15 +2379,36 @@ export const telemetryContext = (config: Config): TelemetryContext => ({
 /** The launcher can't go on to the point where usage data starts by itself. */
 export const startupFailed = () => native.config().then((config) => reportStartupFailure(telemetryContext(config)), () => {});
 
+/** What the port's own setup step is looked up with: the player's copies and answers, and its setup file. */
+const portStarting = (entry: Entry | undefined, saved: Install, setupFile: string | undefined, portGameId?: string): LaunchOptions => ({
+  ...saved.launch,
+  copies: launchCopies(entry, saved),
+  ...(saved.prepareAnswers ? { prepareAnswers: saved.prepareAnswers } : {}),
+  ...(setupFile ? { setupFile } : {}),
+  ...(portGameId ? { portGameId } : {}),
+});
+
+/**
+ * What an install's own setup step asks the player, for its page. When each game of a pack has the step to itself, that's
+ * for the games they've answered for: Play asks about the others.
+ */
+async function prepareOptionsOf(entry: Entry | undefined, saved: Install, setupFile: string | undefined): Promise<PrepareOptions[]> {
+  const asks = (game?: string) => native.portPrepareOptions(saved.folder, saved.dir, Boolean(saved.wine), portStarting(entry, saved, setupFile, game)).catch(() => null);
+  const own = await asks();
+  if (!own?.perGame) return own ? [own] : [];
+  const each = await Promise.all(Object.keys(saved.prepareAnswers ?? {}).map((game) => asks(game || undefined)));
+  return each.filter((o) => o !== null);
+}
+
 /**
  * The files an install's own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
  * the catalog's, rather than the step run to fail without them. Nothing when there's nothing to ask or to let go.
  */
 async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFile: string | undefined, portGameId?: string): Promise<SetupFile[] | undefined> {
-  const starting = { ...saved.launch, copies: launchCopies(entry, saved), ...(setupFile ? { setupFile } : {}), ...(portGameId ? { portGameId } : {}) };
+  const starting = portStarting(entry, saved, setupFile, portGameId);
   const [prepMissing, gameMissing] = await Promise.all([
-    native.portPrepareMissing(saved.folder, saved.dir, starting).catch(() => null),
-    portGameId ? native.portGameMissing(saved.folder, saved.dir, starting).catch(() => null) : Promise.resolve(null),
+    native.portPrepareMissing(saved.folder, saved.dir, Boolean(saved.wine), starting).catch(() => null),
+    portGameId ? native.portGameMissing(saved.folder, saved.dir, Boolean(saved.wine), starting).catch(() => null) : Promise.resolve(null),
   ]);
   const merged = [...(gameMissing ?? [])];
   for (const m of prepMissing ?? []) if (!merged.some((x) => x.id === m.id)) merged.push(m);
@@ -2562,6 +2591,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const [savesPlaces, setSavesPlaces] = useState<Launcher["savesPlaces"]>(null);
   const [savesFull, setSavesFull] = useState<string | null>(null);
   const [settingUpCopy, setUpCopy] = useState<Launcher["settingUpCopy"]>(null);
+  const [prepareOptions, setPrepareOptions] = useState<Record<string, PrepareOptions[]>>({});
   const [manifestGames, setManifestGames] = useState<Record<string, ManifestGames | null>>({});
   const manifestGamesRef = useRef(manifestGames);
   manifestGamesRef.current = manifestGames;
@@ -4034,7 +4064,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir, now.current.settings.extraAppsFolders).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(i[entry.id]?.prepareAnswers ? { prepareAnswers: i[entry.id].prepareAnswers } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
@@ -4389,6 +4419,18 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const { copies: __, ...install } = i[id];
         return { ...i, [id]: Object.keys(copies).length ? { ...install, copies } : install };
       }),
+    prepareOptions,
+    answerOptions(id, asked, on) {
+      const scope = asked.scope ?? "";
+      setInstalls((i) => {
+        if (!i[id]) return i;
+        const answers = { ...i[id].prepareAnswers?.[scope] };
+        for (const o of asked.options) answers[o.id] = { on: Boolean(on[o.id]), ...(o.license ? { license: o.license.url } : {}) };
+        return { ...i, [id]: { ...i[id], prepareAnswers: { ...i[id].prepareAnswers, [scope]: answers } } };
+      });
+      const now: PrepareOptions = { ...asked, ask: false, options: asked.options.map((o) => ({ ...o, on: Boolean(on[o.id]) })) };
+      setPrepareOptions((all) => ({ ...all, [id]: [...(all[id] ?? []).filter((o) => o.scope !== asked.scope), now] }));
+    },
     lookUpRepository(input) {
       // A lookup that never answers ends with a message, and the button tries again.
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -4561,6 +4603,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const slug = catalog[id]?.slug;
       if (!saved || config.os === "android" || config.os === "ios" || preparingNow.current?.id === id) return;
       if (catalog[id]?.launcher?.setupSource === "catalog") {
+        setPrepareOptions((all) => (all[id]?.length ? { ...all, [id]: [] } : all));
         if (saved.portFiles?.length) {
           setInstalls((i) => {
             if (!i[id]?.portFiles?.length) return i;
@@ -4570,7 +4613,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         }
         return;
       }
-      const asked = await portFilesAsked(catalog[id], saved, slug ? await setupFileText(client, slug) : undefined);
+      const setupFile = slug ? await setupFileText(client, slug) : undefined;
+      const [asked, options] = await Promise.all([portFilesAsked(catalog[id], saved, setupFile), prepareOptionsOf(catalog[id], saved, setupFile)]);
+      setPrepareOptions((all) => (options.length || all[id]?.length ? { ...all, [id]: options } : all));
       // Only when what's asked changed: the page asks each time it opens.
       const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id);
       if (asked && !same(asked, saved.portFiles)) setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
@@ -4645,8 +4690,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       let gameMissingIds: string[] | undefined;
       if (desktop && !withoutCopy && !useCatalogSetup) {
         if (activePortGameId) {
-          const startingForMissing = { ...saved.launch, copies: launchCopies(catalog[id], saved), ...(setupFile ? { setupFile } : {}), portGameId: activePortGameId };
-          const missing = (await native.portGameMissing(saved.folder, saved.dir, startingForMissing).catch(() => null)) ?? [];
+          const startingForMissing = portStarting(catalog[id], saved, setupFile, activePortGameId);
+          const missing = (await native.portGameMissing(saved.folder, saved.dir, Boolean(saved.wine), startingForMissing).catch(() => null)) ?? [];
           gameMissingIds = missing.map((m) => m.id);
           scopedInputIds = gameMissingIds;
         }
@@ -4673,6 +4718,21 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ...(shortcut ? { shortcut } : {}),
         });
       }
+      // Then what its own setup step asks before it runs: a license to accept, or something it can leave out.
+      if (desktop && !useCatalogSetup && !withoutCopy && !ezSetupOff(settings, id)) {
+        const options = await native.portPrepareOptions(install.folder, install.dir, Boolean(install.wine), portStarting(catalog[id], install, setupFile, activePortGameId)).catch(() => null);
+        if (options?.ask) {
+          if (shortcut?.hidden) await native.shortcutWindow(true).catch(() => {});
+          return setUpCopy({
+            id,
+            play: true,
+            options,
+            ...(activePortGameId ? { portGameId: activePortGameId } : {}),
+            ...(pack?.gameId ? { gameId: pack.gameId } : {}),
+            ...(shortcut ? { shortcut } : {}),
+          });
+        }
+      }
       // The programs the player picked for Play: one starts; more, and they choose (a shortcut starts the first).
       const programs = install.launch?.programs ?? [];
       if (!executable && programs.length > 1 && !shortcut) return chooseProgram({ id, programs });
@@ -4692,6 +4752,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         windowsRunner: settings.windowsRunner,
         copies: launchCopies(catalog[id], install),
         ownLauncher: own,
+        ...(install.prepareAnswers ? { prepareAnswers: install.prepareAnswers } : {}),
         ...(activePortGameId ? { portGameId: activePortGameId } : {}),
       };
       let program = install.program;
@@ -4773,7 +4834,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // is off for this app, or when the player chose to play without Easy setup.
       const prepare =
         desktop && !useCatalogSetup && !withoutCopy && !ezSetupOff(settings, id)
-          ? await native.portPrepareNeeded(install.folder, install.dir, starting).catch(() => null)
+          ? await native.portPrepareNeeded(install.folder, install.dir, Boolean(install.wine), starting).catch(() => null)
           : null;
       if (prepare) {
         // One setup step at a time: another's runs on in the corner, and this one waits to be asked for again.

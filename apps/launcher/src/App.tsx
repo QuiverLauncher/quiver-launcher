@@ -2558,7 +2558,7 @@ function AppPage({
   /** Opens Settings directly to Saves / Sync folder. */
   onOpenSyncSettings?: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
@@ -2973,7 +2973,7 @@ function AppPage({
               open={manageOpen.setup}
               onToggle={() => toggleManageSection("setup")}
             >
-              {install && foldersOn(config.os) && hasEasySetup(entry) && (
+              {install && foldersOn(config.os) && (hasEasySetup(entry) || Boolean(prepareOptions[entry.id]?.length)) && (
                 <EasySetupPanel entry={entry} install={install} />
               )}
               <ModsButton entry={entry} />
