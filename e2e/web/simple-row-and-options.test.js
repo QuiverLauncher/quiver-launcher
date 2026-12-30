@@ -59,13 +59,44 @@ test("Simple layout grows one card at a time, shifts following cards, hides Grou
     await row.locator(".library-grid > .entry-card").first().waitFor();
     const cards = row.locator(".library-grid > .entry-card");
     await sBox.until(async () => (await cards.nth(0).getAttribute("data-grown")) !== null);
-    await sBox.page.waitForTimeout(250);
-    const [grownBox, otherBox] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
-    assert.ok(grownBox && otherBox, "box-art Simple cards measured");
+    // Its growing is a transition that openApp's still style doesn't stop (app.css's is !important), and it moves on only
+    // as frames are drawn: on a busy runner it can still be at its start after any set time, so wait for the size itself.
+    let grownBox, otherBox;
+    const grownLarger = async () => {
+      [grownBox, otherBox] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
+      return Boolean(grownBox && otherBox) && grownBox.width >= otherBox.width * 1.3;
+    };
+    await sBox.until(grownLarger).catch(() => assert.fail(`grown box card (${grownBox?.width}px) is visibly larger than un-grown (${otherBox?.width}px)`));
     assert.ok(otherBox.width <= 200, `un-grown box card kept base width (${otherBox.width}px)`);
-    assert.ok(grownBox.width >= otherBox.width * 1.3, `grown box card (${grownBox.width}px) is visibly larger than un-grown (${otherBox.width}px)`);
   } finally {
     await sBox.close();
+  }
+});
+
+test("Simple layout grows the first card however late its details come, and leaves a card the player picked grown", async () => {
+  const s = await openApp({ state: { library, installs, settings: { library: { layout: "row", image: "box" } } } });
+  const { page } = s;
+  try {
+    const cards = page.locator(".group-row.bottom-row .library-grid > .entry-card");
+    const grown = () => cards.evaluateAll((all) => all.map((card) => card.hasAttribute("data-grown")));
+    for (const pick of [false, true]) {
+      // Opened again with the first card's app answered last, so the second card is there alone before it.
+      let answer;
+      const held = new Promise((resolve) => (answer = resolve));
+      await page.route("**/api/v1/apps/test-port", async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.reload();
+      await s.until(async () => (await grown()).join() === "true");
+      if (pick) await cards.first().locator(".card-open").focus();
+      answer();
+      await s.until(async () => (await cards.count()) === 2);
+      assert.deepEqual(await grown(), pick ? [false, true] : [true, false], pick ? "the card picked stays grown" : "the first card is grown once it's there");
+      await page.unroute("**/api/v1/apps/test-port");
+    }
+  } finally {
+    await s.close();
   }
 });
 

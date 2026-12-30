@@ -216,7 +216,10 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     // Just picked (not the first, as the row comes): its buttons fade in and show a moment, then, the mouse not on it,
     // fade out (app.css's [data-fresh]); it stays the one picked.
     let fresh = 0;
+    // Whether the player picked the grown one, or it's grown only as the first.
+    let picked = false;
     const grow = (card: HTMLElement | null, quiet = false) => {
+      picked = !quiet;
       if (card === grown) return;
       if (card && card !== ticked) sound("cardPick");
       ticked = card;
@@ -254,12 +257,15 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
         if (el === grown) past = true;
       }
     };
-    // The first, without a tick; again as cards come and go (a search, a filter) and the grown one's gone.
+    // The first, without a tick; again as cards come and go (a search, a filter) and the grown one's gone. Till the
+    // player picks one, whichever's first now: at the start each card comes as its app's details do, in any order.
     const first = () => {
-      if (grown && grown.parentElement === scroller) return after();
-      grown = null;
-      ticked = cards()[0] ?? null;
-      grow(ticked, true);
+      const start = cards()[0] ?? null;
+      const here = grown?.parentElement === scroller;
+      if (here && (picked || grown === start)) return after();
+      if (!here) grown = null;
+      ticked = start;
+      grow(start, true);
     };
     first();
     const changed = new MutationObserver(first);
