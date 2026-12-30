@@ -162,4 +162,48 @@ mod tests {
         // An AppImage built before it kept anything.
         assert_eq!(vars(&[]), vec![("APPDIR".into(), None)]);
     }
+
+    /// After an update, and to wait for Steam: neither gets the paths into this one's AppImage, and both get back what
+    /// Steam preloaded.
+    #[test]
+    fn a_quiver_started_again_gets_the_systems_environment() {
+        const INSIDE: &str = "QUIVER_TEST_IN_AN_APPIMAGE";
+        // The environment is the whole process's, so the test runs again in one of its own, with an AppImage's.
+        if std::env::var_os(INSIDE).is_none() {
+            let dir = tempfile::tempdir().unwrap();
+            let image = dir.path().join("Quiver.AppImage");
+            std::fs::write(&image, "old").unwrap();
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "host::tests::a_quiver_started_again_gets_the_systems_environment", "--nocapture"])
+                .env(INSIDE, "1")
+                .env("APPIMAGE", &image)
+                .env("APPDIR", "/tmp/.mount_old")
+                .env("SHARUN_DIR", "/tmp/.mount_old")
+                .env("XDG_DATA_DIRS", "/tmp/.mount_old/share:/var/lib/flatpak/exports/share:/usr/share")
+                .env("QUIVER_DATA", "/home/p/quiver")
+                .env("QUIVER_LD_PRELOAD", "/steam/overlay.so")
+                .env_remove("LD_PRELOAD")
+                .env_remove("FLATPAK_ID")
+                .output()
+                .unwrap();
+            let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
+        let image = std::path::PathBuf::from(std::env::var_os("APPIMAGE").unwrap());
+        let updated = crate::update::swap_image(&image, b"new").unwrap();
+        assert_eq!(std::fs::read_to_string(&image).unwrap(), "new");
+        let waiter = crate::steam_waiter(std::path::Path::new("queued.json")).unwrap();
+        assert_eq!(waiter.get_args().collect::<Vec<_>>(), ["--add-to-steam", "queued.json"]);
+        for command in [updated, waiter] {
+            assert_eq!(command.get_program(), image.as_os_str());
+            // Some(None): taken out. None: as this process has it.
+            let given = |name: &str| command.get_envs().find(|(n, _)| *n == name).map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()));
+            assert_eq!(given("APPDIR"), Some(None));
+            assert_eq!(given("SHARUN_DIR"), Some(None));
+            assert_eq!(given("XDG_DATA_DIRS"), Some(Some("/var/lib/flatpak/exports/share:/usr/share".into())));
+            assert_eq!(given("LD_PRELOAD"), Some(Some("/steam/overlay.so".into())));
+            assert_eq!(given("QUIVER_DATA"), None);
+        }
+    }
 }

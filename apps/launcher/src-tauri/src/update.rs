@@ -285,6 +285,14 @@ pub fn swap(current: &Path, new: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Swaps an AppImage as `swap` does, and gives what starts the new one: with the system's environment (host.rs), not
+/// this one's, whose paths are into the old AppImage's mount. The new one takes out only its own, so the programs it
+/// starts would get the old one's.
+pub fn swap_image(current: &Path, new: &[u8]) -> io::Result<std::process::Command> {
+    swap(current, new)?;
+    Ok(crate::host::command(current))
+}
+
 /// Removes what an earlier update moved aside.
 pub fn clean_up(current: &Path) {
     if let Some(name) = current.file_name() {
