@@ -15,6 +15,7 @@ import { useLauncherUpdate } from "../../update";
 import { byRelease } from "../../sort";
 import { useGameYears } from "../../game-years";
 import { SortList, sortHint, sortName } from "./SortList";
+import { useScrub } from "./scrub";
 import { usesX } from "./tileActions";
 import { TabStrip } from "./TabStrip";
 import { GridTab } from "./GridTab";
@@ -67,12 +68,7 @@ export function Shell() {
   const libraryTabs = useMemo(() => tabs.filter((t) => t.kind !== "discover" && t.kind !== "downloads"), [tabs]);
   const inLibrary = tab.kind !== "discover" && tab.kind !== "downloads";
   /** Held LB / RB glides this preview highlight across library tabs without remounting pages until released. */
-  const [scrubId, showScrubId] = useState<string | null>(null);
-  const scrubRef = useRef<string | null>(null);
-  const setScrubId = (next: string | null) => {
-    scrubRef.current = next;
-    showScrubId(next);
-  };
+  const { scrubbed: scrubId, scrubbing: scrubRef, scrubTo: setScrubId } = useScrub<string>(router, (id) => go(id));
 
   /** Each tab's focused app, so coming back to a tab finds the same tile. */
   const memory = useRef(new Map<string, string>());
@@ -113,14 +109,12 @@ export function Shell() {
 
   /** Shows a tab, sliding the page in from the side it's on. */
   const go = (id: string) => {
-    setScrubId(null);
+    setScrubId(undefined);
     if (id === selectedRef.current) return;
     setDirection(tabs.findIndex((t) => t.id === id) < tabs.findIndex((t) => t.id === selectedRef.current) ? -1 : 1);
     selectedRef.current = id;
     setSelectedId(id);
   };
-  const goRef = useRef(go);
-  goRef.current = go;
   /** Section jumps (LT / RT), sort picks, and letter jumps briefly confirm their destination. */
   const { flash, show: showFlash } = useFlash();
   const goFlashing = (id: string) => {
@@ -146,17 +140,6 @@ export function Shell() {
       go(next.id);
     }
   };
-  useEffect(
-    () =>
-      router.onRelease((action) => {
-        if ((action === "tabPrev" || action === "tabNext") && scrubRef.current !== null) {
-          const target = scrubRef.current;
-          setScrubId(null);
-          goRef.current(target);
-        }
-      }),
-    [router],
-  );
   /** The library tab (Home, All or a console) last shown, to come back to from Discover and Downloads. */
   const library = useRef(tabs[0].id);
   if (tab.kind !== "discover" && tab.kind !== "downloads") library.current = tab.id;
@@ -190,13 +173,13 @@ export function Shell() {
     else if (action === "pagePrev") cycle(-1);
     else if (action === "pageNext") cycle(1);
     else if (action === "menu") {
-      setScrubId(null);
+      setScrubId(undefined);
       setOverlay({ kind: "menu" });
     }
     // X in the library's tabs: their order, but on a game that uses X itself.
     else if (action === "secondary" && (grid || tab.kind === "playlists") && !usesX(focused)) setOverlay({ kind: "sort" });
     else if (action === "search") {
-      setScrubId(null);
+      setScrubId(undefined);
       // Home and Downloads have nothing to search in: All does.
       if (tab.kind === "home" || tab.kind === "downloads") go("all");
       searchBefore.current = search;
