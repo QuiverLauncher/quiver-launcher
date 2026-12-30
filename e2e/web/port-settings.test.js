@@ -100,6 +100,43 @@ test("a port's settings show in groups, greyed out where they don't apply, with 
   assert.deepEqual(s.errors, []);
 });
 
+test("scrolled down in a tab shorter than the last one, the page stays where it is once the tab has come", async () => {
+  await settingsAre(structuredClone(VIEW));
+  await openPage();
+  await page.getByRole("tab", { name: "Settings" }).waitFor();
+  // Overview loaded, so taller than Settings will be.
+  await page.waitForFunction(() => document.querySelector(".app-content")?.offsetHeight > 600);
+  // In the page, so the scroll comes before the tab lets go of the last one's height, however busy the computer is.
+  const { held, tops } = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const main = document.querySelector(".shell > main");
+    // That height seen by the page's own ResizeObserver first.
+    await frame();
+    await frame();
+    [...document.querySelectorAll("[role=tab]")].find((tab) => tab.textContent.trim() === "Settings").click();
+    while (!document.querySelector(".port-settings-advanced")) await frame();
+    const button = document.querySelector(".port-settings-advanced");
+    const content = button.closest(".app-content");
+    main.scrollTop = main.scrollHeight;
+    const held = content.offsetHeight - button.closest(".port-settings").offsetHeight;
+    const tops = [];
+    for (let i = 0; i < 40; i++) {
+      tops.push(Math.round(button.getBoundingClientRect().top));
+      await frame();
+    }
+    return { held, tops };
+  });
+  assert.ok(held > 50, `the last tab was taller, by ${held}px`);
+  assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `the button stays under the pointer: ${[...new Set(tops)]}`);
+  // Back at the top, nothing is left of the last tab's height.
+  await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
+  await page.waitForFunction(() => {
+    const panel = document.querySelector(".port-settings");
+    return panel.closest(".app-content").offsetHeight - panel.offsetHeight <= 1;
+  });
+  assert.deepEqual(s.errors, []);
+});
+
 test("a change is sent to the launcher, and a slider once it stops", async () => {
   await settingsAre(structuredClone(VIEW));
   await openPage();
