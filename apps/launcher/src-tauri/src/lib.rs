@@ -30,6 +30,7 @@ mod port_inputs;
 mod port_prepare;
 mod port_setup;
 mod portable_paths;
+mod prepare_options;
 mod provider_http;
 #[cfg_attr(target_os = "android", allow(dead_code))]
 mod sandbox;
@@ -3438,12 +3439,81 @@ struct PrepareAsk {
     label: Option<String>,
 }
 
+/// The options of the port's own setup step this computer is offered (prepare_options.rs), as the player has them.
+fn prepare_ticks(m: &port_setup::Manifest, app_dir: &Path, wine: bool, launch: &launch::LaunchOptions) -> Vec<prepare_options::Tick> {
+    port_prepare::ticks_for_game(m, app_dir, wine, &launch.prepare_answers, launch.port_game_id.as_deref())
+}
+
 #[tauri::command]
-async fn port_prepare_needed(data: State<'_, Data>, folder: String, dir: Option<String>, launch: launch::LaunchOptions) -> Result<Option<PrepareAsk>, String> {
+async fn port_prepare_needed(
+    data: State<'_, Data>,
+    folder: String,
+    dir: Option<String>,
+    wine: bool,
+    launch: launch::LaunchOptions,
+) -> Result<Option<PrepareAsk>, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(None) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(None) };
-    Ok(port_prepare::needed_for_game(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies)), launch.port_game_id.as_deref())
-        .map(|step| PrepareAsk { label: step.label }))
+    let ticks = prepare_ticks(&m, &app_dir, wine, &launch);
+    let inputs = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
+    Ok(port_prepare::needed_for_game(&data.0, &m, &app_dir, &inputs, launch.port_game_id.as_deref(), &ticks).map(|step| PrepareAsk { label: step.label }))
+}
+
+/// An option of the port's own setup step, for the page to show as a tick (prepare_options.rs).
+#[derive(Serialize)]
+struct PrepareOption {
+    id: String,
+    label: String,
+    note: Option<String>,
+    license: Option<prepare_options::License>,
+    required: bool,
+    on: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PrepareOptions {
+    /// The game the answers are kept for, when the step is its own rather than the app's.
+    scope: Option<String>,
+    /// Each game has the step to itself, with its own answers.
+    per_game: bool,
+    /// Play should ask before the step runs: it's about to, and the player hasn't answered them all.
+    ask: bool,
+    options: Vec<PrepareOption>,
+}
+
+/// What the port's own setup step asks the player before it runs, as they have it now.
+#[tauri::command]
+async fn port_prepare_options(
+    data: State<'_, Data>,
+    folder: String,
+    dir: Option<String>,
+    wine: bool,
+    launch: launch::LaunchOptions,
+) -> Result<Option<PrepareOptions>, String> {
+    let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(None) };
+    let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(None) };
+    let ticks = prepare_ticks(&m, &app_dir, wine, &launch);
+    if ticks.is_empty() {
+        return Ok(None);
+    }
+    let game_id = launch.port_game_id.as_deref();
+    let inputs = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
+    let ask = port_prepare::asks(&ticks) && port_prepare::needed_for_game(&data.0, &m, &app_dir, &inputs, game_id, &ticks).is_some();
+    let option = |t: prepare_options::Tick| PrepareOption {
+        id: t.choice.id,
+        label: t.choice.label,
+        note: t.choice.note,
+        license: t.choice.license,
+        required: t.choice.required,
+        on: t.on,
+    };
+    Ok(Some(PrepareOptions {
+        scope: port_prepare::answers_scope(&m, game_id),
+        per_game: port_prepare::per_game(&m),
+        ask,
+        options: ticks.into_iter().map(option).collect(),
+    }))
 }
 
 /// Whether the app's port has its own setup file (port_setup.rs), in its folder or as the catalog has it: Play starts
@@ -3471,12 +3541,19 @@ async fn port_manifest_games(
 
 /// The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet.
 #[tauri::command]
-async fn port_game_missing(data: State<'_, Data>, folder: String, dir: Option<String>, launch: launch::LaunchOptions) -> Result<Vec<port_inputs::Ask>, String> {
+async fn port_game_missing(
+    data: State<'_, Data>,
+    folder: String,
+    dir: Option<String>,
+    wine: bool,
+    launch: launch::LaunchOptions,
+) -> Result<Vec<port_inputs::Ask>, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(Vec::new()) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(Vec::new()) };
     let passed = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
     let mut missing = port_inputs::required_for_game(&m, &passed, launch.port_game_id.as_deref());
-    for ask in port_prepare::missing_for_game(&data.0, &m, &app_dir, &passed, launch.port_game_id.as_deref()) {
+    let ticks = prepare_ticks(&m, &app_dir, wine, &launch);
+    for ask in port_prepare::missing_for_game(&data.0, &m, &app_dir, &passed, launch.port_game_id.as_deref(), &ticks) {
         if !missing.iter().any(|existing| existing.id == ask.id) {
             missing.push(ask);
         }
@@ -3490,11 +3567,13 @@ async fn port_prepare_missing(
     data: State<'_, Data>,
     folder: String,
     dir: Option<String>,
+    wine: bool,
     launch: launch::LaunchOptions,
 ) -> Result<Vec<port_inputs::Ask>, String> {
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(Vec::new()) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(Vec::new()) };
-    Ok(port_prepare::missing_for_game(&data.0, &m, &app_dir, &port_inputs::passed(&m, launch::port_inputs(&launch.copies)), launch.port_game_id.as_deref()))
+    let inputs = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
+    Ok(port_prepare::missing_for_game(&data.0, &m, &app_dir, &inputs, launch.port_game_id.as_deref(), &prepare_ticks(&m, &app_dir, wine, &launch)))
 }
 
 /// Setup steps running, by app id: set to stop one.
@@ -3527,6 +3606,10 @@ async fn port_prepare(
     let app_dir = present_app_dir(&data, &folder, dir.clone()).map_err(problem)?;
     let m = port_setup::read(&app_dir, launch.setup_file.as_deref()).ok_or_else(|| problem("This app's setup file is gone.".into()))?;
     let step = port_prepare::step(&m).ok_or_else(|| problem("This app has no setup step.".into()))?;
+    let ticks = prepare_ticks(&m, &app_dir, wine, &launch);
+    if let Some(off) = prepare_options::required_off(&ticks) {
+        return Err(problem(format!("It can't be set up until you tick \"{}\". Close this, then press Play again.", off.label)));
+    }
     let exe =
         port_prepare::program(&step, &app_dir, wine).ok_or_else(|| problem("Couldn't find the program for its setup step in the app's folder.".into()))?;
     if apps_folder::free_space(&app_dir).is_some_and(|free| free < port_prepare::MIN_FREE) {
@@ -3545,7 +3628,7 @@ async fn port_prepare(
     let windows = OS == "linux" && (target.program != target.exe || target.steam_proton);
     let inputs = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
     let (program, mut args, mut env) = target.command();
-    let (step_args, step_env) = port_prepare::words(&step, &app_dir, &inputs, windows);
+    let (step_args, step_env) = port_prepare::words(&step, &app_dir, &inputs, windows, &ticks);
     args.extend(step_args);
     let temp = app_dir.join(port_prepare::TEMP);
     let _ = std::fs::remove_dir_all(&temp);
@@ -3583,7 +3666,7 @@ async fn port_prepare(
         });
         let _ = std::fs::remove_dir_all(&temp);
         if result.is_ok() {
-            port_prepare::record_for_game(&data_dir, &m, &app_dir, &inputs, prepare_game_id.as_deref());
+            port_prepare::record_for_game(&data_dir, &m, &app_dir, &inputs, prepare_game_id.as_deref(), &ticks);
         }
         result.map_err(|mut failed| {
             failed.wrong = failed.wrong.and_then(|w| port_inputs::ask_again(&m, w));
@@ -4955,6 +5038,7 @@ pub fn run() {
             old_prefix,
             find_copies,
             port_prepare_needed,
+            port_prepare_options,
             port_setup_present,
             port_manifest_games,
             port_game_missing,

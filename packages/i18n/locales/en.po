@@ -1029,6 +1029,11 @@ msgstr "{name} artwork"
 msgid "{name} box art"
 msgstr "{name} box art"
 
+#. placeholder {0}: needed.label
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "{name} can't be set up without this: {0}"
+msgstr "{name} can't be set up without this: {0}"
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} changed after {release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since."
 msgstr "{name} changed after {release} finished its 48-hour wait, and the new file hasn't been out for 48 hours yet. It installs the file Quiver saw, and refuses one that changed since."
@@ -1061,6 +1066,10 @@ msgstr "{name} didn't update"
 #: ../../apps/launcher/src/linux-build-ui.tsx
 msgid "{name} has a Linux version now. Yours is the Windows version."
 msgstr "{name} has a Linux version now. Yours is the Windows version."
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "{name} has its own setup step to run before it can start. Choose what goes into it."
+msgstr "{name} has its own setup step to run before it can start. Choose what goes into it."
 
 #: ../../apps/launcher/src/library-view.tsx
 msgid "{name} icon"
@@ -3323,6 +3332,7 @@ msgstr "Can't be added: Quiver Launcher 3 doesn't know where it comes from"
 #: ../../apps/launcher/src/release-files.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
@@ -6912,6 +6922,10 @@ msgstr "If the app saves somewhere else, choose that folder."
 msgid "If this app has its own launcher window, Quiver skips it unless you choose it here."
 msgstr "If this app has its own launcher window, Quiver skips it unless you choose it here."
 
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "If you change these, {name} runs its setup step again the next time you play."
+msgstr "If you change these, {name} runs its setup step again the next time you play."
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
 msgstr "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
@@ -9131,6 +9145,7 @@ msgstr "Never offer Easy setup"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Never offer Easy setup for this app"
 msgstr "Never offer Easy setup for this app"
 
@@ -9594,6 +9609,11 @@ msgstr "None of this release's files are for this device."
 #: ../../apps/launcher/src/store.tsx
 msgid "None of this release's files match your release files filter \"{filter}\". Change it under Release files, on the app's Manage tab."
 msgstr "None of this release's files match your release files filter \"{filter}\". Change it under Release files, on the app's Manage tab."
+
+#. None of the choices for an app's setup step are ticked
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "None turned on"
+msgstr "None turned on"
 
 #. Library view option, Padding
 #. Mouse wheel speed: the system's
@@ -10616,6 +10636,7 @@ msgstr "Play & Discover"
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-tile.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Play anyway"
 msgstr "Play anyway"
 
@@ -12198,6 +12219,7 @@ msgstr "Sandbox & Open World"
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/own.tsx
 #: ../../apps/launcher/src/release-files.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "Save"
 msgstr "Save"
@@ -12717,6 +12739,7 @@ msgstr "Set up & play"
 
 #. Button that sets up the player's copy of the game, then starts the app
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/setup-options.tsx
 msgid "Set up and play"
 msgstr "Set up and play"
 
@@ -12811,6 +12834,14 @@ msgstr "Settings sections"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Setup"
 msgstr "Setup"
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Setup choices"
+msgstr "Setup choices"
+
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Setup choices for {name}"
+msgstr "Setup choices for {name}"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Setup couldn't use the one you chose."
@@ -14946,6 +14977,11 @@ msgstr "This updates your feedback for {0}. What you said for other platforms st
 #: ../../apps/launcher/src/tv/views/TvLaunchOptions.tsx
 msgid "Tick programs to choose between when pressing Play"
 msgstr "Tick programs to choose between when pressing Play"
+
+#. placeholder {0}: o.license.name
+#: ../../apps/launcher/src/setup-options.tsx
+msgid "Ticking this accepts its license: <0>{0}<1/></0>"
+msgstr "Ticking this accepts its license: <0>{0}<1/></0>"
 
 #. Heading of a README's tip callout, as on GitHub
 #: ../ui/src/index.tsx

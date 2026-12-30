@@ -8,6 +8,7 @@ import { bigTvOn, useLauncher } from "../store";
 import { native } from "../native";
 import { FilePicker } from "../file-picker";
 import { OwnCopyPrompt } from "../own-copy-setup";
+import { SetupOptionsPrompt } from "../setup-options";
 import { Notice, PlaceAppPrompt, SavesConflictPrompt, SavesFullPrompt, SavesPlacesPrompt, SetupPrompt, UnverifiedPrompt } from "../App";
 import { DialogPortalContext } from "../library";
 import { PortPreparePrompt } from "../port-prepare";
@@ -109,6 +110,7 @@ export function TvHost({ children }: { children: ReactNode }) {
         {/* Keep portaled `<Dialog>` prompts inside `.tv-picker-layer` (above `.tv-root`'s z-1000, with TV zoom and focus ring). */}
         <DialogPortalContext.Provider value={dialogHost}>
           <OwnCopyPrompt />
+          <SetupOptionsPrompt />
           <PortPreparePrompt />
           <SavesConflictPrompt />
           <SavesPlacesPrompt />

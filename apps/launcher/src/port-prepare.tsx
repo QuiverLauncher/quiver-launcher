@@ -23,7 +23,7 @@ export function PortPreparePrompt() {
 
 const percentOf = (fraction: number | null | undefined) => (fraction == null ? null : Math.round(fraction * 100));
 
-function TvPrepareBanner({ id, name }: { id: string; name: string }) {
+export function TvPrepareBanner({ id, name }: { id: string; name: string }) {
   const { catalog, settings, config } = useLauncher();
   if (!bigTvOn(settings, config)) return null;
   const entry = catalog[id];

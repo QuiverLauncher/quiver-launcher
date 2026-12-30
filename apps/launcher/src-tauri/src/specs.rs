@@ -16,6 +16,11 @@ pub fn read() -> Specs {
     Specs { cpu: cpu().map(|c| tidy(&c)).filter(|c| !c.is_empty()), gpu: gpu(), ram_gb: ram_gb() }
 }
 
+/// The graphics card's name, for a port's setup step that offers something only for some (prepare_options.rs).
+pub fn gpu_name() -> Option<String> {
+    gpu()
+}
+
 /// Names as Windows and Linux write them, without the (R), (TM) and padding: "Intel(R) Core(TM) i5-8400 CPU @ 2.80GHz"
 /// is "Intel Core i5-8400 CPU @ 2.80GHz".
 fn tidy(name: &str) -> String {

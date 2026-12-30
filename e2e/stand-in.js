@@ -374,6 +374,14 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     // The files a port's own setup step needs and the player hasn't given (port_prepare.rs): none.
     // The files a port's own setup step still needs (port_prepare.rs): those a test gives in `files.portMissing`, by folder.
     port_prepare_missing: ({ folder }) => files.portMissing?.[folder] ?? [],
+    // What a port's own setup step asks (prepare_options.rs): the options a test gives in `files.prepareOptions`, by folder, as they start; on as the player answered since.
+    port_prepare_options: ({ folder, launch }) => {
+      const options = files.prepareOptions?.[folder];
+      if (!options) return null;
+      const said = launch.prepareAnswers?.[""] ?? {};
+      const now = options.map((o) => ({ note: null, license: null, required: false, ...o, on: said[o.id]?.on ?? o.on }));
+      return { scope: null, perGame: false, ask: now.some((o) => !said[o.id] || (o.required && !o.on)), options: now };
+    },
     // Whether a port has its own setup file (port_setup.rs): the apps a test names in `files.portSetup`.
     port_setup_present: ({ folder }) => Boolean(files.portSetup?.includes(folder)),
     // Resolved `games[]` from a port's `recomplauncher.json` (port_setup.rs): test override or parsed from `setupFile`.

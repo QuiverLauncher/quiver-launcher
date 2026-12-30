@@ -44,6 +44,9 @@ pub struct LaunchOptions {
     /// Specific game or edition `id` from `recomplauncher.json`'s `games[]` to boot directly (appends `game.args`).
     #[serde(default)]
     pub port_game_id: Option<String>,
+    /// The player's answers to what the port's own setup step asks before it runs (prepare_options.rs).
+    #[serde(default)]
+    pub prepare_answers: crate::prepare_options::Answers,
 }
 
 /// One copy of the game, and how the game is told where it is.

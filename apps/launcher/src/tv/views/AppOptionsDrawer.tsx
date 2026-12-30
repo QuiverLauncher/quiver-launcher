@@ -19,6 +19,7 @@ import {
   HardDriveDownload,
   History,
   Layers,
+  ListChecks,
   ListPlus,
   ListX,
   Monitor,
@@ -50,6 +51,7 @@ import { newKey } from "../../library";
 import { playTimeLabel } from "../../sidebar";
 import { savesOn } from "../../saves";
 import { modSettings } from "../../mods";
+import { optionsOn, useOptionsName } from "../../setup-options";
 import { native, type ShortcutRequest } from "../../native";
 import { LAYER } from "../input/router";
 import { isBusy } from "./tileActions";
@@ -187,7 +189,10 @@ export function AppOptionsDrawer({
     get,
     askPlace,
     appMoves,
+    prepareOptions,
+    setUpCopy,
   } = useLauncher();
+  const optionsName = useOptionsName(app.id);
 
   const [sub, setSub] = useState<SubDrawer>(null);
   const [playlistDraft, setPlaylistDraft] = useState("");
@@ -411,6 +416,19 @@ export function AppOptionsDrawer({
       value: easySetupNeeded ? t`Needs setup` : t`Ready`,
       chevron: true,
       run: () => (onClose(), onOpenEasySetup()),
+    });
+  }
+  // What its own setup step asks before it runs, to change.
+  for (const asked of installed ? (prepareOptions[app.id] ?? []) : []) {
+    rows.push({
+      kind: "action",
+      id: `setup-options-${asked.scope ?? ""}`,
+      group: setupGroup,
+      icon: <ListChecks aria-hidden="true" />,
+      label: optionsName(asked),
+      detail: optionsOn(asked),
+      chevron: true,
+      run: () => (onClose(), setUpCopy({ id: app.id, options: asked })),
     });
   }
   if (hasEditions && onOpenEdition) {

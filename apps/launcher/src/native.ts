@@ -224,6 +224,8 @@ export type LaunchOptions = {
   ownLauncher?: boolean;
   /** Specific game or edition id from `recomplauncher.json`'s `games[]` to boot directly. */
   portGameId?: string;
+  /** The player's answers to what the port's own setup step asks before it runs (setup-options.tsx); never saved with these. */
+  prepareAnswers?: PrepareAnswers;
 };
 /** One console edition in a `recomplauncher.json` `edition_of` group. */
 export type EditionInfo = {
@@ -253,6 +255,15 @@ export type ManifestGames = {
 export type LaunchCopy = { flag?: string; positional?: boolean; env?: string; portInput?: string; path: string };
 /** The port's own setup step (port_prepare.rs), when Play runs it first: what it makes, as the port says. */
 export type PrepareAsk = { label: string | null };
+/** A tick the port's own setup step has (prepare_options.rs), on or off as the player has it: `license`, what ticking it accepts. */
+export type PrepareOption = { id: string; label: string; note: string | null; license: { name: string; url: string } | null; required: boolean; on: boolean };
+/**
+ * The ticks this computer is offered. `scope`: the game of a pack the answers are for, when the step is its own, as it
+ * is for every game with `perGame`; `ask`: the step is about to run and the player hasn't answered them all.
+ */
+export type PrepareOptions = { scope: string | null; perGame: boolean; ask: boolean; options: PrepareOption[] };
+/** The player's answers by option, for each `scope` ("" for none); `license`, the address of the one they were shown. */
+export type PrepareAnswers = Record<string, Record<string, { on: boolean; license?: string }>>;
 /** A file the port's own setup step needs that the player hasn't given (port_prepare.rs). */
 export type MissingInput = {
   id: string;
@@ -546,11 +557,16 @@ export const native = {
   portManifestGames: (folder: string, dir: string | undefined, setupFile: string | undefined) =>
     invoke<ManifestGames | null>("port_manifest_games", { folder, dir, setupFile }),
   /** The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet. */
-  portGameMissing: (folder: string, dir: string | undefined, launch: LaunchOptions) =>
-    invoke<MissingInput[]>("port_game_missing", { folder, dir, launch }),
-  portPrepareMissing: (folder: string, dir: string | undefined, launch: LaunchOptions) => invoke<MissingInput[]>("port_prepare_missing", { folder, dir, launch }),
+  portGameMissing: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>
+    invoke<MissingInput[]>("port_game_missing", { folder, dir, wine, launch }),
+  portPrepareMissing: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>
+    invoke<MissingInput[]>("port_prepare_missing", { folder, dir, wine, launch }),
+  /** What the port's own setup step asks the player before it runs; null when it asks nothing here (prepare_options.rs). */
+  portPrepareOptions: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>
+    invoke<PrepareOptions | null>("port_prepare_options", { folder, dir, wine, launch }),
   /** The port's own setup step, when Play should run it before the game (port_prepare.rs). */
-  portPrepareNeeded: (folder: string, dir: string | undefined, launch: LaunchOptions) => invoke<PrepareAsk | null>("port_prepare_needed", { folder, dir, launch }),
+  portPrepareNeeded: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>
+    invoke<PrepareAsk | null>("port_prepare_needed", { folder, dir, wine, launch }),
   /** Runs it, as Play would run the game; fails with a PrepareFailed. */
   portPrepare: (id: string, folder: string, dir: string | undefined, preferred: string[], wine: boolean, launch: LaunchOptions) =>
     invoke<void>("port_prepare", { id, folder, dir, preferred, wine, launch }),
