@@ -2,6 +2,7 @@ pub mod cli;
 pub mod install;
 pub mod payload;
 pub mod webview2_fallback;
+pub mod window_fit;
 
 #[cfg(windows)]
 pub mod webview;
