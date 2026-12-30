@@ -12,7 +12,8 @@ test("with a controller connected, the bottom says what its buttons do, as it la
   // As gamepad.rs says a controller has come (and which), so it runs the same with none plugged in.
   const send = (event, payload) => app.execute((event, payload) => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event, payload }), event, payload);
   const xbox = { kind: "xbox", south: "A", east: "B", west: "X", north: "Y" };
-  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span:not([data-minor])")].map((s) => s.innerText.replace(/\s+/g, " ").trim()));
+  // A PlayStation symbol is drawn (pad-glyph.tsx), not text.
+  const hints = () => app.execute(() => [...document.querySelectorAll(".pad-hints > span:not([data-minor])")].map((s) => `${s.querySelector(".pad-symbol")?.dataset.symbol ?? ""} ${s.innerText}`.replace(/\s+/g, " ").trim()));
   await send("pads", ["Test pad"]);
   await send("pad-labels", xbox);
   await home();
@@ -110,4 +111,59 @@ test("outside TV mode, the shoulder buttons go between Library and Browse, as th
   await s.until(async () => /^Discover/.test(await showing()));
   await reach.press(app, "LeftTrigger");
   await s.until(async () => /^Library/.test(await showing()));
+});
+
+test("a PlayStation pad's four symbols are drawn the same size, on one line, wherever they show", async () => {
+  await s.emit("pads", ["Test pad"]);
+  await s.emit("pad-labels", { kind: "playstation", south: "Cross", east: "Circle", west: "Square", north: "Triangle" });
+  const measure = (selector) =>
+    app.execute(
+      (selector) =>
+        [...document.querySelectorAll(selector)].map((svg) => {
+          const shape = svg.querySelector("path").getBoundingClientRect();
+          const around = (svg.closest(".pad-glyph") ?? svg).getBoundingClientRect();
+          return { symbol: svg.dataset.symbol, width: shape.width, height: shape.height, off: shape.top + shape.height / 2 - around.top - around.height / 2, ring: [around.width, around.height], middle: around.top + around.height / 2 };
+        }),
+      selector,
+    );
+  const alike = (found) => {
+    const spread = (of) => Math.max(...found.map(of)) - Math.min(...found.map(of));
+    const all = JSON.stringify(found);
+    assert.ok(spread((f) => f.height) <= 0.5, `as tall as each other: ${all}`);
+    // The triangle's a little wider, as it looks smaller than it is.
+    assert.ok(spread((f) => f.width) <= 1.5, `as wide as each other: ${all}`);
+    assert.ok(found.every((f) => f.height >= 7 && Math.abs(f.off) <= 1), `large enough, and in the middle: ${all}`);
+    assert.ok(spread((f) => f.ring[0]) <= 0.5 && spread((f) => f.ring[1]) <= 0.5, `the same around each: ${all}`);
+  };
+  // The hints on a library card: Play, More options and Info page, in a line, each in a round ring.
+  await app.execute(() => document.querySelector(".library-tile .card-open").focus());
+  const inHints = () => measure(".pad-hints .pad-symbol");
+  await s.until(async () => (await inHints()).map((f) => f.symbol).join("") === "✕△□").catch(async () => assert.fail(JSON.stringify(await inHints())));
+  const hints = await inHints();
+  alike(hints);
+  assert.ok(hints.every((f) => Math.abs(f.ring[0] - f.ring[1]) <= 0.5 && Math.abs(f.middle - hints[0].middle) <= 0.5), `round, and in a line: ${JSON.stringify(hints)}`);
+  // The mark on the button that Quick action presses: drawn in its ring, and text again for an Xbox pad's.
+  await open("button", { text: "Discover" });
+  await app.execute(() => document.querySelector('article[data-slug="tampered-port"] .card-open').focus());
+  const mark = () =>
+    app.execute(() => {
+      const button = document.querySelector("[data-pad-glyph]");
+      if (!button) return null;
+      const after = getComputedStyle(button, "::after");
+      return { symbol: button.dataset.padSymbol ?? "", content: after.content, drawn: /svg/.test(after.maskImage || after.webkitMaskImage), size: [after.width, after.height].join(" ") };
+    });
+  await s.until(async () => (await mark())?.symbol === "□");
+  assert.deepEqual(await mark(), { symbol: "□", content: '""', drawn: true, size: "20px 20px" });
+  await s.emit("pad-labels", { kind: "xbox", south: "A", east: "B", west: "X", north: "Y" });
+  await s.until(async () => (await mark())?.symbol === "");
+  const letter = await mark();
+  assert.deepEqual([letter.content, letter.drawn], ['"X"', false]);
+  // Settings' table of bindings has all four.
+  await s.emit("pad-labels", { kind: "playstation", south: "Cross", east: "Circle", west: "Square", north: "Triangle" });
+  await home();
+  await open('button[aria-label="Settings"]');
+  await open('nav[aria-label="Settings sections"] button', { text: "Navigation" });
+  const inTable = () => measure("table.bindings .pad-symbol");
+  await s.until(async () => new Set((await inTable()).map((f) => f.symbol)).size === 4);
+  alike(await inTable());
 });

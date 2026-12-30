@@ -10,7 +10,7 @@ import { bigTvOn, useLauncher } from "./store";
 import { DEFAULT_PAD, buttonsNow, confirmButton, haloMoved, label, pageArea, quickButton, takesText, withDefaults, type Action, type Bindings } from "./spatial";
 import { boxZoom } from "./zoom";
 import { ArrowUpToLine, Check, ChevronsUpDown, Ellipsis, Keyboard, Play, Undo2 } from "lucide-react";
-import { PadGlyph, isFace } from "./pad-glyph";
+import { PadGlyph, PadName, SYMBOL_PATHS, isFace, symbolMask } from "./pad-glyph";
 
 /** Action icon shown beside each controller hint (or inside the lit face button in Icons prompt mode). */
 function HintIcon({ action }: { action: string }) {
@@ -85,7 +85,7 @@ export function TabPrompt({ step }: { step: "prevTab" | "nextTab" | "back" }) {
       data-generic={generic || undefined}
       aria-hidden="true"
     >
-      {generic ? <PadGlyph binding={binding} labels={labels} generic /> : label("pad", binding, labels)}
+      {generic ? <PadGlyph binding={binding} labels={labels} generic /> : <PadName name={label("pad", binding, labels)} />}
     </span>
   );
 }
@@ -103,6 +103,12 @@ function scrollBindings(pad: Bindings) {
 
 /** A binding's name, as the controller used last calls it. */
 const nameOf = (binding: string, labels: PadLabels | null) => (binding === "RightStick" ? "RS" : binding === "LeftStick" ? "LS" : label("pad", binding, labels));
+
+/** A button's mark taken off it. */
+function unmark(button: HTMLElement | null) {
+  for (const name of ["data-pad-glyph", "data-pad-face", "data-pad-symbol"]) button?.removeAttribute(name);
+  button?.style.removeProperty("--pad-symbol");
+}
 
 /** The face buttons by place, for Generic prompts: what the buttons on a card or page are marked with (app.css). */
 const FACE_PLACE: Record<string, string> = { South: "south", East: "east", West: "west", North: "north" };
@@ -159,16 +165,22 @@ export function PadHints() {
     const button = quick ?? play;
     const glyph = quick ? quickGlyph : confirmGlyph;
     const face = quick ? quickFace : confirmFace;
-    if (marked.current !== button) (marked.current?.removeAttribute("data-pad-glyph"), marked.current?.removeAttribute("data-pad-face"));
+    if (marked.current !== button) unmark(marked.current);
     if (button && button.getAttribute("data-pad-glyph") !== glyph) button.setAttribute("data-pad-glyph", glyph);
     if (button && face && button.getAttribute("data-pad-face") !== face) button.setAttribute("data-pad-face", face);
     if (button && !face) button.removeAttribute("data-pad-face");
+    // A PlayStation symbol, drawn; the place of its button instead with Generic prompts.
+    const symbol = !face && glyph in SYMBOL_PATHS ? glyph : "";
+    if (button && (button.getAttribute("data-pad-symbol") ?? "") !== symbol) {
+      if (symbol) (button.setAttribute("data-pad-symbol", symbol), button.style.setProperty("--pad-symbol", symbolMask(symbol)));
+      else (button.removeAttribute("data-pad-symbol"), button.style.removeProperty("--pad-symbol"));
+    }
     // The glyph makes its button wider, and moves what's beside it: the focus's box with them.
     if (marked.current !== button) haloMoved();
     marked.current = button;
   }, []);
   useLayoutEffect(mark, [mark, quickGlyph, confirmGlyph, quickFace, confirmFace]);
-  useEffect(() => () => (marked.current?.removeAttribute("data-pad-glyph"), marked.current?.removeAttribute("data-pad-face")), []);
+  useEffect(() => () => unmark(marked.current), []);
   // Looked at again whenever the focus moves, the page changes (a dialog, a menu) or has scrolled, and drawn again
   // only when what it says does: on a Steam Deck, drawing it anew with each frame a held d-pad scrolled the page, and
   // with each step, was most of that time.
@@ -276,6 +288,9 @@ export function PadHints() {
   const hint = ({ action, bindings, does }: (typeof hints)[number]) => {
     const isMinor = !MAIN.includes(action);
     const icon = <HintIcon action={action} />;
+    const names = bindings.map((b) => nameOf(b, labels));
+    // A symbol on its own sits in a round ring, without the room at the sides a longer name needs.
+    const round = names.length === 1 && names[0] in SYMBOL_PATHS;
     const inlineIcon = !settings.padHintIconsOff && !(iconFaces && bindings.some(isFace)) ? icon : null;
     return (
       <span key={action} className={`inline-flex items-center gap-2${isMinor ? " opacity-55" : ""}`} data-action={action} data-minor={isMinor ? "" : undefined}>
@@ -286,8 +301,12 @@ export function PadHints() {
             ))}
           </span>
         ) : (
-          <span className="pad-glyph inline-grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-line-strong px-[7px] text-xs leading-none font-bold text-strong">
-            {bindings.map((b) => nameOf(b, labels)).join(" ")}
+          <span className={`pad-glyph inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-full border-[1.5px] border-line-strong ${round ? "" : "px-[7px] "}text-xs leading-none font-bold text-strong`}>
+            {names.map((name) => (
+              <span key={name} className="inline-flex">
+                <PadName name={name} />
+              </span>
+            ))}
           </span>
         )}
         <span className="inline-flex items-center gap-1">

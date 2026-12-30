@@ -139,6 +139,11 @@ html[data-navigating] .shelf-row { scroll-snap-type: none; }
   content: attr(data-pad-glyph); display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
   border: 1.5px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1;
 }
+/* A PlayStation symbol with its ring, drawn (pad-glyph.tsx's symbolMask): as text, each is another size. */
+[data-pad-glyph][data-pad-symbol]::after {
+  content: ""; width: 20px; padding: 0; border: 0; border-radius: 0; background: currentColor;
+  -webkit-mask: var(--pad-symbol) center / 100% no-repeat; mask: var(--pad-symbol) center / 100% no-repeat;
+}
 [data-pad-glyph][data-pad-face]::after {
   content: ""; width: 20px; min-width: 20px; padding: 0; border: 0; border-radius: 0;
   --ring: transparent 2.1px, currentColor 2.4px, currentColor 3.2px, transparent 3.5px; --lit: var(--accent) 3.9px, transparent 4.3px;
