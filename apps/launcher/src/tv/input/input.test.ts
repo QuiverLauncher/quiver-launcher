@@ -118,6 +118,15 @@ describe("RepeatFilter", () => {
     expect(events.at(-1)).toEqual({ action: "down", phase: "release" });
   });
 
+  it.each(["down", "tabNext"] as const)("hears a release that waited behind an overdue repeat of %s before repeating", (action) => {
+    filter.input("pad0", action, true);
+    // The page was busy past the delay: the timer that's due runs first, then the release that came meanwhile.
+    vi.advanceTimersToNextTimer();
+    filter.input("pad0", action, false);
+    vi.advanceTimersByTime(1000);
+    expect(events).toEqual([{ action, phase: "press" }, { action, phase: "release" }]);
+  });
+
   it("never repeats anything but directions", () => {
     filter.input("pad0:South", "accept", true);
     vi.advanceTimersByTime(3000);

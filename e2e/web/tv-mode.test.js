@@ -794,6 +794,59 @@ test("TV Settings: presses quicker than the screen draws each go to where the on
   }
 });
 
+const slowTap = async (key) => {
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s;
+    await press(s, "Start");
+    await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+    await page.evaluate(() => {
+      // Every move: the Settings rows the focus goes down (two drawn at once are two), and the right stick's scrolls.
+      window.__moved = 0;
+      const rows = () => [...document.querySelectorAll(".tv-settings .tv-settings-list li")];
+      const at = () => rows().findIndex((li) => li.classList.contains("focused"));
+      let last = at();
+      new MutationObserver(() => {
+        const now = at();
+        if (now < 0) return;
+        window.__moved += (now - last + rows().length) % rows().length;
+        last = now;
+      }).observe(document.querySelector(".tv-settings"), { subtree: true, attributes: true, childList: true });
+      window.addEventListener("quiver-tv-fast-scroll", () => window.__moved++);
+      // Heard after TV mode's own listener: a slow press, its release coming only once the page is free again.
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      window.__busy = 0;
+      const handler = transformCallback(({ payload: { key, down } }) => {
+        window.__letGo = !down;
+        if (!down || !window.__busy) return;
+        for (const end = performance.now() + window.__busy; performance.now() < end; );
+        invoke("plugin:event|emit", { event: "pad", payload: { key, down: false } });
+      });
+      return invoke("plugin:event|listen", { event: "pad", handler });
+    });
+    const moved = () => page.evaluate(() => window.__moved);
+    await page.evaluate(() => Object.assign(window, { __busy: 400, __moved: 0, __letGo: false }));
+    await s.pad(key, true);
+    await s.until(() => page.evaluate(() => window.__letGo));
+    await page.waitForTimeout(200); // For the screen to draw where that came to.
+    assert.equal(await moved(), 1, "one tap, one move");
+
+    await page.evaluate(() => Object.assign(window, { __busy: 0, __moved: 0 }));
+    await s.pad(key, true);
+    await page.waitForTimeout(1000);
+    await s.pad(key, false);
+    await page.waitForTimeout(100);
+    const held = await moved();
+    assert.ok(held >= 4, `held for a second, it repeats (${held} moves)`);
+    await page.waitForTimeout(400);
+    assert.equal(await moved(), held, "none once let go");
+  } finally {
+    await s.close();
+  }
+};
+for (const key of ["DPadDown", "RightStickDown"])
+  test(`${key}: a tap that keeps the page busy past the repeat delay moves once, and held it repeats until let go`, () => slowTap(key));
+
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
