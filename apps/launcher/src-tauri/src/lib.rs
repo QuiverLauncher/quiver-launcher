@@ -60,7 +60,7 @@ mod window_state;
 mod x11_wheel;
 
 use serde::Serialize;
-#[cfg(not(windows))]
+#[cfg(any(not(windows), test))]
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -2714,20 +2714,23 @@ fn wait_for_steam(dir: &Path, _queued: &Path) -> Result<(), String> {
 /// replaced, and a Steam Deck closes the desktop's Quiver as it switches to Game Mode.
 #[cfg(not(windows))]
 fn wait_for_steam(_dir: &Path, queued: &Path) -> Result<(), String> {
-    let args = [OsStr::new("--add-to-steam"), queued.as_os_str()];
-    // A Flatpak's copy in a sandbox of its own: this one's ends with the launcher.
-    let mut waiting = match sandbox::relaunch(&args) {
-        Some(command) => command,
-        None => {
-            let exe =
-                std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).ok_or("Couldn't find Quiver Launcher's program.")?;
-            let mut command = Command::new(exe);
-            command.args(args);
-            command
-        }
-    };
+    let mut waiting = steam_waiter(queued)?;
     waiting.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// The copy of the launcher that waits for Steam to close, to write what's in `queued`.
+#[cfg(any(not(windows), test))]
+fn steam_waiter(queued: &Path) -> Result<Command, String> {
+    let args = [OsStr::new("--add-to-steam"), queued.as_os_str()];
+    // A Flatpak's copy in a sandbox of its own: this one's ends with the launcher.
+    if let Some(command) = sandbox::relaunch(&args) {
+        return Ok(command);
+    }
+    let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()).ok_or("Couldn't find Quiver Launcher's program.")?;
+    let mut command = host::command(exe);
+    command.args(args);
+    Ok(command)
 }
 
 /// Opens an installed app's folder in the file manager: the folder of an app
@@ -3067,10 +3070,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
     update::back_up(&data, &app.package_info().version.to_string(), &version).map_err(|e| format!("Couldn't back up your library before updating: {e}"))?;
     let failed = |e: std::io::Error| format!("Couldn't put the update in place: {e}");
     let mut start = match &kind {
-        update::Kind::AppImage(image) => {
-            update::swap(image, &bytes).map_err(failed)?;
-            Command::new(image)
-        }
+        update::Kind::AppImage(image) => update::swap_image(image, &bytes).map_err(failed)?,
         update::Kind::Portable(exe) => {
             update::swap(exe, &update::exe_from_zip(&bytes)?).map_err(failed)?;
             Command::new(exe)
