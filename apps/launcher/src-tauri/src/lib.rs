@@ -657,6 +657,16 @@ fn app_dir(data: &Data, folder: &str, dir: Option<String>) -> Result<PathBuf, St
     }
 }
 
+/// The single program the app in `dir` was installed with (`install::single_program`): from installs.json, which has the
+/// name of what it downloaded, when an earlier Quiver installed it.
+fn single_program(data: &Data, dir: &Path) -> Option<PathBuf> {
+    install::single_program(dir, || {
+        let installs = read_state_sync(&data.0, &data.apps(), "installs").ok()??;
+        let here = |i: &&serde_json::Value| app_dir(data, i["folder"].as_str().unwrap_or_default(), i["dir"].as_str().map(Into::into)).is_ok_and(|d| d == dir);
+        installs.as_object()?.values().find(here)?["filename"].as_str().map(Into::into)
+    })
+}
+
 const NO_PROGRAM: &str = "Couldn't find a program to start in this app's folder.";
 /// The page offers Locate existing install on these words (`folderGone`).
 const FOLDER_GONE: &str = "This app's folder isn't there any more.";
@@ -746,12 +756,14 @@ fn target(
             }
             let preferred_for = |os: &str| with_setup_programs(preferred, &dir, options.setup_file.as_deref(), os);
             let os = if wine { "windows" } else { OS };
-            match install::find_executable(&dir, &preferred_for(os), os) {
+            let single = single_program(data, &dir);
+            let find = |os: &str| install::find_program(&dir, &preferred_for(os), os, single.as_deref());
+            match find(os) {
                 // A script that installs the app somewhere else: what it installed, once that's there (script.rs).
                 Some(exe) if cfg!(windows) && script::installs(&dir, &exe) => (script::installed(&dir).unwrap_or(exe), wine),
                 Some(exe) => (exe, wine),
                 // A folder with only a Windows build runs through Wine on Linux.
-                None if OS == "linux" && !wine => (install::find_executable(&dir, &preferred_for("windows"), "windows").ok_or(NO_PROGRAM)?, true),
+                None if OS == "linux" && !wine => (find("windows").ok_or(NO_PROGRAM)?, true),
                 None => return Err(NO_PROGRAM.into()),
             }
         }
@@ -3199,9 +3211,9 @@ fn found_program(data: State<'_, Data>, folder: String, dir: Option<String>, pre
         return Ok(None);
     }
     let os = if wine { "windows" } else { OS };
-    let found = install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, os), os).or_else(|| {
-        (OS == "linux" && !wine).then(|| install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, "windows"), "windows")).flatten()
-    });
+    let single = single_program(&data, &dir);
+    let find = |os: &str| install::find_program(&dir, &with_setup_programs(&preferred, &dir, None, os), os, single.as_deref());
+    let found = find(os).or_else(|| (OS == "linux" && !wine).then(|| find("windows")).flatten());
     let Some(exe) = found else { return Ok(None) };
     let exe = if cfg!(windows) && script::installs(&dir, &exe) { script::installed(&dir).unwrap_or(exe) } else { exe };
     Ok(Some(exe.strip_prefix(&dir).unwrap_or(&exe).to_string_lossy().into_owned()))
@@ -5100,4 +5112,19 @@ pub fn run() {
                 }
             }
         });
+}
+#[test]
+fn an_earlier_quivers_single_program_is_known_from_installs_json() {
+    let data = tempfile::tempdir().unwrap();
+    let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+    let dir = data.path().join("apps/game");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["Game-preview.504.exe", "Game-preview.505.exe"] {
+        std::fs::write(dir.join(name), "").unwrap();
+    }
+    std::fs::write(dir.join(install::VERSION_FILE), "preview-505").unwrap();
+    assert_eq!(single_program(&state, &dir), None);
+    let installs = r#"{"other":{"folder":"other","filename":"Game-preview.504.exe"},"game":{"folder":"game","filename":"Game-preview.505.exe"}}"#;
+    std::fs::write(data.path().join("installs.json"), installs).unwrap();
+    assert_eq!(single_program(&state, &dir), Some(dir.join("Game-preview.505.exe")));
 }

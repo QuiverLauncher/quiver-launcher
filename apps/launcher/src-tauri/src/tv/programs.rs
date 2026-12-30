@@ -41,15 +41,20 @@ pub fn tv_programs(
     }
     let os = if wine.unwrap_or(false) { "windows" } else { crate::OS };
     let hints = crate::with_setup_programs(&hints, &dir, setup_file.as_deref(), os);
-    Ok(programs(&dir, crate::install::programs(&dir, os), &hints, os))
+    let single = crate::single_program(&data, &dir);
+    Ok(programs(&dir, crate::install::programs(&dir, os), &hints, os, single.as_deref()))
 }
 
-fn programs(dir: &Path, found: Vec<PathBuf>, hints: &[String], os: &str) -> Programs {
+fn programs(dir: &Path, found: Vec<PathBuf>, hints: &[String], os: &str, single: Option<&Path>) -> Programs {
     let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let helper = |p: &Path| crate::install::HELPERS.iter().any(|h| name(p).to_lowercase().starts_with(h));
     let found: Vec<PathBuf> = found.into_iter().filter(|p| !crash_handler(p) && !helper(p)).collect();
-    // Reuse install::preferred_in so wildcard version-stripped names (without_wildcard) match identically to launch.
-    let matched = crate::install::preferred_in(dir, &found, hints).map(|hit| hit.strip_prefix(dir).unwrap_or(hit).to_string_lossy().into_owned());
+    // Reuse the launcher's own choice so it matches launch; with nothing named, the program the app was installed with is
+    // no guess either, unless it's a setup or a tool by its name.
+    let installed = || found.iter().find(|p| Some(p.as_path()) == single && !crate::install::is_helper_name(p));
+    let matched = crate::install::catalogs_choice(dir, &found, hints, single)
+        .or_else(installed)
+        .map(|hit| hit.strip_prefix(dir).unwrap_or(hit).to_string_lossy().into_owned());
     let relative: Vec<&Path> = found.iter().filter_map(|p| p.strip_prefix(dir).ok()).collect();
     // Exclude obvious helper tools (settings, config, ffmpeg, etc.) when deciding if multiple top-level binaries are ambiguous.
     let real: Vec<&Path> = relative.iter().copied().filter(|p| !is_script(p) && !crate::install::is_helper_name(p)).collect();
@@ -91,7 +96,7 @@ mod tests {
     }
 
     fn windows(dir: &Path, hints: &[String]) -> Programs {
-        programs(dir, crate::install::programs(dir, "windows"), hints, "windows")
+        programs(dir, crate::install::programs(dir, "windows"), hints, "windows", None)
     }
 
     #[test]
@@ -120,6 +125,17 @@ mod tests {
         assert!(found.choices.iter().all(|c| !c.contains("setup") && !c.contains("updater")), "{:?}", found.choices);
         let hit = windows(dir.path(), &["bin/Game.exe".into()]).matched.unwrap().replace('\\', "/");
         assert_eq!(hit, "bin/Game.exe");
+    }
+
+    #[test]
+    fn the_program_the_app_was_installed_with_is_started_without_asking() {
+        let dir = folder(&["Game-504.exe", "Game-505.exe", "Game-Setup.exe"]);
+        let matched = |single: &str, hints: &[String]| {
+            programs(dir.path(), crate::install::programs(dir.path(), "windows"), hints, "windows", Some(&dir.path().join(single))).matched
+        };
+        assert_eq!(matched("Game-505.exe", &[]).as_deref(), Some("Game-505.exe"));
+        assert_eq!(matched("Game-505.exe", &["*.exe".into()]).as_deref(), Some("Game-505.exe"));
+        assert_eq!(matched("Game-Setup.exe", &[]), None);
     }
 
     #[test]
