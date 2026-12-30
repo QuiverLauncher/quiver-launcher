@@ -312,9 +312,9 @@ pub fn start_next(kind: &Kind, mut command: Command) -> io::Result<()> {
     Ok(())
 }
 
-/// Swaps an AppImage as `swap` does, and gives what starts the new one (`start_next`): with the system's environment (host.rs), not
-/// this one's, whose paths are into the old AppImage's mount. The new one takes out only its own, so the programs it
-/// starts would get the old one's.
+/// Swaps an AppImage as `swap` does, and gives what starts the new one (`start_next`): with the system's environment
+/// (host.rs), not this one's, whose paths are into the old AppImage's mount. The new one takes out only its own, so the
+/// programs it starts would get the old one's.
 pub fn swap_image(current: &Path, new: &[u8]) -> io::Result<Command> {
     swap(current, new)?;
     Ok(once_closed(&crate::host::command(current)))
