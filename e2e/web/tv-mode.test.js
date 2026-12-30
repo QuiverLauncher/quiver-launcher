@@ -596,11 +596,17 @@ test("TV File Browser folder mode picks the current folder with X and hands cont
     const browser = s2.page.locator(".tv-file-browser");
     await browser.waitFor();
     await browser.getByText("3.6 TB free").waitFor();
+    // Immediate controller D-pad right must work without dropping the press: sent from the page the moment the browser is
+    // off the screen, as from here it only sometimes lands before the controls are handed back.
+    await s2.page.evaluate(() => {
+      new MutationObserver((_, watch) => {
+        if (document.querySelector(".tv-file-browser")) return;
+        watch.disconnect();
+        for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key: "DPadRight", down } });
+      }).observe(document.body, { subtree: true, childList: true });
+    });
     await press(s2, "North");
     await browser.waitFor({ state: "detached" });
-
-    // Immediate controller D-pad right must work without dropping the press.
-    await press(s2, "DPadRight");
     await s2.until(() => s2.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a folder")));
     await press(s2, "South");
     await browser.waitFor();
