@@ -13,6 +13,7 @@ use std::cmp::Ordering;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 pub const PORTABLE_ZIP: &str = "QuiverLauncher-win-Portable.zip";
 const API: &str = "https://api.github.com/repos/QuiverLauncher/quiver-launcher/releases?per_page=20";
@@ -285,12 +286,38 @@ pub fn swap(current: &Path, new: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// Swaps an AppImage as `swap` does, and gives what starts the new one: with the system's environment (host.rs), not
+/// `command`, started once what it's given as standard input closes (`start_next`). By the system's shell, which needs
+/// nothing of an AppImage's mount: that goes with the copy it's from.
+pub fn once_closed(command: &Command) -> Command {
+    let mut waiting = Command::new("/bin/sh");
+    waiting.args(["-c", r#"read -r _; exec "$0" "$@" < /dev/null"#]).arg(command.get_program()).args(command.get_args());
+    for (name, value) in command.get_envs() {
+        match value {
+            Some(value) => waiting.env(name, value),
+            None => waiting.env_remove(name),
+        };
+    }
+    waiting
+}
+
+/// Starts the new copy, as this one is about to close. On Linux it waits (`once_closed`) until this process has ended:
+/// Chromium lets one process at a time have the profile both use, and a second fails to start, with no window. The wait
+/// is for a pipe only this process holds, which the system closes however it ends. A process id could be another's by
+/// then, and isn't the same outside a Flatpak's sandbox.
+pub fn start_next(kind: &Kind, mut command: Command) -> io::Result<()> {
+    let waits = matches!(kind, Kind::AppImage(_) | Kind::Flatpak);
+    command.stdin(if waits { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::null()).stderr(Stdio::null());
+    // Never dropped: that would close it now.
+    std::mem::forget(command.spawn()?.stdin.take());
+    Ok(())
+}
+
+/// Swaps an AppImage as `swap` does, and gives what starts the new one (`start_next`): with the system's environment (host.rs), not
 /// this one's, whose paths are into the old AppImage's mount. The new one takes out only its own, so the programs it
 /// starts would get the old one's.
-pub fn swap_image(current: &Path, new: &[u8]) -> io::Result<std::process::Command> {
+pub fn swap_image(current: &Path, new: &[u8]) -> io::Result<Command> {
     swap(current, new)?;
-    Ok(crate::host::command(current))
+    Ok(once_closed(&crate::host::command(current)))
 }
 
 /// Removes what an earlier update moved aside.
@@ -387,7 +414,6 @@ pub fn clean_up_app(app: &Path) {
 /// `current` is signed by one; a build only ad-hoc signed has none).
 #[cfg(target_os = "macos")]
 pub fn mac_check(current: &Path, new: &Path) -> Result<(), String> {
-    use std::process::Command;
     let verified =
         Command::new("/usr/bin/codesign").args(["--verify", "--deep", "--strict"]).arg(new).output().map_err(|e| format!("Couldn't check the update: {e}"))?;
     if !verified.status.success() {
@@ -440,6 +466,48 @@ pub fn available(release: &Release, kind: &Kind) -> Available {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The copy an update replaces takes a second to close here, as it can on KDE; one that crashes instead lets the new
+    /// one start too.
+    #[cfg(unix)]
+    #[test]
+    fn the_new_version_starts_once_the_old_one_has_ended() {
+        use std::time::{Duration, Instant};
+        const CLOSES: &str = "QUIVER_TEST_CLOSES";
+        let seconds = Duration::from_secs;
+        // The old copy: a process of its own, which this test runs again in.
+        if let Some(closes) = std::env::var_os(CLOSES) {
+            let image = PathBuf::from(std::env::var_os("APPIMAGE").unwrap());
+            let new = "#!/bin/sh\necho \"new started\" >> \"$QUIVER_TEST_LOG\"\n";
+            let start = swap_image(&image, new.as_bytes()).unwrap();
+            start_next(&Kind::AppImage(image), start).unwrap();
+            std::thread::sleep(seconds(1));
+            let mut log = fs::OpenOptions::new().append(true).open(std::env::var_os("QUIVER_TEST_LOG").unwrap()).unwrap();
+            io::Write::write_all(&mut log, b"old closed\n").unwrap();
+            if closes == "crash" {
+                std::process::abort();
+            }
+            std::process::exit(0);
+        }
+        for closes in ["exit", "crash"] {
+            let dir = tempfile::tempdir().unwrap();
+            let image = dir.path().join("Quiver's \"new\" $HOME copy.AppImage");
+            let log = dir.path().join("log");
+            fs::write(&image, "old").unwrap();
+            fs::write(&log, "").unwrap();
+            let mut old = Command::new(std::env::current_exe().unwrap());
+            old.args(["--exact", "update::tests::the_new_version_starts_once_the_old_one_has_ended"]);
+            old.env(CLOSES, closes).env("APPIMAGE", &image).env("QUIVER_TEST_LOG", &log).env_remove("FLATPAK_ID");
+            let out = old.output().unwrap();
+            assert_eq!(out.status.success(), closes == "exit", "{}", String::from_utf8_lossy(&out.stdout));
+            let since = Instant::now();
+            while !fs::read_to_string(&log).unwrap().contains("new started") {
+                assert!(since.elapsed() < seconds(20), "the new version didn't start after: {closes}");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert_eq!(fs::read_to_string(&log).unwrap(), "old closed\nnew started\n", "{closes}");
+        }
+    }
 
     fn release(tag: &str, prerelease: bool) -> Release {
         Release { tag_name: tag.into(), body: None, prerelease, draft: false, html_url: String::new(), assets: vec![] }

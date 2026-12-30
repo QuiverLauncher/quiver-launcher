@@ -223,8 +223,11 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&image).unwrap(), "new");
         let waiter = crate::steam_waiter(std::path::Path::new("queued.json")).unwrap();
         assert_eq!(waiter.get_args().collect::<Vec<_>>(), ["--add-to-steam", "queued.json"]);
+        // The new version is started by the system's shell, once this one has closed.
+        assert_eq!(updated.get_program(), "/bin/sh");
+        assert_eq!(updated.get_args().last(), Some(image.as_os_str()));
+        assert_eq!(waiter.get_program(), image.as_os_str());
         for command in [updated, waiter] {
-            assert_eq!(command.get_program(), image.as_os_str());
             // Some(None): taken out. None: as this process has it.
             let given = |name: &str| command.get_envs().find(|(n, _)| *n == name).map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()));
             assert_eq!(given("APPDIR"), Some(None));
