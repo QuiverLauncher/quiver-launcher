@@ -858,10 +858,10 @@ export const native = {
   installMod: (folder: string, dir: string | undefined, config: ModSettings, pkg: ModPackage, file: ModFile) =>
     invoke<InstalledMod>("install_mod", { folder, dir, config, package: pkg, file }),
   uninstallMod: (folder: string, dir: string | undefined, config: ModSettings, key: string) => invoke<void>("uninstall_mod", { folder, dir, config, key }),
-  /** Writes the release the player says an app's folder holds into its version file, as installing it does. */
   /** Runs the setup program kept in an app's folder and waits for it; fails with "cancelled" when the player closed it. */
   runKeptSetup: (folder: string, dir: string | undefined, version: string, preferred: string[]) =>
     invoke<RanSetup>("run_kept_setup", { folder, dir, version, preferred }),
+  /** Writes the release the player says an app's folder holds into its version file, as installing it does. */
   markVersion: (folder: string, dir: string | undefined, version: string) => invoke<void>("mark_version", { folder, dir, version }),
   /** True when Steam was asked: the launcher runs under Steam or Gamescope. */
   steamKeyboard: (open: boolean) => invoke<boolean>("steam_keyboard", { open }),

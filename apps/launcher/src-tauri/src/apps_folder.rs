@@ -538,6 +538,7 @@ fn retired_for(old: &Path) -> PathBuf {
 
 /// `move_one`, written down first (move_journal.rs): the launcher can't lose track of the app, whenever it stops.
 fn move_recorded(data: &Path, id: &str, old: &Path, new: &Path, record: &Record, progress: impl Fn(u64, u64)) -> Result<(), String> {
+    crate::kept_setup::settle(old)?;
     let retired = retired_for(old);
     let entry =
         move_journal::Entry { id: id.into(), from: old.into(), to: new.into(), retired: retired.clone(), in_apps: record.in_apps, group: record.group.clone() };
@@ -740,6 +741,7 @@ pub fn rename(old: &Path, proton: &Path, prefix: &str, to: &str) -> Result<(), S
     if prefix && new_prefix.exists() && !same(&old_prefix, &new_prefix) {
         return Err(format!("There's already a Proton folder named {to}. Choose another name."));
     }
+    crate::kept_setup::settle(old)?;
     if from != to {
         fs::rename(old, &new).map_err(|e| format!("Couldn't rename {from}: {e}. Close the app, and anything with its files open, then try again."))?;
     }

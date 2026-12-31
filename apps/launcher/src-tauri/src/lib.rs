@@ -4048,7 +4048,7 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
         if setup::installed(&dir) {
             setup::uninstall(&dir)?;
         }
-        kept_setup::forget(&dir);
+        kept_setup::forget(&dir)?;
         // Android removes an app installed from an APK, once the player confirms it.
         #[cfg(target_os = "android")]
         if let Some(package) = android::package(&dir) {

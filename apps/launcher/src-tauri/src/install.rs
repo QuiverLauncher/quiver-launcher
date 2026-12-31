@@ -325,7 +325,7 @@ pub async fn install(
             // and mods already in `dir` are never counted.
             let measured = dir_size(&out);
             let installed_bytes = (measured > 0).then_some(measured);
-            let kept = crate::kept_setup::found(&out, run_setup, cfg!(windows));
+            let kept = crate::kept_setup::found(&out, run_setup, cfg!(windows))?;
             // This release's Flatpak bundle, where it lands: not one an earlier build left in the folder.
             let bundle = crate::flatpak::bundle_in(&out).and_then(|b| b.strip_prefix(&out).ok().map(|rel| dir.join(rel)));
             // Marked as Quiver's before anything goes in, so an install cut short can still be retried or removed.
@@ -1539,7 +1539,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
                     if depth < WALK_DEPTH {
                         next.push(path);
                     }
-                } else if path.file_name().is_some_and(|n| n != VERSION_FILE) {
+                } else if path.file_name().is_some_and(|n| !n.to_string_lossy().starts_with(".quiver-")) {
                     out.push(path);
                 }
             }
