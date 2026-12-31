@@ -868,6 +868,11 @@ msgstr "{kb} KB"
 msgid "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 msgstr "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+msgstr "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
 msgstr "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
@@ -1180,6 +1185,10 @@ msgstr "{name}: keyboard"
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{name}'s page"
 msgstr "{name}'s page"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
+msgstr "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
 
 #: ../../apps/launcher/src/app-files.tsx
 msgid "{names} has something in it, so it stays in the folder."
@@ -1597,10 +1606,6 @@ msgstr "A compact list on the left with the selected app's page beside it."
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "A cover's https:// address syncs with your Quiver account. Cropped artwork and local files stay on this computer."
 msgstr "A cover's https:// address syncs with your Quiver account. Cropped artwork and local files stay on this computer."
-
-#: ../../apps/launcher/src/app-files.tsx
-msgid "A download that's a setup program stays in the app's folder as it is, and Play starts it, so you install the app yourself."
-msgstr "A download that's a setup program stays in the app's folder as it is, and Play starts it, so you install the app yourself."
 
 #. Tooltip in the library's Group by menu: Group shadows
 #: ../../apps/launcher/src/library-view.tsx
@@ -5267,6 +5272,24 @@ msgstr "Download size"
 msgid "Download this"
 msgstr "Download this"
 
+#. The version downloaded, then a version: its setup program hasn't run yet
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgctxt "release"
+msgid "Downloaded"
+msgstr "Downloaded"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Downloaded {installedVersion}"
+msgstr "Downloaded {installedVersion}"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloaded {version}, but its setup hasn't run yet"
+msgstr "Downloaded {version}, but its setup hasn't run yet"
+
+#: ../../apps/launcher/src/downloads-page.tsx
+msgid "Downloaded {version}, but its setup hasn't run yet · {when}"
+msgstr "Downloaded {version}, but its setup hasn't run yet · {when}"
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/library-sidebar.tsx
@@ -6887,6 +6910,13 @@ msgstr "I understand VirusTotal flagged this file, and I accept the risk"
 msgid "I've already set it up / I'll do it myself, don't ask again"
 msgstr "I've already set it up / I'll do it myself, don't ask again"
 
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "I've installed it"
+msgstr "I've installed it"
+
 #. Home button setting: just Quiver Launcher's logo
 #. Library card image
 #: ../../apps/launcher/src/custom-art.tsx
@@ -6936,6 +6966,14 @@ msgstr "If you change these, {name} runs its setup step again the next time you 
 #: ../../apps/launcher/src/detail.tsx
 msgid "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
 msgstr "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the file, you can run its setup later from the app's page."
+msgstr "If you keep the file, you can run its setup later from the app's page."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "If you keep the files, you can run their setups later from each app's page."
 
 #: ../ui/src/game.tsx
 msgid "IGDB"
@@ -7683,6 +7721,14 @@ msgstr "Keep Settings sections open or collapsed as you left them."
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Keep source code"
 msgstr "Keep source code"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the file"
+msgstr "Keep the file"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the files"
+msgstr "Keep the files"
 
 #. Settings: description under the Archive apps heading, while it's open
 #: ../../apps/launcher/src/cache-page.tsx
@@ -12124,6 +12170,9 @@ msgid "Run installer again"
 msgstr "Run installer again"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Run its setup"
 msgstr "Run its setup"
 
@@ -14854,6 +14903,11 @@ msgstr "This discussion isn't available"
 msgid "This download doesn't match the file Quiver checked, so it wasn't installed."
 msgstr "This download doesn't match the file Quiver checked, so it wasn't installed."
 
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "This download is a setup program, and it hasn't run yet. Run its setup to install the app."
+msgstr "This download is a setup program, and it hasn't run yet. Run its setup to install the app."
+
 #: ../../apps/launcher/src/cache.ts
 msgid "This downloads every app in the catalog, which can take a lot of storage and bandwidth."
 msgstr "This downloads every app in the catalog, which can take a lot of storage and bandwidth."
@@ -14950,6 +15004,10 @@ msgstr "This repository doesn't have any releases yet."
 msgid "This repository has no releases yet."
 msgstr "This repository has no releases yet."
 
+#: ../../apps/launcher/src/store.tsx
+msgid "This setup program is gone, and so is its download. Install another version."
+msgstr "This setup program is gone, and so is its download. Install another version."
+
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "This shared playlist is no longer available"
 msgstr "This shared playlist is no longer available"
@@ -14984,8 +15042,8 @@ msgid "Titles kept in the download cache"
 msgstr "Titles kept in the download cache"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "To have Quiver run setup programs without asking, turn on Run setup programs for me in Settings › Apps."
-msgstr "To have Quiver run setup programs without asking, turn on Run setup programs for me in Settings › Apps."
+msgid "To have Quiver run setup programs without asking, turn on Run setup programs in Settings › Apps."
+msgstr "To have Quiver run setup programs without asking, turn on Run setup programs in Settings › Apps."
 
 #. When something happened, as in "Updated today"
 #: ../ui/src/index.tsx
@@ -16164,6 +16222,10 @@ msgstr "When {name} asks for it, pick this file: {0}"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "When {name} asks for them, pick these files:"
 msgstr "When {name} asks for them, pick these files:"
+
+#: ../../apps/launcher/src/app-files.tsx
+msgid "When a download is a setup program, Quiver asks before running it. Keep the file instead, and you can run its setup later from the app's page."
+msgstr "When a download is a setup program, Quiver asks before running it. Keep the file instead, and you can run its setup later from the app's page."
 
 #: ../../apps/launcher/src/app-files.tsx
 msgid "When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed."

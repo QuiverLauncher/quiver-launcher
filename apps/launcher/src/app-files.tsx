@@ -245,7 +245,7 @@ export function PortableDefaultSetting() {
               settings.runSetupPrograms ? (
                 <Trans>When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed.</Trans>
               ) : (
-                <Trans>A download that&apos;s a setup program stays in the app&apos;s folder as it is, and Play starts it, so you install the app yourself.</Trans>
+                <Trans>When a download is a setup program, Quiver asks before running it. Keep the file instead, and you can run its setup later from the app&apos;s page.</Trans>
               )
             }
           />

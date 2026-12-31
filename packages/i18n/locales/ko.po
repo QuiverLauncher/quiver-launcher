@@ -657,7 +657,7 @@ msgstr "{count, plural, other {새 앱은 {to}에 설치돼요. 설치된 앱 #�
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{count, plural, one {Open the setup program of # app?} other {Open the setup programs of # apps?}}"
-msgstr ""
+msgstr "{count, plural, other {앱 #개의 설치 프로그램을 열까요?}}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{count, plural, one {Puts its # app on a page anyone with the link can see, and add to their library.} other {Puts its # apps on a page anyone with the link can see, and add to their library.}}"
@@ -868,6 +868,11 @@ msgstr "{kb} KB"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 msgstr "{kept, plural, other {다른 앱 폴더의 앱 #개도 포함}}"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+msgstr "{keptVersion}은(는) 아직 실행하지 않은 설치 프로그램입니다. 플레이를 누르면 지금 있는 버전이 시작됩니다."
 
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
@@ -1086,7 +1091,7 @@ msgstr "{name} 아이콘"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} installs with its own setup program. Quiver opens it, and you finish it there."
-msgstr ""
+msgstr "{name}은(는) 자체 설치 프로그램으로 설치됩니다. Quiver가 열어 주면 그 안에서 설치를 마치세요."
 
 #: ../../apps/launcher/src/store.tsx
 msgid "{name} is in your library, for your other devices."
@@ -1156,7 +1161,7 @@ msgstr "{name}을(를) 실행하려면 직접 가진 게임 사본이 필요해�
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} updates with its own setup program. Quiver opens it, and you finish it there."
-msgstr ""
+msgstr "{name}은(는) 자체 설치 프로그램으로 업데이트됩니다. Quiver가 열어 주면 그 안에서 업데이트를 마치세요."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} was played on this computer and on another one since your saves last synced, so there are two different sets of saves now. Choose which to continue from. The other set is kept as a backup on the app's Saves tab."
@@ -1181,6 +1186,10 @@ msgstr "{name}: 키보드"
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{name}'s page"
 msgstr ""
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
+msgstr "{name}의 설치 프로그램을 아직 실행하지 않았습니다. 실행하려면 Quiver에서 {name}을(를) 플레이하세요."
 
 #: ../../apps/launcher/src/app-files.tsx
 msgid "{names} has something in it, so it stays in the folder."
@@ -1598,10 +1607,6 @@ msgstr ""
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "A cover's https:// address syncs with your Quiver account. Cropped artwork and local files stay on this computer."
 msgstr ""
-
-#: ../../apps/launcher/src/app-files.tsx
-msgid "A download that's a setup program stays in the app's folder as it is, and Play starts it, so you install the app yourself."
-msgstr "설치 프로그램인 다운로드는 앱 폴더에 그대로 남고, 플레이를 누르면 실행되어 앱을 직접 설치할 수 있습니다."
 
 #. Tooltip in the library's Group by menu: Group shadows
 #: ../../apps/launcher/src/library-view.tsx
@@ -5268,6 +5273,24 @@ msgstr ""
 msgid "Download this"
 msgstr "이 파일 다운로드"
 
+#. The version downloaded, then a version: its setup program hasn't run yet
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgctxt "release"
+msgid "Downloaded"
+msgstr "다운로드됨"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Downloaded {installedVersion}"
+msgstr "{installedVersion} 다운로드됨"
+
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+msgid "Downloaded {version}, but its setup hasn't run yet"
+msgstr "{version} 다운로드됨, 설치 프로그램은 아직 실행하지 않음"
+
+#: ../../apps/launcher/src/downloads-page.tsx
+msgid "Downloaded {version}, but its setup hasn't run yet · {when}"
+msgstr "{version} 다운로드됨, 설치 프로그램은 아직 실행하지 않음 · {when}"
+
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/library-sidebar.tsx
@@ -6888,6 +6911,13 @@ msgstr ""
 msgid "I've already set it up / I'll do it myself, don't ask again"
 msgstr ""
 
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "I've installed it"
+msgstr "이미 설치했어요"
+
 #. Home button setting: just Quiver Launcher's logo
 #. Library card image
 #: ../../apps/launcher/src/custom-art.tsx
@@ -6937,6 +6967,14 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "If you installed it and are happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."
 msgstr "설치했고 위험을 감수하겠다면 계속 사용할 수 있어요. 아니라면 제거하고 사용 가능한 버전을 대신 설치하세요."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the file, you can run its setup later from the app's page."
+msgstr "파일을 보관하면 나중에 앱 페이지에서 설치 프로그램을 실행할 수 있습니다."
+
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "파일들을 보관하면 나중에 각 앱의 페이지에서 설치 프로그램을 실행할 수 있습니다."
 
 #: ../ui/src/game.tsx
 msgid "IGDB"
@@ -7684,6 +7722,14 @@ msgstr ""
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Keep source code"
 msgstr "소스 코드 보관"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the file"
+msgstr "파일 보관"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the files"
+msgstr "파일 모두 보관"
 
 #. Settings: description under the Archive apps heading, while it's open
 #: ../../apps/launcher/src/cache-page.tsx
@@ -10089,7 +10135,7 @@ msgstr "quiverlauncher.com의 카탈로그 관리자 페이지에서 {app} 열�
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Open {name}'s setup program?"
-msgstr ""
+msgstr "{name}의 설치 프로그램을 열까요?"
 
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Open {shown}'s folder in the download cache"
@@ -12125,8 +12171,11 @@ msgid "Run installer again"
 msgstr "설치 프로그램 다시 실행"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Run its setup"
-msgstr ""
+msgstr "설치 프로그램 실행"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Run setup again"
@@ -12135,7 +12184,7 @@ msgstr "설정 다시 하기"
 #. Setting: a download that's a Windows setup program runs while it installs
 #: ../../apps/launcher/src/app-files.tsx
 msgid "Run setup programs"
-msgstr ""
+msgstr "설치 프로그램 실행"
 
 #. Settings: short description under the Setup heading
 #: ../../apps/launcher/src/settings-page.tsx
@@ -12144,7 +12193,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Run their setups"
-msgstr ""
+msgstr "설치 프로그램 모두 실행"
 
 #. Settings: short description under the Windows apps heading
 #: ../../apps/launcher/src/launch-options.tsx
@@ -13464,7 +13513,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Skip them"
-msgstr ""
+msgstr "건너뛰기"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -14686,11 +14735,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "These apps install with their own setup programs: {names}. Quiver opens them one at a time, and you finish each one there."
-msgstr ""
+msgstr "다음 앱은 자체 설치 프로그램으로 설치됩니다: {names}. Quiver가 하나씩 열어 주면 각각 그 안에서 설치를 마치세요."
 
 #: ../../apps/launcher/src/App.tsx
 msgid "These apps update with their own setup programs: {names}. Quiver opens them one at a time, and you finish each one there."
-msgstr ""
+msgstr "다음 앱은 자체 설치 프로그램으로 업데이트됩니다: {names}. Quiver가 하나씩 열어 주면 각각 그 안에서 업데이트를 마치세요."
 
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "These are my saves"
@@ -14855,6 +14904,11 @@ msgstr "이 토론을 볼 수 없어요"
 msgid "This download doesn't match the file Quiver checked, so it wasn't installed."
 msgstr "이 다운로드가 Quiver가 확인한 파일과 일치하지 않아 설치하지 않았어요."
 
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "This download is a setup program, and it hasn't run yet. Run its setup to install the app."
+msgstr "이 다운로드는 아직 실행하지 않은 설치 프로그램입니다. 앱을 설치하려면 설치 프로그램을 실행하세요."
+
 #: ../../apps/launcher/src/cache.ts
 msgid "This downloads every app in the catalog, which can take a lot of storage and bandwidth."
 msgstr "카탈로그의 모든 앱을 다운로드하므로 저장 공간과 대역폭을 많이 쓸 수 있습니다."
@@ -14951,6 +15005,10 @@ msgstr ""
 msgid "This repository has no releases yet."
 msgstr "이 저장소에는 아직 버전이 없어요."
 
+#: ../../apps/launcher/src/store.tsx
+msgid "This setup program is gone, and so is its download. Install another version."
+msgstr "이 설치 프로그램과 다운로드가 더 이상 없습니다. 다른 버전을 설치하세요."
+
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "This shared playlist is no longer available"
 msgstr ""
@@ -14985,8 +15043,8 @@ msgid "Titles kept in the download cache"
 msgstr "다운로드 캐시에 보관하는 타이틀"
 
 #: ../../apps/launcher/src/App.tsx
-msgid "To have Quiver run setup programs without asking, turn on Run setup programs for me in Settings › Apps."
-msgstr ""
+msgid "To have Quiver run setup programs without asking, turn on Run setup programs in Settings › Apps."
+msgstr "묻지 않고 설치 프로그램을 실행하게 하려면 설정 › 앱에서 설치 프로그램 실행을 켜세요."
 
 #. When something happened, as in "Updated today"
 #: ../ui/src/index.tsx
@@ -16165,6 +16223,10 @@ msgstr "{name}이(가) 요청하면 이 파일을 고르세요: {0}"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "When {name} asks for them, pick these files:"
 msgstr ""
+
+#: ../../apps/launcher/src/app-files.tsx
+msgid "When a download is a setup program, Quiver asks before running it. Keep the file instead, and you can run its setup later from the app's page."
+msgstr "다운로드가 설치 프로그램이면 Quiver가 실행하기 전에 묻습니다. 대신 파일을 보관하면 나중에 앱 페이지에서 설치 프로그램을 실행할 수 있습니다."
 
 #: ../../apps/launcher/src/app-files.tsx
 msgid "When a download is a setup program, Quiver runs it once while installing, and Play starts what it installed."

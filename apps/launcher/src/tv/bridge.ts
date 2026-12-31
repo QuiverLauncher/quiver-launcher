@@ -5,7 +5,7 @@
  * installs never both wait on the store's single release-file choice.
  */
 import type { LibraryArt, ProjectType } from "@quiverlauncher/api";
-import { hasUpdate, updateFor, type CatalogEntry, type Install, type Job, type LibraryItem } from "../store";
+import { hasUpdate, setupWaits, updateFor, type CatalogEntry, type Install, type Job, type LibraryItem } from "../store";
 import { withPictures } from "../custom-art";
 import type { CachedArt } from "../library-art";
 
@@ -30,6 +30,9 @@ export type TvApp = {
   error?: string;
   /** The error is a download's or an update's, not a launch's. */
   downloadFailed?: boolean;
+  /** A version downloaded for it that's a setup program, which hasn't run; with nothing to play until it has, `waits`. */
+  keptSetup?: string;
+  waits?: boolean;
   /** Upstream's per-app update choice: undefined asks. */
   updates?: Install["updates"];
   lastPlayed?: number;
@@ -102,6 +105,8 @@ export function toTvApp(entry: CatalogEntry, input: BridgeInput, item?: LibraryI
     phase: job && !("error" in job) ? job.phase : undefined,
     error: job && "error" in job ? job.error : undefined,
     downloadFailed: Boolean(job && "error" in job && job.download),
+    keptSetup: install?.keptSetup?.as.version,
+    waits: setupWaits(install),
     updates: install?.updates,
     lastPlayed: install?.lastPlayed,
     installedAt: install?.installedAt,

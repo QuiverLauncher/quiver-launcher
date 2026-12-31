@@ -474,6 +474,7 @@ pub fn move_apps(data: &Path, from: &Path, to: &Path, apps: &[App], progress: im
     if !staying {
         // Downloads under way are never moved; a stale staging folder is just left out.
         let _ = fs::remove_dir_all(from.join(".staging"));
+        crate::kept_setup::move_along(from, to);
         save(data, to).map_err(|e| e.to_string())?;
     }
     progress(Moving { done: total, total, folder: String::new(), copied: 0, size: 0 });

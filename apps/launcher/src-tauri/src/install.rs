@@ -60,9 +60,12 @@ pub struct InstallRequest {
     #[serde(default)]
     pub cache: Option<crate::cache::CacheUse>,
     /// A download that's a Windows setup program is run while it installs (setup.rs). False (the player turned it off
-    /// in Settings), it's kept in the app's folder as any other file, and Play starts it.
+    /// in Settings), it's kept for the player to run later (kept_setup.rs).
     #[serde(default = "yes")]
     pub run_setup: bool,
+    /// It's the setup program kept for this app, which the player said to run.
+    #[serde(default)]
+    pub kept: bool,
 }
 
 fn yes() -> bool {
@@ -91,6 +94,8 @@ pub struct Installed {
     pub replaced: Option<Replaced>,
     /// Unpacked byte size of the release's own files installed on disk, when measured cleanly.
     pub installed_bytes: Option<u64>,
+    /// It's a setup program, kept rather than run: nothing was installed yet (kept_setup.rs).
+    pub kept_setup: Option<crate::kept_setup::Kept>,
 }
 
 /// The programs an update took away, and the one in their place: names in the app's folder.
@@ -135,6 +140,11 @@ fn is_device_name(name: &str) -> bool {
         || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit())
 }
 
+/// An app's own folder in `.staging`. Ids can be "github:owner/repo"; it only needs to be unique.
+fn stage_name(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
+}
+
 /// Installs a release. Until its files start going in, `cancel` turning true
 /// stops it with `CANCELLED`, leaving whatever was installed before as it was.
 pub async fn install(
@@ -159,15 +169,29 @@ pub async fn install(
             target
         }
     };
-    // Ids can be "github:owner/repo"; the staging folder only needs to be unique.
-    let stage: String = req.id.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
-    let staging = apps_dir.join(".staging").join(stage);
-    let _ = fs::remove_dir_all(&staging);
+    let staging = apps_dir.join(".staging").join(stage_name(&req.id));
+    // A setup that's still open from before Quiver was closed holds its file there: another isn't opened beside it.
+    let mut tries = 0;
+    while fs::remove_dir_all(&staging).is_err() && fs::read_dir(staging.join("out")).is_ok_and(|mut files| files.next().is_some()) {
+        if tries == 50 {
+            return Err("This app's setup is still open. Finish or close it, then try again.".into());
+        }
+        tries += 1;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
     fs::create_dir_all(&staging).map_err(text)?;
     let result = async {
         let mut file = staging.join(&filename);
         // The same file from the download cache, checked against its checksum there, rather than downloaded again.
+        let kept = match req.checksum.clone().filter(|_| req.kept) {
+            Some(checksum) => {
+                let (apps, id, to) = (apps_dir.to_path_buf(), req.id.clone(), file.clone());
+                tokio::task::spawn_blocking(move || crate::kept_setup::take(&apps, &id, &checksum, &to)).await.ok().flatten()
+            }
+            None => None,
+        };
         let cached = match (&req.cache, req.checksum.as_deref()) {
+            _ if kept.is_some() => kept,
             (Some(cache), Some(checksum)) => {
                 let (cache, checksum, to) = (cache.clone(), checksum.to_string(), file.clone());
                 tokio::task::spawn_blocking(move || crate::cache::take(&cache, &checksum, &to).and_then(|_| crate::cache::hex_of(&checksum)))
@@ -241,6 +265,7 @@ pub async fn install(
                 setup: false,
                 replaced: None,
                 installed_bytes: None,
+                kept_setup: None,
             });
         }
         // Android asks the player to confirm installing an APK.
@@ -253,10 +278,10 @@ pub async fn install(
         let out = staging.join("out");
         let dir = target.clone();
         let unpacked = out.clone();
-        let run_setup = req.run_setup;
+        let download = file.clone();
         let program_hash = hash.clone();
         // A download that's a Windows setup program is run, not kept as the app: it installs the app itself. Unless the
-        // player turned that off: then it's kept, as any other file.
+        // player turned that off: then it's kept for them to run later.
         let installer = tokio::task::spawn_blocking(move || -> Result<Option<(PathBuf, crate::setup::Kind)>, String> {
             extract(&file, &filename, &unpacked)?;
             flatten(&unpacked).map_err(text)?;
@@ -264,10 +289,29 @@ pub async fn install(
             unpack_inner(&unpacked)?;
             flatten(&unpacked).map_err(text)?;
             drop_records(&unpacked);
-            Ok(if cfg!(windows) && run_setup { crate::setup::installer_in(&unpacked) } else { None })
+            Ok(if cfg!(windows) { crate::setup::installer_in(&unpacked) } else { None })
         })
         .await
         .map_err(text)??;
+        if let (Some((program, _)), false) = (&installer, req.run_setup) {
+            // A download that's a single program was moved to where it's unpacked.
+            let download = if download.exists() { download } else { program.clone() };
+            let (apps, id, hash, dir) = (apps_dir.to_path_buf(), req.id.clone(), hash.clone(), target.clone());
+            let kept = tokio::task::spawn_blocking(move || crate::kept_setup::keep(&apps, &id, &download, &hash, &dir)).await.map_err(text)??;
+            return Ok(Installed {
+                dir: target.to_string_lossy().into(),
+                version: req.version.clone(),
+                checksum: format!("sha256:{program_hash}"),
+                installer: None,
+                program: None,
+                location: None,
+                restart: false,
+                setup: false,
+                replaced: None,
+                installed_bytes: None,
+                kept_setup: Some(kept),
+            });
+        }
         if let Some((installer, kind)) = installer {
             progress(Progress { id: req.id.clone(), phase: "installing", received: 0, total: None, setup: true });
             let (dir, version, preferred, files) = (target.clone(), req.version.clone(), req.preferred.clone(), files.clone());
@@ -303,7 +347,12 @@ pub async fn install(
                     setup: true,
                     replaced: None,
                     installed_bytes,
+                    kept_setup: None,
                 });
+            }
+            // Its maker doesn't say whether the player closed it: a kept one is then still there to run.
+            if req.kept && kind == crate::setup::Kind::Other {
+                return Err(CANCELLED.to_string());
             }
         }
         let (replaced, installed_bytes) = tokio::task::spawn_blocking(move || -> Result<(Option<Replaced>, Option<u64>), String> {
@@ -394,10 +443,15 @@ pub async fn install(
             setup: false,
             replaced,
             installed_bytes,
+            kept_setup: None,
         })
     }
     .await;
     let _ = fs::remove_dir_all(&staging);
+    if result.as_ref().is_ok_and(|done| done.kept_setup.is_none()) {
+        let (apps, id) = (apps_dir.to_path_buf(), req.id.clone());
+        let _ = tokio::task::spawn_blocking(move || crate::kept_setup::done(&apps, &id)).await;
+    }
     result
 }
 
@@ -1958,6 +2012,7 @@ mod tests {
             fallback_url,
             cache: None,
             run_setup: true,
+            kept: false,
         };
         let dir = tempfile::tempdir().unwrap();
         tauri::async_runtime::block_on(download(&req, &dir.path().join("game.zip"), &|_| {}))
@@ -1998,6 +2053,7 @@ mod tests {
                 ..Default::default()
             }),
             run_setup: true,
+            kept: false,
         };
         let fetch = |req| {
             let (_cancel, cancelled) = tokio::sync::watch::channel(false);
@@ -2046,6 +2102,7 @@ mod tests {
                 ..Default::default()
             }),
             run_setup: true,
+            kept: false,
         };
         let (_cancel, cancelled) = tokio::sync::watch::channel(false);
         // As Windows Defender does: the file goes as soon as it's written, from where it's named for its release.
@@ -2089,6 +2146,7 @@ mod tests {
                 ..Default::default()
             }),
             run_setup: true,
+            kept: false,
         };
         let fetch = |req| {
             let (_cancel, cancelled) = tokio::sync::watch::channel(false);
@@ -2131,6 +2189,7 @@ mod tests {
                 ..Default::default()
             }),
             run_setup: true,
+            kept: false,
         };
         let run = |req: InstallRequest| {
             let (_cancel, cancelled) = tokio::sync::watch::channel(false);
@@ -2311,11 +2370,10 @@ mod tests {
     mod single_program {
         use super::*;
 
-        fn try_install(dir: &Path, version: &str, filename: &str, contents: &'static str, files_to_add: &[&str]) -> Result<Installed, String> {
-            let (port, _heard) = serve(move |_| format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{contents}", contents.len()));
-            let req = InstallRequest {
+        fn request(dir: &Path, version: &str, filename: &str, files_to_add: &[&str], url: String) -> InstallRequest {
+            InstallRequest {
                 id: "game".into(),
-                url: format!("http://127.0.0.1:{port}/file"),
+                url,
                 filename: filename.into(),
                 checksum: None,
                 folder: "game".into(),
@@ -2329,9 +2387,18 @@ mod tests {
                 fallback_url: None,
                 cache: None,
                 run_setup: false,
-            };
+                kept: false,
+            }
+        }
+
+        fn run(dir: &Path, req: InstallRequest) -> Result<Installed, String> {
             let (_cancel, cancelled) = tokio::sync::watch::channel(false);
             tauri::async_runtime::block_on(install(dir.parent().unwrap(), req, cancelled, |_| {}))
+        }
+
+        fn try_install(dir: &Path, version: &str, filename: &str, contents: &'static str, files_to_add: &[&str]) -> Result<Installed, String> {
+            let (port, _heard) = serve(move |_| format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{contents}", contents.len()));
+            run(dir, request(dir, version, filename, files_to_add, format!("http://127.0.0.1:{port}/file")))
         }
 
         fn install_file(dir: &Path, version: &str, filename: &str, contents: &'static str) -> Installed {
@@ -2453,6 +2520,99 @@ mod tests {
             assert_eq!(started(&dir, &["*"], "windows"), "Game.exe", "the installed one is a setup");
             fs::write(dir.join(crate::flatpak::FILE), "").unwrap();
             assert_eq!(started(&dir, &["*"], "windows"), "Game.exe", "nor another record");
+        }
+
+        #[cfg(windows)]
+        const SETUP: &str = "MZ stand-in, not a program: Nullsoft Install System";
+
+        /// Every file under `dir`, with what it holds.
+        #[cfg(windows)]
+        fn all_in(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+            let mut files: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+            files.sort();
+            files.into_iter().flat_map(|p| if p.is_dir() { all_in(&p) } else { vec![(p.clone(), fs::read(&p).unwrap())] }).collect()
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_setup_thats_kept_changes_nothing_in_the_games_folder() {
+            // Under another name, and under the game's own.
+            for filename in ["Game-Setup-1.1.exe", "Game-1.1.exe"] {
+                let (apps, dir) = folder("", &[]);
+                install_file(&dir, "1.0", "Game-1.0.exe", "the game");
+                fs::write(dir.join("save.dat"), "theirs").unwrap();
+                // A folder of the player's own beside it, however it's named.
+                fs::create_dir(apps.path().join(".game.quiver-setup")).unwrap();
+                fs::write(apps.path().join(".game.quiver-setup/notes.txt"), "theirs").unwrap();
+                let before = all_in(&dir);
+                assert!(install_file(&dir, "1.1", filename, SETUP).kept_setup.is_some());
+                assert_eq!(all_in(&dir), before, "{filename}");
+                assert_eq!(started(&dir, &["*"], "windows"), "Game.exe");
+                assert!(apps.path().join(".game.quiver-setup/notes.txt").exists());
+            }
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_kept_setup_runs_from_what_was_kept_and_stays_when_it_fails() {
+            let (apps, dir) = folder("", &[]);
+            install_file(&dir, "1.0", "Game-1.0.exe", "the game");
+            let kept = install_file(&dir, "1.1", "Game-1.1.exe", SETUP);
+            let before = all_in(apps.path());
+            let request = |checksum: &str| InstallRequest {
+                checksum: Some(checksum.into()),
+                run_setup: true,
+                kept: true,
+                ..request(&dir, "1.1", "Game-1.1.exe", &[], "http://127.0.0.1:1/gone".into())
+            };
+            // The stand-in isn't a program, so Windows won't start it: that's as far as it gets, with nothing downloaded.
+            let why = run(&dir, request(&kept.checksum)).err().unwrap();
+            assert!(!why.contains("127.0.0.1") && why != MISMATCH, "{why}");
+            assert_eq!(all_in(apps.path()), before);
+            // Another download than the one that's kept never is it.
+            assert!(run(&dir, request(&format!("sha256:{}", "a".repeat(64)))).is_err());
+            assert_eq!(all_in(apps.path()), before);
+            // A release that isn't a setup takes its place.
+            install_file(&dir, "1.2", "Game-1.2.exe", "the next game");
+            assert!(!apps.path().join(".setups").join("game").exists());
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_kept_setup_is_all_there_is_until_theres_something_to_play() {
+            let alone = |dir: &Path| install_file(dir, "1.1", "Game-1.1.exe", SETUP).kept_setup.unwrap().alone;
+            let apps = tempfile::tempdir().unwrap();
+            let new = apps.path().join("game");
+            assert!(alone(&new) && is_install(&new), "a new app, with a folder Quiver knows as its own");
+            assert!(alone(&new), "the next release of it");
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "1.0", "Game-1.0.exe", "the game");
+            assert!(!alone(&dir));
+            // Where an earlier Quiver put one down as the game.
+            fs::write(dir.join("Game.exe"), SETUP).unwrap();
+            assert!(alone(&dir));
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_setup_thats_kept_is_never_started() {
+            let (apps, dir) = folder("", &[]);
+            install_file(&dir, "1.0", "Game-1.0.exe", "the game");
+            install_file(&dir, "1.1", "Editor-1.1.exe", SETUP);
+            let data = crate::Data(apps.path().into(), std::sync::Mutex::new(apps.path().into()));
+            let target = |program: Option<&Path>, options| {
+                crate::target(&data, "game", None, &["Editor.exe".into()], false, program.map(|p| p.to_string_lossy().into()), &options)
+            };
+            assert_eq!(target(None, Default::default()).unwrap().exe, dir.join("Game.exe"));
+            let kept: Vec<_> = all_in(apps.path()).into_iter().filter(|(_, bytes)| bytes == SETUP.as_bytes()).map(|(path, _)| path).collect();
+            assert_eq!(kept.len(), 1);
+            // By its full path in either letter case, and by its path from the game's folder.
+            let up = Path::new("..").join(kept[0].strip_prefix(apps.path()).unwrap());
+            for path in [kept[0].clone(), kept[0].to_string_lossy().to_uppercase().into(), up] {
+                let chosen = crate::launch::LaunchOptions { executable: Some(path.to_string_lossy().into()), ..Default::default() };
+                assert!(target(None, chosen).is_err(), "{path:?}");
+            }
+            assert!(target(Some(&kept[0]), Default::default()).is_err());
         }
 
         #[test]
@@ -2719,6 +2879,7 @@ mod tests {
                 fallback_url: None,
                 cache: None,
                 run_setup: true,
+                kept: false,
             };
             let (_cancel, cancelled) = tokio::sync::watch::channel(false);
             tauri::async_runtime::block_on(install(apps.path(), req, cancelled, |_| {})).unwrap()

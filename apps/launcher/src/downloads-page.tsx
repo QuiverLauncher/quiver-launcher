@@ -5,13 +5,13 @@
  * library while something is happening, and the Sidebar layout's foot.
  */
 import { useState, type ReactNode } from "react";
-import { Check, Copy, Download, HardDrive, Play, ScrollText, TriangleAlert, X } from "lucide-react";
+import { Check, Copy, Download, HardDrive, Package, Play, ScrollText, TriangleAlert, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { Artwork, cardSources, coverOf } from "@quiverlauncher/ui";
-import { updateFor, useJobs, useLauncher } from "./store";
+import { getTogether, setupWaits, updateFor, useJobs, useLauncher } from "./store";
 import { downloadsLine, downloadsOf, leftOutOfUpdateAll, offersUpdates, sizeLabel, updateAllLabel, updateAllOf, updateKeysOf } from "./downloads";
 import { LauncherNotes, useLauncherUpdate } from "./update";
 import { namesOf } from "./library-tile";
@@ -137,7 +137,7 @@ export function DownloadsStrip({
       {updates && updateAllOf(downloads.updates, installs).length > 0 && (
         <button
           className="primary inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover max-[520px]:px-[9px]"
-          onClick={() => updateAllOf(downloads.updates, installs).forEach((id) => void get(catalog[id]))}
+          onClick={() => getTogether(updateAllOf(downloads.updates, installs).map((id) => catalog[id]), get)}
         >
           {downloads.updates.length === 1 ? t({ message: "Update", comment: "Button: update the one app with an update" }) : t`Update all`}
         </button>
@@ -204,7 +204,7 @@ export function DownloadsPage({
   /** An app's usual button, for a download: its progress and Cancel, or what went wrong. */
   action: (entry: Entry) => ReactNode;
 }) {
-  const { config, installs, catalog, finished, clearFinished, get, play } = useLauncher();
+  const { config, installs, catalog, finished, clearFinished, get, play, runKeptSetup } = useLauncher();
   const { downloads, jobs, entryOf, launcher } = useDownloads();
   const now: string[] = [...downloads.active, ...downloads.failed];
   // One downloading again shows under Downloading only.
@@ -281,7 +281,7 @@ export function DownloadsPage({
           updateCount > 0 && (
             <button
               className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-              onClick={() => updateAll.forEach((id) => void get(catalog[id]))}
+              onClick={() => getTogether(updateAll.map((id) => catalog[id]), get)}
             >
               {updateAllLabel(updateCount)}
             </button>
@@ -390,7 +390,7 @@ export function DownloadsPage({
               const entry = entryOf(f.id);
               return row(
                 f.id,
-                f.update ? t`Updated to ${version} · ${when}` : t`Installed ${version} · ${when}`,
+                installs[f.id].keptSetup ? t`Downloaded ${version}, but its setup hasn't run yet · ${when}` : f.update ? t`Updated to ${version} · ${when}` : t`Installed ${version} · ${when}`,
                 <span className="download-buttons flex w-full flex-wrap gap-2 md:w-auto md:flex-nowrap">
                   {f.update && entry && (
                     <button
@@ -402,9 +402,9 @@ export function DownloadsPage({
                   )}
                   <button
                     className="inline-flex flex-1 min-w-[120px] items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
-                    onClick={() => void play(f.id)}
+                    onClick={() => void (setupWaits(installs[f.id]) ? runKeptSetup(f.id) : play(f.id))}
                   >
-                    <Play size={15} /> <Trans comment="Button: start the app">Play</Trans>
+                    {setupWaits(installs[f.id]) ? <><Package size={15} /> <Trans>Run its setup</Trans></> : <><Play size={15} /> <Trans comment="Button: start the app">Play</Trans></>}
                   </button>
                 </span>,
               );

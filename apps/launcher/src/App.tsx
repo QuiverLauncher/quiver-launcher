@@ -22,7 +22,7 @@ import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/inc
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
-import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, setupWaits, skipped, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
@@ -2268,7 +2268,7 @@ function BrowseAction({ entry, onOpen }: { entry: Entry; onOpen: (e: Entry, at?:
 /** The one button a card needs: Add, Install, progress, Play or Update. `apart`: the page says why a release was withdrawn itself. */
 /** `reasonElsewhere`: a failure's reason is shown beside it (the Downloads page's row), so only its buttons here. */
 function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boolean; reasonElsewhere?: boolean }) {
-  const { config, library, installs, catalog, get, play, dismiss, setUpdates, cancel, locateInstall, setLaunch, setNotice, addToLibrary, appMoves } = useLauncher();
+  const { config, library, installs, catalog, get, play, dismiss, setUpdates, cancel, locateInstall, setLaunch, setNotice, addToLibrary, appMoves, runKeptSetup } = useLauncher();
   const job = useJob(entry.id);
   const install = installs[entry.id];
   // Its verified release was withdrawn too: Choose a version, in place of installing it.
@@ -2278,7 +2278,14 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   const noWayOff = Boolean(pulledVerified(catalog[entry.id] ?? entry));
   // On its page, Play says so when it opens the setup of the player's copy first (own-copy-setup.tsx's chip says which).
   const setsUp = apart && install && foldersOn(config.os) && copiesNeeded(catalog[entry.id] ?? entry, install, config.os).length > 0;
-  const playLabel = setsUp ? (
+  // Its download is a setup program that hasn't run, so there's nothing to play yet: that's what the button does.
+  const waits = setupWaits(install);
+  const start = () => void (waits ? runKeptSetup(entry.id) : play(entry.id));
+  const playLabel = waits ? (
+    <>
+      <Package size={15} aria-hidden="true" /> <Trans>Run its setup</Trans>
+    </>
+  ) : setsUp ? (
     <>
       <Disc3 size={15} /> <Trans comment="Button that sets up the player's copy of the game, then starts the app">Set up and play</Trans>
     </>
@@ -2369,8 +2376,8 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
               <Trans>Choose its executable…</Trans>
             </button>
           )}
-          {/* A local app has nothing to download: Try again plays it again. */}
-          <button className={secondaryBtn} onClick={() => (install?.local ? (dismiss(entry.id), void play(entry.id)) : get(entry))}>
+          {/* A local app has nothing to download: Try again plays it again. A setup that failed runs again. */}
+          <button className={secondaryBtn} onClick={() => (job.setup ? void runKeptSetup(entry.id) : install?.local ? (dismiss(entry.id), void play(entry.id)) : get(entry))}>
             <Trans>Try again</Trans>
           </button>
           <button className={secondaryBtn} onClick={() => dismiss(entry.id)}>
@@ -2468,7 +2475,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     const next = versionLabel(updateFor(catalog[entry.id] ?? entry, install)?.version);
     return withDialogs(
       <div className={actionRow}>
-        <button className={primaryBtn} onClick={() => play(entry.id)}>
+        <button className={primaryBtn} onClick={start}>
           {playLabel}
         </button>
         <button className={secondaryBtn} onClick={() => get(catalog[entry.id] ?? entry)}>
@@ -2481,7 +2488,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
     const version = versionLabel(install.version);
     return withDialogs(
       <div className={apart ? `${heroRow} pinned-action` : "row pinned-action flex flex-nowrap items-center gap-1.5"}>
-        <button className={primaryWideBtn} onClick={() => play(entry.id)}>
+        <button className={primaryWideBtn} onClick={start}>
           {playLabel}
         </button>
         {install.unverified && !install.blocked && (
@@ -2499,7 +2506,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   }
   if (install)
     return withDialogs(
-      <button className={primaryWideBtn} onClick={() => play(entry.id)}>
+      <button className={primaryWideBtn} onClick={start}>
         {playLabel}
       </button>
     );
@@ -2656,7 +2663,7 @@ function AppPage({
   /** Opens Settings directly to Saves / Sync folder. */
   onOpenSyncSettings?: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
@@ -2950,6 +2957,9 @@ function AppPage({
   const boxVersion = (v: string) => (v.length > 14 ? `${v.slice(0, 11)}…` : v);
   const earlyVersion = boxVersion(versionLabel(early?.version));
   const installedVersion = versionLabel(install?.version);
+  // Its download is a setup program that hasn't run, or isn't running now.
+  const keptSetup = job && !("error" in job) ? undefined : install?.keptSetup;
+  const keptVersion = versionLabel(keptSetup?.as.version);
   const installDir = install && foldersOn(config.os) ? placeOf(install, config.appsDir) : undefined;
   const pulledVersion = versionLabel(pulled ? pulled.version : undefined);
   const blockedWhy = install?.blocked ?? "";
@@ -3445,7 +3455,8 @@ function AppPage({
         <span className="muted text-xs text-muted">
           {versionKnown(install) ? (() => {
             const installedVersion = boxVersion(versionLabel(install.version));
-            return <Trans>Installed {installedVersion}</Trans>;
+            // With nothing but a setup program that hasn't run, there's nothing installed yet.
+            return setupWaits(install) ? <Trans>Downloaded {installedVersion}</Trans> : <Trans>Installed {installedVersion}</Trans>;
           })() : <Trans>Installed, version unknown</Trans>}
         </span>
       )}
@@ -3814,7 +3825,7 @@ function AppPage({
           })()}
 
           {/* Full-width status notices strip (only rendered when there's an alert, update, or early release) */}
-          {(showRemovedBanner || pulled || early || problem || switchable.length > 0 || install?.differs || (install && !install.local && install.updates === "pinned") || (update && hasUpdate(known, install)) || (update && install?.updates !== "pinned" && declinedUpdate(known, install)) || (install && !install.local && updatesOf(settings, install) === "auto" && skipped(known, install))) && (
+          {(showRemovedBanner || pulled || keptSetup || early || problem || switchable.length > 0 || install?.differs || (install && !install.local && install.updates === "pinned") || (update && hasUpdate(known, install)) || (update && install?.updates !== "pinned" && declinedUpdate(known, install)) || (install && !install.local && updatesOf(settings, install) === "auto" && skipped(known, install))) && (
             <div className="mt-3 flex flex-col gap-2 border-t border-line/60 pt-3">
               {showRemovedBanner && (
                 <div
@@ -3858,6 +3869,26 @@ function AppPage({
                     <span>{pulled.reason}</span>
                   </p>
                 </div>
+              )}
+              {keptSetup && (
+                <p className={`${RELEASE_PINNED_LINE_CLASS} kept-setup`} role="status">
+                  <Package size={14} aria-hidden="true" />
+                  <span>
+                    {setupWaits(install) ? (
+                      <Trans>This download is a setup program, and it hasn&apos;t run yet. Run its setup to install the app.</Trans>
+                    ) : (
+                      <Trans>{keptVersion} is a setup program, and it hasn&apos;t run yet. Play starts the version you have.</Trans>
+                    )}
+                  </span>
+                  {!setupWaits(install) && (
+                    <button type="button" className={LINK_BTN_CLASS} onClick={() => void runKeptSetup(entry.id)}>
+                      <Trans>Run its setup</Trans>
+                    </button>
+                  )}
+                  <button type="button" className={LINK_BTN_CLASS} onClick={() => haveUpdate(entry.id, keptSetup.as)}>
+                    <Trans comment="Hides the note that a version's setup program hasn't run: the player installed that version themselves">I&apos;ve installed it</Trans>
+                  </button>
+                </p>
               )}
               {early && (
                 <p className={RELEASE_PINNED_LINE_CLASS}>
@@ -5854,7 +5885,8 @@ function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnType<typ
 /**
  * A setup window that opens though "Run setup programs for me" is off (`setupAsked`): an app its setup installed, which
  * updates through it, or a Windows Installer package. Asked once for apps installed or updated together, naming them
- * all (`SetupBatch`). Running it is the default, as the player just asked for the install.
+ * all (`SetupBatch`). Running it is the default, as the player just asked for the install. The same for a download that
+ * turned out to be a setup program (`kept`), which Quiver keeps for later on a no.
  */
 export function SetupPrompt() {
   const { askingSetup, asking, choice } = useLauncher();
@@ -5864,7 +5896,9 @@ export function SetupPrompt() {
 }
 
 function SetupPromptDialog({ question }: { question: SetupAsking }) {
-  const { entries, update, resolve } = question;
+  const { entries, update, kept, resolve } = question;
+  // Not a double click's second one: it was for the question before, whose buttons were in the same place.
+  const answer = (e: React.MouseEvent, run: boolean) => e.detail < 2 && resolve(run);
   const count = entries.length;
   const name = entries[0].projectName;
   const names = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(entries.map((e) => e.projectName));
@@ -5886,13 +5920,14 @@ function SetupPromptDialog({ question }: { question: SetupAsking }) {
               : t`${name} installs with its own setup program. Quiver opens it, and you finish it there.`}
         </p>
         <p className="muted text-[13px] text-muted">
-          <Trans>To have Quiver run setup programs without asking, turn on Run setup programs for me in Settings › Apps.</Trans>
+          {kept && `${count > 1 ? t`If you keep the files, you can run their setups later from each app's page.` : t`If you keep the file, you can run its setup later from the app's page.`} `}
+          <Trans>To have Quiver run setup programs without asking, turn on Run setup programs in Settings › Apps.</Trans>
         </p>
         <div className={ROW_CLASS}>
-          <button className={`${BTN_PRIMARY} flex-1`} autoFocus onClick={() => resolve(true)}>
+          <button className={`${BTN_PRIMARY} flex-1`} autoFocus onClick={(e) => answer(e, true)}>
             {count > 1 ? t`Run their setups` : t`Run its setup`}
           </button>
-          <button className={`${BTN_SECONDARY} flex-1`} onClick={() => resolve(false)}>{count > 1 ? t`Skip them` : t`Cancel`}</button>
+          <button className={`${BTN_SECONDARY} flex-1`} onClick={(e) => answer(e, false)}>{kept ? (count > 1 ? t`Keep the files` : t`Keep the file`) : count > 1 ? t`Skip them` : t`Cancel`}</button>
         </div>
       </div>
     </Dialog>

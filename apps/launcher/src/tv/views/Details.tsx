@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Archive, ArrowUpCircle, Disc3, Download, Layers, MoreHorizontal, Play, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Archive, ArrowUpCircle, Check, Disc3, Download, Layers, MoreHorizontal, Package, Play, Puzzle, SlidersHorizontal } from "lucide-react";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
 import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
 import { resolvePackGames } from "../../packs";
@@ -19,7 +19,7 @@ import { LAYER, type ButtonHint } from "../input/router";
 import type { TvApp } from "../bridge";
 import { isInstalled } from "../bridge";
 import { resolveConsole } from "../consoles/resolve";
-import { canGet, earlyGetOffer, earlyOffer, useLauncher } from "../../store";
+import { canGet, earlyGetOffer, earlyOffer, setupWaits, useLauncher } from "../../store";
 import { copiesNeeded, ezSetupOff, setupFiles } from "../../own-copy";
 import { playTimeLabel } from "../../sidebar";
 import { versionLabel } from "../../versions";
@@ -59,7 +59,7 @@ type DetailsTab = "overview" | "readme" | "feedback";
 /** `app` as it was opened; shown live from the library when it's in it (a game from Discover may not be). */
 export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose: () => void; onMenu?: () => void }) {
   const { bridge, play, consoles } = useTv();
-  const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles } = useLauncher();
+  const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles, runKeptSetup, haveUpdate } = useLauncher();
   const [stack, setStack] = useState<TvApp[]>([opened]);
   useEffect(() => {
     setStack([opened]);
@@ -182,10 +182,23 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const feedbackShare = runsWellShare(app.entry);
 
   const next = versionLabel(app.latestVersion);
+  const waits = setupWaits(install);
+  const kept = install?.keptSetup;
+  const keptVersion = versionLabel(kept?.as.version);
+  // Its download is a setup program that hasn't run: there's nothing to play until it has, but for the version there was.
+  const runSetup: Button[] =
+    installed && kept && !isBusy(app)
+      ? [
+          { id: "run-setup", label: t`Run its setup`, icon: <Package />, run: () => void runKeptSetup(app.id) },
+          { id: "have-setup", label: t({ message: "I've installed it", comment: "Hides the note that a version's setup program hasn't run: the player installed that version themselves" }), icon: <Check />, run: () => haveUpdate(app.id, kept.as) },
+        ]
+      : [];
   const buttons: Button[] = [
-    ...(installed
+    ...(waits ? runSetup : []),
+    ...(installed && !waits
       ? [{ id: "play", label: missingEasy.length ? t`Set up & play` : HINT.play(), icon: <Play />, run: () => play(app.id) }]
       : []),
+    ...(waits ? [] : runSetup),
     ...(!installed && !isBusy(app)
       ? [{ id: "get", label: app.inLibrary ? HINT.install() : HINT.get(), icon: <Download />, run: () => void bridge.install(app.entry) }]
       : []),
@@ -456,7 +469,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                 <button
                   key={b.id}
                   type="button"
-                  className={tvDetailsButtonClass(!tabsFocused && zone === "actions" && i === at, b.id === "play" || b.id === "get", false)}
+                  className={tvDetailsButtonClass(!tabsFocused && zone === "actions" && i === at, b.id === "play" || b.id === "get" || (b.id === "run-setup" && waits), false)}
                   onMouseMove={() => {
                     setTabsFocused(false);
                     setZone("actions");
@@ -474,6 +487,15 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                 </span>
               )}
             </div>
+            {kept && !isBusy(app) && (
+              <p className="tv-details-setup m-0 text-[calc(var(--u)*14)] text-text-2">
+                {waits ? (
+                  <Trans>This download is a setup program, and it hasn&apos;t run yet. Run its setup to install the app.</Trans>
+                ) : (
+                  <Trans>{keptVersion} is a setup program, and it hasn&apos;t run yet. Play starts the version you have.</Trans>
+                )}
+              </p>
+            )}
             {early && (
               <p className="tv-details-early m-0 text-[calc(var(--u)*14)] text-text-2">
                 <EarlyStatus version={versionLabel(early.version)} releasedAt={early.releasedAt} />
@@ -505,7 +527,11 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
               )}
               {app.installedVersion && (
                 <div>
-                  <dt>{t({ message: "Installed", context: "release", comment: "The version installed, then a version" })}</dt>
+                  <dt>
+                    {waits
+                      ? t({ message: "Downloaded", context: "release", comment: "The version downloaded, then a version: its setup program hasn't run yet" })
+                      : t({ message: "Installed", context: "release", comment: "The version installed, then a version" })}
+                  </dt>
                   <dd>{versionLabel(app.installedVersion)}</dd>
                 </div>
               )}
