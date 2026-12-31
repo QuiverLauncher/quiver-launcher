@@ -216,3 +216,299 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
     await s.close();
   }
 });
+
+/** Test Port's page, with a report of each result: ada's, sam's, lin's and jo's. */
+async function reported(more = {}) {
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], ...more.state },
+    width: more.width ?? 1440,
+    height: more.height ?? 960,
+    prepare(api) {
+      api.setEntry("test-port", { recommended: 1, reportIssues: 2, reportMinor: 1, reportBroken: 1, tags: ["widescreen", "controller support", "online multiplayer", "mod support"] });
+      api.seedReview("sam", "minor", "A little stutter in menus.", Date.UTC(2026, 8, 21));
+      api.seedReview("jo", "broken", "Stops at launch.", Date.UTC(2026, 8, 22));
+    },
+  });
+  const { page } = s;
+  if (more.state?.settings) await page.locator('.sidebar-row[data-slug="test-port"]').click();
+  else await page.locator('article[data-slug="test-port"] .card-open').first().click();
+  const reviews = page.locator("section.feedback");
+  const results = reviews.getByRole("group", { name: "Filter feedback by result" });
+  return {
+    ...s,
+    reviews,
+    /** The counts at the page's top. */
+    shortcut: (label) => page.locator(".feedback-box").getByRole("button", { name: `Show ${label} reviews (1)`, exact: true }),
+    /** A result over the list, All or one of the four; `chosen` waits for it to be the one. */
+    result: (label) => results.getByRole("button", { name: new RegExp(`^${label}`) }),
+    async chosen(label, focused = true) {
+      await results.locator(`button[aria-pressed="true"]${focused ? ":focus" : ""}`, { hasText: label }).waitFor();
+      assert.equal(await results.locator('button[aria-pressed="true"]').count(), 1);
+    },
+    async shows(...expected) {
+      for (const author of ["ada", "sam", "lin", "jo"]) await reviews.getByText(author, { exact: true }).waitFor({ state: expected.includes(author) ? "visible" : "hidden" });
+    },
+  };
+}
+const EVERYONE = ["ada", "sam", "lin", "jo"];
+
+test("the counts at the page's top are shortcuts to the reviews with that result, from any tab; the row over the list chooses and clears", async () => {
+  const s = await reported();
+  try {
+    const { page, reviews, shortcut, result, chosen, shows } = s;
+    for (const [index, label] of ["Runs great", "Minor issues", "Major issues", "Doesn't run"].entries()) {
+      // From Overview by mouse or keyboard, then again from Reviews with it already chosen: still chosen, not cleared.
+      await page.getByRole("tab", { name: "Overview" }).click();
+      const go = () => (index % 2 ? shortcut(label).press("Enter") : shortcut(label).click());
+      for (let twice = 0; twice < 2; twice++) {
+        await go();
+        await chosen(label);
+        await shows(EVERYONE[index]);
+        assert.equal(await page.getByRole("tab", { name: /Reviews/ }).getAttribute("aria-selected"), "true");
+        assert.equal(await shortcut(label).getAttribute("aria-pressed"), null, "a shortcut, with no state of its own");
+      }
+    }
+    // From one result to another, and in the row by mouse, then keyboard.
+    await shortcut("Minor issues").click();
+    await chosen("Minor issues");
+    await result("All").click();
+    await shows(...EVERYONE);
+    await result("Major issues").click();
+    await shows("lin");
+    await result("All").press("Enter");
+    await chosen("All");
+    await shows(...EVERYONE);
+    await result("Doesn't run").press("Space");
+    await chosen("Doesn't run");
+    await shows("jo");
+    assert.equal(await reviews.locator(".how-it-runs button").count(), 0, "Overall health only informs");
+    await reviews.locator(".how-it-runs .runs-bar").waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the result chosen from the page's top keeps the focus as the reviews come in", async () => {
+  const s = await reported();
+  try {
+    const { page, reviews, shortcut, chosen, shows } = s;
+    let answer;
+    const answered = new Promise((done) => (answer = done));
+    await page.route(/\/reviews\b/, async (route) => (await answered, route.continue()));
+    await shortcut("Minor issues").click();
+    await chosen("Minor issues");
+    await reviews.getByRole("status", { name: "Loading player notes" }).waitFor();
+    const button = await page.evaluateHandle(() => document.activeElement);
+    answer();
+    await shows("sam");
+    await reviews.getByRole("button", { name: /^Filters/ }).waitFor();
+    // The very same button, not another drawn in its place, which the focus is lost with.
+    assert.ok(await button.evaluate((el) => el.isConnected && el === document.activeElement), "the button that had the focus still does");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Filters counts only its own filters; Reset, there with only a result chosen, clears that too", async () => {
+  const s = await reported();
+  try {
+    const { reviews, shortcut, chosen, shows } = s;
+    const filters = reviews.getByRole("button", { name: /^Filters/ });
+    const reset = reviews.getByRole("button", { name: "Reset", exact: true });
+    await shortcut("Minor issues").click();
+    await shows("sam");
+    assert.equal((await filters.innerText()).trim(), "Filters");
+    await reset.click();
+    await chosen("All", false);
+    await shows(...EVERYONE);
+    assert.equal(await reset.count(), 0);
+
+    await shortcut("Minor issues").click();
+    await filters.click();
+    await reviews.getByRole("button", { name: "With note" }).click();
+    assert.match((await filters.innerText()).trim(), /^Filters\s*1$/);
+    await reset.click();
+    await chosen("All", false);
+    assert.equal(await reviews.getByRole("button", { name: "With note" }).getAttribute("aria-pressed"), "false");
+    assert.equal((await filters.innerText()).trim(), "Filters");
+    await shows(...EVERYONE);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("with a controller, a count at the page's top leads to its result over the list; Left and A clear it, and Down goes on in the reviews", async () => {
+  const s = await reported({ width: 1280, height: 700 });
+  try {
+    const { page, shortcut, chosen, shows } = s;
+    /** Down from what has the focus, on to another control in the reviews. */
+    const down = async (when) => {
+      const from = await page.evaluateHandle(() => document.activeElement);
+      await s.tap("DPadDown");
+      const moved = (from) => document.activeElement !== from && Boolean(document.activeElement?.closest('section.feedback [role="region"]'));
+      await page.waitForFunction(moved, from, { timeout: 5000 }).catch(async () =>
+        assert.fail(`Down after ${when}: ${await page.evaluate((from) => (document.activeElement === from ? "still on " : "went to ") + document.activeElement?.outerHTML.slice(0, 200), from)}`),
+      );
+    };
+    for (const from of ["Overview", "Reviews"]) {
+      await page.getByRole("tab", { name: new RegExp(from) }).click();
+      await shortcut("Runs great").focus();
+      await s.tap("South");
+      await chosen("Runs great");
+      await shows("ada");
+      await down("choosing");
+      await down("the first Down");
+      // Again from the count, then Left to All.
+      await shortcut("Runs great").focus();
+      await s.tap("South");
+      await chosen("Runs great");
+      await s.tap("DPadLeft");
+      await s.tap("South");
+      await chosen("All");
+      await shows(...EVERYONE);
+      await down("clearing");
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+/** Where the box at the page's top, what's in it and what's beside it are. */
+const hero = (page) =>
+  page.evaluate(() => {
+    const place = (el) => {
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left, top, right, bottom };
+    };
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const [box, verdict, toggle, features, tabs] = [".feedback-box", ".feedback-box .score", ".feedback-box-toggle", '[aria-label="Features"]', '[aria-label="App sections"]'].map((selector) => place(document.querySelector(selector)));
+    return {
+      ...{ box, verdict, toggle, features, tabs },
+      play: place(document.querySelector(".feedback-box").closest(".app-hero-meta").previousElementSibling),
+      counts: all('.feedback-box [aria-label^="Show "]').map(place),
+      columns: getComputedStyle(document.querySelector('[aria-label="Features"]')).gridTemplateColumns.split(" ").length,
+      cut: [...all('[aria-label="Features"] .truncate, .feedback-box .score, .feedback-box [aria-label^="Show "]'), document.documentElement, document.querySelector(".shell > main")].filter((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).display !== "inline").map((el) => el.outerHTML.slice(0, 120)),
+    };
+  });
+const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+
+// Where the box is, as wide windows have it: over the features at the right; in a strip under Play beside them; or, on a phone, over them.
+for (const [width, height, where, columns, layout] of [[390, 844, "stacked", 2], [720, 800, "strip", 2], [960, 800, "strip", 3], [1100, 800, "strip", 2, "sidebar"], [1280, 700, "right", 2], [1440, 900, "right", 2]])
+  test(`at ${width} wide${layout ? ", beside the library's sidebar," : ""} the verdict and the counts under it fit their box, which moves nothing beside it`, async () => {
+    const s = await reported({ width, height, state: layout ? { settings: { library: { layout } } } : undefined });
+    try {
+      const { page, shortcut, chosen } = s;
+      await shortcut("Doesn't run").waitFor();
+      const at = await hero(page);
+      const { box, verdict, toggle, features, tabs, play, counts } = at;
+      const seen = JSON.stringify(at);
+      assert.equal(counts.length, 4);
+      assert.deepEqual(at.cut, [], "nothing is cut off");
+      // The verdict on the arrow's line, the counts under both, in two rows at most.
+      assert.ok(verdict.top >= toggle.top && verdict.bottom <= toggle.bottom && verdict.right <= toggle.left, seen);
+      assert.ok(counts.every((count) => count.top >= toggle.bottom), seen);
+      assert.ok(new Set(counts.map((count) => Math.round(count.top))).size <= 2, seen);
+      const inside = [verdict, toggle, ...counts];
+      assert.ok(inside.every((it) => it.left >= box.left && it.right <= box.right && it.top >= box.top && it.bottom <= box.bottom), seen);
+      inside.forEach((a, i) => inside.slice(i + 1).forEach((b) => assert.ok(apart(a, b), seen)));
+      assert.ok(box.bottom - box.top <= 100, `the box is ${box.bottom - box.top} tall`);
+      // The box in its place.
+      assert.equal(at.columns, columns, "the features' columns");
+      const wide = box.right - box.left;
+      if (where === "strip") assert.ok(box.top >= play.bottom && Math.abs(wide - 280) < 1 && Math.abs(features.left - box.right - 16) < 1 && Math.abs(features.top - box.top) < 1, seen);
+      else assert.ok(features.top >= box.bottom && Math.abs(features.left - box.left) < 1, seen);
+      if (where === "right") assert.ok(Math.abs(wide - 300) < 1 && box.left >= play.right, seen);
+      if (where === "stacked") assert.ok(box.top >= play.bottom && Math.abs(box.right - features.right) < 1, seen);
+      assert.ok(tabs.top >= Math.max(box.bottom, features.bottom), seen);
+      await shortcut("Minor issues").hover();
+      assert.deepEqual(await hero(page), at, "hovering moves nothing");
+      // In a wide window the box grows up into free room: without the counts, the features and the tabs are where they were.
+      if (where === "right") {
+        const counts = await page.addStyleTag({ content: '.feedback-box [aria-label^="Show "] { display: none }' });
+        const bare = await hero(page);
+        assert.deepEqual([bare.features, bare.tabs], [features, tabs]);
+        await counts.evaluate((el) => el.remove());
+      }
+      await shortcut("Minor issues").click();
+      await chosen("Minor issues");
+      assert.deepEqual((await hero(page)).cut, []);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+for (const [verdict, tone, reports, counts] of [
+  ["Runs great", "positive", { recommended: 4 }, ["Show Runs great reviews (4)"]],
+  ["Minor issues", "minor", { recommended: 1, reportIssues: 4, reportMinor: 4 }, ["Show Runs great reviews (1)", "Show Minor issues reviews (4)"]],
+  ["Major issues", "caution", { recommended: 2, reportIssues: 3, reportMinor: 1 }, ["Show Runs great reviews (2)", "Show Minor issues reviews (1)", "Show Major issues reviews (2)"]],
+  ["Doesn't run", "negative", { reportBroken: 3 }, ["Show Doesn't run reviews (3)"]],
+  ["Not rated yet", "muted", {}, []],
+])
+  test(`the box at the page's top says "${verdict}" as words, not a button, over only the results players gave`, async () => {
+    const s = await openApp({
+      state: { library: [{ id: "entry_test-port", slug: "test-port", addedAt: 1 }] },
+      prepare: (api) => api.setEntry("test-port", { recommended: 0, reportIssues: 0, reportMinor: 0, reportBroken: 0, ...reports }),
+    });
+    try {
+      const { page } = s;
+      await page.locator('article[data-slug="test-port"] .card-open').first().click();
+      const box = page.locator(".feedback-box");
+      await box.locator(`.score.${tone}`).waitFor();
+      assert.equal(await box.locator(".score").innerText(), verdict);
+      assert.equal(await box.locator("button .score, [role=button] .score, .score [role=button], .score button").count(), 0);
+      assert.deepEqual(await box.locator('[aria-label^="Show "]').evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))), counts);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+test("a count at the page's top scrolls only the page: the top bar stays whole, with the reviews and the chosen result in view", async () => {
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+    width: 1280,
+    height: 700,
+    prepare(api) {
+      api.setEntry("test-port", { recommended: 1, reportIssues: 13, reportMinor: 12, reportBroken: 0 });
+      // More than a page of them, so the list is long whether filtered or not.
+      for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "minor", "A little stutter in menus.", Date.UTC(2026, 8, 21, i));
+    },
+  });
+  try {
+    const { page } = s;
+    await page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const list = page.locator('section.feedback [role="region"]');
+    const check = async (when) => {
+      const at = await page.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const main = document.querySelector(".shell > main");
+        const scrolled = window.scrollY ? [`window ${window.scrollY}`] : [];
+        for (let el = main.parentElement; el; el = el.parentElement) if (el.scrollTop) scrolled.push(`${el.tagName} ${el.scrollTop}`);
+        const box = (el) => (({ top, bottom }) => ({ top, bottom }))(el.getBoundingClientRect());
+        return { scrolled, bar: box(document.querySelector(".topbar")), page: main.scrollTop, view: box(main), list: box(document.querySelector('section.feedback [role="region"]')), focus: box(document.activeElement) };
+      });
+      assert.deepEqual(at.scrolled, [], `${when}: nothing around the page scrolled`);
+      assert.ok(at.bar.top >= 0 && at.bar.bottom > at.bar.top && at.bar.bottom <= at.view.top + 1, `${when}: the top bar shows whole ${JSON.stringify(at)}`);
+      assert.ok(at.page > 0, `${when}: the page itself scrolled`);
+      assert.ok(at.list.top >= at.view.top && at.list.top < at.view.top + 150, `${when}: the reviews start near the page's top ${JSON.stringify(at)}`);
+      assert.ok(at.focus.top >= at.view.top && at.focus.bottom <= at.view.bottom, `${when}: what has the focus shows ${JSON.stringify(at)}`);
+    };
+    // From Overview, again from Reviews with it chosen, then to a result with a single review.
+    for (const [when, label] of [["from Overview", "Minor issues"], ["already chosen", "Minor issues"], ["another", "Major issues"]]) {
+      await page.locator(".feedback-box").getByRole("button", { name: new RegExp(`Show ${label}`) }).click();
+      await list.locator('button[aria-pressed="true"]:focus', { hasText: label }).waitFor();
+      await check(when);
+    }
+    await list.getByRole("button", { name: /^All/ }).press("Enter");
+    await list.getByText("Showing 1–8 of 14").waitFor();
+    await check("cleared");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

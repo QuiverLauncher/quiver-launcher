@@ -680,8 +680,11 @@ export function move(direction: Direction) {
   const among = vertical ? allowed.filter((el) => el.closest(AREAS) === area) : inBar ? all.filter((el) => bar.contains(el)) : allowed.filter(near);
   const land = (el: HTMLElement | undefined) => el && landing(direction, current, el, all);
   // Sideways, what's on its line first, however far along: from Search, the playlists on its row, not Continue playing's
-  // buttons above it, nearer by a little.
+  // buttons above it, nearer by a little. The review counts are the arrow's line too: they're under the verdict it's
+  // beside, and one alone is too far to its left for Down.
+  const counts = direction === "left" && current.matches(".feedback-box-toggle") ? current.closest(".feedback-box") : null;
   const level = vertical ? [] : among.filter((el) => {
+    if (counts?.contains(el)) return true;
     const r = el.getBoundingClientRect();
     return r.bottom > from.top && r.top < from.bottom;
   });
@@ -690,7 +693,10 @@ export function move(direction: Direction) {
   // Within the bar first, where it has a row below (the search under the playlists): wholly below, not a button a few
   // pixels lower on the same row (Group by, in the search).
   const fromBar = stuck && inStuck && direction === "down" ? (ahead(direction, current, among.filter((el) => stuck.bar.contains(el) && el.getBoundingClientRect().top >= from.bottom - 1)) ?? ahead(direction, current, among.filter((el) => !stuck.bar.contains(el)), new DOMRect(from.left, -1e5, from.width, 1))) : undefined;
-  let best = land(fromBar ?? (level.length ? ahead(direction, current, level) : undefined) ?? ahead(direction, current, among));
+  // Left from the start of a line in the library's pane: the sidebar beside it, not a control on the line above or
+  // below that starts further left (the review counts under Install).
+  const beside = direction === "left" && current.closest(".library-pane") ? among.filter((el) => el.closest(".library-sidebar")) : [];
+  let best = land(fromBar ?? (level.length ? ahead(direction, current, level) : undefined) ?? ahead(direction, current, beside) ?? ahead(direction, current, among));
   // Past more than a step of what's between (a README's text, a release's notes), a step's
   // scroll instead, until the next control is near: so the d-pad reads through it. Not past a dropdown's
   // list's last option, which would scroll the page from under it.
@@ -853,6 +859,19 @@ function reveal(el: HTMLElement) {
     const by = r.left < left || r.width > right - left ? r.left - left : r.right > right ? r.right - right : 0;
     if (by) easeTo(row, row.scrollLeft + by / zoom, "scrollLeft");
   }
+}
+
+/**
+ * The page scrolled so `el` starts at its top, inside its scroll padding and `el`'s own scroll margin. Not
+ * scrollIntoView, which where the page has no room left to scroll moves the window's frame (.shell) for the rest: that
+ * hides its overflow, but still scrolls by script, and the top bar went up out of sight.
+ */
+export function pageTo(el: HTMLElement) {
+  const page = pageArea();
+  const zoom = boxZoom();
+  const inset = page.clientTop + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+  stopEasing(page);
+  page.scrollTop += (el.getBoundingClientRect().top - page.getBoundingClientRect().top) / zoom - inset;
 }
 
 /** What scrolls sideways around a control, if anything does. */

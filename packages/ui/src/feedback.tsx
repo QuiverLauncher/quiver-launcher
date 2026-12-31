@@ -343,6 +343,7 @@ export function FeedbackFilterBar({
   hasAnyFilter,
   onReset,
   collapsible = false,
+  tiersShown = false,
   open = true,
   onOpenChange,
   activeCount = 0,
@@ -376,6 +377,8 @@ export function FeedbackFilterBar({
   onReset?: () => void;
   /** Collapse filter pills behind a compact Filters button beside the sort control (right-click clears active filters). */
   collapsible?: boolean;
+  /** With `collapsible`: keeps the result pills on a row of their own above the Filters button, not behind it. */
+  tiersShown?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   activeCount?: number;
@@ -541,44 +544,48 @@ export function FeedbackFilterBar({
   if (collapsible) {
     return (
       <div className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-expanded={open}
-              title={activeCount > 0 && onReset ? t`Filter reviews (right-click to clear)` : t`Filter reviews`}
-              onClick={() => onOpenChange?.(!open)}
-              onContextMenu={(e) => {
-                if (activeCount > 0 && onReset) {
-                  e.preventDefault();
-                  onReset();
-                }
-              }}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                open || activeCount > 0
-                  ? "border-accent bg-accent-soft text-strong hover:bg-field-hover"
-                  : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <SlidersHorizontal size={13} aria-hidden="true" />
-              <span>{t`Filters`}</span>
-              {activeCount > 0 && (
-                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold tabular-nums text-on-accent">
-                  {activeCount}
-                </span>
-              )}
-            </button>
-            {hasAnyFilter && onReset && !open && (
-              <button type="button" className="text-button text-link py-1 text-xs hover:underline" onClick={onReset}>
-                {t`Reset`}
+        {tiersShown && tierPills}
+        {/* With the results shown, too few reviews for the other filters leave nothing to open. */}
+        {(!tiersShown || showSmartFilters) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                title={activeCount > 0 && onReset ? t`Filter reviews (right-click to clear)` : t`Filter reviews`}
+                onClick={() => onOpenChange?.(!open)}
+                onContextMenu={(e) => {
+                  if (activeCount > 0 && onReset) {
+                    e.preventDefault();
+                    onReset();
+                  }
+                }}
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                  open || activeCount > 0
+                    ? "border-accent bg-accent-soft text-strong hover:bg-field-hover"
+                    : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
+                }`}
+              >
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>{t`Filters`}</span>
+                {activeCount > 0 && (
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold tabular-nums text-on-accent">
+                    {activeCount}
+                  </span>
+                )}
               </button>
-            )}
+              {hasAnyFilter && onReset && !open && (
+                <button type="button" className="text-button text-link py-1 text-xs hover:underline" onClick={onReset}>
+                  {t`Reset`}
+                </button>
+              )}
+            </div>
+            {sortButton}
           </div>
-          {sortButton}
-        </div>
-        {open && (
+        )}
+        {open && (!tiersShown || showSmartFilters) && (
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
-            {tierPills}
+            {!tiersShown && tierPills}
             {smartPills}
           </div>
         )}
@@ -593,6 +600,33 @@ export function FeedbackFilterBar({
         {sortButton}
       </div>
       {smartPills}
+    </div>
+  );
+}
+
+/** The counts of each result as buttons that show those reviews: a way in to the list, not a filter with a choice of its own. */
+export function ReviewTierButtons({ said, onOpen }: { said: Record<ReviewResult, number>; onOpen: (tier: ReviewResult) => void }) {
+  const tiers = REVIEW_TIERS.filter((tier) => said[tier] > 0);
+  if (!tiers.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {tiers.map((tier) => {
+        const label = i18n._(SHORT_REVIEW_RESULTS[tier]);
+        const count = said[tier];
+        return (
+          <button
+            key={tier}
+            type="button"
+            aria-label={t({ message: `Show ${label} reviews (${count})`, comment: "Button: opens an app's reviews with one result, as Show Minor issues reviews (3)" })}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-field px-2 py-[3px] text-[11px] leading-4 font-medium whitespace-nowrap text-text-2 transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:outline-2 focus-visible:outline-accent"
+            onClick={() => onOpen(tier)}
+          >
+            <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
+            <span>{label}</span>
+            <span className="tabular-nums text-muted">{count}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

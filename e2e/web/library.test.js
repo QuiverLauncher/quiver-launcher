@@ -122,6 +122,24 @@ test("into the library's sidebar from the app beside it, the d-pad lands on the 
   }
 });
 
+test("left from the app's Overview tab is the library's sidebar, with no row of a short list beside it, not the reviews above", async () => {
+  const two = { library: [...state.library, { id: "entry_test-remake", slug: "test-remake", addedAt: Date.now() - 86400_000 }], installs: state.installs };
+  const s2 = await openApp({ state: { ...two, settings: { library: { layout: "sidebar" } } }, height: 700 });
+  try {
+    const a = s2.app;
+    await s2.page.locator(".sidebar-row").first().waitFor();
+    await reach.install(a);
+    await s2.page.locator('.sidebar-row[data-slug="test-remake"]').click();
+    // What Left could go to instead: the review counts and their arrow, just above the tabs.
+    await s2.page.locator(".library-pane .feedback-box button").first().waitFor();
+    const from = await reach.pressOn(a, '.library-pane [aria-label="App sections"] button', "DPadLeft", { text: "Overview" });
+    assert.match(from, /^button "Overview"/);
+    assert.equal(await a.execute(() => document.activeElement?.dataset.slug), "test-remake", `not ${await reach.focused(a)}`);
+  } finally {
+    await s2.close();
+  }
+});
+
 test("Installed and Not installed are only filters: not tabs that can disagree with them", async () => {
   const tabs = await app.execute(() => [...document.querySelectorAll(".playlists button, .library-show option")].map((b) => b.innerText || b.label));
   assert.ok(tabs.some((name) => name.trim() === "All"));

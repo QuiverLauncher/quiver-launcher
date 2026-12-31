@@ -7453,10 +7453,6 @@ msgstr "Interface sounds"
 msgid "Is for"
 msgstr "Is for"
 
-#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
-msgid "Issues ({issuesCount})"
-msgstr "Issues ({issuesCount})"
-
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It closed right after starting. This is what it said:"
 msgstr "It closed right after starting. This is what it said:"
@@ -8462,6 +8458,11 @@ msgstr "Main releases only"
 msgid "Major issues"
 msgstr "Major issues"
 
+#. placeholder {0}: issuesCount - (entry.reportMinor ?? 0)
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Major issues ({0})"
+msgstr "Major issues ({0})"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "Make a copy"
 msgstr "Make a copy"
@@ -8650,6 +8651,11 @@ msgstr "Minimize"
 #: ../ui/src/index.tsx
 msgid "Minor issues"
 msgstr "Minor issues"
+
+#. placeholder {0}: entry.reportMinor ?? 0
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "Minor issues ({0})"
+msgstr "Minor issues ({0})"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Miss the tag filters from Quiver Launcher 3? Try the side panel view that holds your playlists."
@@ -9434,6 +9440,10 @@ msgstr "No installed apps to check."
 #: ../../apps/launcher/src/detail.tsx
 msgid "No loaded releases match these filters."
 msgstr "No loaded releases match these filters."
+
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+msgid "No loaded reports match yet."
+msgstr "No loaded reports match yet."
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "No loaded reviews match these filters yet."
@@ -13021,6 +13031,11 @@ msgstr "Show"
 #: ../../apps/launcher/src/App.tsx
 msgid "Show {0} in library"
 msgstr "Show {0} in library"
+
+#. Button: opens an app's reviews with one result, as Show Minor issues reviews (3)
+#: ../ui/src/feedback.tsx
+msgid "Show {label} reviews ({count})"
+msgstr "Show {label} reviews ({count})"
 
 #. A dot under the featured apps: shows that app's slide
 #: ../ui/src/discover.tsx

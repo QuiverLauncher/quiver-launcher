@@ -35,7 +35,7 @@ import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDi
 import { LaunchOptionsButton, opensOwnLauncher, outsideFolder, ownLauncherAction, useOwnLauncher } from "./launch-options";
 import { AddFilesButton, AddFilesDialogBody } from "./app-files";
 import { elsewhereNote, versionLabel, wayOffLabel } from "./versions";
-import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent } from "./feedback";
+import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent, type Result } from "./feedback";
 import { playTimeLabel } from "./sidebar";
 import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, ThreadDetails, useDiscussionCount, useDiscussionsAhead, useThread } from "./discussions";
 import { useWiderThan } from "./wide";
@@ -50,7 +50,7 @@ import { FOCUS_REST, POINTER_REST, aheadOn } from "./ahead";
 import { KeptScreen } from "./kept-screen";
 import { keepGameGrid, keepGames, keepGrid, keptEntry, keptGameGrid, keptGames, keptGrid } from "./browse-memory";
 import { ErrorBoundary } from "./boundary";
-import { FORWARD, focusShownPage, pageArea, toTop } from "./spatial";
+import { FORWARD, focusShownPage, moveFocus, pageArea, pageTo, toTop } from "./spatial";
 import { StickyBack } from "./sticky-back";
 import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
@@ -1324,6 +1324,7 @@ function BrowsePage({
   // The search among those.
   const [pagesSearch, setPagesSearch] = useState(search);
   const [gamePagesFor, setGamePagesFor] = useState(() => (rememberedGames ? gameGridKey(filters, gameSort, search) : null));
+  const [gamePagesSearch, setGamePagesSearch] = useState(search);
   // The one page that may be asked for next: the list's own next cursor, with its search and filters. None while a
   // first page is on its way (a new filter, Refresh, signing in), so a Show more still answering its observer then, or
   // one already gone, asks for nothing.
@@ -1477,7 +1478,10 @@ function BrowsePage({
             const shown = new Set(p.flatMap((q) => q.items.map((g) => g.id)));
             return [...p, { ...page, items: page.items.filter((g) => !shown.has(g.id)) }];
           });
-          if (!cursor) setGamePagesFor(key);
+          if (!cursor) {
+            setGamePagesFor(key);
+            setGamePagesSearch(query);
+          }
           setGamesLoading(false);
           setRefreshing(false);
         });
@@ -1486,6 +1490,8 @@ function BrowsePage({
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (controller.signal.aborted || request !== latestGames.current) return;
         if (cursor) askedGamePages.current.delete(cursor);
+        // As the apps' list: another search's notes don't come back while this one is tried again.
+        setGamePagesFor((listed) => (listed === key ? listed : null));
         setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setGamesLoading(false);
         setRefreshing(false);
@@ -1718,10 +1724,16 @@ function BrowsePage({
   const stickyShade = useRef<HTMLDivElement>(null);
   useStickyShade({ sentinelRef: stickySentinel, boxRef: stickyBox, shadeRef: stickyShade });
   const anyShown = gamesMode ? gameItems.length : entries.length;
+  // A new search with the same filters keeps the last list's notes till its own come, as it keeps the cards: a press on
+  // one's button was lost when it went meanwhile. The buttons change the filters, whichever search they're pressed under.
+  const newSearch = gamesMode
+    ? gamePagesSearch !== query && gamePagesFor === gameGridKey(filters, gameSort, gamePagesSearch)
+    : pagesSearch !== query && pagesFor === gridKey(filters, pagesSearch);
+  const noted = !waiting || newSearch;
   // Under either list: how many apps the filters left out of it, and a way to see them.
   const leftOut = (
     <>
-      {!waiting && left > 0 && (
+      {noted && left > 0 && (
         <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={left} one="# app here is already in your library." other="# apps here are already in your library." />{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(true)}>
@@ -1729,7 +1741,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && hiddenLeft > 0 && (
+      {noted && hiddenLeft > 0 && (
         <p className={anyShown || left ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={hiddenLeft} one="# app here is hidden." other="# apps here are hidden." />{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
@@ -1737,7 +1749,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && bothLeft > 0 && (
+      {noted && bothLeft > 0 && (
         <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={bothLeft} one="# app here is in your library and hidden." other="# apps here are in your library and hidden." />{" "}
           <button
@@ -1752,7 +1764,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && mine > 0 && (
+      {noted && mine > 0 && (
         <p className="owned-note mt-3.5 mb-0 text-center text-[13px] text-muted">
           <Trans>Apps in your library are shown here too.</Trans>{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(false)}>
@@ -2107,8 +2119,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            // With most of the first page left out there's little or nothing to scroll, so the next comes without it.
-            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1 && gameItems.length > listedGames.length / 2} />
+            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={waitsForScroll(gamePages, gameItems.length)} />
           )}
         </>
       ) : (
@@ -2159,13 +2170,19 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
+            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={waitsForScroll(pages, entries.length)} />
           )}
         </>
       )}
     </BrowseTickArea>
   );
 }
+
+/**
+ * Whether the page after these waits for the player to scroll: under a first page alone, with more than half of it
+ * showing. With less (the rest hidden or in the library), there can be nothing to scroll.
+ */
+const waitsForScroll = (pages: Page<unknown>[], shown: number) => pages.length === 1 && shown > pages[0].items.length / 2;
 
 /**
  * The catalog's Show more, which presses itself as it nears the screen, so
@@ -2848,6 +2865,21 @@ function AppPage({
       ? { manage: wantHistory, releases: wantHistory }
       : {};
   const history = useReleaseHistory(entry, (site || hasRepo) && historyFor === entry.id, source);
+  const [reviewTier, setReviewTier] = useState<Result | "all">("all");
+  const reviewList = useRef<HTMLDivElement>(null);
+  /** The reviews with one result, from the counts at the page's top. */
+  function showReviews(tier: Result) {
+    setReviewTier(tier);
+    setTab("feedback");
+    requestAnimationFrame(() => {
+      const list = reviewList.current;
+      if (!list) return;
+      pageTo(list);
+      // On to the chosen result's button over the list, for the d-pad and keyboard to go on from.
+      const chosen = list.querySelector<HTMLElement>('[role="group"] button[aria-pressed="true"]');
+      if (chosen) moveFocus(chosen);
+    });
+  }
   // Sharing feedback asked for here; signing in comes first when needed.
   const [intent, setIntent] = useState<Intent | null>(null);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -3414,6 +3446,9 @@ function AppPage({
           own={own}
           mine={mine}
           onSaved={refresh}
+          tierFilter={reviewTier}
+          setTierFilter={setReviewTier}
+          reviewList={reviewList}
           intent={intent}
           onIntentDone={() => setIntent(null)}
           onShare={share}
@@ -3795,7 +3830,7 @@ function AppPage({
                           {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
                           {site && !removed && (
                             <div className="app-feedback-spot w-full min-w-0">
-                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
+                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} onOpen={showReviews} />
                             </div>
                           )}
                         </div>

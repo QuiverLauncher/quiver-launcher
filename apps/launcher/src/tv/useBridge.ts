@@ -1,6 +1,7 @@
 /** The bridge over the live store, for TV mode's views. */
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { AppQuery, Entry, Release } from "@quiverlauncher/api";
+import { historyPage } from "../detail";
 import { useLauncher, type GetOptions, type InstallOutcome } from "../store";
 import { InstallQueue, libraryApps, toTvApp, type BridgeInput } from "./bridge";
 
@@ -98,7 +99,8 @@ export function useBridge() {
       uninstall: (id: string) => latest.current.uninstall(id),
       /** Uninstalls it, if it's installed, and takes it out of the library (and the account's), as the desktop's Remove does. */
       remove: (id: string) => latest.current.remove(id),
-      releases: (slug: string, limit?: number) => client.releases(slug, limit),
+      /** Its newest releases, those still in their 48-hour wait too. */
+      history: (slug: string) => historyPage(client, slug),
       discover: (query: AppQuery) => client.apps({ os: config.os, ...query }),
     }),
     [apps, input, config, consoles, consoleNames, choice, activeInstall, oldApps, client],

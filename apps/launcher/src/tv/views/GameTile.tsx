@@ -95,7 +95,7 @@ export const GameTile = memo(function GameTile({ app, focused, x, y, w, h, index
         {art ? (
           <SourcedImage
             key={art}
-            className={`tv-tile-art block size-full object-cover${app.fresh ? " [filter:grayscale(0.85)_brightness(0.55)]" : ""}`}
+            className={`tv-tile-art pointer-events-none block size-full object-cover${app.fresh ? " [filter:grayscale(0.85)_brightness(0.55)]" : ""}`}
             sources={cardSources(art, `${Math.round(w)}px`)}
             alt=""
             onFail={() => setFailed(art)}

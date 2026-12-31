@@ -1768,3 +1768,146 @@ test("the controller's offer with Start bound to Quick action: it says Open TV m
     await s.close();
   }
 });
+
+// ---- presses quicker than the screen draws -------------------------------------------------------------------------
+
+/** 20 games: rows of six at this size, and a last row of two. App 2 has an update. */
+const GAMES = Array.from({ length: 20 }, (_, i) => i + 1);
+const inLibrary = {
+  library: GAMES.map((n) => ({ id: `entry_app-${n}`, slug: `app-${n}`, addedAt: Date.now() - n * 1000 })),
+  installs: Object.fromEntries(GAMES.map((n) => [`entry_app-${n}`, { version: n === 2 ? "0.7.0" : "1.0.0", folder: `app-${n}`, executables: [], installedAt: Date.now() - n * 1000 }])),
+  collections: [{ key: "every", name: "Every game", tags: [], consoles: [], apps: GAMES.map((n) => `entry_app-${n}`), order: 0 }],
+};
+/** Several presses in one trip to the page, with no time to draw between them. */
+const burst = (s, ...keys) =>
+  s.page.evaluate((keys) => {
+    for (const key of keys)
+      for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+    return new Promise((done) => setTimeout(done));
+  }, keys);
+/** `games`: how many are there (Discover has the mock catalog's own three too); `above`: where Up from the top row goes. */
+const GRIDS = [
+  { grid: "All", tab: "all", state: inLibrary, games: 20, above: '.tv-topbar [data-tab="all"][data-focused="true"]' },
+  { grid: "a console's tab", tab: "console:n64", state: inLibrary, games: 20, above: '.tv-topbar [data-tab="console:n64"][data-focused="true"]' },
+  { grid: "Playlists", tab: "playlists", state: inLibrary, games: 20, above: '.tv-playlist-chip.focused[data-playlist="every"]' },
+  { grid: "Discover", tab: "discover", state: {}, games: 23, above: ".tv-chip-row.consoles .tv-filter.focused" },
+];
+
+for (const { grid, tab, state, games, above } of GRIDS)
+  test(`${grid}: presses quicker than the screen draws each go on from the game the one before moved to`, async () => {
+    const s = await openApp({
+      state: { ...state, settings: { tvMode: "on", tv: { style: "big", sort: "added" } } },
+      config: { os: "windows", arch: "x64" },
+      ready: ".tv-tab.selected",
+      prepare: (api) => api.addApps(GAMES.length, () => ({ consoles: ["n64"] })),
+    });
+    try {
+      const { page } = s;
+      const [U, D, L, R] = ["DPadUp", "DPadDown", "DPadLeft", "DPadRight"];
+      const tile = (index) => page.locator(`.tv-grid .tv-tile.focused[data-index="${index}"]`);
+      const lands = (index, what) => tile(index).waitFor().catch(async () => assert.fail(`${what}: on ${await page.locator(".tv-grid .tv-tile.focused").getAttribute("data-index").catch(() => "no game")}, not ${index}`));
+      const leave = async (by) => {
+        const was = await selectedId(s);
+        await press(s, by);
+        await s.until(async () => (await selectedId(s)) !== was);
+      };
+      const arrive = async () => {
+        if (tab === "discover") return leave("RightTrigger2");
+        while ((await selectedId(s)) !== tab) await leave("RightTrigger");
+      };
+      await arrive();
+      await lands(0, "opened");
+      // All of them there, and near enough the screen to be drawn.
+      await until(s, async () => (await page.locator(".tv-grid .tv-tile").count()) === games, `${games} games`);
+      const last = games - 1;
+
+      await burst(s, R, R);
+      await lands(2, "Right, Right");
+      await burst(s, L, L);
+      await lands(0, "Left, Left");
+      await burst(s, D, D);
+      await lands(12, "Down, Down");
+      await burst(s, U, U);
+      await lands(0, "Up, Up");
+      await burst(s, D, R, U, L);
+      await lands(0, "round four games");
+      await burst(s, R, R, R, R, R, R, R);
+      await lands(7, "past a row's end");
+      await burst(s, L, L);
+      await lands(5, "back past a row's start");
+      // Five along and round the row's end, so Up goes up a row rather than out of the grid.
+      await burst(s, R, U);
+      await lands(0, "Right to the next row, Up");
+      await burst(s, L, L);
+      await lands(last - 1, "Left round to the last game, Left");
+      await burst(s, R, R, R);
+      await lands(1, "Right round to the first game, Right");
+
+      // Up from the second row twice leaves the games for what's above them, and Down comes back to the same one.
+      await burst(s, D, U, U);
+      await page.locator(above).waitFor();
+      await press(s, D);
+      await lands(1, "Down from above");
+
+      // R3 to the first game, then Right.
+      await burst(s, D, "RightThumb", R);
+      await lands(1, "R3, Right");
+
+      // The place remembered is the last one moved to.
+      await burst(s, R, R);
+      await lands(3, "Right, Right again");
+      await leave(tab === "discover" ? "LeftTrigger2" : "RightTrigger2");
+      await leave(tab === "discover" ? "RightTrigger2" : "LeftTrigger2");
+      await lands(3, "the tab come back to");
+
+      // The other buttons are for the game moved to: Y opens its Details, A plays it (or gets it).
+      const name = await page.locator('.tv-grid [data-index="4"]').getAttribute("aria-label");
+      await burst(s, R, "North");
+      await page.locator(".tv-details").waitFor();
+      assert.match(await page.locator(".tv-details").innerText(), new RegExp(`${name}(?!\\d)`));
+      await press(s, "East");
+      await page.locator(".tv-details").waitFor({ state: "detached" });
+      const id = `entry_${name.toLowerCase().replace(" ", "-")}`;
+      const started = () => s.app.execute((cmds) => window.__calls.filter((c) => cmds.includes(c.cmd)).map((c) => c.args.id ?? c.args.request?.id), tab === "discover" ? ["install"] : ["launch"]);
+      await burst(s, L, R, "South");
+      await s.until(async () => (await started()).length > 0);
+      assert.deepEqual(await started(), [id]);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+test("All: X right after a move is for the game moved to: its update, or the list's order on a game with none", async () => {
+  const s = await openApp({
+    state: { ...inLibrary, settings: { tvMode: "on", tv: { style: "big", sort: "added" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+    prepare: (api) => api.addApps(GAMES.length, () => ({ consoles: ["n64"] })),
+  });
+  try {
+    const { page } = s;
+    const updating = () => s.app.execute(() => [...window.__installs.keys()]);
+    await press(s, "RightTrigger");
+    const at = Number(await page.locator('.tv-grid [aria-label="App 2"]').getAttribute("data-index"));
+    await page.locator('.tv-grid .tv-tile.focused[data-index="0"]').waitFor();
+    for (let i = 0; i < at; i++) await burst(s, "DPadRight");
+    await page.locator('.tv-grid .tv-tile.focused[aria-label="App 2"]').waitFor();
+    // Its update is known a moment after it's on the screen.
+    await s.until(async () => (await hints(s)).includes("X:Update"));
+
+    await burst(s, "DPadRight", "West");
+    await page.locator(".tv-sort-list").waitFor();
+    assert.deepEqual(await updating(), []);
+    await press(s, "East");
+    await page.locator(".tv-sort-list").waitFor({ state: "detached" });
+
+    await burst(s, "DPadLeft", "West");
+    await s.until(async () => (await updating()).length > 0);
+    assert.deepEqual(await updating(), ["entry_app-2"]);
+    assert.equal(await page.locator(".tv-sort-list").count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

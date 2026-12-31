@@ -1234,6 +1234,9 @@ test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top ba
 
 test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB and D-pad Up+Left/Right", async () => {
   const s2 = await openApp({
+    prepare: (api) => {
+      api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
+    },
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
     config: { os: "windows", arch: "x64" },
     ready: ".tv-tab.selected",
@@ -1252,6 +1255,16 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Feedback" }).waitFor();
     await s2.page.locator(".tv-details-feedback").waitFor();
     await press(s2, "DPadDown");
+    const tiers = s2.page.locator(".tv-details-feedback");
+    await press(s2, "DPadRight");
+    await press(s2, "DPadRight");
+    await tiers.getByRole("tab", { name: /Minor issues/, selected: true }).waitFor();
+    const major = tiers.getByRole("tab", { name: /Major issues/ });
+    await major.click();
+    assert.equal(await major.getAttribute("aria-selected"), "true");
+    await tiers.getByText("lin", { exact: true }).waitFor();
+    await major.click();
+    await tiers.getByRole("tab", { name: /All/, selected: true }).waitFor();
     // LB still steps back to README, LB again to Overview.
     await press(s2, "LeftTrigger");
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
@@ -1259,6 +1272,43 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Overview" }).waitFor();
   } finally {
     await s2.close();
+  }
+});
+
+test("TV Details' Feedback: a tier whose report is on a later page says so, with Load more for the mouse and A", async () => {
+  for (const how of ["A", "a click"]) {
+    const s2 = await openApp({
+      prepare: (api) => {
+        api.setEntry("test-port", { recommended: 13, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
+        // Newer than lin's, the one with major issues, which that leaves for the second page.
+        for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "runs", "Fine here.", Date.UTC(2026, 8, 21, i));
+      },
+      state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+      config: { os: "windows", arch: "x64" },
+      ready: ".tv-tab.selected",
+    });
+    try {
+      await press(s2, "North");
+      await s2.page.locator(".tv-details").waitFor();
+      await press(s2, "RightTrigger");
+      await press(s2, "RightTrigger");
+      const feedback = s2.page.locator(".tv-details-feedback");
+      await feedback.getByText("player11", { exact: true }).waitFor();
+      await feedback.getByRole("tab", { name: "Major issues (1)" }).click();
+      await feedback.getByText("No loaded reports match yet.").waitFor();
+      const more = feedback.getByRole("button", { name: "Load more reports" });
+      await more.waitFor();
+      if (how === "A") await press(s2, "South");
+      else await more.click();
+      await feedback.getByText("lin", { exact: true }).waitFor();
+      assert.equal(await more.count(), 0, "nothing more to load");
+      // With everything loaded, a tier with nothing in it says just that.
+      await feedback.getByRole("tab", { name: "Doesn't run (0)" }).click();
+      await feedback.getByText("No reports match this filter.").waitFor();
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
   }
 });
 
