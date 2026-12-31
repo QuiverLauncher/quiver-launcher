@@ -1017,9 +1017,20 @@ async function checkedBy(answer, { state = outdated(), list = "releases", ...opt
   // The list that says whether the newer release is an update here.
   const beforeLoad = (page) => page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => ((asked = true), answer(route)));
   const s = await tv(state, { ...options, beforeLoad });
-  await s.until(() => asked);
-  await s.page.locator(".tv-tile.focused").waitFor();
-  return s;
+  return closedUnless(s, async () => {
+    await s.until(() => asked);
+    await s.page.locator(".tv-tile.focused").waitFor();
+  });
+}
+/** `s` once `setUp` is done with it; closed if that fails, as no test has it yet to close. */
+async function closedUnless(s, setUp) {
+  try {
+    await setUp();
+    return s;
+  } catch (e) {
+    await s.close();
+    throw e;
+  }
 }
 /** A check that answers once told to. */
 function heldCheck() {
@@ -1112,6 +1123,9 @@ test("Play waiting for its update check is called off by whatever the player doe
     Discover: (s) => press(s, "RightTrigger2"),
     Details: (s) => press(s, "North"),
     "another tab, by mouse": (s) => s.page.locator(".tv-tab", { hasText: "All" }).click(),
+    "another window in front": async (s) => {
+      for (const front of [false, true]) await s.app.execute((front) => window.dispatchEvent(new Event(front ? "focus" : "blur")), front);
+    },
     "a game that started": (s) => s.emit("app-started", TAMPERED),
   };
   for (const [what, act] of Object.entries(next)) {
@@ -1158,14 +1172,12 @@ test("Play from Details waiting for its update check: Back calls it off", async 
   }
 });
 
-test("Play waiting for its update check joins the update that starts by itself: one install, then the game", async () => {
-  const updating = (s) => s.page.locator(".tv-dialog-backdrop", { hasText: "Updating to v1.0.0…" });
-  // Set for the one game, and for all of them.
-  const own = outdated({ installs: { [PORT]: inst("test-port", { version: "0.7.0", updates: "auto", lastPlayed: Date.now() - HOUR }) } });
-  const all = outdated({ settings: { autoUpdates: true } });
-  const joined = async (state) => {
-    const { answer, check } = heldCheck();
-    const s = await checkedBy(check, { state });
+const updating = (s) => s.page.locator(".tv-dialog-backdrop", { hasText: "Updating to v1.0.0…" });
+/** Play pressed during the check, which finds an update that starts by itself: Play waits for it. */
+async function joined(state = outdated({ settings: { autoUpdates: true } })) {
+  const { answer, check } = heldCheck();
+  const s = await checkedBy(check, { state });
+  return closedUnless(s, async () => {
     await stopLimit(s);
     await playFromHome(s);
     answer();
@@ -1174,8 +1186,14 @@ test("Play waiting for its update check joins the update that starts by itself: 
     await pause(300);
     assert.equal(await launched(s), 0);
     assert.deepEqual(await requests(s), [PORT]);
-    return s;
-  };
+  });
+}
+const updated = (s) => s.until(async () => (await s.app.execute(() => window.__files.installs["entry_test-port"].version)) === "1.0.0");
+
+test("Play waiting for its update check joins the update that starts by itself: one install, then the game", async () => {
+  // Set for the one game, and for all of them.
+  const own = outdated({ installs: { [PORT]: inst("test-port", { version: "0.7.0", updates: "auto", lastPlayed: Date.now() - HOUR }) } });
+  const all = outdated({ settings: { autoUpdates: true } });
   for (const state of [own, all]) {
     const s = await joined(state);
     try {
@@ -1204,13 +1222,81 @@ test("Play waiting for its update check joins the update that starts by itself: 
     await press(left, "East");
     await updating(left).waitFor({ state: "detached" });
     await finish(left, PORT);
-    await left.until(async () => (await left.app.execute(() => window.__files.installs["entry_test-port"].version)) === "1.0.0");
+    await updated(left);
     await pause(300);
     assert.equal(await launched(left), 0);
   } finally {
     await left.close();
   }
 });
+
+test("Play that joined an update is dropped when TV mode is left, with nothing left running", async () => {
+  const s = await joined();
+  try {
+    await s.page.locator(".tv-status-exit").evaluate((el) => el.click());
+    await s.page.locator(".tv-root").waitFor({ state: "detached" });
+    // The timers set with no delay from here on: a loop that waits for something sets one after another.
+    const loops = async () => {
+      await s.app.execute(() => {
+        const set = window.setTimeout;
+        window.__loops ??= ((window.setTimeout = (run, ms, ...args) => (ms || window.__loops.n++, set(run, ms, ...args))), { n: 0 });
+      });
+      await pause(300);
+      await s.app.execute(() => void (window.__loops.n = 0));
+      await pause(700);
+      return s.app.execute(() => window.__loops.n);
+    };
+    assert.equal(await loops(), 0, "while it updates");
+    await finish(s, PORT);
+    await updated(s);
+    assert.equal(await loops(), 0, "once it's updated");
+    assert.equal(await launched(s), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Play that joined an update is dropped when another game starts meanwhile", async () => {
+  const other = await joined();
+  try {
+    await other.emit("app-started", TAMPERED);
+    await updating(other).waitFor({ state: "detached" });
+    await finish(other, PORT);
+    await updated(other);
+    await pause(300);
+    assert.equal(await launched(other), 0);
+  } finally {
+    await other.close();
+  }
+});
+
+const twoFiles = (api) => api.setReleases("test-port", [{ id: "release_1.0.0", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 2), prerelease: false, assets: [asset("Port-A-linux.zip", "linux"), asset("Port-B-linux.zip", "linux")] }]);
+for (const question of [true, false])
+  test(`Update & play starts nothing when the player then ${question ? "backs out of the file question" : "stops the download"}`, async () => {
+    const s = await tv(outdated(), question ? { prepare: twoFiles } : {});
+    try {
+      await updatesKnown(s);
+      await playFromHome(s);
+      await prompt(s).waitFor();
+      await press(s, "South");
+      if (question) {
+        const files = s.page.locator(".tv-dialog-backdrop", { hasText: "Which download?" });
+        await files.waitFor();
+        await press(s, "East");
+        await files.waitFor({ state: "detached" });
+      } else {
+        await s.until(async () => (await underWay(s)).includes(PORT));
+        await failInstall(s, PORT, "cancelled");
+      }
+      await updating(s).waitFor({ state: "detached" });
+      await pause(500);
+      assert.equal(await launched(s), 0);
+      assert.equal(await s.page.locator(".tv-dialog-backdrop").count(), 0);
+      assert.equal(await s.app.execute(() => window.__files.installs["entry_test-port"].version), "0.7.0");
+    } finally {
+      await s.close();
+    }
+  });
 
 test("Play waiting for its update check asks when the update that started by itself needs the player's choice", async () => {
   const { answer, check } = heldCheck();

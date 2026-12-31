@@ -29,14 +29,9 @@ const LOOK_EVERY_MS = 25;
 
 /** Runs `then` once `checking` says no, or at `end` (of performance.now, which a changed clock doesn't move) whatever it says. Returns what calls it off. */
 export function afterCheck(checking: () => boolean, end: number, then: () => void): () => void {
-  let answered = false;
   const look = () => {
-    if (performance.now() >= end) return then();
-    // Answered, it's looked at once more: an update that starts by itself does so only after the answer shows.
-    const was = answered;
-    answered = !checking();
-    if (was && answered) return then();
-    timer = setTimeout(look, answered ? 0 : LOOK_EVERY_MS);
+    if (performance.now() < end && checking()) timer = setTimeout(look, LOOK_EVERY_MS);
+    else then();
   };
   let timer = setTimeout(look, LOOK_EVERY_MS);
   return () => clearTimeout(timer);

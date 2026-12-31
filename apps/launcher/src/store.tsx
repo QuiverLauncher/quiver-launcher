@@ -449,7 +449,7 @@ export type Launcher = {
    * `asset`: the name of the release's file the player picked, in place of the one Quiver would choose.
    * `platform`: the system whose build to install, as Windows' through Wine on Linux; later updates keep to it.
    */
-  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<"cancelled" | void>;
+  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<InstallOutcome | void>;
   /** Starts an app: `executable`, else its one program the player picked, else asks which of them, else the launcher's own choice. */
   /**
    * Starts an installed app. Without the player's copy of its game that it needs, asks for it first, unless `withoutCopy`.
@@ -514,8 +514,8 @@ export type Launcher = {
    * (`updateFor`). Not once that failed, nor for one the player pinned or skipped.
    */
   checkingUpdate: (id: string) => boolean;
-  /** The app's install or update under way now, whoever started it: how it ended ("cancelled" when it stopped for the player). */
-  installUnderWay: (id: string) => Promise<"cancelled" | void> | undefined;
+  /** The app's install or update under way now, whoever started it. */
+  installUnderWay: (id: string) => Promise<InstallOutcome> | undefined;
   /** Records the update as what's installed already, downloading nothing: the player has it (`installedAs`). */
   haveUpdate: (id: string, release: { version: string; releasedAt?: number }) => void;
   /** Sets how an installed app starts; nothing set goes back to the launcher's choice. */
@@ -635,6 +635,12 @@ export type Launcher = {
   /** The apps moving now, by id, with how far each has got. */
   appMoves: Record<string, AppMove>;
 };
+
+/**
+ * How an install or update ended. "cancelled": the player backed out of its question; "stopped": they stopped its
+ * download, or it couldn't start; "needs-choice": an automatic one that waits for the player to say something first.
+ */
+export type InstallOutcome = "installed" | "cancelled" | "stopped" | "needs-choice" | { error: string };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
 export type GetOptions = Omit<InstallOptions, "app" | "auto">;
@@ -2582,7 +2588,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // The apps moving and installing this moment, kept as they change rather than as of a render: one mustn't start
   // while the other is under way, even when both start together (an automatic update during Sort into console folders).
   const moving = useRef(new Set<string>());
-  const installing = useRef(new Map<string, Promise<"cancelled" | void>>());
+  const installing = useRef(new Map<string, Promise<InstallOutcome>>());
   // The folder the player chose for an app not installed yet (Install to…), so Try again after a failed download
   // installs there too.
   const chosenFolder = useRef(new Map<string, string>());
@@ -3599,10 +3605,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
   }, [catalog, installs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
   const fail = (id: string, error: unknown, download = false, instead?: Release) =>
     setJobs((j) => ({
       ...j,
-      [id]: { error: error instanceof Error ? error.message : String(error), ...(download ? { download: true as const } : {}), ...(instead ? { instead } : {}) },
+      [id]: { error: wordsOf(error), ...(download ? { download: true as const } : {}), ...(instead ? { instead } : {}) },
     }));
 
   /** Asks the player about something Quiver hasn't verified; resolves to whether they said to install it. */
@@ -3707,11 +3714,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return verified ? [...kept.filter((r) => sameVersion(r.version, verified)), ...kept.filter((r) => !sameVersion(r.version, verified))] : kept;
   }
 
-  async function installEntry(entry: Entry, chosen?: Release, options: InstallOptions = {}) {
+  async function installEntry(entry: Entry, chosen?: Release, options: InstallOptions = {}): Promise<InstallOutcome> {
     if (moving.current.has(entry.id)) {
       // An automatic update tries again next time.
       if (!options.auto) setNotice(t`Wait for it to finish moving, then try again.`);
-      return;
+      return "stopped";
     }
     if (options.to) chosenFolder.current.set(entry.id, options.to);
     // Installed since: an update goes where the app is.
@@ -3726,11 +3733,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
   }
 
-  async function installNow(entry: Entry, chosen: Release | undefined, options: InstallOptions) {
+  async function installNow(entry: Entry, chosen: Release | undefined, options: InstallOptions): Promise<InstallOutcome> {
     const { app, pin = false, blocked, auto = false } = options;
     const updatesByItself = updatesOf(settings, installs[entry.id]) === "auto";
     // The player's own files are never downloaded over.
-    if (isLocal(entry.id) || installs[entry.id]?.local) return;
+    if (isLocal(entry.id) || installs[entry.id]?.local) return "installed";
     forgetProgress(entry.id);
     setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } }));
     const ref = appRef(entry.id, entry.slug);
@@ -3811,7 +3818,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           if (!here || !was || !newerThan(here, was)) {
             waiting.current.set(`${entry.id}@${bare(early.version)}`, early.checkEndsAt ?? Infinity);
             setJobs(({ [entry.id]: _, ...rest }) => rest);
-            return "cancelled";
+            return "needs-choice";
           }
           early = undefined;
         } else if (!(await ask({ entry, version: early.version, reasons: early.reasons, scan: early.scan, checkEndsAt: early.checkEndsAt, early: rightAwayFor(entry.id) ? "scan" : "asked" }))) return stop("unverified_prompt");
@@ -3845,7 +3852,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           const installed = versionLabel(was.version);
           setNotice(t`${name} already has ${installed}, the newest release it can update to.`);
         }
-        return;
+        return "installed";
       }
       version = release.version;
       const settings = release.installationOverride ?? entry.launcher;
@@ -3889,7 +3896,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const waitForPlayer = (until = Infinity) => {
         waiting.current.set(`${entry.id}@${bare(release!.version)}`, until);
         setJobs(({ [entry.id]: _, ...rest }) => rest);
-        return "cancelled" as const;
+        return "needs-choice" as const;
       };
       if (!asset && kind && bestAssets(wanted(release.assets), config.os, config.arch).length && !bestAssets(wanted(release.assets), config.os, config.arch, undefined, kind).length)
         throw new Problem(
@@ -4108,12 +4115,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ).catch(() => {});
         }
       }
+      return "installed";
     } catch (error) {
       // A Windows installer's setup the player closed is cancelled too.
       if (error === "cancelled") {
         setJobs(({ [entry.id]: _, ...rest }) => rest);
         track("app_install_cancelled", { ...ref, version: version ?? null, update: Boolean(from), stage: "installing", format: format ?? null });
-        return;
+        return "stopped";
       }
       let problem = error;
       let instead: Release | undefined;
@@ -4137,6 +4145,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // By the first error: "missing" and "mismatch" say exactly what `problem` then words for the player.
       track("app_install_failed", { ...ref, version: version ?? null, update: Boolean(from), reason: reasonOf(problem), error: failureKind(error), format: format ?? null });
       captureFailure("install", problem, { ...ref, version: version ?? null, update: Boolean(from), format: format ?? null });
+      return { error: wordsOf(problem) };
     }
   }
 

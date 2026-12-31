@@ -18,6 +18,7 @@ import type { TvApp } from "../bridge";
 import type { Bridge } from "../useBridge";
 import type { TvSettings } from "../settings";
 import type { InputAction } from "../input/actions";
+import type { InputGate } from "../input/gate";
 import { LAYER, type ButtonHint, type InputRouter } from "../input/router";
 import { versionLabel } from "../../versions";
 import { Glyph } from "../views/Glyph";
@@ -39,56 +40,80 @@ import { CHECK_WAIT_MS, afterCheck, decide, noteLines, updateMatters } from "./p
 
 type Flow =
   | { kind: "ask"; app: TvApp; notes: string[] }
-  | { kind: "updating"; id: string; token: number }
+  | { kind: "updating"; id: string }
+  /** The wait for its check, or its update, is over: on to starting it, or to what Play does with what is known now. */
+  | { kind: "settled"; id: string; start: boolean }
   | { kind: "failed"; app: TvApp; error: string }
   | null;
 
 const bare = (version = "") => version.trim().replace(/^v/i, "");
 
-export function usePlayFlow({ bridge, settings, router, busy, launch, decline }: { bridge: Bridge; settings: TvSettings; router: InputRouter; busy: boolean; launch: (id: string) => void; decline: (id: string, version: string) => void }) {
+export function usePlayFlow({ bridge, settings, router, gate, inGame, asking, launch, decline }: { bridge: Bridge; settings: TvSettings; router: InputRouter; gate: InputGate; inGame: boolean; asking: boolean; launch: (id: string) => void; decline: (id: string, version: string) => void }) {
   const [flow, setFlowState] = useState<Flow>(null);
   // Async steps check the flow is still theirs: the player may have backed out meanwhile.
   const current = useRef<Flow>(null);
   const setFlow = (next: Flow) => setFlowState((current.current = next));
   /** Backed out of: drawn at once, or the next press goes to the dialog that was there. */
   const close = () => flushSync(() => setFlow(null));
-  const tokens = useRef(0);
   const latest = useRef({ bridge, settings });
   latest.current = { bridge, settings };
 
   async function updateThenLaunch(app: TvApp) {
-    const token = ++tokens.current;
-    setFlow({ kind: "updating", id: app.id, token });
-    const ended = await latest.current.bridge.updateAndWait(app.id);
-    const now = current.current;
-    if (now?.kind !== "updating" || now.token !== token) return;
-    if (ended === "stopped") {
-      // It needs the player's word first: as Play with an update that's waiting.
-      setFlow(null);
-      go(latest.current.bridge.apps.find((a) => a.id === app.id) ?? app);
-    } else if (ended) setFlow({ kind: "failed", app, error: ended.error });
-    else {
-      setFlow(null);
-      launch(app.id);
-    }
+    const mine: Flow = { kind: "updating", id: app.id };
+    setFlow(mine);
+    const outcome = await latest.current.bridge.updateAndWait(app.id);
+    if (current.current !== mine) return;
+    if (typeof outcome === "object") setFlow({ kind: "failed", app, error: outcome.error });
+    else if (outcome === "installed" || outcome === "needs-choice") setFlow({ kind: "settled", id: app.id, start: outcome === "installed" });
+    // The player's own no to the update: nothing was installed, and nothing starts.
+    else setFlow(null);
   }
 
-  /** Calls off the Play that's waiting for its game's update check. */
+  /** Stops listening for what calls off the Play that waits for its game's update check. */
   const waiting = useRef<() => void>(null);
   const stopWaiting = () => {
     waiting.current?.();
     waiting.current = null;
   };
-  useEffect(() => stopWaiting, []);
-  // A game started, or a question opened, meanwhile.
+  const callOff = () => {
+    stopWaiting();
+    if (current.current?.kind === "settled") setFlow(null);
+  };
+  // A question opened over it meanwhile.
   useEffect(() => {
-    if (busy) stopWaiting();
-  }, [busy]);
+    if (asking) callOff();
+  }, [asking]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Another game started, or TV mode was left: whatever this was about to start doesn't.
+  const drop = () => {
+    stopWaiting();
+    if (current.current) setFlow(null);
+  };
+  useEffect(() => {
+    if (inGame) drop();
+  }, [inGame]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => drop, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The check or the update is over. As a state of its own, it's drawn with what they changed in the launcher, so what
+  // happens next goes by that, not by how things were a render ago.
+  useEffect(() => {
+    if (flow?.kind !== "settled" || current.current !== flow) return;
+    const app = bridge.apps.find((a) => a.id === flow.id);
+    // An update that ended as this was drawn: how it ended is in the next one.
+    if (app?.state === "updating" && !bridge.updatingNow(flow.id)) return setFlow({ ...flow });
+    stopWaiting();
+    setFlow(null);
+    if (flow.start) return launch(flow.id);
+    if (!app || !bridge.input.installs[flow.id]) return;
+    // The launcher found the update and installs it by itself: the game starts after that.
+    if (bridge.updatingNow(flow.id)) void updateThenLaunch(app);
+    else go(app);
+  }, [flow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** The last wait's end: Play pressed again on its game goes on with the same wait. */
   const lastWait = useRef({ id: "", end: 0 });
 
   function play(id: string) {
-    stopWaiting();
+    callOff();
     const { bridge, settings } = latest.current;
     const app = bridge.apps.find((a) => a.id === id);
     if (!app) return;
@@ -96,23 +121,11 @@ export function usePlayFlow({ bridge, settings, router, busy, launch, decline }:
     const now = performance.now();
     if (lastWait.current.id !== id || lastWait.current.end <= now) lastWait.current = { id, end: now + CHECK_WAIT_MS };
     const stopCheck = afterCheck(
-      () => {
-        const { bridge } = latest.current;
-        // Or an update that started by itself is over, and what's shown is yet to say how it ended.
-        return bridge.checkingUpdate(id) || (!bridge.updatingNow(id) && bridge.apps.find((a) => a.id === id)?.state === "updating");
-      },
+      () => latest.current.bridge.checkingUpdate(id),
       lastWait.current.end,
-      () => {
-        stopWaiting();
-        const { bridge } = latest.current;
-        const now = bridge.apps.find((a) => a.id === id);
-        if (!now || !bridge.input.installs[id]) return;
-        // The launcher found it and updates it by itself: the game starts after that.
-        if (bridge.updatingNow(id)) void updateThenLaunch(now);
-        else go(now);
-      },
+      () => setFlow({ kind: "settled", id, start: false }),
     );
-    const stopListening = onMovedOn(router, stopWaiting);
+    const stopListening = onMovedOn(router, gate, callOff);
     waiting.current = () => (stopCheck(), stopListening());
   }
 

@@ -1,7 +1,7 @@
 /** The bridge over the live store, for TV mode's views. */
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { AppQuery, Entry, Release } from "@quiverlauncher/api";
-import { useLauncher, type GetOptions } from "../store";
+import { useLauncher, type GetOptions, type InstallOutcome } from "../store";
 import { InstallQueue, libraryApps, toTvApp, type BridgeInput } from "./bridge";
 
 /** One queue for the one store. */
@@ -55,11 +55,11 @@ export function useBridge() {
         });
       },
       /** As the store's `get` (Change version's, or a release taken early), in its turn: "cancelled" when the player backed out of a question. */
-      get: async (entry: Entry, release?: Release, options?: GetOptions): Promise<"cancelled" | void> => {
+      get: async (entry: Entry, release?: Release, options?: GetOptions): Promise<InstallOutcome | void> => {
         // In the library at once, as `install` has it, so Downloads shows it waiting.
         latest.current.cache([entry]);
         latest.current.add(entry);
-        let result: "cancelled" | void = undefined;
+        let result: InstallOutcome | void = undefined;
         await queue.enqueue(entry.id, async () => {
           await settle();
           result = await latest.current.get(entry, release, options);
@@ -75,30 +75,18 @@ export function useBridge() {
         }),
       /** Whether it's being updated now, by the player or by itself. */
       updatingNow: (id: string) => Boolean(latest.current.installUnderWay(id)),
-      /**
-       * Updates and waits for it, or for the update of it already under way; resolves to why it failed, or null when it
-       * worked. "stopped" when one it only waited for stopped, for the player to say something first.
-       */
-      updateAndWait: async (id: string): Promise<{ error: string } | "stopped" | null> => {
-        let stopped = false;
+      /** Updates it and says how that ended; one already under way is waited for instead. Taken out of the queue, it's "stopped". */
+      updateAndWait: async (id: string): Promise<InstallOutcome> => {
         const underWay = latest.current.installUnderWay(id);
-        if (underWay) {
-          stopped = (await underWay.catch(() => {})) === "cancelled";
-        } else {
-          await queue.enqueue(id, async () => {
-            await settle();
-            // One that started by itself meanwhile.
-            const started = latest.current.installUnderWay(id);
-            if (started) return void (await started);
-            const entry = latest.current.catalog[id];
-            if (entry) await latest.current.get(entry);
-          });
-        }
-        await settle();
-        // How it ended comes a render after it has: until then, what's here still says it's under way.
-        for (let job = latest.current.jobs[id]; job && !("error" in job); job = latest.current.jobs[id]) await settle();
-        const job = latest.current.jobs[id];
-        return job && "error" in job ? { error: job.error } : stopped ? "stopped" : null;
+        if (underWay) return underWay;
+        let outcome: InstallOutcome | void = undefined;
+        await queue.enqueue(id, async () => {
+          await settle();
+          const entry = latest.current.catalog[id];
+          // Unless it started by itself meanwhile.
+          outcome = await (latest.current.installUnderWay(id) ?? (entry && latest.current.get(entry)));
+        });
+        return outcome ?? "stopped";
       },
       /** Takes it out of the queue, or stops its download (as the desktop's Cancel download). */
       cancel: (id: string) => void (queue.cancel(id) || latest.current.cancel(id)),
