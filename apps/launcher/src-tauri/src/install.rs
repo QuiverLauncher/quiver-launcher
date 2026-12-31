@@ -2654,7 +2654,9 @@ mod tests {
             let stand_in = apps.path().join("msiexec.cmd");
             fs::write(&stand_in, "@exit /b 0\r\n").unwrap();
             std::env::set_var("QUIVER_MSIEXEC", &stand_in);
-            install_file(&dir, "build-8", "Game.msi", "8");
+            let installed = try_install(&dir, "build-8", "Game.msi", "8", &[]);
+            std::env::remove_var("QUIVER_MSIEXEC");
+            installed.unwrap();
             assert!(!dir.join(PROGRAM_FILE).exists(), "{:?}", names_in(&dir));
             assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
         }

@@ -469,8 +469,8 @@ fn follow_in_steam(app: &tauri::AppHandle, folder: &str, done: &install::Install
     let from: Vec<PathBuf> = replaced.from.iter().map(|name| dir.join(name)).collect();
     let to = dir.join(&replaced.to);
     tauri::async_runtime::spawn_blocking(move || {
-        let icon = || shortcut::program_icon(&data, &folder, &to);
-        if let Err(why) = steam::follow(&data, &folder, &from, &to, icon, |queued| wait_for_steam(&data, queued)) {
+        let waits = steam::follow(&data, &folder, &from, &to).and_then(|new| new.map_or(Ok(()), |file| wait_for_steam(&data, &file)));
+        if let Err(why) = waits {
             append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an update: {why}"));
         }
     });
@@ -2032,10 +2032,7 @@ async fn create_shortcut(app: tauri::AppHandle, request: shortcut::ShortcutReque
     let game = target(&data, &request.folder, request.dir.clone(), &request.preferred, request.wine, request.program.clone(), &request.launch)?;
     // Through Quiver, so its saves sync first and are backed up after (shortcut_play.rs).
     let target = shortcut_play::shortcut_target(&request.id);
-    let icon = shortcut_icon(&data, &request).await.or_else(|| {
-        let folder = install::plain_name(&request.folder).ok().filter(|_| cfg!(windows))?;
-        Some(shortcut::program_icon(&data.0, folder, &game.exe))
-    });
+    let icon = shortcut_icon(&data, &request).await.or_else(|| cfg!(windows).then(|| game.exe.clone()));
     let path = shortcut::desktop(&target, &request.name, icon.as_deref())?;
     Ok(format!("{} is on your desktop.", path.file_name().unwrap_or_default().to_string_lossy()))
 }
@@ -2190,7 +2187,7 @@ async fn steam_pictures(dir: PathBuf, folder: String, art: shortcut::Art) -> (Op
 
 /// What starts the game from Steam, worked out before its pictures are fetched, and its folder's name. Steam starts
 /// Quiver with --launch, so its saves sync first and are backed up after (shortcut_play.rs), unless the player bypasses
-/// Quiver. On Windows the game's own program gives its icon when the catalog has none.
+/// Quiver. On Windows the game's own program is its icon when the catalog has none.
 fn steam_target(data: &Data, request: &shortcut::ShortcutRequest, bypass: Option<bool>) -> Result<(shortcut::Target, String, Option<PathBuf>), String> {
     // Whether it can start now, said here rather than when Steam starts it.
     let game = target(data, &request.folder, request.dir.clone(), &request.preferred, request.wine, request.program.clone(), &request.launch)?;
@@ -2219,7 +2216,7 @@ async fn add_to_steam(app: tauri::AppHandle, request: shortcut::ShortcutRequest,
     let (target, folder, game_icon) = steam_target(&data, &request, bypass)?;
     steam::account()?;
     let (icon, art) = steam_pictures(data.0.clone(), folder.clone(), request.art.clone()).await;
-    let icon = icon.or_else(|| game_icon.map(|exe| shortcut::program_icon(&data.0, &folder, &exe)));
+    let icon = icon.or(game_icon);
     let ready = SteamReady { name: request.name.clone(), folder, target, icon, art };
     let done = place_in_steam(&data, ready, bypass, None)?;
     Ok(steam_message(&request.name, done, launch_how(bypass)))
@@ -2271,7 +2268,7 @@ async fn add_selected_to_steam(app: tauri::AppHandle, requests: Vec<shortcut::Sh
     while let Some(pictures) = fetching.next().await {
         let Some((request, target, folder, game_icon)) = targets.next() else { break };
         let (icon, art) = pictures.unwrap_or_default();
-        let icon = icon.or_else(|| game_icon.map(|exe| shortcut::program_icon(&data.0, &folder, &exe)));
+        let icon = icon.or(game_icon);
         let ready = SteamReady { name: request.name.clone(), folder, target, icon, art };
         match place_in_steam(&data, ready, bypass, Some(&mut batch)) {
             Ok(report) => done.push(report),
@@ -2760,7 +2757,7 @@ fn queue_steam_selected(data: &Data, all: Vec<steam::Shortcut>) -> Result<(), St
 
 /// Leaves what's in `queued` (a shortcut, or several) in the data folder `dir` to be written once Steam closes.
 fn queue_steam_file(dir: &Path, queued: &Path, what: &impl Serialize) -> Result<(), String> {
-    std::fs::write(queued, serde_json::to_vec(what).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    steam::queue(dir, queued, what)?;
     wait_for_steam(dir, queued)
 }
 
@@ -4084,6 +4081,7 @@ fn mark_version(data: State<'_, Data>, folder: String, dir: Option<String>, vers
 /// Removes an installed app; fails with "cancelled" when the player says no to Windows uninstalling it.
 #[tauri::command]
 async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -> Result<(), String> {
+    let data = app.state::<Data>().0.clone();
     let dir = app_dir(&app.state::<Data>(), &folder, dir)?;
     // Windows' uninstaller waits for the player, so not on the window's thread.
     tauri::async_runtime::spawn_blocking(move || {
@@ -4110,6 +4108,9 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
             install::remove_install(&dir, |d| trash::delete(d).or_else(|_| std::fs::remove_dir_all(d))).map_err(|e| e.to_string())?;
             #[cfg(target_os = "android")]
             install::remove_install(&dir, |d| std::fs::remove_dir_all(d)).map_err(|e| e.to_string())?;
+        }
+        if let Err(why) = steam::forget(&data, &dir) {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an uninstall: {why}"));
         }
         Ok(())
     })
@@ -4800,9 +4801,8 @@ pub fn run() {
             // Earlier versions queued a change of old shortcuts to start through Quiver. Players can choose either
             // kind now, so a change left waiting by an earlier version mustn't run.
             let _ = std::fs::remove_file(dir.join("steam-upgrade.json"));
-            // Shortcuts Add to Steam queued before Quiver last closed, still waiting for Steam to close.
-            #[cfg(windows)]
-            if !steam::queued_files(&dir).is_empty() {
+            // What was left waiting for Steam to close when Quiver last closed.
+            if steam::waiting(&dir) {
                 steam::wait_in_background(dir.clone());
             }
             // Crashes and UI errors go to quiver.log in the data folder, for bug reports.

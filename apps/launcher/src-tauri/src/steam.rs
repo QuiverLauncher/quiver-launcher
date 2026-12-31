@@ -32,9 +32,35 @@ pub enum Vdf {
 
 fn cstr(b: &[u8], i: &mut usize) -> Option<String> {
     let end = b[*i..].iter().position(|&c| c == 0)? + *i;
-    let s = String::from_utf8_lossy(&b[*i..end]).into_owned();
+    let s = text_of(&b[*i..end]);
     *i = end + 1;
     Some(s)
+}
+
+/// Where a byte that isn't UTF-8 text goes in a String: the last 256 characters there are, which nothing uses.
+const RAW: u32 = 0x10_FF00;
+
+/// Text from Steam's file. A byte that isn't UTF-8 (another program's shortcut can have some) is kept as a character
+/// of its own, for `bytes_of` to write back as it was.
+fn text_of(bytes: &[u8]) -> String {
+    let raw = |b: &u8| char::from_u32(RAW + u32::from(*b)).unwrap_or_default();
+    let mut text = String::new();
+    for chunk in bytes.utf8_chunks() {
+        text.push_str(chunk.valid());
+        text.extend(chunk.invalid().iter().map(raw));
+    }
+    text
+}
+
+fn bytes_of(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for c in text.chars() {
+        match u8::try_from(u32::from(c).wrapping_sub(RAW)) {
+            Ok(raw) => bytes.push(raw),
+            Err(_) => bytes.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    bytes
 }
 
 fn parse_map(b: &[u8], i: &mut usize) -> Option<Vec<(String, Vdf)>> {
@@ -79,12 +105,12 @@ fn write_map(items: &[(String, Vdf)], out: &mut Vec<u8>) {
             Vdf::U64(_) => 7,
         };
         out.push(kind);
-        out.extend(key.as_bytes());
+        out.extend(bytes_of(key));
         out.push(0);
         match value {
             Vdf::Map(m) => write_map(m, out),
             Vdf::Str(s) => {
-                out.extend(s.as_bytes());
+                out.extend(bytes_of(s));
                 out.push(0);
             }
             Vdf::Int(v) => out.extend(v.to_le_bytes()),
@@ -111,7 +137,7 @@ pub fn app_id(exe: &str, name: &str) -> u32 {
 }
 
 /// What gets written, worked out up front so a waiting copy needs nothing else.
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Shortcut {
     pub name: String,
     /// Quoted, as Steam stores it.
@@ -138,63 +164,6 @@ pub struct Shortcut {
     /// be the last one by the time Steam closes.
     #[serde(default)]
     pub account: Option<u32>,
-    /// Nothing to add: an update's change to the shortcuts Quiver made for a game, in every account, with the rest of
-    /// this empty but `shortcut_path`.
-    #[serde(default)]
-    pub moved: Option<Moved>,
-}
-
-/// A game's program an update put another in place of, under another name.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Moved {
-    /// The files it was before, by their full paths: more than one when Steam stayed open over several updates.
-    pub from: Vec<String>,
-    pub to: String,
-    /// The icon for a shortcut that has the old file as its own.
-    pub icon: String,
-}
-
-impl Moved {
-    /// Whether a path in a shortcut, quoted or not, is exactly one of the old files.
-    fn was(&self, path: &str) -> bool {
-        self.from.iter().any(|old| same_path(unquoted(path), old))
-    }
-
-    /// Changes the program of a shortcut that starts an old file, and its icon if it's one, and nothing else: its name,
-    /// launch options and app id stay. One with no app id of its own is left alone, as Steam would work out another for it.
-    fn apply(&self, m: &mut Vec<(String, Vdf)>) -> bool {
-        if id_in(m).is_none_or(|id| id == 0) {
-            return false;
-        }
-        let mut changed = false;
-        for (key, value) in m {
-            let Vdf::Str(path) = value else { continue };
-            if !self.was(path) {
-                continue;
-            }
-            if key.eq_ignore_ascii_case("exe") {
-                *path = if path.starts_with('"') { format!("\"{}\"", self.to) } else { self.to.clone() };
-                changed = true;
-            } else if key.eq_ignore_ascii_case("icon") {
-                *path = self.icon.clone();
-                changed = true;
-            }
-        }
-        changed
-    }
-}
-
-fn unquoted(path: &str) -> &str {
-    path.strip_prefix('"').and_then(|p| p.strip_suffix('"')).unwrap_or(path)
-}
-
-/// Whether two full paths are written the same, as the system compares them.
-fn same_path(a: &str, b: &str) -> bool {
-    if cfg!(windows) {
-        a.replace('/', "\\").to_lowercase() == b.replace('/', "\\").to_lowercase()
-    } else {
-        a == b
-    }
 }
 
 fn quoted(path: &Path) -> String {
@@ -208,23 +177,6 @@ pub fn options_of(args: &[String]) -> String {
 }
 
 impl Shortcut {
-    /// A shortcut still waiting for Steam to close, changed as the ones in Steam are.
-    fn follow(&mut self, moved: &Moved) {
-        if let Some(waiting) = &mut self.moved {
-            if moved.was(&waiting.to) {
-                waiting.from.push(std::mem::replace(&mut waiting.to, moved.to.clone()));
-                waiting.icon = moved.icon.clone();
-            }
-            return;
-        }
-        if moved.was(&self.exe) {
-            self.exe = format!("\"{}\"", moved.to);
-        }
-        if moved.was(&self.icon) {
-            self.icon = moved.icon.clone();
-        }
-    }
-
     /// Where Steam's live add isn't used: on Linux, shortcuts come from a `.desktop` (Launcher::shortcut).
     #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub fn new(name: &str, target: &crate::shortcut::Target, icon: Option<&Path>) -> Shortcut {
@@ -268,7 +220,10 @@ impl Shortcut {
             shortcut_path: String::new(),
             icon: icon.map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
             proton,
-            ..Default::default()
+            art: Vec::new(),
+            appid: None,
+            drop_proton: false,
+            account: None,
         }
     }
 }
@@ -431,7 +386,6 @@ impl Launcher {
             // game Steam runs with its own Proton keeps it.
             drop_proton: !target.steam_proton,
             account: None,
-            moved: None,
         }
     }
 }
@@ -514,7 +468,7 @@ fn made_by_quiver(m: &[(String, Vdf)], desktop: &str) -> bool {
 }
 
 /// Adds or updates each shortcut in a shortcuts.vdf's contents; returns their app ids, none for one to change by its
-/// id that isn't there, or for an update's change (`Moved`).
+/// id that isn't there.
 pub fn upsert_all(file: Option<&[u8]>, all: &[Shortcut]) -> Result<(Vec<u8>, Vec<Option<u32>>), String> {
     let mut root = match file {
         Some(bytes) => parse(bytes).ok_or("Steam's shortcuts file couldn't be read.")?,
@@ -532,15 +486,6 @@ pub fn upsert_all(file: Option<&[u8]>, all: &[Shortcut]) -> Result<(Vec<u8>, Vec
 }
 
 fn upsert_one(list: &mut Vec<(String, Vdf)>, s: &Shortcut) -> Option<u32> {
-    if let Some(moved) = &s.moved {
-        for (_, entry) in list {
-            match entry {
-                Vdf::Map(m) if made_by_quiver(m, &s.shortcut_path) => _ = moved.apply(m),
-                _ => {}
-            }
-        }
-        return None;
-    }
     let get = |m: &[(String, Vdf)], key: &str| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.clone());
     let ours = |m: &[(String, Vdf)]| {
         if let Some(id) = s.appid {
@@ -924,142 +869,6 @@ pub fn apply_all(all: &[Shortcut]) -> Result<(), String> {
 
 /// apply_all against the Steam install folders at `roots`, with Steam closed.
 fn apply_all_in(roots: &[PathBuf], all: &[Shortcut]) -> Result<(), String> {
-    let (moves, added): (Vec<Shortcut>, Vec<Shortcut>) = all.iter().cloned().partition(|s| s.moved.is_some());
-    let done = add_all_in(roots, &added);
-    let moved = move_all_in(roots, &moves);
-    done.and(moved)
-}
-
-/// Every account's folder with shortcuts in it.
-fn accounts_with_shortcuts(roots: &[PathBuf]) -> Vec<PathBuf> {
-    let users = roots.iter().filter_map(|root| std::fs::read_dir(root.join("userdata")).ok()).flat_map(|users| users.flatten());
-    users
-        .filter(|user| account_id_of(&user.path()).is_some_and(|id| id != 0))
-        .map(|user| user.path())
-        .filter(|user| user.join("config/shortcuts.vdf").is_file())
-        .collect()
-}
-
-/// Whether the account at `user` has a shortcut one of `moves` would change; an error when its file can't be read.
-fn has_moved(user: &Path, moves: &[Shortcut]) -> Result<bool, String> {
-    let list = shortcuts_in(user).ok_or("Steam's shortcuts file couldn't be read, so it was left as it is.")?;
-    Ok(list.into_iter().any(|mut m| moves.iter().any(|s| made_by_quiver(&m, &s.shortcut_path) && s.moved.as_ref().is_some_and(|moved| moved.apply(&mut m)))))
-}
-
-/// Makes updates' changes in every account's shortcuts. One account's file that can't be read doesn't keep the others
-/// from theirs, and a file with nothing to change isn't written.
-fn move_all_in(roots: &[PathBuf], moves: &[Shortcut]) -> Result<(), String> {
-    let mut done = Ok(());
-    if moves.is_empty() {
-        return done;
-    }
-    for user in accounts_with_shortcuts(roots) {
-        let file = user.join("config/shortcuts.vdf");
-        let moved = Lock::take(&file).and_then(|_lock| if has_moved(&user, moves)? { write_all(&file, moves).map(|_| ()) } else { Ok(()) });
-        done = done.and(moved);
-    }
-    done
-}
-
-/// Has the Steam shortcuts Quiver made for an app start `to`, which an update put in place of the files `from`. While
-/// Steam is open they wait for it to close, in a file in the data folder `data`, handed to `wait`. `icon` gives the
-/// icon for a shortcut whose own was an old file, asked for only when there's a shortcut to change.
-pub fn follow(
-    data: &Path,
-    folder: &str,
-    from: &[PathBuf],
-    to: &Path,
-    icon: impl FnOnce() -> PathBuf,
-    wait: impl Fn(&Path) -> Result<(), String>,
-) -> Result<(), String> {
-    follow_in(&steam_roots(), &running, data, folder, from, to, icon, wait)
-}
-
-fn follow_in(
-    roots: &[PathBuf],
-    open: &dyn Fn() -> bool,
-    data: &Path,
-    folder: &str,
-    from: &[PathBuf],
-    to: &Path,
-    icon: impl FnOnce() -> PathBuf,
-    wait: impl Fn(&Path) -> Result<(), String>,
-) -> Result<(), String> {
-    // Apps updated together take turns with the files queued.
-    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-    let text = |p: &Path| p.to_string_lossy().into_owned();
-    let mut moved = Moved { from: from.iter().map(|p| text(p)).collect(), to: text(to), icon: String::new() };
-    let scripted = move_script(&data.join("steam").join(format!("{folder}.sh")), &moved);
-    let mut s = Shortcut { shortcut_path: text(&Launcher::desktop_at(data, folder)), moved: Some(moved.clone()), ..Default::default() };
-    let mut read = Ok(());
-    let mut found = false;
-    for user in accounts_with_shortcuts(roots) {
-        match has_moved(&user, std::slice::from_ref(&s)) {
-            Ok(has) => found |= has,
-            Err(why) => read = Err(why),
-        }
-    }
-    // What's still waiting for Steam to close names the old file too.
-    let waiting: Vec<(PathBuf, Vec<Shortcut>)> = queued_files(data)
-        .into_iter()
-        .filter_map(|file| Some((file.clone(), queued(&std::fs::read(file).ok()?)?)))
-        .filter(|(_, all)| all.iter().any(|s| moved.was(&s.exe) || moved.was(&s.icon) || s.moved.as_ref().is_some_and(|m| moved.was(&m.to))))
-        .collect();
-    if !found && waiting.is_empty() {
-        return scripted.and(read);
-    }
-    moved.icon = text(&icon());
-    s.moved = Some(moved.clone());
-    let mut queue = Ok(());
-    for (file, mut all) in waiting {
-        all.iter_mut().for_each(|s| s.follow(&moved));
-        queue = queue.and(write_queue(&file, &all));
-    }
-    if found {
-        let direct = if open() { None } else { Some(move_all_in(roots, std::slice::from_ref(&s))) };
-        match direct {
-            Some(Ok(())) => {}
-            // Left as it is: a file that can't be read, say.
-            Some(Err(why)) if !open() => queue = queue.and(Err(why)),
-            // Steam is open, or opened meanwhile.
-            _ => {
-                let file = data.join(format!("steam-moved-{folder}.json"));
-                let mut all = std::fs::read(&file).ok().and_then(|b| queued(&b)).unwrap_or_default();
-                all.push(s);
-                queue = queue.and(write_queue(&file, &all)).and_then(|()| wait(&file));
-            }
-        }
-    }
-    scripted.and(read).and(queue)
-}
-
-/// Writes a file queued for when Steam closes, whole or not at all.
-fn write_queue(file: &Path, all: &[Shortcut]) -> Result<(), String> {
-    let temp = file.with_extension("json.part");
-    let bytes = serde_json::to_vec(all).map_err(|e| e.to_string())?;
-    std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, file)).map_err(|e| e.to_string())
-}
-
-/// Changes the old file to the new one in the script a Linux shortcut runs (Launcher::write), if there is one.
-fn move_script(script: &Path, moved: &Moved) -> Result<(), String> {
-    let Ok(text) = std::fs::read_to_string(script) else { return Ok(()) };
-    let to = shell_word(&moved.to);
-    // As script_text writes it: a word of its own, after `exec` or what it runs through.
-    let updated = moved.from.iter().fold(text.clone(), |text, old| {
-        let old = shell_word(old);
-        text.replace(&format!(" {old} "), &format!(" {to} ")).replace(&format!(" {old}\n"), &format!(" {to}\n"))
-    });
-    if updated == text {
-        return Ok(());
-    }
-    let temp = script.with_extension("sh.part");
-    // A copy first, for its right to run.
-    std::fs::copy(script, &temp).and_then(|_| std::fs::write(&temp, updated)).and_then(|()| std::fs::rename(&temp, script)).map_err(|e| e.to_string())
-}
-
-/// apply_all_in for the shortcuts to add or change by name or id.
-fn add_all_in(roots: &[PathBuf], all: &[Shortcut]) -> Result<(), String> {
     let mut accounts: Vec<((PathBuf, PathBuf), Vec<Shortcut>)> = Vec::new();
     for s in all {
         let found = choose(roots, s.account, None).ok_or_else(|| NO_STEAM.to_string())?;
@@ -1126,9 +935,214 @@ pub fn write_all(file: &Path, all: &[Shortcut]) -> Result<Vec<Option<u32>>, Stri
     if let Some(old) = &current {
         backup(file, old)?;
     }
-    let temp = file.with_extension("vdf.quiver.tmp");
-    std::fs::write(&temp, bytes).and_then(|_| std::fs::rename(&temp, file)).map_err(|e| e.to_string())?;
+    write_whole(file, &bytes)?;
     Ok(ids)
+}
+
+/// Writes a file whole or not at all.
+fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let temp = file.with_added_extension("quiver.tmp");
+    std::fs::write(&temp, bytes).and_then(|_| std::fs::rename(&temp, file)).map_err(|e| e.to_string())
+}
+
+/// A game's program an update put another in place of under another name, for the Steam shortcuts that start it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Moved {
+    /// The app's launcher file, which a shortcut Steam added itself names.
+    desktop: String,
+    /// The files it was before, by their full paths: more than one when Steam stayed open over several updates.
+    from: Vec<String>,
+    to: String,
+}
+
+/// Whether two full paths are written the same, as the system compares them.
+fn same_path(a: &str, b: &str) -> bool {
+    let plain = |p: &str| if cfg!(windows) { p.replace('/', "\\").to_lowercase() } else { p.into() };
+    plain(a) == plain(b)
+}
+
+impl Moved {
+    fn was(&self, path: &str) -> bool {
+        self.from.iter().any(|old| same_path(path, old))
+    }
+
+    /// Changes the program, and the icon, of a shortcut Quiver made when it's exactly an old file, and nothing else: its
+    /// name, launch options and app id stay. One with no app id is left alone, as Steam would work out another for it.
+    fn apply(&self, m: &mut [(String, Vdf)]) -> bool {
+        if id_in(m).is_none_or(|id| id == 0) || !made_by_quiver(m, &self.desktop) {
+            return false;
+        }
+        let mut changed = false;
+        for (key, value) in m {
+            let Vdf::Str(path) = value else { continue };
+            let bare = path.strip_prefix('"').and_then(|p| p.strip_suffix('"'));
+            if (key.eq_ignore_ascii_case("exe") || key.eq_ignore_ascii_case("icon")) && self.was(bare.unwrap_or(path)) {
+                *path = if bare.is_some() { format!("\"{}\"", self.to) } else { self.to.clone() };
+                changed = true;
+            }
+        }
+        changed
+    }
+}
+
+/// Every account's shortcuts.vdf.
+fn shortcut_files(roots: &[PathBuf]) -> Vec<PathBuf> {
+    let users = roots.iter().filter_map(|root| std::fs::read_dir(root.join("userdata")).ok()).flat_map(|users| users.flatten());
+    users.map(|user| user.path().join("config/shortcuts.vdf")).filter(|file| file.is_file()).collect()
+}
+
+/// A shortcuts.vdf's contents with updates' changes made; none when there's nothing to change.
+fn moved_in(bytes: &[u8], moves: &[Moved]) -> Result<Option<Vec<u8>>, String> {
+    const LEFT: &str = "Steam's shortcuts file couldn't be read, so it was left as it is.";
+    // One that wouldn't be written back exactly as it was is left alone too.
+    let mut root = parse(bytes).filter(|root| write(root) == bytes).ok_or(LEFT)?;
+    let Some((_, Vdf::Map(list))) = root.iter_mut().find(|(k, _)| k.eq_ignore_ascii_case("shortcuts")) else { return Err(LEFT.into()) };
+    let mut changed = false;
+    for (_, entry) in list {
+        let Vdf::Map(m) = entry else { continue };
+        for moved in moves {
+            changed |= moved.apply(m);
+        }
+    }
+    Ok(changed.then(|| write(&root)))
+}
+
+/// Makes updates' changes in every account's shortcuts, Steam closed. One account's file that can't be read doesn't keep
+/// the others from theirs. A program that's gone since is never put in a shortcut.
+fn move_all_in(roots: &[PathBuf], moves: &[Moved]) -> Result<(), String> {
+    let moves: Vec<Moved> = moves.iter().filter(|m| Path::new(&m.to).is_file()).cloned().collect();
+    let mut done = Ok(());
+    if moves.is_empty() {
+        return done;
+    }
+    for file in shortcut_files(roots) {
+        let moved = Lock::take(&file).and_then(|_lock| {
+            let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+            let Some(updated) = moved_in(&bytes, &moves)? else { return Ok(()) };
+            backup(&file, &bytes)?;
+            write_whole(&file, &updated)
+        });
+        done = done.and(moved);
+    }
+    done
+}
+
+/// The updates' changes waiting for Steam to close, in the data folder. Not named as what Add to Steam queues: an
+/// earlier Quiver would take it for a shortcut to add.
+fn moves_file(data: &Path) -> PathBuf {
+    data.join("moved-in-steam.json")
+}
+
+fn read_moves(data: &Path) -> Vec<Moved> {
+    std::fs::read(moves_file(data)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn write_moves(data: &Path, moves: &[Moved]) -> Result<(), String> {
+    match moves {
+        [] => std::fs::remove_file(moves_file(data))
+            .or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+            .map_err(|e| e.to_string()),
+        _ => write_whole(&moves_file(data), &serde_json::to_vec(moves).map_err(|e| e.to_string())?),
+    }
+}
+
+/// Held while what waits for Steam to close is read, written or applied, by every copy of Quiver: always taken before
+/// the lock on Steam's own file. The system lets go of it when a copy ends.
+fn waiting_lock(data: &Path) -> Result<std::fs::File, String> {
+    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(data.join("steam-waiting.lock"));
+    file.and_then(|file| file.lock().map(|()| file)).map_err(|e| format!("Couldn't lock what waits for Steam to close: {e}"))
+}
+
+/// Leaves shortcuts in `file`, in the data folder `data`, for when Steam closes.
+pub fn queue(data: &Path, file: &Path, what: &impl Serialize) -> Result<(), String> {
+    let _lock = waiting_lock(data)?;
+    write_whole(file, &serde_json::to_vec(what).map_err(|e| e.to_string())?)
+}
+
+/// Whether anything waits for Steam to close.
+pub fn waiting(data: &Path) -> bool {
+    moves_file(data).exists() || !queued_files(data).is_empty()
+}
+
+/// Has the Steam shortcuts Quiver made for an app start `to`, which an update put in place of the files `from`: at once,
+/// or left waiting while Steam is open. Returns the file for a new waiting copy to be started with, when none waits yet.
+pub fn follow(data: &Path, folder: &str, from: &[PathBuf], to: &Path) -> Result<Option<PathBuf>, String> {
+    follow_in(&steam_roots(), &running, data, folder, from, to)
+}
+
+fn follow_in(roots: &[PathBuf], open: &dyn Fn() -> bool, data: &Path, folder: &str, from: &[PathBuf], to: &Path) -> Result<Option<PathBuf>, String> {
+    let text = |p: &Path| p.to_string_lossy().into_owned();
+    let mut moved = Moved { desktop: text(&Launcher::desktop_at(data, folder)), from: from.iter().map(|p| text(p)).collect(), to: text(to) };
+    let scripted = move_script(&data.join("steam").join(format!("{folder}.sh")), &moved);
+    let _lock = waiting_lock(data)?;
+    let fresh = !waiting(data);
+    // One still waiting to become what's replaced now goes straight to the new one.
+    let (earlier, mut moves): (Vec<Moved>, Vec<Moved>) = read_moves(data).into_iter().partition(|m| m.desktop == moved.desktop && moved.was(&m.to));
+    moved.from.extend(earlier.into_iter().flat_map(|m| m.from));
+    moved.from.retain(|old| !same_path(old, &moved.to));
+    // While Steam is open, only for a shortcut that's there, or one that waits to be added.
+    let has = |file: &PathBuf| std::fs::read(file).is_ok_and(|b| matches!(moved_in(&b, std::slice::from_ref(&moved)), Ok(Some(_))));
+    if !open() || !queued_files(data).is_empty() || shortcut_files(roots).iter().any(has) {
+        moves.push(moved);
+    }
+    // Written down first, so a Quiver that ends here makes the change when it starts again.
+    write_moves(data, &moves)?;
+    let applied = apply_waiting(roots, open, data);
+    scripted.and(applied)?;
+    Ok((fresh && waiting(data)).then(|| moves_file(data)))
+}
+
+/// Forgets the changes waiting for an app that's uninstalled from `dir`.
+pub fn forget(data: &Path, dir: &Path) -> Result<(), String> {
+    if !moves_file(data).exists() {
+        return Ok(());
+    }
+    let _lock = waiting_lock(data)?;
+    let mut moves = read_moves(data);
+    moves.retain(|m| Path::new(&m.to).parent() != Some(dir));
+    write_moves(data, &moves)
+}
+
+/// Makes everything that waits for Steam to close, with `waiting_lock` held. What Add to Steam queued goes first, so an
+/// update since reaches those shortcuts too. Steam open, or opened meanwhile, it may write its own copy over an update's
+/// change as it closes: that stays to be made again.
+fn apply_waiting(roots: &[PathBuf], open: &dyn Fn() -> bool, data: &Path) -> Result<(), String> {
+    if open() {
+        return Ok(());
+    }
+    let files = queued_files(data);
+    let all: Vec<Shortcut> = files.iter().filter_map(|file| queued(&std::fs::read(file).ok()?)).flatten().collect();
+    let added = apply_all_in(roots, &all);
+    let moved = move_all_in(roots, &read_moves(data));
+    let closed = !open();
+    // Written, or not writable with Steam closed (its file can't be read, say): either way not tried again.
+    if added.is_ok() || closed {
+        for file in files {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+    if closed {
+        write_moves(data, &[])?;
+        return added.and(moved);
+    }
+    Ok(())
+}
+
+/// Changes the old file to the new one in the script a Linux shortcut runs (Launcher::write), if there is one.
+fn move_script(script: &Path, moved: &Moved) -> Result<(), String> {
+    let Ok(text) = std::fs::read_to_string(script) else { return Ok(()) };
+    let to = shell_word(&moved.to);
+    // As script_text writes it: a word of its own.
+    let updated = moved.from.iter().fold(text.clone(), |text, old| {
+        let old = shell_word(old);
+        text.replace(&format!(" {old} "), &format!(" {to} ")).replace(&format!(" {old}\n"), &format!(" {to}\n"))
+    });
+    if updated == text {
+        return Ok(());
+    }
+    let temp = script.with_added_extension("quiver.tmp");
+    // A copy first, for its right to run.
+    std::fs::copy(script, &temp).and_then(|_| std::fs::write(&temp, updated)).and_then(|()| std::fs::rename(&temp, script)).map_err(|e| e.to_string())
 }
 
 /// The number of shortcuts in a shortcuts.vdf's contents.
@@ -1401,10 +1415,9 @@ pub fn queued(bytes: &[u8]) -> Option<Vec<Shortcut>> {
     serde_json::from_slice::<Vec<Shortcut>>(bytes).ok().or_else(|| serde_json::from_slice::<Shortcut>(bytes).ok().map(|s| vec![s]))
 }
 
-/// The files Add to Steam and updates left in the data folder for when Steam closes (`steam-<folder>.json`,
-/// `steam-selected-<time>.json`, `steam-moved-<folder>.json`), oldest first, so a later change to the same shortcut wins.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn queued_files(data: &Path) -> Vec<PathBuf> {
+/// The files Add to Steam left in the data folder for when Steam closes (`steam-<folder>.json`,
+/// `steam-selected-<time>.json`), oldest first, so a later change to the same shortcut wins.
+fn queued_files(data: &Path) -> Vec<PathBuf> {
     let mut found: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(data)
         .map(|entries| {
             entries
@@ -1422,80 +1435,62 @@ pub fn queued_files(data: &Path) -> Vec<PathBuf> {
 }
 
 /// Whether this Quiver is already waiting for Steam to close (wait_in_background).
-#[cfg(windows)]
 static WAITING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Waits, on a thread of this Quiver's, for Steam to close, then writes every shortcut queued in the data folder `data`.
-/// One wait at a time takes them all, however many games or batches were queued.
-#[cfg(windows)]
+/// Waits, on a thread of this Quiver's, for Steam to close, then writes everything that waits for it in the data folder
+/// `data`. One wait at a time takes them all, however many games or batches were queued.
 pub fn wait_in_background(data: PathBuf) {
     use std::sync::atomic::Ordering::SeqCst;
     if WAITING.swap(true, SeqCst) {
         return;
     }
     std::thread::spawn(move || loop {
-        apply_queued(&data, || std::thread::sleep(Duration::from_secs(1)));
+        let done = wait_until_closed(&data);
         WAITING.store(false, SeqCst);
         // One queued just as this wait ended: wait for it too, unless another wait has started.
-        if queued_files(&data).is_empty() || WAITING.swap(true, SeqCst) {
+        if !done || !waiting(&data) || WAITING.swap(true, SeqCst) {
             return;
         }
     });
 }
 
-/// Waits until nothing is queued in `data`: once Steam has stayed closed a few seconds, everything queued so far goes
-/// in one write. Steam saves its own copy of shortcuts.vdf as it exits, and may start again at once (a Steam Deck
-/// switching to Game Mode), so it has to stay closed for a while first. `tick` waits a second between looks.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn apply_queued(data: &Path, tick: impl Fn()) {
-    let mut closed = 0;
-    loop {
-        let files = queued_files(data);
-        if files.is_empty() {
-            return;
-        }
-        closed = if running() { 0 } else { closed + 1 };
-        if closed >= 5 {
-            let mut all = Vec::new();
-            let mut read = Vec::new();
-            for file in files {
-                let Ok(bytes) = std::fs::read(&file) else {
-                    read.push(file);
-                    continue;
-                };
-                all.extend(queued(&bytes).unwrap_or_default());
-                read.push(file);
-            }
-            // Written, or not writable with Steam closed (its file can't be read, say): either way not tried again.
-            // Steam started again meanwhile: they wait for it to close.
-            if all.is_empty() || apply_all(&all).is_ok() || !running() {
-                for file in read {
-                    let _ = std::fs::remove_file(file);
-                }
-            }
-        }
-        tick();
+/// `--add-to-steam <file>`: waits for Steam to close, then writes what waits for it in the file's folder.
+pub fn wait_and_apply(file: &Path) {
+    if let Some(data) = file.parent() {
+        wait_until_closed(data);
     }
 }
 
-/// `--add-to-steam <file>`: waits for Steam to close, then writes the shortcut, or the shortcuts queued by Add to Steam.
-pub fn wait_and_apply(file: &Path) {
-    // A day at most; the player may leave Steam open for a while. Steam saves
-    // its own copy of shortcuts.vdf as it exits, and may start again at once (a
-    // Steam Deck switching to Game Mode), so it has to stay closed for a few
-    // seconds first.
-    let mut closed = 0;
-    for _ in 0..86_400 {
-        closed = if running() { 0 } else { closed + 1 };
-        // Read now, not as the wait began: an update can have changed it since, or another copy written it.
-        let Ok(bytes) = std::fs::read(file) else { return };
-        let Some(all) = queued(&bytes) else { break };
-        if closed >= 5 && (apply_all(&all).is_ok() || !running()) {
-            break;
-        }
+/// Waits a day at most, as the player may leave Steam open for a while: what's left then is made when Quiver starts next.
+fn wait_until_closed(data: &Path) -> bool {
+    let mut left = 86_400;
+    let tick = || {
         std::thread::sleep(Duration::from_secs(1));
+        left -= 1;
+        left > 0
+    };
+    apply_queued(&steam_roots, &running, data, tick)
+}
+
+/// Waits until nothing waits in `data`: once Steam has stayed closed a few seconds, everything queued so far goes in one
+/// write. Steam saves its own copy of shortcuts.vdf as it exits, and may start again at once (a Steam Deck switching to
+/// Game Mode), so it has to stay closed for a while first. `tick` waits a second between looks, and says whether to go on.
+/// False when it stopped early, or a change failed, which quiver.log says.
+fn apply_queued(roots: &dyn Fn() -> Vec<PathBuf>, open: &dyn Fn() -> bool, data: &Path, mut tick: impl FnMut() -> bool) -> bool {
+    let mut closed = 0;
+    while waiting(data) {
+        closed = if open() { 0 } else { closed + 1 };
+        if closed >= 5 {
+            if let Err(why) = waiting_lock(data).and_then(|_lock| apply_waiting(&roots(), open, data)) {
+                crate::append_log(&data.join("quiver.log"), &format!("Steam shortcuts: {why}"));
+                return false;
+            }
+        }
+        if !tick() {
+            return false;
+        }
     }
-    let _ = std::fs::remove_file(file);
+    true
 }
 
 #[cfg(test)]
@@ -1567,7 +1562,6 @@ mod tests {
             appid: None,
             drop_proton: false,
             account: None,
-            moved: None,
         }
     }
 
@@ -1957,14 +1951,26 @@ mod tests {
         open: std::cell::Cell<bool>,
     }
 
-    const OLD: &str = "/games/G/Game-504.exe";
-    const NEW: &str = "/games/G/Game-505.exe";
-
     impl World {
         fn new() -> Self {
             let root = tempfile::tempdir().unwrap();
             std::fs::create_dir_all(root.path().join("data")).unwrap();
             World { root, open: false.into() }
+        }
+
+        /// The full path of a game's file, which is there.
+        fn game(&self, name: &str) -> String {
+            let file = self.root.path().join(name);
+            std::fs::write(&file, "").unwrap();
+            file.to_string_lossy().into_owned()
+        }
+
+        fn roots(&self) -> Vec<PathBuf> {
+            vec![self.root.path().join("steam")]
+        }
+
+        fn log(&self) -> String {
+            std::fs::read_to_string(self.data().join("quiver.log")).unwrap_or_default()
         }
 
         fn data(&self) -> PathBuf {
@@ -1989,18 +1995,25 @@ mod tests {
             shortcuts_in(self.file(user).parent().unwrap().parent().unwrap()).unwrap()
         }
 
-        fn update(&self, from: &str, to: &str) -> Result<(), String> {
-            let roots = [self.root.path().join("steam")];
-            follow_in(&roots, &|| self.open.get(), &self.data(), "G", &[from.into()], Path::new(to), || "/data/icons/G.ico".into(), |_| Ok(()))
+        fn update(&self, from: &str, to: &str) -> Result<Option<PathBuf>, String> {
+            follow_in(&self.roots(), &|| self.open.get(), &self.data(), "G", &[from.into()], Path::new(to))
         }
 
         /// Steam closes, and what waited for it is written.
-        fn close(&self) {
+        fn close(&self) -> bool {
             self.open.set(false);
-            for file in queued_files(&self.data()) {
-                apply_all_in(&[self.root.path().join("steam")], &queued(&std::fs::read(&file).unwrap()).unwrap()).unwrap();
-                std::fs::remove_file(file).unwrap();
-            }
+            self.wait(|_| true)
+        }
+
+        /// Waits for Steam as Quiver does, with `tick` for each second, given how many went by. Never longer than a minute.
+        fn wait(&self, tick: impl Fn(usize) -> bool) -> bool {
+            let mut second = 0;
+            let tick = || {
+                second += 1;
+                assert!(second < 60, "still waiting");
+                tick(second)
+            };
+            apply_queued(&|| self.roots(), &|| self.open.get(), &self.data(), tick)
         }
     }
 
@@ -2029,21 +2042,22 @@ mod tests {
     #[test]
     fn an_update_changes_the_path_in_every_accounts_shortcut_and_nothing_else() {
         let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
         let others = [
             made(2, "Another app", "/games/H/Game-504.exe"),
-            untagged(made(3, "The player's own", OLD)),
+            untagged(made(3, "The player's own", &old)),
             made(4, "Elsewhere now", "/other/Game-504.exe"),
             with(made(5, "Through Quiver", "/quiver"), "LaunchOptions", "\"--launch\" \"g\""),
-            made(0, "Without an id", OLD),
+            made(0, "Without an id", &old),
         ];
         let all = |game| [vec![made(1, "Game", game)], others.to_vec()].concat();
-        world.put(11, &all(OLD));
-        world.put(22, &all(OLD));
+        world.put(11, &all(&old));
+        world.put(22, &all(&old));
         world.put(33, &others);
         let third = std::fs::read(world.file(33)).unwrap();
-        world.update(OLD, NEW).unwrap();
-        assert_eq!(world.get(11), all(NEW), "its id, name, options, icon and place stay");
-        assert_eq!(world.get(22), all(NEW));
+        world.update(&old, &new).unwrap();
+        assert_eq!(world.get(11), all(&new), "its id, name, options, icon and place stay");
+        assert_eq!(world.get(22), all(&new));
         assert_eq!(std::fs::read(world.file(33)).unwrap(), third);
         assert!(backups(world.file(33).parent().unwrap()).is_empty(), "nothing to change, so not written");
         assert_eq!(backups(world.file(11).parent().unwrap()).len(), 1);
@@ -2052,92 +2066,270 @@ mod tests {
     #[test]
     fn a_renamed_shortcut_with_its_own_launch_options_keeps_them() {
         let world = World::new();
-        let options = format!("MODE=1 %command% -w \"{OLD}\"");
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        let options = format!("MODE=1 %command% -w \"{old}\"");
         let theirs = |game| with(made(1, "My favourite", game), "LaunchOptions", &options);
-        world.put(11, &[theirs(OLD)]);
-        world.update(OLD, NEW).unwrap();
-        assert_eq!(world.get(11), [theirs(NEW)], "the old path in their options too");
+        world.put(11, &[theirs(&old)]);
+        world.update(&old, &new).unwrap();
+        assert_eq!(world.get(11), [theirs(&new)], "the old path in their options too");
     }
 
     #[test]
-    fn an_icon_that_was_the_old_file_becomes_the_saved_one() {
+    fn an_icon_that_was_the_old_file_becomes_the_new_one() {
         let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
         let quiver = with(made(2, "Through Quiver", "/quiver"), "LaunchOptions", "\"--launch\" \"g\"");
-        world.put(11, &[with(made(1, "Game", OLD), "icon", OLD), with(quiver.clone(), "icon", OLD)]);
-        world.update(OLD, NEW).unwrap();
-        let saved = "/data/icons/G.ico";
-        assert_eq!(world.get(11), [with(made(1, "Game", NEW), "icon", saved), with(quiver, "icon", saved)]);
+        let all = |game: &str| [with(made(1, "Game", game), "icon", game), with(quiver.clone(), "icon", game)];
+        world.put(11, &all(&old));
+        world.update(&old, &new).unwrap();
+        assert_eq!(world.get(11), all(&new));
     }
 
     #[test]
     fn a_change_waits_for_steam_to_close_over_several_updates() {
         let world = World::new();
+        let [one, two, three] = ["1", "2", "3"].map(|n| world.game(n));
         world.open.set(true);
-        world.put(11, &[made(1, "Game", OLD), made(2, "Changed meanwhile", OLD)]);
+        world.put(11, &[made(1, "Game", &one), made(2, "Changed meanwhile", &one)]);
         let before = std::fs::read(world.file(11)).unwrap();
-        world.update(OLD, "/games/G/Game-505.exe").unwrap();
-        world.update("/games/G/Game-505.exe", "/games/G/Game-506.exe").unwrap();
+        assert_eq!(world.update(&one, &two).unwrap(), Some(moves_file(&world.data())), "to start one waiting copy with");
+        assert_eq!(world.update(&two, &three).unwrap(), None, "which takes this one too");
         assert_eq!(std::fs::read(world.file(11)).unwrap(), before, "Steam is open");
-        assert_eq!(queued_files(&world.data()).len(), 1);
         // As Steam writes it when it closes, one with a target the player chose since.
-        world.put(11, &[made(1, "Game", OLD), made(2, "Changed meanwhile", "/mine.exe")]);
+        world.put(11, &[made(1, "Game", &one), made(2, "Changed meanwhile", "/mine.exe")]);
+        assert!(world.close());
+        assert_eq!(world.get(11), [made(1, "Game", &three), made(2, "Changed meanwhile", "/mine.exe")]);
+        assert!(!waiting(&world.data()));
+    }
+
+    #[test]
+    fn an_update_just_after_steam_closed_isnt_lost_and_makes_what_was_left() {
+        let world = World::new();
+        let [one, two, three] = ["1", "2", "3"].map(|n| world.game(n));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &one)]);
+        world.update(&one, &two).unwrap();
+        // Before the waiting copy wrote it, or after that copy was ended.
+        world.open.set(false);
+        assert_eq!(world.update(&two, &three).unwrap(), None);
+        assert_eq!(world.get(11), [made(1, "Game", &three)]);
+        assert!(!waiting(&world.data()));
+    }
+
+    #[test]
+    fn an_update_while_the_last_one_is_written_isnt_lost() {
+        let world = World::new();
+        let [one, two, three] = ["1", "2", "3"].map(|n| world.game(n));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &one)]);
+        world.update(&one, &two).unwrap();
+        let (roots, data, looks) = (world.roots(), world.data(), std::cell::Cell::new(0));
+        std::thread::scope(|s| {
+            // The second look is after the change is written, just before it's crossed off.
+            let open = || {
+                if looks.replace(looks.get() + 1) == 1 {
+                    s.spawn(|| follow_in(&roots, &|| true, &data, "G", &[two.clone().into()], Path::new(&three)).unwrap());
+                    std::thread::sleep(Duration::from_millis(500));
+                }
+                false
+            };
+            let _lock = waiting_lock(&data).unwrap();
+            apply_waiting(&roots, &open, &data).unwrap();
+        });
+        assert!(world.close());
+        assert_eq!(world.get(11), [made(1, "Game", &three)]);
+    }
+
+    #[test]
+    fn a_change_waits_when_steam_opens_while_its_made() {
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.put(11, &[made(1, "Game", &old)]);
+        let looks = std::cell::Cell::new(0);
+        let open = || looks.replace(looks.get() + 1) > 1;
+        assert!(follow_in(&world.roots(), &open, &world.data(), "G", &[old.clone().into()], Path::new(&new)).unwrap().is_some());
+        // Steam writes the copy it read before the change as it closes.
+        world.put(11, &[made(1, "Game", &old)]);
         world.close();
-        assert_eq!(world.get(11), [made(1, "Game", "/games/G/Game-506.exe"), made(2, "Changed meanwhile", "/mine.exe")]);
+        assert_eq!(world.get(11), [made(1, "Game", &new)]);
+    }
+
+    #[test]
+    fn an_older_quiver_doesnt_take_a_waiting_change_for_a_shortcut_to_add() {
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &old)]);
+        world.update(&old, &new).unwrap();
+        assert!(waiting(&world.data()) && queued_files(&world.data()).is_empty());
+    }
+
+    #[test]
+    fn a_shortcut_is_never_pointed_at_a_file_thats_gone() {
+        for uninstalled in [false, true] {
+            let world = World::new();
+            let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+            world.open.set(true);
+            world.put(11, &[made(1, "Game", &old)]);
+            world.update(&old, &new).unwrap();
+            if uninstalled {
+                forget(&world.data(), &world.data()).unwrap();
+                assert!(waiting(&world.data()), "another app's folder");
+                forget(&world.data(), world.root.path()).unwrap();
+                assert!(!waiting(&world.data()));
+            } else {
+                std::fs::remove_file(&new).unwrap();
+            }
+            world.close();
+            assert_eq!(world.get(11), [made(1, "Game", &old)]);
+        }
+    }
+
+    #[test]
+    fn bytes_that_arent_text_stay_as_they_are() {
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        // Another program's shortcut, named in Windows-1252.
+        let latin = |bytes: Vec<u8>| {
+            let at = bytes.windows(4).position(|w| w == b"CafX").unwrap() + 3;
+            [&bytes[..at], &[0xe9], &bytes[at + 1..]].concat()
+        };
+        let bytes = |game: &str| {
+            world.put(11, &[made(1, "Game", game), made(2, "CafX", "/x")]);
+            latin(std::fs::read(world.file(11)).unwrap())
+        };
+        let (before, after) = (bytes(&old), bytes(&new));
+        world.put_bytes(11, &before);
+        world.update(&old, &new).unwrap();
+        assert_eq!(std::fs::read(world.file(11)).unwrap(), after);
+        // Add to Steam still works with such a file.
+        let added = upsert(Some(&after), &shortcut("Another app")).unwrap().0;
+        assert!(added.windows(5).any(|w| w == b"Caf\xe9\0"));
+        assert_eq!(count(&added).unwrap(), 3);
+    }
+
+    #[test]
+    fn steam_has_to_stay_closed_a_few_seconds_first() {
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &old)]);
+        world.update(&old, &new).unwrap();
+        let unchanged = || assert_eq!(world.get(11), [made(1, "Game", &old)]);
+        // Closed for three seconds, open again for two, then closed.
+        let done = world.wait(|second| {
+            world.open.set(matches!(second, 1..=2 | 6..=7));
+            if second < 12 {
+                unchanged();
+            }
+            true
+        });
+        assert!(done);
+        assert_eq!(world.get(11), [made(1, "Game", &new)]);
+        // A wait that ends early leaves the change for the next.
+        world.open.set(true);
+        world.update(&new, &old).unwrap();
+        assert!(!world.wait(|second| second < 20));
+        assert!(waiting(&world.data()));
+        assert!(world.close());
+        unchanged();
+        assert_eq!(world.log(), "");
+    }
+
+    #[test]
+    fn a_waiting_change_that_fails_is_logged_and_not_tried_forever() {
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &old)]);
+        world.update(&old, &new).unwrap();
+        world.put_bytes(11, b"\0short");
+        assert!(!world.close());
+        assert_eq!(std::fs::read(world.file(11)).unwrap(), b"\0short");
+        assert!(world.log().contains("Steam's shortcuts file couldn't be read"), "{}", world.log());
+        assert!(!waiting(&world.data()));
+    }
+
+    /// Run again as a program of its own, for a Steam folder and process name that are only its own.
+    #[test]
+    fn the_waiting_copy_writes_what_waits_and_ends() {
+        const COPY: &str = "QUIVER_TEST_WAITING_COPY";
+        if let Some(file) = std::env::var_os(COPY) {
+            return wait_and_apply(Path::new(&file));
+        }
+        let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.open.set(true);
+        world.put(11, &[made(1, "Game", &old)]);
+        let file = world.update(&old, &new).unwrap().unwrap();
+        queue(&world.data(), &world.data().join("steam-H.json"), &shortcut("Another app")).unwrap();
+        let mut copy = std::process::Command::new(std::env::current_exe().unwrap());
+        copy.args(["--exact", "steam::tests::the_waiting_copy_writes_what_waits_and_ends"]);
+        copy.env(COPY, file).env("QUIVER_STEAM_ROOT", &world.roots()[0]).env("QUIVER_STEAM_PROCESS", "quiver-test-no-such-steam");
+        assert!(copy.output().unwrap().status.success());
+        assert_eq!(world.get(11)[0], made(1, "Game", &new));
+        assert_eq!(world.get(11).len(), 2);
+        assert!(!waiting(&world.data()));
     }
 
     #[test]
     fn going_back_a_version_changes_the_path_back() {
         for open in [false, true] {
             let world = World::new();
+            let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
             world.open.set(open);
-            world.put(11, &[made(1, "Game", OLD)]);
-            world.update(OLD, NEW).unwrap();
-            assert_eq!(world.get(11), [made(1, "Game", if open { OLD } else { NEW })]);
-            world.update(NEW, OLD).unwrap();
+            world.put(11, &[made(1, "Game", &old)]);
+            world.update(&old, &new).unwrap();
+            assert_eq!(world.get(11), [made(1, "Game", if open { &old } else { &new })]);
+            world.update(&new, &old).unwrap();
             world.close();
-            assert_eq!(world.get(11), [made(1, "Game", OLD)], "Steam open: {open}");
+            assert_eq!(world.get(11), [made(1, "Game", &old)], "Steam open: {open}");
         }
     }
 
     #[test]
     fn a_shortcut_not_in_steam_yet_starts_the_new_program_too() {
         let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
         world.open.set(true);
-        let mut waiting = shortcut("Game");
-        waiting.exe = format!("\"{OLD}\"");
-        let other = shortcut("Another app");
-        std::fs::write(world.data().join("steam-selected-1.json"), serde_json::to_vec(&[waiting, other]).unwrap()).unwrap();
-        world.update(OLD, NEW).unwrap();
-        let all = queued(&std::fs::read(world.data().join("steam-selected-1.json")).unwrap()).unwrap();
-        assert_eq!([all[0].exe.as_str(), all[1].exe.as_str()], [format!("\"{NEW}\"").as_str(), "\"/games/a/run\""]);
+        world.put(11, &[]);
+        let mut adding = shortcut("Game");
+        adding.exe = format!("\"{old}\"");
+        queue(&world.data(), &world.data().join("steam-selected-1.json"), &[adding, shortcut("Another app")]).unwrap();
+        assert_eq!(world.update(&old, &new).unwrap(), None, "a copy waits already");
+        world.close();
+        let exes: Vec<_> = world.get(11).iter().map(|m| m.iter().find(|(k, _)| k == "exe").unwrap().1.clone()).collect();
+        assert_eq!(exes, [Vdf::Str(format!("\"{new}\"")), Vdf::Str("\"/games/a/run\"".into())]);
     }
 
     #[test]
     fn a_damaged_file_stays_as_it_is_and_the_other_accounts_still_change() {
         let world = World::new();
-        world.put(11, &[made(1, "Game", OLD), made(2, "Other", "/x")]);
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
+        world.put(11, &[made(1, "Game", &old), made(2, "Other", "/x")]);
         let mut torn = std::fs::read(world.file(11)).unwrap();
         torn.truncate(torn.len() - 9);
         world.put_bytes(11, &torn);
-        world.put(22, &[made(1, "Game", OLD)]);
-        assert!(world.update(OLD, NEW).is_err());
+        world.put(22, &[made(1, "Game", &old)]);
+        assert!(world.update(&old, &new).is_err());
         assert_eq!(std::fs::read(world.file(11)).unwrap(), torn);
         assert_eq!(std::fs::read_dir(world.file(11).parent().unwrap()).unwrap().count(), 1, "nothing left beside it");
-        assert_eq!(world.get(22), [made(1, "Game", NEW)]);
+        assert_eq!(world.get(22), [made(1, "Game", &new)]);
     }
 
     #[test]
     fn a_linux_shortcut_steam_added_or_that_runs_a_script_follows_too() {
         let world = World::new();
+        let (old, new) = (world.game("Game-504.exe"), world.game("Game-505.exe"));
         let desktop = Launcher::desktop_at(&world.data(), "G").to_string_lossy().into_owned();
         let live = |game: &str| with(untagged(made(1, "Game", game)), "ShortcutPath", &desktop);
-        world.put(11, &[live(OLD)]);
+        world.put(11, &[live(&old)]);
         let mut target = target();
-        (target.exe, target.program, target.args) = (OLD.into(), OLD.into(), vec![]);
+        (target.exe, target.program, target.args) = (old.clone().into(), old.clone().into(), vec![]);
         Launcher::write(&world.data(), "G", "G", &target, None).unwrap();
-        world.update(OLD, NEW).unwrap();
-        assert_eq!(world.get(11), [live(NEW)]);
-        (target.exe, target.program) = (NEW.into(), NEW.into());
+        world.update(&old, &new).unwrap();
+        assert_eq!(world.get(11), [live(&new)]);
+        (target.exe, target.program) = (new.clone().into(), new.clone().into());
         assert_eq!(std::fs::read_to_string(world.data().join("steam/G.sh")).unwrap(), script_text(&target, "G"));
     }
 
