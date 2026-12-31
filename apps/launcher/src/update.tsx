@@ -198,35 +198,38 @@ export function UpdateBanner() {
             {available.manual ? ` ${available.manual}` : ""}
             {error && <span className="job-error text-danger"> {error}</span>}
           </p>
-          {available.manual ? (
-            <button
-              className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover"
-              onClick={() => void native.openUrl(available.url)}
-            >
-              <Trans>Open the release page</Trans>
-            </button>
-          ) : (
-            <>
+          {/* Together, so a narrow window moves them all under the text rather than the last alone. */}
+          <div className="flex flex-wrap items-center gap-2">
+            {available.manual ? (
               <button
                 className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover"
-                onClick={() => void install(available.version)}
+                onClick={() => void native.openUrl(available.url)}
               >
-                {error ? t`Try again` : t`Update now`}
+                <Trans>Open the release page</Trans>
               </button>
-              <button
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
-                onClick={() => setReading(true)}
-              >
-                <Trans>What&apos;s new</Trans>
-              </button>
-            </>
-          )}
-          <button
-            className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
-            onClick={remindLater}
-          >
-            <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me later</Trans>
-          </button>
+            ) : (
+              <>
+                <button
+                  className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover"
+                  onClick={() => void install(available.version)}
+                >
+                  {error ? t`Try again` : t`Update now`}
+                </button>
+                <button
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
+                  onClick={() => setReading(true)}
+                >
+                  <Trans>What&apos;s new</Trans>
+                </button>
+              </>
+            )}
+            <button
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
+              onClick={remindLater}
+            >
+              <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me later</Trans>
+            </button>
+          </div>
           {reading && <LauncherNotes update={available} onClose={() => setReading(false)} />}
         </>
       )}
