@@ -2832,16 +2832,17 @@ function AppPage({
   const history = useReleaseHistory(entry, (site || hasRepo) && historyFor === entry.id, source);
   const [reviewTier, setReviewTier] = useState<Result | "all">("all");
   const reviewList = useRef<HTMLDivElement>(null);
-  function showReviews(tier?: Result) {
-    setReviewTier(tier ?? "all");
+  /** The reviews with one result, from the counts at the page's top. */
+  function showReviews(tier: Result) {
+    setReviewTier(tier);
     setTab("feedback");
     requestAnimationFrame(() => {
       const list = reviewList.current;
       if (!list) return;
       pageTo(list);
-      // A control in the list (the tier's own clear button, else Filters), not the list itself, which the d-pad can't
-      // step from: its next press went to the page's first control, Back.
-      moveFocus(list.querySelector<HTMLElement>("[data-clear-tier], button[aria-expanded]") ?? list);
+      // On to the chosen result's button over the list, for the d-pad and keyboard to go on from.
+      const chosen = list.querySelector<HTMLElement>('[role="group"] button[aria-pressed="true"]');
+      if (chosen) moveFocus(chosen);
     });
   }
   // Sharing feedback asked for here; signing in comes first when needed.
@@ -3410,7 +3411,6 @@ function AppPage({
           tierFilter={reviewTier}
           setTierFilter={setReviewTier}
           reviewList={reviewList}
-          onOpen={showReviews}
           intent={intent}
           onIntentDone={() => setIntent(null)}
           onShare={share}
@@ -3784,23 +3784,23 @@ function AppPage({
                         <div
                           className={`flex flex-col items-stretch gap-2 ${
                             features.length > 0
-                              ? "@min-[640px]/hero:w-auto @min-[640px]/hero:min-w-[220px] @min-[640px]/hero:max-w-[280px] @min-[640px]/hero:shrink-0 @min-[1040px]/hero:w-full @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:max-w-none"
+                              ? "@min-[640px]/hero:min-w-[220px] @min-[640px]/hero:max-w-[540px] @min-[1040px]/hero:w-full @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:max-w-none"
                               : "w-full"
                           }`}
                         >
                           {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
                           {site && !removed && (
                             <div className="app-feedback-spot w-full min-w-0">
-                              <FeedbackBox activeTier={reviewTier} onOpen={showReviews} entry={entry} count={said} own={own} onShare={share} />
+                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} onOpen={showReviews} />
                             </div>
                           )}
                         </div>
                       )}
                       {features.length > 0 && (
                         <div
-                          className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line/70 pt-2 text-[12px] font-medium text-text-3 @min-[1040px]/hero:flex-none @min-[1040px]/hero:grid-cols-2 @min-[1040px]/hero:border-t @min-[1040px]/hero:border-l-0 @min-[1040px]/hero:pt-2 @min-[1040px]/hero:pl-0 ${
+                          className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line/70 pt-2 text-[12px] font-medium text-text-3 @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:flex-none @min-[1040px]/hero:grid-cols-2 @min-[1040px]/hero:border-t @min-[1040px]/hero:border-l-0 @min-[1040px]/hero:pt-2 @min-[1040px]/hero:pl-0 ${
                             hasFeedbackStrip
-                              ? "@min-[640px]/hero:flex-1 @min-[640px]/hero:grid-cols-2 @min-[840px]/hero:grid-cols-3 @min-[640px]/hero:border-t-0 @min-[640px]/hero:border-l @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-0.5 @min-[640px]/hero:pl-4"
+                              ? "@min-[640px]/hero:min-w-[320px] @min-[640px]/hero:flex-1 @min-[640px]/hero:grid-cols-2 @min-[640px]/hero:border-t-0 @min-[640px]/hero:border-l @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-0.5 @min-[640px]/hero:pl-4"
                               : "@min-[640px]/hero:grid-cols-3"
                           }`}
                           aria-label={t`Features`}

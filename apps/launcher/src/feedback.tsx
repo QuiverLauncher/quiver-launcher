@@ -15,7 +15,6 @@ import {
   FeedbackFilterBar,
   HowItRunsCard,
   ReviewTierButtons,
-  SHORT_REVIEW_RESULTS,
   REVIEW_RESULTS as RESULTS,
   REVIEW_TIERS as TIERS,
   REVIEW_TONE_CLASS,
@@ -385,15 +384,14 @@ export function FeedbackBox({
   count,
   own,
   onShare,
-  activeTier,
   onOpen,
 }: {
-  activeTier: Result | "all";
-  onOpen: (tier?: Result) => void;
   entry: Entry;
   count: number;
   own: Feedback | null | undefined;
   onShare: (intent: Intent) => void;
+  /** Shows the reviews with one result. */
+  onOpen: (tier: Result) => void;
 }) {
   const { user } = useAccount();
   const [open, setOpen] = useState(() => Boolean(user && readDraft(user.id, entry.id)));
@@ -423,7 +421,6 @@ export function FeedbackBox({
         {count ? (
           <ReviewTierButtons
             said={{ runs: entry.recommended, minor: entry.reportMinor ?? 0, major: entry.reportIssues - (entry.reportMinor ?? 0), broken: entry.reportBroken }}
-            activeTier={activeTier}
             onOpen={(tier) => {
               setOpen(false);
               onOpen(tier);
@@ -462,7 +459,6 @@ export function FeedbackTab({
   tierFilter,
   setTierFilter,
   reviewList,
-  onOpen,
   removedFromCatalog = false,
 }: {
   entry: Entry;
@@ -479,8 +475,8 @@ export function FeedbackTab({
   onShare: (intent: Intent) => void;
   tierFilter: Result | "all";
   setTierFilter: (tier: Result | "all") => void;
+  /** The list and its filters, for the page to scroll to. */
   reviewList: React.RefObject<HTMLDivElement | null>;
-  onOpen: (tier?: Result) => void;
   /** True when the app is no longer listed in the Quiver catalog (404). */
   removedFromCatalog?: boolean;
 }) {
@@ -625,7 +621,6 @@ export function FeedbackTab({
   const hasAnyExtraFilter = myOsOnly || myVersionOnly || writtenOnly || repliedOnly || similarPcOnly || hideFixed;
   const hasAnyFilter = tierFilter !== "all" || hasAnyExtraFilter;
   const activeFilterCount =
-    (tierFilter !== "all" ? 1 : 0) +
     (myOsOnly ? 1 : 0) +
     (myVersionOnly ? 1 : 0) +
     (writtenOnly ? 1 : 0) +
@@ -742,7 +737,7 @@ export function FeedbackTab({
             onSaved={handleSaved}
           />
         )}
-        <div ref={reviewList} role="region" aria-label={t`Reviews`} tabIndex={-1} className="min-w-0 scroll-mt-4 rounded-xl border border-line bg-panel p-5 focus-visible:outline-accent">
+        <div ref={reviewList} role="region" aria-label={t`Reviews`} className="min-w-0 scroll-mt-4 rounded-xl border border-line bg-panel p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
             <Smile size={14} aria-hidden="true" />
@@ -755,17 +750,6 @@ export function FeedbackTab({
               </span>
             )}
           </h2>
-          {tierFilter !== "all" && (
-            <button
-              type="button"
-              data-clear-tier=""
-              aria-label={t`Clear filter: ${i18n._(SHORT_REVIEW_RESULTS[tierFilter])}`}
-              className="rounded-full border border-accent bg-accent-soft px-3 py-1 text-xs text-strong"
-              onClick={() => onOpen()}
-            >
-              {i18n._(SHORT_REVIEW_RESULTS[tierFilter])} ×
-            </button>
-          )}
           <div className="flex flex-wrap items-center gap-2.5">
             {pageReviews.length > 0 && (
               <span className="text-[11px] tabular-nums text-muted">
@@ -808,6 +792,7 @@ export function FeedbackTab({
           <div className="mb-4">
             <FeedbackFilterBar
               collapsible
+              tiersShown
               open={filtersOpen}
               onOpenChange={setFiltersOpen}
               activeCount={activeFilterCount}
@@ -936,9 +921,6 @@ export function FeedbackTab({
           broken={counts.broken}
           heading={t({ message: "Overall health", comment: "Heading over the app health summary card on the Reviews tab" })}
           verdictBadge
-          hideCta
-          activeTier={tierFilter}
-          onOpen={onOpen}
         />
 
         {!isRemoved && !(user && form) && (user && own && mine ? (

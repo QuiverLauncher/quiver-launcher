@@ -4125,11 +4125,6 @@ msgstr "Clear cache"
 msgid "Clear cache…"
 msgstr "Clear cache…"
 
-#. placeholder {0}: i18n._(SHORT_REVIEW_RESULTS[tierFilter])
-#: ../../apps/launcher/src/feedback.tsx
-msgid "Clear filter: {0}"
-msgstr "Clear filter: {0}"
-
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "Clear list"
 msgstr "Clear list"
@@ -12968,6 +12963,11 @@ msgstr "Show"
 #: ../../apps/launcher/src/App.tsx
 msgid "Show {0} in library"
 msgstr "Show {0} in library"
+
+#. Button: opens an app's reviews with one result, as Show Minor issues reviews (3)
+#: ../ui/src/feedback.tsx
+msgid "Show {label} reviews ({count})"
+msgstr "Show {label} reviews ({count})"
 
 #. A dot under the featured apps: shows that app's slide
 #: ../ui/src/discover.tsx

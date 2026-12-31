@@ -277,7 +277,28 @@ export function HowItRunsCard({
         </div>
       )}
       {onOpen && activeTiers.length > 0 && (
-        <div className="mt-3"><ReviewTierButtons said={said} activeTier={activeTier} onOpen={onOpen} /></div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {activeTiers.map((tier) => {
+            const selected = activeTier === tier;
+            return (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={activeTier !== undefined ? selected : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  selected
+                    ? "border-accent bg-accent-soft text-strong"
+                    : "border-line bg-field/70 text-text-2 hover:border-line-strong hover:bg-field-hover hover:text-strong"
+                }`}
+                onClick={() => onOpen(selected ? undefined : tier)}
+              >
+                <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
+                <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
+                <span className="tabular-nums text-muted">{said[tier]}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
       {onOpen && !hideCta && (
         <button type="button" className="text-button text-link mt-2.5 block pt-2 pb-0 text-[13px] text-link hover:underline" onClick={() => onOpen()}>
@@ -322,6 +343,7 @@ export function FeedbackFilterBar({
   hasAnyFilter,
   onReset,
   collapsible = false,
+  tiersShown = false,
   open = true,
   onOpenChange,
   activeCount = 0,
@@ -355,6 +377,8 @@ export function FeedbackFilterBar({
   onReset?: () => void;
   /** Collapse filter pills behind a compact Filters button beside the sort control (right-click clears active filters). */
   collapsible?: boolean;
+  /** With `collapsible`: keeps the result pills on a row of their own above the Filters button, not behind it. */
+  tiersShown?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   activeCount?: number;
@@ -518,8 +542,11 @@ export function FeedbackFilterBar({
   );
 
   if (collapsible) {
+    // With the result pills shown, too few reviews for the other filters leave nothing to open.
+    if (tiersShown && !showSmartFilters) return tierPills;
     return (
       <div className="flex flex-col gap-2.5">
+        {tiersShown && tierPills}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
@@ -557,7 +584,7 @@ export function FeedbackFilterBar({
         </div>
         {open && (
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
-            {tierPills}
+            {!tiersShown && tierPills}
             {smartPills}
           </div>
         )}
@@ -576,30 +603,24 @@ export function FeedbackFilterBar({
   );
 }
 
-export function ReviewTierButtons({ said, activeTier, onOpen }: {
-  said: Record<ReviewResult, number>;
-  activeTier?: ReviewResult | "all";
-  onOpen: (tier?: ReviewResult) => void;
-}) {
+/** The counts of each result as buttons that show those reviews: a way in to the list, not a filter with a choice of its own. */
+export function ReviewTierButtons({ said, onOpen }: { said: Record<ReviewResult, number>; onOpen: (tier: ReviewResult) => void }) {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
       {REVIEW_TIERS.filter((tier) => said[tier] > 0).map((tier) => {
-        const selected = activeTier === tier;
+        const label = i18n._(SHORT_REVIEW_RESULTS[tier]);
+        const count = said[tier];
         return (
           <button
             key={tier}
             type="button"
-            aria-pressed={activeTier !== undefined ? selected : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-              selected
-                ? "border-accent bg-accent-soft text-strong"
-                : "border-line bg-field text-text-2 hover:border-line-strong hover:bg-field-hover hover:text-strong"
-            }`}
-            onClick={() => onOpen(selected ? undefined : tier)}
+            aria-label={t({ message: `Show ${label} reviews (${count})`, comment: "Button: opens an app's reviews with one result, as Show Minor issues reviews (3)" })}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-field px-2.5 py-1 text-[11px] font-medium text-text-2 transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:outline-2 focus-visible:outline-accent"
+            onClick={() => onOpen(tier)}
           >
             <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
-            <span>{i18n._(SHORT_REVIEW_RESULTS[tier])}</span>
-            <span className="tabular-nums text-muted">{said[tier]}</span>
+            <span>{label}</span>
+            <span className="tabular-nums text-muted">{count}</span>
           </button>
         );
       })}
