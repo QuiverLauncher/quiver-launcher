@@ -991,16 +991,14 @@ test("Play with an update: Update & play when the update fails offers to play th
   }
 });
 
-/**
- * Home with Test Port's update check answered by `answer`, once the launcher has asked: opened again for it, as the
- * first time asks before a test can step in.
- */
+/** Home with Test Port's update check answered by `answer`, once the launcher has asked. */
 async function checkedBy(answer, { state = outdated(), list = "releases", ...options } = {}) {
-  const s = await tv(state, options);
+  let asked;
+  const isAsked = new Promise((r) => (asked = r));
   // The list that says whether the newer release is an update here.
-  const asked = new Promise((asked) => void s.page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => (asked(), answer(route))));
-  await s.page.reload();
-  await asked;
+  const beforeLoad = (page) => page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => (asked(), answer(route)));
+  const s = await tv(state, { ...options, beforeLoad });
+  await isAsked;
   await s.page.locator(".tv-tile.focused").waitFor();
   return s;
 }
@@ -1083,10 +1081,8 @@ test("Play offline asks about an update found the last time, and starts a game w
     await last.close();
   }
   for (const version of ["0.7.0", "1.0.0"]) {
-    const s = await tv({ ...outdated(), installs: { [PORT]: inst("test-port", { version, lastPlayed: Date.now() - HOUR }) }, catalog });
+    const s = await tv({ ...outdated(), installs: { [PORT]: inst("test-port", { version, lastPlayed: Date.now() - HOUR }) }, catalog }, { beforeLoad: (page, api) => page.route(`${api.api}/**`, (route) => route.abort("internetdisconnected")) });
     try {
-      await s.page.route(`${s.api.api}/**`, (route) => route.abort("internetdisconnected"));
-      await s.page.reload();
       await playFromHome(s);
       if (version === "0.7.0") {
         await prompt(s).waitFor();
