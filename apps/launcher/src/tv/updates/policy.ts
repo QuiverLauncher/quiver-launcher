@@ -19,6 +19,24 @@ export function decide(app: Pick<TvApp, "state" | "updates">, behavior: UpdateBe
   return "ask";
 }
 
+/** Whether an update found now would change what Play does: not when Play would start the installed version anyway. */
+export const updateMatters = (app: Pick<TvApp, "state" | "updates">, behavior: UpdateBehavior) =>
+  app.state === "installed" && decide({ ...app, state: "updateAvailable" }, behavior) !== "launch";
+
+/** The longest Play waits for a check that's under way. Most take about half this; a slow one never holds a game up. */
+export const CHECK_WAIT_MS = 1000;
+const LOOK_EVERY_MS = 25;
+
+/** Runs `then` once `checking` says no, or at `end` (of performance.now, which a changed clock doesn't move) whatever it says. Returns what calls it off. */
+export function afterCheck(checking: () => boolean, end: number, then: () => void): () => void {
+  const look = () => {
+    if (performance.now() < end && checking()) timer = setTimeout(look, LOOK_EVERY_MS);
+    else then();
+  };
+  let timer = setTimeout(look, LOOK_EVERY_MS);
+  return () => clearTimeout(timer);
+}
+
 /**
  * The first lines of release notes worth showing in the prompt, as plain text: no headings' #, bullets or blank lines,
  * no pictures, HTML tags or bare links (GitHub's notes are full of them), and a link as its words.

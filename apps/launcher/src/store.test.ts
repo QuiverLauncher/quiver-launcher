@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, setupWaits, updatesByItself, updatesWithSetup, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { mayUpdateEarly, CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, setupWaits, updatesByItself, updatesWithSetup, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -450,6 +450,12 @@ describe("Newest right away: an update Quiver hasn't verified yet", () => {
   const newest = { version: "v1.3.0", releasedAt: 30 };
   const listed = { verified, lastReleaseVersion: "v1.3.0", lastReleaseAt: 30 } as unknown as Entry;
   const install = { version: "v1.2.0", releasedAt: 20, folder: "Port", executables: [] };
+  it("may update to the newest release only when it's newer than what's installed and wasn't skipped", () => {
+    expect(mayUpdateEarly(listed, install)).toBe(true);
+    expect(mayUpdateEarly(listed, { ...install, declined: "v1.3.0" })).toBe(false);
+    expect(mayUpdateEarly({ ...listed, lastReleaseVersion: "0.1.0", lastReleaseAt: 1 }, install)).toBe(false);
+    expect(mayUpdateEarly({}, install)).toBe(false);
+  });
   const waiting = (release?: { version: string; releasedAt: number }, on = install) => ({ ...listed, early: { of: earlyKey(listed, on)!, ...(release ? { release } : {}) } });
   const found = (release?: { version: string; releasedAt: number }, on = install) => ({ ...listed, early: { ...waiting(release, on).early, now: true as const } });
 

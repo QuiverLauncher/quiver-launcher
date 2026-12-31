@@ -51,6 +51,7 @@ export class InputRouter {
   private readonly layers = new Map<InputHandler, Layer>();
   private hold: (Hold & { timer: ReturnType<typeof setTimeout>; target: unknown }) | null = null;
   private readonly listeners = new Set<() => void>();
+  private readonly pressListeners = new Set<() => void>();
   private readonly releaseListeners = new Set<(action: InputAction) => void>();
   private version = 0;
 
@@ -100,6 +101,7 @@ export class InputRouter {
       for (const listener of this.releaseListeners) listener(event.action);
       return;
     }
+    for (const listener of this.pressListeners) listener();
     // Anything else pressed while holding lets go of the hold: the focus may be moving off what it was for.
     if (this.hold && this.hold.action !== event.action) this.cancelHold();
     const duration = event.phase === "press" ? handler.holdFor?.(event.action) : undefined;
@@ -127,6 +129,12 @@ export class InputRouter {
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
+  };
+
+  /** Notified of every press, and every repeat of a held one, before it goes to whatever is on top. */
+  onPress = (listener: () => void) => {
+    this.pressListeners.add(listener);
+    return () => void this.pressListeners.delete(listener);
   };
 
   /** Notified whenever any button or key action is released (used to commit held LB/RB tab scrubbing). */

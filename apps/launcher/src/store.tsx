@@ -468,7 +468,7 @@ export type Launcher = {
    * `asset`: the name of the release's file the player picked, in place of the one Quiver would choose.
    * `platform`: the system whose build to install, as Windows' through Wine on Linux; later updates keep to it.
    */
-  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<"cancelled" | void>;
+  get: (entry: Entry, release?: Release, options?: GetOptions) => Promise<InstallOutcome | void>;
   /** Starts an app: `executable`, else its one program the player picked, else asks which of them, else the launcher's own choice. */
   /**
    * Starts an installed app. Without the player's copy of its game that it needs, asks for it first, unless `withoutCopy`.
@@ -530,6 +530,13 @@ export type Launcher = {
   setPrereleases: (id: string, prereleases: Install["prereleases"]) => void;
   /** Stops offering this release of an app; a newer one is offered as usual. */
   declineUpdate: (id: string, version: string) => void;
+  /**
+   * Whether the site has a newer release of an installed app and Quiver is still finding out if it's an update here
+   * (`updateFor`). Not once that failed, nor for one the player pinned or skipped.
+   */
+  checkingUpdate: (id: string) => boolean;
+  /** The app's install or update under way now, whoever started it. */
+  installUnderWay: (id: string) => Promise<InstallOutcome> | undefined;
   /** Records the update as what's installed already, downloading nothing: the player has it (`installedAs`). */
   haveUpdate: (id: string, release: { version: string; releasedAt?: number }) => void;
   /** Sets how an installed app starts; nothing set goes back to the launcher's choice. */
@@ -649,6 +656,12 @@ export type Launcher = {
   /** The apps moving now, by id, with how far each has got. */
   appMoves: Record<string, AppMove>;
 };
+
+/**
+ * How an install or update ended. "cancelled": the player backed out of its question; "stopped": they stopped its
+ * download, or it couldn't start; "needs-choice": an automatic one that waits for the player to say something first.
+ */
+export type InstallOutcome = "installed" | "cancelled" | "stopped" | "needs-choice" | { error: string };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
 export type GetOptions = Omit<InstallOptions, "app" | "auto">;
@@ -1677,6 +1690,10 @@ export function isStaleReleaseList(
 export const forHereKey = (verified: { version: string }, install: Install) =>
   `${bare(verified.version)}:${install.wine ? "windows" : "own"}:${install.installer === "msi" ? "msi" : "files"}`;
 
+/** Each lookup's key in its queue: the app, and what it's looked up for. */
+const forHereAsked = (id: string, of: string) => `${id}@${of}`;
+const earlyAsked = (id: string, of: string, pre: boolean) => `${id}@${of}${pre ? ":pre" : ""}`;
+
 /** Whether there might be an update, which only the app's releases can say: the catalog's verified release is newer. */
 export const mayUpdate = (entry: CatalogEntry | undefined, install: Install | undefined) =>
   // Only newer releases: a pulled one rolls back through the withdrawn warning instead, and a withdrawn one is never an update.
@@ -1692,6 +1709,12 @@ export const earlyKey = (entry: Pick<Entry, "lastReleaseVersion" | "verified"> |
   if (!newest || install?.local || (install && bare(newest) === bare(install.version)) || (entry.verified && bare(newest) === bare(entry.verified.version))) return undefined;
   return `${bare(newest)}:${install?.wine ? "windows" : "own"}:${install?.installer === "msi" ? "msi" : "files"}`;
 };
+
+/** Whether the newest release upstream might be an update, as `mayUpdate`: newer than what's installed, and not one the player skipped. */
+export const mayUpdateEarly = (entry: Pick<Entry, "lastReleaseVersion" | "lastReleaseAt">, install: Install) =>
+  Boolean(entry.lastReleaseVersion) &&
+  bare(install.declined ?? "") !== bare(entry.lastReleaseVersion!) &&
+  newerThan({ version: entry.lastReleaseVersion!, releasedAt: entry.lastReleaseAt }, install);
 
 /**
  * The release still in its 48-hour wait that this install could update to, whichever way apps update. None once it's
@@ -2593,7 +2616,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // The apps moving and installing this moment, kept as they change rather than as of a render: one mustn't start
   // while the other is under way, even when both start together (an automatic update during Sort into console folders).
   const moving = useRef(new Set<string>());
-  const installing = useRef(new Set<string>());
+  const installing = useRef(new Map<string, Promise<InstallOutcome>>());
   // The folder the player chose for an app not installed yet (Install to…), so Try again after a failed download
   // installs there too.
   const chosenFolder = useRef(new Map<string, string>());
@@ -3389,7 +3412,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const install = installs[item.id];
       const update = updateFor(entry, install);
       const waits = update && (waiting.current.get(`${item.id}@${bare(update.version)}`) ?? 0) > Date.now();
-      if (entry && updatesOf(settings, install) === "auto" && !jobs[item.id] && hasUpdate(entry, install) && !skipped(entry, install) && !waits)
+      if (entry && updatesOf(settings, install) === "auto" && !jobs[item.id] && !installing.current.has(item.id) && hasUpdate(entry, install) && !skipped(entry, install) && !waits)
         void installEntry(entry, undefined, { auto: true });
     }
   }, [catalog, settings.autoUpdates]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3460,7 +3483,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const install = installs[item.id];
       if (!entry || !install || !mayUpdate(entry, install)) continue;
       const of = forHereKey(entry.verified!, install);
-      const asked = `${item.id}@${of}`;
+      const asked = forHereAsked(item.id, of);
       if (entry.forHere?.of === of) continue;
       pool.enqueue(asked, item.id, { item, entry, install, of });
     }
@@ -3571,7 +3594,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!entry || !of || entry.early?.of === of) continue;
       // Pre-releases or not, as the release history is read for them (`earlyHere`).
       const pre = prereleasesFor(item.id);
-      const asked = `${item.id}@${of}${pre ? ":pre" : ""}`;
+      const asked = earlyAsked(item.id, of, pre);
       pool.enqueue(asked, item.id, { item, entry, install, of, pre });
     }
   }, [catalog, installs, library, client, newestRightAway, settings.pioneerApps, settings.pioneerOffApps]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3610,10 +3633,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     }
   }, [catalog, installs]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const wordsOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
   const fail = (id: string, error: unknown, download = false, instead?: Release) =>
     setJobs((j) => ({
       ...j,
-      [id]: { error: error instanceof Error ? error.message : String(error), ...(download ? { download: true as const } : {}), ...(instead ? { instead } : {}) },
+      [id]: { error: wordsOf(error), ...(download ? { download: true as const } : {}), ...(instead ? { instead } : {}) },
     }));
 
   /** Asks the player about something Quiver hasn't verified; resolves to whether they said to install it. */
@@ -3713,7 +3737,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // Quiver keeps a setup program only for an app that still has it to run. Not for one downloading now, whose may just be in.
   const keptSetups = Object.keys(installs).filter((id) => installs[id].keptSetup).sort().join("\n");
   useEffect(() => {
-    if (config.os === "windows") void native.keepSetups([...(keptSetups ? keptSetups.split("\n") : []), ...installing.current]).catch(() => {});
+    if (config.os === "windows") void native.keepSetups([...(keptSetups ? keptSetups.split("\n") : []), ...installing.current.keys()]).catch(() => {});
   }, [keptSetups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Asks the player which file of a release to download, after any app asked about before it; null: they cancelled. */
@@ -3772,29 +3796,30 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return verified ? [...kept.filter((r) => sameVersion(r.version, verified)), ...kept.filter((r) => !sameVersion(r.version, verified))] : kept;
   }
 
-  async function installEntry(entry: Entry, chosen?: Release, options: InstallOptions = {}) {
+  async function installEntry(entry: Entry, chosen?: Release, options: InstallOptions = {}): Promise<InstallOutcome> {
     if (moving.current.has(entry.id)) {
       // An automatic update tries again next time.
       if (!options.auto) setNotice(t`Wait for it to finish moving, then try again.`);
-      return;
+      return "stopped";
     }
-    installing.current.add(entry.id);
     if (options.to) chosenFolder.current.set(entry.id, options.to);
     // Installed since: an update goes where the app is.
     else if (installs[entry.id]) chosenFolder.current.delete(entry.id);
     const to = options.to ?? chosenFolder.current.get(entry.id);
+    const run = installNow(entry, chosen, to ? { ...options, to } : options);
+    installing.current.set(entry.id, run);
     try {
-      return await installNow(entry, chosen, to ? { ...options, to } : options);
+      return await run;
     } finally {
-      installing.current.delete(entry.id);
+      if (installing.current.get(entry.id) === run) installing.current.delete(entry.id);
     }
   }
 
-  async function installNow(entry: Entry, chosen: Release | undefined, options: InstallOptions) {
+  async function installNow(entry: Entry, chosen: Release | undefined, options: InstallOptions): Promise<InstallOutcome> {
     const { app, pin = false, blocked, auto = false } = options;
     const updatesByItself = updatesOf(settings, installs[entry.id]) === "auto";
     // The player's own files are never downloaded over.
-    if (isLocal(entry.id) || installs[entry.id]?.local) return;
+    if (isLocal(entry.id) || installs[entry.id]?.local) return "installed";
     forgetProgress(entry.id);
     setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } }));
     const ref = appRef(entry.id, entry.slug);
@@ -3875,7 +3900,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           if (!here || !was || !newerThan(here, was)) {
             waiting.current.set(`${entry.id}@${bare(early.version)}`, early.checkEndsAt ?? Infinity);
             setJobs(({ [entry.id]: _, ...rest }) => rest);
-            return;
+            return "needs-choice";
           }
           early = undefined;
         } else if (!(await ask({ entry, version: early.version, reasons: early.reasons, scan: early.scan, checkEndsAt: early.checkEndsAt, early: rightAwayFor(entry.id) ? "scan" : "asked" }))) return stop("unverified_prompt");
@@ -3909,7 +3934,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           const installed = versionLabel(was.version);
           setNotice(t`${name} already has ${installed}, the newest release it can update to.`);
         }
-        return;
+        return "installed";
       }
       version = release.version;
       const settings = release.installationOverride ?? entry.launcher;
@@ -3953,6 +3978,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const waitForPlayer = (until = Infinity) => {
         waiting.current.set(`${entry.id}@${bare(release!.version)}`, until);
         setJobs(({ [entry.id]: _, ...rest }) => rest);
+        return "needs-choice" as const;
       };
       if (!asset && kind && bestAssets(wanted(release.assets), config.os, config.arch).length && !bestAssets(wanted(release.assets), config.os, config.arch, undefined, kind).length)
         throw new Problem(
@@ -4171,12 +4197,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ).catch(() => {});
         }
       }
+      return "installed";
     } catch (error) {
       // A Windows installer's setup the player closed is cancelled too.
       if (error === "cancelled") {
         setJobs(({ [entry.id]: _, ...rest }) => rest);
         track("app_install_cancelled", { ...ref, version: version ?? null, update: Boolean(from), stage: "installing", format: format ?? null });
-        return;
+        return "stopped";
       }
       let problem = error;
       let instead: Release | undefined;
@@ -4200,6 +4227,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // By the first error: "missing" and "mismatch" say exactly what `problem` then words for the player.
       track("app_install_failed", { ...ref, version: version ?? null, update: Boolean(from), reason: reasonOf(problem), error: failureKind(error), format: format ?? null });
       captureFailure("install", problem, { ...ref, version: version ?? null, update: Boolean(from), format: format ?? null });
+      return { error: wordsOf(problem) };
     }
   }
 
@@ -4482,6 +4510,18 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         return { ...i, [id]: prereleases ? { ...install, prereleases } : install };
       }),
     declineUpdate: (id, version) => setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], declined: version } } : i)),
+    checkingUpdate: (id) => {
+      const entry = catalog[id];
+      const install = installs[id];
+      if (!entry || !install || install.updates === "pinned" || hasUpdate(entry, install)) return false;
+      if (mayUpdate(entry, install) && bare(install.declined ?? "") !== bare(entry.verified!.version)) {
+        const of = forHereKey(entry.verified!, install);
+        if (entry.forHere?.of !== of && !forHereQueue.current?.gaveUp(forHereAsked(id, of))) return true;
+      }
+      const early = rightAwayFor(id) && !isCustom(id) && mayUpdateEarly(entry, install) && earlyKey(entry, install);
+      return Boolean(early) && entry.early?.of !== early && !earlyQueue.current?.gaveUp(earlyAsked(id, early as string, prereleasesFor(id)));
+    },
+    installUnderWay: (id) => installing.current.get(id),
     haveUpdate: (id, release) => {
       const install = installs[id];
       if (!install) return;
@@ -5047,35 +5087,42 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const { as } = kept;
       const entry = catalog[id];
       const custom = isCustom(id) ? (allItems.find((i) => i.id === id)?.custom ?? fromKey(id)) : null;
-      installing.current.add(id);
-      setJobs((j) => ({ ...j, [id]: { id, phase: "installing", received: 0, total: null, setup: true } }));
-      try {
-        // It can write over the app's folder, where many apps keep their saves: backed up first, as for an update.
-        if (savesOn(config.os))
-          await native.savesBackup(savesOf(id, install, entry), "update").then(
-            (made) => made && (savesChanged(id), sendToCloud(id, install, made)),
-            () => {},
-          );
-        const done = await native.install({ id, ...sourceOf({ id, slug: entry?.slug }, custom, as.version, kept.asset), filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
-        // Installed outside its folder, and Quiver can't tell its program: the player says, as after any setup.
-        const program = done.installer ? (done.program ?? (await native.pickProgram(done.location ?? undefined).catch(() => null)) ?? undefined) : undefined;
-        setInstalls((i) => {
-          if (!i[id]) return i;
-          const { pick: _, format: __, ...was } = installedAs(i[id], as);
-          const launch = withReplaced(was.launch, done.replaced, done.dir);
-          return { ...i, [id]: { ...was, ...as, ...(kept.alone ? {} : { updatedAt: Date.now() }), ...(launch ? { launch } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
-        });
-        setJobs(({ [id]: _, ...rest }) => rest);
-      } catch (e) {
-        // Closed: it's kept as it was, to run another time.
-        if (e === "cancelled") return setJobs(({ [id]: _, ...rest }) => rest);
-        // It was gone from where Quiver kept it, and couldn't be downloaded again.
-        const why = e === "missing" ? t`This setup program is gone, and so is its download. Install another version.` : e === "mismatch" ? t`This download doesn't match the file Quiver checked, so it wasn't installed.` : e instanceof Error ? e.message : String(e);
-        setJobs((j) => ({ ...j, [id]: { error: why, setup: true } }));
-        captureFailure("install", e, { ...appRef(id, entry?.slug ?? ""), version: as.version, format: as.format ?? null });
-      } finally {
-        installing.current.delete(id);
-      }
+      const run = async (): Promise<InstallOutcome> => {
+        setJobs((j) => ({ ...j, [id]: { id, phase: "installing", received: 0, total: null, setup: true } }));
+        try {
+          // It can write over the app's folder, where many apps keep their saves: backed up first, as for an update.
+          if (savesOn(config.os))
+            await native.savesBackup(savesOf(id, install, entry), "update").then(
+              (made) => made && (savesChanged(id), sendToCloud(id, install, made)),
+              () => {},
+            );
+          const done = await native.install({ id, ...sourceOf({ id, slug: entry?.slug }, custom, as.version, kept.asset), filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
+          // Installed outside its folder, and Quiver can't tell its program: the player says, as after any setup.
+          const program = done.installer ? (done.program ?? (await native.pickProgram(done.location ?? undefined).catch(() => null)) ?? undefined) : undefined;
+          setInstalls((i) => {
+            if (!i[id]) return i;
+            const { pick: _, format: __, ...was } = installedAs(i[id], as);
+            const launch = withReplaced(was.launch, done.replaced, done.dir);
+            return { ...i, [id]: { ...was, ...as, ...(kept.alone ? {} : { updatedAt: Date.now() }), ...(launch ? { launch } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
+          });
+          setJobs(({ [id]: _, ...rest }) => rest);
+          return "installed";
+        } catch (e) {
+          // Closed: it's kept as it was, to run another time.
+          if (e === "cancelled") {
+            setJobs(({ [id]: _, ...rest }) => rest);
+            return "stopped";
+          }
+          // It was gone from where Quiver kept it, and couldn't be downloaded again.
+          const why = e === "missing" ? t`This setup program is gone, and so is its download. Install another version.` : e === "mismatch" ? t`This download doesn't match the file Quiver checked, so it wasn't installed.` : e instanceof Error ? e.message : String(e);
+          setJobs((j) => ({ ...j, [id]: { error: why, setup: true } }));
+          captureFailure("install", e, { ...appRef(id, entry?.slug ?? ""), version: as.version, format: as.format ?? null });
+          return { error: why };
+        }
+      };
+      const ending = run();
+      installing.current.set(id, ending);
+      await ending.finally(() => installing.current.delete(id));
     },
     async remove(id, keepFiles) {
       if (keepFiles) {

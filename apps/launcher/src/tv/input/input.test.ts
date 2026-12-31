@@ -182,10 +182,15 @@ describe("InputGate", () => {
   afterEach(() => vi.useRealTimers());
 
   it("drops everything while the window is in the background or a game is in front", () => {
+    let closed = 0;
+    const off = gate.onClose(() => closed++);
     gate.windowActive = false;
     gate.input("pad0:South", "accept", true);
     gate.windowActive = true;
+    expect(closed).toBe(1);
     gate.gameInForeground = true;
+    expect(closed).toBe(2);
+    off();
     gate.input("pad0:South", "accept", true);
     expect(gate.isOpen).toBe(false);
     expect(events).toEqual([]);
@@ -348,6 +353,19 @@ describe("InputRouter", () => {
     router.refresh();
     expect(listener).toHaveBeenCalledTimes(2);
     expect(router.snapshot()).not.toBe(before);
+  });
+
+  it("notifies onPress listeners of a press before it's handled, not of its release", () => {
+    const router = new InputRouter();
+    const heard: string[] = [];
+    const off = router.onPress(() => heard.push("press"));
+    router.push({ onAction: (a) => heard.push(a), hints: () => [] });
+    router.dispatch(press("left"));
+    router.dispatch(release("left"));
+    expect(heard).toEqual(["press", "left"]);
+    off();
+    router.dispatch(press("left"));
+    expect(heard).toEqual(["press", "left", "left"]);
   });
 
   it("notifies onRelease listeners when an action is released", () => {
