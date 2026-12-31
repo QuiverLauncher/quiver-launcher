@@ -114,10 +114,11 @@ test("Simple layout grows the first card however late its details come, and leav
       { name: "the mouse on it, the focus the app's", picks: true, focus: true, act: async () => (await connect(), await second.hover()) },
     ];
     for (const { name, picks, focus, act } of cases) {
-      // Opened again with the first card's app answered last.
+      // Opened again with the first card's app answered last: nothing but the second's own details till then, as what
+      // the app looks up ahead (the page of the game that has the focus, Discover's lists) has the first's in it too.
       let answer;
       const held = new Promise((resolve) => (answer = resolve));
-      await page.route("**/api/v1/apps/test-port", async (route) => {
+      await page.route(/\/api\/v1\/(?!apps\/test-remake$)/, async (route) => {
         await held;
         await route.continue();
       });
@@ -129,7 +130,7 @@ test("Simple layout grows the first card however late its details come, and leav
       await s.until(async () => (await cards.count()) === 2);
       assert.deepEqual(await grown(), [!picks, picks], `after ${name}, the ${picks ? "second card stays" : "first card is"} grown`);
       assert.deepEqual(await focused(), focus ? [!picks, picks] : [false, false], `after ${name}, the focus is ${focus ? "on the grown card" : "on neither"}`);
-      await page.unroute("**/api/v1/apps/test-port");
+      await page.unrouteAll({ behavior: "wait" });
     }
   } finally {
     await s.close();
