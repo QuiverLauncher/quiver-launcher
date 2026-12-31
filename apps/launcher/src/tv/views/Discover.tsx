@@ -98,7 +98,7 @@ type Props = {
   onPointerFocus?: () => void;
   focused: TvApp | null;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean, app?: TvApp | null) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
@@ -360,7 +360,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     return true;
   };
   const filterHint = { action: "secondary" as const, label: filterName() };
-  const gridGlobal = (action: InputAction, repeat = false) => shoulders(action, repeat) || filterKey(action, focused) || onGlobal(action, repeat);
+  const gridGlobal: Props["onGlobal"] = (action, repeat = false, app = focused) => shoulders(action, repeat) || filterKey(action, app) || onGlobal(action, repeat, app);
   /** New makers or kinds: the console shown stays only if it's still among those left. */
   const narrow = (nextMakers: string[], nextForms: ConsoleForm[]) => {
     setMakers((state.makers = nextMakers));

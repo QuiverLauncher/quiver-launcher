@@ -24,7 +24,8 @@ type Props = {
   apps: TvApp[];
   memory: Map<string, string>;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
+  /** `app`: the game the press is on, which `onFocus` can still be a render behind. */
+  onGlobal: (action: InputAction, repeat?: boolean, app?: TvApp | null) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
@@ -93,14 +94,24 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
     const id = memory.get(tabId);
     return { id, index: Math.max(0, apps.findIndex((a) => a.id === id)) };
   });
-  const found = focus.id ? apps.findIndex((a) => a.id === focus.id) : -1;
-  const index = found >= 0 ? found : Math.min(focus.index, Math.max(0, apps.length - 1));
+  const indexOf = (at: typeof focus) => {
+    const found = at.id ? apps.findIndex((a) => a.id === at.id) : -1;
+    return found >= 0 ? found : Math.min(at.index, Math.max(0, apps.length - 1));
+  };
+  const index = indexOf(focus);
   const app = apps[index];
+  /**
+   * Where the last press went, for the next one: it can come before React has drawn that, and started again from the
+   * tile still on the screen (Right twice moved once, Right then A played the game before). Kept beside the state
+   * rather than drawn at once (flushSync), as a held direction moves many times a second.
+   */
+  const latestFocus = useRef(focus);
+  const indexNow = () => indexOf(latestFocus.current);
 
   const focusAt = (i: number) => {
     const next = apps[i];
     if (!next) return;
-    setFocus({ id: next.id, index: i });
+    setFocus((latestFocus.current = { id: next.id, index: i }));
     memory.set(tabId, next.id);
   };
 
@@ -150,8 +161,10 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
 
   useInputHandler({
     onAction(action, repeat) {
-      if (onGlobal(action, repeat)) return;
-      const nav = new GridNavigator().reset(apps.length, m.columns, index);
+      const at = indexNow();
+      const app = apps[at];
+      if (onGlobal(action, repeat, app ?? null)) return;
+      const nav = new GridNavigator().reset(apps.length, m.columns, at);
       switch (action) {
         case "up":
         case "down":
@@ -176,15 +189,15 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
           return;
       }
     },
-    holdFor: (action) => (action === "secondary" ? actions.holdFor(app) : undefined),
-    holdTarget: () => app?.id,
-    onHold: (action) => action === "secondary" && actions.cancel(app),
+    holdFor: (action) => (action === "secondary" ? actions.holdFor(apps[indexNow()]) : undefined),
+    holdTarget: () => apps[indexNow()]?.id,
+    onHold: (action) => action === "secondary" && actions.cancel(apps[indexNow()]),
     hints: () => [...tileHints(app, back), ...moreHints],
   }, undefined, active);
 
   // Right-stick fast scroll (letter jump when sorted alphabetically, else page-of-rows jump) & R3/Home back-to-top.
-  const fastRef = useRef({ active, apps, index, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash });
-  fastRef.current = { active, apps, index, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash };
+  const fastRef = useRef({ active, apps, indexNow, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash });
+  fastRef.current = { active, apps, indexNow, columns: m.columns, height, rowH: m.rowH, focusAt, letterKey, onFlash };
   useEffect(() => {
     const letterOf = (a: TvApp, fn: (a: TvApp) => string) => {
       const ch = fn(a).trim().charAt(0).toUpperCase();
@@ -193,26 +206,27 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
     const onFastScroll = (e: Event) => {
       const s = fastRef.current;
       if (!s.active || !s.apps.length) return;
+      const index = s.indexNow();
       const dir = (e as CustomEvent<number>).detail > 0 ? 1 : -1;
       if (s.letterKey) {
-        const curLetter = letterOf(s.apps[s.index], s.letterKey);
+        const curLetter = letterOf(s.apps[index], s.letterKey);
         if (dir > 0) {
-          const next = s.apps.findIndex((a, i) => i > s.index && letterOf(a, s.letterKey!) !== curLetter);
+          const next = s.apps.findIndex((a, i) => i > index && letterOf(a, s.letterKey!) !== curLetter);
           if (next >= 0) {
             s.focusAt(next);
             s.onFlash?.(letterOf(s.apps[next], s.letterKey));
           }
         } else {
           // Step to the first item of the current letter, or if already there, the first item of the previous letter.
-          let firstCur = s.index;
+          let firstCur = index;
           while (firstCur > 0 && letterOf(s.apps[firstCur - 1], s.letterKey) === curLetter) firstCur--;
           let target = firstCur;
-          if (firstCur === s.index && firstCur > 0) {
+          if (firstCur === index && firstCur > 0) {
             const prevLetter = letterOf(s.apps[firstCur - 1], s.letterKey);
             target = firstCur - 1;
             while (target > 0 && letterOf(s.apps[target - 1], s.letterKey) === prevLetter) target--;
           }
-          if (target !== s.index) {
+          if (target !== index) {
             s.focusAt(target);
             s.onFlash?.(letterOf(s.apps[target], s.letterKey));
           }
@@ -220,12 +234,12 @@ export function GridTab({ tabId, apps, memory, onFocus, onGlobal, back, onDetail
         return;
       }
       const pageRows = Math.max(2, Math.floor((s.height || 600) / Math.max(1, s.rowH)) - 1);
-      const next = Math.max(0, Math.min(s.apps.length - 1, s.index + dir * pageRows * s.columns));
-      if (next !== s.index) s.focusAt(next);
+      const next = Math.max(0, Math.min(s.apps.length - 1, index + dir * pageRows * s.columns));
+      if (next !== index) s.focusAt(next);
     };
     const onTop = () => {
       const s = fastRef.current;
-      if (!s.active || !s.apps.length || s.index === 0) return;
+      if (!s.active || !s.apps.length || s.indexNow() === 0) return;
       s.focusAt(0);
       if (s.letterKey) s.onFlash?.(letterOf(s.apps[0], s.letterKey));
     };

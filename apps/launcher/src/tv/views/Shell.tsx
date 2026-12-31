@@ -169,8 +169,8 @@ export function Shell() {
       go(p.tabId);
     }
   });
-  /** Actions every tab's view leaves to the frame. */
-  const global = (action: InputAction, repeat = false) => {
+  /** Actions every tab's view leaves to the frame. `app` is the game the press is on. */
+  const global = (action: InputAction, repeat = false, app = focused) => {
     if (action === "tabPrev") step(-1, repeat);
     else if (action === "tabNext") step(1, repeat);
     else if (action === "pagePrev") cycle(-1);
@@ -180,7 +180,7 @@ export function Shell() {
       setOverlay({ kind: "menu" });
     }
     // X in the library's tabs: their order, but on a game that uses X itself.
-    else if (action === "secondary" && (grid || tab.kind === "playlists") && !usesX(focused)) setOverlay({ kind: "sort" });
+    else if (action === "secondary" && (grid || tab.kind === "playlists") && !usesX(app)) setOverlay({ kind: "sort" });
     else if (action === "search") {
       setScrubId(undefined);
       // Home and Downloads have nothing to search in: All does.
