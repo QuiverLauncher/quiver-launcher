@@ -344,17 +344,18 @@ export function DownloadsPage({
               </li>
             )}
             {downloads.updates.map((id) => {
-              const out = versionLabel(updateFor(catalog[id], installs[id])?.version);
+              const update = updateFor(catalog[id], installs[id]);
+              const out = versionLabel(update?.version);
               const have = versionLabel(installs[id]?.version);
               const entry = entryOf(id);
               return row(
                 id,
                 t`${out} is out. You have ${have}.`,
                 <span className="download-buttons flex w-full flex-wrap gap-2 md:w-auto md:flex-nowrap">
-                  {entry && catalog[id]?.verified && (
+                  {entry && update && (
                     <button
                       className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
-                      onClick={() => seeChangelog(entry, catalog[id].verified!.version, installs[id]?.version)}
+                      onClick={() => seeChangelog(entry, update.version, installs[id]?.version)}
                     >
                       <ScrollText size={15} /> <Trans>See changelog</Trans>
                     </button>

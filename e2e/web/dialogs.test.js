@@ -70,6 +70,47 @@ test("Downloads' See changelog shows what's new over the page, read and closed w
   }
 });
 
+test("Downloads' See changelog opens the notes of the version its row offers, with the 48-hour wait on or off", async () => {
+  const day = (month) => Date.UTC(2026, month, 1);
+  const file = (version, os) => ({ id: `${version}-${os}`, url: `https://example.com/Port-${version}-${os}.zip`, filename: `Port-${version}-${os}.zip`, os, architecture: "x64", format: "zip", checksum: `sha256:${"a".repeat(64)}` });
+  const release = (version, month, os = "windows") => ({ id: `rel_${version}`, version, releasedAt: day(month), prerelease: false, notes: `What's in ${version}.`, assets: [file(version, os)] });
+  const { id: releaseId, ...newest } = release("2.0.0", 2);
+  const waiting = { ...newest, releaseId, state: "unverified", reasons: [], checkEndsAt: Date.now() + 36 * 3600_000 };
+  // The mock's verified release is 1.0.0.
+  const cases = [
+    { name: "wait off", appUpdates: "newest", offered: "v2.0.0", notes: ["v2.0.0", "v1.0.0"] },
+    { name: "wait on", appUpdates: "wait", offered: "v1.0.0", notes: ["v1.0.0"] },
+    { name: "wait on, the verified release only for another system", appUpdates: "wait", os: "linux", offered: "v0.9.0", notes: ["v0.9.0"] },
+  ];
+  for (const { name, appUpdates, os, offered, notes } of cases) {
+    const s = await openApp({
+      config: { os: "windows", arch: "x64" },
+      state: {
+        library: state.library,
+        installs: { "entry_test-port": { ...state.installs["entry_test-port"], version: "0.8.0", releasedAt: Date.UTC(2025, 0, 1) } },
+        settings: { setupDone: true, appUpdates },
+      },
+      prepare(api) {
+        api.setEntry("test-port", { lastReleaseVersion: "2.0.0", lastReleaseAt: day(2) });
+        api.setReleases("test-port", [release("1.0.0", 0, os), ...(os ? [release("0.9.0", -1)] : []), release("0.8.0", -12)]);
+        api.setUnverified("test-port", [waiting]);
+      },
+    });
+    const row = s.page.locator(".download-row");
+    const dialog = s.page.locator('[role="dialog"].changelog');
+    try {
+      await s.page.locator(".downloads-button").click();
+      await row.getByText(`${offered} is out. You have v0.8.0.`).waitFor();
+      await row.getByRole("button", { name: "See changelog" }).click();
+      await dialog.locator("article h3").first().waitFor();
+      assert.deepEqual(await dialog.locator("article h3").evaluateAll((all) => all.map((h) => h.firstChild.textContent)), notes, name);
+      assert.equal(await dialog.getByRole("button", { name: `Update to ${offered}` }).count(), 1, `${name}: it updates to the version on the row`);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("the launcher's What's new shows the release's notes in the launcher, with a way on to its page", async () => {
   const launcherUpdate = { version: "4.0.0-beta.2", notes: ["## Better", "The release's own words.", ...Array.from({ length: 40 }, (_, i) => `Change ${i + 1}.`)].join("\n\n"), url: "https://example.com/release", preview: true };
   const s2 = await openApp({ state: { ...installed, launcherUpdate, settings: { previewUpdates: true } } });
