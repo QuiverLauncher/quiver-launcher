@@ -542,47 +542,48 @@ export function FeedbackFilterBar({
   );
 
   if (collapsible) {
-    // With the result pills shown, too few reviews for the other filters leave nothing to open.
-    if (tiersShown && !showSmartFilters) return tierPills;
     return (
       <div className="flex flex-col gap-2.5">
         {tiersShown && tierPills}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-expanded={open}
-              title={activeCount > 0 && onReset ? t`Filter reviews (right-click to clear)` : t`Filter reviews`}
-              onClick={() => onOpenChange?.(!open)}
-              onContextMenu={(e) => {
-                if (activeCount > 0 && onReset) {
-                  e.preventDefault();
-                  onReset();
-                }
-              }}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                open || activeCount > 0
-                  ? "border-accent bg-accent-soft text-strong hover:bg-field-hover"
-                  : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
-              }`}
-            >
-              <SlidersHorizontal size={13} aria-hidden="true" />
-              <span>{t`Filters`}</span>
-              {activeCount > 0 && (
-                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold tabular-nums text-on-accent">
-                  {activeCount}
-                </span>
-              )}
-            </button>
-            {hasAnyFilter && onReset && !open && (
-              <button type="button" className="text-button text-link py-1 text-xs hover:underline" onClick={onReset}>
-                {t`Reset`}
+        {/* With the results shown, too few reviews for the other filters leave nothing to open. */}
+        {(!tiersShown || showSmartFilters) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                title={activeCount > 0 && onReset ? t`Filter reviews (right-click to clear)` : t`Filter reviews`}
+                onClick={() => onOpenChange?.(!open)}
+                onContextMenu={(e) => {
+                  if (activeCount > 0 && onReset) {
+                    e.preventDefault();
+                    onReset();
+                  }
+                }}
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                  open || activeCount > 0
+                    ? "border-accent bg-accent-soft text-strong hover:bg-field-hover"
+                    : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
+                }`}
+              >
+                <SlidersHorizontal size={13} aria-hidden="true" />
+                <span>{t`Filters`}</span>
+                {activeCount > 0 && (
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold tabular-nums text-on-accent">
+                    {activeCount}
+                  </span>
+                )}
               </button>
-            )}
+              {hasAnyFilter && onReset && !open && (
+                <button type="button" className="text-button text-link py-1 text-xs hover:underline" onClick={onReset}>
+                  {t`Reset`}
+                </button>
+              )}
+            </div>
+            {sortButton}
           </div>
-          {sortButton}
-        </div>
-        {open && (
+        )}
+        {open && (!tiersShown || showSmartFilters) && (
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg/50 p-3">
             {!tiersShown && tierPills}
             {smartPills}

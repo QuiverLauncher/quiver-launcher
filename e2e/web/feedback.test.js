@@ -289,6 +289,28 @@ test("the counts at the page's top are shortcuts to the reviews with that result
   }
 });
 
+test("the result chosen from the page's top keeps the focus as the reviews come in", async () => {
+  const s = await reported();
+  try {
+    const { page, reviews, shortcut, chosen, shows } = s;
+    let answer;
+    const answered = new Promise((done) => (answer = done));
+    await page.route(/\/reviews\b/, async (route) => (await answered, route.continue()));
+    await shortcut("Minor issues").click();
+    await chosen("Minor issues");
+    await reviews.getByRole("status", { name: "Loading player notes" }).waitFor();
+    const button = await page.evaluateHandle(() => document.activeElement);
+    answer();
+    await shows("sam");
+    await reviews.getByRole("button", { name: /^Filters/ }).waitFor();
+    // The very same button, not another drawn in its place, which the focus is lost with.
+    assert.ok(await button.evaluate((el) => el.isConnected && el === document.activeElement), "the button that had the focus still does");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Filters counts only its own filters; Reset, there with only a result chosen, clears that too", async () => {
   const s = await reported();
   try {
