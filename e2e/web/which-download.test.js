@@ -457,6 +457,125 @@ test("Linux update asks instead of silently switching AppImage to tar.gz, and Au
   }
 });
 
+// As ChuChu Rocket! Universe Re-United reached Windows: its entry lists Windows, its release has nothing for it.
+const ONLY_OTHERS = (more = {}) => ({
+  ...RELEASE,
+  assets: files(["ccr-universe-server-linux-v2026.12.29", "linux"], ["ccr-universe-server-macos-v2026.12.29", "macos"], ["libccr_android_rt-v2026.12.29.so", "android"]),
+  otherAssets: undefined,
+  ...more,
+});
+const NOTHING_HERE = "This release has no download for your computer.";
+const openOnlyOthers = (release, { config = { os: "windows", arch: "x64" }, settings = {}, prepare } = {}) =>
+  openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], settings },
+    config,
+    prepare: (api) => (api.setReleases("test-port", [].concat(release)), prepare?.(api)),
+  });
+const nothingInstalled = async (s) => {
+  await s.page.getByText(NOTHING_HERE).first().waitFor();
+  assert.equal(await s.page.locator(".choose").count(), 0);
+  assert.equal(await s.page.evaluate(() => window.__calls.filter((c) => c.cmd === "install").length), 0);
+};
+
+test("a release with only other systems' files says there's no download, and installs none of them", async () => {
+  const unticked = files(["Port-linux-debug.zip", "linux"]).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
+  for (const release of [ONLY_OTHERS(), ONLY_OTHERS({ otherAssets: unticked })]) {
+    const s = await openOnlyOthers(release);
+    try {
+      await clickMenu(s, "Install");
+      await nothingInstalled(s);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Install's own choices and the list of versions have nothing to install of a release for other systems", async () => {
+  const s = await openOnlyOthers(ONLY_OTHERS(), { settings: { theme: process.env.SHOT_THEME ?? "dark" } });
+  try {
+    await s.page.locator("article[data-slug]").first().hover();
+    await s.page.locator(".tile-get-more").first().click();
+    const row = s.page.locator(".versions li", { hasText: "1.0.0" });
+    await row.waitFor();
+    if (process.env.SHOT_DIR) await s.page.screenshot({ path: `${process.env.SHOT_DIR}/versions-other-systems.png` });
+    await row.getByText("No Windows build").waitFor();
+    await s.page.locator(".get-choices").getByText("No Windows build").waitFor();
+    assert.equal(await s.page.locator(".versions-window").getByRole("button", { name: /^(Install( v?[\d.]+)?|Choose file…)$/ }).count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the Releases tab opens other systems' files on their host, in place of offering to install one", async () => {
+  // Beside a file on no platform, the one Quiver doesn't offer is still the player's to install.
+  const unticked = files(["Port-linux-debug.zip", "linux"]).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
+  const others = ONLY_OTHERS({ otherAssets: unticked });
+  for (const [release, tag] of [
+    [others, "a"],
+    [{ ...others, assets: [...others.assets, ...files(["Port.zip", "unknown"])] }, "button"],
+  ]) {
+    const s = await openOnlyOthers(release);
+    try {
+      await s.page.locator('article[data-slug="test-port"]').first().hover();
+      await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+      await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
+      const card = s.page.locator("article.release").first();
+      await card.locator(".release-summary").click();
+      await card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ }).click();
+      const file = card.locator(".download.unoffered", { hasText: "Port-linux-debug.zip" });
+      await file.waitFor();
+      assert.equal(await file.evaluate((e) => e.localName), tag);
+      if (tag === "a") assert.equal(await file.getAttribute("href"), "https://example.com/Port-linux-debug.zip");
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("an app for other systems says so from Choose a file anyway… too", async () => {
+  const s = await openOnlyOthers(ONLY_OTHERS(), { settings: { platforms: ["windows", "linux"] }, prepare: (api) => api.setEntry("test-port", { supportedOS: ["linux", "macos"] }) });
+  try {
+    await s.page.locator('article[data-slug="test-port"]').first().hover();
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await s.page.getByRole("button", { name: "Choose a file anyway…" }).click();
+    await nothingInstalled(s);
+  } finally {
+    await s.close();
+  }
+});
+
+test("an unverified release with only other systems' files says so without asking to install it first", async () => {
+  const s = await openOnlyOthers([], {
+    prepare: (api) => {
+      api.setEntry("test-port", { verified: null, lastReleaseVersion: "1.0.0" });
+      api.setUnverified("test-port", [{ releaseId: "release_1.0.0", version: "1.0.0", releasedAt: RELEASE.releasedAt, prerelease: false, state: "unverified", reasons: [], assets: ONLY_OTHERS().assets }]);
+    },
+  });
+  try {
+    await clickMenu(s, "Install");
+    await nothingInstalled(s);
+    assert.equal(await s.page.locator(".unverified-prompt").count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("one file on no platform beside other systems' still asks nothing and installs, and Linux still takes Windows'", async () => {
+  for (const [release, config, file] of [
+    [ONLY_OTHERS({ assets: files(["Port-linux.zip", "linux"], ["Port.zip", "unknown"]) }), { os: "windows", arch: "x64" }, "Port.zip"],
+    [ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"], ["Port-macos.zip", "macos"]) }), { os: "linux", arch: "x64" }, "Port-win.zip"],
+  ]) {
+    const s = await openOnlyOthers(release, { config });
+    try {
+      await clickMenu(s, "Install");
+      assert.equal(await installedFile(s), file);
+      assert.equal(await s.page.locator(".choose").count(), 0);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("Not available for OS offers Choose a file anyway… on the app page", async () => {
   const macUnoffered = {
     id: "release_1.0.0",

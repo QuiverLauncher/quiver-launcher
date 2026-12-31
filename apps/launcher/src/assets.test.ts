@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { Asset, Os } from "@quiverlauncher/api";
-import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
+import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, madeForHere, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
 
 const asset = (filename: string, os: Asset["os"], architecture: Asset["architecture"] = "x64"): Asset => ({
   id: filename, url: `https://example.com/${filename}`, filename, os, architecture, format: "",
@@ -417,4 +417,27 @@ test("offers a debug build only where the release has no other build", () => {
   const all = [debug, asset("Game-windows.zip", "windows"), asset("Game-windows-debug.zip", "windows")];
   expect(names(releaseFiles(all))).toEqual(["app-debug.apk", "Game-windows.zip"]);
   expect(names(withoutExtras(all))).toEqual(["app-debug.apk", "Game-windows.zip"]);
+});
+
+test("a release is for this computer with a file for a system it runs, or for none", () => {
+  // ChuChu Rocket! Universe Re-United's v2026.12.29, offered on Windows with nothing for it.
+  const chuchu = [
+    asset("ccr-universe-server-linux-v2026.12.29", "linux", "unknown"),
+    asset("ccr-universe-server-macos-v2026.12.29", "macos", "unknown"),
+    asset("libccr_android_rt-v2026.12.29.so", "android", "unknown"),
+  ];
+  expect(madeForHere(chuchu, "windows")).toBe(false);
+  expect(madeForHere(chuchu, "linux")).toBe(true);
+  // Its Android file is a library, not an app.
+  expect(madeForHere(chuchu, "android")).toBe(false);
+  // One on no platform may run here, so the player still picks.
+  expect(madeForHere([...chuchu, asset("Game.zip", "unknown", "unknown")], "windows")).toBe(true);
+  // Linux runs Windows' through Wine, but for a Windows installer or script; a Mac doesn't.
+  const windows = [asset("Game-win64.zip", "windows"), asset("Game-mac.zip", "macos")];
+  expect(madeForHere(windows, "linux")).toBe(true);
+  expect(madeForHere([windows[0]], "macos")).toBe(false);
+  expect(madeForHere([asset("Game.msi", "windows"), windows[1]], "linux")).toBe(false);
+  // This system's build for another architecture is still this system's.
+  expect(madeForHere([asset("Game-win-arm64.zip", "windows", "arm64"), windows[1]], "windows")).toBe(true);
+  expect(madeForHere([], "windows")).toBe(false);
 });

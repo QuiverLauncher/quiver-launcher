@@ -84,6 +84,14 @@ export const runsHere = (asset: Asset, os: Os, arch: string) =>
   installable([asset], os).length > 0 && osFallbacks(os).includes(asset.os) && archRank(asset, arch) >= 0;
 
 /**
+ * Whether any of a release's files that could install here is for this computer: marked for a system whose files it
+ * runs (Windows' too on Linux, through Wine), or for none, which may still run. Without one, every file is another
+ * system's and there's nothing to install. Its architecture isn't looked at: a build for this system may be marked
+ * for the wrong one, so the player still picks.
+ */
+export const madeForHere = (assets: Asset[], os: Os) => installable(assets, os).some((a) => osFallbacks(os).includes(a.os));
+
+/**
  * Whether a release has `platform`'s build (Windows' on Linux) for this computer: what installing it with that choice
  * would take is that build, or a file the site couldn't place on a platform, not the other one's.
  */

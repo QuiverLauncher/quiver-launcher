@@ -17,7 +17,7 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
@@ -246,8 +246,8 @@ export type Job = Progress | { error: string; download?: true; instead?: Release
 export type Finished = { id: string; version: string; update: boolean; at: number };
 /** Several files suit this computer: the player picks one. */
 /**
- * `unmatched`: none of the files is marked for this computer, so these are all the release's, or the ones the site
- * didn't put on any platform. `all`: every file of the release this computer can install, for Show all files, the
+ * `unmatched`: none of the files is marked for this computer, so these are the ones the site didn't put on any
+ * platform, or for this system on another architecture. A release with only other systems' files never asks. `all`: every file of the release this computer can install, for Show all files, the
  * ones a maintainer didn't tick too.
  */
 export type Choice = {
@@ -3855,6 +3855,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     // The player's own release files filter: only the files it keeps are installed, unless they click one themselves.
     const mine = releaseFilesOf(entry.id);
     const wanted = (list: Asset[]) => wantedFiles(list, mine);
+    // Every file of the release is another system's, or none can install here. A phone or tablet is a device, not a computer.
+    const notForHere = () => new Problem(config.os === "android" ? msg`This release has no download for your device.` : msg`This release has no download for your computer.`);
     const noAnswer = () => new Problem(msg`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
     const stop = (stage: "unverified_prompt" | "file_choice" | "setup_prompt") => {
       setJobs(({ [entry.id]: _, ...rest }) => rest);
@@ -3918,6 +3920,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         if (newest) {
           version = newest.version;
+          // Before asking about a release there'd be nothing to install from.
+          if (!madeForHere([...newest.assets, ...(newest.otherAssets ?? [])], config.os)) throw notForHere();
           if (newest.state !== "verified") {
             if (!(await ask({ entry, version: newest.version, reasons: newest.reasons, scan: newest.scan, checkEndsAt: newest.checkEndsAt }))) return stop("unverified_prompt");
             unverified = true;
@@ -3988,20 +3992,21 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             ? msg`This release has no Windows installer (MSI) to update it with. Uninstall it, then get it again to install this release's download.`
             : msg`This release only comes as a Windows installer (MSI). Uninstall it, then get it again to install it that way.`,
         );
-      // A phone or tablet is a device, not a computer.
       const filter = mine?.trim() ?? "";
       const filtered = Boolean(filter) && installable(release.assets, config.os).length > 0 && !installable(wanted(release.assets), config.os).length;
-      const noDownload = filtered
-        ? msg`None of this release's files match your release files filter "${filter}". Change it under Release files, on the app's Manage tab.`
-        : config.os === "android"
-          ? msg`This release has no download for your device.`
-          : msg`This release has no download for your computer.`;
+      const noDownload = () =>
+        filtered ? new Problem(msg`None of this release's files match your release files filter "${filter}". Change it under Release files, on the app's Manage tab.`) : notForHere();
+      // Only other systems' files, the ones a maintainer didn't tick too: nothing here would start, so none is offered.
+      if (!madeForHere(candidates, config.os) && !madeForHere(release.assets, config.os) && !madeForHere(await otherFiles(), config.os)) {
+        if (auto) return waitForPlayer();
+        throw notForHere();
+      }
       // Of the release's files, the ones this computer can install, of the kind installed.
       const ofKind = (list: Asset[]) => installable(list, config.os).filter((a) => !kind || isMsi(a.filename) === (kind === "msi"));
       const approved = ofKind(wanted(release.assets));
-      // None marked for this computer: the player picks from the files there are, as they may know which runs. Files
-      // the site put on no platform aren't marked for it either (a PS5 or Switch build can be one), so several of them
-      // ask the same way, not as files for this computer.
+      // None marked for this computer, though one could be for it: the player picks from the files there are, as they
+      // may know which runs. Files the site put on no platform aren't marked for it either (a PS5 or Switch build can
+      // be one), so several of them ask the same way, not as files for this computer.
       const unmatched = !asset || (others.length > 0 && asset.os === "unknown");
       if (!asset && !stray) [asset, ...others] = approved;
       if (!asset && auto) return waitForPlayer();
@@ -4028,7 +4033,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       else if (options.pickFile || formatMismatch || missedPickInOther || !asset || others.length || missed || unmatched) {
         if (auto) return waitForPlayer();
         if (!unapproved.length) unapproved = ofKind(wanted(await otherFiles()));
-        if (!asset && !unapproved.length) throw new Problem(noDownload);
+        if (!asset && !unapproved.length) throw noDownload();
         const choices = asset ? [asset, ...others] : [];
         const all = [...approved, ...unapproved];
         const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
@@ -4052,7 +4057,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const files = [...new Set([...choices, ...all].map((a) => a.filename))];
         pick = assetFilterFor(picked.filename, files);
       }
-      if (!asset) throw new Problem(noDownload);
+      if (!asset) throw noDownload();
       // One a maintainer didn't tick always asks first, whatever the release: it's installed as the developer
       // published it, checked against the file Quiver saw. A file of a verified release that isn't verified itself asks
       // first, as an unverified release does. An automatic update takes one that changed with Newest right away, as it
