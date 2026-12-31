@@ -41,7 +41,7 @@ describe("afterCheck", () => {
   it("goes on as soon as the check has answered or failed, once", () => {
     let checking = true;
     const then = vi.fn();
-    afterCheck(() => checking, then);
+    afterCheck(() => checking, performance.now() + CHECK_WAIT_MS, then);
     vi.advanceTimersByTime(300);
     expect(then).not.toHaveBeenCalled();
     checking = false;
@@ -53,14 +53,18 @@ describe("afterCheck", () => {
 
   it("never holds a game up longer than its limit, however slow the check", () => {
     const then = vi.fn();
-    afterCheck(() => true, then);
-    vi.advanceTimersByTime(CHECK_WAIT_MS + 50);
+    afterCheck(() => true, performance.now() + CHECK_WAIT_MS, then);
+    vi.advanceTimersByTime(CHECK_WAIT_MS - 1);
+    expect(then).not.toHaveBeenCalled();
+    // The computer's clock set back meanwhile doesn't make it longer.
+    vi.setSystemTime(Date.now() - 60_000);
+    vi.advanceTimersByTime(50);
     expect(then).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing once called off", () => {
     const then = vi.fn();
-    afterCheck(() => true, then)();
+    afterCheck(() => true, performance.now() + CHECK_WAIT_MS, then)();
     vi.advanceTimersByTime(CHECK_WAIT_MS * 2);
     expect(then).not.toHaveBeenCalled();
   });

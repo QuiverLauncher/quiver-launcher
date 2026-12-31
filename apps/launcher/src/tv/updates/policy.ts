@@ -27,15 +27,19 @@ export const updateMatters = (app: Pick<TvApp, "state" | "updates">, behavior: U
 export const CHECK_WAIT_MS = 1000;
 const LOOK_EVERY_MS = 25;
 
-/** Runs `then` once `checking` says no, or after `CHECK_WAIT_MS` whatever it says. Returns what calls it off. */
-export function afterCheck(checking: () => boolean, then: () => void): () => void {
-  const end = Date.now() + CHECK_WAIT_MS;
-  const timer = setInterval(() => {
-    if (checking() && Date.now() < end) return;
-    clearInterval(timer);
-    then();
-  }, LOOK_EVERY_MS);
-  return () => clearInterval(timer);
+/** Runs `then` once `checking` says no, or at `end` (of performance.now, which a changed clock doesn't move) whatever it says. Returns what calls it off. */
+export function afterCheck(checking: () => boolean, end: number, then: () => void): () => void {
+  let answered = false;
+  const look = () => {
+    if (performance.now() >= end) return then();
+    // Answered, it's looked at once more: an update that starts by itself does so only after the answer shows.
+    const was = answered;
+    answered = !checking();
+    if (was && answered) return then();
+    timer = setTimeout(look, answered ? 0 : LOOK_EVERY_MS);
+  };
+  let timer = setTimeout(look, LOOK_EVERY_MS);
+  return () => clearTimeout(timer);
 }
 
 /**

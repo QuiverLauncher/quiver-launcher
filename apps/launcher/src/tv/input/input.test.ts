@@ -350,6 +350,19 @@ describe("InputRouter", () => {
     expect(router.snapshot()).not.toBe(before);
   });
 
+  it("notifies onPress listeners of a press before it's handled, not of its release", () => {
+    const router = new InputRouter();
+    const heard: string[] = [];
+    const off = router.onPress(() => heard.push("press"));
+    router.push({ onAction: (a) => heard.push(a), hints: () => [] });
+    router.dispatch(press("left"));
+    router.dispatch(release("left"));
+    expect(heard).toEqual(["press", "left"]);
+    off();
+    router.dispatch(press("left"));
+    expect(heard).toEqual(["press", "left", "left"]);
+  });
+
   it("notifies onRelease listeners when an action is released", () => {
     const router = new InputRouter();
     const released: InputAction[] = [];

@@ -1013,36 +1013,52 @@ test("Play with an update: Update & play when the update fails offers to play th
 
 /** Home with Test Port's update check answered by `answer`, once the launcher has asked. */
 async function checkedBy(answer, { state = outdated(), list = "releases", ...options } = {}) {
-  let asked;
-  const isAsked = new Promise((r) => (asked = r));
+  let asked = false;
   // The list that says whether the newer release is an update here.
-  const beforeLoad = (page) => page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => (asked(), answer(route)));
+  const beforeLoad = (page) => page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => ((asked = true), answer(route)));
   const s = await tv(state, { ...options, beforeLoad });
-  await isAsked;
+  await s.until(() => asked);
   await s.page.locator(".tv-tile.focused").waitFor();
   return s;
 }
+/** A check that answers once told to. */
+function heldCheck() {
+  let answer;
+  const ready = new Promise((r) => (answer = r));
+  return { answer, check: async (route) => (await ready, route.continue().catch(() => {})) };
+}
+/** Play's limit on waiting for a check goes by these: stopped, so a game that starts didn't reach it. `passes` moves it on. */
+async function stopLimit(s) {
+  await s.page.clock.setFixedTime(Date.now());
+  await s.app.execute(() => {
+    const at = performance.now();
+    window.__passed = 0;
+    performance.now = () => at + window.__passed;
+  });
+}
+const passes = (s, ms) => s.app.execute((ms) => void (window.__passed = ms), ms);
+const launched = async (s) => (await calls(s, "launch")).length;
+const updateFound = (s, version = "1.0.0") => s.until(async () => (await s.app.execute(() => window.__files.catalog?.["entry_test-port"]?.forHere?.release?.version)) === version);
 
 test("Play while its update check is under way waits for the answer: the question when there is one, else the game", async () => {
   for (const update of [true, false]) {
-    let answer;
-    const ready = new Promise((r) => (answer = r));
-    const s = await checkedBy(async (route) => (await ready, update ? route.continue() : route.fulfill({ json: { items: [{ id: "r", version: "1.0.0", releasedAt: Date.now(), prerelease: false, assets: [] }], nextCursor: null, isDone: true } })));
+    const { answer, check } = heldCheck();
+    const s = await checkedBy(check, update ? {} : { prepare: (api) => api.setReleases("test-port", [{ id: "r", version: "1.0.0", releasedAt: Date.now(), prerelease: false, assets: [] }]) });
     try {
-      // Its limit is by the clock, stopped here: a busy runner mustn't reach it before the answer.
-      await s.page.clock.setFixedTime(Date.now());
+      await stopLimit(s);
       await playFromHome(s);
       // Pressed again meanwhile, it's still one Play.
       await press(s, "South");
-      assert.equal((await calls(s, "launch")).length, 0);
+      await pause(200);
+      assert.equal(await launched(s), 0);
       answer();
       if (update) {
         await prompt(s).waitFor();
-        assert.equal((await calls(s, "launch")).length, 0);
+        assert.equal(await launched(s), 0);
       } else {
-        await s.until(async () => (await calls(s, "launch")).length > 0);
+        await s.until(async () => (await launched(s)) > 0);
         await pause(300);
-        assert.equal((await calls(s, "launch")).length, 1);
+        assert.equal(await launched(s), 1);
         assert.equal(await prompt(s).count(), 0);
       }
       assert.deepEqual(s.errors, []);
@@ -1053,23 +1069,183 @@ test("Play while its update check is under way waits for the answer: the questio
   }
 });
 
-test("Play waits the same way for a release still being checked, with Newest right away", async () => {
-  let answer;
-  const ready = new Promise((r) => (answer = r));
-  const s = await checkedBy(async (route) => (await ready, route.continue()), {
-    state: { ...portInstalled(), settings: { appUpdates: "newest" } },
-    list: "release-history",
-    prepare: (api) => (checking()(api), api.setEntry("test-port", { lastReleaseVersion: "v1.1.0", lastReleaseAt: Date.now() - HOUR })),
+test("Play pressed again just as the question it waited for comes up doesn't answer it", async () => {
+  const { answer, check } = heldCheck();
+  const s = await checkedBy(check);
+  try {
+    await stopLimit(s);
+    await playFromHome(s);
+    // On the page but not drawn yet: Enter, as A, reaches it at once.
+    await s.app.execute(() => {
+      const seen = new MutationObserver(() => {
+        if (!document.querySelector(".tv-dialog-backdrop")) return;
+        seen.disconnect();
+        for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+        window.__pressedAgain = true;
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    });
+    answer();
+    await prompt(s).waitFor();
+    await s.until(() => s.app.execute(() => window.__pressedAgain));
+    await pause(300);
+    assert.equal(await prompt(s).count(), 1);
+    assert.deepEqual(await requests(s), []);
+    assert.equal(await launched(s), 0);
+    // Once it's on the screen, A answers it.
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(PORT));
+  } finally {
+    answer();
+    await s.close();
+  }
+});
+
+test("Play waiting for its update check is called off by whatever the player does next, or a game that starts", async () => {
+  const other = { [TAMPERED]: inst("tampered-port", { lastPlayed: Date.now() - 2 * HOUR }) };
+  const state = { library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")], installs: { ...outdated().installs, ...other } };
+  const next = {
+    "another game": (s) => press(s, "DPadRight"),
+    // Playwright's own mouse never says how far it moved, which TV mode goes by.
+    "the mouse on another game": (s) =>
+      s.page.locator('.tv-tile[aria-label="Tampered Port"]').first().evaluate((el) => el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, movementX: 5, movementY: 0 }))),
+    Discover: (s) => press(s, "RightTrigger2"),
+    Details: (s) => press(s, "North"),
+    "another tab, by mouse": (s) => s.page.locator(".tv-tab", { hasText: "All" }).click(),
+    "a game that started": (s) => s.emit("app-started", TAMPERED),
+  };
+  for (const [what, act] of Object.entries(next)) {
+    const { answer, check } = heldCheck();
+    const s = await checkedBy(check, { state });
+    try {
+      await s.page.locator('.tv-tile[aria-label="Tampered Port"]').first().waitFor();
+      await stopLimit(s);
+      await playFromHome(s);
+      await act(s);
+      answer();
+      await updateFound(s);
+      await passes(s, 5000);
+      await pause(300);
+      assert.equal(await prompt(s).count(), 0, `no question after ${what}`);
+      assert.equal(await launched(s), 0, `nothing starts after ${what}`);
+    } finally {
+      answer();
+      await s.close();
+    }
+  }
+});
+
+test("Play from Details waiting for its update check: Back calls it off", async () => {
+  const s = await checkedBy(() => {});
+  try {
+    await stopLimit(s);
+    await details(s);
+    await s.until(async () => (await focusedButton(s)) === "Play");
+    await press(s, "South");
+    await press(s, "East");
+    await s.page.locator(".tv-details").waitFor({ state: "detached" });
+    await passes(s, 5000);
+    await pause(300);
+    assert.equal(await launched(s), 0);
+    // Play again is a new Play, with its own wait.
+    await press(s, "South");
+    await pause(200);
+    assert.equal(await launched(s), 0);
+    await passes(s, 6000);
+    await s.until(async () => (await launched(s)) === 1);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Play waiting for its update check joins the update that starts by itself: one install, then the game", async () => {
+  const updating = (s) => s.page.locator(".tv-dialog-backdrop", { hasText: "Updating to v1.0.0…" });
+  // Set for the one game, and for all of them.
+  const own = outdated({ installs: { [PORT]: inst("test-port", { version: "0.7.0", updates: "auto", lastPlayed: Date.now() - HOUR }) } });
+  const all = outdated({ settings: { autoUpdates: true } });
+  const joined = async (state) => {
+    const { answer, check } = heldCheck();
+    const s = await checkedBy(check, { state });
+    await stopLimit(s);
+    await playFromHome(s);
+    answer();
+    await updating(s).waitFor();
+    await s.until(async () => (await underWay(s)).includes(PORT));
+    await pause(300);
+    assert.equal(await launched(s), 0);
+    assert.deepEqual(await requests(s), [PORT]);
+    return s;
+  };
+  for (const state of [own, all]) {
+    const s = await joined(state);
+    try {
+      await finish(s, PORT);
+      await s.until(async () => (await launched(s)) === 1);
+      assert.equal(await s.app.execute(() => window.__files.installs["entry_test-port"].version), "1.0.0");
+      assert.deepEqual(await requests(s), [PORT]);
+      assert.equal(await prompt(s).count(), 0);
+    } finally {
+      await s.close();
+    }
+  }
+  const failing = await joined(own);
+  try {
+    await failInstall(failing, PORT, "The server said no.");
+    const failed = failing.page.locator(".tv-dialog-backdrop", { hasText: "Update failed" });
+    await failed.waitFor();
+    assert.equal(await launched(failing), 0);
+    await press(failing, "South");
+    await failing.until(async () => (await launched(failing)) === 1);
+  } finally {
+    await failing.close();
+  }
+  const left = await joined(own);
+  try {
+    await press(left, "East");
+    await updating(left).waitFor({ state: "detached" });
+    await finish(left, PORT);
+    await left.until(async () => (await left.app.execute(() => window.__files.installs["entry_test-port"].version)) === "1.0.0");
+    await pause(300);
+    assert.equal(await launched(left), 0);
+  } finally {
+    await left.close();
+  }
+});
+
+test("Play waiting for its update check asks when the update that started by itself needs the player's choice", async () => {
+  const { answer, check } = heldCheck();
+  const s = await checkedBy(check, {
+    state: outdated({ settings: { autoUpdates: true } }),
+    prepare: (api) => api.setReleases("test-port", [{ id: "release_1.0.0", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 2), prerelease: false, assets: [asset("Port-A-linux.zip", "linux"), asset("Port-B-linux.zip", "linux")] }]),
   });
   try {
-    await s.page.clock.setFixedTime(Date.now());
+    await stopLimit(s);
+    await playFromHome(s);
+    answer();
+    await prompt(s).waitFor();
+    assert.equal(await launched(s), 0);
+    assert.deepEqual(await requests(s), []);
+  } finally {
+    answer();
+    await s.close();
+  }
+});
+
+const newest = (install = {}) => ({ ...portInstalled(), installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR, ...install }) }, settings: { appUpdates: "newest" } });
+const newestIs = (version, at = Date.now() - HOUR) => (api) => (checking()(api), api.setEntry("test-port", { lastReleaseVersion: version, lastReleaseAt: at }));
+
+test("Play waits the same way for a release still being checked, with Newest right away", async () => {
+  const { answer, check } = heldCheck();
+  const s = await checkedBy(check, { state: newest(), list: "release-history", prepare: newestIs("v1.1.0") });
+  try {
+    await stopLimit(s);
     await playFromHome(s);
     await pause(200);
-    assert.equal((await calls(s, "launch")).length, 0);
+    assert.equal(await launched(s), 0);
     answer();
     await prompt(s).waitFor();
     assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), /v1\.0\.0\s*→\s*v1\.1\.0/);
-    assert.equal((await calls(s, "launch")).length, 0);
+    assert.equal(await launched(s), 0);
     assert.deepEqual(s.errors, []);
   } finally {
     answer();
@@ -1077,12 +1253,57 @@ test("Play waits the same way for a release still being checked, with Newest rig
   }
 });
 
-test("Play starts the game without the question when its update check doesn't answer, fails or is refused", async () => {
-  for (const answer of [() => {}, (route) => route.abort("internetdisconnected"), (route) => route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Too many requests" } } })]) {
+test("Play with Newest right away doesn't wait to hear about a release the player skipped, or one older than theirs", async () => {
+  for (const [state, prepare] of [
+    [newest({ declined: "1.1.0" }), newestIs("v1.1.0")],
+    [newest({ releasedAt: Date.UTC(2026, 0, 2) }), newestIs("v0.9.0", Date.UTC(2026, 0, 1))],
+  ]) {
+    const s = await checkedBy(() => {}, { state, list: "release-history", prepare });
+    try {
+      await stopLimit(s);
+      await playFromHome(s);
+      await s.until(async () => (await launched(s)) === 1, 4000);
+      assert.equal(await prompt(s).count(), 0);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Play waits a second at most for its update check to answer", async () => {
+  const s = await checkedBy(() => {});
+  try {
+    await stopLimit(s);
+    await playFromHome(s);
+    await passes(s, 999);
+    await pause(300);
+    assert.equal(await launched(s), 0);
+    await passes(s, 1000);
+    await s.until(async () => (await launched(s)) === 1, 4000);
+    assert.equal(await prompt(s).count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Play's wait for its update check isn't longer when the computer's clock is set back", async () => {
+  const s = await checkedBy(() => {});
+  try {
+    await playFromHome(s);
+    await s.page.clock.setFixedTime(Date.now() - 60_000);
+    await s.until(async () => (await launched(s)) === 1, 5000);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Play starts the game as soon as its update check fails or is refused, without waiting out the limit", async () => {
+  for (const answer of [(route) => route.abort("internetdisconnected"), (route) => route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Too many requests" } } })]) {
     const s = await checkedBy(answer);
     try {
+      await stopLimit(s);
       await playFromHome(s);
-      await s.until(async () => (await calls(s, "launch")).length === 1, 4000);
+      await s.until(async () => (await launched(s)) === 1, 4000);
       assert.equal(await prompt(s).count(), 0);
       assert.deepEqual(s.errors, []);
     } finally {

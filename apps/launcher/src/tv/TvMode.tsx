@@ -320,7 +320,7 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
 
   /** Starts the game, no more questions. */
   const launch = useCallback((id: string) => void bridge.play(id), [bridge]);
-  const flow = usePlayFlow({ bridge, settings, launch, decline: launcher.declineUpdate });
+  const flow = usePlayFlow({ bridge, settings, router, busy: inGame || overlayBusy, launch, decline: launcher.declineUpdate });
   const tap = useCallback(
     (action: InputAction) => {
       router.dispatch({ action, phase: "press" });

@@ -514,6 +514,8 @@ export type Launcher = {
    * (`updateFor`). Not once that failed, nor for one the player pinned or skipped.
    */
   checkingUpdate: (id: string) => boolean;
+  /** The app's install or update under way now, whoever started it: how it ended ("cancelled" when it stopped for the player). */
+  installUnderWay: (id: string) => Promise<"cancelled" | void> | undefined;
   /** Records the update as what's installed already, downloading nothing: the player has it (`installedAs`). */
   haveUpdate: (id: string, release: { version: string; releasedAt?: number }) => void;
   /** Sets how an installed app starts; nothing set goes back to the launcher's choice. */
@@ -1674,6 +1676,12 @@ export const earlyKey = (entry: Pick<Entry, "lastReleaseVersion" | "verified"> |
   return `${bare(newest)}:${install?.wine ? "windows" : "own"}:${install?.installer === "msi" ? "msi" : "files"}`;
 };
 
+/** Whether the newest release upstream might be an update, as `mayUpdate`: newer than what's installed, and not one the player skipped. */
+export const mayUpdateEarly = (entry: Pick<Entry, "lastReleaseVersion" | "lastReleaseAt">, install: Install) =>
+  Boolean(entry.lastReleaseVersion) &&
+  bare(install.declined ?? "") !== bare(entry.lastReleaseVersion!) &&
+  newerThan({ version: entry.lastReleaseVersion!, releasedAt: entry.lastReleaseAt }, install);
+
 /**
  * The release still in its 48-hour wait that this install could update to, whichever way apps update. None once it's
  * withdrawn, and none until `early` is looked up, as for `forHere`.
@@ -2574,7 +2582,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // The apps moving and installing this moment, kept as they change rather than as of a render: one mustn't start
   // while the other is under way, even when both start together (an automatic update during Sort into console folders).
   const moving = useRef(new Set<string>());
-  const installing = useRef(new Set<string>());
+  const installing = useRef(new Map<string, Promise<"cancelled" | void>>());
   // The folder the player chose for an app not installed yet (Install to…), so Try again after a failed download
   // installs there too.
   const chosenFolder = useRef(new Map<string, string>());
@@ -3370,7 +3378,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const install = installs[item.id];
       const update = updateFor(entry, install);
       const waits = update && (waiting.current.get(`${item.id}@${bare(update.version)}`) ?? 0) > Date.now();
-      if (entry && updatesOf(settings, install) === "auto" && !jobs[item.id] && hasUpdate(entry, install) && !skipped(entry, install) && !waits)
+      if (entry && updatesOf(settings, install) === "auto" && !jobs[item.id] && !installing.current.has(item.id) && hasUpdate(entry, install) && !skipped(entry, install) && !waits)
         void installEntry(entry, undefined, { auto: true });
     }
   }, [catalog, settings.autoUpdates]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3705,15 +3713,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!options.auto) setNotice(t`Wait for it to finish moving, then try again.`);
       return;
     }
-    installing.current.add(entry.id);
     if (options.to) chosenFolder.current.set(entry.id, options.to);
     // Installed since: an update goes where the app is.
     else if (installs[entry.id]) chosenFolder.current.delete(entry.id);
     const to = options.to ?? chosenFolder.current.get(entry.id);
+    const run = installNow(entry, chosen, to ? { ...options, to } : options);
+    installing.current.set(entry.id, run);
     try {
-      return await installNow(entry, chosen, to ? { ...options, to } : options);
+      return await run;
     } finally {
-      installing.current.delete(entry.id);
+      if (installing.current.get(entry.id) === run) installing.current.delete(entry.id);
     }
   }
 
@@ -3802,7 +3811,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           if (!here || !was || !newerThan(here, was)) {
             waiting.current.set(`${entry.id}@${bare(early.version)}`, early.checkEndsAt ?? Infinity);
             setJobs(({ [entry.id]: _, ...rest }) => rest);
-            return;
+            return "cancelled";
           }
           early = undefined;
         } else if (!(await ask({ entry, version: early.version, reasons: early.reasons, scan: early.scan, checkEndsAt: early.checkEndsAt, early: rightAwayFor(entry.id) ? "scan" : "asked" }))) return stop("unverified_prompt");
@@ -3880,6 +3889,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const waitForPlayer = (until = Infinity) => {
         waiting.current.set(`${entry.id}@${bare(release!.version)}`, until);
         setJobs(({ [entry.id]: _, ...rest }) => rest);
+        return "cancelled" as const;
       };
       if (!asset && kind && bestAssets(wanted(release.assets), config.os, config.arch).length && !bestAssets(wanted(release.assets), config.os, config.arch, undefined, kind).length)
         throw new Problem(
@@ -4417,9 +4427,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const of = forHereKey(entry.verified!, install);
         if (entry.forHere?.of !== of && !forHereQueue.current?.gaveUp(forHereAsked(id, of))) return true;
       }
-      const early = rightAwayFor(id) && !isCustom(id) && earlyKey(entry, install);
+      const early = rightAwayFor(id) && !isCustom(id) && mayUpdateEarly(entry, install) && earlyKey(entry, install);
       return Boolean(early) && entry.early?.of !== early && !earlyQueue.current?.gaveUp(earlyAsked(id, early as string, prereleasesFor(id)));
     },
+    installUnderWay: (id) => installing.current.get(id),
     haveUpdate: (id, release) => {
       const install = installs[id];
       if (!install) return;
