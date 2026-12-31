@@ -991,16 +991,14 @@ test("Play with an update: Update & play when the update fails offers to play th
   }
 });
 
-/** Test Port's releases, which say whether its newer release is an update here, answered by `answer`; resolves once asked. */
-const releasesAsked = (s, answer) =>
-  new Promise((asked) => void s.page.route("**/api/v1/apps/test-port/releases?*", (route) => (asked(), answer(route))));
 /**
  * Home with Test Port's update check answered by `answer`, once the launcher has asked: opened again for it, as the
  * first time asks before a test can step in.
  */
-async function checkedBy(answer, state = outdated()) {
-  const s = await tv(state);
-  const asked = releasesAsked(s, answer);
+async function checkedBy(answer, { state = outdated(), list = "releases", ...options } = {}) {
+  const s = await tv(state, options);
+  // The list that says whether the newer release is an update here.
+  const asked = new Promise((asked) => void s.page.route(`**/api/v1/apps/test-port/${list}?*`, (route) => (asked(), answer(route))));
   await s.page.reload();
   await asked;
   await s.page.locator(".tv-tile.focused").waitFor();
@@ -1034,6 +1032,30 @@ test("Play while its update check is under way waits for the answer: the questio
       answer();
       await s.close();
     }
+  }
+});
+
+test("Play waits the same way for a release still being checked, with Newest right away", async () => {
+  let answer;
+  const ready = new Promise((r) => (answer = r));
+  const s = await checkedBy(async (route) => (await ready, route.continue()), {
+    state: { ...portInstalled(), settings: { appUpdates: "newest" } },
+    list: "release-history",
+    prepare: (api) => (checking()(api), api.setEntry("test-port", { lastReleaseVersion: "v1.1.0", lastReleaseAt: Date.now() - HOUR })),
+  });
+  try {
+    await s.page.clock.setFixedTime(Date.now());
+    await playFromHome(s);
+    await pause(200);
+    assert.equal((await calls(s, "launch")).length, 0);
+    answer();
+    await prompt(s).waitFor();
+    assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), /v1\.0\.0\s*→\s*v1\.1\.0/);
+    assert.equal((await calls(s, "launch")).length, 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    answer();
+    await s.close();
   }
 });
 
