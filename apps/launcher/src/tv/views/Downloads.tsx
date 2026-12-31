@@ -340,7 +340,7 @@ export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, o
           return (
             <div key={r.app.id} className={`tv-dl-row ${r.status} ${rowCls(focused)}`} onMouseMove={() => move(i)} onClick={click}>
               {r.app.art.capsule ? (
-                <SourcedImage key={r.app.art.capsule} className="tv-dl-art h-[calc(var(--u)*66)] w-11 flex-none rounded-[calc(var(--u)*5)] bg-[#1a2130] object-cover" sources={cardSources(r.app.art.capsule, "96px")} alt="" onFail={() => {}} />
+                <SourcedImage key={r.app.art.capsule} className="tv-dl-art pointer-events-none h-[calc(var(--u)*66)] w-11 flex-none rounded-[calc(var(--u)*5)] bg-[#1a2130] object-cover" sources={cardSources(r.app.art.capsule, "96px")} alt="" onFail={() => {}} />
               ) : (
                 <span className="tv-dl-art h-[calc(var(--u)*66)] w-11 flex-none rounded-[calc(var(--u)*5)] bg-[#1a2130]" />
               )}

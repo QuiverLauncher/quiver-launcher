@@ -165,12 +165,15 @@ export function warmImage(source: ImageSource): void {
 /**
  * Tries each source in turn (a smaller copy first, then the original) and
  * calls `onFail` when none of them load.
+ * In a link or button, it lets the mouse through to what's around it, which stays: a click is lost when the element that
+ * was pressed is taken away before the button is let go, as a picture that doesn't load is. Elsewhere it keeps the
+ * mouse, for a browser's own menu on a picture; in something else that takes clicks, give it `pointer-events-none`.
  */
 export function SourcedImage({
   sources,
   alt,
   priority = false,
-  className,
+  className = "",
   onFail,
 }: {
   sources: readonly ImageSource[];
@@ -186,7 +189,7 @@ export function SourcedImage({
   return (
     <img
       key={source.src}
-      className={className}
+      className={`in-[:is(a,button,[role=button])]:pointer-events-none ${className}`}
       src={source.src}
       srcSet={source.srcSet}
       sizes={source.sizes}
@@ -201,12 +204,7 @@ export function SourcedImage({
   );
 }
 
-/**
- * An app's or game's art, or a gamepad when there's none or it doesn't load.
- * In a link or button, its picture lets the mouse through to the box around it, which stays: WebKit drops a click whose
- * pressed element is taken away before the button is let go, as a picture that doesn't load is. Elsewhere it keeps the
- * mouse, for a browser's own menu on a picture.
- */
+/** An app's or game's art, or a gamepad when there's none or it doesn't load. */
 export function Artwork({
   src,
   sources,
@@ -235,7 +233,7 @@ export function Artwork({
       {src && !failed ? (
         <SourcedImage
           key={src}
-          className={`in-[:is(a,button,[role=button])]:pointer-events-none ${coverPhoto ? "size-full object-cover [filter:none]" : "size-full object-contain [filter:drop-shadow(0_10px_10px_var(--ql-artwork-shadow))]"}`}
+          className={coverPhoto ? "size-full object-cover [filter:none]" : "size-full object-contain [filter:drop-shadow(0_10px_10px_var(--ql-artwork-shadow))]"}
           sources={sources?.length ? sources : [{ src }]}
           alt={t`${name} artwork`}
           priority={priority}
@@ -609,13 +607,14 @@ export function iconSources(url: string): ImageSource[] {
 
 /**
  * The app's own icon beside its name, so apps for the same game, with the same box art, tell apart at a glance. Gone if
- * it can't be loaded. Give it a `key` of its `src`, so another app's icon in its place is tried afresh.
+ * it can't be loaded, box and all, so the mouse goes through it too (`SourcedImage`). Give it a `key` of its `src`, so
+ * another app's icon in its place is tried afresh.
  */
 export function TitleIcon({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
-    <span className="card-icon size-[1.2em] flex-none overflow-hidden rounded-[var(--radius-4)]" aria-hidden="true">
+    <span className="card-icon pointer-events-none size-[1.2em] flex-none overflow-hidden rounded-[var(--radius-4)]" aria-hidden="true">
       <SourcedImage className="block size-full object-contain" sources={iconSources(src)} alt="" onFail={() => setFailed(true)} />
     </span>
   );
