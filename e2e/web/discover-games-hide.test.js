@@ -188,12 +188,12 @@ const settle = (page) => page.waitForTimeout(700);
 
 // A game with one of its two apps left, and a game of one app the launcher hasn't seen: each has to be asked for.
 const LOOKUPS = {
-  "the one app left of several": { hidden: ["test-port"], card: "test-port", url: /\/api\/v1\/games\/test-port$/, title: "Test Remake" },
-  "a game's only app": { hidden: [], card: "app-55", search: "App 55", url: /\/api\/v1\/apps\/app-55$/, title: "App 55" },
+  "the one app left of several": { library: ["test-port"], hidden: [], card: "test-port", url: /\/api\/v1\/games\/test-port$/, title: "Test Remake" },
+  "a game's only app": { library: ["tampered-port"], hidden: [], card: "app-55", search: "App 55", url: /\/api\/v1\/apps\/app-55$/, title: "App 55" },
 };
-for (const [what, { hidden, card, search, url, title }] of Object.entries(LOOKUPS)) {
+for (const [what, { library, hidden, card, search, url, title }] of Object.entries(LOOKUPS)) {
   const openSlow = async () => {
-    const s = await openGames(["tampered-port"], hidden, (api) => api.addApps(60, () => ({ consoles: ["n64"] })));
+    const s = await openGames(library, hidden, (api) => api.addApps(60, () => ({ consoles: ["n64"] })));
     const lookup = await hold(s.page, url);
     if (search) await s.page.getByLabel("Search the catalog").fill(search);
     await s.game(card).locator("button.card-open").click();
@@ -217,7 +217,7 @@ for (const [what, { hidden, card, search, url, title }] of Object.entries(LOOKUP
       const s = await openSlow();
       try {
         await s.page.locator(".topbar button", { hasText: "Library" }).first().click();
-        await s.page.locator('.library-tile[data-slug="tampered-port"]').first().waitFor();
+        await s.page.locator('.library-tile').first().waitFor();
         s.lookup.release(comes);
         await settle(s.page);
         assert.equal(await s.pages.count(), 0);
@@ -230,6 +230,30 @@ for (const [what, { hidden, card, search, url, title }] of Object.entries(LOOKUP
         await s.close();
       }
     });
+
+  // The filter that isn't the catalog's, and Refresh, which keeps them all: the list is another one after either.
+  const CHANGES = {
+    "the library's apps shown": async (page) => {
+      await page.getByRole("button", { name: /^Filters/ }).click();
+      const mine = page.getByLabel("Apps in your library", { exact: true });
+      await mine.selectOption("show");
+      assert.equal(await mine.inputValue(), "show");
+    },
+    "a list refreshed": (page) => page.getByRole("button", { name: "Refresh", exact: true }).click(),
+  };
+  for (const [change, make] of Object.entries(CHANGES))
+    for (const comes of [true, false])
+      test(`${what}, slow to ${comes ? "come" : "fail"}, doesn't open over ${change} meanwhile`, async () => {
+        const s = await openSlow();
+        try {
+          await make(s.page);
+          s.lookup.release(comes);
+          await settle(s.page);
+          assert.equal(await s.pages.count(), 0);
+        } finally {
+          await s.close();
+        }
+      });
 
   test(`${what}, slow to come, doesn't open over another search or view`, async () => {
     const s = await openSlow();

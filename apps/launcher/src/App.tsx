@@ -1553,7 +1553,7 @@ function BrowsePage({
   const openGameCard = useCallback(
     (game: GameCatalogItem) => {
       // What a card has to ask for first opens only while the player waits for it: not over another tab or page they
-      // went to meanwhile, another card they opened, or another list.
+      // went to meanwhile, another card they opened, or a list they changed or asked for again.
       const [asked, from] = [++opening.current, moves.current];
       const waited = () => asked === opening.current && from === moves.current;
       const openGame = () => onOpenGame({ slug: game.slug, title: game.title });
@@ -1577,7 +1577,7 @@ function BrowsePage({
     },
     [catalog, client, moves, onOpen, onOpenGame, remember],
   );
-  useEffect(() => void opening.current++, [catalogView, search, gameSort, hiddenView, filters]);
+  useEffect(() => void opening.current++, [catalogView, search, gameSort, hiddenView, hidden, showOwned, filters]);
   // Usage data: a search that found no apps, by its length only, once its games are in too.
   const reported = useRef<string | null>(null);
   useEffect(() => {
@@ -1693,7 +1693,12 @@ function BrowsePage({
   const problem = only ? hiddenError : error;
   const waiting = only ? !hiddenApps && !problem : gamesMode ? gamesLoading : loading;
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
-  const refresh = () => (only ? (setHiddenApps(null), setHiddenError(null), setReloads((n) => n + 1)) : gamesMode ? loadGames(null, true) : load(null, true));
+  const refresh = () => {
+    opening.current++;
+    if (only) (setHiddenApps(null), setHiddenError(null), setReloads((n) => n + 1));
+    else if (gamesMode) loadGames(null, true);
+    else load(null, true);
+  };
   const typed = search.trim();
   // Stuck at the top of the page once the sentinel above the search has scrolled away: its backing toggles directly on the DOM without re-rendering Discover, as the library's does.
   const browseSearch = useFittingPlaceholder(t`Search apps, ports and tools`, { ref: takeFocus });
@@ -2010,7 +2015,7 @@ function BrowsePage({
       {problem ? (
         <div className={EMPTY_CLASS}>
           <p>{problem}</p>
-          <button className={BTN_PRIMARY} onClick={() => (only ? refresh() : gamesMode ? loadGames() : load())}>
+          <button className={BTN_PRIMARY} onClick={() => (opening.current++, only ? refresh() : gamesMode ? loadGames() : load())}>
             <Trans>Try again</Trans>
           </button>
         </div>
