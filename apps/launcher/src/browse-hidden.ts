@@ -4,8 +4,9 @@
  * the library's own hidden apps, which are in it and only tucked away.
  * Each by its slug too, to ask the site for them alone in Only hidden apps.
  */
-import { canonicalGenres, ratingVerdict, type AppQuery, type Entry, type GameCatalogItem } from "@quiverlauncher/api";
+import { canonicalGenres, ratingVerdict, type AppQuery, type Entry, type GameCatalogItem, type GameCatalogSort } from "@quiverlauncher/api";
 import { hasEasySetup } from "@quiverlauncher/ui";
+import { rating } from "./sort";
 
 export type HiddenApp = { id: string; slug: string };
 
@@ -72,19 +73,43 @@ export function leftOutOf(apps: { id: string }[], by: ShownBy) {
   return { left, hiddenLeft, bothLeft };
 }
 
+/** The apps a game of the catalog's can be played with, by id; undefined when the site doesn't say which they are. */
+export const waysOf = (game: Pick<GameCatalogItem, "appIds" | "singleApp">): string[] | undefined =>
+  game.appIds?.length ? game.appIds : game.singleApp ? [game.singleApp.id] : undefined;
+
 /**
  * The games Browse's Games view shows of `games`, by the same rules: each with only the ways to play it that Browse
  * shows (its count and its one app are of those), and none left with no way at all.
  */
 export function gamesShown(games: GameCatalogItem[], by: ShownBy): GameCatalogItem[] {
   return games.flatMap((game) => {
-    // A site that doesn't say which apps they are: nothing to go by.
-    if (!game.appIds) return [game];
-    const appIds = browseShown(game.appIds.map((id) => ({ id })), by).map((e) => e.id);
+    const ways = waysOf(game);
+    // Nothing to go by: better shown than lost.
+    if (!ways) return [game];
+    const appIds = browseShown(ways.map((id) => ({ id })), by).map((e) => e.id);
     if (!appIds.length) return [];
-    if (appIds.length === game.appIds.length) return [game];
+    if (appIds.length === ways.length) return [game];
     return [{ ...game, appIds, appCount: appIds.length, singleApp: undefined }];
   });
+}
+
+type Rated = Pick<GameCatalogItem, "recommended" | "reportIssues" | "reportMinor" | "reportBroken">;
+/** How well players rate one, those nobody has rated under them all. */
+const score = (e: Rated) => (e.recommended + e.reportIssues + e.reportBroken ? rating(e) : -1);
+const under = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Games in the order the site's catalog has them for `sort` (quiverlauncher.com's convex/catalogGames.ts), ties too. */
+export function sortGames(games: GameCatalogItem[], sort: GameCatalogSort): GameCatalogItem[] {
+  const newest = (a: GameCatalogItem, b: GameCatalogItem) => b.addedAt - a.addedAt || under(b.id, a.id);
+  const rated = (a: GameCatalogItem, b: GameCatalogItem) => score(b) - score(a) || newest(a, b);
+  const by: Record<GameCatalogSort, (a: GameCatalogItem, b: GameCatalogItem) => number> = {
+    added: newest,
+    updated: (a, b) => (b.lastReleaseAt ?? 0) - (a.lastReleaseAt ?? 0) || newest(a, b),
+    rating: rated,
+    name: (a, b) => under(a.title.toLowerCase(), b.title.toLowerCase()) || under(a.id, b.id),
+    ways: (a, b) => b.appCount - a.appCount || rated(a, b),
+  };
+  return [...games].sort(by[sort]);
 }
 
 /**
@@ -102,6 +127,8 @@ export function gamesOfHidden(entries: Entry[], matches: (entry: Entry) => boole
       // A pack can have the same game twice: one way to play it.
       if (before?.appIds?.includes(entry.id)) continue;
       const appIds = [...(before?.appIds ?? []), entry.id];
+      // As the site's: the best rated app's reports, and the newest of their dates.
+      const best = before && score(before) >= score(entry) ? before : entry;
       games.set(game.id, {
         id: game.id,
         slug: game.slug,
@@ -115,10 +142,12 @@ export function gamesOfHidden(entries: Entry[], matches: (entry: Entry) => boole
         singleApp: before ? undefined : { id: entry.id, slug: entry.slug, projectName: entry.projectName },
         supportedOS: [...new Set([...(before?.supportedOS ?? []), ...entry.supportedOS])],
         easySetup: before?.easySetup || hasEasySetup(entry),
-        recommended: entry.recommended,
-        reportIssues: entry.reportIssues,
-        reportBroken: entry.reportBroken,
-        addedAt: entry.addedAt,
+        recommended: best.recommended,
+        reportIssues: best.reportIssues,
+        reportMinor: best.reportMinor,
+        reportBroken: best.reportBroken,
+        addedAt: Math.max(before?.addedAt ?? 0, entry.addedAt),
+        lastReleaseAt: Math.max(before?.lastReleaseAt ?? 0, entry.lastReleaseAt ?? 0) || undefined,
       });
     }
   return [...games.values()];

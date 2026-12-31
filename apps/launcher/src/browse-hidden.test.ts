@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, GameCatalogItem } from "@quiverlauncher/api";
-import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, sortGames, toggleHidden, type HiddenView } from "./browse-hidden";
 
 describe("hiding an app from Browse", () => {
   it("hides it, and shows it again the second time", () => {
@@ -103,9 +103,11 @@ describe("the games Browse shows", () => {
     expect(gamesShown(games, { owned: new Set(["owned"]), showOwned: true, hidden: new Set(["hid"]), view: "show" })).toEqual(games);
   });
 
-  it("keep one whose apps the site doesn't say", () => {
-    const old = { ...game("old", "owned"), appIds: undefined };
-    expect(gamesShown([old], { owned: new Set(["owned"]), showOwned: false, hidden: new Set(), view: "hide" })).toEqual([old]);
+  it("go by their one app when that's all the site says of them, and keep one of several apps it doesn't say", () => {
+    const one = (id: string) => ({ ...game(id, id), appIds: undefined });
+    const several = { ...game("several", "a", "owned"), appIds: undefined };
+    const by = { owned: new Set(["owned"]), showOwned: false, hidden: new Set(["hid"]), view: "hide" as const };
+    expect(gamesShown([one("owned"), one("hid"), one("a"), several], by).map((g) => g.id)).toEqual(["a", "several"]);
   });
 
   it("are, for Only hidden apps, each hidden app's games, found by their title or the app's name", () => {
@@ -116,5 +118,34 @@ describe("the games Browse shows", () => {
     expect(found("")).toEqual([["Zelda", 2, undefined], ["Mario", 1, "one"], ["Sonic", 1, "pack"]]);
     expect(found("zel")).toEqual([["Zelda", 2, undefined]]);
     expect(found("app two")).toEqual([["Zelda", 1, "two"]]);
+  });
+});
+
+describe("Only hidden apps' games in the picked order", () => {
+  const app = (id: string, title: string, facts: Partial<Entry>) =>
+    ({ id, slug: id, projectName: id, supportedOS: ["windows"], recommended: 0, reportIssues: 0, reportBroken: 0, addedAt: 1, games: [{ id: title, slug: title, title }], ...facts }) as unknown as Entry;
+  const games = gamesOfHidden(
+    [
+      app("one", "Zelda", { recommended: 50, addedAt: 5, lastReleaseAt: 10 }),
+      app("two", "Zelda", { reportBroken: 3, addedAt: 2, lastReleaseAt: 40 }),
+      app("three", "metroid", { recommended: 1, addedAt: 9 }),
+      app("four", "Banjo", { addedAt: 7, lastReleaseAt: 20 }),
+      app("five", "Conker", { reportBroken: 2, addedAt: 3, lastReleaseAt: 30 }),
+    ],
+    () => true,
+  );
+  const order = (sort: Parameters<typeof sortGames>[1]) => sortGames(games, sort).map((g) => g.title);
+
+  it("is the site's for each of its sorts", () => {
+    expect(order("added")).toEqual(["metroid", "Banjo", "Zelda", "Conker"]);
+    expect(order("updated")).toEqual(["Zelda", "Conker", "Banjo", "metroid"]);
+    // Nobody has rated Banjo: under Conker, which doesn't run.
+    expect(order("rating")).toEqual(["Zelda", "metroid", "Conker", "Banjo"]);
+    expect(order("name")).toEqual(["Banjo", "Conker", "metroid", "Zelda"]);
+    expect(order("ways")).toEqual(["Zelda", "metroid", "Conker", "Banjo"]);
+  });
+
+  it("has a game's best rated app's reports, and the newest of its apps' dates", () => {
+    expect(games[0]).toMatchObject({ title: "Zelda", recommended: 50, reportBroken: 0, addedAt: 5, lastReleaseAt: 40 });
   });
 });
