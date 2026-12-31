@@ -847,6 +847,109 @@ const slowTap = async (key) => {
 for (const key of ["DPadDown", "RightStickDown"])
   test(`${key}: a tap that keeps the page busy past the repeat delay moves once, and held it repeats until let go`, () => slowTap(key));
 
+for (const [name, hold] of [
+  ["an arrow key", (s, down) => s.page.keyboard[down ? "down" : "up"]("ArrowDown")],
+  ["the d-pad", (s, down) => s.pad("DPadDown", down)],
+])
+  test(`leaving TV mode with ${name} held down ends its repeats and their sounds`, async () => {
+    const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
+    try {
+      const { page } = s;
+      // Every sound, counted without needing the machine to have any audio.
+      await page.evaluate(() => {
+        window.__sounds = 0;
+        const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+        const node = { frequency: param, gain: param, connect: (to) => to, start: () => window.__sounds++, stop() {} };
+        window.AudioContext = class {
+          state = "running";
+          currentTime = 0;
+          createOscillator = () => node;
+          createGain = () => node;
+          close = async () => {};
+        };
+      });
+      const sounds = () => page.evaluate(() => window.__sounds);
+      await page.locator(".tv-button").click();
+      await page.locator(".tv-root").waitFor();
+      await press(s, "Start");
+      await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+      const before = await sounds();
+      await hold(s, true);
+      await s.until(async () => (await sounds()) >= before + 4);
+      await page.locator(".tv-settings li", { hasText: "Switch to desktop mode" }).click();
+      await page.locator(".tv-root").waitFor({ state: "detached" });
+      const left = await sounds();
+      await hold(s, false);
+      await page.waitForTimeout(600);
+      assert.equal(await sounds(), left, "no sounds once TV mode is gone");
+    } finally {
+      await s.close();
+    }
+  });
+
+/** Holds `key` till `focused` has moved a few times, then takes the window's focus away: the key's release never comes. */
+const loseFocusHolding = async (s, key, focused) => {
+  const { page } = s;
+  await page.evaluate((focused) => {
+    window.__moved = 0;
+    let last = document.querySelector(focused);
+    new MutationObserver(() => {
+      const now = document.querySelector(focused);
+      if (now !== last) window.__moved++;
+      last = now;
+    }).observe(document.body, { subtree: true, attributes: true, childList: true });
+  }, focused);
+  const moved = () => page.evaluate(() => window.__moved);
+  await page.keyboard.down(key);
+  await s.until(async () => (await moved()) >= 4);
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")));
+  await page.waitForTimeout(100); // For the last move to be drawn.
+  const lost = await moved();
+  await page.waitForTimeout(600);
+  assert.equal(await moved(), lost, "no moves with the window behind another");
+  // Back in front, the key works as before.
+  await page.keyboard.up(key);
+  await page.keyboard.down(key);
+  await s.until(async () => (await moved()) >= lost + 4);
+  await page.keyboard.up(key);
+};
+
+test("the on-screen keyboard stops moving when the window loses focus with an arrow key held", async () => {
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "desktop" } } }, config: { os: "windows", arch: "x64" } });
+  try {
+    const search = s.page.locator('input[placeholder*="Search your library"]');
+    await search.waitFor();
+    await search.focus();
+    await s.page.evaluate(() => document.documentElement.setAttribute("data-navigating", ""));
+    await press(s, "South");
+    await s.page.locator(".desktop-osk button[data-focused='true']").waitFor();
+    await loseFocusHolding(s, "ArrowRight", ".desktop-osk button[data-focused='true']");
+  } finally {
+    await s.close();
+  }
+});
+
+test("the TV file browser stops moving when the window loses focus with an arrow key held", async () => {
+  const rom = { id: "rom", label: "Game ROM", destination: "baserom.z64", extensions: ["z64"], accepted: [{ algo: "sha1", value: "ab".repeat(20), label: "US 1.0" }] };
+  const entries = Array.from({ length: 200 }, (_, i) => ({ name: `Folder ${i}`, folder: true }));
+  const s = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } }, browse: { "C:\\Games": { path: "C:\\Games", parent: "C:\\", entries, places: [] } }, browseDefault: "C:\\Games" },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s, "South");
+    await s.page.locator(".own-copy-prompt").waitFor();
+    await s.until(() => s.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a file")));
+    await press(s, "South");
+    await s.page.locator(".tv-file-browser").getByText("Folder 1", { exact: true }).waitFor();
+    await loseFocusHolding(s, "ArrowDown", ".tv-file-list [data-focused='true']");
+  } finally {
+    await s.close();
+  }
+});
+
 test("TV Discover: presses quicker than the screen draws each go to where the one before left the controls", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
