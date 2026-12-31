@@ -1670,8 +1670,11 @@ function BrowsePage({
   const inLibrary = new Set(library.map((i) => i.id));
   // What this computer runs, where the catalog was asked for more (Linux's and Windows' apps: catalogOs).
   const runs = (e: Entry) => !filters.platforms?.length || filters.platforms.some((p) => (p === "here" ? availableOn(e, config.os) : e.supportedOS.includes(p)));
+  // A new search with the same filters keeps the last one's cards until its first page is in: taken away meanwhile, a
+  // card in both lists lost a click already pressed on it. Not if it fails.
+  const lastSearch = pagesFor && !error ? (JSON.parse(pagesFor) as [string, string])[1] : query;
   const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatches(e, query, filters, makers)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
-      pagesFor === gridKey(filters, query)
+      pagesFor === gridKey(filters, lastSearch)
       ? // Whatever the site or the cache sent, the kinds picked are the only kinds shown.
         pages.flatMap((p) => p.items).filter((e) => !filters.projectTypes?.length || filters.projectTypes.includes(e.projectType))
       : [];

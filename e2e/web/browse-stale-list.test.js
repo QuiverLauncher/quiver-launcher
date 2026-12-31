@@ -63,3 +63,43 @@ test("an app of another kind in a Port list (a stale cache or a page of the last
   await page.waitForTimeout(400);
   assert.equal(await page.locator('article[data-slug="leaked-tool"]').count(), 0);
 });
+
+test("a card pressed as a new search is asked for, and let go before its answer, opens the app's page", async () => {
+  await page.reload();
+  await page.getByRole("button", { name: "Discover" }).first().click();
+  const card = page.locator('article[data-slug="tampered-port"]');
+  await card.first().waitFor();
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const searches = /\/api\/v1\/(apps|games)\?.*search=/;
+  await page.route(searches, async (route) => {
+    await gate;
+    return route.continue();
+  });
+  const asked = page.waitForRequest(/\/api\/v1\/apps\?.*search=Tampered/);
+  await page.getByLabel("Search the catalog").fill("Tampered");
+  // The front page's shelves gone, and with them their own card of the app.
+  await page.getByText(/Searching apps for “Tampered”/).waitFor();
+  await card.locator(".card-open").hover();
+  await page.mouse.down();
+  await asked;
+  await page.mouse.up();
+  await page.locator(".page-layer:not([hidden]) .app-actions").waitFor();
+  release();
+  await page.locator(".page-layer:not([hidden]) .back-link").click();
+  await page.locator('article[data-slug="test-remake"]').waitFor({ state: "detached" });
+  assert.equal(await card.count(), 1, "then the search's own results");
+  await page.unroute(searches);
+});
+
+test("a search that fails doesn't leave the last list under it", async () => {
+  await page.reload();
+  await page.getByRole("button", { name: "Discover" }).first().click();
+  await page.locator('article[data-slug="tampered-port"]').first().waitFor();
+  const searches = /\/api\/v1\/apps\?.*search=/;
+  await page.route(searches, (route) => route.fulfill({ status: 500, body: "no" }));
+  await page.getByLabel("Search the catalog").fill("Tampered");
+  await page.getByText("Couldn't reach quiverlauncher.com. Check your connection and try again.").waitFor();
+  assert.equal(await kinds(), 0);
+  await page.unroute(searches);
+});
