@@ -700,7 +700,7 @@ fn aside(path: &Path) -> PathBuf {
 
 /// A folder linked into place: a junction on Windows (no administrator rights or Developer Mode needed), a symbolic
 /// link elsewhere.
-fn link_dir(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn link_dir(from: &Path, to: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         // Made by the system call, never through a command line: neither path is ever read as a command.
@@ -813,7 +813,7 @@ pub fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(false) || is_junction(path)
 }
 
-fn remove_link(path: &Path) -> Result<(), String> {
+pub(crate) fn remove_link(path: &Path) -> Result<(), String> {
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     // A junction (or a folder link) on Windows is removed as a folder; that removes the link only.
     let result = if meta.is_dir() || is_junction(path) { fs::remove_dir(path) } else { fs::remove_file(path) };
