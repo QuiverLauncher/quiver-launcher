@@ -27,12 +27,12 @@ import { track } from "./telemetry";
  */
 const Seen = createContext<Map<string, Entry> | null>(null);
 
-/** Around Browse's cards: its front page's shelves and its list. `shown`, the list's apps, which Select all selects. */
-export function BrowseTickArea({ shown, children }: { shown: readonly string[]; children: ReactNode }) {
+/** Around Browse's cards: its front page's shelves and its list. `shown`, the list's apps; `selectable`, those Select all selects, where it isn't them all. */
+export function BrowseTickArea({ shown, selectable, children }: { shown: readonly string[]; selectable?: readonly string[]; children: ReactNode }) {
   const seen = useRef(new Map<string, Entry>()).current;
   return (
     <Seen.Provider value={seen}>
-      <SelectArea shown={shown} bar={(props) => <BrowseBar {...props} />}>
+      <SelectArea shown={shown} selectable={selectable} bar={(props) => <BrowseBar {...props} />}>
         {children}
       </SelectArea>
     </Seen.Provider>
@@ -88,7 +88,7 @@ const TICK_TOOL =
   "h-[34px] items-center gap-1.5 rounded-lg border border-transparent bg-panel px-3 text-[13px] whitespace-nowrap text-fg hover:enabled:bg-field hover:enabled:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong disabled:cursor-default disabled:opacity-50 [.tv-mode_&]:h-11 [.tv-mode_&]:text-sm";
 
 /** Along the foot while Browse's apps are selected: how many, Select all and Done, and what to do with them. */
-function BrowseBar({ ids, shown, menu, onSelectAll, onDone }: BarProps) {
+function BrowseBar({ ids, shown, selectable, menu, onSelectAll, onDone }: BarProps) {
   const { addable, installable, allHidden } = useSelected(ids);
   const { add, install, hide } = useBrowseActions(ids, onDone);
   const count = ids.length;
@@ -113,7 +113,7 @@ function BrowseBar({ ids, shown, menu, onSelectAll, onDone }: BarProps) {
         {plural(count, { one: "# selected", other: "# selected" })}
         {away > 0 && <span className="muted font-normal text-muted"> {plural(away, { one: "(# not showing)", other: "(# not showing)" })}</span>}
       </span>
-      {shown.some((id) => !ids.includes(id)) && (
+      {selectable.some((id) => !ids.includes(id)) && (
         <button
           type="button"
           className="text-button border-0 bg-transparent px-1.5 py-0 text-[13px] whitespace-nowrap text-link hover:underline"

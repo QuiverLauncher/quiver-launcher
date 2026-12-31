@@ -1321,6 +1321,8 @@ function BrowsePage({
   // The search and filters `pages` came with (gridKey). Their cursors go with those alone: the site refuses one with
   // others (400), so the moment between a new filter and its first page, the last list's Show more asks for nothing.
   const [pagesFor, setPagesFor] = useState(() => (remembered ? gridKey(filters, search) : null));
+  // The search among those.
+  const [pagesSearch, setPagesSearch] = useState(search);
   const [gamePagesFor, setGamePagesFor] = useState(() => (rememberedGames ? gameGridKey(filters, gameSort, search) : null));
   // The one page that may be asked for next: the list's own next cursor, with its search and filters. None while a
   // first page is on its way (a new filter, Refresh, signing in), so a Show more still answering its observer then, or
@@ -1410,7 +1412,10 @@ function BrowsePage({
             const shown = new Set(p.flatMap((q) => q.items.map((e) => e.id)));
             return [...p, { ...page, items: page.items.filter((e) => !shown.has(e.id)) }];
           });
-          if (!cursor) setPagesFor(key);
+          if (!cursor) {
+            setPagesFor(key);
+            setPagesSearch(query);
+          }
           setLoading(false);
           setRefreshing(false);
         });
@@ -1420,6 +1425,8 @@ function BrowsePage({
         if (controller.signal.aborted || request !== latest.current) return;
         // Show more asks for it again.
         if (cursor) askedPages.current.delete(cursor);
+        // Another search's list, gone from the screen now, doesn't come back while this one is tried again.
+        setPagesFor((listed) => (listed === key ? listed : null));
         setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setLoading(false);
         setRefreshing(false);
@@ -1671,10 +1678,9 @@ function BrowsePage({
   // What this computer runs, where the catalog was asked for more (Linux's and Windows' apps: catalogOs).
   const runs = (e: Entry) => !filters.platforms?.length || filters.platforms.some((p) => (p === "here" ? availableOn(e, config.os) : e.supportedOS.includes(p)));
   // A new search with the same filters keeps the last one's cards until its first page is in: taken away meanwhile, a
-  // card in both lists lost a click already pressed on it. Not if it fails.
-  const lastSearch = pagesFor && !error ? (JSON.parse(pagesFor) as [string, string])[1] : query;
+  // card in both lists lost a click already pressed on it.
   const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatches(e, query, filters, makers)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
-      pagesFor === gridKey(filters, lastSearch)
+      pagesFor === gridKey(filters, pagesSearch)
       ? // Whatever the site or the cache sent, the kinds picked are the only kinds shown.
         pages.flatMap((p) => p.items).filter((e) => !filters.projectTypes?.length || filters.projectTypes.includes(e.projectType))
       : [];
@@ -1702,6 +1708,8 @@ function BrowsePage({
     else if (gamesMode) loadGames(null, true);
     else load(null, true);
   };
+  // The cards showing are an earlier search's, from the first key typed: not for Select all to take.
+  const outdated = search !== query || (!only && pagesFor !== gridKey(filters, query));
   const typed = search.trim();
   // Stuck at the top of the page once the sentinel above the search has scrolled away: its backing toggles directly on the DOM without re-rendering Discover, as the library's does.
   const browseSearch = useFittingPlaceholder(t`Search apps, ports and tools`, { ref: takeFocus });
@@ -1756,7 +1764,7 @@ function BrowsePage({
   );
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
-    <BrowseTickArea shown={entries.map((e) => e.id)}>
+    <BrowseTickArea shown={entries.map((e) => e.id)} selectable={outdated ? [] : undefined}>
       {/* The search in the row's middle, as large as the library's; sort, Filters and Submit an app at its end. */}
       <div ref={stickySentinel} className="pointer-events-none -mt-4 h-0 w-full" aria-hidden="true" />
       <div ref={stickyBox} className="browse-sticky sticky -top-7 z-[6] pt-4 [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto in-[.tv-mode]:relative in-[.tv-mode]:top-auto" data-sticky-bar="0">
