@@ -33,7 +33,7 @@ type Props = {
   onPointerFocus?: () => void;
   focused: TvApp | null;
   onFocus: (app: TvApp | null) => void;
-  onGlobal: (action: InputAction, repeat?: boolean) => boolean;
+  onGlobal: (action: InputAction, repeat?: boolean, app?: TvApp | null) => boolean;
   back?: Back;
   onDetails: (app: TvApp) => void;
   onDownloads: () => void;
