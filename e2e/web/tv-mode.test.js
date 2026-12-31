@@ -795,6 +795,35 @@ test("TV Settings: presses quicker than the screen draws each go to where the on
   }
 });
 
+test("TV Settings: RB or Right into General is one press, and doesn't go on moving what's under Settings", async () => {
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s2;
+    const tab = (id) => page.locator(`.tv-tab.selected[data-tab="${id}"]`).waitFor();
+    await press(s2, "RightTrigger");
+    await tab("all");
+    await page.locator(".tv-tile.focused").waitFor();
+    const under = () => page.evaluate(() => [document.querySelector(".tv-tile.focused")?.textContent, document.querySelectorAll(".tv-tab.scrubbing").length]);
+    const before = await under();
+    for (const keys of [["RightTrigger"], ["DPadUp", "DPadRight"]]) {
+      await press(s2, "Start");
+      await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+      for (const key of keys) await press(s2, key);
+      await page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: /^General$/ }).waitFor();
+      // Longer than a held button waits before it repeats.
+      await new Promise((r) => setTimeout(r, 600));
+      assert.deepEqual(await under(), before, `after ${keys.at(-1)}`);
+      await press(s2, "East");
+      await page.locator(".tv-settings").waitFor({ state: "detached" });
+    }
+    // The next press of a tab button goes from the tab that was open: LB from All is Home.
+    await press(s2, "LeftTrigger");
+    await tab("home");
+  } finally {
+    await s2.close();
+  }
+});
+
 const slowTap = async (key) => {
   const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
   try {
@@ -1004,6 +1033,42 @@ for (const [name, { version = "1.0.0", button, list, opened, did }] of Object.en
       await s2.close();
     }
   });
+
+/** Keys sent as soon as the search's keyboard is on the page, before it has been drawn. */
+const searchAtOnce = (s, ...then) =>
+  s.page.evaluate(async (then) => {
+    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+    const key = (name) => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { key: name, code: name, bubbles: true, cancelable: true }));
+    };
+    await new Promise((there) => {
+      new MutationObserver((_, seen) => document.querySelector(".tv-osk") && (seen.disconnect(), there())).observe(document.body, { childList: true, subtree: true });
+      key("/");
+    });
+    for (const name of then)
+      if (name === "Start") for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key: name, down } });
+      else key(name);
+  }, then);
+
+test("TV search: text typed before the keyboard has been on the screen can be confirmed at once, by Enter or Start; Enter alone can't", async () => {
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s2;
+    for (const done of ["Enter", "Start"]) {
+      await searchAtOnce(s2, "z", "z", done);
+      await page.locator(".tv-osk").waitFor({ state: "detached" });
+      await page.getByText("Nothing matches “zz”").waitFor();
+      await press(s2, "East");
+      await page.locator(".tv-search-chip").waitFor({ state: "detached" });
+    }
+    await searchAtOnce(s2, "Enter");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await page.locator(".tv-osk").count(), 1, "Enter alone, before the keyboard was seen, leaves it open");
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
 
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({

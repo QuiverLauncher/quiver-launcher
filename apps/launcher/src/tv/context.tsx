@@ -71,7 +71,7 @@ const acts = (action: InputAction, layer: Layer) =>
  * latest one, and the hint bar follows its hints.
  *
  * Over a tab's view, nothing in it can be pressed till it has been on the screen: a quick second A would do whatever
- * the prompt or drawer the first one opened starts on. `view` is what it shows, when that can change in place.
+ * the prompt or drawer the first one opened starts on. Typing in it counts as having seen it. `view` is what it shows, when that can change in place.
  */
 export function useInputHandler(handler: InputHandler, layer: Layer = LAYER.view, active = true, view?: string) {
   const { router } = useTv();
@@ -94,7 +94,16 @@ export function useInputHandler(handler: InputHandler, layer: Layer = LAYER.view
         holdFor: (a) => latest.current.holdFor?.(a),
         holdTarget: (a) => latest.current.holdTarget?.(a),
         hints: () => latest.current.hints(),
-        ...(latest.current.onText ? { onText: (text: string) => (unseen.current && text === "\n" ? undefined : latest.current.onText?.(text)) } : {}),
+        ...(latest.current.onText
+          ? {
+              onText: (text: string) => {
+                if (unseen.current && text === "\n") return;
+                // Typed into: the player knows it's open, so what they press next is meant for it (a search's Enter).
+                unseen.current = false;
+                latest.current.onText?.(text);
+              },
+            }
+          : {}),
       },
       layer,
     );
