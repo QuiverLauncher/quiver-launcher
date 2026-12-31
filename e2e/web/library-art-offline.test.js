@@ -119,12 +119,40 @@ test("online, library artwork syncs with all https URLs and prunes when the app 
     // Remove the app from the library -> library_art_sync runs with an empty list and prune=true.
     await page.locator('article[data-slug="test-port"]').first().hover();
     await page.locator('article[data-slug="test-port"] .card-open').first().click();
-    const manageTab = page.getByRole("tab", { name: /Manage/ });
-    if (await manageTab.count()) await manageTab.click();
+    await page.getByRole("tab", { name: /Manage/ }).click();
     await page.getByRole("button", { name: "Remove from library" }).click();
     await s.until(() =>
       page.evaluate(() => window.__calls.some((c) => c.cmd === "library_art_sync" && c.args.urls.length === 0 && c.args.prune === true)),
     );
+  } finally {
+    await s.close();
+  }
+});
+
+test("a click on a card opens its page even when its picture is replaced while the button is down", async () => {
+  const s = await openApp({
+    state: {
+      library: [{ id: "entry_test-port", slug: "test-port", addedAt: Date.now() - 86400_000 }],
+      catalog: { "entry_test-port": savedEntry },
+      // Local copies, so the only picture that fails is the one failed below.
+      cachedArt: {
+        [BOX]: "lib-00000000000000000000000000000001.webp",
+        [COVER]: "lib-00000000000000000000000000000002.webp",
+        [ICON]: "lib-00000000000000000000000000000004.webp",
+      },
+    },
+  });
+  try {
+    const { page } = s;
+    const card = page.locator('article[data-slug="test-port"]').first();
+    const picture = await card.locator(".card-art img").last().elementHandle();
+    await card.locator(".card-open").hover();
+    await page.mouse.down();
+    await picture.evaluate((img) => img.dispatchEvent(new Event("error")));
+    await s.until(() => picture.evaluate((img) => !img.isConnected));
+    await page.mouse.up();
+    await page.locator(".app-page h1").waitFor();
+    assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
   }
