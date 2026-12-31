@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
-import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, setupWaits, withoutKeptSetup, updatesByItself, updatesWithSetup, versionKnown, type ImportedApp, type LibraryItem } from "./store";
+import { CATALOG_META_MAX_AGE_MS, CATALOG_META_VERSION, catalogMetaDue, markCatalogMetaSynced, mergeCatalogSnapshot, mergedInto, withNewer, sortPlan, systemFolder, appsRightIn, consoleFolderChoice, consoleFolderChoices, consoleHome, consoleHomePath, wholePath, withOwnConsoles, adoptedInstall, launchAcross, appRef, appsFolders, appsFolderRows, dismissedMissingInstalls, locatedInApps, groupFolder, joinPath, rootOf, unsortedApps, folderClash, keptWhereTheyAre, ownedBy, relocatedAppsFolder, relocatedExtraAppsFolders, swappedExtraAppsFolders, withAppsFolderMarked, withExtraAppsFolder, bringsAlong, catalogMatch, declinedUpdate, earlyGet, earlyGetOffer, earlyKey, earlyOffer, earlyRelease, earlyUpdate, filesAddable, folderNameOf, renamable, folderGone, forHereKey, hasUpdate, importedPlaylists, importedTags, isStaleReleaseList, removedTags, withAllTags, withReplaced, markedInApps, retagged, withOldPictures, installFiles, keptInstall, locatable, looseInstalls, mayUpdate, movableApps, movedInside, noProgram, notOfferedYet, oncePerFolder, twinsOf, withCopiesIn, withTwins, withoutDuplicateLooseInstalls, playedRef, relocatedInstall, skipped, uniqueFiles, updateFor, mainRelease, onlyPrereleases, updatesOf, usableCatalog, wantsPrereleases, withEarlyFor, withMainRelease, withPrereleases, installedAs, setupAsked, setupWaits, updatesByItself, updatesWithSetup, versionKnown, type ImportedApp, type LibraryItem } from "./store";
 import type { OldApp, OldFilter } from "./native";
 
 const entry = {
@@ -1364,31 +1364,30 @@ describe("isStaleReleaseList", () => {
   });
 });
 
-describe("a setup program kept as a file", () => {
-  const kept = { version: "1.0.0", folder: "game", executables: [], keptSetup: "tools/Game.exe" };
-  it("is what Play has to start until its setup has run", () => {
-    expect(setupWaits("windows", kept)).toBe(true);
-    expect(setupWaits("windows", { ...kept, launch: { command: "-windowed" } })).toBe(true);
-    expect(setupWaits("windows", { ...kept, launch: { executable: "Tools\\game.exe" } })).toBe(true);
-    expect(setupWaits("windows", { ...kept, keptSetup: undefined })).toBe(false);
-    expect(setupWaits("windows", undefined)).toBe(false);
+describe("a setup program that's kept", () => {
+  const next = { version: "2.0.0", releasedAt: 2, executables: [], filename: "Game-Setup.exe", checksum: "sha256:b" };
+  const kept = { version: "1.0.0", releasedAt: 1, folder: "game", executables: [], keptSetup: { as: next, url: "https://example.com/Game-Setup.exe", filesToAdd: [] } };
+  const alone = { ...kept, keptSetup: { ...kept.keptSetup, alone: true as const } };
+  it("is waited for only when there's nothing else to play", () => {
+    expect(setupWaits(alone)).toBe(true);
+    expect(setupWaits({ ...alone, launch: { command: "-windowed" } })).toBe(true);
+    expect(setupWaits({ ...alone, launch: { executable: "D:\\Games\\Game.exe" } })).toBe(false);
+    expect(setupWaits({ ...alone, launch: { programs: ["Game.exe", "Editor.exe"] } })).toBe(false);
+    expect(setupWaits(kept)).toBe(false);
+    expect(setupWaits(undefined)).toBe(false);
   });
-  it("isn't once the player chose another program, or off Windows, where Wine opens it", () => {
-    expect(setupWaits("windows", { ...kept, launch: { executable: "D:\\Games\\Game.exe" } })).toBe(false);
-    expect(setupWaits("windows", { ...kept, launch: { programs: ["tools/Game.exe", "Other.exe"] } })).toBe(false);
-    expect(setupWaits("linux", kept)).toBe(false);
-  });
-  it("is never what Play starts after its setup ran", () => {
-    expect(withoutKeptSetup({ executable: "tools\\GAME.exe", programs: ["tools/Game.exe", "Other.exe"], command: "-w" }, "tools/Game.exe")).toEqual({ programs: ["Other.exe"], command: "-w" });
-    expect(withoutKeptSetup({ executable: "D:\\Game.exe" }, "Game.exe")).toEqual({ executable: "D:\\Game.exe" });
-    expect(withoutKeptSetup(undefined, "Game.exe")).toBeUndefined();
+  it("isn't offered as an update again, but the release after it is", () => {
+    const at = (version: string, releasedAt: number) => ({ ...entry, verified: { ...entry.verified!, version, releasedAt } });
+    expect(mayUpdate(at("2.0.0", 2), { ...kept, keptSetup: undefined })).toBe(true);
+    expect(mayUpdate(at("2.0.0", 2), kept)).toBe(false);
+    expect(mayUpdate(at("3.0.0", 3), kept)).toBe(true);
   });
   it("updates only when the player says, as an app its setup installed", () => {
     expect(updatesByItself(kept)).toBe(false);
     expect(updatesWithSetup(kept)).toBe(true);
     expect(updatesByItself({ ...kept, keptSetup: undefined })).toBe(true);
   });
-  it("is forgotten when the player says they have a newer version", () => {
-    expect(installedAs(kept, { version: "2.0.0" }).keptSetup).toBeUndefined();
+  it("is forgotten when the player says which version they have", () => {
+    expect(installedAs(kept, next).keptSetup).toBeUndefined();
   });
 });

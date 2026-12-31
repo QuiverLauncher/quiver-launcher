@@ -853,11 +853,6 @@ msgstr "{hours, plural, one {Elle est dans sa période d'attente de 48 heures, q
 msgid "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 msgstr "{hours, plural, one {pas encore proposée · disponible dans environ # heure} other {pas encore proposée · disponible dans environ # heures}}"
 
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "{installedVersion} is a setup program, and it hasn't run yet. Play starts the program you chose."
-msgstr "{installedVersion} est un programme d'installation qui n'a pas encore été lancé. Jouer lance le programme que vous avez choisi."
-
 #: ../../apps/launcher/src/mods.tsx
 msgid "{kb} KB"
 msgstr "{kb} Ko"
@@ -865,6 +860,11 @@ msgstr "{kb} Ko"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 msgstr "{kept, plural, one {Inclure # app de vos autres dossiers d’apps} other {Inclure # apps de vos autres dossiers d’apps}}"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+msgstr "{keptVersion} est un programme d'installation qui n'a pas encore été lancé. Jouer lance la version que vous avez."
 
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
@@ -6900,7 +6900,9 @@ msgid "I've already set it up / I'll do it myself, don't ask again"
 msgstr ""
 
 #. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "I've installed it"
 msgstr "Je l'ai installée"
 
@@ -12153,7 +12155,9 @@ msgid "Run installer again"
 msgstr "Relancer l'installateur"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Run its setup"
 msgstr "Lancer son installation"
 
@@ -14984,6 +14988,10 @@ msgstr ""
 #: ../../apps/launcher/src/store.tsx
 msgid "This repository has no releases yet."
 msgstr "Ce dépôt n'a pas encore de versions."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "This setup program is gone, and so is its download. Install another version."
+msgstr "Ce programme d'installation n'est plus là, et son téléchargement non plus. Installez une autre version."
 
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "This shared playlist is no longer available"

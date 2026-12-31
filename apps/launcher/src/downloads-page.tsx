@@ -5,13 +5,13 @@
  * library while something is happening, and the Sidebar layout's foot.
  */
 import { useState, type ReactNode } from "react";
-import { Check, Copy, Download, HardDrive, Play, ScrollText, TriangleAlert, X } from "lucide-react";
+import { Check, Copy, Download, HardDrive, Package, Play, ScrollText, TriangleAlert, X } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import type { Entry } from "@quiverlauncher/api";
 import { Artwork, cardSources, coverOf } from "@quiverlauncher/ui";
-import { getTogether, updateFor, useJobs, useLauncher } from "./store";
+import { getTogether, setupWaits, updateFor, useJobs, useLauncher } from "./store";
 import { downloadsLine, downloadsOf, leftOutOfUpdateAll, offersUpdates, sizeLabel, updateAllLabel, updateAllOf, updateKeysOf } from "./downloads";
 import { LauncherNotes, useLauncherUpdate } from "./update";
 import { namesOf } from "./library-tile";
@@ -204,7 +204,7 @@ export function DownloadsPage({
   /** An app's usual button, for a download: its progress and Cancel, or what went wrong. */
   action: (entry: Entry) => ReactNode;
 }) {
-  const { config, installs, catalog, finished, clearFinished, get, play } = useLauncher();
+  const { config, installs, catalog, finished, clearFinished, get, play, runKeptSetup } = useLauncher();
   const { downloads, jobs, entryOf, launcher } = useDownloads();
   const now: string[] = [...downloads.active, ...downloads.failed];
   // One downloading again shows under Downloading only.
@@ -402,9 +402,9 @@ export function DownloadsPage({
                   )}
                   <button
                     className="inline-flex flex-1 min-w-[120px] items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
-                    onClick={() => void play(f.id)}
+                    onClick={() => void (setupWaits(installs[f.id]) ? runKeptSetup(f.id) : play(f.id))}
                   >
-                    <Play size={15} /> <Trans comment="Button: start the app">Play</Trans>
+                    {setupWaits(installs[f.id]) ? <><Package size={15} /> <Trans>Run its setup</Trans></> : <><Play size={15} /> <Trans comment="Button: start the app">Play</Trans></>}
                   </button>
                 </span>,
               );

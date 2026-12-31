@@ -2211,7 +2211,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
   // On its page, Play says so when it opens the setup of the player's copy first (own-copy-setup.tsx's chip says which).
   const setsUp = apart && install && foldersOn(config.os) && copiesNeeded(catalog[entry.id] ?? entry, install, config.os).length > 0;
   // Its download is a setup program that hasn't run, so there's nothing to play yet: that's what the button does.
-  const waits = setupWaits(config.os, install);
+  const waits = setupWaits(install);
   const start = () => void (waits ? runKeptSetup(entry.id) : play(entry.id));
   const playLabel = waits ? (
     <>
@@ -2595,7 +2595,7 @@ function AppPage({
   /** Opens Settings directly to Saves / Sync folder. */
   onOpenSyncSettings?: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup, forgetKeptSetup } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
@@ -2890,7 +2890,8 @@ function AppPage({
   const earlyVersion = boxVersion(versionLabel(early?.version));
   const installedVersion = versionLabel(install?.version);
   // Its download is a setup program that hasn't run, or isn't running now.
-  const keptSetup = Boolean(install?.keptSetup) && !(job && !("error" in job));
+  const keptSetup = job && !("error" in job) ? undefined : install?.keptSetup;
+  const keptVersion = versionLabel(keptSetup?.as.version);
   const installDir = install && foldersOn(config.os) ? placeOf(install, config.appsDir) : undefined;
   const pulledVersion = versionLabel(pulled ? pulled.version : undefined);
   const blockedWhy = install?.blocked ?? "";
@@ -3803,23 +3804,21 @@ function AppPage({
               {keptSetup && (
                 <p className={`${RELEASE_PINNED_LINE_CLASS} kept-setup`} role="status">
                   <Package size={14} aria-hidden="true" />
-                  {setupWaits(config.os, install) ? (
-                    <span>
+                  <span>
+                    {setupWaits(install) ? (
                       <Trans>This download is a setup program, and it hasn&apos;t run yet. Run its setup to install the app.</Trans>
-                    </span>
-                  ) : (
-                    <>
-                      <span>
-                        <Trans>{installedVersion} is a setup program, and it hasn&apos;t run yet. Play starts the program you chose.</Trans>
-                      </span>
-                      <button type="button" className={LINK_BTN_CLASS} onClick={() => void runKeptSetup(entry.id)}>
-                        <Trans>Run its setup</Trans>
-                      </button>
-                      <button type="button" className={LINK_BTN_CLASS} onClick={() => forgetKeptSetup(entry.id)}>
-                        <Trans comment="Hides the note that a version's setup program hasn't run: the player installed that version themselves">I&apos;ve installed it</Trans>
-                      </button>
-                    </>
+                    ) : (
+                      <Trans>{keptVersion} is a setup program, and it hasn&apos;t run yet. Play starts the version you have.</Trans>
+                    )}
+                  </span>
+                  {!setupWaits(install) && (
+                    <button type="button" className={LINK_BTN_CLASS} onClick={() => void runKeptSetup(entry.id)}>
+                      <Trans>Run its setup</Trans>
+                    </button>
                   )}
+                  <button type="button" className={LINK_BTN_CLASS} onClick={() => haveUpdate(entry.id, keptSetup.as)}>
+                    <Trans comment="Hides the note that a version's setup program hasn't run: the player installed that version themselves">I&apos;ve installed it</Trans>
+                  </button>
                 </p>
               )}
               {early && (
@@ -5818,7 +5817,7 @@ function UnverifiedPromptDialog({ asking }: { asking: NonNullable<ReturnType<typ
  * A setup window that opens though "Run setup programs for me" is off (`setupAsked`): an app its setup installed, which
  * updates through it, or a Windows Installer package. Asked once for apps installed or updated together, naming them
  * all (`SetupBatch`). Running it is the default, as the player just asked for the install. The same for a download that
- * turned out to be a setup program (`kept`), whose file stays in the app's folder on a no.
+ * turned out to be a setup program (`kept`), which Quiver keeps for later on a no.
  */
 export function SetupPrompt() {
   const { askingSetup, asking, choice } = useLauncher();

@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Archive, ArrowUpCircle, Disc3, Download, Layers, MoreHorizontal, Package, Play, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Archive, ArrowUpCircle, Check, Disc3, Download, Layers, MoreHorizontal, Package, Play, Puzzle, SlidersHorizontal } from "lucide-react";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
 import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
 import { resolvePackGames } from "../../packs";
@@ -59,7 +59,7 @@ type DetailsTab = "overview" | "readme" | "feedback";
 /** `app` as it was opened; shown live from the library when it's in it (a game from Discover may not be). */
 export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose: () => void; onMenu?: () => void }) {
   const { bridge, play, consoles } = useTv();
-  const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles, runKeptSetup } = useLauncher();
+  const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles, runKeptSetup, haveUpdate } = useLauncher();
   const [stack, setStack] = useState<TvApp[]>([opened]);
   useEffect(() => {
     setStack([opened]);
@@ -179,12 +179,17 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const feedbackShare = runsWellShare(app.entry);
 
   const next = versionLabel(app.latestVersion);
-  const waits = setupWaits(config.os, install);
-  const installedVersion = versionLabel(install?.version);
-  // Its download is a setup program that hasn't run: there's nothing to play until it has. One whose program the player
-  // chose plays, with its new version's setup beside it.
+  const waits = setupWaits(install);
+  const kept = install?.keptSetup;
+  const keptVersion = versionLabel(kept?.as.version);
+  // Its download is a setup program that hasn't run: there's nothing to play until it has, but for the version there was.
   const runSetup: Button[] =
-    installed && install?.keptSetup && !isBusy(app) ? [{ id: "run-setup", label: t`Run its setup`, icon: <Package />, run: () => void runKeptSetup(app.id) }] : [];
+    installed && kept && !isBusy(app)
+      ? [
+          { id: "run-setup", label: t`Run its setup`, icon: <Package />, run: () => void runKeptSetup(app.id) },
+          { id: "have-setup", label: t({ message: "I've installed it", comment: "Hides the note that a version's setup program hasn't run: the player installed that version themselves" }), icon: <Check />, run: () => haveUpdate(app.id, kept.as) },
+        ]
+      : [];
   const buttons: Button[] = [
     ...(waits ? runSetup : []),
     ...(installed && !waits
@@ -477,12 +482,12 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                 </span>
               )}
             </div>
-            {install?.keptSetup && !isBusy(app) && (
+            {kept && !isBusy(app) && (
               <p className="tv-details-setup m-0 text-[calc(var(--u)*14)] text-text-2">
                 {waits ? (
                   <Trans>This download is a setup program, and it hasn&apos;t run yet. Run its setup to install the app.</Trans>
                 ) : (
-                  <Trans>{installedVersion} is a setup program, and it hasn&apos;t run yet. Play starts the program you chose.</Trans>
+                  <Trans>{keptVersion} is a setup program, and it hasn&apos;t run yet. Play starts the version you have.</Trans>
                 )}
               </p>
             )}
@@ -518,7 +523,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
               {app.installedVersion && (
                 <div>
                   <dt>
-                    {install?.keptSetup
+                    {waits
                       ? t({ message: "Downloaded", context: "release", comment: "The version downloaded, then a version: its setup program hasn't run yet" })
                       : t({ message: "Installed", context: "release", comment: "The version installed, then a version" })}
                   </dt>

@@ -286,8 +286,6 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
       window.__installs.get(id)?.reject("cancelled");
       window.__installs.delete(id);
     },
-    // A setup program kept in an app's folder, open till a test closes it (window.__setups): nothing is ever run.
-    run_kept_setup: ({ folder }) => new Promise((resolve, reject) => (window.__setups ??= new Map()).set(folder, { resolve, reject })),
     // An app's saves (saves-tab.tsx): none known and no backups; making and restoring them is the real app's to show.
     saves_info: () => ({ places: [], from: "none", backups: [] }),
     shortcut_requests: () => [],

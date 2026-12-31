@@ -852,11 +852,6 @@ msgstr "{hours, plural, one {It's in its 48-hour waiting period, which ends in a
 msgid "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 msgstr "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "{installedVersion} is a setup program, and it hasn't run yet. Play starts the program you chose."
-msgstr "{installedVersion} is a setup program, and it hasn't run yet. Play starts the program you chose."
-
 #: ../../apps/launcher/src/mods.tsx
 msgid "{kb} KB"
 msgstr "{kb} KB"
@@ -864,6 +859,11 @@ msgstr "{kb} KB"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 msgstr "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+msgstr "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
 
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
@@ -6899,7 +6899,9 @@ msgid "I've already set it up / I'll do it myself, don't ask again"
 msgstr "I've already set it up / I'll do it myself, don't ask again"
 
 #. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "I've installed it"
 msgstr "I've installed it"
 
@@ -12152,7 +12154,9 @@ msgid "Run installer again"
 msgstr "Run installer again"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Run its setup"
 msgstr "Run its setup"
 
@@ -14983,6 +14987,10 @@ msgstr "This repository doesn't have any releases yet."
 #: ../../apps/launcher/src/store.tsx
 msgid "This repository has no releases yet."
 msgstr "This repository has no releases yet."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "This setup program is gone, and so is its download. Install another version."
+msgstr "This setup program is gone, and so is its download. Install another version."
 
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "This shared playlist is no longer available"

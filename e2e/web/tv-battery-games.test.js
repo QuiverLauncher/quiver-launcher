@@ -753,9 +753,9 @@ test("a Windows installer's setup question opens over TV mode: Cancel or B leave
 test("a download that's a setup program asks over TV mode without holding up the queue: B keeps the file, and Details runs its setup later", async () => {
   const exe = (api) => api.setReleases("test-port", releaseOf(asset("Port.exe")));
   const s = await tv({ library: [item(PORT, "test-port")] }, { config: { os: "windows", arch: "x64" }, prepare: exe });
-  const comesIn = () => s.app.execute((id) => (window.__installs.get(id).resolve({ keptSetup: "Port.exe" }), window.__installs.delete(id)), PORT);
-  const setups = () => calls(s, "run_kept_setup");
-  const setupEnds = (error) => s.app.execute((error) => (error ? window.__setups.get("test-port").reject(error) : window.__setups.get("test-port").resolve({ setup: true, installer: null }), window.__setups.delete("test-port")), error);
+  const comesIn = () => s.app.execute((id) => (window.__installs.get(id).resolve({ keptSetup: { alone: true } }), window.__installs.delete(id)), PORT);
+  const setups = async () => (await calls(s, "install")).filter((c) => c.request.kept);
+  const setupEnds = (error) => s.app.execute(([id, error]) => (error ? window.__installs.get(id).reject(error) : window.__installs.get(id).resolve({ setup: true, installer: null }), window.__installs.delete(id)), [PORT, error]);
   try {
     await toPage(s, "Discover");
     for (const title of ["Test Port", "Test Remake"]) {
@@ -776,9 +776,14 @@ test("a download that's a setup program asks over TV mode without holding up the
     await prompt.waitFor({ state: "detached" });
     await tvHasController(s);
     assert.deepEqual(await setups(), []);
-    // Its tile's Play in the library asks again; Keep the file with the d-pad and A.
-    await press(s, "LeftTrigger2");
+    // Downloads has nothing to play: A runs its setup.
+    await toPage(s, "Downloads");
+    await toRow(s, "Test Port");
+    await hintsSay(s, /Run its setup/);
+    assert.doesNotMatch(await hints(s), /Play/);
+    await press(s, "RightTrigger2");
     await s.until(async () => !/^(Discover|Downloads)/.test(await selectedTab(s)));
+    // Its tile's Play in the library asks again; Keep the file with the d-pad and A.
     await toTab(s, "All");
     await toTile(s, "Test Port");
     await s.until(async () => /Play/.test(await hints(s)));
@@ -809,6 +814,25 @@ test("a download that's a setup program asks over TV mode without holding up the
     await s.until(async () => (await buttons(s))[0] === "Play");
     assert.equal(await s.page.locator(".tv-details-setup").count(), 0);
     assert.match(await s.page.locator(".tv-details-facts").innerText(), /^installed\s/im);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a setup program kept for an update: Details plays the version there, runs it, or hears it's installed", async () => {
+  const keptSetup = { as: { version: "2.0.0", releasedAt: Date.now(), executables: [], filename: "Port.exe", checksum: "sha256:b" }, url: "https://example.com/Port.exe", filesToAdd: [] };
+  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { releasedAt: 1, keptSetup }) } }, { config: { os: "windows", arch: "x64" } });
+  try {
+    await toTile(s, "Test Port");
+    await details(s);
+    assert.match(await s.page.locator(".tv-details-setup").innerText(), /v2\.0\.0 is a setup program[\s\S]*Play starts the version you have/);
+    assert.match(await s.page.locator(".tv-details-facts").innerText(), /^installed\s+v1\.0\.0/im);
+    assert.deepEqual((await buttons(s)).slice(0, 3), ["Play", "Run its setup", "I've installed it"]);
+    await toButton(s, "I've installed it");
+    await press(s, "South");
+    await s.page.locator(".tv-details-setup").waitFor({ state: "detached" });
+    await s.until(async () => (await calls(s, "mark_version")).at(-1)?.version === "2.0.0");
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

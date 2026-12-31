@@ -182,11 +182,8 @@ export type Install = {
   installer?: "msi" | "setup";
   /** A setup program installed it, in the app's folder or outside it: an update runs its setup window again, so it never updates on its own. */
   setup?: true;
-  /**
-   * Its download is a setup program Quiver kept as a file, "Run setup programs" being off, and which hasn't run: its
-   * path in the app's folder. Gone once its setup has installed the app (`runKeptSetup`).
-   */
-  keptSetup?: string;
+  /** A version downloaded for it that's a setup program, which hasn't run ("Run setup programs" being off): `runKeptSetup`. */
+  keptSetup?: KeptSetup;
   /** The player's own way of starting it; kept through updates. */
   launch?: LaunchOptions;
   /** The file the player picked among several for this computer, as a filter (`assetFilterFor`): updates take it again. */
@@ -208,6 +205,15 @@ export type Install = {
   editions?: Record<string, string>;
   /** Per-sub-game play time (seconds) and lastPlayed (ms) for multi-game packs, keyed by portGameId or gameId. */
   gameStats?: Record<string, { playTime?: number; lastPlayed?: number }>;
+};
+/** A setup program Quiver keeps out of the app's folder until it has run (kept_setup.rs), and what its app is once it has. */
+export type KeptSetup = {
+  as: Pick<Install, "version" | "releasedAt" | "releaseId" | "executables" | "checksum" | "filename" | "pick" | "format" | "files" | "skip" | "updates" | "unverified" | "blocked">;
+  /** Where to get the same file again, if it's gone from where Quiver kept it. */
+  url: string;
+  filesToAdd: string[];
+  /** There's nothing to play until it has run. */
+  alone?: true;
 };
 /**
  * The player's copy of an app's game, checked and put where the app reads it; or, `yours`, one the player says they
@@ -273,14 +279,14 @@ export type Confirming = { entry: Entry; remove?: boolean; then?: () => void };
 /**
  * Installs that open a setup window, waiting on the player's yes while "Run setup programs for me" is off
  * (`setupAsked`): one app, or the apps of several installed or updated together (`SetupBatch`), asked about once.
- * `kept`: their downloads turned out to be setup programs, which are in their folders and stay there if it's a no.
+ * `kept`: their downloads turned out to be setup programs, which Quiver keeps for later if it's a no.
  */
 export type SetupAsking = { id: number; entries: Entry[]; update: boolean; kept?: true; resolve: (run: boolean) => void };
 /**
  * Apps installed or updated together (selected ones, Update all): the first that opens a setup window asks, the ones
  * that reach theirs while it's asking join its question, and the ones after take its answer, so the player is asked
  * once for them all. `kept`: the same for downloads that turned out to be setup programs, told only once each is in:
- * a yes is for the apps the question named, so ones that finish later ask again, while a no keeps theirs as files too.
+ * a yes is for the apps the question named, so ones that finish later ask again, while a no keeps theirs too.
  */
 export type SetupBatch = { asking?: { id: number; answer: Promise<boolean> }; answer?: boolean; kept?: SetupBatch };
 export const setupBatch = (): SetupBatch => ({});
@@ -480,10 +486,8 @@ export type Launcher = {
   answerOptions: (id: string, asked: PrepareOptions, on: Record<string, boolean>) => void;
   /** Runs a Windows installer's setup again, for the version installed. */
   reinstall: (id: string) => Promise<void>;
-  /** Runs the setup program kept in an app's folder (`Install.keptSetup`), which the player just said to. */
+  /** Runs an app's kept setup program (`Install.keptSetup`), which the player just said to. */
   runKeptSetup: (id: string) => Promise<void>;
-  /** The player installed a kept setup's version themselves: Quiver says no more of it. */
-  forgetKeptSetup: (id: string) => void;
   /** Stops a download; whatever was installed before stays as it was. */
   cancel: (id: string) => void;
   /** Uninstalls the app and takes it out of the library; with `keepFiles`, only takes it out, its files left where they are. */
@@ -1468,25 +1472,9 @@ export function installedAs(install: Install, release: { version: string; releas
  */
 export const updatesWithSetup = (install: Pick<Install, "installer" | "setup" | "keptSetup"> | undefined) => Boolean(install?.setup || install?.installer || install?.keptSetup);
 
-/** An app's launch options without the setup program that was kept in its folder: what it installed is what Play starts. */
-export function withoutKeptSetup(launch: LaunchOptions | undefined, kept: string): LaunchOptions | undefined {
-  if (!launch) return undefined;
-  const plain = (path: string) => path.replaceAll("\\", "/").toLowerCase();
-  const other = (path: string) => plain(path) !== plain(kept);
-  const { executable, programs, ...rest } = launch;
-  const left = programs?.filter(other);
-  return { ...rest, ...(executable && other(executable) ? { executable } : {}), ...(left?.length ? { programs: left } : {}) };
-}
-
-/**
- * Whether Play has only an app's kept setup program to start, so it offers to run its setup instead. Not once the player
- * chose another program, as one they installed themselves; nor off Windows, where Wine opens the file as any other.
- */
-export function setupWaits(os: string, install: Pick<Install, "keptSetup" | "program" | "launch"> | undefined): boolean {
-  if (os !== "windows" || !install?.keptSetup || install.program) return false;
-  const launch = withoutKeptSetup(install.launch, install.keptSetup);
-  return !launch?.executable && !launch?.programs?.length;
-}
+/** Whether Play has nothing to start until an app's kept setup has run. Not once the player chose a program, as one they installed themselves. */
+export const setupWaits = (install: Pick<Install, "keptSetup" | "program" | "launch"> | undefined) =>
+  Boolean(install?.keptSetup?.alone && !install.program && !install.launch?.executable && !install.launch?.programs?.length);
 
 /**
  * The setup window an install opens whatever "Run setup programs for me" says, which the player is asked about first
@@ -1657,7 +1645,9 @@ export const pulledVerified = (entry: CatalogEntry | undefined) => {
   return verified ? entry.withdrawn?.find((w) => bare(w.version) === bare(verified)) : undefined;
 };
 
-const newerThan = (release: { version: string; releasedAt?: number }, install: Install) => bare(install.version) !== bare(release.version) && cameAfter(release, install);
+/** Newer than the version installed, and than one that's downloaded and has its setup to run. */
+const newerThan = (release: { version: string; releasedAt?: number }, install: Install): boolean =>
+  bare(install.version) !== bare(release.version) && cameAfter(release, install) && (!install.keptSetup || newerThan(release, { ...install, ...install.keptSetup.as, keptSetup: undefined }));
 
 /**
  * Cooldown (ms) before retrying a lookup whose per-app CDN snapshot lagged behind `release-status.json`
@@ -3682,12 +3672,25 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const askingKept = useRef(new Set<string>());
   /** Asks whether to run the setup program an app's download turned out to be, and runs it on a yes. */
   async function offerKeptSetup(entry: Entry, update: boolean, batch?: SetupBatch) {
-    if (askingKept.current.has(entry.id)) return;
+    const keptNow = () => now.current.installs[entry.id]?.keptSetup;
+    const asked = keptNow();
+    if (!asked || askingKept.current.has(entry.id)) return;
     askingKept.current.add(entry.id);
     const run = now.current.settings.runSetupPrograms || (await askSetup(entry, update, batch, true));
     askingKept.current.delete(entry.id);
-    if (run) await now.current.runKeptSetup(entry.id);
+    if (!run || !keptNow()) return;
+    // A yes is for the download it was asked about: one that came in its place meanwhile is asked about itself.
+    if (keptNow()?.as.checksum !== asked.as.checksum) return offerKeptSetup(entry, update);
+    await now.current.runKeptSetup(entry.id);
   }
+  /** Offers waiting for the install they're about to be in `installs`. */
+  const offers = useRef<(() => void)[]>([]);
+  useEffect(() => offers.current.splice(0).forEach((offer) => offer()), [installs]);
+  // Quiver keeps a setup program only for an app that still has it to run. Not for one downloading now, whose may just be in.
+  const keptSetups = Object.keys(installs).filter((id) => installs[id].keptSetup).sort().join("\n");
+  useEffect(() => {
+    if (config.os === "windows") void native.keepSetups([...keptSetups.split("\n"), ...installing.current]).catch(() => {});
+  }, [keptSetups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Asks the player which file of a release to download, after any app asked about before it; null: they cancelled. */
   function chooseFile(choice: Omit<Choice, "resolve">) {
@@ -3774,7 +3777,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const was = installs[entry.id];
     const from = was?.version;
     const portableByDefault = settings.portableByDefault && config.os !== "android" && config.os !== "ios";
-    // Kept as a file, not run: never for an app its setup already installed, whose update goes through its setup again.
+    // Kept, not run: never for an app its setup already installed, whose update goes through its setup again.
     const keepSetup = !settings.runSetupPrograms && !was?.setup;
     // The player's, for asking before a setup window opens anyway (`setupAsked`).
     const setupSettings = { runSetupPrograms: settings.runSetupPrograms };
@@ -4099,7 +4102,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const declined = was?.declined && bare(was.version) === bare(release.version) ? was.declined : undefined;
       // The file's own, which tells it from the one its release is verified with later.
       const checksum = done.checksum ?? asset.checksum ?? asset.unverifiedChecksum;
+      const got: KeptSetup["as"] = { version: release.version, releasedAt: release.releasedAt, releaseId: release.id, executables: msi ? [] : executables, filename: asset.filename, ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), ...(skip ? { skip } : {}), ...(pin ? { updates: "pinned" as const } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}) };
+      const alone = Boolean(done.keptSetup?.alone && !was?.program && !was?.launch?.executable && !was?.launch?.programs?.length);
+      const keptSetup: KeptSetup | undefined = done.keptSetup ? { as: got, url: asset.url, filesToAdd: files ?? catalogFiles, ...(alone ? { alone } : {}) } : undefined;
       setInstalls((i) => {
+        // What's installed stays as it is until the setup has run.
+        if (keptSetup && !alone && i[entry.id]) return { ...i, [entry.id]: { ...i[entry.id], keptSetup } };
         const updates = pin ? "pinned" : i[entry.id]?.updates;
         // Installed now, or as long ago as it was before this update (an install from before there was a time, none).
         const installedAt = i[entry.id] ? i[entry.id].installedAt : Date.now();
@@ -4123,13 +4131,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir, now.current.settings.extraAppsFolders).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(i[entry.id]?.prepareAnswers ? { prepareAnswers: i[entry.id].prepareAnswers } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(skip ? { skip } : {}), ...(declined ? { declined } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}), ...(checksum ? { checksum } : {}), filename: asset.filename, ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), version: release.version, releasedAt: release.releasedAt, releaseId: release.id, folder, executables: msi ? [] : executables, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.keptSetup ? { keptSetup: done.keptSetup } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(i[entry.id]?.prepareAnswers ? { prepareAnswers: i[entry.id].prepareAnswers } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(declined ? { declined } : {}), ...got, folder, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(keptSetup ? { keptSetup } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
       // Its download is a setup program: asked now it's in, holding up no other download. An automatic update never
       // stops to ask; its page and Play offer to run it.
-      if (done.keptSetup && !auto) void offerKeptSetup(entry, Boolean(was), options.setups);
+      if (keptSetup && !auto) offers.current.push(() => void offerKeptSetup(entry, Boolean(was), options.setups));
       if (from) track("app_updated", { ...ref, from, to: release.version, auto: !chosen && updatesByItself, verified: !unverified, blocked: Boolean(blocked), format });
       else track("app_installed", { ...ref, version: release.version, verified: !unverified, blocked: Boolean(blocked), format });
       if (!custom && entry.slug && done.installedBytes && done.installedBytes > 0 && telemetryChoice().enabled) {
@@ -4700,13 +4708,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (running?.id === id) return running.failed ? undefined : running.show();
       const name = catalog[id]?.projectName ?? saved.folder;
       if (appMoves[id]) return refuse(t`Wait for it to finish moving, then play it.`);
-      // Its download is a setup program that hasn't run: Play would open that, so it asks to first.
-      if (!executable && setupWaits(config.os, saved)) {
+      // Its download is a setup program that hasn't run: there's nothing to play until it has, so it asks to run it.
+      if (!executable && setupWaits(saved)) {
         if (shortcut) return refuse(t`${name}'s setup program hasn't run yet. Play ${name} from Quiver to run it.`);
         return offerKeptSetup(catalog[id] ?? ({ id, projectName: name } as Entry), false);
       }
-      // Still being asked about the update just downloaded, whatever else Play has to start.
-      if (!shortcut && askingKept.current.has(id)) return;
       // What the port's own setup file starts its program with, for a catalog app whose folder holds none (port-setup.ts).
       const desktop = config.os !== "android" && config.os !== "ios";
       const slug = catalog[id]?.slug;
@@ -5018,11 +5024,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
     },
     async runKeptSetup(id) {
-      const install = installs[id];
-      if (!install?.keptSetup || installing.current.has(id) || (jobs[id] && !("error" in jobs[id]))) return;
+      const install = now.current.installs[id];
+      const kept = install?.keptSetup;
+      if (!kept || installing.current.has(id) || (jobs[id] && !("error" in jobs[id]))) return;
       if (moving.current.has(id)) return setNotice(t`Wait for it to finish moving, then try again.`);
+      const { as } = kept;
       const entry = catalog[id];
-      const kept = install.keptSetup;
       installing.current.add(id);
       setJobs((j) => ({ ...j, [id]: { id, phase: "installing", received: 0, total: null, setup: true } }));
       try {
@@ -5032,33 +5039,27 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             (made) => made && (savesChanged(id), sendToCloud(id, install, made)),
             () => {},
           );
-        const done = await native.runKeptSetup(install.folder, install.dir, install.version, install.executables);
+        const done = await native.install({ id, url: kept.url, filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
         // Installed outside its folder, and Quiver can't tell its program: the player says, as after any setup.
         const program = done.installer ? (done.program ?? (await native.pickProgram(done.location ?? undefined).catch(() => null)) ?? undefined) : undefined;
         setInstalls((i) => {
           if (!i[id]) return i;
-          const { keptSetup: _, launch: old, ...rest } = i[id];
-          // It installed nothing: the file is the app itself, which Play starts.
-          if (!done.setup) return { ...i, [id]: { ...rest, ...(old ? { launch: old } : {}) } };
-          const launch = withoutKeptSetup(old, kept);
-          return { ...i, [id]: { ...rest, ...(launch ? { launch } : {}), setup: true, ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
+          const { pick: _, format: __, ...was } = installedAs(i[id], as);
+          const launch = withReplaced(was.launch, done.replaced, done.dir);
+          return { ...i, [id]: { ...was, ...as, ...(kept.alone ? {} : { updatedAt: Date.now() }), ...(launch ? { launch } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
         });
         setJobs(({ [id]: _, ...rest }) => rest);
       } catch (e) {
         // Closed: it's kept as it was, to run another time.
         if (e === "cancelled") return setJobs(({ [id]: _, ...rest }) => rest);
-        setJobs((j) => ({ ...j, [id]: { error: e instanceof Error ? e.message : String(e), setup: true } }));
-        captureFailure("install", e, { ...appRef(id, entry?.slug ?? ""), version: install.version, format: install.format ?? null });
+        // It was gone from where Quiver kept it, and couldn't be downloaded again.
+        const why = e === "missing" ? t`This setup program is gone, and so is its download. Install another version.` : e === "mismatch" ? t`This download doesn't match the file Quiver checked, so it wasn't installed.` : e instanceof Error ? e.message : String(e);
+        setJobs((j) => ({ ...j, [id]: { error: why, setup: true } }));
+        captureFailure("install", e, { ...appRef(id, entry?.slug ?? ""), version: as.version, format: as.format ?? null });
       } finally {
         installing.current.delete(id);
       }
     },
-    forgetKeptSetup: (id) =>
-      setInstalls((i) => {
-        if (!i[id]?.keptSetup) return i;
-        const { keptSetup: _, ...rest } = i[id];
-        return { ...i, [id]: rest };
-      }),
     async remove(id, keepFiles) {
       if (keepFiles) {
         // Its folder is on its way somewhere else: it stays, as it would for an uninstall.

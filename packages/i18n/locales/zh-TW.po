@@ -853,11 +853,6 @@ msgstr "{hours, plural, one {它正處於 48 小時等待期，大約還需 # �
 msgid "{hours, plural, one {not offered yet · available in about # hour} other {not offered yet · available in about # hours}}"
 msgstr "{hours, plural, one {暫未提供 → 約 # 小時後可用} other {暫未提供 → 約 # 小時後可用}}"
 
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "{installedVersion} is a setup program, and it hasn't run yet. Play starts the program you chose."
-msgstr "{installedVersion} 是尚未執行的安裝程式。「遊玩」會啟動你選擇的程式。"
-
 #: ../../apps/launcher/src/mods.tsx
 msgid "{kb} KB"
 msgstr "{kb} KB"
@@ -865,6 +860,11 @@ msgstr "{kb} KB"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{kept, plural, one {Include # app from your other apps folders} other {Include # apps from your other apps folders}}"
 msgstr "{kept, plural, one {從你的其他應用程式資料夾中包括 # 個應用程式} other {從你的其他應用程式資料夾中包括 # 個應用程式}}"
+
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "{keptVersion} is a setup program, and it hasn't run yet. Play starts the version you have."
+msgstr "{keptVersion} 是尚未執行的安裝程式。「遊玩」會啟動你現有的版本。"
 
 #: ../../apps/launcher/src/old-library.tsx
 msgid "{left, plural, one {# app can't come over, as Quiver Launcher 3 doesn't know where it comes from} other {# apps can't come over, as Quiver Launcher 3 doesn't know where they come from}}"
@@ -6900,7 +6900,9 @@ msgid "I've already set it up / I'll do it myself, don't ask again"
 msgstr ""
 
 #. Hides the note that a version's setup program hasn't run: the player installed that version themselves
+#. Hides the note that a version's setup program hasn't run: the player installed that version themselves
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "I've installed it"
 msgstr "我已安裝"
 
@@ -12153,7 +12155,9 @@ msgid "Run installer again"
 msgstr "再次執行安裝程式"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Run its setup"
 msgstr "執行安裝程式"
 
@@ -14984,6 +14988,10 @@ msgstr ""
 #: ../../apps/launcher/src/store.tsx
 msgid "This repository has no releases yet."
 msgstr "此程式碼儲存庫尚無版本。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "This setup program is gone, and so is its download. Install another version."
+msgstr "此安裝程式已不存在，其下載檔案也已不存在。請安裝其他版本。"
 
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "This shared playlist is no longer available"

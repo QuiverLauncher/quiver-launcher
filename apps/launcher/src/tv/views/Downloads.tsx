@@ -14,6 +14,7 @@ import type { TvApp } from "../bridge";
 import type { InputAction } from "../input/actions";
 import { LAYER, type ButtonHint } from "../input/router";
 import { native, type LauncherUpdate } from "../../native";
+import { useLauncher } from "../../store";
 import { useLauncherUpdate } from "../../update";
 import { versionLabel } from "../../versions";
 import { glideIntoView } from "./glide";
@@ -146,7 +147,7 @@ function statusOf(row: Extract<DownloadRow, { kind: "app" }>) {
   }
   if (status === "queued") return t`Waiting for the download ahead`;
   if (status === "failed") return app.error ?? t({ message: "Failed", comment: "A download that didn't finish, when there's no message saying why" });
-  const version = versionLabel(app.installedVersion);
+  const version = versionLabel(app.keptSetup ?? app.installedVersion);
   if (app.keptSetup) return t`Downloaded ${version}, but its setup hasn't run yet`;
   return t({ message: `Installed ${version}`, comment: "A finished download: the version now installed, as in Installed v1.2" });
 }
@@ -159,6 +160,7 @@ function hintsFor(row: TvDownloadRow | undefined, launcherInstalling: boolean, b
     }
     if (row.update.notes) hints.push({ action: "details", label: t`What's new` });
   } else if (row?.kind === "updateAll") hints.push({ action: "secondary", label: t`Update all` });
+  else if (row?.kind === "app" && row.app.waits && (row.status === "done" || row.status === "failed")) hints.push({ action: "accept", label: t`Run its setup` });
   else if (row?.status === "done") hints.push({ action: "accept", label: HINT.play() });
   else if (row?.status === "failed") {
     hints.push({ action: "accept", label: row.app.installedVersion ? HINT.play() : HINT.retry() });
@@ -174,6 +176,7 @@ function hintsFor(row: TvDownloadRow | undefined, launcherInstalling: boolean, b
 export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, onGlobal, back, onDetails }: Props) {
   const { bridge, settings } = useTv();
   const actions = useTileActions(() => {});
+  const { runKeptSetup } = useLauncher();
   const { available: launcherUpdate, installing: launcherInstalling, error: launcherError, install: installLauncherUpdate } = useLauncherUpdate();
   const [notesOpen, setNotesOpen] = useState(false);
 
@@ -212,7 +215,7 @@ export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, o
       else if (action === "details" && r.update.notes) setNotesOpen(true);
     } else if (r.kind === "updateAll") {
       if (action === "secondary" || action === "accept") actions.updateAll(r.apps);
-    } else if (action === "accept" && (r.status === "done" || r.status === "failed")) actions.primary(r.app);
+    } else if (action === "accept" && (r.status === "done" || r.status === "failed")) r.app.waits ? void runKeptSetup(r.app.id) : actions.primary(r.app);
     else if (action === "secondary" && r.status === "failed" && r.app.state === "updateAvailable") actions.update(r.app);
     else if (action === "details") onDetails(r.app);
   };

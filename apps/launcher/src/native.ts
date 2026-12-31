@@ -163,8 +163,10 @@ export type InstallRequest = {
   fallbackUrl?: string;
   /** The download cache, while it's on (cache.ts): the file comes from it when it's there, and is kept in it as it says. */
   cache?: CacheUse;
-  /** False: a download that's a Windows setup program is kept as a file, not run (`Settings.runSetupPrograms` off). Unset: run. */
+  /** False: a download that's a Windows setup program is kept, not run (`Settings.runSetupPrograms` off). Unset: run. */
   runSetup?: boolean;
+  /** It's the setup program kept for this app (`Install.keptSetup`), which the player said to run. */
+  kept?: boolean;
 };
 /** A file in the download cache (cache.rs). */
 export type CachedFile = { hash: string; filename: string; path: string; source?: boolean; size: number; apps: { app: string; version: string; os?: string; arch?: string; slug?: string }[]; cachedAt: number; usedAt: number };
@@ -191,11 +193,9 @@ export type Installed = {
   replaced?: { from: string[]; to: string } | null;
   /** Unpacked byte size of the release's own files installed on disk, when measured cleanly. */
   installedBytes?: number | null;
-  /** The setup program it is, kept in the app's folder rather than run (kept_setup.rs). */
-  keptSetup?: string | null;
+  /** It's a setup program, kept rather than run: nothing was installed yet (kept_setup.rs). `alone`: there's nothing to play until it has run. */
+  keptSetup?: { alone: boolean } | null;
 };
-/** What running a kept setup program came to: `setup` false when it installed nothing, so the file is the app itself. */
-export type RanSetup = Pick<Installed, "installer" | "program" | "location"> & { setup: boolean };
 
 /** A game as Discord shows it while it runs: its name, and a picture Discord can fetch from the web. */
 /** A window's place and size, in the screen's pixels. */
@@ -858,9 +858,8 @@ export const native = {
   installMod: (folder: string, dir: string | undefined, config: ModSettings, pkg: ModPackage, file: ModFile) =>
     invoke<InstalledMod>("install_mod", { folder, dir, config, package: pkg, file }),
   uninstallMod: (folder: string, dir: string | undefined, config: ModSettings, key: string) => invoke<void>("uninstall_mod", { folder, dir, config, key }),
-  /** Runs the setup program kept in an app's folder and waits for it; fails with "cancelled" when the player closed it. */
-  runKeptSetup: (folder: string, dir: string | undefined, version: string, preferred: string[]) =>
-    invoke<RanSetup>("run_kept_setup", { folder, dir, version, preferred }),
+  /** Deletes the setup programs kept for any app but `ids`, whose the player can still run (kept_setup.rs). */
+  keepSetups: (ids: string[]) => invoke<void>("keep_setups", { ids }),
   /** Writes the release the player says an app's folder holds into its version file, as installing it does. */
   markVersion: (folder: string, dir: string | undefined, version: string) => invoke<void>("mark_version", { folder, dir, version }),
   /** True when Steam was asked: the launcher runs under Steam or Gamescope. */
