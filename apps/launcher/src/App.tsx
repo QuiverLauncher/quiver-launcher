@@ -2107,8 +2107,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            // With most of the first page left out there's little or nothing to scroll, so the next comes without it.
-            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1 && gameItems.length > listedGames.length / 2} />
+            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={waitsForScroll(gamePages, gameItems.length)} />
           )}
         </>
       ) : (
@@ -2159,13 +2158,19 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
+            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={waitsForScroll(pages, entries.length)} />
           )}
         </>
       )}
     </BrowseTickArea>
   );
 }
+
+/**
+ * Whether the page after these waits for the player to scroll: under a first page alone, with more than half of it
+ * showing. With less (the rest hidden or in the library), there can be nothing to scroll.
+ */
+const waitsForScroll = (pages: Page<unknown>[], shown: number) => pages.length === 1 && shown > pages[0].items.length / 2;
 
 /**
  * The catalog's Show more, which presses itself as it nears the screen, so
