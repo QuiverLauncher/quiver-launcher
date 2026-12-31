@@ -28,7 +28,7 @@ import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { ChangelogDialog, DeveloperLink, EarlyStatus, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { ChangelogDialog, DeveloperLink, EarlyStatus, VersionsDialog, ProjectDetails, Readme, ReleasesTab, RepositoryLink, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -2700,7 +2700,7 @@ function AppPage({
   }, [entry.id, installedAs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Apps the player added have no page on the site: no reviews or discussions there.
   const site = !isOwn(entry.id);
-  const { source, detail, repoInfo, removed } = useAppDetail(entry);
+  const { source, detail, repoInfo, removed, removedSource } = useAppDetail(entry);
   const [removedNoticeHidden, setRemovedNoticeHidden] = useState(() => {
     try {
       const raw = localStorage.getItem("quiver-removed-notice-hidden");
@@ -3419,7 +3419,7 @@ function AppPage({
               entry={entry}
               detail={detail}
               repoInfo={repoInfo}
-              source={source}
+              source={removedSource ?? source}
               historyItems={history.items}
               latestHistory={history.items?.[0]}
               customReleases={hasRepo ? history.all : undefined}
@@ -3876,6 +3876,12 @@ function AppPage({
                       <span className="text-muted">
                         <Trans>This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren&apos;t available.</Trans>
                       </span>
+                      {removedSource && (
+                        <span className="removed-catalog-project mt-0.5 flex flex-wrap items-start gap-x-1.5">
+                          {t({ message: "Source", comment: "Where an app's code is: a link to its repository" })}
+                          <RepositoryLink source={removedSource} />
+                        </span>
+                      )}
                     </span>
                   </span>
                   <button
@@ -4131,7 +4137,7 @@ function AppPage({
                       entry={entry}
                       detail={detail}
                       repoInfo={repoInfo}
-                      source={source}
+                      source={removedSource ?? source}
                       historyItems={history.items}
               latestHistory={history.items?.[0]}
                       customReleases={hasRepo ? history.all : undefined}

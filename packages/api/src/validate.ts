@@ -3,7 +3,7 @@
  * Rejects malformed or proxy/captive-portal payloads at the API seam with a typed ApiError
  * instead of letting `undefined` propagate deep into UI or sync state.
  */
-import { ApiError } from "./errors";
+import { ApiError, type RemovedApp } from "./errors";
 import type { DeveloperProfile, Facets, GameDetail, Page, PortSetupFile, Readme, SharedList } from "./index";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -12,6 +12,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invalid(label: string): never {
   throw new ApiError(502, `Unexpected catalog response (${label})`);
+}
+
+/** `removed` in an app's 404: undefined when it isn't there, or isn't whole. */
+export function removedApp(data: unknown): RemovedApp | undefined {
+  if (!isRecord(data) || !isRecord(data.removed)) return undefined;
+  const { id, project } = data.removed;
+  if (typeof id !== "string" || !isRecord(project)) return undefined;
+  const { provider, host, repository } = project;
+  if (typeof provider !== "string" || typeof repository !== "string" || (host !== undefined && typeof host !== "string")) return undefined;
+  return { id, project: { provider, ...(host ? { host } : {}), repository } };
 }
 
 export function expectPage<T>(data: unknown, label: string): Page<T> {

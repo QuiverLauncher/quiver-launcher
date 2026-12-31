@@ -13662,6 +13662,8 @@ msgid "Sounds"
 msgstr ""
 
 #. Where an app's code is: a link to its repository
+#. Where an app's code is: a link to its repository
+#: ../../apps/launcher/src/App.tsx
 #: ../ui/src/app-details.tsx
 msgid "Source"
 msgstr "Codice sorgente"

@@ -80,6 +80,21 @@ test("an app, its README and releases; a missing app is a 404 and a missing READ
   expect(await client.readme("gone")).toBeNull();
 });
 
+test("an app that left the catalog is a 404, with its project only when the site gives it whole", async () => {
+  const project = { provider: "gitea", host: "git.example.dev", repository: "o/a" };
+  const answers = async (removed: unknown) => {
+    const body = JSON.stringify({ error: { code: "NOT_FOUND", message: "App not found" }, ...(removed === undefined ? {} : { removed }) });
+    const client = createClient("https://api.test", { fetch: (async () => new Response(body, { status: 404 })) as typeof globalThis.fetch });
+    return client.app("a").catch((e: unknown) => e as ApiError);
+  };
+  expect(await answers({ id: "a", project })).toMatchObject({ status: 404, message: "App not found", removed: { id: "a", project } });
+  for (const odd of [undefined, null, {}, { id: "a" }, { id: 1, project }, { id: "a", project: { provider: "github" } }, { id: "a", project: { ...project, host: 1 } }]) {
+    const e = await answers(odd);
+    expect(e).toMatchObject({ status: 404 });
+    expect((e as ApiError).removed).toBeUndefined();
+  }
+});
+
 test("an app with no slug, or an answer with no app in it, is a 404: /apps/ answers with the catalog's first page", async () => {
   const { client, asked } = fakeApi({ "/apps/": { items: [{ id: "a" }], nextCursor: null, isDone: true }, "/apps/odd": { items: [] } });
   const notFound = (e: unknown) => e instanceof ApiError && e.status === 404;

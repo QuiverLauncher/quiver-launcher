@@ -217,6 +217,57 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
   }
 });
 
+test("an app removed from the catalog keeps its project link only when the site gives it, for that very app", async () => {
+  const project = { provider: "gitea", host: "git.example.dev", repository: "owner/gone-port" };
+  const id = "entry_gone-port";
+  for (const { name, removed, linked } of [
+    { name: "kept by staff", removed: { id, project }, linked: true },
+    { name: "nothing said", removed: undefined, linked: false },
+    { name: "another app's", removed: { id: "entry_other", project }, linked: false },
+  ]) {
+    const entry = {
+      id,
+      slug: "gone-port",
+      name: "Gone Port",
+      projectName: "Gone Port",
+      description: "No longer listed.",
+      games: [{ id: "game_gone", slug: "gone", title: "Gone Game" }],
+      tags: ["port"],
+      launcher: { folderName: "gone-port" },
+      projectType: "port",
+      supportedOS: ["linux", "windows"],
+      recommended: 0,
+      reviewCount: 0,
+      reportIssues: 0,
+      reportBroken: 0,
+      addedAt: 1,
+    };
+    const s = await openApp({
+      state: {
+        library: [{ id, slug: "gone-port", addedAt: 1 }],
+        catalog: { [id]: entry },
+        installs: { [id]: { version: "1.0.0", folder: "gone-port", executables: [] } },
+        settings: { setupDone: true },
+      },
+      prepare: (api) => removed && api.setRemoved("gone-port", removed),
+    });
+    const { page } = s;
+    try {
+      await page.locator('article[data-slug="gone-port"] .card-open').click();
+      const notice = page.locator(".removed-catalog-notice");
+      await notice.waitFor();
+      // In the notice, and as App details' Source.
+      const links = page.getByRole("link", { name: "Gitea / Forgejo: owner/gone-port" });
+      assert.equal(await links.count(), linked ? 2 : 0, name);
+      assert.equal(await notice.getByRole("link").count(), linked ? 1 : 0, name);
+      for (const link of await links.all()) assert.equal(await link.getAttribute("href"), "https://git.example.dev/owner/gone-port", name);
+      assert.deepEqual(s.errors, [], name);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 /** Test Port's page, with a report of each result: ada's, sam's, lin's and jo's. */
 async function reported(more = {}) {
   const s = await openApp({
