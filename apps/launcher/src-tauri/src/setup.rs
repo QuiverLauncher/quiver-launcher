@@ -297,7 +297,7 @@ fn run(
     let mark = |version: &str| {
         let marker = dir.join(crate::install::VERSION_FILE);
         if dir.is_dir() && (!version.is_empty() || !marker.exists()) {
-            let _ = fs::write(marker, version);
+            let _ = crate::install::write_record(dir, crate::install::VERSION_FILE, version.trim());
         }
         let _ = fs::remove_dir(dir);
     };

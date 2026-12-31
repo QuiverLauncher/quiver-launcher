@@ -847,6 +847,38 @@ const slowTap = async (key) => {
 for (const key of ["DPadDown", "RightStickDown"])
   test(`${key}: a tap that keeps the page busy past the repeat delay moves once, and held it repeats until let go`, () => slowTap(key));
 
+test("TV Discover: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const tile = (index) => page.locator(`.tv-discover [data-index="${index}"].focused`);
+    await press(s2, "RightTrigger2");
+    await tile(0).waitFor();
+
+    // Up to the consoles, then Left to Filter/Sort: not Left in the grid, which goes round to the last game.
+    await burst("DPadUp", "DPadLeft");
+    await page.locator(".tv-filter-button.focused").waitFor();
+
+    // Down to the games, still on the first, then Right to the second: not Right along the consoles.
+    await burst("DPadDown", "DPadRight");
+    await tile(1).waitFor();
+    assert.equal(await page.locator(".tv-chip-row.consoles .tv-filter.chosen").innerText(), "All consoles");
+  } finally {
+    await s2.close();
+  }
+});
+
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
@@ -1042,6 +1074,65 @@ test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up an
     await page.locator('.tv-status-exit[data-focused="true"]').waitFor();
     await press(s2, "South");
     await page.locator(".tv-root").waitFor({ state: "detached" });
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Big TV top menu bar: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const DAY = 86400_000;
+  const apps = ["test-port", "tampered-port"];
+  const s2 = await openApp({
+    state: {
+      library: apps.map((slug) => ({ id: `entry_${slug}`, slug, addedAt: Date.now() - DAY })),
+      installs: Object.fromEntries(apps.map((slug) => [`entry_${slug}`, { version: "1.0.0", folder: slug, executables: [], installedAt: Date.now() - DAY }])),
+      settings: { tvMode: "on", tv: { style: "big" } },
+    },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const onBar = (tab) => page.locator(`.tv-topbar [data-tab="${tab}"][data-focused="true"]`);
+    const tile = (index) => page.locator(`.tv-library .tv-tile.focused[data-index="${index}"]`);
+    await press(s2, "RightTrigger");
+    await tile(0).waitFor();
+
+    // Up to the bar, then Left to Home: not Left in the grid, which goes round to the last game.
+    await burst("DPadUp", "DPadLeft");
+    await onBar("home").waitFor();
+
+    // Right to All, Down to its games, then Right to the second: not Right along the bar.
+    await burst("DPadRight", "DPadDown", "DPadRight");
+    await tile(1).waitFor();
+    assert.equal(await selectedTab(s2), "All");
+
+    // B leaves the bar too; and Down on another tab's name goes to that tab's page, not the one it came from.
+    await burst("DPadUp", "East", "DPadLeft");
+    await tile(0).waitFor();
+    await burst("DPadUp", "DPadLeft", "DPadDown", "DPadUp");
+    await onBar("home").waitFor();
+    assert.equal(await selectedTab(s2), "Home");
+
+    // Up from Discover's consoles, then Left to Library: not Left along the consoles, to Filter/Sort.
+    await press(s2, "RightTrigger2");
+    await page.locator('.tv-discover [data-index="0"].focused').waitFor();
+    await burst("DPadUp", "DPadUp", "DPadLeft");
+    await onBar("__library").waitFor();
+    assert.equal(await page.locator(".tv-filter-button.focused").count(), 0);
+
+    // A on the bar's Settings, then Down: its second row, not a move behind it.
+    await press(s2, "East");
+    await burst("DPadUp", ...Array(10).fill("DPadRight"), "DPadLeft", "South", "DPadDown");
+    await page.locator(".tv-settings .tv-settings-list li.focused", { hasText: "After getting a game" }).waitFor();
     assert.deepEqual(s2.errors, []);
   } finally {
     await s2.close();

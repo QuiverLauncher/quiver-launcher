@@ -291,6 +291,41 @@ test("Details: a hold started on Uninstall does Uninstall, not the row the d-pad
   }
 });
 
+test("Details: a tap on Uninstall that keeps the page busy past the hold's time doesn't uninstall; a hold through it does", async () => {
+  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
+  try {
+    await toTab(s, "All");
+    await toTile(s, "Test Port");
+    await details(s);
+    await openOptions(s);
+    await toDrawerRow(s, "uninstall");
+    await hintsSay(s, /Uninstall\s*hold/i);
+    // Heard after TV mode's own listener: a press that keeps the page busy, a tap's release coming only once it's free.
+    await s.page.evaluate(() => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const handler = transformCallback(({ payload: { key, down } }) => {
+        window.__letGo = !down;
+        if (!down) return;
+        for (const end = performance.now() + 1700; performance.now() < end; );
+        if (window.__tap) invoke("plugin:event|emit", { event: "pad", payload: { key, down: false } });
+      });
+      window.__tap = true;
+      return invoke("plugin:event|listen", { event: "pad", handler });
+    });
+    await s.pad("South", true);
+    await s.until(() => s.page.evaluate(() => window.__letGo === true));
+    await pause(300);
+    assert.equal((await calls(s, "uninstall")).length, 0, "a tap doesn't uninstall");
+    assert.equal(await s.page.locator(".tv-details").count(), 1);
+    await s.page.evaluate(() => (window.__tap = false));
+    await hold(s, "South", async () => (await s.page.locator(".tv-details").count()) === 0);
+    assert.equal((await calls(s, "uninstall")).length, 1, "a hold does, once");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Details of a game with an update: Update to the newest, which installs it", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }) } });
   try {
@@ -1794,6 +1829,44 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
     await press(s, "DPadRight");
     await s.page.locator('.tv-playlist-chip.focused[data-playlist="empty-list"]').waitFor();
     await s.page.locator(".tv-empty", { hasText: "This playlist is empty" }).waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Playlists tab: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s = await tv({
+    library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")],
+    installs: { [PORT]: inst("test-port"), [TAMPERED]: inst("tampered-port") },
+    collections: ["first", "second", "third"].map((key, order) => ({ key, name: key, tags: [], consoles: [], apps: [PORT, TAMPERED], order })),
+  });
+  try {
+    const { page } = s;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const name = (key) => page.locator(`.tv-playlist-chip.focused[data-playlist="${key}"]`);
+    await toTab(s, "Playlists");
+    await page.locator('.tv-tile.focused[data-index="0"]').waitFor();
+
+    // Up to the names, then Right twice: two playlists along, not to the next game.
+    await burst("DPadUp", "DPadRight", "DPadRight");
+    await name("third").waitFor();
+
+    // Down (or A, or B) to the games, then Right to the second: not Right along the names.
+    for (const [key, list, to] of [["DPadDown", "third", "second"], ["South", "second", "first"], ["East", "first", null]]) {
+      await burst(key, "DPadRight");
+      await page.locator('.tv-tile.focused[data-index="1"]').waitFor();
+      assert.equal(await page.locator(".tv-playlist-chip.chosen").getAttribute("data-playlist"), list);
+      if (!to) break;
+      await burst("DPadUp", "DPadLeft");
+      await name(to).waitFor();
+    }
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

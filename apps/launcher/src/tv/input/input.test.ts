@@ -248,6 +248,36 @@ describe("InputRouter", () => {
     expect(view.got).toEqual([]);
   });
 
+  it.each([0, 400])("lets a release that waited behind an overdue hold win, the page free %i ms after the hold's end", (after) => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    // The page was busy past the hold's end: the timer that's due runs first, then the release that came meanwhile.
+    vi.setSystemTime(Date.now() + after);
+    vi.advanceTimersToNextTimer();
+    router.dispatch(release("secondary"));
+    expect(router.holding).toBeNull();
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual([]);
+  });
+
+  it("still confirms a hold kept through a busy page, once, just after the page is free", () => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    vi.setSystemTime(Date.now() + 400);
+    vi.advanceTimersToNextTimer();
+    expect(view.got).toEqual([]);
+    expect(router.holding).not.toBeNull();
+    vi.advanceTimersByTime(50);
+    expect(view.got).toEqual(["hold:secondary"]);
+    router.dispatch(release("secondary"));
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual(["hold:secondary"]);
+  });
+
   it("cancels a hold when a dialog opens over it", () => {
     const router = new InputRouter();
     const view = handler({ holdFor: () => 1000 });

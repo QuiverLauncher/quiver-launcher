@@ -2092,7 +2092,7 @@ function BrowsePage({
             </div>
           ) : (
             // With most of the first page left out there's little or nothing to scroll, so the next comes without it.
-            lastGames && !lastGames.isDone && <ShowMore key={gamePages.length} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1 && gameItems.length > listedGames.length / 2} />
+            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1 && gameItems.length > listedGames.length / 2} />
           )}
         </>
       ) : (
@@ -2143,7 +2143,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            last && !last.isDone && <ShowMore onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
+            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
           )}
         </>
       )}
@@ -2153,8 +2153,10 @@ function BrowsePage({
 
 /**
  * The catalog's Show more, which presses itself as it nears the screen, so
- * scrolling to the end goes on through the catalog. Each page's comes anew
- * (the spinner's in its place meanwhile), so one still near asks again.
+ * scrolling to the end goes on through the catalog. Each page's comes anew,
+ * so one still near asks again: keyed by the page it asks for, as a page that
+ * comes before the spinner was drawn in its place would leave the last one
+ * there, its observer with no change to tell of and the list stopped.
  *
  * Under a list's first page alone (`untilScrolled`), only once the player
  * scrolls the list down (the keys or a stick going down the cards scroll it
