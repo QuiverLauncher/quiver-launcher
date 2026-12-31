@@ -419,6 +419,23 @@ test("offers a debug build only where the release has no other build", () => {
   expect(names(withoutExtras(all))).toEqual(["app-debug.apk", "Game-windows.zip"]);
 });
 
+test("another system's build never hides this one's debug build", () => {
+  const names = (list: Asset[]) => list.map((a) => a.filename);
+  const debug = asset("Game-Windows-debug.zip", "windows");
+  const linux = asset("Game-linux.zip", "linux");
+  for (const files of [[debug], [debug, linux], [linux, debug]]) {
+    expect(madeForHere(files, "windows")).toBe(true);
+    expect(names(bestAssets(files, "windows", "x64"))).toEqual(["Game-Windows-debug.zip"]);
+  }
+  // Nor an app's APK behind an archive, which Android could unpack.
+  expect(names(bestAssets([asset("app-debug.apk", "android", "unknown"), asset("Game-win64.zip", "windows")], "android", "arm64"))).toEqual(["app-debug.apk"]);
+  // A build this computer runs still goes before it: its own, or one on no platform.
+  expect(names(installable([debug, asset("Game-win64.zip", "windows"), linux], "windows"))).toEqual(["Game-win64.zip", "Game-linux.zip"]);
+  expect(names(bestAssets([debug, asset("Game.zip", "unknown")], "windows", "x64"))).toEqual(["Game.zip"]);
+  // Another system's debug build stays out where that system has a build.
+  expect(names(installable([debug, linux, asset("Game-linux-debug.zip", "linux")], "windows"))).toEqual(["Game-Windows-debug.zip", "Game-linux.zip"]);
+});
+
 test("a release is for this computer with a file for a system it runs, or for none", () => {
   // ChuChu Rocket! Universe Re-United's v2026.12.29, offered on Windows with nothing for it.
   const chuchu = [

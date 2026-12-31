@@ -2450,7 +2450,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         {noWayOff ? (
           choose
         ) : (
-          <button className={primaryBtn} onClick={() => (install.updates === "pinned" && setUpdates(entry.id, undefined), get(catalog[entry.id]))}>
+          <button className={primaryBtn} onClick={async () => (await get(catalog[entry.id])) === "installed" && install.updates === "pinned" && setUpdates(entry.id, undefined)}>
             {wayOffLabel(install, catalog[entry.id].verified ?? { version: "" })}
           </button>
         )}

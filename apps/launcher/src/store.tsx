@@ -17,7 +17,7 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, nothingHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
@@ -4726,7 +4726,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       // The player asks to choose where each new app goes: whichever button this came from, the folder first.
       const desktop = config.os !== "android" && config.os !== "ios";
-      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
+      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id) && !(release && nothingHere(release, config.os))) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
       add(entry);
       return await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });

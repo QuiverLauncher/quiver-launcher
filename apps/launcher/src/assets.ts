@@ -91,6 +91,12 @@ export const runsHere = (asset: Asset, os: Os, arch: string) =>
  */
 export const madeForHere = (assets: Asset[], os: Os) => installable(assets, os).some((a) => osFallbacks(os).includes(a.os));
 
+/** Whether every file a release lists is another system's, the ones Quiver doesn't offer too: installing it only says there's no download. */
+export const nothingHere = (release: { assets: Asset[]; otherAssets?: Asset[] }, os: Os) => {
+  const files = [...release.assets, ...(release.otherAssets ?? [])];
+  return files.length > 0 && !madeForHere(files, os);
+};
+
 /**
  * Whether a release has `platform`'s build (Windows' on Linux) for this computer: what installing it with that choice
  * would take is that build, or a file the site couldn't place on a platform, not the other one's.
@@ -261,8 +267,11 @@ export function installable(assets: Asset[], os: Os): Asset[] {
       // Not a RAR there, which Android can't unpack yet, and never an unsigned Android build (Android rejects it).
       (os === "android" ? !UNSIGNED.test(a.filename) && (isApk(a.filename) || (isArchive(a.filename) && !/\.rar$/i.test(a.filename))) : !isApk(a.filename)),
   );
-  const builds = found.filter((a) => !DEBUG.test(a.filename));
-  return builds.length ? builds : found;
+  // A debug build goes only where this computer runs another build, or its own system has one: another system's never
+  // hides it, as that one wouldn't start here.
+  const built = new Set(found.filter((a) => !DEBUG.test(a.filename)).map((a) => a.os));
+  const runs = osFallbacks(os).some((o) => built.has(o));
+  return found.filter((a) => !DEBUG.test(a.filename) || !(runs || built.has(a.os)));
 }
 
 /**

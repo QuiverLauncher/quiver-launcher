@@ -25,7 +25,7 @@ import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulled
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
-import { AUXILIARY, withoutExtras, formatChoices, hasBuildFor, installable, installPreference, madeForHere, otherSystems, releaseFor, runsHere, wantedFiles } from "./assets";
+import { AUXILIARY, withoutExtras, formatChoices, hasBuildFor, installable, installPreference, nothingHere, otherSystems, releaseFor, runsHere, wantedFiles } from "./assets";
 import { useAccount } from "./account";
 import { correctionClient } from "./corrections";
 import { track } from "./telemetry";
@@ -1536,7 +1536,7 @@ export function ReleasesTab({
     const facts = { installed, offered, checking: !offered && isChecking(release) ? checking : undefined, said: said.get(bare(release.version)) };
     const onInstall = canInstall ? (asset?: string) => setChosen({ version: release.version, ...(asset ? { asset } : {}) }) : undefined;
     // With only other systems' files there's nothing to install: they open on their host.
-    const any = madeForHere([...release.assets, ...(release.otherAssets ?? [])], config.os);
+    const any = !nothingHere(release, config.os);
     const onPickFile = canInstall && any ? () => setChosen({ version: release.version, pickFile: true }) : undefined;
     return (
       <ReleaseCard
@@ -2468,11 +2468,6 @@ export function Versions({
   const builds: Os[] = getting && config.os === "linux" && entry.supportedOS.includes("linux") && entry.supportedOS.includes("windows") ? ["linux", "windows"] : [];
   const [platform, setPlatform] = useState<Os | undefined>(builds[0]);
   const lacks = (release: Release) => Boolean(platform) && release.assets.length > 0 && !hasBuildFor(release.assets, config.os, config.arch, platform!);
-  // Every file is another system's, the ones Quiver doesn't offer too: Install would only say there's no download.
-  const nothingHere = (release: Release) => {
-    const files = [...release.assets, ...(release.otherAssets ?? [])];
-    return files.length > 0 && !madeForHere(files, config.os);
-  };
   const [versions, setVersions] = useState<Version[] | string | null>(null);
   // The list growing the dialog moves Get's button in it, the focus's box with it.
   useEffect(() => haloMoved(), [versions]);
@@ -2553,11 +2548,13 @@ export function Versions({
     const result = await get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
     // If the player cancelled a prompt (e.g. Which download?) from the Versions list, keep Versions open so they return right to it.
     if (result === "cancelled" && !start) return;
-    if (method === "ask" && result !== "cancelled") setUpdates(entry.id, "ask");
+    if (method === "ask" && result === "installed") setUpdates(entry.id, "ask");
     setVersions(null);
     onClose?.();
   }
   function pick(version: Version, pin = false, pickFile = false) {
+    // Nothing to install, so nothing to ask first: not how to update, nor to accept a risk. It says there's no download.
+    if (nothingHere(version.release, config.os)) return void installVersion(version, false, false, "auto");
     if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting({ version, pin, pickFile }));
     // With Newest right away the app's update installs without the question, here as from Update (store.tsx), unless its scan asks.
     const early = earlyHereFor(catalog[entry.id] ?? entry, install)?.version;
@@ -2810,7 +2807,7 @@ export function Versions({
           ))}
         </div>
       )}
-      {newestRelease && (lacks(newestRelease) || nothingHere(newestRelease)) ? (
+      {newestRelease && (lacks(newestRelease) || nothingHere(newestRelease, config.os)) ? (
         <p className="muted text-[13px] text-muted">{missing ?? noneHere}</p>
       ) : (
         <button
@@ -2898,7 +2895,7 @@ export function Versions({
           // Files for other systems only: it says whose, and has nothing to install here.
           const elsewhere = otherSystems(release.assets, config.os, config.arch);
           const systems = platformList(elsewhere);
-          const canPickFiles = hasAnyFiles && !nothingHere(release);
+          const canPickFiles = hasAnyFiles && !nothingHere(release, config.os);
           const isInstalled = Boolean(install && bare(install.version) === bare(release.version));
           const installedName = isInstalled ? installedAssetName(install, release) : undefined;
           const releaseFilter = (release.installationOverride ?? entry.launcher).releaseAssetFilter;
@@ -2953,7 +2950,7 @@ export function Versions({
                   </span>
                   <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />
                 </span>
-              ) : unavailable ? null : lacks(release) || nothingHere(release) ? (
+              ) : unavailable ? null : lacks(release) || nothingHere(release, config.os) ? (
                 <span className="version-actions muted inline-flex items-center gap-1.5 text-[13px] text-muted [grid-area:actions] @max-[440px]/versions:mt-1 @max-[440px]/versions:w-full @max-[440px]/versions:flex-wrap @max-[440px]/versions:justify-end @max-[440px]/versions:border-t @max-[440px]/versions:border-line @max-[440px]/versions:pt-[7px]">
                   {canPickFiles && (
                     <button type="button" className={fileBtnClass(isBlocked)} title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>

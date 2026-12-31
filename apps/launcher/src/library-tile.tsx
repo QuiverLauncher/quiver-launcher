@@ -481,7 +481,7 @@ const Tile = memo(function Tile({
                       type="button"
                       className="tile-fix flex w-full min-w-0 flex-1 items-center justify-center gap-1.5 rounded-l-lg bg-accent px-2.5 py-2 text-[13px] font-semibold text-on-accent shadow-none hover:bg-accent-hover focus-visible:bg-accent-hover in-[.size-small]:px-2 in-[.size-small]:py-1.5 in-[.size-small]:text-xs [&>span]:min-w-0 [&>span]:truncate [&>svg]:shrink-0 in-[.size-small]:[&>svg]:hidden"
                       title={wayOffLabel(install!, latest.verified!)}
-                      onClick={() => (pinned && now.current.setUpdates(entry.id, undefined), get(latest))}
+                      onClick={async () => (await get(latest)) === "installed" && pinned && now.current.setUpdates(entry.id, undefined)}
                     >
                       <Download size={15} aria-hidden="true" />
                       <span>{wayOffLabel(install!, latest.verified!)}</span>
