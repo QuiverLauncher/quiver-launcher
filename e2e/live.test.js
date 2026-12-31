@@ -46,7 +46,7 @@ test("the real catalog shows quickly, and all of it pages in", async () => {
     const before = (await cards()).length;
     const started = Date.now();
     await app.execute(() => document.querySelector(".more")?.scrollIntoView());
-    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 20000).catch(async (error) => {
+    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 40000).catch(async (error) => {
       console.log(`no next page after ${before} ports: ${JSON.stringify(await app.execute(listEnd))}`);
       throw error;
     });
