@@ -11,6 +11,7 @@
 import { webkit } from "playwright";
 import { startMockApi } from "../mock-api.js";
 import { serveLauncher } from "../serve.js";
+import { silenceOutput } from "../silent.js";
 import { standInForRust } from "../stand-in.js";
 
 // One server for the launcher's files and one browser, for every app a test file opens.
@@ -32,6 +33,7 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
   // sheet is style[data-still], for a test that looks past it for a moment (browse.test.js).
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion ? "no-preference" : "reduce" });
   if (now !== undefined) await context.clock.install({ time: now });
+  await context.addInitScript(silenceOutput);
   if (!motion)
     await context.addInitScript(() =>
       addEventListener("DOMContentLoaded", () => {
