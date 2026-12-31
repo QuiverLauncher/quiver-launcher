@@ -71,7 +71,9 @@ function updateFor({ available, installing }: State, settings: Settings, version
 }
 
 async function install(version: string) {
-  set({ installing: { done: 0 }, error: null });
+  // One at a time: `state` has it at once, where a second quick click comes before the button is gone.
+  if (state.installing) return;
+  set({ installing: { done: 0 }, error: null, checkError: null });
   const off = native.onUpdateProgress((p) => set({ installing: p }));
   track("launcher_update_started", { to: version });
   try {
@@ -99,7 +101,7 @@ export function useUpdateCheck() {
     // An answer still to come is about the other kind of releases: asked again, if the player asked.
     const started = ++latest;
     if (state.checking) return void check(preview, true);
-    if (state.upToDate) set({ upToDate: false });
+    if (state.upToDate || state.checkError) set({ upToDate: false, checkError: null });
     if (!byItself) return;
     // Unless the player has asked since.
     const timer = window.setTimeout(() => started === latest && void check(preview, false), 600);

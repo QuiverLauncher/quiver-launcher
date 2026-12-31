@@ -232,6 +232,50 @@ for (const asked of [false, true])
     }
   });
 
+for (const [name, open, place] of [["the banner", async () => {}, banner], ["Settings", openUpdates, found]])
+  test(`two quick clicks on Update now in ${name} start one install, and Try again another once it fails`, async () => {
+    const s = await start();
+    const { page } = s;
+    // Both before the page is drawn again, which takes the button away.
+    const twice = (label) => button(place(page), label).evaluate((b) => (b.click(), b.click()));
+    try {
+      await holdInstall(page);
+      await open(page);
+      await twice("Update now");
+      await place(page).getByText(/Updating to 9\.0\.0/).waitFor();
+      assert.deepEqual(await installs(page), ["9.0.0"]);
+      await page.evaluate(() => window.__install("The download stopped."));
+      await place(page).getByText("The download stopped.").waitFor();
+      await twice("Try again");
+      await place(page).getByText(/Updating to 9\.0\.0/).waitFor();
+      assert.deepEqual(await installs(page), ["9.0.0", "9.0.0"]);
+    } finally {
+      await s.close();
+    }
+  });
+
+for (const [name, config, act] of [
+  ["installing the update", {}, (page) => button(found(page), "Update now").click()],
+  ["turning previews on with QUIVER_NO_UPDATE_CHECK set", { noUpdateCheck: true }, (page) => page.getByRole("checkbox", { name: "Include preview updates" }).click()],
+])
+  test(`${name} takes away why the last check failed`, async () => {
+    const s = await start({ config });
+    const { page } = s;
+    const failed = page.getByText("Couldn't check for updates: offline");
+    try {
+      await holdInstall(page);
+      await openUpdates(page);
+      if (!config.noUpdateCheck) await found(page).waitFor();
+      await page.evaluate(() => void (window.__files.launcherUpdate = { then: (_, fail) => fail("Couldn't check for updates: offline") }));
+      await button(page, "Check for updates").click();
+      await failed.waitFor();
+      await act(page);
+      await failed.waitFor({ state: "detached" });
+    } finally {
+      await s.close();
+    }
+  });
+
 test("What's new, opened in Settings during a snooze, installs the update and ends the snooze", async () => {
   const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
   const { page } = s;
@@ -261,7 +305,8 @@ test("a copy that can't replace itself has Open the release page in Settings, an
     await page.keyboard.press("Escape");
     await notes.waitFor({ state: "detached" });
     await button(found(page), "Open the release page").click();
-    assert.deepEqual(await page.evaluate(() => window.__opened), [out.url]);
+    await button(found(page), "Open the release page").click();
+    assert.deepEqual(await page.evaluate(() => window.__opened), [out.url, out.url]);
     // Only looked at: it's still put off.
     await resumes(page).waitFor();
   } finally {
