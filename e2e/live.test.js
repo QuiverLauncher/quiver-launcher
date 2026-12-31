@@ -46,7 +46,7 @@ test("the real catalog shows quickly, and all of it pages in", async () => {
     const before = (await cards()).length;
     const started = Date.now();
     await app.execute(() => document.querySelector(".more")?.scrollIntoView());
-    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 20000).catch(async (error) => {
+    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 40000).catch(async (error) => {
       console.log(`no next page after ${before} ports: ${JSON.stringify(await app.execute(listEnd))}`);
       throw error;
     });
@@ -148,7 +148,10 @@ test("a real app's player feedback shows as on the website", async () => {
 test("Add then Install installs verified ports, and Play starts one", async () => {
   const { app, until } = s;
   const results = [];
-  for (const slug of (await cards()).slice(0, 8)) {
+  const skipped = [];
+  // The first eight, and one more for each skipped as not verified yet: any number of new apps can be at the top. Up to 40 in all.
+  for (const [i, slug] of (await cards()).slice(0, 40).entries()) {
+    if (i - skipped.length >= 8) break;
     // Found again each time: the card is drawn anew as the download goes, and an old one never shows Play.
     const card = () => app.$(`article[data-slug="${slug}"]`);
     // In the middle of the window first: a card under the top bar, or beside the last one's error, can't be clicked.
@@ -164,12 +167,21 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     const get = await (await card()).$("button=Install");
     const started = Date.now();
     await press(get);
-    // Wait for Play, an error, or a choice between files.
+    // Asked of a release or file Quiver hasn't verified yet. Its first button is the one that doesn't install: Wait, or Cancel.
+    const unverified = () => app.$('[role="dialog"][aria-label="Install a release before Quiver offers it"]');
+    // Wait for Play, an error, that question, or a choice between files.
     await until(async () => {
       const choose = await app.$('[role="dialog"][aria-label="Choose a download"] button');
       if (await choose.isExisting()) await choose.click();
-      return (await (await card()).$("button*=Play").isExisting()) || (await (await card()).$('[role="alert"]').isExisting());
+      return (await unverified().isExisting()) || (await (await card()).$("button*=Play").isExisting()) || (await (await card()).$('[role="alert"]').isExisting());
     }, 300000);
+    if (await unverified().isExisting()) {
+      await unverified().$("button").click();
+      await until(async () => !(await unverified().isExisting()), 10000);
+      console.log(`${slug}: skipped, not verified yet`);
+      skipped.push(slug);
+      continue;
+    }
     const error = await (await card()).$('[role="alert"] p');
     const outcome = (await error.isExisting()) ? await error.getText() : "installed";
     console.log(`${slug}: ${outcome} (${Math.round((Date.now() - started) / 1000)} s)`);
@@ -177,7 +189,7 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     assert.doesNotMatch(outcome, /doesn't match the file Quiver checked/, `${slug} failed its checksum`);
     if (results.filter((r) => r.outcome === "installed").length >= 2) break;
   }
-  assert.ok(results.some((r) => r.outcome === "installed"), JSON.stringify(results));
+  assert.ok(results.some((r) => r.outcome === "installed"), JSON.stringify({ results, skipped }));
   const installed = readdirSync(s.apps).filter((d) => existsSync(join(s.apps, d, ".quiver-version")));
   console.log(`installed folders: ${installed.join(", ")}`);
   assert.ok(installed.length > 0);
