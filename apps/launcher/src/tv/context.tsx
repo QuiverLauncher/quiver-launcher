@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import type { Bridge } from "./useBridge";
 import type { TvSettings } from "./settings";
 import type { ConsoleCatalog } from "./consoles/consoles";
-import type { ControllerFamily, InputAction } from "./input/actions";
+import { isDirection, type ControllerFamily, type InputAction } from "./input/actions";
 import { LAYER, type InputHandler, type InputRouter, type Layer } from "./input/router";
 import type { Bindings } from "../spatial";
 import type { PadLabels } from "../native";
@@ -44,35 +44,57 @@ export const TvContext = createContext<Tv | null>(null);
 export const useTv = () => useContext(TvContext)!;
 
 /**
- * For a handler whose presses move the controls elsewhere (to a tab, a drawer, another page): draws what a press did
- * before the next one, which can come sooner than React's own render and went to what had them before.
+ * For a handler whose buttons lead elsewhere (into a drawer, back out of a page): draws what one did before the next
+ * press, which can come sooner than React's own render and went to what had the controls before. Not for directions,
+ * which repeat while held: one that leads elsewhere draws that itself (flushSync).
  */
 export const atOnce =
-  <A extends unknown[]>(run: (...args: A) => void) =>
-  (...args: A) =>
-    flushSync(() => run(...args));
+  (run: (action: InputAction) => void) =>
+  (action: InputAction) =>
+    isDirection(action) ? run(action) : flushSync(() => run(action));
+
+/** Runs `then` once what's on the page now has been drawn on the screen; returns what calls it off. */
+function onceDrawn(then: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // The frame's callbacks come before it's drawn, a timer set in one after.
+  const frame = requestAnimationFrame(() => (timer = setTimeout(then)));
+  return () => (cancelAnimationFrame(frame), clearTimeout(timer));
+}
+
+/** Whether a press does something in what's on top, rather than move around it or leave it. */
+const acts = (action: InputAction, layer: Layer) =>
+  action === "accept" || (layer >= LAYER.dialog && (action === "secondary" || action === "details" || action === "menu" || action === "search"));
 
 /**
  * Puts a handler on the input stack while the component is mounted (and
  * `active`). The handler can change every render; the router always calls the
  * latest one, and the hint bar follows its hints.
+ *
+ * Over a tab's view, nothing in it can be pressed till it has been on the screen: a quick second A would do whatever
+ * the prompt or drawer the first one opened starts on. `view` is what it shows, when that can change in place.
  */
-export function useInputHandler(handler: InputHandler, layer: Layer = LAYER.view, active = true) {
+export function useInputHandler(handler: InputHandler, layer: Layer = LAYER.view, active = true, view?: string) {
   const { router } = useTv();
   const latest = useRef(handler);
   latest.current = handler;
+  const unseen = useRef(false);
+  useLayoutEffect(() => {
+    if (layer === LAYER.view) return;
+    unseen.current = true;
+    return onceDrawn(() => (unseen.current = false));
+  }, [layer, view]);
   // On and off the stack as the layer comes and goes from the page, not after: a passive effect's cleanup can run a
   // while after the layer left, and a press in between went to it (a closed keyboard's, say) and was lost.
   useLayoutEffect(() => {
     if (!active) return;
     return router.push(
       {
-        onAction: (a, repeat) => latest.current.onAction(a, repeat),
+        onAction: (a, repeat) => (unseen.current && acts(a, layer) ? undefined : latest.current.onAction(a, repeat)),
         onHold: (a) => latest.current.onHold?.(a),
         holdFor: (a) => latest.current.holdFor?.(a),
         holdTarget: (a) => latest.current.holdTarget?.(a),
         hints: () => latest.current.hints(),
-        ...(latest.current.onText ? { onText: (text: string) => latest.current.onText?.(text) } : {}),
+        ...(latest.current.onText ? { onText: (text: string) => (unseen.current && text === "\n" ? undefined : latest.current.onText?.(text)) } : {}),
       },
       layer,
     );

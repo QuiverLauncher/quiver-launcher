@@ -28,9 +28,10 @@ const flashed = (s, text) => s.until(() => s.page.evaluate((t) => window.__flash
 
 /** A controller's press: down, then up. */
 const press = (s, key) => s.tap(key);
-/** Several presses in one trip to the page, with no time to draw between them. */
+/** Several presses in one trip to the page, once what's on it is drawn, with no time to draw between them. */
 const burst = (s, ...keys) =>
-  s.page.evaluate((keys) => {
+  s.page.evaluate(async (keys) => {
+    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
     for (const key of keys)
       for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
     return new Promise((done) => setTimeout(done));
@@ -855,29 +856,154 @@ test("TV Discover: presses quicker than the screen draws each go to where the on
   });
   try {
     const { page } = s2;
-    /** Several presses in one trip to the page, with no time to draw between them. */
-    const burst = (...keys) =>
-      page.evaluate((keys) => {
-        for (const key of keys)
-          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
-        return new Promise((done) => setTimeout(done));
-      }, keys);
     const tile = (index) => page.locator(`.tv-discover [data-index="${index}"].focused`);
     await press(s2, "RightTrigger2");
     await tile(0).waitFor();
 
     // Up to the consoles, then Left to Filter/Sort: not Left in the grid, which goes round to the last game.
-    await burst("DPadUp", "DPadLeft");
+    await burst(s2, "DPadUp", "DPadLeft");
     await page.locator(".tv-filter-button.focused").waitFor();
 
     // Down to the games, still on the first, then Right to the second: not Right along the consoles.
-    await burst("DPadDown", "DPadRight");
+    await burst(s2, "DPadDown", "DPadRight");
     await tile(1).waitFor();
     assert.equal(await page.locator(".tv-chip-row.consoles .tv-filter.chosen").innerText(), "All consoles");
   } finally {
     await s2.close();
   }
 });
+
+test("TV Details: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    const tab = (name) => page.locator(".tv-details-tabs [aria-selected='true']", { hasText: name }).waitFor();
+    const button = (name) => page.locator(".tv-details-button.focused", { hasText: name }).waitFor();
+    await press(s2, "North");
+    await button("Play");
+    await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
+
+    // Along the tabs to Feedback, then down into it and on to its third filter.
+    await press(s2, "DPadUp");
+    await press(s2, "DPadRight");
+    await tab("README");
+    await press(s2, "DPadRight");
+    await tab("Feedback");
+    await page.locator(".tv-details-feedback article").first().waitFor();
+    await burst(s2, "DPadDown", "DPadRight", "DPadRight");
+    await page.locator(".tv-details-feedback [role='tab']:nth-child(3)[aria-selected='true']").waitFor();
+
+    // Back up to the tabs and left: README, not Feedback's filter before.
+    await burst(s2, "DPadUp", "DPadLeft");
+    await tab("README");
+
+    // Down into README, LB to Overview, then right along its buttons.
+    await burst(s2, "DPadDown", "LeftTrigger", "DPadRight");
+    await tab("Overview");
+    await button("2 ways to play");
+
+    // Options opens on its first row: Down goes to the second, and once B closes it, Right goes along the buttons again.
+    await burst(s2, "West", "DPadDown");
+    await page.locator(".tv-options-drawer .tv-drawer-row.focused[data-row-id='ways-to-play']").waitFor();
+    await burst(s2, "East", "DPadRight");
+    await page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    await button("Saves");
+
+    // B closes the Saves just opened, not the page under it.
+    await burst(s2, "South", "East", "DPadRight");
+    await button("Mods");
+    assert.equal(await page.locator(".tv-saves").count(), 0);
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details of a pack: Down then a quick A plays the game it moved to, not the whole pack", async () => {
+  const s2 = await openApp({
+    prepare: (api) =>
+      api.setEntry("test-port", {
+        games: [
+          { id: "g1", title: "Alpha Quest", slug: "alpha-quest", portGameId: "alpha" },
+          { id: "g2", title: "Beta Odyssey", slug: "beta-odyssey", portGameId: "beta" },
+        ],
+      }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").getByText("Alpha Quest", { exact: true }).waitFor();
+    await burst(s2, "DPadDown", "South");
+    const launches = () => s2.app.execute(() => window.__calls.filter((c) => c.cmd === "launch").map((c) => c.args));
+    await s2.until(async () => (await launches()).length > 0);
+    assert.match(JSON.stringify(await launches()), /"portGameId":"alpha"/);
+  } finally {
+    await s2.close();
+  }
+});
+
+/**
+ * A twice from Test Port's Details, with no time to draw what the first opened: the second does nothing in it. Then B
+ * closes it and nothing else. `did` is what the second A would have had the launcher do.
+ */
+const unseen = {
+  "the update prompt": { version: "0.7.0", button: "Play", opened: ".tv-dialog-backdrop", did: ["install", "launch"] },
+  Saves: { button: "Saves", opened: ".tv-saves", did: ["pick_folder"] },
+  Options: { button: "Options", opened: ".tv-options-drawer", did: [] },
+  "a mod's question about the mods it needs": { button: "Mods", list: ".tv-mods .focused", opened: "[role='dialog'][aria-label='Required mods']", did: ["mod_files"] },
+};
+for (const [name, { version = "1.0.0", button, list, opened, did }] of Object.entries(unseen))
+  test(`TV Details: a second A before ${name} has been on the screen does nothing in it`, async () => {
+    const s2 = await openApp({
+      state: { ...installed, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version } }, settings: { tvMode: "on", tv: { style: "big", updateBehavior: "ask" } } },
+      config: { os: "windows", arch: "x64" },
+      ready: ".tv-tab.selected",
+    });
+    try {
+      const { page } = s2;
+      const mod = (key, downloads, dependencies) => ({ key, name: key, provider: "thunderstore", author: "a", description: "", version: "1.0.0", updated: 1, downloads, rating: 1, icon: null, url: "", nsfw: false, dependencies, files: [] });
+      await page.evaluate((mods) => {
+        const { invoke } = window.__TAURI_INTERNALS__;
+        window.__TAURI_INTERNALS__.invoke = (cmd, args) => (cmd === "mod_packages" ? Promise.resolve(mods) : invoke(cmd, args));
+      }, [mod("Big mod", 2, ["Its library"]), mod("Its library", 1, [])]);
+      const calls = () => s2.app.execute((did) => window.__calls.filter((c) => did.includes(c.cmd)).map((c) => c.cmd), did);
+      if (version !== "1.0.0") await page.getByText("Updates available").waitFor();
+      await press(s2, "North");
+      await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
+      const at = (await page.locator(".tv-details-button").allInnerTexts()).findIndex((text) => text.includes(button));
+      for (let i = 0; i < at; i++) await press(s2, "DPadRight");
+      await page.locator(".tv-details-button.focused", { hasText: button }).waitFor();
+      if (list) {
+        await press(s2, "South");
+        await page.locator(list).first().waitFor();
+      }
+
+      await burst(s2, "South", "South");
+      // Time for anything the second had started to show.
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await page.locator(opened).count(), 1, "what the first A opened is still there");
+      assert.deepEqual(await calls(), []);
+      assert.equal(await s2.app.execute(() => window.__files.settings.tv.pinned?.length ?? 0), 0, "Pin to Home, Options' first row, wasn't pressed");
+      await press(s2, "East");
+      await page.locator(opened).waitFor({ state: "detached" });
+
+      // B straight after A closes what it opened, not what's under it.
+      await burst(s2, "South", "East");
+      await page.locator(opened).waitFor({ state: "detached" });
+      await page.locator(list ?? ".tv-details-button.focused").first().waitFor();
+      assert.deepEqual(await calls(), []);
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  });
 
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
@@ -963,82 +1089,6 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
     await press(s2, "LeftTrigger");
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Overview" }).waitFor();
-  } finally {
-    await s2.close();
-  }
-});
-
-test("TV Details: presses quicker than the screen draws each go to where the one before left the controls", async () => {
-  const s2 = await openApp({
-    prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 }),
-    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
-    config: { os: "windows", arch: "x64" },
-    ready: ".tv-tab.selected",
-  });
-  try {
-    const { page } = s2;
-    const tab = (name) => page.locator(".tv-details-tabs [aria-selected='true']", { hasText: name }).waitFor();
-    const button = (name) => page.locator(".tv-details-button.focused", { hasText: name }).waitFor();
-    await press(s2, "North");
-    await button("Play");
-    await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
-
-    // Along the tabs to Feedback, then down into it and on to its third filter.
-    await press(s2, "DPadUp");
-    await press(s2, "DPadRight");
-    await tab("README");
-    await press(s2, "DPadRight");
-    await tab("Feedback");
-    await page.locator(".tv-details-feedback article").first().waitFor();
-    await burst(s2, "DPadDown", "DPadRight", "DPadRight");
-    await page.locator(".tv-details-feedback [role='tab'][aria-selected='true']", { hasText: "Issues (1)" }).waitFor();
-
-    // Back up to the tabs and left: README, not Feedback's filter before.
-    await burst(s2, "DPadUp", "DPadLeft");
-    await tab("README");
-
-    // Down into README, LB to Overview, then right along its buttons.
-    await burst(s2, "DPadDown", "LeftTrigger", "DPadRight");
-    await tab("Overview");
-    await button("2 ways to play");
-
-    // Options opens on its first row: Down goes to the second, and once B closes it, Right goes along the buttons again.
-    await burst(s2, "West", "DPadDown");
-    await page.locator(".tv-options-drawer .tv-drawer-row.focused[data-row-id='ways-to-play']").waitFor();
-    await burst(s2, "East", "DPadRight");
-    await page.locator(".tv-options-drawer").waitFor({ state: "detached" });
-    await button("Saves");
-
-    // B closes the Saves just opened, not the page under it.
-    await burst(s2, "South", "East", "DPadRight");
-    await button("Mods");
-    assert.equal(await page.locator(".tv-saves").count(), 0);
-    assert.deepEqual(s2.errors, []);
-  } finally {
-    await s2.close();
-  }
-});
-
-test("TV Details of a pack: Down then a quick A plays the game it moved to, not the whole pack", async () => {
-  const s2 = await openApp({
-    prepare: (api) =>
-      api.setEntry("test-port", {
-        games: [
-          { id: "g1", title: "Alpha Quest", slug: "alpha-quest", portGameId: "alpha" },
-          { id: "g2", title: "Beta Odyssey", slug: "beta-odyssey", portGameId: "beta" },
-        ],
-      }),
-    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
-    config: { os: "windows", arch: "x64" },
-    ready: ".tv-tab.selected",
-  });
-  try {
-    await press(s2, "North");
-    await s2.page.locator(".tv-details").getByText("Alpha Quest", { exact: true }).waitFor();
-    await burst(s2, "DPadDown", "South");
-    const launches = () => s2.app.execute(() => window.__calls.filter((c) => c.cmd === "launch").map((c) => c.args));
-    await s2.until(async () => (await launches()).length > 0);
-    assert.match(JSON.stringify(await launches()), /"portGameId":"alpha"/);
   } finally {
     await s2.close();
   }
