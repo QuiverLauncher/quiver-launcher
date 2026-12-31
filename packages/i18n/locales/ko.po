@@ -5271,6 +5271,10 @@ msgctxt "release"
 msgid "Downloaded"
 msgstr "다운로드됨"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Downloaded {installedVersion}"
+msgstr "{installedVersion} 다운로드됨"
+
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Downloaded {version}, but its setup hasn't run yet"
 msgstr "{version} 다운로드됨, 설치 프로그램은 아직 실행하지 않음"

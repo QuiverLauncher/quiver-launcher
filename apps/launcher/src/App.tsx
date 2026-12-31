@@ -3387,7 +3387,8 @@ function AppPage({
         <span className="muted text-xs text-muted">
           {versionKnown(install) ? (() => {
             const installedVersion = boxVersion(versionLabel(install.version));
-            return <Trans>Installed {installedVersion}</Trans>;
+            // With nothing but a setup program that hasn't run, there's nothing installed yet.
+            return install.keptSetup?.alone ? <Trans>Downloaded {installedVersion}</Trans> : <Trans>Installed {installedVersion}</Trans>;
           })() : <Trans>Installed, version unknown</Trans>}
         </span>
       )}

@@ -5270,6 +5270,10 @@ msgctxt "release"
 msgid "Downloaded"
 msgstr "Downloaded"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Downloaded {installedVersion}"
+msgstr "Downloaded {installedVersion}"
+
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Downloaded {version}, but its setup hasn't run yet"
 msgstr "Downloaded {version}, but its setup hasn't run yet"
