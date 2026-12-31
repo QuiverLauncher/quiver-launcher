@@ -377,44 +377,91 @@ test("with a controller, a count at the page's top leads to its result over the 
   }
 });
 
-for (const [width, height, layout] of [[390, 844], [720, 800], [960, 800], [1100, 800, "sidebar"], [1280, 700], [1440, 900]])
-  test(`at ${width} wide${layout ? ", beside the library's sidebar," : ""} the counts at the page's top take the place of the plain text, and move nothing`, async () => {
+/** Where the box at the page's top, what's in it and what's beside it are. */
+const hero = (page) =>
+  page.evaluate(() => {
+    const place = (el) => {
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left, top, right, bottom };
+    };
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const [box, verdict, toggle, features, tabs] = [".feedback-box", ".feedback-box .score", ".feedback-box-toggle", '[aria-label="Features"]', '[aria-label="App sections"]'].map((selector) => place(document.querySelector(selector)));
+    return {
+      ...{ box, verdict, toggle, features, tabs },
+      play: place(document.querySelector(".feedback-box").closest(".app-hero-meta").previousElementSibling),
+      counts: all('.feedback-box [aria-label^="Show "]').map(place),
+      columns: getComputedStyle(document.querySelector('[aria-label="Features"]')).gridTemplateColumns.split(" ").length,
+      cut: [...all('[aria-label="Features"] .truncate, .feedback-box .score, .feedback-box [aria-label^="Show "]'), document.documentElement, document.querySelector(".shell > main")].filter((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).display !== "inline").map((el) => el.outerHTML.slice(0, 120)),
+    };
+  });
+const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+
+// Where the box is, as wide windows have it: over the features at the right; in a strip under Play beside them; or, on a phone, over them.
+for (const [width, height, where, columns, layout] of [[390, 844, "stacked", 2], [720, 800, "strip", 2], [960, 800, "strip", 3], [1100, 800, "strip", 2, "sidebar"], [1280, 700, "right", 2], [1440, 900, "right", 2]])
+  test(`at ${width} wide${layout ? ", beside the library's sidebar," : ""} the verdict and the counts under it fit their box, which moves nothing beside it`, async () => {
     const s = await reported({ width, height, state: layout ? { settings: { library: { layout } } } : undefined });
     try {
       const { page, shortcut, chosen } = s;
       await shortcut("Doesn't run").waitFor();
-      const places = () =>
-        page.evaluate(() =>
-          Object.fromEntries(
-            Object.entries({ box: ".feedback-box", score: ".feedback-box .score", toggle: ".feedback-box-toggle", features: '[aria-label="Features"]', tabs: '[aria-label="App sections"]' }).map(([name, sel]) => {
-              const { x, y, width, height } = document.querySelector(sel).getBoundingClientRect();
-              return [name, { x, y, width, height }];
-            }),
-          ),
-        );
-      const at = await places();
-      // Beside the features in a medium window the box is a narrow column, and beside the title in a wide one 300.
-      if (width === 960) assert.ok(at.box.width >= 220 && at.box.width <= 280 && at.features.x >= at.box.x + at.box.width, JSON.stringify(at));
-      if (width === 1440) assert.ok(Math.abs(at.box.width - 300) < 1 && at.features.y >= at.box.y + at.box.height, JSON.stringify(at));
-      if (width === 960 || width === 1440)
-        assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[aria-label="Features"]')).gridTemplateColumns.split(" ").length), width === 960 ? 3 : 2, "the features' columns");
-      const cut = () => page.evaluate(() => [document.documentElement, document.querySelector(".shell > main")].map((el) => el.scrollWidth - el.clientWidth));
-      assert.deepEqual(await cut(), [0, 0]);
+      const at = await hero(page);
+      const { box, verdict, toggle, features, tabs, play, counts } = at;
+      const seen = JSON.stringify(at);
+      assert.equal(counts.length, 4);
+      assert.deepEqual(at.cut, [], "nothing is cut off");
+      // The verdict on the arrow's line, the counts under both, in two rows at most.
+      assert.ok(verdict.top >= toggle.top && verdict.bottom <= toggle.bottom && verdict.right <= toggle.left, seen);
+      assert.ok(counts.every((count) => count.top >= toggle.bottom), seen);
+      assert.ok(new Set(counts.map((count) => Math.round(count.top))).size <= 2, seen);
+      const inside = [verdict, toggle, ...counts];
+      assert.ok(inside.every((it) => it.left >= box.left && it.right <= box.right && it.top >= box.top && it.bottom <= box.bottom), seen);
+      inside.forEach((a, i) => inside.slice(i + 1).forEach((b) => assert.ok(apart(a, b), seen)));
+      assert.ok(box.bottom - box.top <= 100, `the box is ${box.bottom - box.top} tall`);
+      // The box in its place.
+      assert.equal(at.columns, columns, "the features' columns");
+      const wide = box.right - box.left;
+      if (where === "strip") assert.ok(box.top >= play.bottom && Math.abs(wide - 280) < 1 && Math.abs(features.left - box.right - 16) < 1 && Math.abs(features.top - box.top) < 1, seen);
+      else assert.ok(features.top >= box.bottom && Math.abs(features.left - box.left) < 1, seen);
+      if (where === "right") assert.ok(Math.abs(wide - 300) < 1 && box.left >= play.right, seen);
+      if (where === "stacked") assert.ok(box.top >= play.bottom && Math.abs(box.right - features.right) < 1, seen);
+      assert.ok(tabs.top >= Math.max(box.bottom, features.bottom), seen);
       await shortcut("Minor issues").hover();
-      assert.deepEqual(await places(), at, "hovering moves nothing");
+      assert.deepEqual(await hero(page), at, "hovering moves nothing");
+      // In a wide window the box grows up into free room: without the counts, the features and the tabs are where they were.
+      if (where === "right") {
+        const counts = await page.addStyleTag({ content: '.feedback-box [aria-label^="Show "] { display: none }' });
+        const bare = await hero(page);
+        assert.deepEqual([bare.features, bare.tabs], [features, tabs]);
+        await counts.evaluate((el) => el.remove());
+      }
       await shortcut("Minor issues").click();
       await chosen("Minor issues");
-      assert.deepEqual(await cut(), [0, 0]);
-      // The same words as plain text, as a score is everywhere else: everything where it was.
-      await page.getByRole("tab", { name: "Overview" }).click();
-      await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
-      const buttons = await places();
-      await page.evaluate(() => {
-        const small = document.querySelector(".feedback-box .score small");
-        small.replaceChildren(small.textContent);
-      });
-      const plain = await places();
-      for (const [name, was] of Object.entries(plain)) for (const side in was) assert.ok(Math.abs(was[side] - buttons[name][side]) < 1, `${name}'s ${side}: ${buttons[name][side]}, not ${was[side]}`);
+      assert.deepEqual((await hero(page)).cut, []);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+for (const [verdict, tone, reports, counts] of [
+  ["Runs great", "positive", { recommended: 4 }, ["Show Runs great reviews (4)"]],
+  ["Minor issues", "minor", { recommended: 1, reportIssues: 4, reportMinor: 4 }, ["Show Runs great reviews (1)", "Show Minor issues reviews (4)"]],
+  ["Major issues", "caution", { recommended: 2, reportIssues: 3, reportMinor: 1 }, ["Show Runs great reviews (2)", "Show Minor issues reviews (1)", "Show Major issues reviews (2)"]],
+  ["Doesn't run", "negative", { reportBroken: 3 }, ["Show Doesn't run reviews (3)"]],
+  ["Not rated yet", "muted", {}, []],
+])
+  test(`the box at the page's top says "${verdict}" as words, not a button, over only the results players gave`, async () => {
+    const s = await openApp({
+      state: { library: [{ id: "entry_test-port", slug: "test-port", addedAt: 1 }] },
+      prepare: (api) => api.setEntry("test-port", { recommended: 0, reportIssues: 0, reportMinor: 0, reportBroken: 0, ...reports }),
+    });
+    try {
+      const { page } = s;
+      await page.locator('article[data-slug="test-port"] .card-open').first().click();
+      const box = page.locator(".feedback-box");
+      await box.locator(`.score.${tone}`).waitFor();
+      assert.equal(await box.locator(".score").innerText(), verdict);
+      assert.equal(await box.locator("button .score, [role=button] .score, .score [role=button], .score button").count(), 0);
+      assert.deepEqual(await box.locator('[aria-label^="Show "]').evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))), counts);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.close();

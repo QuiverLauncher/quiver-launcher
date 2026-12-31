@@ -107,23 +107,19 @@ it("scores only what players said, in words that read naturally", () => {
   expect(text(0, 2, 2)).toBe("Doesn't run · 2 major issues, 2 don't run");
 });
 
-it("makes a score's counts open their reviews when asked to, with the same words", () => {
-  const plain = render(<Score runs={2} issues={3} minor={1} broken={1} />).container;
-  expect(plain.querySelector("[role=button]")).toBeNull();
-  const opened: string[] = [];
-  const { container } = render(<Score runs={2} issues={3} minor={1} broken={1} onOpen={(tier) => opened.push(tier)} />);
-  expect(container.textContent).toBe(plain.textContent);
-  const counts = [...container.querySelectorAll("[role=button]")];
-  expect(counts.map((b) => b.getAttribute("aria-label"))).toEqual(["Show Runs great reviews (2)", "Show Minor issues reviews (1)", "Show Major issues reviews (2)", "Show Doesn't run reviews (1)"]);
-  const [runs, minor, major, broken] = counts as [Element, Element, Element, Element];
-  fireEvent.click(runs);
-  fireEvent.keyDown(minor, { key: "Enter" });
-  fireEvent.keyDown(major, { key: " " });
-  fireEvent.keyDown(broken, { key: "Tab" });
-  expect(opened).toEqual(["runs", "minor", "major"]);
-  const agreed = render(<Score runs={4} issues={0} broken={0} onOpen={() => {}} />).container;
-  expect(agreed.textContent).toBe("Runs great · 4 reports");
-  expect(agreed.querySelector("[role=button]")?.getAttribute("aria-label")).toBe("Show Runs great reviews (4)");
+it("gives a score's verdict alone, in its colour, when asked to", () => {
+  const verdict = (runs: number, issues: number, minor: number, broken: number) => {
+    const whole = render(<Score runs={runs} issues={issues} minor={minor} broken={broken} />).container.querySelector(".score")!;
+    const alone = render(<Score runs={runs} issues={issues} minor={minor} broken={broken} verdictOnly />).container.querySelector(".score")!;
+    expect(alone.className).toBe(whole.className);
+    expect(whole.textContent!.startsWith(alone.textContent!)).toBe(true);
+    return alone.textContent;
+  };
+  expect(verdict(6, 5, 3, 1)).toBe("Runs great");
+  expect(verdict(1, 3, 3, 0)).toBe("Minor issues");
+  expect(verdict(2, 2, 0, 0)).toBe("Major issues");
+  expect(verdict(2, 2, 0, 2)).toBe("Doesn't run");
+  expect(verdict(0, 0, 0, 0)).toBe("Not rated yet");
 });
 
 describe("resized pictures", () => {

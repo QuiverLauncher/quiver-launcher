@@ -603,3 +603,30 @@ export function FeedbackFilterBar({
     </div>
   );
 }
+
+/** The counts of each result as buttons that show those reviews: a way in to the list, not a filter with a choice of its own. */
+export function ReviewTierButtons({ said, onOpen }: { said: Record<ReviewResult, number>; onOpen: (tier: ReviewResult) => void }) {
+  const tiers = REVIEW_TIERS.filter((tier) => said[tier] > 0);
+  if (!tiers.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {tiers.map((tier) => {
+        const label = i18n._(SHORT_REVIEW_RESULTS[tier]);
+        const count = said[tier];
+        return (
+          <button
+            key={tier}
+            type="button"
+            aria-label={t({ message: `Show ${label} reviews (${count})`, comment: "Button: opens an app's reviews with one result, as Show Minor issues reviews (3)" })}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-field px-2 py-[3px] text-[11px] leading-4 font-medium whitespace-nowrap text-text-2 transition-colors hover:border-line-strong hover:bg-field-hover hover:text-strong focus-visible:outline-2 focus-visible:outline-accent"
+            onClick={() => onOpen(tier)}
+          >
+            <span className={`h-2 w-2 rounded-full ${REVIEW_DOT_CLASS[tier]}`} aria-hidden="true" />
+            <span>{label}</span>
+            <span className="tabular-nums text-muted">{count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -680,8 +680,11 @@ export function move(direction: Direction) {
   const among = vertical ? allowed.filter((el) => el.closest(AREAS) === area) : inBar ? all.filter((el) => bar.contains(el)) : allowed.filter(near);
   const land = (el: HTMLElement | undefined) => el && landing(direction, current, el, all);
   // Sideways, what's on its line first, however far along: from Search, the playlists on its row, not Continue playing's
-  // buttons above it, nearer by a little.
+  // buttons above it, nearer by a little. The review counts are the arrow's line too: they're under the verdict it's
+  // beside, and one alone is too far to its left for Down.
+  const counts = direction === "left" && current.matches(".feedback-box-toggle") ? current.closest(".feedback-box") : null;
   const level = vertical ? [] : among.filter((el) => {
+    if (counts?.contains(el)) return true;
     const r = el.getBoundingClientRect();
     return r.bottom > from.top && r.top < from.bottom;
   });

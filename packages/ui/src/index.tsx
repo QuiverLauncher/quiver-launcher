@@ -5,12 +5,12 @@
  * markdown and shared card base primitives in `@quiverlauncher/ui/catalog.css`);
  * README rendering is `@quiverlauncher/ui/markdown`, kept apart because it's large.
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, ChevronDown, Clock, Gamepad2, Layers, PackageX, ShieldAlert, ShieldCheck, ShieldX, WandSparkles, type LucideIcon } from "lucide-react";
 import type { IconType } from "react-icons";
 import { FaAndroid, FaApple, FaLinux, FaWindows } from "react-icons/fa6";
 import { SiIos } from "react-icons/si";
-import type { Entry, FeedbackTier, LibraryArt } from "@quiverlauncher/api";
+import type { Entry, LibraryArt } from "@quiverlauncher/api";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, plural, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
@@ -488,29 +488,6 @@ const SCORE_TONE_CLASS = {
   muted: "text-[var(--ql-score-muted)]",
 } as const;
 
-/**
- * One of Score's counts as a button. A span, as a <button> can't break across lines the way the words around it do; the
- * padding is a larger target above and below, which text on a line isn't moved by.
- */
-function ScoreCount({ name, count, onOpen, children }: { name: string; count: number; onOpen: () => void; children: ReactNode }) {
-  return (
-    <span
-      role="button"
-      tabIndex={0}
-      aria-label={t({ message: `Show ${name} reviews (${count})`, comment: "Button: opens an app's reviews with one result, as Show Minor issues reviews (3)" })}
-      className="cursor-pointer rounded-sm py-[3px] underline-offset-2 hover:underline"
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
-        e.preventDefault();
-        if (!e.repeat) onOpen();
-      }}
-    >
-      {children}
-    </span>
-  );
-}
-
 /** What players said about an app, in one line. */
 export function Score({
   runs,
@@ -518,7 +495,7 @@ export function Score({
   minor = 0,
   broken,
   scroll = false,
-  onOpen,
+  verdictOnly = false,
 }: {
   runs: number;
   /** Minor and major issues together, as sites count them (`reportIssues`). */
@@ -528,8 +505,8 @@ export function Score({
   broken: number;
   /** On a catalog card: truncate to one line and scroll it while the card is hovered. */
   scroll?: boolean;
-  /** Makes each count open the reviews with that result, looking and wrapping as the plain text does. Not with `scroll`. */
-  onOpen?: (tier: FeedbackTier) => void;
+  /** Leaves out the counts, for where they're shown beside it another way. */
+  verdictOnly?: boolean;
 }) {
   const major = issues - minor;
   const total = runs + issues + broken;
@@ -555,30 +532,11 @@ export function Score({
   ].filter(Boolean);
   // Everyone agrees: "Runs great · 4 reports", rather than repeating the verdict. Reports, not players: a player can
   // report on each platform they played on.
-  const counts = ` · ${said.length === 1 ? plural(total, { one: "# report", other: "# reports" }) : said.join(", ")}`;
-  const tiers: [FeedbackTier, number, string][] = [
-    ["runs", runs, t`Runs great`],
-    ["minor", minor, t`Minor issues`],
-    ["major", major, t`Major issues`],
-    ["broken", broken, t`Doesn't run`],
-  ];
+  const counts = verdictOnly ? "" : ` · ${said.length === 1 ? plural(total, { one: "# report", other: "# reports" }) : said.join(", ")}`;
   const content = (
     <>
       {label}
-      <small>
-        {onOpen
-          ? tiers
-              .filter(([, count]) => count)
-              .map(([tier, count, name], i) => (
-                <Fragment key={tier}>
-                  {i ? ", " : " · "}
-                  <ScoreCount name={name} count={count} onOpen={() => onOpen(tier)}>
-                    {said.length === 1 ? counts.slice(3) : said[i]}
-                  </ScoreCount>
-                </Fragment>
-              ))
-          : counts}
-      </small>
+      {counts && <small>{counts}</small>}
     </>
   );
   return <span className={`score ${tone} text-[length:var(--size-11)] ${SCORE_TONE_CLASS[tone]}`}>{scroll ? <ScrollingText text={label + counts}>{content}</ScrollingText> : content}</span>;

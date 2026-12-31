@@ -2,7 +2,7 @@
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { FeedbackFilterBar, HowItRunsCard, formatShortSpecs, shortCpu, shortGpu, shortOs } from "./feedback";
+import { FeedbackFilterBar, HowItRunsCard, ReviewTierButtons, formatShortSpecs, shortCpu, shortGpu, shortOs } from "./feedback";
 
 describe("@quiverlauncher/ui/feedback short hardware specs", () => {
   it("shortens verbose Windows, Intel, AMD, and NVIDIA strings cleanly", () => {
@@ -57,5 +57,13 @@ describe("result filters", () => {
     const card = { runs: 2, issues: 1, minor: 1, broken: 0 };
     expect(html(<HowItRunsCard {...card} onOpen={() => {}} activeTier="minor" />)).toContain('aria-pressed="true"');
     expect(html(<HowItRunsCard {...card} />)).not.toContain("<button");
+  });
+
+  it("names each shortcut by what it shows", () => {
+    const shortcuts = html(<ReviewTierButtons said={counts} onOpen={() => {}} />);
+    expect(shortcuts).toContain('aria-label="Show Minor issues reviews (1)"');
+    expect(shortcuts).not.toContain("aria-pressed");
+    expect(shortcuts).not.toContain("Major issues");
+    expect(html(<ReviewTierButtons said={{ runs: 0, minor: 0, major: 0, broken: 0 }} onOpen={() => {}} />)).toBe("");
   });
 });
