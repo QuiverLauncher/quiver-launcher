@@ -291,6 +291,41 @@ test("Details: a hold started on Uninstall does Uninstall, not the row the d-pad
   }
 });
 
+test("Details: a tap on Uninstall that keeps the page busy past the hold's time doesn't uninstall; a hold through it does", async () => {
+  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
+  try {
+    await toTab(s, "All");
+    await toTile(s, "Test Port");
+    await details(s);
+    await openOptions(s);
+    await toDrawerRow(s, "uninstall");
+    await hintsSay(s, /Uninstall\s*hold/i);
+    // Heard after TV mode's own listener: a press that keeps the page busy, a tap's release coming only once it's free.
+    await s.page.evaluate(() => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const handler = transformCallback(({ payload: { key, down } }) => {
+        window.__letGo = !down;
+        if (!down) return;
+        for (const end = performance.now() + 1700; performance.now() < end; );
+        if (window.__tap) invoke("plugin:event|emit", { event: "pad", payload: { key, down: false } });
+      });
+      window.__tap = true;
+      return invoke("plugin:event|listen", { event: "pad", handler });
+    });
+    await s.pad("South", true);
+    await s.until(() => s.page.evaluate(() => window.__letGo === true));
+    await pause(300);
+    assert.equal((await calls(s, "uninstall")).length, 0, "a tap doesn't uninstall");
+    assert.equal(await s.page.locator(".tv-details").count(), 1);
+    await s.page.evaluate(() => (window.__tap = false));
+    await hold(s, "South", async () => (await s.page.locator(".tv-details").count()) === 0);
+    assert.equal((await calls(s, "uninstall")).length, 1, "a hold does, once");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Details of a game with an update: Update to the newest, which installs it", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }) } });
   try {
