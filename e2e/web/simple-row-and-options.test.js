@@ -113,6 +113,9 @@ test("Simple layout grows the first card however late its details come, and leav
       { name: "the keys' focus", picks: true, focus: true, act: () => second.locator(".card-open").focus() },
       { name: "the mouse on it, the focus the app's", picks: true, focus: true, act: async () => (await connect(), await second.hover()) },
     ];
+    // Nothing kept from the page before, cleared before the app starts: Discover's lists are (browse-memory.ts), and
+    // brought the first card in with no request to hold.
+    await page.addInitScript(() => localStorage.clear());
     for (const { name, picks, focus, act } of cases) {
       // Opened again with the first card's app answered last: nothing but the second's own details till then, as what
       // the app looks up ahead (the page of the game that has the focus, Discover's lists) has the first's in it too.
