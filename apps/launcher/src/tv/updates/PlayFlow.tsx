@@ -139,12 +139,12 @@ export function usePlayFlow({ bridge, settings, router, gate, inGame, asking, la
     if (decision === "launch") return launch(id);
     if (decision === "update") return void updateThenLaunch(app);
     setFlow({ kind: "ask", app, notes: [] });
-    // The new release's notes, when the catalog has them (limit 100 hits the R2 CDN snapshot).
+    // The offered version's notes, when the site has them: never another's.
     if (app.slug)
       void bridge
-        .releases(app.slug, 100)
+        .history(app.slug)
         .then((page) => {
-          const release = page.items.find((r) => bare(r.version) === bare(app.latestVersion)) ?? page.items[0];
+          const release = page.items.find((r) => bare(r.version) === bare(app.latestVersion));
           const now = current.current;
           if (now?.kind === "ask" && now.app.id === id) setFlow({ ...now, notes: noteLines(release?.notes) });
         })

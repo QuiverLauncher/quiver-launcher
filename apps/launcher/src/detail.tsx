@@ -226,7 +226,7 @@ const HISTORY_SHOWN = 10;
 const HISTORY_PAGE = 100;
 
 /** A page of the app's history; of its verified releases from a site that doesn't list them all yet. */
-const historyPage = (client: Client, slug: string, cursor?: string | null) =>
+export const historyPage = (client: Client, slug: string, cursor?: string | null) =>
   client.releaseHistory(slug, HISTORY_PAGE, cursor).catch((e: unknown) => {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
     return client.releases(slug, HISTORY_PAGE, cursor).then((page) => ({ ...page, items: page.items.map(asHistory) }));
