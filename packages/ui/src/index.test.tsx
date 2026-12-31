@@ -107,6 +107,25 @@ it("scores only what players said, in words that read naturally", () => {
   expect(text(0, 2, 2)).toBe("Doesn't run · 2 major issues, 2 don't run");
 });
 
+it("makes a score's counts open their reviews when asked to, with the same words", () => {
+  const plain = render(<Score runs={2} issues={3} minor={1} broken={1} />).container;
+  expect(plain.querySelector("[role=button]")).toBeNull();
+  const opened: string[] = [];
+  const { container } = render(<Score runs={2} issues={3} minor={1} broken={1} onOpen={(tier) => opened.push(tier)} />);
+  expect(container.textContent).toBe(plain.textContent);
+  const counts = [...container.querySelectorAll("[role=button]")];
+  expect(counts.map((b) => b.getAttribute("aria-label"))).toEqual(["Show Runs great reviews (2)", "Show Minor issues reviews (1)", "Show Major issues reviews (2)", "Show Doesn't run reviews (1)"]);
+  const [runs, minor, major, broken] = counts as [Element, Element, Element, Element];
+  fireEvent.click(runs);
+  fireEvent.keyDown(minor, { key: "Enter" });
+  fireEvent.keyDown(major, { key: " " });
+  fireEvent.keyDown(broken, { key: "Tab" });
+  expect(opened).toEqual(["runs", "minor", "major"]);
+  const agreed = render(<Score runs={4} issues={0} broken={0} onOpen={() => {}} />).container;
+  expect(agreed.textContent).toBe("Runs great · 4 reports");
+  expect(agreed.querySelector("[role=button]")?.getAttribute("aria-label")).toBe("Show Runs great reviews (4)");
+});
+
 describe("resized pictures", () => {
   const grid = "https://cdn2.steamgriddb.com/grid/fb3fb416095812f23a22302e9efe50b6.png";
   const resized = (width: number, quality: number, url = grid) => `https://quiverlauncher.com/cdn-cgi/image/width=${width},quality=${quality},format=auto,fit=scale-down/${url}`;

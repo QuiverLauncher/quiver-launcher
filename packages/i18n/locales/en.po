@@ -12964,15 +12964,15 @@ msgstr "Show"
 msgid "Show {0} in library"
 msgstr "Show {0} in library"
 
-#. Button: opens an app's reviews with one result, as Show Minor issues reviews (3)
-#: ../ui/src/feedback.tsx
-msgid "Show {label} reviews ({count})"
-msgstr "Show {label} reviews ({count})"
-
 #. A dot under the featured apps: shows that app's slide
 #: ../ui/src/discover.tsx
 msgid "Show {name}"
 msgstr "Show {name}"
+
+#. Button: opens an app's reviews with one result, as Show Minor issues reviews (3)
+#: ../ui/src/index.tsx
+msgid "Show {name} reviews ({count})"
+msgstr "Show {name} reviews ({count})"
 
 #: ../../apps/launcher/src/controls.tsx
 msgid "Show a small icon beside each button hint"

@@ -3784,7 +3784,7 @@ function AppPage({
                         <div
                           className={`flex flex-col items-stretch gap-2 ${
                             features.length > 0
-                              ? "@min-[640px]/hero:min-w-[220px] @min-[640px]/hero:max-w-[540px] @min-[1040px]/hero:w-full @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:max-w-none"
+                              ? "@min-[640px]/hero:w-auto @min-[640px]/hero:min-w-[220px] @min-[640px]/hero:max-w-[280px] @min-[640px]/hero:shrink-0 @min-[1040px]/hero:w-full @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:max-w-none"
                               : "w-full"
                           }`}
                         >
@@ -3798,9 +3798,9 @@ function AppPage({
                       )}
                       {features.length > 0 && (
                         <div
-                          className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line/70 pt-2 text-[12px] font-medium text-text-3 @min-[1040px]/hero:min-w-0 @min-[1040px]/hero:flex-none @min-[1040px]/hero:grid-cols-2 @min-[1040px]/hero:border-t @min-[1040px]/hero:border-l-0 @min-[1040px]/hero:pt-2 @min-[1040px]/hero:pl-0 ${
+                          className={`grid min-w-0 grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line/70 pt-2 text-[12px] font-medium text-text-3 @min-[1040px]/hero:flex-none @min-[1040px]/hero:grid-cols-2 @min-[1040px]/hero:border-t @min-[1040px]/hero:border-l-0 @min-[1040px]/hero:pt-2 @min-[1040px]/hero:pl-0 ${
                             hasFeedbackStrip
-                              ? "@min-[640px]/hero:min-w-[320px] @min-[640px]/hero:flex-1 @min-[640px]/hero:grid-cols-2 @min-[640px]/hero:border-t-0 @min-[640px]/hero:border-l @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-0.5 @min-[640px]/hero:pl-4"
+                              ? "@min-[640px]/hero:flex-1 @min-[640px]/hero:grid-cols-2 @min-[840px]/hero:grid-cols-3 @min-[640px]/hero:border-t-0 @min-[640px]/hero:border-l @min-[640px]/hero:border-line/70 @min-[640px]/hero:pt-0.5 @min-[640px]/hero:pl-4"
                               : "@min-[640px]/hero:grid-cols-3"
                           }`}
                           aria-label={t`Features`}

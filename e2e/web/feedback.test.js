@@ -378,28 +378,43 @@ test("with a controller, a count at the page's top leads to its result over the 
 });
 
 for (const [width, height, layout] of [[390, 844], [720, 800], [960, 800], [1100, 800, "sidebar"], [1280, 700], [1440, 900]])
-  test(`at ${width} wide${layout ? ", beside the library's sidebar," : ""} the counts at the page's top take two rows at most, and nothing is cut off`, async () => {
+  test(`at ${width} wide${layout ? ", beside the library's sidebar," : ""} the counts at the page's top take the place of the plain text, and move nothing`, async () => {
     const s = await reported({ width, height, state: layout ? { settings: { library: { layout } } } : undefined });
     try {
       const { page, shortcut, chosen } = s;
       await shortcut("Doesn't run").waitFor();
+      const places = () =>
+        page.evaluate(() =>
+          Object.fromEntries(
+            Object.entries({ box: ".feedback-box", score: ".feedback-box .score", toggle: ".feedback-box-toggle", features: '[aria-label="Features"]', tabs: '[aria-label="App sections"]' }).map(([name, sel]) => {
+              const { x, y, width, height } = document.querySelector(sel).getBoundingClientRect();
+              return [name, { x, y, width, height }];
+            }),
+          ),
+        );
+      const at = await places();
+      // Beside the features in a medium window the box is a narrow column, and beside the title in a wide one 300.
+      if (width === 960) assert.ok(at.box.width >= 220 && at.box.width <= 280 && at.features.x >= at.box.x + at.box.width, JSON.stringify(at));
+      if (width === 1440) assert.ok(Math.abs(at.box.width - 300) < 1 && at.features.y >= at.box.y + at.box.height, JSON.stringify(at));
+      if (width === 960 || width === 1440)
+        assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[aria-label="Features"]')).gridTemplateColumns.split(" ").length), width === 960 ? 3 : 2, "the features' columns");
       const cut = () => page.evaluate(() => [document.documentElement, document.querySelector(".shell > main")].map((el) => el.scrollWidth - el.clientWidth));
-      const at = await page.evaluate(() => {
-        const box = document.querySelector(".feedback-box").getBoundingClientRect();
-        const counts = [...document.querySelectorAll('.feedback-box [aria-label^="Show "]')].map((el) => el.getBoundingClientRect());
-        return {
-          rows: new Set(counts.map((r) => Math.round(r.top))).size,
-          outside: counts.filter((r) => r.left < box.left || r.right > box.right || r.bottom > box.bottom).length,
-          features: [...document.querySelectorAll('[aria-label="Features"] .truncate')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent),
-        };
-      });
-      assert.ok(at.rows <= (width === 960 ? 1 : 2), `${at.rows} rows`);
-      assert.equal(at.outside, 0);
-      assert.deepEqual(at.features, [], "the features beside them are whole");
       assert.deepEqual(await cut(), [0, 0]);
+      await shortcut("Minor issues").hover();
+      assert.deepEqual(await places(), at, "hovering moves nothing");
       await shortcut("Minor issues").click();
       await chosen("Minor issues");
       assert.deepEqual(await cut(), [0, 0]);
+      // The same words as plain text, as a score is everywhere else: everything where it was.
+      await page.getByRole("tab", { name: "Overview" }).click();
+      await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
+      const buttons = await places();
+      await page.evaluate(() => {
+        const small = document.querySelector(".feedback-box .score small");
+        small.replaceChildren(small.textContent);
+      });
+      const plain = await places();
+      for (const [name, was] of Object.entries(plain)) for (const side in was) assert.ok(Math.abs(was[side] - buttons[name][side]) < 1, `${name}'s ${side}: ${buttons[name][side]}, not ${was[side]}`);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.close();

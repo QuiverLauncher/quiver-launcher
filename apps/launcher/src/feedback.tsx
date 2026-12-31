@@ -14,7 +14,6 @@ import { OS_NAMES, PlatformIcons, Score, fullDate } from "@quiverlauncher/ui";
 import {
   FeedbackFilterBar,
   HowItRunsCard,
-  ReviewTierButtons,
   REVIEW_RESULTS as RESULTS,
   REVIEW_TIERS as TIERS,
   REVIEW_TONE_CLASS,
@@ -418,17 +417,16 @@ export function FeedbackBox({
       aria-label={t`What players said`}
     >
       <div className="feedback-box-head flex items-center gap-3 [&_.score]:min-w-0 [&_.score]:flex-1 [&_.score]:text-[13px]">
-        {count ? (
-          <ReviewTierButtons
-            said={{ runs: entry.recommended, minor: entry.reportMinor ?? 0, major: entry.reportIssues - (entry.reportMinor ?? 0), broken: entry.reportBroken }}
-            onOpen={(tier) => {
-              setOpen(false);
-              onOpen(tier);
-            }}
-          />
-        ) : (
-          <Score runs={entry.recommended} issues={entry.reportIssues} minor={entry.reportMinor} broken={entry.reportBroken} />
-        )}
+        <Score
+          runs={entry.recommended}
+          issues={entry.reportIssues}
+          minor={entry.reportMinor}
+          broken={entry.reportBroken}
+          onOpen={(tier) => {
+            setOpen(false);
+            onOpen(tier);
+          }}
+        />
         <button
           ref={toggle}
           type="button"
