@@ -272,19 +272,25 @@ for (const [where, card] of [["the game's banner", ".feedback-box"], ["Overall h
       await page.locator('article[data-slug="test-port"] .card-open').first().click();
       if (card === ".how-it-runs") await page.getByRole("tab", { name: /Reviews/ }).click();
       const list = page.locator('section.feedback [role="region"]');
-      const inList = () => page.evaluate(() => (document.activeElement?.closest('section.feedback [role="region"]') ? "in the reviews" : document.activeElement?.outerHTML.slice(0, 200)));
+      /** Down from what has the focus, on to another control in the reviews. */
+      const down = async (when) => {
+        const from = await page.evaluateHandle(() => document.activeElement);
+        await s.tap("DPadDown");
+        const moved = (from) => document.activeElement !== from && Boolean(document.activeElement?.closest('section.feedback [role="region"]'));
+        await page.waitForFunction(moved, from, { timeout: 5000 }).catch(async () =>
+          assert.fail(`Down after ${when} it: ${await page.evaluate((from) => (document.activeElement === from ? "still on " : "went to ") + document.activeElement?.outerHTML.slice(0, 200), from)}`),
+        );
+      };
       const chip = page.locator(card).getByRole("button", { name: /Major issues/ });
       await chip.focus();
       await s.tap("South");
       await list.locator("[data-clear-tier]:focus").waitFor();
-      await s.tap("DPadDown");
-      assert.equal(await inList(), "in the reviews", "Down after picking it");
+      await down("picking");
       // Cleared from the same button: on in the reviews again.
       await chip.focus();
       await s.tap("South");
       await list.locator("button[aria-expanded]:focus").waitFor();
-      await s.tap("DPadDown");
-      assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest("section.feedback"))), true, "Down after clearing it");
+      await down("clearing");
       assert.deepEqual(s.errors, []);
     } finally {
       await s.close();
