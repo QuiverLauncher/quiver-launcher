@@ -302,6 +302,8 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     const stopped = tvNative.onAppStopped(onGameEnded);
     return () => {
       stopStick();
+      // Whatever is held is let go of with nobody left to hear it, and would repeat (and sound) for ever.
+      gate.reset();
       void started.then((stop) => stop());
       void exited.then((stop) => stop());
       void stopped.then((stop) => stop());

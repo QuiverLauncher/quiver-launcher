@@ -258,6 +258,9 @@ export function DesktopOsk({ field, onClose, dark = false }: { field: TextField;
     const keyUp = onKey(false);
     window.addEventListener("keydown", keyDown, true);
     window.addEventListener("keyup", keyUp, true);
+    // A key let go while another window has the focus is never heard here: nothing stays held once the focus goes.
+    const letGo = () => filter.reset();
+    window.addEventListener("blur", letGo);
 
     const pad = listen<{ key: string; down: boolean }>("pad", ({ payload }) => {
       const action = padAction(payload.key, boundRef.current.pad);
@@ -270,6 +273,7 @@ export function DesktopOsk({ field, onClose, dark = false }: { field: TextField;
       filter.reset();
       window.removeEventListener("keydown", keyDown, true);
       window.removeEventListener("keyup", keyUp, true);
+      window.removeEventListener("blur", letGo);
       void pad.then((stop) => stop());
     };
   }, [handleAction, cancel, finish, removeChar, typeText, field]);

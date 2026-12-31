@@ -63,6 +63,8 @@ async function toTab(s, name) {
   }
   assert.match(await selectedTab(s), new RegExp(`^${name}`));
 }
+/** The tile named `title` is on the screen: a game shows once its own details have loaded, each in its own time. */
+const tileShows = (s, title) => s.page.locator(`.tv-tile[aria-label="${title}"]`).waitFor();
 /** Along the grid to the tile named `title`. */
 async function toTile(s, title) {
   await s.page.locator(".tv-tile.focused").waitFor();
@@ -96,6 +98,17 @@ async function details(s) {
   await press(s, "North");
   await s.page.locator(".tv-details").waitFor();
 }
+/** Y on Home's first tile as the app opens: once the tile is there, as before it is Y does nothing. */
+async function detailsFromHome(s) {
+  await s.page.locator(".tv-tile.focused").waitFor();
+  await details(s);
+}
+/**
+ * Home's Updates shelf with `games` in it. Updates are looked up after the games show, so a press before that finds
+ * none: Play starts the installed version, and X opens Sort.
+ */
+const updatesKnown = (s, games = 1) =>
+  s.page.locator(".tv-shelf", { hasText: "Updates available" }).locator(".tv-shelf-count", { hasText: new RegExp(`^${games}$`) }).waitFor();
 const buttons = (s) => s.page.locator(".tv-details-button").allInnerTexts();
 const focusedButton = (s) => s.page.locator(".tv-details-button.focused").innerText();
 /** Along Details' buttons to `label`. */
@@ -567,6 +580,7 @@ test("Downloads: Update all (X) updates every game, one at a time; focus stays o
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0" }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     const updateAll = s.page.locator(".tv-dl-row.update-all");
     await updateAll.waitFor();
@@ -887,6 +901,7 @@ test("Play on a game that needs the player's own copy: Play without it starts it
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } }, { prepare: needsCopy });
   try {
     await toTab(s, "All");
+    await toTile(s, "Test Port");
     await press(s, "South");
     const prompt = s.page.locator(".own-copy-prompt");
     await prompt.waitFor();
@@ -933,6 +948,7 @@ async function playFromHome(s) {
 test("Play with an update: the question says from what to what; Play without updating starts the installed one", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), /v0\.7\.0\s*→\s*v1\.0\.0/);
@@ -973,6 +989,7 @@ test("Play with an update: Skip this version plays, and the update isn't offered
 test("Play with an update: Cancel does nothing; Update downloads it without starting the game", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "East");
@@ -998,6 +1015,7 @@ test("Play with an update: Cancel does nothing; Update downloads it without star
 test("Play with an update: Update & play updates, then starts it; B meanwhile lets it update without starting", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "South");
@@ -1017,6 +1035,7 @@ test("Play with an update: Update & play updates, then starts it; B meanwhile le
   // B while it updates: no game started after.
   const s2 = await tv(outdated());
   try {
+    await updatesKnown(s2);
     await playFromHome(s2);
     await prompt(s2).waitFor();
     await press(s2, "South");
@@ -1038,6 +1057,7 @@ test("Play with an update: Update & play updates, then starts it; B meanwhile le
 test("Play with an update: Update & play when the update fails offers to play the installed version", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "South");
@@ -1059,6 +1079,7 @@ test("Play with an update: Update & play when the update fails offers to play th
 test("TV mode's Updates setting: Off plays at once, Automatic updates first", async () => {
   const off = await tv(outdated({ settings: { tv: { updateBehavior: "off" } } }));
   try {
+    await updatesKnown(off);
     await playFromHome(off);
     await off.until(async () => (await calls(off, "launch")).length === 1);
     assert.equal(await prompt(off).count(), 0);
@@ -1068,6 +1089,7 @@ test("TV mode's Updates setting: Off plays at once, Automatic updates first", as
   }
   const auto = await tv(outdated({ settings: { tv: { updateBehavior: "auto" } } }));
   try {
+    await updatesKnown(auto);
     await playFromHome(auto);
     await auto.until(async () => (await underWay(auto)).includes(PORT));
     assert.equal(await prompt(auto).count(), 0);
@@ -1260,7 +1282,7 @@ test("Home's Updates shelf: Update all (A or X) updates every game; X on one of 
   };
   const s = await tv(two);
   try {
-    await s.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor();
+    await updatesKnown(s, 2);
     // Down from Recently played: the Updates shelf, its Update all card first.
     await press(s, "DPadDown");
     await s.page.locator(".tv-shelf.active", { hasText: "Updates available" }).waitFor();
@@ -1281,7 +1303,7 @@ test("Home's Updates shelf: Update all (A or X) updates every game; X on one of 
   }
   const s2 = await tv(two);
   try {
-    await s2.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor();
+    await updatesKnown(s2, 2);
     await press(s2, "DPadDown");
     await s2.until(async () => /Update all/.test(await hints(s2)));
     await press(s2, "South");
@@ -1306,6 +1328,7 @@ test("an installed game waiting its turn to update stays on Home's shelves", asy
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0", lastPlayed: Date.now() - 2 * HOUR }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     await s.page.locator(".tv-dl-row.update-all").waitFor();
     await press(s, "West");
@@ -1329,6 +1352,7 @@ test("an installed game waiting its turn to update: its Details still offer Play
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0", lastPlayed: Date.now() - 2 * HOUR }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     await s.page.locator(".tv-dl-row.update-all").waitFor();
     await press(s, "West");
@@ -1349,6 +1373,7 @@ test("a failed update can be tried again from TV mode", async () => {
   try {
     await toTab(s, "All");
     await toTile(s, "Test Port");
+    await hintsSay(s, /Play[\s\S]*Update/);
     await press(s, "West");
     await s.until(async () => (await underWay(s)).includes(PORT));
     await failInstall(s, PORT, "The server said no.");
@@ -1452,7 +1477,7 @@ const installRequest = (s, at = 0) => s.app.execute((at) => window.__installRequ
 test("Change version shows a version whose virus scan hasn't finished, and installs it once the player says so", async () => {
   const s = await tv(portInstalled(), { prepare: checking() });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await changeVersion(s);
     await s.until(async () => /1\.0\.0/.test(await s.page.locator('[aria-label="Change version"], .versions-window').first().innerText()));
     // The same list as the desktop's: the version being checked first, marked as not offered, and the rest under it.
@@ -1512,7 +1537,7 @@ test("Change version shows a version whose virus scan hasn't finished, and insta
 test("Change version keeps a blocked version behind the player's own consent", async () => {
   const s = await tv(portInstalled(), { prepare: checking(blockedRelease()) });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await changeVersion(s);
     await toVersion(s, "v1.2.0", "Install");
     await press(s, "South");
@@ -1589,6 +1614,7 @@ test("Change version's Choose file… lists a release's files, backs out to the 
     await s.until(async () => (await underWay(s)).includes(TAMPERED));
     await toPage(s, "Home");
     await toTab(s, "All");
+    await tileShows(s, "Test Port");
     await toTile(s, "Test Port");
     await details(s);
     await changeVersion(s);
@@ -1632,6 +1658,7 @@ test("Change version's Choose file… lists a release's files, backs out to the 
 test("Change version says it's loading while the game's details are slow, and B gives up on it for good", async () => {
   const s = await tv(portInstalled(), { prepare: checking() });
   try {
+    await s.page.locator(".tv-tile.focused").waitFor();
     // Asked for as its page opens: held until `answer`.
     let answer;
     const held = new Promise((resolve) => (answer = resolve));
@@ -1676,6 +1703,7 @@ test("Change version stays out of the way from its pick to the end of the instal
     await s.until(async () => (await underWay(s)).includes(TAMPERED));
     await toPage(s, "Home");
     await toTab(s, "All");
+    await tileShows(s, "Test Port");
     await toTile(s, "Test Port");
     await details(s);
     await changeVersion(s);
@@ -1731,7 +1759,7 @@ test("a version picked for a game from Discover is in Downloads while it waits i
 test("Details' Options → Change version lists the releases; Install installs the one picked, B closes it, a failed update doesn't hide it", async () => {
   const s = await tv(portInstalled(), { prepare: checking() });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await changeVersion(s);
     const list = s.page.locator(".versions-window");
     await toVersion(s, "0.9.0", "Install");
@@ -1765,7 +1793,7 @@ test("Options drawer: Pin to Home adds Pinned shelf on Home, Updates policy pins
     collections: [{ key: "favs", name: "Favorites", tags: [], consoles: [], apps: [], order: 0 }],
   });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await openOptions(s);
     // Pin to Home
     await toDrawerRow(s, "pin-home");
@@ -1805,7 +1833,7 @@ test("Options drawer: Pin to Home adds Pinned shelf on Home, Updates policy pins
 test("Ways to play on Details: opens the original game's page and switches Details to another port", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await s.page.locator(".tv-details-identity", { hasText: "Based on Test Port (original)" }).waitFor();
     await s.until(async () => (await buttons(s)).includes("2 ways to play"));
     await toButton(s, "2 ways to play");
@@ -1834,7 +1862,7 @@ test("Ways to play on Details: opens the original game's page and switches Detai
 test("Saves and Mods buttons on Details open their TV views and close back cleanly", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await s.until(async () => (await buttons(s)).includes("Saves") && (await buttons(s)).includes("Mods"));
     // Open Saves drawer
     await toButton(s, "Saves");
@@ -1881,6 +1909,7 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
     await press(s, "DPadRight");
     await s.page.locator('.tv-playlist-chip.focused[data-playlist="snes-smart"]').waitFor();
     // Down enters the grid showing Tampered Port (matched via consoles: ["snes"])
+    await tileShows(s, "Tampered Port");
     await press(s, "DPadDown");
     await s.until(async () => (await focusedTile(s)) === "Tampered Port");
     // Y opens Details directly from a playlist
@@ -1894,6 +1923,46 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
     await press(s, "DPadRight");
     await s.page.locator('.tv-playlist-chip.focused[data-playlist="empty-list"]').waitFor();
     await s.page.locator(".tv-empty", { hasText: "This playlist is empty" }).waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Playlists tab: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s = await tv({
+    library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")],
+    installs: { [PORT]: inst("test-port"), [TAMPERED]: inst("tampered-port") },
+    collections: ["first", "second", "third"].map((key, order) => ({ key, name: key, tags: [], consoles: [], apps: [PORT, TAMPERED], order })),
+  });
+  try {
+    const { page } = s;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const name = (key) => page.locator(`.tv-playlist-chip.focused[data-playlist="${key}"]`);
+    await toTab(s, "Playlists");
+    await page.locator('.tv-tile.focused[data-index="0"]').waitFor();
+    // The second game too, for the presses below to move to: each comes once its details have loaded.
+    await page.locator('.tv-tile[data-index="1"]').waitFor();
+
+    // Up to the names, then Right twice: two playlists along, not to the next game.
+    await burst("DPadUp", "DPadRight", "DPadRight");
+    await name("third").waitFor();
+
+    // Down (or A, or B) to the games, then Right to the second: not Right along the names.
+    for (const [key, list, to] of [["DPadDown", "third", "second"], ["South", "second", "first"], ["East", "first", null]]) {
+      await burst(key, "DPadRight");
+      await page.locator('.tv-tile.focused[data-index="1"]').waitFor();
+      assert.equal(await page.locator(".tv-playlist-chip.chosen").getAttribute("data-playlist"), list);
+      if (!to) break;
+      await burst("DPadUp", "DPadLeft");
+      await name(to).waitFor();
+    }
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

@@ -807,13 +807,16 @@ fn is_junction(path: &Path) -> bool {
 fn is_junction(_: &Path) -> bool {
     false
 }
-/// Takes away a link, never what it points at.
 /// Whether something at `path` is a link (a symbolic link, or a junction on Windows), not a file or folder itself.
 pub fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).map(|m| m.file_type().is_symlink()).unwrap_or(false) || is_junction(path)
 }
 
+/// Takes away a link, never what it points at, and never a file or folder that isn't one.
 pub(crate) fn remove_link(path: &Path) -> Result<(), String> {
+    if !is_link(path) {
+        return Err(format!("There's no link at {} to replace.", path.display()));
+    }
     let meta = fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     // A junction (or a folder link) on Windows is removed as a folder; that removes the link only.
     let result = if meta.is_dir() || is_junction(path) { fs::remove_dir(path) } else { fs::remove_file(path) };
@@ -1010,6 +1013,19 @@ mod tests {
         }
     }
     fn none(_: u64, _: u64) {}
+
+    #[test]
+    fn only_a_link_is_removed_as_one() {
+        let root = tempfile::tempdir().unwrap();
+        let (file, empty, link) = (root.path().join("save.dat"), root.path().join("empty"), root.path().join("link"));
+        fs::write(&file, "theirs").unwrap();
+        fs::create_dir(&empty).unwrap();
+        link_dir(&empty, &link).unwrap();
+        assert!(remove_link(&file).is_err() && remove_link(&empty).is_err());
+        assert!(file.is_file() && empty.is_dir());
+        remove_link(&link).unwrap();
+        assert!(!is_link(&link) && empty.is_dir());
+    }
 
     #[test]
     fn a_shared_file_is_named_by_its_hash_and_where_it_is_in_the_app() {
