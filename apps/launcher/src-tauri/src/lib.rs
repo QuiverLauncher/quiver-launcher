@@ -3103,7 +3103,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
     let data = app.state::<Data>().0.clone();
     update::back_up(&data, &app.package_info().version.to_string(), &version).map_err(|e| format!("Couldn't back up your library before updating: {e}"))?;
     let failed = |e: std::io::Error| format!("Couldn't put the update in place: {e}");
-    let mut start = match &kind {
+    let start = match &kind {
         update::Kind::AppImage(image) => update::swap_image(image, &bytes).map_err(failed)?,
         update::Kind::Portable(exe) => {
             update::swap(exe, &update::exe_from_zip(&bytes)?).map_err(failed)?;
@@ -3142,7 +3142,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
             .map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&bundle);
             installed?;
-            sandbox::relaunch(&[]).ok_or("Quiver Launcher isn't running as a Flatpak.")?
+            sandbox::next_copy().ok_or("Quiver Launcher isn't running as a Flatpak.")?
         }
         update::Kind::MacApp(bundle) => {
             update::mac_replaceable(bundle)?;
@@ -3170,8 +3170,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
         }
         update::Kind::Elsewhere => return Err("Update Quiver Launcher the way you installed it.".into()),
     };
-    start.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    start.spawn().map_err(|e| format!("Couldn't start the new version: {e}"))?;
+    update::start_next(&kind, start).map_err(|e| format!("Couldn't start the new version: {e}"))?;
     app.exit(0);
     Ok(())
 }
