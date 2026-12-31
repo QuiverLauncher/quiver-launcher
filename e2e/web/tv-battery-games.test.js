@@ -1835,6 +1835,44 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
   }
 });
 
+test("Playlists tab: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s = await tv({
+    library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")],
+    installs: { [PORT]: inst("test-port"), [TAMPERED]: inst("tampered-port") },
+    collections: ["first", "second", "third"].map((key, order) => ({ key, name: key, tags: [], consoles: [], apps: [PORT, TAMPERED], order })),
+  });
+  try {
+    const { page } = s;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const name = (key) => page.locator(`.tv-playlist-chip.focused[data-playlist="${key}"]`);
+    await toTab(s, "Playlists");
+    await page.locator('.tv-tile.focused[data-index="0"]').waitFor();
+
+    // Up to the names, then Right twice: two playlists along, not to the next game.
+    await burst("DPadUp", "DPadRight", "DPadRight");
+    await name("third").waitFor();
+
+    // Down (or A, or B) to the games, then Right to the second: not Right along the names.
+    for (const [key, list, to] of [["DPadDown", "third", "second"], ["South", "second", "first"], ["East", "first", null]]) {
+      await burst(key, "DPadRight");
+      await page.locator('.tv-tile.focused[data-index="1"]').waitFor();
+      assert.equal(await page.locator(".tv-playlist-chip.chosen").getAttribute("data-playlist"), list);
+      if (!to) break;
+      await burst("DPadUp", "DPadLeft");
+      await name(to).waitFor();
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("A on a downloading tile goes to Downloads; getting it again doesn't queue it twice", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
   try {
