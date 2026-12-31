@@ -141,4 +141,17 @@ describe("BatchedLookupQueue", () => {
     expect(attempts).toBe(3);
     pool.dispose();
   });
+
+  test("gaveUp says a lookup failed or was skipped, also past its cooldown, until it's asked again", async () => {
+    const answers: (() => Promise<string | undefined>)[] = [() => Promise.reject(new Error("offline")), () => Promise.resolve(undefined), () => Promise.resolve("v2")];
+    const pool = new BatchedLookupQueue<string, string>({ concurrency: 1, flushDelayMs: 5, retryCooldownMs: 20, run: () => answers.shift()!(), onFlush: () => {} });
+    expect(pool.gaveUp("app-1@v2")).toBe(false);
+    for (const gaveUp of [true, true, false]) {
+      expect(pool.enqueue("app-1@v2", "app-1", "app-1")).toBe(true);
+      expect(pool.gaveUp("app-1@v2")).toBe(false);
+      await delay(40);
+      expect(pool.gaveUp("app-1@v2")).toBe(gaveUp);
+    }
+    pool.dispose();
+  });
 });

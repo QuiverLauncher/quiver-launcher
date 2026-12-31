@@ -17,7 +17,7 @@ import { Check, ChevronDown, EyeOff, ListPlus, Minus, MoreHorizontal, Tag, Trash
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
-import { PORTABLE_FILE, canGet, hasUpdate, pulledVerified, setupBatch, updatesByItself, useLauncher, type Install } from "./store";
+import { PORTABLE_FILE, canGet, hasUpdate, getTogether, pulledVerified, updatesByItself, useLauncher, type Install } from "./store";
 import { Dialog, Popover, newKey, withOverrides } from "./library";
 import { menuArrows } from "./card-menu";
 import { tickRange, tickState, tickToggled, withIds, withOwnTag, type TickState } from "./ticking";
@@ -54,17 +54,15 @@ export function useInstallAll() {
   return (entries: Entry[]) => {
     const desktop = config.os !== "android" && config.os !== "ios";
     if (settings.askWhereToInstall && desktop && entries.length > 1) return askPlace(entries[0], undefined, undefined, entries.slice(1));
-    // Asked once for them all where their setup windows would open (`SetupBatch`).
-    const setups = setupBatch();
-    for (const entry of entries) void get(entry, undefined, { setups });
+    getTogether(entries, get);
   };
 }
 
 /** What's selecting and not: Escape and Back close these first. */
 const OVER = '[role="dialog"], [role="menu"], [role="listbox"], .menu.floating, .page-layer:not([hidden])';
 
-/** What a selecting area's bar is given: the apps selected, what shows, its right-click menu's opener, Select all and Done. */
-export type BarProps = { ids: string[]; shown: readonly string[]; menu: { current: ((x: number, y: number) => void) | null }; onSelectAll: () => void; onDone: () => void };
+/** What a selecting area's bar is given: the apps selected, what shows and what of it Select all takes, its right-click menu's opener, Select all and Done. */
+export type BarProps = { ids: string[]; shown: readonly string[]; selectable: readonly string[]; menu: { current: ((x: number, y: number) => void) | null }; onSelectAll: () => void; onDone: () => void };
 
 /**
  * Around the library's apps: takes clicks on its cards and rows first while selecting (or with Ctrl or Shift), and
@@ -85,8 +83,9 @@ export function TickArea({ shown, playlist, children }: { shown: readonly string
 /**
  * Selecting cards (`data-tick`) on a page, the library's or Browse's: takes their clicks first while selecting (or
  * with Ctrl or Shift), and shows `bar` along the page's foot. `keep`: which of those selected still count.
+ * `selectable`: what Select all and Ctrl+A select, unless it's all of `shown`.
  */
-export function SelectArea({ shown, keep, bar, children }: { shown: readonly string[]; keep?: (id: string) => boolean; bar: (props: BarProps) => ReactNode; children: ReactNode }) {
+export function SelectArea({ shown, selectable = shown, keep, bar, children }: { shown: readonly string[]; selectable?: readonly string[]; keep?: (id: string) => boolean; bar: (props: BarProps) => ReactNode; children: ReactNode }) {
   const [all, setTicked] = useState<ReadonlySet<string>>(new Set());
   const ticked = keep && [...all].some((id) => !keep(id)) ? new Set([...all].filter(keep)) : all;
   const ticking = ticked.size > 0;
@@ -108,8 +107,8 @@ export function SelectArea({ shown, keep, bar, children }: { shown: readonly str
     return () => document.documentElement.removeAttribute("data-ticking");
   }, [ticking]);
   // The page's own listeners, ahead of the cards' (React's, and a menu's opener): what the cards would do waits.
-  const now = useRef({ ticking, toggle, shown });
-  now.current = { ticking, toggle, shown };
+  const now = useRef({ ticking, toggle, shown, selectable });
+  now.current = { ticking, toggle, shown, selectable };
   useEffect(() => {
     // The cards and rows showing, in the order they show (across sections, in any layout).
     // When a virtualized list renders only visible rows, fall back to the full `shown` array so Shift+click ranges span off-screen rows.
@@ -163,8 +162,8 @@ export function SelectArea({ shown, keep, bar, children }: { shown: readonly str
       } else if (e.key.toLowerCase() === "a" && (e.ctrlKey || e.metaKey) && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         // What Select all selects: Browse's front page has its shelves' cards too, which aren't the list's.
-        const shown = now.current.shown;
-        setTicked((t) => new Set([...t, ...shown]));
+        const { selectable } = now.current;
+        setTicked((t) => new Set([...t, ...selectable]));
       }
     };
     const listeners: [string, (e: never) => void][] = [["click", click], ["dblclick", doubleClick], ["contextmenu", contextMenu], ["keydown", key]];
@@ -177,7 +176,7 @@ export function SelectArea({ shown, keep, bar, children }: { shown: readonly str
     <TickContext.Provider value={tick}>
       {children}
       {ticking && <div className="tick-space h-[84px] [.library-split~&]:hidden" aria-hidden="true" />}
-      {ticking && bar({ ids: [...ticked], shown, menu, onSelectAll: () => setTicked((t) => new Set([...t, ...shown])), onDone: () => setTicked(new Set()) })}
+      {ticking && bar({ ids: [...ticked], shown, selectable, menu, onSelectAll: () => setTicked((t) => new Set([...t, ...selectable])), onDone: () => setTicked(new Set()) })}
     </TickContext.Provider>
   );
 }
@@ -186,7 +185,7 @@ const TICK_TOOL =
   "h-[34px] items-center gap-1.5 rounded-lg border border-transparent bg-panel px-3 text-[13px] whitespace-nowrap text-fg hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong disabled:cursor-default disabled:opacity-50 [.tv-mode_&]:h-11 [.tv-mode_&]:text-sm";
 
 /** Along the foot while apps are selected: how many, Select all and Done, and what to change on them. */
-function TickBar({ ids, shown, playlist, menu, onSelectAll, onDone }: BarProps & { playlist?: string }) {
+function TickBar({ ids, shown, selectable, playlist, menu, onSelectAll, onDone }: BarProps & { playlist?: string }) {
   const [uninstalling, setUninstalling] = useState<"uninstall" | "remove" | null>(null);
   const count = ids.length;
   const away = ids.filter((id) => !shown.includes(id)).length;
@@ -211,7 +210,7 @@ function TickBar({ ids, shown, playlist, menu, onSelectAll, onDone }: BarProps &
         {plural(count, { one: "# selected", other: "# selected" })}
         {away > 0 && <span className="muted font-normal text-muted"> {plural(away, { one: "(# not showing)", other: "(# not showing)" })}</span>}
       </span>
-      {shown.some((id) => !ids.includes(id)) && (
+      {selectable.some((id) => !ids.includes(id)) && (
         <button type="button" className="text-button border-0 bg-transparent px-1.5 py-0 text-[13px] whitespace-nowrap text-link hover:underline" onClick={onSelectAll}>
           <Trans comment="Selects every app the library shows">Select all</Trans>
         </button>
@@ -367,10 +366,7 @@ function TickedItems({ ids, part, playlist, close, onDone, onUninstall }: { ids:
   const installAll = useInstallAll();
   const getAll = (list: string[], action: string) => {
     if (action === "install") installAll(list.map((id) => catalog[id]));
-    else {
-      const setups = setupBatch();
-      for (const id of list) void get(catalog[id], undefined, { setups });
-    }
+    else getTogether(list.map((id) => catalog[id]), get);
     did(action, list.length);
   };
   // How they update: the choice they all have ticked; "Install automatically" only where some can (updatesByItself).

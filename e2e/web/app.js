@@ -21,8 +21,8 @@ async function start() {
   return { server, browser, url: server.url };
 }
 
-/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. `now` is the time the page's clock starts at, which a test can then move on (page.clock). */
-export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, fresh = false, config = {}, prepare, ready = ".topbar", motion = false, now } = {}) {
+/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first, `beforeLoad` the page (its routes, say) before it opens the app. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. `now` is the time the page's clock starts at, which a test can then move on (page.clock). */
+export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, fresh = false, config = {}, prepare, beforeLoad, ready = ".topbar", motion = false, now } = {}) {
   shared ??= start();
   const { browser, url } = await shared;
   const api = await startMockApi();
@@ -53,6 +53,7 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
   const NOISE = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
   page.on("pageerror", (e) => NOISE.test(e.message) || errors.push(e.message));
   await page.addInitScript(standInForRust, { api: api.api, state, maximized, fresh, config: { convex: api.convex, accountApi: api.account, githubApi: api.github, gitlabApi: api.gitlab, ...config } });
+  await beforeLoad?.(page, api);
   await page.goto(url);
   await page.locator(ready).first().waitFor();
   /** WebdriverIO's execute, for reach.js: a function and its arguments, run in the page. */
@@ -71,9 +72,12 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
      * A button pressed and let go, both sent in one trip to the page, so they arrive one after the other as a tap's do.
      * Sent as two trips, a busy runner can leave the button down between them for longer than TV mode waits before it
      * repeats a held direction (380 ms, tv/input/repeat.ts): one press of Right then moves two tiles.
+     * Sent once what's on the page has been drawn, as a player presses what they see: TV mode has A do nothing in a
+     * prompt or drawer that hasn't been on the screen yet (useInputHandler).
      */
     tap: (key) =>
-      page.evaluate((key) => {
+      page.evaluate(async (key) => {
+        await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
         for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
         // Back once both have been handed out (the stand-in sends each on a timer of its own, queued ahead of this one).
         return new Promise((done) => setTimeout(done));

@@ -20,7 +20,7 @@ concurrency:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -37,8 +37,10 @@ jobs:
       - run: cargo install tauri-driver --locked
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @quiver/e2e build
+      # The whole catalog was 209 pages on 30 December 2026, with 4,650 ports, and took about 21 minutes to load: late in
+      # the list a page takes this runner 10 to 15 seconds to draw. The other tests need a few minutes more.
       - name: Live catalog
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: dbus-run-session -- pnpm --filter @quiver/e2e live
 
   windows:

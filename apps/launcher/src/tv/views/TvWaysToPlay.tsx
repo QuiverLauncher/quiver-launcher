@@ -10,7 +10,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { Artwork, OS_ICONS, OS_NAMES, SourcedImage, cardSources, heroSources } from "@quiverlauncher/ui";
-import { useInputHandler } from "../context";
+import { atOnce, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 import { availableOn, useLauncher } from "../../store";
 import { reportCount } from "../../catalog";
@@ -130,7 +130,7 @@ export function TvWaysToPlay({
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "back") return onClose();
         if (!items.length) return;
         if (action === "up") setIndex(Math.max(0, atRef.current - 1));
@@ -139,7 +139,7 @@ export function TvWaysToPlay({
           const item = items[Math.min(Math.max(0, atRef.current), items.length - 1)];
           if (item) pick(item.entry);
         }
-      },
+      }),
       hints: (): ButtonHint[] => [
         ...(focused
           ? [

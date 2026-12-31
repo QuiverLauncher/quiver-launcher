@@ -297,7 +297,7 @@ fn run(
     let mark = |version: &str| {
         let marker = dir.join(crate::install::VERSION_FILE);
         if dir.is_dir() && (!version.is_empty() || !marker.exists()) {
-            let _ = fs::write(marker, version);
+            let _ = crate::install::write_record(dir, crate::install::VERSION_FILE, version.trim());
         }
         let _ = fs::remove_dir(dir);
     };
@@ -330,7 +330,7 @@ fn run(
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let record = Record { kind: Some(kind), location: (!here).then(|| location.to_string_lossy().into_owned()), key: entry.as_ref().map(|e| e.key.clone()) };
     fs::write(dir.join(FILE), serde_json::to_vec(&record).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    mark(version);
+    let _ = crate::install::mark_version(dir, version);
     let program = program_in(&location, preferred, keep, entry.as_ref());
     Ok(Outcome::Installed(Setup { program, location, here }))
 }
@@ -646,8 +646,10 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join(crate::install::VERSION_FILE)).unwrap(), "1.0");
         // The catalog's preferred program wins.
         *calls.borrow_mut() = 0;
+        file(&dir.join(".quiver-program"), b"a program installed before");
         let again = run(&installer, Kind::Other, &dir, &["game.exe".into()], None, "1.1", &start, &registered, 0).unwrap();
         assert_eq!(again, Outcome::Installed(Setup { program: Some(there.join("Game.exe")), location: there.clone(), here: false }));
+        assert!(!dir.join(".quiver-program").exists());
         // An update whose setup changed nothing was closed.
         assert_eq!(fake.install(&installer, Kind::Other, &dir, &[], None), Err(crate::install::CANCELLED.to_string()));
         assert_eq!(fs::read_to_string(dir.join(crate::install::VERSION_FILE)).unwrap(), "1.1");

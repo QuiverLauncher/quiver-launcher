@@ -5,6 +5,7 @@
  * playlists immediately); Down, A, or B returns to the games.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Globe, ListMusic } from "lucide-react";
 import type { SharedList } from "@quiverlauncher/api";
 import { plural, t } from "@lingui/core/macro";
@@ -68,6 +69,11 @@ export function Playlists({
   const at = selected ? Math.max(0, ordered.findIndex((c) => c.key === selected.key)) : 0;
 
   const [zone, setZone] = useState<"playlists" | "grid">("grid");
+  /**
+   * A press that moves between the games and the playlists' names, or to another playlist, draws at once: the next press
+   * can come before React's own render, and went to what had them before (Up then Right went to the next game).
+   */
+  const moveZone = (to: "playlists" | "grid") => flushSync(() => setZone(to));
   const rowRef = useRef<HTMLDivElement>(null);
 
   // Followed shared list state (undefined while loading, null if unshared, "failed" offline).
@@ -164,7 +170,7 @@ export function Playlists({
 
   const selectAt = (index: number) => {
     const next = ordered[index];
-    if (next) onSelectKey(next.key);
+    if (next) flushSync(() => onSelectKey(next.key));
   };
 
   useInputHandler(
@@ -175,9 +181,9 @@ export function Playlists({
         else if (action === "left") selectAt(Math.max(0, at - 1));
         else if (action === "right") selectAt(Math.min(ordered.length - 1, at + 1));
         else if (action === "accept" || action === "down") {
-          if (apps.length > 0) setZone("grid");
+          if (apps.length > 0) moveZone("grid");
         } else if (action === "back") {
-          if (apps.length > 0) setZone("grid");
+          if (apps.length > 0) moveZone("grid");
           else back?.go();
         }
       },
@@ -285,9 +291,9 @@ export function Playlists({
         onDownloads={onDownloads}
         active={active && zone === "grid"}
         onEdge={(a) => {
-          if (a === "up") setZone("playlists");
+          if (a === "up") moveZone("playlists");
           else if (apps.length === 0 && (a === "left" || a === "right")) {
-            setZone("playlists");
+            moveZone("playlists");
             selectAt(a === "left" ? Math.max(0, at - 1) : Math.min(ordered.length - 1, at + 1));
           }
         }}

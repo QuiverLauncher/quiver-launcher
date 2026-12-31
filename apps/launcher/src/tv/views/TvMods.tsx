@@ -15,7 +15,7 @@ import { Trans } from "@lingui/react/macro";
 import type { ModSettings } from "@quiverlauncher/api";
 import { native, type InstalledMod, type ModFile, type ModPackage } from "../../native";
 import { failureKind, reasonOf, track, trackScreen } from "../../telemetry";
-import { useInputHandler, useTv } from "../context";
+import { atOnce, useInputHandler, useTv } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 import type { TvApp } from "../bridge";
 import { Osk } from "./Osk";
@@ -85,12 +85,12 @@ function DepsConfirmDialog({
   };
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "left" || action === "up") moveTo(atRef.current - 1);
         else if (action === "right" || action === "down") moveTo(atRef.current + 1);
         else if (action === "accept") (atRef.current === 0 ? onConfirm() : onCancel());
         else if (action === "back") onCancel();
-      },
+      }),
       hints: () => hints,
     },
     LAYER.dialog,
@@ -172,12 +172,12 @@ function ModFilePickerDialog({
   }, [index]);
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "up") setIndex(atRef.current - 1);
         else if (action === "down") setIndex(atRef.current + 1);
         else if (action === "accept" && files[atRef.current]) onPick(files[atRef.current]);
         else if (action === "back") onCancel();
-      },
+      }),
       hints: () => [
         { action: "accept", label: t`Install this file` },
         { action: "back", label: t`Cancel` },
@@ -431,7 +431,7 @@ export function TvMods({
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "back") {
           if (search) return setSearch("");
           return onClose();
@@ -486,7 +486,7 @@ export function TvMods({
           // On an installed mod, X is hold-to-remove; otherwise X cycles sort in Browse.
           if (!(item?.kind === "mod" && item.record) && tab === "browse") cycleSort();
         }
-      },
+      }),
       holdFor: (action) => {
         if (focusAreaRef.current !== "list") return undefined;
         const item = currentItem();

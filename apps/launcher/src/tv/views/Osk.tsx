@@ -4,6 +4,7 @@
  * cancels. A physical keyboard types into it too. Used for search.
  */
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useInputHandler } from "../context";
@@ -112,7 +113,7 @@ export function Osk({ title, placeholder, value: initial, onChange, onDone, onCa
         else if (action === "tabPrev") moveCaret(-1);
         else if (action === "tabNext") moveCaret(1);
         else if (action === "menu") onDone(valueRef.current);
-        else if (action === "back") onCancel();
+        else if (action === "back") flushSync(onCancel);
       },
       onText(text) {
         if (text === "\b") remove();

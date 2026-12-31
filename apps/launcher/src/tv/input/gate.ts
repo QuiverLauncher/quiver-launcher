@@ -11,6 +11,8 @@ export class InputGate {
   private active = true;
   private inGame = false;
 
+  private readonly closeListeners = new Set<() => void>();
+
   constructor(private readonly filter: RepeatFilter) {}
 
   get windowActive() {
@@ -19,7 +21,7 @@ export class InputGate {
   set windowActive(value: boolean) {
     if (value === this.active) return;
     this.active = value;
-    this.filter.reset();
+    this.changed();
   }
 
   get gameInForeground() {
@@ -28,11 +30,22 @@ export class InputGate {
   set gameInForeground(value: boolean) {
     if (value === this.inGame) return;
     this.inGame = value;
-    this.filter.reset();
+    this.changed();
   }
 
   get isOpen() {
     return this.active && !this.inGame;
+  }
+
+  /** Notified when it stops listening. Returns what takes the listener off. */
+  onClose(listener: () => void) {
+    this.closeListeners.add(listener);
+    return () => void this.closeListeners.delete(listener);
+  }
+
+  private changed() {
+    this.filter.reset();
+    if (!this.isOpen) for (const listener of this.closeListeners) listener();
   }
 
   /** Forgets what's held: input went elsewhere (a dialog over TV mode) and its releases with it. */

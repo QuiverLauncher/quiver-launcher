@@ -18,19 +18,42 @@ after(() => s?.close());
 
 const cards = () => s.app.execute(() => [...document.querySelectorAll("article")].map((e) => e.dataset.slug));
 
+/** What the end of Browse's list shows, for the log when no next page comes: Show more or its spinner, how far below the screen, any error, and the last pages asked for. */
+const listEnd = () => {
+  const more = document.querySelector(".more");
+  const area = document.querySelector(".shell > main");
+  const pages = performance.getEntriesByType("resource").filter((e) => /\/apps\?.*cursor=/.test(e.name));
+  return {
+    end: !more ? "nothing" : more.querySelector(".spinner") ? "spinner" : "Show more",
+    below: more && Math.round(more.getBoundingClientRect().top - area.getBoundingClientRect().bottom),
+    screen: area.clientHeight,
+    unreached: area.textContent.includes("Couldn't reach quiverlauncher.com"),
+    now: Math.round(performance.now()),
+    asked: pages.length,
+    last: pages.slice(-3).map((e) => ({ at: Math.round(e.startTime), took: Math.round(e.duration), status: e.responseStatus })),
+  };
+};
+
 test("the real catalog shows quickly, and all of it pages in", async () => {
   const { app, until } = s;
   await until(async () => (await app.$$("article")).length > 0, 30000);
   // Milliseconds since the page started loading, on the app's own clock.
   console.log(`first ports shown ${Math.round(await app.execute(() => performance.now()))} ms after the page started`);
+  // Every page asked for is kept for listEnd: the webview stops at 250 requests by itself, which the covers soon fill.
+  await app.execute(() => performance.setResourceTimingBufferSize(50000));
   // Each page comes as the end of the last nears the screen (the spinner, then Show more, there till the last).
   for (let more = await app.$(".more"); await more.isExisting(); more = await app.$(".more")) {
     const before = (await cards()).length;
     const started = Date.now();
     await app.execute(() => document.querySelector(".more")?.scrollIntoView());
-    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 20000);
+    await until(async () => (await cards()).length > before || !(await app.$(".more").isExisting()), 20000).catch(async (error) => {
+      console.log(`no next page after ${before} ports: ${JSON.stringify(await app.execute(listEnd))}`);
+      throw error;
+    });
     console.log(`next page: ${(await cards()).length} ports after ${Date.now() - started} ms`);
   }
+  // A page that failed shows its message in the list's place, with no Show more either.
+  assert.ok(!(await app.execute(listEnd)).unreached, "a page of the catalog couldn't be reached");
   console.log(`whole catalog for this computer: ${(await cards()).length} ports`);
   await app.execute(() => document.querySelector(".shell > main").scrollTo(0, 0));
 });

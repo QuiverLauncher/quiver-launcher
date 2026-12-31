@@ -302,6 +302,8 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     const stopped = tvNative.onAppStopped(onGameEnded);
     return () => {
       stopStick();
+      // Whatever is held is let go of with nobody left to hear it, and would repeat (and sound) for ever.
+      gate.reset();
       void started.then((stop) => stop());
       void exited.then((stop) => stop());
       void stopped.then((stop) => stop());
@@ -318,7 +320,7 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
 
   /** Starts the game, no more questions. */
   const launch = useCallback((id: string) => void bridge.play(id), [bridge]);
-  const flow = usePlayFlow({ bridge, settings, launch, decline: launcher.declineUpdate });
+  const flow = usePlayFlow({ bridge, settings, router, gate, inGame, asking: overlayBusy, launch, decline: launcher.declineUpdate });
   const tap = useCallback(
     (action: InputAction) => {
       router.dispatch({ action, phase: "press" });

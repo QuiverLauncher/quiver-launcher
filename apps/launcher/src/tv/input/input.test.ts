@@ -142,6 +142,25 @@ describe("RepeatFilter", () => {
     expect(events.at(-1)).toEqual({ action: "up", phase: "release" });
   });
 
+  it("doesn't repeat a press that was forgotten as it was handled, or a repeat that was", () => {
+    let forget: InputEvent["phase"] = "press";
+    const seen: string[] = [];
+    const inner: RepeatFilter = new RepeatFilter((e) => {
+      seen.push(`${e.action} ${e.phase}`);
+      if (e.phase === forget) inner.reset();
+    });
+    for (const action of ["tabNext", "right"] as const) {
+      inner.input("a", action, true);
+      inner.input("a", action, false);
+    }
+    vi.advanceTimersByTime(2000);
+    expect(seen).toEqual(["tabNext press", "right press"]);
+    forget = "repeat";
+    inner.input("a", "tabNext", true);
+    vi.advanceTimersByTime(2000);
+    expect(seen.slice(2)).toEqual(["tabNext press", "tabNext repeat"]);
+  });
+
   it("forgets what's held on reset, without releasing, and ignores the late release", () => {
     filter.input("pad0:DPadLeft", "left", true);
     filter.reset();
@@ -163,10 +182,15 @@ describe("InputGate", () => {
   afterEach(() => vi.useRealTimers());
 
   it("drops everything while the window is in the background or a game is in front", () => {
+    let closed = 0;
+    const off = gate.onClose(() => closed++);
     gate.windowActive = false;
     gate.input("pad0:South", "accept", true);
     gate.windowActive = true;
+    expect(closed).toBe(1);
     gate.gameInForeground = true;
+    expect(closed).toBe(2);
+    off();
     gate.input("pad0:South", "accept", true);
     expect(gate.isOpen).toBe(false);
     expect(events).toEqual([]);
@@ -248,6 +272,36 @@ describe("InputRouter", () => {
     expect(view.got).toEqual([]);
   });
 
+  it.each([0, 400])("lets a release that waited behind an overdue hold win, the page free %i ms after the hold's end", (after) => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    // The page was busy past the hold's end: the timer that's due runs first, then the release that came meanwhile.
+    vi.setSystemTime(Date.now() + after);
+    vi.advanceTimersToNextTimer();
+    router.dispatch(release("secondary"));
+    expect(router.holding).toBeNull();
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual([]);
+  });
+
+  it("still confirms a hold kept through a busy page, once, just after the page is free", () => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    vi.setSystemTime(Date.now() + 400);
+    vi.advanceTimersToNextTimer();
+    expect(view.got).toEqual([]);
+    expect(router.holding).not.toBeNull();
+    vi.advanceTimersByTime(50);
+    expect(view.got).toEqual(["hold:secondary"]);
+    router.dispatch(release("secondary"));
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual(["hold:secondary"]);
+  });
+
   it("cancels a hold when a dialog opens over it", () => {
     const router = new InputRouter();
     const view = handler({ holdFor: () => 1000 });
@@ -299,6 +353,19 @@ describe("InputRouter", () => {
     router.refresh();
     expect(listener).toHaveBeenCalledTimes(2);
     expect(router.snapshot()).not.toBe(before);
+  });
+
+  it("notifies onPress listeners of a press before it's handled, not of its release", () => {
+    const router = new InputRouter();
+    const heard: string[] = [];
+    const off = router.onPress(() => heard.push("press"));
+    router.push({ onAction: (a) => heard.push(a), hints: () => [] });
+    router.dispatch(press("left"));
+    router.dispatch(release("left"));
+    expect(heard).toEqual(["press", "left"]);
+    off();
+    router.dispatch(press("left"));
+    expect(heard).toEqual(["press", "left", "left"]);
   });
 
   it("notifies onRelease listeners when an action is released", () => {

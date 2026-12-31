@@ -99,6 +99,28 @@ test("an app that comes again on the next page, as one moved in the order betwee
   }
 });
 
+test("a scroll that comes just as Show more is drawn asks for the next page", async () => {
+  await page.reload();
+  await page.getByRole("button", { name: "Discover" }).first().click();
+  await page.locator(".more button").waitFor();
+  const asked = searches().length;
+  // Scrolled once, as soon as the search's Show more is in the page: on a busy computer, a player's scroll or a test's
+  // came before Show more listened for one, and the next page waited for another.
+  await page.evaluate(() => {
+    let gone = false;
+    const drawn = new MutationObserver(() => {
+      const more = document.querySelector(".more button");
+      if (!more) return void (gone = true);
+      if (!gone) return;
+      drawn.disconnect();
+      document.querySelector(".shell > main").scrollBy(0, 40);
+    });
+    drawn.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole("textbox", { name: "Search the catalog" }).fill("app");
+  await s.until(() => searches().slice(asked).some((p) => p.get("cursor") === "24"));
+});
+
 test("switching Discover between Apps and Games updates the search scope, banner, and quick switch links", async () => {
   await page.reload();
   await page.getByRole("button", { name: "Discover" }).first().click();

@@ -14,6 +14,7 @@ mod game_log;
 mod gamepad;
 mod host;
 mod install;
+mod kept_setup;
 mod keyboard;
 mod launch;
 mod library_art;
@@ -450,7 +451,7 @@ fn start_empty_library(data: State<Data>) -> Result<(), String> {
 #[tauri::command]
 async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Result<install::Installed, String> {
     let apps = app.state::<Data>().apps();
-    let id = request.id.clone();
+    let (id, folder) = (request.id.clone(), request.folder.clone());
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), cancel);
     let result = install::install(&apps, request, cancelled, |p| {
@@ -458,7 +459,25 @@ async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Res
     })
     .await;
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    if let Ok(done) = &result {
+        follow_in_steam(&app, &folder, done);
+    }
     result
+}
+
+/// Has the app's Steam shortcuts that skip Quiver start the program an update put in place of the one they name. On a
+/// thread of its own, and only noted in quiver.log when it fails: the update itself is done.
+fn follow_in_steam(app: &tauri::AppHandle, folder: &str, done: &install::Installed) {
+    let (Some(replaced), Ok(folder)) = (&done.replaced, install::plain_name(folder)) else { return };
+    let (data, folder, dir) = (app.state::<Data>().0.clone(), folder.to_string(), PathBuf::from(&done.dir));
+    let from: Vec<PathBuf> = replaced.from.iter().map(|name| dir.join(name)).collect();
+    let to = dir.join(&replaced.to);
+    tauri::async_runtime::spawn_blocking(move || {
+        let waits = steam::follow(&data, &folder, &from, &to).and_then(|new| new.map_or(Ok(()), |file| wait_for_steam(&data, &file)));
+        if let Err(why) = waits {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an update: {why}"));
+        }
+    });
 }
 
 /// The download cache's fetches (cache.rs), one at a time: sending true cancels the one under way.
@@ -660,6 +679,43 @@ fn app_dir(data: &Data, folder: &str, dir: Option<String>) -> Result<PathBuf, St
     }
 }
 
+/// The single program the app in `dir` was installed with (`install::single_program`): from installs.json, which has the
+/// name of what it downloaded, when an earlier Quiver installed it.
+fn single_program(data: &Data, dir: &Path) -> Option<PathBuf> {
+    install::single_program(dir, || {
+        let installs = read_state_sync(&data.0, &data.apps(), "installs").ok()??;
+        let installs = installs.as_object()?;
+        let at = |i: &serde_json::Value| app_dir(data, i["folder"].as_str().unwrap_or_default(), i["dir"].as_str().map(Into::into));
+        // By its path as written first: only one written another way needs the disk asked which folder it is.
+        let written = installs.values().find(|i| at(i).is_ok_and(|d| d == dir));
+        written.or_else(|| installs.values().find(|i| at(i).is_ok_and(|d| v3::same_folder(&d, dir))))?["filename"].as_str().map(Into::into)
+    })
+}
+
+/// The system whose programs an app starts from: Windows through Wine, and on Linux when the single program it was
+/// installed with is a Windows one, even with Wine off.
+fn program_os<'a>(os: &'a str, wine: bool, single: Option<&Path>) -> &'a str {
+    let windows = single.is_some_and(|p| windows_program(p) && !install::is_helper_name(p));
+    if wine || (os == "linux" && windows) {
+        "windows"
+    } else {
+        os
+    }
+}
+
+/// Whether a program is one Wine runs on Linux.
+fn windows_program(exe: &Path) -> bool {
+    exe.extension().is_some_and(|e| ["exe", "bat", "cmd"].iter().any(|w| e.eq_ignore_ascii_case(w)))
+}
+
+#[cfg(test)]
+#[test]
+fn wine_runs_every_kind_of_windows_program() {
+    for (name, os) in [("Game.exe", "windows"), ("Game.BAT", "windows"), ("Game.cmd", "windows"), ("Game.AppImage", "linux"), ("cmd", "linux")] {
+        assert_eq!(program_os("linux", false, Some(Path::new(name))), os, "{name}");
+    }
+}
+
 const NO_PROGRAM: &str = "Couldn't find a program to start in this app's folder.";
 /// The page offers Locate existing install on these words (`folderGone`).
 const FOLDER_GONE: &str = "This app's folder isn't there any more.";
@@ -710,7 +766,7 @@ fn target(
                     format!("Can't find {chosen} in the app's folder. Choose the executable again in Launch options.")
                 });
             }
-            let windows = exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat"));
+            let windows = windows_program(&exe);
             (exe, OS == "linux" && windows)
         }
         (None, Some(program)) => {
@@ -748,17 +804,23 @@ fn target(
                 });
             }
             let preferred_for = |os: &str| with_setup_programs(preferred, &dir, options.setup_file.as_deref(), os);
-            let os = if wine { "windows" } else { OS };
-            match install::find_executable(&dir, &preferred_for(os), os) {
+            let single = single_program(data, &dir);
+            let os = program_os(OS, wine, single.as_deref());
+            let find = |os: &str| install::find_program(&dir, &preferred_for(os), os, single.as_deref());
+            match find(os) {
                 // A script that installs the app somewhere else: what it installed, once that's there (script.rs).
                 Some(exe) if cfg!(windows) && script::installs(&dir, &exe) => (script::installed(&dir).unwrap_or(exe), wine),
-                Some(exe) => (exe, wine),
+                Some(exe) => {
+                    let wine = wine || (OS == "linux" && windows_program(&exe));
+                    (exe, wine)
+                }
                 // A folder with only a Windows build runs through Wine on Linux.
-                None if OS == "linux" && !wine => (install::find_executable(&dir, &preferred_for("windows"), "windows").ok_or(NO_PROGRAM)?, true),
+                None if OS == "linux" && !wine => (find("windows").ok_or(NO_PROGRAM)?, true),
                 None => return Err(NO_PROGRAM.into()),
             }
         }
     };
+    kept_setup::refuse(&data.apps(), &exe)?;
     let quoted = || vec![exe.to_string_lossy().into_owned()];
     let mut env = Vec::new();
     // The prefix the player chose for it (Launch options), which Quiver makes when it isn't there yet.
@@ -2700,7 +2762,7 @@ fn queue_steam_selected(data: &Data, all: Vec<steam::Shortcut>) -> Result<(), St
 
 /// Leaves what's in `queued` (a shortcut, or several) in the data folder `dir` to be written once Steam closes.
 fn queue_steam_file(dir: &Path, queued: &Path, what: &impl Serialize) -> Result<(), String> {
-    std::fs::write(queued, serde_json::to_vec(what).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    steam::queue(dir, queued, what)?;
     wait_for_steam(dir, queued)
 }
 
@@ -3072,7 +3134,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
     let data = app.state::<Data>().0.clone();
     update::back_up(&data, &app.package_info().version.to_string(), &version).map_err(|e| format!("Couldn't back up your library before updating: {e}"))?;
     let failed = |e: std::io::Error| format!("Couldn't put the update in place: {e}");
-    let mut start = match &kind {
+    let start = match &kind {
         update::Kind::AppImage(image) => update::swap_image(image, &bytes).map_err(failed)?,
         update::Kind::Portable(exe) => {
             update::swap(exe, &update::exe_from_zip(&bytes)?).map_err(failed)?;
@@ -3111,7 +3173,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
             .map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&bundle);
             installed?;
-            sandbox::relaunch(&[]).ok_or("Quiver Launcher isn't running as a Flatpak.")?
+            sandbox::next_copy().ok_or("Quiver Launcher isn't running as a Flatpak.")?
         }
         update::Kind::MacApp(bundle) => {
             update::mac_replaceable(bundle)?;
@@ -3139,8 +3201,7 @@ async fn install_update(app: tauri::AppHandle, version: String) -> Result<(), St
         }
         update::Kind::Elsewhere => return Err("Update Quiver Launcher the way you installed it.".into()),
     };
-    start.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    start.spawn().map_err(|e| format!("Couldn't start the new version: {e}"))?;
+    update::start_next(&kind, start).map_err(|e| format!("Couldn't start the new version: {e}"))?;
     app.exit(0);
     Ok(())
 }
@@ -3201,10 +3262,10 @@ fn found_program(data: State<'_, Data>, folder: String, dir: Option<String>, pre
     if msi::installed(&dir) || setup::elsewhere(&dir) || flatpak::installed(&dir).is_some() {
         return Ok(None);
     }
-    let os = if wine { "windows" } else { OS };
-    let found = install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, os), os).or_else(|| {
-        (OS == "linux" && !wine).then(|| install::find_executable(&dir, &with_setup_programs(&preferred, &dir, None, "windows"), "windows")).flatten()
-    });
+    let single = single_program(&data, &dir);
+    let os = program_os(OS, wine, single.as_deref());
+    let find = |os: &str| install::find_program(&dir, &with_setup_programs(&preferred, &dir, None, os), os, single.as_deref());
+    let found = find(os).or_else(|| (OS == "linux" && !wine).then(|| find("windows")).flatten());
     let Some(exe) = found else { return Ok(None) };
     let exe = if cfg!(windows) && script::installs(&dir, &exe) { script::installed(&dir).unwrap_or(exe) } else { exe };
     Ok(Some(exe.strip_prefix(&dir).unwrap_or(&exe).to_string_lossy().into_owned()))
@@ -4021,9 +4082,17 @@ fn mark_version(data: State<'_, Data>, folder: String, dir: Option<String>, vers
     install::mark_version(&present_app_dir(&data, &folder, dir)?, &version)
 }
 
+/// Deletes the setup programs kept for any app but `ids`, whose the player can still run (kept_setup.rs).
+#[tauri::command]
+async fn keep_setups(data: State<'_, Data>, ids: Vec<String>) -> Result<(), String> {
+    let apps = data.apps();
+    tauri::async_runtime::spawn_blocking(move || kept_setup::only(&apps, &ids)).await.map_err(|e| e.to_string())
+}
+
 /// Removes an installed app; fails with "cancelled" when the player says no to Windows uninstalling it.
 #[tauri::command]
 async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -> Result<(), String> {
+    let data = app.state::<Data>().0.clone();
     let dir = app_dir(&app.state::<Data>(), &folder, dir)?;
     // Windows' uninstaller waits for the player, so not on the window's thread.
     tauri::async_runtime::spawn_blocking(move || {
@@ -4050,6 +4119,9 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
             install::remove_install(&dir, |d| trash::delete(d).or_else(|_| std::fs::remove_dir_all(d))).map_err(|e| e.to_string())?;
             #[cfg(target_os = "android")]
             install::remove_install(&dir, |d| std::fs::remove_dir_all(d)).map_err(|e| e.to_string())?;
+        }
+        if let Err(why) = steam::forget(&data, &dir) {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an uninstall: {why}"));
         }
         Ok(())
     })
@@ -4740,9 +4812,8 @@ pub fn run() {
             // Earlier versions queued a change of old shortcuts to start through Quiver. Players can choose either
             // kind now, so a change left waiting by an earlier version mustn't run.
             let _ = std::fs::remove_file(dir.join("steam-upgrade.json"));
-            // Shortcuts Add to Steam queued before Quiver last closed, still waiting for Steam to close.
-            #[cfg(windows)]
-            if !steam::queued_files(&dir).is_empty() {
+            // What was left waiting for Steam to close when Quiver last closed.
+            if steam::waiting(&dir) {
                 steam::wait_in_background(dir.clone());
             }
             // Crashes and UI errors go to quiver.log in the data folder, for bug reports.
@@ -4925,6 +4996,7 @@ pub fn run() {
             restore_snapshot,
             start_empty_library,
             install,
+            keep_setups,
             launch,
             uninstall,
             find_v3_library,
@@ -5103,4 +5175,38 @@ pub fn run() {
                 }
             }
         });
+}
+#[test]
+fn an_earlier_quivers_single_program_is_known_from_installs_json() {
+    let data = tempfile::tempdir().unwrap();
+    let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+    let dir = data.path().join("apps/game");
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in ["Game-preview.504.exe", "Game-preview.505.exe"] {
+        std::fs::write(dir.join(name), "").unwrap();
+    }
+    std::fs::write(dir.join(install::VERSION_FILE), "preview-505").unwrap();
+    assert_eq!(single_program(&state, &dir), None);
+    let installs = r#"{"other":{"folder":"other","filename":"Game-preview.504.exe"},"game":{"folder":"game","filename":"Game-preview.505.exe"}}"#;
+    std::fs::write(data.path().join("installs.json"), installs).unwrap();
+    assert_eq!(single_program(&state, &dir), Some(dir.join("Game-preview.505.exe")));
+}
+
+#[test]
+fn a_single_program_is_known_however_its_folder_is_written() {
+    let data = tempfile::tempdir().unwrap();
+    let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+    let dir = data.path().join("Custom/Game");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Game-505.exe"), "").unwrap();
+    own_copy::link_dir(&data.path().join("Custom"), &data.path().join("Linked")).unwrap();
+    let mut written = vec![data.path().join("Linked/Game")];
+    if cfg!(windows) {
+        written.push(data.path().join("custom/game"));
+    }
+    for other in written {
+        let installs = serde_json::json!({ "game": { "folder": "Game", "dir": other, "filename": "Game-505.exe" } });
+        std::fs::write(data.path().join("installs.json"), installs.to_string()).unwrap();
+        assert_eq!(single_program(&state, &dir), Some(dir.join("Game-505.exe")), "{other:?}");
+    }
 }
