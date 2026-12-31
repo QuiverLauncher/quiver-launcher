@@ -1,18 +1,19 @@
 /**
  * Quiver Launcher updating itself: checked when it starts and from Settings,
- * offered in a banner above the list with its notes a click away, and installed
+ * offered in a banner above the list and in Settings with its notes a click away, and installed
  * in one click where this copy can update itself (otherwise the release page opens).
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { i18n } from "@quiverlauncher/i18n";
 import { NotesDialog } from "./detail";
 import { native, type LauncherUpdate } from "./native";
 import { useLauncher, type Settings } from "./store";
 import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
-import { SNOOZE_MS, snoozeLeft } from "./update-snooze";
+import { SNOOZE_MS, snoozeLeft, withoutSnooze } from "./update-snooze";
 import { versionLabel } from "./versions";
 
 type State = {
@@ -23,10 +24,13 @@ type State = {
   /** Settings asked, and there's nothing newer. */
   upToDate: boolean;
   installing: { done: number; total?: number | null } | null;
+  /** Why the last install didn't finish. */
   error: string | null;
+  /** Why the check Settings asked for didn't. */
+  checkError: string | null;
 };
 
-let state: State = { available: null, checking: false, upToDate: false, installing: null, error: null };
+let state: State = { available: null, checking: false, upToDate: false, installing: null, error: null, checkError: null };
 const listeners = new Set<() => void>();
 const set = (change: Partial<State>) => {
   state = { ...state, ...change };
@@ -43,31 +47,28 @@ let latest = 0;
 
 async function check(preview: boolean, asked: boolean) {
   const id = ++latest;
-  if (asked) set({ checking: true, error: null, upToDate: false });
+  if (asked) set({ checking: true, error: null, checkError: null, upToDate: false });
   try {
     const found = await native.checkUpdate(preview);
     if (id !== latest) return;
     // The one being installed stays, whatever is out now.
-    set(state.installing ? { checking: false } : { available: found, checking: false, error: null, upToDate: asked && !found });
+    set(state.installing ? { checking: false } : { available: found, checking: false, error: null, checkError: null, upToDate: asked && !found });
   } catch (e) {
     if (id !== latest) return;
     // A check that fails on its own is quiet; one the player asked for says why.
-    if (asked) set({ checking: false, error: String(e) });
+    if (asked) set({ checking: false, checkError: String(e) });
     captureFailure("launcher_update_check", e, { asked });
   }
 }
 
 /**
- * The update to offer, everywhere at once: none while it's put off, nor a preview once previews are off, unless this copy
- * is one itself, which gets them all the same (update.rs's newest). One being installed always shows.
+ * The update this copy can have, put off or not: no preview once previews are off, unless this copy is one itself, which
+ * gets them all the same (update.rs's newest). One being installed always shows.
  */
-function offered({ available, installing }: State, settings: Settings, version: string): LauncherUpdate | null {
+function updateFor({ available, installing }: State, settings: Settings, version: string): LauncherUpdate | null {
   if (!available || installing) return available;
-  if (available.preview && !settings.previewUpdates && !version.includes("-")) return null;
-  return snoozeLeft(settings.launcherUpdateSnoozedUntil, Date.now()) ? null : available;
+  return available.preview && !settings.previewUpdates && !version.includes("-") ? null : available;
 }
-
-const withoutSnooze = ({ launcherUpdateSnoozedUntil: _, ...rest }: Settings): Settings => rest;
 
 async function install(version: string) {
   set({ installing: { done: 0 }, error: null });
@@ -88,7 +89,7 @@ async function install(version: string) {
 /**
  * Checks once shortly after the launcher starts, past first paint, and again when previews are turned on or off; never
  * by itself with QUIVER_NO_UPDATE_CHECK set (update.rs), which comes with the settings, before anything here runs. A
- * snooze doesn't stop a check, only its offer.
+ * snooze doesn't stop a check, only the reminders of what it finds.
  */
 export function useUpdateCheck() {
   const { config, settings, setSettings } = useLauncher();
@@ -117,12 +118,28 @@ export function useUpdateCheck() {
   }, [until, setSettings]);
 }
 
-/** The launcher's own update, wherever it's offered: what's out, installing it, and putting it off for 7 days. */
+/**
+ * The launcher's own update, wherever it shows. `available`: what to offer the player, none while it's put off.
+ * `found`: that update all the same, for Settings, and `snoozedUntil` when it's offered again. Installing it ends a snooze.
+ */
 export function useLauncherUpdate() {
   const { config, settings, setSettings } = useLauncher();
   const now = useUpdateState();
-  const remindLater = () => setSettings((s) => ({ ...s, launcherUpdateSnoozedUntil: Date.now() + SNOOZE_MS }));
-  return { available: offered(now, settings, config.version), installing: now.installing, error: now.error, install, remindLater };
+  const found = updateFor(now, settings, config.version);
+  const until = settings.launcherUpdateSnoozedUntil;
+  const snoozedUntil = !now.installing && snoozeLeft(until, Date.now()) ? until : undefined;
+  return {
+    found,
+    snoozedUntil,
+    available: snoozedUntil === undefined ? found : null,
+    installing: now.installing,
+    error: now.error,
+    install: (version: string) => {
+      setSettings(withoutSnooze);
+      return install(version);
+    },
+    remindLater: () => setSettings((s) => ({ ...s, launcherUpdateSnoozedUntil: Date.now() + SNOOZE_MS })),
+  };
 }
 
 const percent = (p: { done: number; total?: number | null }) => (p.total ? Math.floor((p.done / p.total) * 100) : null);
@@ -145,11 +162,11 @@ function ReleasePageButton({ update }: { update: LauncherUpdate }) {
 }
 
 /**
- * The update's notes, over the page: the banner's What's new and Downloads' See changelog.
+ * The update's notes, over the page: What's new on the banner and in Settings, and Downloads' See changelog.
  * Update now at the end where this copy can update itself; otherwise its page is the way on.
  */
 export function LauncherNotes({ update, onClose }: { update: LauncherUpdate; onClose: () => void }) {
-  const { error } = useUpdateState();
+  const { error, install } = useLauncherUpdate();
   const name = "Quiver Launcher";
   return (
     <NotesDialog
@@ -172,73 +189,85 @@ export function LauncherNotes({ update, onClose }: { update: LauncherUpdate; onC
   );
 }
 
+/** What's out or how its install is going, and why the last try at it failed. */
+function UpdateText({ update, className }: { update: LauncherUpdate; className: string }) {
+  const { installing, error } = useLauncherUpdate();
+  const version = update.version;
+  const done = installing && percent(installing);
+  if (installing)
+    return (
+      <p className={className}>
+        {done === null
+          ? t`Updating to ${version}… Quiver Launcher restarts when it's done.`
+          : t`Updating to ${version}… ${done}% Quiver Launcher restarts when it's done.`}
+      </p>
+    );
+  return (
+    <p className={className}>
+      {update.preview ? t`A preview of Quiver Launcher ${version} is out.` : t`Quiver Launcher ${version} is out.`}
+      {update.manual ? ` ${update.manual}` : ""}
+      {error && <span className="job-error text-danger"> {error}</span>}
+    </p>
+  );
+}
+
+const ACTION_CLASS =
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover";
+const MAIN_ACTION_CLASS =
+  "primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover";
+
+/** Taking the update (or its page, where this copy can't replace itself) and, with `notes`, reading what's new in it; `children` after them. */
+function UpdateActions({ update, notes, children }: { update: LauncherUpdate; notes: boolean; children?: ReactNode }) {
+  const { error, install } = useLauncherUpdate();
+  const [reading, setReading] = useState(false);
+  return (
+    // Together, so a narrow window moves them all under the text rather than the last alone.
+    <div className="flex flex-wrap items-center gap-2">
+      {update.manual ? (
+        <button type="button" className={MAIN_ACTION_CLASS} onClick={() => void native.openUrl(update.url)}>
+          <Trans>Open the release page</Trans>
+        </button>
+      ) : (
+        <button type="button" className={MAIN_ACTION_CLASS} onClick={() => void install(update.version)}>
+          {error ? t`Try again` : t`Update now`}
+        </button>
+      )}
+      {notes && (
+        <button type="button" className={ACTION_CLASS} onClick={() => setReading(true)}>
+          <Trans>What&apos;s new</Trans>
+        </button>
+      )}
+      {children}
+      {reading && <LauncherNotes update={update} onClose={() => setReading(false)} />}
+    </div>
+  );
+}
+
 /** Above the list while an update is waiting. */
 export function UpdateBanner() {
-  const { available, installing, error, remindLater } = useLauncherUpdate();
-  const [reading, setReading] = useState(false);
+  const { available, installing, remindLater } = useLauncherUpdate();
   if (!available) return null;
-  const version = available.version;
-  const done = installing && percent(installing);
   return (
     <div
       className="banner launcher-update mb-5 flex flex-wrap items-center gap-4 rounded-lg border border-accent/33 bg-accent/[0.08] px-4 py-3.5 text-sm"
       role="status"
       aria-label={t`Launcher update`}
     >
-      {installing ? (
-        <p className="m-0 flex-[1_1_220px]">
-          {done === null
-            ? t`Updating to ${version}… Quiver Launcher restarts when it's done.`
-            : t`Updating to ${version}… ${done}% Quiver Launcher restarts when it's done.`}
-        </p>
-      ) : (
-        <>
-          <p className="m-0 flex-[1_1_220px]">
-            {available.preview ? t`A preview of Quiver Launcher ${version} is out.` : t`Quiver Launcher ${version} is out.`}
-            {available.manual ? ` ${available.manual}` : ""}
-            {error && <span className="job-error text-danger"> {error}</span>}
-          </p>
-          {/* Together, so a narrow window moves them all under the text rather than the last alone. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {available.manual ? (
-              <button
-                className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover"
-                onClick={() => void native.openUrl(available.url)}
-              >
-                <Trans>Open the release page</Trans>
-              </button>
-            ) : (
-              <>
-                <button
-                  className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-on-accent shadow-none transition-colors hover:bg-accent-hover"
-                  onClick={() => void install(available.version)}
-                >
-                  {error ? t`Try again` : t`Update now`}
-                </button>
-                <button
-                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
-                  onClick={() => setReading(true)}
-                >
-                  <Trans>What&apos;s new</Trans>
-                </button>
-              </>
-            )}
-            <button
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
-              onClick={remindLater}
-            >
-              <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me later</Trans>
-            </button>
-          </div>
-          {reading && <LauncherNotes update={available} onClose={() => setReading(false)} />}
-        </>
+      <UpdateText update={available} className="m-0 flex-[1_1_220px]" />
+      {!installing && (
+        <UpdateActions update={available} notes={!available.manual}>
+          <button type="button" className={ACTION_CLASS} onClick={remindLater}>
+            <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me in 7 days</Trans>
+          </button>
+        </UpdateActions>
       )}
     </div>
   );
 }
 
 /**
- * Settings: Quiver Launcher's version with a way to check for a newer one beside it, then preview updates; the first
+ * Settings: Quiver Launcher's version with a way to check for a newer one beside it, the one found, even while it's put
+ * off, with the ways to take it, then preview updates; the first
  * of App updates (app-updates.tsx).
  */
 /** The directions of the lines bursting out of the version number as it's clicked. */
@@ -246,10 +275,17 @@ const BURST = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function UpdateSettings() {
   const { config, settings, setSettings } = useLauncher();
-  const { checking, upToDate, error } = useUpdateState();
-  const { available } = useLauncherUpdate();
+  const { checking, upToDate, checkError } = useUpdateState();
+  const { found, installing, snoozedUntil } = useLauncherUpdate();
   const version = config.version;
-  const newer = available?.version;
+  const resumes = snoozedUntil !== undefined && new Date(snoozedUntil).toLocaleDateString(i18n.locale, { month: "long", day: "numeric" });
+  // Installing takes the update's buttons away: a focus that was on them goes to the button beside the version.
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const wasInstalling = useRef(Boolean(installing));
+  useEffect(() => {
+    if (installing && !wasInstalling.current && document.activeElement === document.body) checkButton.current?.focus({ preventScroll: true });
+    wasInstalling.current = Boolean(installing);
+  }, [installing]);
   // Clicks on the version number, each within a moment of the last: the third starts the icons falling.
   const [clicks, setClicks] = useState({ count: 0, at: 0 });
   const [raining, setRaining] = useState(false);
@@ -297,6 +333,7 @@ export function UpdateSettings() {
         </button>
         {raining && <IconRain onDone={stopRain} />}
         <button
+          ref={checkButton}
           className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg transition-colors hover:enabled:bg-field-hover hover:enabled:text-strong"
           disabled={checking}
           onClick={() => {
@@ -307,6 +344,30 @@ export function UpdateSettings() {
           {checking ? t`Checking…` : t`Check for updates`}
         </button>
       </div>
+      {found && (
+        <div className="update-found grid gap-1.5" role="status">
+          {/* The buttons under Check for updates, where Down from it finds them. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+            <UpdateText update={found} className="m-0 flex-[1_1_220px] text-sm text-fg" />
+            {!installing && <UpdateActions update={found} notes />}
+          </div>
+          {resumes && (
+            <p className="m-0 text-[13px] text-muted">
+              <Trans comment="Settings, under an update of Quiver Launcher the player put off with Remind me in 7 days: the day it's offered again, such as January 7">Reminders resume on {resumes}.</Trans>
+            </p>
+          )}
+        </div>
+      )}
+      {upToDate && (
+        <p className="m-0 text-[13px]" role="status">
+          <Trans>You have the newest version.</Trans>
+        </p>
+      )}
+      {checkError && (
+        <p className="job-error m-0 text-[13px] text-danger" role="status">
+          {checkError}
+        </p>
+      )}
       <label className={settingsToggleClass(Boolean(settings.previewUpdates))}>
         <input
           className={SETTINGS_SWITCH_CLASS}
@@ -316,21 +377,6 @@ export function UpdateSettings() {
         />
         <Trans>Include preview updates</Trans>
       </label>
-      {upToDate && (
-        <p className="m-0 text-[13px]" role="status">
-          <Trans>You have the newest version.</Trans>
-        </p>
-      )}
-      {available && (
-        <p className="m-0 text-[13px]" role="status">
-          <Trans>{newer} is ready to install: see the banner above the list.</Trans>
-        </p>
-      )}
-      {error && !available && (
-        <p className="job-error m-0 text-[13px] text-danger" role="status">
-          {error}
-        </p>
-      )}
     </>
   );
 }

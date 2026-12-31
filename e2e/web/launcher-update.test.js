@@ -1,5 +1,5 @@
 /**
- * Quiver Launcher's own update: put off for 7 days by Remind me later, on a desktop and in Big TV mode, and never looked
+ * Quiver Launcher's own update: put off by Remind me in 7 days, on a desktop and in Big TV mode, and never looked
  * for by itself with QUIVER_NO_UPDATE_CHECK set (the Rust side's, which `config.noUpdateCheck` stands in for here).
  */
 import { after, test } from "node:test";
@@ -27,7 +27,21 @@ const drawn = (page) => page.evaluate(() => new Promise((done) => requestAnimati
 const banner = (page) => page.locator(".launcher-update");
 const row = (page) => page.locator('.download-row[data-slug="quiver-launcher"]');
 const button = (within, name) => within.getByRole("button", { name, exact: true });
-const ready = (page) => page.getByText(/is ready to install/);
+/** What Settings → Quiver updates says of the update found, and its buttons. */
+const found = (page) => page.locator(".update-found");
+const resumes = (page) => found(page).getByText(/^Reminders resume on /);
+/** Has the install wait for `window.__install`, which ends it: with nothing, or an error. */
+const holdInstall = (page) =>
+  page.evaluate(() => {
+    const real = window.__TAURI_INTERNALS__.invoke;
+    window.__installing = [];
+    window.__TAURI_INTERNALS__.invoke = (cmd, ...rest) => {
+      if (cmd !== "install_update") return real(cmd, ...rest);
+      window.__installing.push(rest[0].version);
+      return new Promise((done, fail) => (window.__install = (error) => (error ? fail(error) : done())));
+    };
+  });
+const installs = (page) => page.evaluate(() => window.__installing);
 
 async function openUpdates(page) {
   await page.locator(".topbar button[aria-label='Settings']").click();
@@ -40,31 +54,29 @@ async function expand(page) {
   if (!(await check.isVisible())) await page.getByText("Quiver updates", { exact: true }).first().click();
   await check.waitFor();
 }
-/** Nowhere on a desktop offers it: not above the library, on Downloads or its button, nor in Settings. */
-async function nowhere(page) {
+/** Nothing on a desktop reminds of it: not above the library, nor on Downloads or its button. */
+async function quiet(page) {
   await drawn(page);
   assert.equal(await banner(page).count(), 0, "no banner");
   assert.doesNotMatch(await page.locator(".downloads-button").getAttribute("aria-label"), /waiting/);
   await page.locator(".downloads-button").click();
   await page.locator(".downloads-page").waitFor();
   assert.equal(await row(page).count(), 0, "not on Downloads");
-  await openUpdates(page);
-  assert.equal(await ready(page).count(), 0, "not in Settings");
 }
 
-test("Remind me later puts the update off everywhere for 7 days, over a restart and whatever comes out meanwhile", async () => {
+test("Remind me in 7 days puts the update off everywhere for 7 days, over a restart and whatever comes out meanwhile", async () => {
   let settings;
   const first = await start();
   try {
     const { page } = first;
     await banner(page).waitFor();
     assert.equal(await button(banner(page), "Not now").count(), 0, "one way to put it off");
-    await button(banner(page), "Remind me later").click();
+    await button(banner(page), "Remind me in 7 days").click();
     await banner(page).waitFor({ state: "detached" });
     settings = await saved(page);
     const ahead = settings.launcherUpdateSnoozedUntil - NOW;
     assert.ok(ahead >= WEEK && ahead < WEEK + HOUR, `7 days from now, not ${ahead} ms`);
-    await nowhere(page);
+    await quiet(page);
     assert.deepEqual(first.errors, []);
   } finally {
     await first.close();
@@ -74,7 +86,11 @@ test("Remind me later puts the update off everywhere for 7 days, over a restart 
   try {
     // It still looks: only the offer waits.
     await checked(during);
-    await nowhere(during.page);
+    await quiet(during.page);
+    // Settings has it all the same, and says when it's offered again.
+    await openUpdates(during.page);
+    await found(during.page).getByText("Quiver Launcher 9.1.0 is out.").waitFor();
+    assert.equal(await resumes(during.page).innerText(), "Reminders resume on January 12.");
     assert.equal((await saved(during.page)).launcherUpdateSnoozedUntil, settings.launcherUpdateSnoozedUntil);
   } finally {
     await during.close();
@@ -89,20 +105,19 @@ test("Remind me later puts the update off everywhere for 7 days, over a restart 
   }
 });
 
-test("Downloads has Remind me later too, and a launcher left open offers the update again after 7 days", async () => {
+test("Downloads has Remind me in 7 days too, and a launcher left open offers the update again after 7 days", async () => {
   const s = await start();
   const { page } = s;
   try {
     await banner(page).waitFor();
     await page.locator(".downloads-button").click();
-    await button(row(page), "Remind me later").click();
+    await button(row(page), "Remind me in 7 days").click();
     await row(page).waitFor({ state: "detached" });
-    await nowhere(page);
+    await quiet(page);
     await page.clock.fastForward(WEEK - HOUR);
-    await drawn(page);
-    assert.equal(await ready(page).count(), 0);
+    await quiet(page);
     await page.clock.fastForward(HOUR);
-    await ready(page).waitFor();
+    await row(page).waitFor();
   } finally {
     await s.close();
   }
@@ -114,10 +129,11 @@ test("Check for updates shows the update during a snooze and ends it", async () 
   try {
     await checked(s);
     await openUpdates(page);
-    assert.equal(await ready(page).count(), 0);
+    await resumes(page).waitFor();
     await button(page, "Check for updates").click();
-    await ready(page).waitFor();
-    assert.equal(await checks(page), 2);
+    await resumes(page).waitFor({ state: "detached" });
+    await button(found(page), "Update now").waitFor();
+    await checked(s, 2);
     assert.equal((await saved(page)).launcherUpdateSnoozedUntil, undefined);
     await page.locator(".downloads-button").click();
     await row(page).waitFor();
@@ -126,19 +142,195 @@ test("Check for updates shows the update during a snooze and ends it", async () 
   }
 });
 
+test("Check for updates says so when there's nothing newer or it fails, and ends a snooze all the same", async () => {
+  const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
+  const { page } = s;
+  try {
+    await checked(s);
+    await openUpdates(page);
+    await resumes(page).waitFor();
+    const answer = (result) =>
+      page.evaluate((result) => {
+        window.__files.launcherUpdate = result.error ? { then: (_, fail) => fail(result.error) } : result.found;
+      }, result);
+    await answer({ error: "Couldn't check for updates: offline" });
+    await button(page, "Check for updates").click();
+    await page.getByText("Couldn't check for updates: offline").waitFor();
+    // What was found before is still there to take, and that isn't a failed install to try again.
+    await button(found(page), "Update now").waitFor();
+    assert.equal(await button(page, "Try again").count(), 0);
+    assert.equal((await saved(page)).launcherUpdateSnoozedUntil, undefined);
+    await answer({ found: null });
+    await button(page, "Check for updates").click();
+    await page.getByText("You have the newest version.").waitFor();
+    assert.equal(await page.getByText("Couldn't check for updates: offline").count(), 0);
+    assert.equal(await found(page).count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Check for updates with no snooze doesn't save the settings again", async () => {
+  const s = await start();
+  const { page } = s;
+  try {
+    await openUpdates(page);
+    await checked(s);
+    await drawn(page);
+    const writes = () => page.evaluate(() => window.__calls.filter((c) => c.cmd === "write_state" && c.args.name === "settings").length);
+    const before = await writes();
+    await button(page, "Check for updates").click();
+    await checked(s, 2);
+    await button(page, "Check for updates").waitFor();
+    await drawn(page);
+    assert.equal(await writes(), before);
+  } finally {
+    await s.close();
+  }
+});
+
+for (const asked of [false, true])
+  test(`Settings installs the update ${asked ? "after Check for updates" : "while it's put off, which ends the snooze"}: What's new, progress, and Try again once it fails`, async () => {
+    const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
+    const { page } = s;
+    try {
+      await checked(s);
+      await quiet(page);
+      await holdInstall(page);
+      await openUpdates(page);
+      await resumes(page).waitFor();
+      if (asked) {
+        await button(page, "Check for updates").click();
+        await resumes(page).waitFor({ state: "detached" });
+      }
+      const notes = page.locator('[role="dialog"].changelog');
+      await button(found(page), "What's new").click();
+      await notes.getByText("Update notes").waitFor();
+      await button(notes, "Update now").waitFor();
+      await page.keyboard.press("Escape");
+      await notes.waitFor({ state: "detached" });
+      assert.deepEqual(await installs(page), []);
+      if (!asked) await resumes(page).waitFor();
+
+      await button(found(page), "Update now").click();
+      await found(page).getByText("Updating to 9.0.0… Quiver Launcher restarts when it's done.").waitFor();
+      assert.deepEqual(await installs(page), ["9.0.0"]);
+      assert.equal((await saved(page)).launcherUpdateSnoozedUntil, undefined);
+      assert.equal(await found(page).getByRole("button").count(), 0);
+      await s.emit("update-progress", { done: 42, total: 100 });
+      await found(page).getByText("Updating to 9.0.0… 42% Quiver Launcher restarts when it's done.").waitFor();
+
+      await page.evaluate(() => window.__install("The download stopped."));
+      await found(page).getByText("The download stopped.").waitFor();
+      await button(found(page), "Try again").click();
+      await found(page).getByText(/^Updating to 9\.0\.0/).waitFor();
+      assert.equal(await page.getByText("The download stopped.").count(), 0);
+      assert.deepEqual(await installs(page), ["9.0.0", "9.0.0"]);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+test("What's new, opened in Settings during a snooze, installs the update and ends the snooze", async () => {
+  const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
+  const { page } = s;
+  try {
+    await holdInstall(page);
+    await openUpdates(page);
+    await button(found(page), "What's new").click();
+    await button(page.locator('[role="dialog"].changelog'), "Update now").click();
+    await found(page).getByText(/^Updating to 9\.0\.0/).waitFor();
+    assert.deepEqual(await installs(page), ["9.0.0"]);
+    assert.equal((await saved(page)).launcherUpdateSnoozedUntil, undefined);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a copy that can't replace itself has Open the release page in Settings, and What's new", async () => {
+  const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR }, launcherUpdate: { ...out, manual: "Get the new version from the release page." } });
+  const { page } = s;
+  try {
+    await openUpdates(page);
+    await found(page).getByText("Get the new version from the release page.").waitFor();
+    assert.equal(await button(found(page), "Update now").count(), 0);
+    await button(found(page), "What's new").click();
+    const notes = page.locator('[role="dialog"].changelog');
+    await notes.getByText("Update notes").waitFor();
+    await page.keyboard.press("Escape");
+    await notes.waitFor({ state: "detached" });
+    await button(found(page), "Open the release page").click();
+    assert.deepEqual(await page.evaluate(() => window.__opened), [out.url]);
+    // Only looked at: it's still put off.
+    await resumes(page).waitFor();
+  } finally {
+    await s.close();
+  }
+});
+
+const LANGUAGES = ["en", "de", "es-419", "fr", "it", "ko", "pt-BR", "ru", "zh-CN", "zh-TW"];
+for (const language of LANGUAGES)
+  test(`the update's buttons and name fit on Downloads, the banner and TV's hints in ${language}`, async () => {
+    const s = await start({ settings: { language }, width: 768 });
+    const { page } = s;
+    /** What in `selector` sticks out of it or the window, or has its text cut short. */
+    const cut = (selector) =>
+      page.locator(selector).evaluate((box) => {
+        const { left, right } = box.getBoundingClientRect();
+        return [...box.querySelectorAll("button, .download-name, .download-detail, p")]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.left < left - 0.5 || r.right > Math.min(right, innerWidth) + 0.5 || el.scrollWidth > el.clientWidth + 1;
+          })
+          .map((el) => el.innerText);
+      });
+    try {
+      await banner(page).waitFor();
+      await page.setViewportSize({ width: 640, height: 800 });
+      assert.equal(await banner(page).getByRole("button").count(), 3);
+      assert.deepEqual(await cut(".launcher-update"), []);
+      await page.locator(".downloads-button").click();
+      await row(page).waitFor();
+      for (const width of [390, 640, 767, 768, 800, 840, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await drawn(page);
+        assert.equal(await row(page).getByRole("button").count(), 3);
+        assert.deepEqual(await cut('.download-row[data-slug="quiver-launcher"]'), [], `at ${width}px`);
+        const name = await row(page).locator(".download-names").evaluate((el) => el.getBoundingClientRect().width);
+        assert.ok(name >= 180, `room for the name at ${width}px, not ${name}px`);
+      }
+    } finally {
+      await s.close();
+    }
+
+    const big = await start({ settings: { ...tv, language }, ...TV, height: 720 });
+    try {
+      await tvDownloads(big);
+      const hints = big.page.locator(".tv-hints");
+      assert.equal(await hints.locator(".tv-hints-right .tv-hint").count(), 4);
+      const [needs, has] = await hints.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+      assert.ok(needs <= has, `the hints need ${needs}px of ${has}px`);
+    } finally {
+      await big.close();
+    }
+  });
+
 test("putting every setting back to its default ends a snooze", async () => {
   const s = await start({ settings: { launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
   const { page } = s;
   try {
     await checked(s);
     await openUpdates(page);
-    assert.equal(await ready(page).count(), 0);
+    await resumes(page).waitFor();
     const reset = page.locator('section[aria-label="Reset everything to default"]');
     if (!(await reset.isVisible())) await page.getByText("Restore and Reset", { exact: true }).first().click();
     await reset.getByRole("button").first().click();
     await button(reset, "Reset").click();
     await page.waitForFunction(() => !("launcherUpdateSnoozedUntil" in window.__files.settings));
-    await ready(page).waitFor();
+    await resumes(page).waitFor({ state: "detached" });
+    await page.locator(".downloads-button").click();
+    await row(page).waitFor();
   } finally {
     await s.close();
   }
@@ -159,21 +351,18 @@ test("an update being installed goes on showing, whatever a check finds", async 
   const s = await start();
   const { page } = s;
   try {
-    // Never done.
-    await page.evaluate(() => {
-      const real = window.__TAURI_INTERNALS__.invoke;
-      window.__TAURI_INTERNALS__.invoke = (cmd, ...rest) => (cmd === "install_update" ? new Promise(() => {}) : real(cmd, ...rest));
-    });
+    await holdInstall(page);
     await button(banner(page), "Update now").click();
     await banner(page).getByText(/Updating to 9\.0\.0/).waitFor();
-    assert.equal(await button(banner(page), "Remind me later").count(), 0);
+    assert.equal(await button(banner(page), "Remind me in 7 days").count(), 0);
     await page.evaluate(() => void (window.__files.launcherUpdate = null));
     await openUpdates(page);
     await button(page, "Check for updates").click();
     await checked(s, 2);
+    await found(page).getByText(/Updating to 9\.0\.0/).waitFor();
     await page.locator(".downloads-button").click();
     await row(page).getByText("Updating…").waitFor();
-    assert.equal(await button(row(page), "Remind me later").count(), 0);
+    assert.equal(await button(row(page), "Remind me in 7 days").count(), 0);
   } finally {
     await s.close();
   }
@@ -193,7 +382,7 @@ test("with QUIVER_NO_UPDATE_CHECK set Quiver never checks by itself, and does wh
     assert.equal(await checks(page), 0);
     assert.equal(await page.getByText(/QUIVER_NO_UPDATE_CHECK/).count(), 0);
     await button(page, "Check for updates").click();
-    await ready(page).waitFor();
+    await found(page).waitFor();
     assert.equal(await checks(page), 1);
   } finally {
     await s.close();
@@ -206,15 +395,15 @@ test("a preview is no longer offered once previews are turned off, and what's ou
   try {
     await banner(page).waitFor();
     await openUpdates(page);
-    await ready(page).waitFor();
+    await found(page).waitFor();
     // The next check's answer is held back: the preview goes without waiting for it.
     await page.evaluate(() => void (window.__files.launcherUpdate = new Promise((done) => (window.__answer = done))));
     await page.getByRole("checkbox", { name: "Include preview updates" }).click();
-    await ready(page).waitFor({ state: "detached" });
+    await found(page).waitFor({ state: "detached" });
     await checked(s, 2);
     assert.deepEqual(await page.evaluate(() => window.__calls.filter((c) => c.cmd === "check_update").map((c) => c.args.preview)), [true, false]);
     await page.evaluate((found) => window.__answer(found), out);
-    await page.getByText(/9\.0\.0 is ready to install/).waitFor();
+    await found(page).getByText("Quiver Launcher 9.0.0 is out.").waitFor();
   } finally {
     await s.close();
   }
@@ -246,7 +435,7 @@ test("a check's late answer never replaces a newer one's", async () => {
     await page.evaluate((found) => window.__late(found), out);
     await drawn(page);
     assert.ok(await newest.isVisible());
-    assert.equal(await ready(page).count(), 0);
+    assert.equal(await found(page).count(), 0);
 
     // The player's own check, still unanswered as previews are turned on: asked again for those, and the first ignored.
     await page.evaluate(() => void (window.__files.launcherUpdate = new Promise((done) => (window.__late = done))));
@@ -254,10 +443,10 @@ test("a check's late answer never replaces a newer one's", async () => {
     await button(page, "Checking…").waitFor();
     await page.evaluate((found) => void (window.__files.launcherUpdate = found), { ...newer, preview: true });
     await page.getByRole("checkbox", { name: "Include preview updates" }).click();
-    await page.getByText(/9\.1\.0 is ready to install/).waitFor();
+    await found(page).getByText("A preview of Quiver Launcher 9.1.0 is out.").waitFor();
     await page.evaluate((found) => window.__late(found), out);
     await drawn(page);
-    assert.equal(await page.getByText(/9\.1\.0 is ready to install/).count(), 1);
+    assert.equal(await found(page).getByText("A preview of Quiver Launcher 9.1.0 is out.").count(), 1);
     await button(page, "Check for updates").waitFor();
   } finally {
     await s.close();
@@ -275,13 +464,13 @@ async function tvNowhere(page) {
 }
 
 for (const [kind, press] of [["a controller", (s) => s.tap("West")], ["the keyboard", (s) => s.page.keyboard.press("x")]])
-  test(`in Big TV mode ${kind} puts the update off with Remind me later, and the focus goes to the Downloads tab`, async () => {
+  test(`in Big TV mode ${kind} puts the update off with Remind me in 7 days, and the focus goes to the Downloads tab`, async () => {
     let settings;
     const first = await start({ settings: tv, ...TV });
     try {
       const { page } = first;
       await tvDownloads(first);
-      await page.locator(".tv-hint", { hasText: "Remind me later" }).waitFor();
+      await page.locator(".tv-hint", { hasText: "Remind me in 7 days" }).waitFor();
       await press(first);
       await focusedTab(page).waitFor();
       await page.getByText("Nothing downloading").waitFor();
@@ -345,9 +534,61 @@ for (const [name, more, before] of [
       await page.locator(".tv-settings").getByRole("tab", { name: "Quiver App" }).click();
       await expand(page);
       await button(page, "Check for updates").click();
-      await ready(page).waitFor();
+      await found(page).waitFor();
       assert.equal(await checks(page), before + 1);
       await page.locator(".tv-status-update").waitFor();
+    } finally {
+      await s.close();
+    }
+  });
+
+for (const [kind, keys] of [
+  ["a controller", { left: "DPadLeft", right: "DPadRight", down: "DPadDown", confirm: "South", back: "East", press: (s, key) => s.tap(key) }],
+  ["the keyboard", { left: "ArrowLeft", right: "ArrowRight", down: "ArrowDown", confirm: "Enter", back: "Escape", press: (s, key) => s.page.keyboard.press(key) }],
+])
+  test(`in Big TV mode's Settings, ${kind} reads what's new in an update put off and installs it, without losing the focus`, async () => {
+    const s = await start({ ...TV, settings: { ...tv, launcherUpdateSnoozedUntil: NOW + WEEK - HOUR } });
+    const { page } = s;
+    const focused = () => page.evaluate(() => document.activeElement?.innerText?.trim() ?? "");
+    const press = (key) => keys.press(s, keys[key]);
+    /** Presses `key` until the focus is on the button named `name`. */
+    const to = async (key, name) => {
+      for (let i = 0; i < 6 && (await focused()) !== name; i++) {
+        await press(key);
+        await drawn(page);
+      }
+      assert.equal(await focused(), name);
+    };
+    try {
+      await checked(s);
+      await holdInstall(page);
+      await s.tap("Start");
+      await page.locator(".tv-settings").getByRole("tab", { name: "Quiver App" }).click();
+      await expand(page);
+      await resumes(page).waitFor();
+      await tvNowhere(page);
+      await button(page, "Check for updates").focus();
+      await press("down");
+      await s.until(async () => ["Update now", "What's new"].includes(await focused()));
+      await to("right", "What's new");
+      await press("confirm");
+      const notes = page.locator('[role="dialog"].changelog');
+      await notes.getByText("Update notes").waitFor();
+      await press("back");
+      await notes.waitFor({ state: "detached" });
+      await s.until(async () => (await focused()) === "What's new");
+      await to("left", "Update now");
+      await press("confirm");
+      await found(page).getByText(/^Updating to 9\.0\.0/).waitFor();
+      await s.until(async () => (await focused()) === "Check for updates");
+      await page.evaluate(() => window.__install("The download stopped."));
+      await button(found(page), "Try again").waitFor();
+      await press("down");
+      await s.until(async () => ["Try again", "What's new"].includes(await focused()));
+      await to("left", "Try again");
+      await press("confirm");
+      await s.until(async () => (await installs(page)).length === 2);
+      assert.deepEqual(s.errors, []);
     } finally {
       await s.close();
     }

@@ -1178,10 +1178,6 @@ msgstr ""
 msgid "{names} has something in it, so it stays in the folder."
 msgstr "{names} enthält Daten und bleibt deshalb im Ordner."
 
-#: ../../apps/launcher/src/update.tsx
-msgid "{newer} is ready to install: see the banner above the list."
-msgstr "{newer} ist bereit zur Installation: siehe das Banner über der Liste."
-
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{newerLabel} not offered yet"
 msgstr "{newerLabel} noch nicht angeboten"
@@ -11602,8 +11598,13 @@ msgstr ""
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/update.tsx
-msgid "Remind me later"
-msgstr "Später erinnern"
+msgid "Remind me in 7 days"
+msgstr "In 7 Tagen erinnern"
+
+#. Settings, under an update of Quiver Launcher the player put off with Remind me in 7 days: the day it's offered again, such as January 7
+#: ../../apps/launcher/src/update.tsx
+msgid "Reminders resume on {resumes}."
+msgstr "Erinnerungen gibt es wieder ab dem {resumes}."
 
 #. Button: no background music, or no background picture
 #. Button: takes the selected apps out of the library

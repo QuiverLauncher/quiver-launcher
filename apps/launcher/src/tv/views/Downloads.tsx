@@ -156,7 +156,7 @@ function hintsFor(row: TvDownloadRow | undefined, launcherInstalling: boolean, b
   if (row?.kind === "launcherUpdate") {
     if (!launcherInstalling) {
       hints.push({ action: "accept", label: row.update.manual ? t`View on GitHub` : t`Update now` });
-      hints.push({ action: "secondary", label: t({ message: "Remind me later", comment: "Button: puts off Quiver Launcher's own update for 7 days" }) });
+      hints.push({ action: "secondary", label: t({ message: "Remind me in 7 days", comment: "Button: puts off Quiver Launcher's own update for 7 days" }) });
     }
     if (row.update.notes) hints.push({ action: "details", label: t`What's new` });
   } else if (row?.kind === "updateAll") hints.push({ action: "secondary", label: t`Update all` });

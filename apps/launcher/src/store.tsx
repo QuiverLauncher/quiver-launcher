@@ -2279,7 +2279,7 @@ export type Settings = {
   prereleases?: boolean;
   /** Offer preview releases of Quiver Launcher too. */
   previewUpdates?: boolean;
-  /** Remind me later on Quiver Launcher's own update: not offered before this time, in ms (update-snooze.ts). */
+  /** Remind me in 7 days on Quiver Launcher's own update: not offered before this time, in ms (update-snooze.ts). */
   launcherUpdateSnoozedUntil?: number;
   /**
    * The kind of file new Linux installs take when a release has more than one (`installPreference`): `automatic`, or
