@@ -149,7 +149,7 @@ test("Add then Install installs verified ports, and Play starts one", async () =
   const { app, until } = s;
   const results = [];
   const skipped = [];
-  // The first eight, and one more for each skipped as not verified yet: any number of new apps can be at the top. Up to 40 in all.
+  // The first eight, and one more for each skipped (not verified yet, or no file for this computer): any number of new apps can be at the top. Up to 40 in all.
   for (const [i, slug] of (await cards()).slice(0, 40).entries()) {
     if (i - skipped.length >= 8) break;
     // Found again each time: the card is drawn anew as the download goes, and an old one never shows Play.
@@ -169,12 +169,23 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     await press(get);
     // Asked of a release or file Quiver hasn't verified yet. Its first button is the one that doesn't install: Wait, or Cancel.
     const unverified = () => app.$('[role="dialog"][aria-label="Install a release before Quiver offers it"]');
-    // Wait for Play, an error, that question, or a choice between files.
+    // None of the files is marked for this computer: Quiver asks the player which one runs here, which this can't know, or says there's none.
+    const choice = () => app.$('[role="dialog"][aria-label="Choose a download"]');
+    let unmarked = false;
+    // Wait for Play, an error, that question, or a choice between files. The button that says just Play: a card's own
+    // button has its console in it, and "PlayStation 3" isn't an installed app.
     await until(async () => {
-      const choose = await app.$('[role="dialog"][aria-label="Choose a download"] button');
-      if (await choose.isExisting()) await choose.click();
-      return (await unverified().isExisting()) || (await (await card()).$("button*=Play").isExisting()) || (await (await card()).$('[role="alert"]').isExisting());
+      if (await choice().isExisting()) {
+        unmarked = / marked for your computer/.test(await choice().getText());
+        if (unmarked) return true;
+        await choice().$("button").click();
+      }
+      return (await unverified().isExisting()) || (await (await card()).$("button=Play").isExisting()) || (await (await card()).$('[role="alert"]').isExisting());
     }, 300000);
+    if (unmarked) {
+      await choice().$("button=Cancel").click();
+      await until(async () => !(await choice().isExisting()), 10000);
+    }
     if (await unverified().isExisting()) {
       await unverified().$("button").click();
       await until(async () => !(await unverified().isExisting()), 10000);
@@ -184,19 +195,26 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     }
     const error = await (await card()).$('[role="alert"] p');
     const outcome = (await error.isExisting()) ? await error.getText() : "installed";
+    if (unmarked || /This release has no download for your computer/.test(outcome)) {
+      console.log(`${slug}: skipped, no file for this computer`);
+      skipped.push(slug);
+      continue;
+    }
     console.log(`${slug}: ${outcome} (${Math.round((Date.now() - started) / 1000)} s)`);
     results.push({ slug, outcome });
     assert.doesNotMatch(outcome, /doesn't match the file Quiver checked/, `${slug} failed its checksum`);
     if (results.filter((r) => r.outcome === "installed").length >= 2) break;
   }
   assert.ok(results.some((r) => r.outcome === "installed"), JSON.stringify({ results, skipped }));
-  const installed = readdirSync(s.apps).filter((d) => existsSync(join(s.apps, d, ".quiver-version")));
+  // The version goes in last (install.rs): an empty file is an install that's still going, or was cut short.
+  const version = (d) => join(s.apps, d, ".quiver-version");
+  const installed = readdirSync(s.apps).filter((d) => existsSync(version(d)) && readFileSync(version(d), "utf8").trim());
   console.log(`installed folders: ${installed.join(", ")}`);
-  assert.ok(installed.length > 0);
+  assert.equal(installed.length, results.filter((r) => r.outcome === "installed").length, `not a folder for each app that showed Play: ${JSON.stringify(results)}`);
 
   // Play the first one: it starts without the launcher reporting a problem.
   const played = await app.$(`article[data-slug="${results.find((r) => r.outcome === "installed").slug}"]`);
-  await (await played.$("button*=Play")).click();
+  await (await played.$("button=Play")).click();
   await new Promise((r) => setTimeout(r, 3000));
   const problem = await played.$('[role="alert"] p');
   assert.ok(!(await problem.isExisting()), (await problem.isExisting()) ? await problem.getText() : "");
