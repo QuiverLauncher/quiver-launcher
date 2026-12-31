@@ -5265,6 +5265,12 @@ msgstr ""
 msgid "Download this"
 msgstr "Скачать"
 
+#. The version downloaded, then a version: its setup program hasn't run yet
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgctxt "release"
+msgid "Downloaded"
+msgstr "Загружена"
+
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Downloaded {version}, but its setup hasn't run yet"
 msgstr "{version} загружена, но установщик ещё не запускался"

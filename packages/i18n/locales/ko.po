@@ -5265,6 +5265,12 @@ msgstr ""
 msgid "Download this"
 msgstr "이 파일 다운로드"
 
+#. The version downloaded, then a version: its setup program hasn't run yet
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgctxt "release"
+msgid "Downloaded"
+msgstr "다운로드됨"
+
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Downloaded {version}, but its setup hasn't run yet"
 msgstr "{version} 다운로드됨, 설치 프로그램은 아직 실행하지 않음"

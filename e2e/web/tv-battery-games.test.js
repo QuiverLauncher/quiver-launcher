@@ -745,6 +745,8 @@ test("a download that's a setup program asks over TV mode without holding up the
     await toTile(s, "Test Port");
     await details(s);
     assert.match(await s.page.locator(".tv-details-setup").innerText(), /setup program, and it hasn't run yet/);
+    assert.match(await s.page.locator(".tv-details-facts").innerText(), /^downloaded\s/im);
+    assert.doesNotMatch(await s.page.locator(".tv-details-facts").innerText(), /installed/i);
     assert.ok(!(await buttons(s)).includes("Play"));
     await toButton(s, "Run its setup");
     await press(s, "South");
@@ -757,6 +759,7 @@ test("a download that's a setup program asks over TV mode without holding up the
     await setupEnds();
     await s.until(async () => (await buttons(s))[0] === "Play");
     assert.equal(await s.page.locator(".tv-details-setup").count(), 0);
+    assert.match(await s.page.locator(".tv-details-facts").innerText(), /^installed\s/im);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
