@@ -273,6 +273,27 @@ test("setups that come in one after the other ask in turn, and a question open h
   }
 });
 
+test("apps updated together whose downloads finish almost at once are all asked about", async () => {
+  const was = (folder) => ({ version: "0.5.0", releasedAt: 1, folder, executables: [], installedAt: 1 });
+  for (const apart of [0, 1, 4, 16]) {
+    const s = await open({ installs: { [PORT]: was("test-port"), [REMAKE]: was("test-remake") } });
+    try {
+      await s.page.locator(".downloads-button").click();
+      await s.page.locator(".downloads-page").getByRole("button", { name: "Update all (2)" }).click();
+      await s.until(() => s.app.execute(() => window.__installs.size === 2));
+      await s.app.execute(async ([ids, apart]) => {
+        for (const id of ids) {
+          window.__installs.get(id).resolve({ keptSetup: { alone: false } });
+          if (apart) for (const end = performance.now() + apart; performance.now() < end; ) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+        }
+      }, [[PORT, REMAKE], apart]);
+      await s.until(async () => /Open the setup programs of 2 apps\?/.test(await prompt(s).innerText()));
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("apps updated together are asked about once, and Keep the files keeps them all", async () => {
   const was = (folder) => ({ version: "0.5.0", releasedAt: 1, folder, executables: [], installedAt: 1 });
   const s = await open({ installs: { [PORT]: was("test-port"), [REMAKE]: was("test-remake") } });

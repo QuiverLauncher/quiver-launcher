@@ -3683,9 +3683,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     if (keptNow()?.as.checksum !== asked.as.checksum) return offerKeptSetup(entry, update);
     await now.current.runKeptSetup(entry.id);
   }
-  /** Offers waiting for the install they're about to be in `installs`. */
-  const offers = useRef<(() => void)[]>([]);
-  useEffect(() => offers.current.splice(0).forEach((offer) => offer()), [installs]);
+  /** Offers by their app, each waiting for its own download to be in `installs`: another app's can get there first. */
+  const offers = useRef(new Map<string, { of: KeptSetup; offer: () => void }>());
+  useEffect(() => {
+    for (const [id, { of, offer }] of offers.current) if (installs[id]?.keptSetup?.as.checksum === of.as.checksum && offers.current.delete(id)) offer();
+  }, [installs]);
   // Quiver keeps a setup program only for an app that still has it to run. Not for one downloading now, whose may just be in.
   const keptSetups = Object.keys(installs).filter((id) => installs[id].keptSetup).sort().join("\n");
   useEffect(() => {
@@ -4137,7 +4139,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
       // Its download is a setup program: asked now it's in, holding up no other download. An automatic update never
       // stops to ask; its page and Play offer to run it.
-      if (keptSetup && !auto) offers.current.push(() => void offerKeptSetup(entry, Boolean(was), options.setups));
+      if (keptSetup && !auto) offers.current.set(entry.id, { of: keptSetup, offer: () => void offerKeptSetup(entry, Boolean(was), options.setups) });
       if (from) track("app_updated", { ...ref, from, to: release.version, auto: !chosen && updatesByItself, verified: !unverified, blocked: Boolean(blocked), format });
       else track("app_installed", { ...ref, version: release.version, verified: !unverified, blocked: Boolean(blocked), format });
       if (!custom && entry.slug && done.installedBytes && done.installedBytes > 0 && telemetryChoice().enabled) {
