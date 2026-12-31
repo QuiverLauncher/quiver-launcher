@@ -847,6 +847,38 @@ const slowTap = async (key) => {
 for (const key of ["DPadDown", "RightStickDown"])
   test(`${key}: a tap that keeps the page busy past the repeat delay moves once, and held it repeats until let go`, () => slowTap(key));
 
+test("TV Discover: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const tile = (index) => page.locator(`.tv-discover [data-index="${index}"].focused`);
+    await press(s2, "RightTrigger2");
+    await tile(0).waitFor();
+
+    // Up to the consoles, then Left to Filter/Sort: not Left in the grid, which goes round to the last game.
+    await burst("DPadUp", "DPadLeft");
+    await page.locator(".tv-filter-button.focused").waitFor();
+
+    // Down to the games, still on the first, then Right to the second: not Right along the consoles.
+    await burst("DPadDown", "DPadRight");
+    await tile(1).waitFor();
+    assert.equal(await page.locator(".tv-chip-row.consoles .tv-filter.chosen").innerText(), "All consoles");
+  } finally {
+    await s2.close();
+  }
+});
+
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },

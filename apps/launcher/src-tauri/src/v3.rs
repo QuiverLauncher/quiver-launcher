@@ -345,7 +345,7 @@ fn icon(dir: &Path, app: &Value) -> Option<String> {
 }
 
 /// Whether two paths name one folder, however they're written.
-fn same_folder(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_folder(a: &Path, b: &Path) -> bool {
     a == b || a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b)
 }
 
