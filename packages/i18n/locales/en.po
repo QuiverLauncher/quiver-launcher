@@ -522,6 +522,14 @@ msgstr "{apps, plural, one {# way to play} other {# ways to play}}"
 msgid "{away, plural, one {(# not showing)} other {(# not showing)}}"
 msgstr "{away, plural, one {(# not showing)} other {(# not showing)}}"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "{bothLeft, plural, one {# app here is in your library and hidden.} other {# apps here are in your library and hidden.}}"
+msgstr "{bothLeft, plural, one {# app here is in your library and hidden.} other {# apps here are in your library and hidden.}}"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{bothLeft, plural, one {Show it} other {Show them}}"
+msgstr "{bothLeft, plural, one {Show it} other {Show them}}"
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "{broken, plural, one {# broken} other {# broken}}"
 msgstr "{broken, plural, one {# broken} other {# broken}}"

@@ -46,7 +46,7 @@ function toDisk() {
   });
 }
 const grids = new Map<string, Kept<{ pages: Page<Entry>[]; owned: string[] }>>();
-const gameGrids = new Map<string, Kept<Page<GameCatalogItem>[]>>();
+const gameGrids = new Map<string, Kept<{ pages: Page<GameCatalogItem>[]; owned: string[] }>>();
 const games = new Map<string, Kept<GameMatch[]>>();
 
 /** A shelf's apps for this computer, by its request (discover.tsx's ShelfKey) and the platform asked for. */
@@ -71,11 +71,11 @@ export function keepGrid(key: string, pages: Page<Entry>[], owned: Iterable<stri
   grids.set(key, { at: pages.length > 1 && before ? before.at : Date.now(), value: { pages, owned: [...owned] } });
 }
 
-/** The games-mode grid's pages for one search and set of filters (`key`). */
+/** The games-mode grid's pages for one search and set of filters (`key`), and the ways to play them left out as in the library. */
 export const keptGameGrid = (key: string) => fresh(gameGrids.get(key));
-export function keepGameGrid(key: string, pages: Page<GameCatalogItem>[]) {
+export function keepGameGrid(key: string, pages: Page<GameCatalogItem>[], owned: Iterable<string>) {
   const before = gameGrids.get(key);
-  gameGrids.set(key, { at: pages.length > 1 && before ? before.at : Date.now(), value: pages });
+  gameGrids.set(key, { at: pages.length > 1 && before ? before.at : Date.now(), value: { pages, owned: [...owned] } });
 }
 
 /** The games whose titles match a search. */
