@@ -447,7 +447,7 @@ fn start_empty_library(data: State<Data>) -> Result<(), String> {
 #[tauri::command]
 async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Result<install::Installed, String> {
     let apps = app.state::<Data>().apps();
-    let id = request.id.clone();
+    let (id, folder) = (request.id.clone(), request.folder.clone());
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), cancel);
     let result = install::install(&apps, request, cancelled, |p| {
@@ -455,7 +455,25 @@ async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Res
     })
     .await;
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    if let Ok(done) = &result {
+        follow_in_steam(&app, &folder, done);
+    }
     result
+}
+
+/// Has the app's Steam shortcuts that skip Quiver start the program an update put in place of the one they name. On a
+/// thread of its own, and only noted in quiver.log when it fails: the update itself is done.
+fn follow_in_steam(app: &tauri::AppHandle, folder: &str, done: &install::Installed) {
+    let (Some(replaced), Ok(folder)) = (&done.replaced, install::plain_name(folder)) else { return };
+    let (data, folder, dir) = (app.state::<Data>().0.clone(), folder.to_string(), PathBuf::from(&done.dir));
+    let from: Vec<PathBuf> = replaced.from.iter().map(|name| dir.join(name)).collect();
+    let to = dir.join(&replaced.to);
+    tauri::async_runtime::spawn_blocking(move || {
+        let waits = steam::follow(&data, &folder, &from, &to).and_then(|new| new.map_or(Ok(()), |file| wait_for_steam(&data, &file)));
+        if let Err(why) = waits {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an update: {why}"));
+        }
+    });
 }
 
 /// The download cache's fetches (cache.rs), one at a time: sending true cancels the one under way.
@@ -683,7 +701,15 @@ fn program_os<'a>(os: &'a str, wine: bool, single: Option<&Path>) -> &'a str {
 
 /// Whether a program is one Wine runs on Linux.
 fn windows_program(exe: &Path) -> bool {
-    exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat"))
+    exe.extension().is_some_and(|e| ["exe", "bat", "cmd"].iter().any(|w| e.eq_ignore_ascii_case(w)))
+}
+
+#[cfg(test)]
+#[test]
+fn wine_runs_every_kind_of_windows_program() {
+    for (name, os) in [("Game.exe", "windows"), ("Game.BAT", "windows"), ("Game.cmd", "windows"), ("Game.AppImage", "linux"), ("cmd", "linux")] {
+        assert_eq!(program_os("linux", false, Some(Path::new(name))), os, "{name}");
+    }
 }
 
 const NO_PROGRAM: &str = "Couldn't find a program to start in this app's folder.";
@@ -2731,7 +2757,7 @@ fn queue_steam_selected(data: &Data, all: Vec<steam::Shortcut>) -> Result<(), St
 
 /// Leaves what's in `queued` (a shortcut, or several) in the data folder `dir` to be written once Steam closes.
 fn queue_steam_file(dir: &Path, queued: &Path, what: &impl Serialize) -> Result<(), String> {
-    std::fs::write(queued, serde_json::to_vec(what).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    steam::queue(dir, queued, what)?;
     wait_for_steam(dir, queued)
 }
 
@@ -4054,6 +4080,7 @@ fn mark_version(data: State<'_, Data>, folder: String, dir: Option<String>, vers
 /// Removes an installed app; fails with "cancelled" when the player says no to Windows uninstalling it.
 #[tauri::command]
 async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -> Result<(), String> {
+    let data = app.state::<Data>().0.clone();
     let dir = app_dir(&app.state::<Data>(), &folder, dir)?;
     // Windows' uninstaller waits for the player, so not on the window's thread.
     tauri::async_runtime::spawn_blocking(move || {
@@ -4080,6 +4107,9 @@ async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -
             install::remove_install(&dir, |d| trash::delete(d).or_else(|_| std::fs::remove_dir_all(d))).map_err(|e| e.to_string())?;
             #[cfg(target_os = "android")]
             install::remove_install(&dir, |d| std::fs::remove_dir_all(d)).map_err(|e| e.to_string())?;
+        }
+        if let Err(why) = steam::forget(&data, &dir) {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an uninstall: {why}"));
         }
         Ok(())
     })
@@ -4770,9 +4800,8 @@ pub fn run() {
             // Earlier versions queued a change of old shortcuts to start through Quiver. Players can choose either
             // kind now, so a change left waiting by an earlier version mustn't run.
             let _ = std::fs::remove_file(dir.join("steam-upgrade.json"));
-            // Shortcuts Add to Steam queued before Quiver last closed, still waiting for Steam to close.
-            #[cfg(windows)]
-            if !steam::queued_files(&dir).is_empty() {
+            // What was left waiting for Steam to close when Quiver last closed.
+            if steam::waiting(&dir) {
                 steam::wait_in_background(dir.clone());
             }
             // Crashes and UI errors go to quiver.log in the data folder, for bug reports.
