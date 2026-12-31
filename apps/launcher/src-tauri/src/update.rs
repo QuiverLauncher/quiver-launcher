@@ -38,6 +38,12 @@ pub struct Asset {
     pub browser_download_url: String,
 }
 
+/// `QUIVER_NO_UPDATE_CHECK` is `1` or `true`: whoever packages this copy updates it, so it doesn't look for a newer one by
+/// itself. Settings' Check for updates still does. Anything else, or a value that can't be read, leaves checking on.
+pub fn no_check(var: impl Fn(&str) -> Option<String>) -> bool {
+    var("QUIVER_NO_UPDATE_CHECK").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true"))
+}
+
 /// How this copy of the launcher was installed, which decides how it updates.
 #[derive(Debug, PartialEq)]
 pub enum Kind {
@@ -443,6 +449,21 @@ mod tests {
 
     fn release(tag: &str, prerelease: bool) -> Release {
         Release { tag_name: tag.into(), body: None, prerelease, draft: false, html_url: String::new(), assets: vec![] }
+    }
+
+    #[test]
+    fn only_1_or_true_stops_the_check_at_the_start() {
+        let set = |value: &str| {
+            let value = value.to_string();
+            no_check(move |name| (name == "QUIVER_NO_UPDATE_CHECK").then(|| value.clone()))
+        };
+        for on in ["1", "true", "TRUE", "True", " 1 ", "\ttrue\n"] {
+            assert!(set(on), "{on:?}");
+        }
+        for off in ["", " ", "0", "false", "FALSE", "yes", "on", "2", "11", "1 true", "truee"] {
+            assert!(!set(off), "{off:?}");
+        }
+        assert!(!no_check(|_| None));
     }
 
     #[test]

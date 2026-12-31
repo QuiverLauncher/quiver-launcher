@@ -116,6 +116,13 @@ the player pinch to zoom, and saves each screen in `e2e/phone-screenshots/` (CI 
 `QUIVER_API` points the app at another catalog and `QUIVER_DATA` at another data folder. A
 `portable.txt` beside the executable keeps everything in a `data` folder next to it.
 
+## Packaging Quiver for your own repository
+
+Set `QUIVER_NO_UPDATE_CHECK=1` (or `true`, in any case) where the package starts Quiver, such as in a wrapper script or
+the desktop file's `Exec=env QUIVER_NO_UPDATE_CHECK=1 …`, and it no longer looks for a newer Quiver Launcher by itself.
+Unset, empty, `0`, `false` or anything else leaves that on. It's read when Quiver starts. **Check for updates** in
+Settings still works, and the games and apps in Quiver update as usual.
+
 ## Shared packages
 
 quiverlauncher.com includes this repository as a git submodule and builds `packages/api` and `packages/ui` from

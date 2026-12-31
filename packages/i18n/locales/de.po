@@ -9719,7 +9719,6 @@ msgstr "Noch nicht behalten"
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
-#: ../../apps/launcher/src/update.tsx
 msgid "Not now"
 msgstr "Nicht jetzt"
 
@@ -11596,6 +11595,15 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remember sections"
 msgstr ""
+
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+#: ../../apps/launcher/src/update.tsx
+msgid "Remind me later"
+msgstr "Später erinnern"
 
 #. Button: no background music, or no background picture
 #. Button: takes the selected apps out of the library

@@ -8,23 +8,25 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { NotesDialog } from "./detail";
 import { native, type LauncherUpdate } from "./native";
-import { useLauncher } from "./store";
+import { useLauncher, type Settings } from "./store";
 import { IconRain } from "./icon-rain";
 import { captureFailure, failureKind, reasonOf, track } from "./telemetry";
 import { SETTINGS_SWITCH_CLASS, settingsToggleClass } from "./settings-heading";
+import { SNOOZE_MS, snoozeLeft } from "./update-snooze";
 import { versionLabel } from "./versions";
 
 type State = {
+  /** The newest found, whether or not it's offered now (`offered`). */
   available: LauncherUpdate | null;
+  /** Settings asked, and there's no answer yet. */
   checking: boolean;
   /** Settings asked, and there's nothing newer. */
   upToDate: boolean;
-  dismissed: boolean;
   installing: { done: number; total?: number | null } | null;
   error: string | null;
 };
 
-let state: State = { available: null, checking: false, upToDate: false, dismissed: false, installing: null, error: null };
+let state: State = { available: null, checking: false, upToDate: false, installing: null, error: null };
 const listeners = new Set<() => void>();
 const set = (change: Partial<State>) => {
   state = { ...state, ...change };
@@ -36,19 +38,36 @@ const useUpdateState = () =>
     () => state,
   );
 
+/** The last check started. Only its answer counts: an earlier one's can come after it. */
+let latest = 0;
+
 async function check(preview: boolean, asked: boolean) {
-  set({ checking: true, error: null, upToDate: false });
+  const id = ++latest;
+  if (asked) set({ checking: true, error: null, upToDate: false });
   try {
-    const available = await native.checkUpdate(preview);
-    set({ available, upToDate: asked && !available, dismissed: asked ? false : state.dismissed });
+    const found = await native.checkUpdate(preview);
+    if (id !== latest) return;
+    // The one being installed stays, whatever is out now.
+    set(state.installing ? { checking: false } : { available: found, checking: false, error: null, upToDate: asked && !found });
   } catch (e) {
+    if (id !== latest) return;
     // A check that fails on its own is quiet; one the player asked for says why.
-    if (asked) set({ error: String(e) });
+    if (asked) set({ checking: false, error: String(e) });
     captureFailure("launcher_update_check", e, { asked });
-  } finally {
-    set({ checking: false });
   }
 }
+
+/**
+ * The update to offer, everywhere at once: none while it's put off, nor a preview once previews are off, unless this copy
+ * is one itself, which gets them all the same (update.rs's newest). One being installed always shows.
+ */
+function offered({ available, installing }: State, settings: Settings, version: string): LauncherUpdate | null {
+  if (!available || installing) return available;
+  if (available.preview && !settings.previewUpdates && !version.includes("-")) return null;
+  return snoozeLeft(settings.launcherUpdateSnoozedUntil, Date.now()) ? null : available;
+}
+
+const withoutSnooze = ({ launcherUpdateSnoozedUntil: _, ...rest }: Settings): Settings => rest;
 
 async function install(version: string) {
   set({ installing: { done: 0 }, error: null });
@@ -66,19 +85,44 @@ async function install(version: string) {
   }
 }
 
-/** Checks once shortly after the launcher starts, past first paint. */
+/**
+ * Checks once shortly after the launcher starts, past first paint, and again when previews are turned on or off; never
+ * by itself with QUIVER_NO_UPDATE_CHECK set (update.rs), which comes with the settings, before anything here runs. A
+ * snooze doesn't stop a check, only its offer.
+ */
 export function useUpdateCheck() {
-  const { settings } = useLauncher();
+  const { config, settings, setSettings } = useLauncher();
+  const preview = Boolean(settings.previewUpdates);
+  const byItself = !config.noUpdateCheck;
   useEffect(() => {
-    const timer = window.setTimeout(() => void check(Boolean(settings.previewUpdates), false), 600);
+    // An answer still to come is about the other kind of releases: asked again, if the player asked.
+    const started = ++latest;
+    if (state.checking) return void check(preview, true);
+    if (state.upToDate) set({ upToDate: false });
+    if (!byItself) return;
+    // Unless the player has asked since.
+    const timer = window.setTimeout(() => started === latest && void check(preview, false), 600);
     return () => window.clearTimeout(timer);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [preview, byItself]);
+
+  // A snooze that's over (or was never one) goes, so the offer is back in a launcher left open too.
+  const until = settings.launcherUpdateSnoozedUntil;
+  useEffect(() => {
+    if (until === undefined) return;
+    const end = () => setSettings((s) => (s.launcherUpdateSnoozedUntil === until ? withoutSnooze(s) : s));
+    const left = snoozeLeft(until, Date.now());
+    if (!left) return end();
+    const timer = window.setTimeout(end, left);
+    return () => window.clearTimeout(timer);
+  }, [until, setSettings]);
 }
 
-/** The launcher's own update, for Downloads: what's out, and installing it. */
+/** The launcher's own update, wherever it's offered: what's out, installing it, and putting it off for 7 days. */
 export function useLauncherUpdate() {
-  const { available, installing, error } = useUpdateState();
-  return { available, installing, error, install };
+  const { config, settings, setSettings } = useLauncher();
+  const now = useUpdateState();
+  const remindLater = () => setSettings((s) => ({ ...s, launcherUpdateSnoozedUntil: Date.now() + SNOOZE_MS }));
+  return { available: offered(now, settings, config.version), installing: now.installing, error: now.error, install, remindLater };
 }
 
 const percent = (p: { done: number; total?: number | null }) => (p.total ? Math.floor((p.done / p.total) * 100) : null);
@@ -130,9 +174,9 @@ export function LauncherNotes({ update, onClose }: { update: LauncherUpdate; onC
 
 /** Above the list while an update is waiting. */
 export function UpdateBanner() {
-  const { available, dismissed, installing, error } = useUpdateState();
+  const { available, installing, error, remindLater } = useLauncherUpdate();
   const [reading, setReading] = useState(false);
-  if (!available || dismissed) return null;
+  if (!available) return null;
   const version = available.version;
   const done = installing && percent(installing);
   return (
@@ -179,9 +223,9 @@ export function UpdateBanner() {
           )}
           <button
             className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-button px-3.5 py-[7px] text-[13px] font-medium whitespace-nowrap text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-button-hover"
-            onClick={() => set({ dismissed: true })}
+            onClick={remindLater}
           >
-            <Trans>Not now</Trans>
+            <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me later</Trans>
           </button>
           {reading && <LauncherNotes update={available} onClose={() => setReading(false)} />}
         </>
@@ -199,7 +243,8 @@ const BURST = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function UpdateSettings() {
   const { config, settings, setSettings } = useLauncher();
-  const { available, checking, upToDate, error, dismissed } = useUpdateState();
+  const { checking, upToDate, error } = useUpdateState();
+  const { available } = useLauncherUpdate();
   const version = config.version;
   const newer = available?.version;
   // Clicks on the version number, each within a moment of the last: the third starts the icons falling.
@@ -251,7 +296,10 @@ export function UpdateSettings() {
         <button
           className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-field px-4 py-[7px] text-[13px] font-semibold text-fg transition-colors hover:enabled:bg-field-hover hover:enabled:text-strong"
           disabled={checking}
-          onClick={() => void check(Boolean(settings.previewUpdates), true)}
+          onClick={() => {
+            setSettings(withoutSnooze);
+            void check(Boolean(settings.previewUpdates), true);
+          }}
         >
           {checking ? t`Checking…` : t`Check for updates`}
         </button>
@@ -270,7 +318,7 @@ export function UpdateSettings() {
           <Trans>You have the newest version.</Trans>
         </p>
       )}
-      {available && !dismissed && (
+      {available && (
         <p className="m-0 text-[13px]" role="status">
           <Trans>{newer} is ready to install: see the banner above the list.</Trans>
         </p>

@@ -118,6 +118,8 @@ export type Config = {
   steamDeck?: boolean;
   /** How this copy was installed, for usage data (update.rs). Missing from an older build. */
   package?: string;
+  /** QUIVER_NO_UPDATE_CHECK is set: no check for a newer Quiver Launcher but the ones asked for (update.rs). Missing from an older build. */
+  noUpdateCheck?: boolean;
   /**
    * Started by a desktop or Steam shortcut, with no window (shortcut_play.rs): it quits once the game's saves are sent.
    * `upload`: started to send this app's saves after Steam stopped it, and the seconds it was played when that's still

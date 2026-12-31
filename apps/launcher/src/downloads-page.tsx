@@ -322,6 +322,12 @@ export function DownloadsPage({
                       >
                         <ScrollText size={15} /> <Trans>See changelog</Trans>
                       </button>
+                      <button
+                        className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
+                        onClick={launcher.remindLater}
+                      >
+                        <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me later</Trans>
+                      </button>
                       {launcher.available.manual ? (
                         <button className="primary inline-flex min-h-9 flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover md:flex-none" onClick={() => void native.openUrl(launcher.available!.url)}>
                           <Trans>Open the release page</Trans>

@@ -21,8 +21,8 @@ async function start() {
   return { server, browser, url: server.url };
 }
 
-/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. */
-export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, fresh = false, config = {}, prepare, ready = ".topbar", motion = false } = {}) {
+/** An app with `state` as its saved files (settings, library, installs…), opened at the window's size. `prepare` sets up the mock catalog first. `ready` is what shows when it has opened. `motion` keeps the app's animations, for a test of the motion itself. `now` is the time the page's clock starts at, which a test can then move on (page.clock). */
+export async function openApp({ state = {}, width = 1280, height = 800, maximized = false, fresh = false, config = {}, prepare, ready = ".topbar", motion = false, now } = {}) {
   shared ??= start();
   const { browser, url } = await shared;
   const api = await startMockApi();
@@ -31,6 +31,7 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
   // prefers-reduced-motion (motion.ts), and the stylesheet stops every CSS transition and animation besides. That
   // sheet is style[data-still], for a test that looks past it for a moment (browse.test.js).
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion ? "no-preference" : "reduce" });
+  if (now !== undefined) await context.clock.install({ time: now });
   if (!motion)
     await context.addInitScript(() =>
       addEventListener("DOMContentLoaded", () => {
