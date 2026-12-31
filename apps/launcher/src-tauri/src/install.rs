@@ -20,6 +20,8 @@ pub const BLOCKED: &str = "blocked";
 pub const CANCELLED: &str = "cancelled";
 /// Written into an installed app's folder; holds the installed version.
 pub const VERSION_FILE: &str = ".quiver-version";
+/// The single program Quiver put in an app's folder, when its download was one: its SHA-256, then its name (`recorded`).
+const PROGRAM_FILE: &str = ".quiver-program";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -221,10 +223,10 @@ pub async fn install(
                 // Marked as Quiver's first, as other installs are; its files go where the setup puts them.
                 fs::create_dir_all(&dir).map_err(text)?;
                 if !dir.join(VERSION_FILE).exists() {
-                    fs::write(dir.join(VERSION_FILE), "").map_err(text)?;
+                    write_record(&dir, VERSION_FILE, "").map_err(text)?;
                 }
                 let setup = crate::msi::install(&file, &dir, &preferred, keep.as_deref())?;
-                fs::write(dir.join(VERSION_FILE), &version).map_err(text)?;
+                write_record(&dir, VERSION_FILE, version.trim()).map_err(text)?;
                 Ok(setup)
             })
             .await
@@ -248,13 +250,14 @@ pub async fn install(
         let setup = cfg!(target_os = "android") && filename.to_lowercase().ends_with(".apk");
         progress(Progress { id: req.id.clone(), phase: "installing", received: 0, total: None, setup });
         let files = req.files_to_add.clone();
-        let version = req.version.clone();
+        let version = req.version.trim().to_string();
         // A download that's a single program, kept as it is rather than unpacked.
         let single = (!is_archive(&filename)).then(|| filename.clone());
         let out = staging.join("out");
         let dir = target.clone();
         let unpacked = out.clone();
         let run_setup = req.run_setup;
+        let program_hash = hash.clone();
         // A download that's a Windows setup program is run, not kept as the app: it installs the app itself. Unless the
         // player turned that off: then it's kept, as any other file.
         let installer = tokio::task::spawn_blocking(move || -> Result<Option<(PathBuf, crate::setup::Kind)>, String> {
@@ -317,7 +320,8 @@ pub async fn install(
             }
             // A single program goes in without its release's version in its name, so the next update replaces it in
             // place and a shortcut to it keeps working.
-            let single = single.map(|name| match without_version(&name, &version) {
+            // Not where a folder has that name: it could be the player's.
+            let single = single.map(|name| match without_version(&name, &version).filter(|stable| !dir.join(stable).is_dir()) {
                 Some(stable) if fs::rename(out.join(&name), out.join(&stable)).is_ok() => stable,
                 _ => name,
             });
@@ -332,13 +336,29 @@ pub async fn install(
             fs::create_dir_all(&dir).map_err(text)?;
             let previous = fs::read_to_string(dir.join(VERSION_FILE)).unwrap_or_default();
             if !dir.join(VERSION_FILE).exists() {
-                fs::write(dir.join(VERSION_FILE), "").map_err(text)?;
+                write_record(&dir, VERSION_FILE, "").map_err(text)?;
             }
             merge(&out, &dir).map_err(text)?;
+            crate::kept_setup::record(&dir, kept.as_ref())?;
+            // Once the program is in, and before an earlier one goes: cut short at any step, Play has one to start.
+            let before = recorded(&dir);
+            // A setup that's kept isn't the app: it's never the program written down, and the one there before stays, with
+            // its record. (Unless that's a setup too, which an earlier Quiver wrote down as one.)
+            let single = single.filter(|_| kept.is_none());
+            let app = |b: &Recorded| crate::setup::kind_of(&dir.join(&b.name), true).is_none() && b.unchanged(&dir);
+            let stays = kept.is_some() && before.as_ref().is_some_and(app);
+            let known = single.as_ref().is_some_and(|name| write_record(&dir, PROGRAM_FILE, &format!("{program_hash}\n{name}")).is_ok());
+            // Not left to speak for an archive, which has no such record.
+            if !known && !stays {
+                let _ = fs::remove_file(dir.join(PROGRAM_FILE));
+            }
             // Earlier releases' copies of the program, which this one's is in place of now: Play would find one of
             // them first, and every version would stay. Taken away only once this one is in.
             let replaced = single.and_then(|to| {
-                let from: Vec<String> = replaced_programs(&dir, previous.trim(), &to)
+                let mut from = replaced_programs(&dir, previous.trim(), &to);
+                // The one Quiver put there before, whatever its name, as long as it's still that very file.
+                from.extend(before.filter(|b| !b.name.eq_ignore_ascii_case(&to) && !from.contains(&b.name) && b.unchanged(&dir)).map(|b| b.name));
+                let from: Vec<String> = from
                     .into_iter()
                     .filter(|name| {
                         let path = dir.join(name);
@@ -370,8 +390,7 @@ pub async fn install(
                 fs::write(dir.join(crate::android::FILE), installed?.package_name).map_err(text)?;
             }
             set_files(&dir, &files, &[])?;
-            crate::kept_setup::record(&dir, kept.as_ref())?;
-            fs::write(dir.join(VERSION_FILE), &version).map_err(text)?;
+            write_record(&dir, VERSION_FILE, &if known { format!("{version}\n") } else { version }).map_err(text)?;
             Ok((replaced, installed_bytes, kept))
         })
         .await
@@ -458,7 +477,7 @@ pub fn is_install(dir: &Path) -> bool {
 /// Records the release the player says a folder holds in its version file, as installing that release does: the
 /// folder is then an install of it, and locating it again keeps the version (v3.rs `existing`).
 pub fn mark_version(dir: &Path, version: &str) -> Result<(), String> {
-    fs::write(dir.join(VERSION_FILE), version).map_err(text)
+    write_record(dir, VERSION_FILE, version.trim()).map_err(text)
 }
 
 #[cfg(test)]
@@ -488,7 +507,7 @@ pub fn remove_install(dir: &Path, remove: impl Fn(&Path) -> io::Result<()>) -> i
         Err(e) if dir.exists() => {
             for (path, contents) in markers {
                 if !path.exists() {
-                    let _ = fs::write(path, contents);
+                    let _ = write_record(dir, &path.file_name().unwrap_or_default().to_string_lossy(), &String::from_utf8_lossy(&contents));
                 }
             }
             Err(e)
@@ -975,6 +994,7 @@ fn records() -> Vec<&'static str> {
     #[allow(unused_mut)]
     let mut names = vec![
         VERSION_FILE,
+        PROGRAM_FILE,
         crate::flatpak::FILE,
         crate::msi::FILE,
         crate::msi::V3_FILE,
@@ -986,6 +1006,11 @@ fn records() -> Vec<&'static str> {
     #[cfg(target_os = "android")]
     names.push(crate::android::FILE);
     names
+}
+
+/// Whether a file in an app's folder is one Quiver keeps for itself, never one of the app's.
+pub(crate) fn own_file(name: &str) -> bool {
+    name.starts_with(".quiver-") || records().iter().any(|r| r.eq_ignore_ascii_case(name))
 }
 
 /// A name for a file added to an app's folder: a plain name, and never one of
@@ -1046,10 +1071,14 @@ fn is_archive(name: &str) -> bool {
 }
 
 /// Where in a name `start..end` stands as a word of its own: a separator or the name's edge on either side, and not
-/// the start of a longer number ("1.2" in "1.2.1" or "1.20").
+/// part of a longer number ("1.2" in "1.2.1", "1.20" or "3.1.2").
 fn alone(name: &[u8], start: usize, end: usize) -> bool {
     let separator = |i: usize| name.get(i).is_some_and(|c| b"-_. ".contains(c));
-    (start == 0 || separator(start - 1)) && (end == name.len() || (separator(end) && !(name[end] == b'.' && name.get(end + 1).is_some_and(u8::is_ascii_digit))))
+    let digit = |i: usize| name.get(i).is_some_and(u8::is_ascii_digit);
+    let goes_on = start > 1 && name[start - 1] == b'.' && digit(start - 2) && digit(start);
+    (start == 0 || separator(start - 1))
+        && !goes_on
+        && (end == name.len() || (separator(end) && !(name[end] == b'.' && name.get(end + 1).is_some_and(u8::is_ascii_digit))))
 }
 
 /// `name` without its word at `start..end` and the separator before it (after it, at the start of the name); None
@@ -1131,24 +1160,115 @@ fn replaced_programs(dir: &Path, previous: &str, program: &str) -> Vec<String> {
     found
 }
 
+/// What Quiver wrote down about the single program it installed.
+struct Recorded {
+    name: String,
+    hash: String,
+}
+
+impl Recorded {
+    /// Whether the file is still the one Quiver put there, and so Quiver's to take away.
+    fn unchanged(&self, dir: &Path) -> bool {
+        crate::cache::hash_file(&dir.join(&self.name)).is_ok_and(|hash| hash == self.hash)
+    }
+}
+
+/// The single program Quiver last put in an app's folder, while it's there.
+fn recorded(dir: &Path) -> Option<Recorded> {
+    let record = fs::read_to_string(dir.join(PROGRAM_FILE)).ok()?;
+    let (hash, name) = record.split_once('\n')?;
+    let name = plain_name(name).ok()?;
+    let file = fs::symlink_metadata(dir.join(name)).is_ok_and(|m| m.is_file());
+    file.then(|| Recorded { name: name.into(), hash: hash.trim().into() })
+}
+
+/// The single program an app's folder was last installed with, for Play to start before any beside it: the one Quiver
+/// wrote down, else `filename`, the download an earlier Quiver installed, when it's there as it came.
+/// The version file ends in a new line only when what was installed last is the program written down: an archive, a
+/// setup or an earlier Quiver, which knows of no record, writes the version alone.
+pub fn single_program(dir: &Path, filename: impl FnOnce() -> Option<String>) -> Option<PathBuf> {
+    // A setup that's kept is what was downloaded last, not the app: the one there before it is, if any.
+    if let Some(setup) = crate::kept_setup::waiting(dir) {
+        return recorded(dir).map(|r| dir.join(r.name)).filter(|p| !crate::kept_setup::same(p, &setup));
+    }
+    let current = fs::read_to_string(dir.join(VERSION_FILE)).is_ok_and(|v| v.ends_with('\n'));
+    let name = recorded(dir).filter(|_| current).map(|r| r.name).or_else(|| filename().filter(|name| plain_name(name).is_ok() && !is_archive(name)))?;
+    Some(dir.join(name)).filter(|p| p.is_file())
+}
+
+/// Writes one of Quiver's own files in an app's folder: whole or not at all, and in place of a link by its name rather
+/// than through it.
+pub(crate) fn write_record(dir: &Path, name: &str, contents: &str) -> io::Result<()> {
+    let part = dir.join(format!("{name}.part"));
+    // One an install cut short left, or a link.
+    let _ = fs::remove_file(&part);
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&part)?;
+    let written = io::Write::write_all(&mut file, contents.as_bytes()).and_then(|()| file.sync_all());
+    drop(file);
+    writable(&dir.join(name));
+    written.and_then(|()| fs::rename(&part, dir.join(name))).inspect_err(|_| {
+        let _ = fs::remove_file(&part);
+    })
+}
+
+/// Whether `dest`, in `to`, is a link to somewhere outside it: a folder of the player's own game linked in here
+/// (own_copy.rs) stays theirs, and an update never writes through the link into it.
+/// (A link the app's own files made stays inside the app's folder, and is merged into as before.)
+fn leads_out(dest: &Path, to: &Path) -> bool {
+    crate::own_copy::is_link(dest) && !dest.canonicalize().is_ok_and(|t| to.canonicalize().is_ok_and(|root| t.starts_with(root)))
+}
+
+/// A folder in `to` that has the name of a file in `from`, by the same links `move_into` follows. (A link to one is
+/// only a link.)
+fn folder_in_the_way(from: &Path, to: &Path) -> io::Result<Option<PathBuf>> {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let dest = to.join(entry.file_name());
+        if !dest.is_dir() {
+            continue;
+        }
+        if !entry.file_type()?.is_dir() {
+            if crate::own_copy::is_link(&dest) {
+                continue;
+            }
+            return Ok(Some(dest));
+        }
+        if leads_out(&dest, to) {
+            continue;
+        }
+        if let Some(found) = folder_in_the_way(&entry.path(), &dest)? {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
 /// Moves `from` into `to`, replacing files but keeping anything else in `to`
-/// (saves, configs, files the player added).
+/// (saves, configs, files the player added). A folder is never replaced with a file: then nothing is moved.
 fn merge(from: &Path, to: &Path) -> io::Result<()> {
+    if let Some(folder) = folder_in_the_way(from, to)? {
+        let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        return Err(io::Error::other(format!(
+            "This release has a file named \"{name}\" where the app's folder has a folder. Rename or move that folder, then try again."
+        )));
+    }
+    move_into(from, to)
+}
+
+fn move_into(from: &Path, to: &Path) -> io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let dest = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
-            // A folder of the player's own game linked in here (own_copy.rs) stays theirs: an update never writes
-            // through the link into it.
-            // (A link the app's own files made stays inside the app's folder, and is merged into as before.)
-            if crate::own_copy::is_link(&dest) && !dest.canonicalize().is_ok_and(|t| to.canonicalize().is_ok_and(|root| t.starts_with(root))) {
+            if leads_out(&dest, to) {
                 continue;
             }
-            merge(&entry.path(), &dest)?;
+            move_into(&entry.path(), &dest)?;
         } else {
+            // A link to a folder: only the link goes, and a folder itself never does.
             if dest.is_dir() {
-                fs::remove_dir_all(&dest)?;
+                crate::own_copy::remove_link(&dest).map_err(io::Error::other)?;
             }
             // So it can be replaced now, and its new version next time.
             writable(&dest);
@@ -1183,13 +1303,24 @@ pub(crate) fn writable(path: &Path) {
 pub(crate) const HELPERS: [&str; 10] =
     ["unins", "crashpad", "crashreport", "crashhandler", "crashsender", "crash_", "vc_redist", "dxsetup", "setup", "updater"];
 
-/// The program to start: the first file matching the catalog's preferred
-/// executables, else the likeliest program, shallowest first.
-pub fn find_executable(dir: &Path, preferred: &[String], os: &str) -> Option<PathBuf> {
+#[cfg(test)]
+fn find_executable(dir: &Path, preferred: &[String], os: &str) -> Option<PathBuf> {
+    find_program(dir, preferred, os, single_program(dir, || None).as_deref())
+}
+
+/// The program to start, when the player chose none, in this order: one the catalog names exactly; `single`, the
+/// program the app was installed with (`single_program`), when it fits one of the catalog's patterns; another that
+/// fits one; `single` whatever its name; the likeliest program, shallowest first.
+/// A setup or a tool by its name is installed for what it does to the folder, so as `single` it only goes before
+/// others of its kind. Never a setup that's kept and hasn't run (kept_setup.rs): the player is asked about that one.
+pub fn find_program(dir: &Path, preferred: &[String], os: &str, single: Option<&Path>) -> Option<PathBuf> {
     let mut files = walk(dir);
+    if let Some(setup) = crate::kept_setup::waiting(dir) {
+        files.retain(|p| !crate::kept_setup::same(p, &setup));
+    }
     files.sort_by_key(|p| (p.components().count(), p.to_string_lossy().to_lowercase()));
     let name = |p: &PathBuf| p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    if let Some(hit) = preferred_in(dir, &files, preferred) {
+    if let Some(hit) = catalogs_choice(dir, &files, preferred, single) {
         return Some(hit.clone());
     }
     // An AppImage's AppRun starts what's in the `usr` folder beside it. Without one, as a Birdman64 download has it
@@ -1213,7 +1344,7 @@ pub fn find_executable(dir: &Path, preferred: &[String], os: &str) -> Option<Pat
         })
     };
     // With nothing better: a Windows build a script starts, a Mac build that's a bare program rather than an .app.
-    found
+    let found = found
         .or_else(|| {
             files.iter().find(|p| {
                 let n = name(p);
@@ -1226,8 +1357,31 @@ pub fn find_executable(dir: &Path, preferred: &[String], os: &str) -> Option<Pat
             })
         })
         // Its setup or updater, when that's the only program it has: some apps are started by theirs.
-        .or_else(|| files.iter().filter(|_| os == "windows").find(|p| name(p).ends_with(".exe") && ONLY_PROGRAMS.iter().any(|h| name(p).starts_with(h))))
-        .cloned()
+        .or_else(|| files.iter().filter(|_| os == "windows").find(|p| name(p).ends_with(".exe") && ONLY_PROGRAMS.iter().any(|h| name(p).starts_with(h))));
+    let single = files.iter().find(|p| Some(p.as_path()) == single).filter(|p| {
+        let n = name(p);
+        match os {
+            "windows" => [".exe", ".bat", ".cmd"].iter().any(|end| n.ends_with(end)),
+            "macos" => is_unix_binary(p),
+            _ => linux(p, &n) || n.ends_with(".sh"),
+        }
+    });
+    single.filter(|single| found.is_none_or(|found| goes_before(single, found))).or(found).cloned()
+}
+
+/// Whether the program an app was installed with starts rather than `other`.
+fn goes_before(single: &Path, other: &Path) -> bool {
+    !is_helper_name(single) || is_helper_name(other)
+}
+
+/// The program in `files` the catalog's preferred ones say to start: one named exactly, else `single` when it fits a
+/// pattern, else the first that fits one.
+pub(crate) fn catalogs_choice<'a>(dir: &Path, files: &'a [PathBuf], preferred: &[String], single: Option<&Path>) -> Option<&'a PathBuf> {
+    let hit = preferred_in(dir, files, preferred)?;
+    let Some(single) = files.iter().find(|p| Some(p.as_path()) == single) else { return Some(hit) };
+    let exact: Vec<String> = preferred.iter().filter(|p| !p.contains(['*', '?', '['])).cloned().collect();
+    let fits = preferred_in(dir, std::slice::from_ref(single), preferred).is_some();
+    preferred_in(dir, files, &exact).or(Some(if fits && goes_before(single, hit) { single } else { hit }))
 }
 
 /// The first file matching the catalog's preferred programs, in their order. A pattern with a folder in it
@@ -1539,7 +1693,7 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
                     if depth < WALK_DEPTH {
                         next.push(path);
                     }
-                } else if path.file_name().is_some_and(|n| !n.to_string_lossy().starts_with(".quiver-")) {
+                } else if path.file_name().is_some_and(|n| !own_file(&n.to_string_lossy())) {
                     out.push(path);
                 }
             }
@@ -2171,6 +2325,409 @@ mod tests {
         assert!(!replaced_programs(dir.path(), "", program).contains(&"gen1recomp-nightly-linux-x86_64.AppImage".to_string()));
     }
 
+    /// What an update may take away, put back or start, with stand-in files through the real download and install.
+    mod single_program {
+        use super::*;
+
+        fn try_install(dir: &Path, version: &str, filename: &str, contents: &'static str, files_to_add: &[&str]) -> Result<Installed, String> {
+            let (port, _heard) = serve(move |_| format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{contents}", contents.len()));
+            let req = InstallRequest {
+                id: "game".into(),
+                url: format!("http://127.0.0.1:{port}/file"),
+                filename: filename.into(),
+                checksum: None,
+                folder: "game".into(),
+                dir: Some(dir.to_string_lossy().into()),
+                into: None,
+                files_to_add: files_to_add.iter().map(|f| f.to_string()).collect(),
+                version: version.into(),
+                preferred: vec![],
+                program: None,
+                github_token: None,
+                fallback_url: None,
+                cache: None,
+                run_setup: false,
+            };
+            let (_cancel, cancelled) = tokio::sync::watch::channel(false);
+            tauri::async_runtime::block_on(install(dir.parent().unwrap(), req, cancelled, |_| {}))
+        }
+
+        fn install_file(dir: &Path, version: &str, filename: &str, contents: &'static str) -> Installed {
+            try_install(dir, version, filename, contents, &[]).unwrap()
+        }
+
+        /// An app's folder with `files` in it, each holding its own name, that an earlier Quiver installed `version` in.
+        fn folder(version: &str, files: &[&str]) -> (tempfile::TempDir, PathBuf) {
+            let apps = tempfile::tempdir().unwrap();
+            let dir = apps.path().join("game");
+            fs::create_dir_all(&dir).unwrap();
+            for name in files {
+                fs::write(dir.join(name), name).unwrap();
+            }
+            fs::write(dir.join(VERSION_FILE), version).unwrap();
+            (apps, dir)
+        }
+
+        /// The files in an app's folder, less the ones Quiver keeps for itself.
+        fn names_in(dir: &Path) -> Vec<String> {
+            let names = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned());
+            let mut names: Vec<String> = names.filter(|n| !n.starts_with(".quiver-")).collect();
+            names.sort();
+            names
+        }
+
+        /// The name of the program Play starts.
+        fn started(dir: &Path, preferred: &[&str], os: &str) -> String {
+            let preferred: Vec<String> = preferred.iter().map(|p| p.to_string()).collect();
+            find_executable(dir, &preferred, os).unwrap().file_name().unwrap().to_string_lossy().into_owned()
+        }
+
+        #[test]
+        fn an_update_keeps_a_file_the_player_added_however_its_named() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "preview-7", "Game-0.1.0.AppImage", "7");
+            fs::write(dir.join("Game-9.9.9-preview.7.AppImage"), "theirs").unwrap();
+            install_file(&dir, "preview-8", "Game-0.2.0-preview.8.AppImage", "8");
+            assert!(dir.join("Game-9.9.9-preview.7.AppImage").exists(), "{:?}", names_in(&dir));
+        }
+
+        #[test]
+        fn a_program_never_takes_a_folders_place() {
+            for tag in ["preview.9", "preview-9"] {
+                let (_apps, dir) = folder("", &[]);
+                fs::create_dir(dir.join("Racer.AppImage")).unwrap();
+                fs::write(dir.join("Racer.AppImage/save.dat"), "theirs").unwrap();
+                install_file(&dir, tag, "Racer-preview.9.AppImage", "9");
+                assert!(dir.join("Racer.AppImage/save.dat").exists(), "the player's folder, at {tag}");
+                assert_eq!(names_in(&dir), ["Racer-preview.9.AppImage", "Racer.AppImage"]);
+            }
+        }
+
+        #[test]
+        fn a_release_with_a_file_where_theres_a_folder_changes_nothing() {
+            let root = tempfile::tempdir().unwrap();
+            let (from, to) = (root.path().join("from"), root.path().join("to"));
+            fs::create_dir_all(from.join("bin")).unwrap();
+            fs::create_dir_all(to.join("bin/saves")).unwrap();
+            fs::write(from.join("a.exe"), "new").unwrap();
+            fs::write(from.join("bin/saves"), "new").unwrap();
+            fs::write(to.join("a.exe"), "old").unwrap();
+            fs::write(to.join("bin/saves/save.dat"), "theirs").unwrap();
+            assert!(merge(&from, &to).is_err());
+            assert_eq!(fs::read_to_string(to.join("bin/saves/save.dat")).unwrap(), "theirs");
+            assert_eq!(fs::read_to_string(to.join("a.exe")).unwrap(), "old");
+        }
+
+        #[test]
+        fn quivers_own_files_are_never_written_through_a_link() {
+            for record in [".quiver-program", ".quiver-program.part", VERSION_FILE] {
+                let (apps, dir) = folder("", &[]);
+                let outside = apps.path().join("outside.txt");
+                fs::write(&outside, "theirs").unwrap();
+                let _ = fs::remove_file(dir.join(record));
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(&outside, dir.join(record)).unwrap();
+                #[cfg(windows)]
+                if let Err(e) = std::os::windows::fs::symlink_file(&outside, dir.join(record)) {
+                    eprintln!("no links without the right to make them: {e}");
+                    return;
+                }
+                install_file(&dir, "1.0", "Game.exe", "new");
+                assert_eq!(fs::read_to_string(&outside).unwrap(), "theirs", "{record}");
+            }
+        }
+
+        #[test]
+        fn a_version_in_a_name_never_chooses_between_an_archives_programs() {
+            for version in ["1", "2", "v1", "v2"] {
+                let (_apps, dir) = folder(version, &["Racer-1.exe", "Racer-2.exe"]);
+                assert_eq!(started(&dir, &[], "windows"), "Racer-1.exe", "at {version}");
+                let (_apps, dir) = folder(version, &["Racer-v1.exe", "Racer-v2.exe"]);
+                assert_eq!(started(&dir, &["*.exe"], "windows"), "Racer-v1.exe", "at {version}");
+            }
+        }
+
+        #[test]
+        fn the_installed_program_starts_before_one_that_only_ranks_higher() {
+            for (os, end) in [("windows", "exe"), ("linux", "AppImage")] {
+                let (_apps, dir) = folder("build-7", &[&format!("Alpha-r7.{end}")]);
+                install_file(&dir, "build-8", &format!("Beta-r8.{end}"), "8");
+                assert_eq!(started(&dir, &[], os), format!("Beta-r8.{end}"));
+                assert_eq!(started(&dir, &["none.exe"], os), format!("Beta-r8.{end}"), "nothing the catalog names is there");
+            }
+        }
+
+        #[test]
+        fn the_installed_program_starts_before_an_earlier_one_the_pattern_finds_first() {
+            let (_apps, dir) = folder("", &["Game-preview.6.AppImage"]);
+            install_file(&dir, "preview.7", "Game-preview.7.AppImage", "7");
+            assert_eq!(started(&dir, &["Game-*.AppImage"], "linux"), "Game.AppImage", "{:?}", names_in(&dir));
+        }
+
+        #[test]
+        fn quivers_own_files_are_never_a_program() {
+            let (_apps, dir) = folder("1.0", &["Game.exe"]);
+            install_file(&dir, "1.1", "Setup.exe", "setup");
+            assert_eq!(started(&dir, &["*"], "windows"), "Game.exe", "the installed one is a setup");
+            fs::write(dir.join(crate::flatpak::FILE), "").unwrap();
+            assert_eq!(started(&dir, &["*"], "windows"), "Game.exe", "nor another record");
+        }
+
+        #[cfg(windows)]
+        const SETUP: &str = "MZ stand-in, not a program: Nullsoft Install System";
+
+        #[cfg(windows)]
+        #[test]
+        fn a_setup_thats_kept_is_never_the_program_and_takes_no_game_away() {
+            for (filename, kept) in [("Game-Setup-1.1.exe", "Game-Setup.exe"), ("Other.exe", "Other.exe")] {
+                let (_apps, dir) = folder("", &[]);
+                install_file(&dir, "1.0", "Game-1.0.exe", "the game");
+                let installed = install_file(&dir, "1.1", filename, SETUP);
+                assert_eq!(installed.kept_setup.as_deref(), Some(kept));
+                assert!(installed.replaced.is_none(), "a program the player chose isn't swapped for the setup");
+                assert!(dir.join("Game.exe").is_file() && dir.join(kept).is_file(), "{:?}", names_in(&dir));
+                assert_eq!(recorded(&dir).unwrap().name, "Game.exe");
+                for preferred in [&[][..], &["*.exe"], &[kept]] {
+                    assert_eq!(started(&dir, preferred, "windows"), "Game.exe", "{preferred:?}");
+                }
+                assert_eq!(single_program(&dir, || Some(filename.into())), Some(dir.join("Game.exe")));
+                // The next release is a game again: it's in place of both.
+                install_file(&dir, "1.2", "Racer-1.2.exe", "the next game");
+                assert_eq!(names_in(&dir), ["Racer.exe"]);
+                assert_eq!(started(&dir, &[], "windows"), "Racer.exe");
+            }
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_setup_thats_kept_is_never_started() {
+            // On its own, in the game's place, and where an earlier Quiver wrote one down as the game.
+            for before in [None, Some("the game"), Some(SETUP)] {
+                let (_apps, dir) = folder("", &[]);
+                if let Some(before) = before {
+                    install_file(&dir, "1.0", "Game-1.0.exe", "x");
+                    fs::write(dir.join("Game.exe"), before).unwrap();
+                    let hash = crate::cache::hash_file(&dir.join("Game.exe")).unwrap();
+                    write_record(&dir, PROGRAM_FILE, &format!("{hash}\nGame.exe")).unwrap();
+                }
+                install_file(&dir, "1.1", "GAME-1.1.exe", SETUP);
+                assert!(!dir.join(PROGRAM_FILE).exists(), "{before:?}");
+                assert_eq!(find_executable(&dir, &["*.exe".into()], "windows"), None, "{before:?}");
+                assert_eq!(single_program(&dir, || Some("Game.exe".into())), None, "{before:?}");
+            }
+        }
+
+        #[test]
+        fn an_install_that_fails_part_way_leaves_a_program_and_the_next_one_tidies_up() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Alpha-r7.AppImage", "7");
+            // Fails at its last step, with its program in.
+            assert!(try_install(&dir, "build-8", "Beta-r8.AppImage", "8", &["../bad"]).is_err());
+            assert_eq!(started(&dir, &[], "linux"), "Beta-r8.AppImage", "{:?}", names_in(&dir));
+            install_file(&dir, "build-9", "Gamma-r9.AppImage", "9");
+            assert_eq!(names_in(&dir), ["Gamma-r9.AppImage"]);
+        }
+
+        #[test]
+        fn a_record_from_before_an_older_quiver_installed_the_same_release_isnt_used() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-8", "Beta-r8.AppImage", "8");
+            // An older Quiver puts in another of the release's files, and writes only the version.
+            fs::write(dir.join("Alpha-r8.AppImage"), "8").unwrap();
+            fs::write(dir.join(VERSION_FILE), "build-8").unwrap();
+            assert_eq!(started(&dir, &[], "linux"), "Alpha-r8.AppImage");
+        }
+
+        #[test]
+        fn a_short_tag_isnt_taken_out_of_a_longer_number() {
+            for (name, tag) in [("Game-1.7.exe", "7"), ("Game-3.1.2.exe", "1.2")] {
+                assert_eq!(without_version(name, tag), None, "{name} at {tag}");
+            }
+        }
+
+        #[test]
+        fn a_tag_and_a_file_that_write_the_version_differently_still_leave_one_program() {
+            // Each release's tag and file, as the player installs them: updates, 99 to 100, and back again.
+            for (preferred, releases) in [
+                (
+                    &["*.AppImage", "bfe-client"][..],
+                    &[
+                        ("preview-99", "Battlefront-Eternal-0.1.0-preview.99-linux-x86_64.AppImage"),
+                        ("preview-100", "Battlefront-Eternal-0.1.0-preview.100-linux-x86_64.AppImage"),
+                        ("preview-600", "Battlefront-Eternal-0.2.0-preview.600-linux-x86_64.AppImage"),
+                        ("preview-100", "Battlefront-Eternal-0.1.0-preview.100-linux-x86_64.AppImage"),
+                    ][..],
+                ),
+                (&[], &[("weekly-1", "Game-2026.12.20.AppImage"), ("weekly-2", "Renamed-r8.AppImage"), ("weekly-1", "Game-2026.12.20.AppImage")]),
+            ] {
+                let theirs = ["Game-1.0.4.AppImage.bak", "saves-0.1.0-preview.99.zip"];
+                let (_apps, dir) = folder("", &theirs);
+                for (tag, file) in releases {
+                    install_file(&dir, tag, file, "program");
+                    assert_eq!(started(&dir, preferred, "linux"), *file);
+                    let mut left = [*file, theirs[0], theirs[1]];
+                    left.sort_unstable();
+                    assert_eq!(names_in(&dir), left, "after {tag}");
+                }
+            }
+        }
+
+        #[test]
+        fn a_player_with_no_record_yet_keeps_every_file_and_starts_the_installed_one() {
+            let file = |n: u32, end: &str| format!("Game-0.1.0-preview.{n}-{end}");
+            for (os, end, preferred) in [("linux", "x86_64.AppImage", "*.AppImage"), ("windows", "win-x64.exe", "game-client.exe")] {
+                for (installed, other) in [(505, 504), (504, 505), (100, 99), (99, 100)] {
+                    let (_apps, dir) = folder(&format!("preview-{installed}"), &[&file(installed, end), &file(other, end)]);
+                    // From what the launcher keeps about the install: the download's name.
+                    let single = single_program(&dir, || Some(file(installed, end)));
+                    assert_eq!(find_program(&dir, &[preferred.into()], os, single.as_deref()), Some(dir.join(file(installed, end))));
+                    let done = install_file(&dir, "preview-506", &file(506, end), "new");
+                    assert_eq!(done.replaced, None);
+                    assert_eq!(names_in(&dir).len(), 3, "{:?}", names_in(&dir));
+                    assert_eq!(started(&dir, &[preferred], os), file(506, end));
+                }
+            }
+            // An archive's name is no program, nor is one that isn't there.
+            let (_apps, dir) = folder("1", &["game.zip"]);
+            assert_eq!(single_program(&dir, || Some("game.zip".into())), None);
+            assert_eq!(single_program(&dir, || Some("gone.exe".into())), None);
+        }
+
+        #[test]
+        fn a_program_changed_since_it_was_installed_is_kept() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Alpha-r7.AppImage", "7");
+            fs::write(dir.join("Alpha-r7.AppImage"), "the player's own build").unwrap();
+            assert_eq!(install_file(&dir, "build-8", "Beta-r8.AppImage", "8").replaced, None);
+            assert_eq!(names_in(&dir), ["Alpha-r7.AppImage", "Beta-r8.AppImage"]);
+        }
+
+        #[test]
+        fn an_archive_after_a_single_program_isnt_held_to_its_record() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Zeta-r7.exe", "7");
+            fs::write(dir.join("Game.exe"), "").unwrap();
+            assert_eq!(started(&dir, &[], "windows"), "Zeta-r7.exe");
+            // As installing an archive writes it.
+            fs::write(dir.join(VERSION_FILE), "build-8").unwrap();
+            assert_eq!(started(&dir, &[], "windows"), "Game.exe");
+        }
+
+        #[test]
+        fn the_catalogs_exact_name_comes_before_the_installed_program() {
+            let (_apps, dir) = folder("", &["game-client.exe"]);
+            install_file(&dir, "build-7", "Alpha-r7.exe", "7");
+            assert_eq!(started(&dir, &["*.exe", "game-client.exe"], "windows"), "game-client.exe");
+            assert_eq!(started(&dir, &["*.exe"], "windows"), "Alpha-r7.exe");
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_program_in_use_stays_and_the_new_one_starts() {
+            use std::os::windows::fs::OpenOptionsExt;
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Alpha-r7.exe", "7");
+            // Readable but not removable, as a running program's file is.
+            let running = fs::OpenOptions::new().read(true).share_mode(1).open(dir.join("Alpha-r7.exe")).unwrap();
+            let done = install_file(&dir, "build-8", "Beta-r8.exe", "8");
+            assert_eq!(done.replaced, None);
+            assert_eq!(names_in(&dir), ["Alpha-r7.exe", "Beta-r8.exe"]);
+            assert_eq!(started(&dir, &[], "windows"), "Beta-r8.exe");
+            drop(running);
+        }
+
+        #[test]
+        fn a_folder_reached_through_a_link_is_never_deleted() {
+            let root = tempfile::tempdir().unwrap();
+            let (from, to) = (root.path().join("from"), root.path().join("to"));
+            fs::create_dir_all(from.join("sub")).unwrap();
+            fs::write(from.join("a.exe"), "new").unwrap();
+            fs::write(from.join("sub/saves"), "new").unwrap();
+            fs::create_dir_all(to.join("real/saves")).unwrap();
+            fs::write(to.join("real/saves/save.dat"), "theirs").unwrap();
+            fs::write(to.join("a.exe"), "old").unwrap();
+            crate::own_copy::link_dir(&to.join("real"), &to.join("sub")).unwrap();
+            let merged = merge(&from, &to);
+            assert_eq!(fs::read_to_string(to.join("real/saves/save.dat")).ok().as_deref(), Some("theirs"));
+            assert!(merged.is_err());
+            assert_eq!(fs::read_to_string(to.join("a.exe")).unwrap(), "old", "nothing moved");
+            // Nor by the move itself.
+            assert!(move_into(&from, &to).is_err());
+            assert!(to.join("real/saves/save.dat").exists());
+        }
+
+        #[test]
+        fn a_file_takes_the_place_of_a_link_to_a_folder_only() {
+            let root = tempfile::tempdir().unwrap();
+            let (from, to, theirs) = (root.path().join("from"), root.path().join("to"), root.path().join("theirs"));
+            for dir in [&from, &to, &theirs] {
+                fs::create_dir_all(dir).unwrap();
+            }
+            fs::write(from.join("data"), "new").unwrap();
+            fs::write(theirs.join("save.dat"), "theirs").unwrap();
+            crate::own_copy::link_dir(&theirs, &to.join("data")).unwrap();
+            merge(&from, &to).unwrap();
+            assert_eq!(fs::read_to_string(to.join("data")).unwrap(), "new");
+            assert_eq!(fs::read_to_string(theirs.join("save.dat")).unwrap(), "theirs");
+        }
+
+        #[test]
+        fn a_first_install_that_fails_part_way_is_tidied_up_by_the_next() {
+            // A new folder, and one an earlier Quiver installed an archive in.
+            for version in ["", "build-6"] {
+                let (_apps, dir) = folder(version, &[]);
+                assert!(try_install(&dir, "build-7", "Alpha-r7.AppImage", "7", &["../bad"]).is_err());
+                install_file(&dir, "build-8", "Beta-r8.AppImage", "8");
+                assert_eq!(names_in(&dir), ["Beta-r8.AppImage"], "after {version:?}");
+            }
+        }
+
+        #[test]
+        fn an_archive_takes_the_single_programs_record_away() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Zeta-r7.exe", "7");
+            let mut tar = tar::Builder::new(Vec::new());
+            let mut header = tar::Header::new_ustar();
+            header.set_size(1);
+            header.set_mode(0o755);
+            tar.append_data(&mut header, "Game.exe", &b"8"[..]).unwrap();
+            let tar: &'static str = Box::leak(String::from_utf8(tar.into_inner().unwrap()).unwrap().into_boxed_str());
+            install_file(&dir, "build-8\n", "Game.tar", tar);
+            assert_eq!(started(&dir, &[], "windows"), "Game.exe", "{:?}", names_in(&dir));
+            assert!(!dir.join(PROGRAM_FILE).exists());
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[test]
+        fn marking_a_version_never_writes_through_a_link() {
+            let (apps, dir) = folder("", &[]);
+            let outside = apps.path().join("outside.txt");
+            fs::write(&outside, "theirs").unwrap();
+            fs::remove_file(dir.join(VERSION_FILE)).unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&outside, dir.join(VERSION_FILE)).unwrap();
+            #[cfg(windows)]
+            if let Err(e) = std::os::windows::fs::symlink_file(&outside, dir.join(VERSION_FILE)) {
+                eprintln!("no links without the right to make them: {e}");
+                return;
+            }
+            mark_version(&dir, "build-8").unwrap();
+            assert_eq!(fs::read_to_string(&outside).unwrap(), "theirs");
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[test]
+        fn a_record_another_tool_changed_the_line_ends_of_still_counts() {
+            let (_apps, dir) = folder("", &["Alpha.exe"]);
+            install_file(&dir, "build-7", "Beta-r7.exe", "7");
+            let record = fs::read_to_string(dir.join(PROGRAM_FILE)).unwrap();
+            fs::write(dir.join(PROGRAM_FILE), format!("{}\r\n", record.replace('\n', "\r\n"))).unwrap();
+            assert_eq!(started(&dir, &[], "windows"), "Beta-r7.exe");
+            install_file(&dir, "build-8", "Gamma-r8.exe", "8");
+            assert_eq!(names_in(&dir), ["Alpha.exe", "Gamma-r8.exe"]);
+        }
+    }
+
     #[test]
     fn updating_a_single_program_replaces_it_in_place() {
         let apps = tempfile::tempdir().unwrap();
@@ -2211,12 +2768,12 @@ mod tests {
         );
         let mut left: Vec<String> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         left.sort();
-        assert_eq!(left, [VERSION_FILE, program, "saves.dat"]);
+        assert_eq!(left, [PROGRAM_FILE, VERSION_FILE, program, "saves.dat"]);
         assert_eq!(fs::read_to_string(dir.join(program)).unwrap(), "new");
         assert_eq!(find_executable(&dir, &[], "linux").unwrap(), dir.join(program));
         // The next one goes over it, under the same name: nothing to take away.
         assert_eq!(update("v0.4.9", "gen1recomp-0.4.9-linux-x86_64.AppImage").replaced, None);
-        assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "v0.4.9");
+        assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap().trim(), "v0.4.9");
         assert!(dir.join(program).is_file() && dir.join("saves.dat").is_file());
     }
 

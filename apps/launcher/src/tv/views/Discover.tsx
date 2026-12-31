@@ -8,6 +8,7 @@
  * downloads it in one press. Pages load as focus nears the end.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
 import { GENRES, type Entry, type Genre, type Sort } from "@quiverlauncher/api";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
@@ -207,6 +208,11 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const [genres, setGenres] = useState(state.genres);
   const [consoleId, setConsoleId] = useState(state.consoleId);
   const [zone, setZone] = useState<"consoles" | "grid">("grid");
+  /**
+   * A press that moves between the grid and the consoles' row draws at once: the next press can come before React's own
+   * render, and went to what had them before (Up then Left went to the last game, not Filter/Sort).
+   */
+  const moveZone = (to: "consoles" | "grid") => flushSync(() => setZone(to));
   const [focusFilter, showFocusFilter] = useState(false);
   const focusFilterRef = useRef(false);
   const setFocusFilter = (on: boolean) => {
@@ -379,10 +385,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           else showConsole(consoleChips[Math.min(consoleChips.length - 1, now() + 1)].id);
         } else if (action === "accept") {
           if (focusFilterRef.current) setChoosing(true);
-          else setZone("grid");
+          else moveZone("grid");
         } else if (action === "down" || action === "back") {
           setFocusFilter(false);
-          setZone("grid");
+          moveZone("grid");
         }
       },
       hints: () => [
@@ -563,7 +569,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           onGot(app);
         }}
         active={active && zone === "grid" && !choosing}
-        onEdge={(a) => a === "up" && setZone("consoles")}
+        onEdge={(a) => a === "up" && moveZone("consoles")}
         onNearEnd={filter !== "inLibrary" ? loadMore : undefined}
         onPointerFocus={() => {
           onPointerFocus?.();

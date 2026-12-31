@@ -111,7 +111,7 @@ fn inside(dir: &Path, rel: &str) -> Option<PathBuf> {
     }
     // "Game.exe:part" is a hidden part of Game.exe to Windows, not a file.
     let text = rel.to_string_lossy().to_lowercase();
-    if text.contains(':') || text.starts_with(".quiver-") {
+    if text.contains(':') || crate::install::own_file(&text) {
         return None;
     }
     let linked = rel.ancestors().skip(1).filter(|a| !a.as_os_str().is_empty()).any(|a| crate::own_copy::is_link(&dir.join(a)));
@@ -147,17 +147,21 @@ fn read(dir: &Path) -> Option<Kept> {
     is_file(&file).then(|| serde_json::from_slice(&fs::read(file).ok()?).ok()).flatten()
 }
 
-/// Writes the record: whole or not at all, and in place of a link by its name rather than through it.
+/// The setup kept in an app's folder that hasn't run, for Play to leave alone. Off Windows it's a file as any other.
+pub fn waiting(dir: &Path) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    inside(dir, &read(dir)?.program).filter(|p| is_file(p))
+}
+
+/// Whether two paths name one file to Windows, where "GAME.exe" is Game.exe.
+pub fn same(a: &Path, b: &Path) -> bool {
+    a.components().count() == b.components().count() && a.components().zip(b.components()).all(|(a, b)| a.as_os_str().eq_ignore_ascii_case(b.as_os_str()))
+}
+
 fn write(dir: &Path, kept: &Kept) -> io::Result<()> {
-    let part = dir.join(format!("{FILE}.part"));
-    // One an install cut short left, or a link.
-    let _ = fs::remove_file(&part);
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&part)?;
-    let written = io::Write::write_all(&mut file, &serde_json::to_vec(kept)?).and_then(|()| file.sync_all());
-    drop(file);
-    written.and_then(|()| fs::rename(&part, dir.join(FILE))).inspect_err(|_| {
-        let _ = fs::remove_file(&part);
-    })
+    crate::install::write_record(dir, FILE, &serde_json::to_string(kept)?)
 }
 
 /// Records what an install just put in the app's folder: the setup it is, or that it isn't one. An earlier release's
