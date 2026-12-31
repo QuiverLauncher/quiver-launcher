@@ -28,6 +28,13 @@ const flashed = (s, text) => s.until(() => s.page.evaluate((t) => window.__flash
 
 /** A controller's press: down, then up. */
 const press = (s, key) => s.tap(key);
+/** Several presses in one trip to the page, with no time to draw between them. */
+const burst = (s, ...keys) =>
+  s.page.evaluate((keys) => {
+    for (const key of keys)
+      for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+    return new Promise((done) => setTimeout(done));
+  }, keys);
 
 test("the top bar's TV button opens TV mode over the desktop, and its Settings go back", async () => {
   const s2 = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
@@ -770,23 +777,16 @@ test("TV Settings: presses quicker than the screen draws each go to where the on
   });
   try {
     const { page } = s2;
-    /** Several presses in one trip to the page, with no time to draw between them. */
-    const burst = (...keys) =>
-      page.evaluate((keys) => {
-        for (const key of keys)
-          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
-        return new Promise((done) => setTimeout(done));
-      }, keys);
     await press(s2, "Start");
     const focused = page.locator(".tv-settings .tv-settings-list li.focused");
     await focused.filter({ hasText: "Updates when playing" }).waitFor();
 
     // To the tabs and back down into the list, then on to its second row.
-    await burst("DPadUp", "DPadDown", "DPadDown");
+    await burst(s2, "DPadUp", "DPadDown", "DPadDown");
     await focused.filter({ hasText: "After getting a game" }).waitFor();
 
     // Up to the tabs, then Right twice: past General (where spatial.ts takes over) to UI, with no setting changed.
-    await burst("DPadUp", "DPadUp", "DPadRight", "DPadRight");
+    await burst(s2, "DPadUp", "DPadUp", "DPadRight", "DPadRight");
     await page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: /^UI$/ }).waitFor();
     assert.equal(await s2.app.execute(() => window.__files.settings.tv.updateBehavior ?? "ask"), "ask", "Right went to the tabs, not the setting under them");
   } finally {
@@ -931,6 +931,82 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "README" }).waitFor();
     await press(s2, "LeftTrigger");
     await s2.page.locator(".tv-details-tabs [aria-selected='true']", { hasText: "Overview" }).waitFor();
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    const tab = (name) => page.locator(".tv-details-tabs [aria-selected='true']", { hasText: name }).waitFor();
+    const button = (name) => page.locator(".tv-details-button.focused", { hasText: name }).waitFor();
+    await press(s2, "North");
+    await button("Play");
+    await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
+
+    // Along the tabs to Feedback, then down into it and on to its third filter.
+    await press(s2, "DPadUp");
+    await press(s2, "DPadRight");
+    await tab("README");
+    await press(s2, "DPadRight");
+    await tab("Feedback");
+    await page.locator(".tv-details-feedback article").first().waitFor();
+    await burst(s2, "DPadDown", "DPadRight", "DPadRight");
+    await page.locator(".tv-details-feedback [role='tab'][aria-selected='true']", { hasText: "Issues (1)" }).waitFor();
+
+    // Back up to the tabs and left: README, not Feedback's filter before.
+    await burst(s2, "DPadUp", "DPadLeft");
+    await tab("README");
+
+    // Down into README, LB to Overview, then right along its buttons.
+    await burst(s2, "DPadDown", "LeftTrigger", "DPadRight");
+    await tab("Overview");
+    await button("2 ways to play");
+
+    // Options opens on its first row: Down goes to the second, and once B closes it, Right goes along the buttons again.
+    await burst(s2, "West", "DPadDown");
+    await page.locator(".tv-options-drawer .tv-drawer-row.focused[data-row-id='ways-to-play']").waitFor();
+    await burst(s2, "East", "DPadRight");
+    await page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    await button("Saves");
+
+    // B closes the Saves just opened, not the page under it.
+    await burst(s2, "South", "East", "DPadRight");
+    await button("Mods");
+    assert.equal(await page.locator(".tv-saves").count(), 0);
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details of a pack: Down then a quick A plays the game it moved to, not the whole pack", async () => {
+  const s2 = await openApp({
+    prepare: (api) =>
+      api.setEntry("test-port", {
+        games: [
+          { id: "g1", title: "Alpha Quest", slug: "alpha-quest", portGameId: "alpha" },
+          { id: "g2", title: "Beta Odyssey", slug: "beta-odyssey", portGameId: "beta" },
+        ],
+      }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").getByText("Alpha Quest", { exact: true }).waitFor();
+    await burst(s2, "DPadDown", "South");
+    const launches = () => s2.app.execute(() => window.__calls.filter((c) => c.cmd === "launch").map((c) => c.args));
+    await s2.until(async () => (await launches()).length > 0);
+    assert.match(JSON.stringify(await launches()), /"portGameId":"alpha"/);
   } finally {
     await s2.close();
   }

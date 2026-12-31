@@ -1,5 +1,6 @@
 /** What every TV mode view shares while it's open. */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import type { Bridge } from "./useBridge";
 import type { TvSettings } from "./settings";
 import type { ConsoleCatalog } from "./consoles/consoles";
@@ -41,6 +42,15 @@ export type Tv = {
 
 export const TvContext = createContext<Tv | null>(null);
 export const useTv = () => useContext(TvContext)!;
+
+/**
+ * For a handler whose presses move the controls elsewhere (to a tab, a drawer, another page): draws what a press did
+ * before the next one, which can come sooner than React's own render and went to what had them before.
+ */
+export const atOnce =
+  <A extends unknown[]>(run: (...args: A) => void) =>
+  (...args: A) =>
+    flushSync(() => run(...args));
 
 /**
  * Puts a handler on the input stack while the component is mounted (and

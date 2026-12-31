@@ -14,7 +14,7 @@ import { resolvePackGames } from "../../packs";
 import { useGameArts } from "../../game-art";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useTv, useInputHandler } from "../context";
+import { atOnce, useTv, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 import type { TvApp } from "../bridge";
 import { isInstalled } from "../bridge";
@@ -256,7 +256,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "tabPrev") return stepDetailsTab(-1);
         if (action === "tabNext") return stepDetailsTab(1);
         if (tabsFocusedRef.current && detailTabs.length > 1) {
@@ -313,7 +313,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
         else if (action === "secondary") setSub("options");
         else if (action === "menu") onMenu?.();
         else if (action === "back" || action === "details") goBack();
-      },
+      }),
       hints: (): ButtonHint[] => {
         if (tabsFocused && detailTabs.length > 1) {
           return [
@@ -629,7 +629,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
           onClose={() => setSub((now) => (now === "version" ? null : now))}
         />
       )}
-      {sub === "console" && <ConsolePicker app={app} onClose={() => setSub(null)} />}
+      {sub === "console" && <ConsolePicker app={app} onClose={atOnce(() => setSub(null))} />}
       {sub === "port-settings" && <TvPortSettings app={app} state={portSettings} onClose={() => setSub(null)} />}
       {sub === "launch-options" && <TvLaunchOptions app={app} onClose={() => setSub(null)} onNotice={setNotice} />}
       {sub === "saves" && <TvSaves app={app} onClose={() => setSub(null)} />}
