@@ -201,7 +201,12 @@ export function SourcedImage({
   );
 }
 
-/** An app's or game's art, or a gamepad when there's none or it doesn't load. */
+/**
+ * An app's or game's art, or a gamepad when there's none or it doesn't load.
+ * In a link or button, its picture lets the mouse through to the box around it, which stays: WebKit drops a click whose
+ * pressed element is taken away before the button is let go, as a picture that doesn't load is. Elsewhere it keeps the
+ * mouse, for a browser's own menu on a picture.
+ */
 export function Artwork({
   src,
   sources,
@@ -230,7 +235,7 @@ export function Artwork({
       {src && !failed ? (
         <SourcedImage
           key={src}
-          className={coverPhoto ? "size-full object-cover [filter:none]" : "size-full object-contain [filter:drop-shadow(0_10px_10px_var(--ql-artwork-shadow))]"}
+          className={`in-[:is(a,button,[role=button])]:pointer-events-none ${coverPhoto ? "size-full object-cover [filter:none]" : "size-full object-contain [filter:drop-shadow(0_10px_10px_var(--ql-artwork-shadow))]"}`}
           sources={sources?.length ? sources : [{ src }]}
           alt={t`${name} artwork`}
           priority={priority}

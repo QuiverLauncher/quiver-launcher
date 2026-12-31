@@ -422,6 +422,17 @@ function homeSpot(): HTMLElement | undefined {
 }
 
 let readied = false;
+/** What the app put the focus on by itself (readyFocus), till the player presses anything: not their pick (group-row.tsx). */
+let placed: HTMLElement | null = null;
+export const isPlaced = (el: Element) => el === placed;
+/** The focus the app put down taken on to `to`, unless something else has it by now. */
+export function movePlaced(to: HTMLElement) {
+  const now = document.activeElement;
+  if (now !== placed && now !== document.body) return;
+  placed = to;
+  moveFocus(to);
+}
+
 /**
  * With a controller there as the library comes, the focus on its start, once, so Confirm plays at once. Not over what
  * already has it, and called again while there's nothing to put it on yet.
@@ -433,6 +444,7 @@ export function readyFocus() {
   const start = libraryStart(candidates());
   if (!start) return;
   readied = true;
+  placed = start;
   moveFocus(start);
 }
 
@@ -1013,7 +1025,8 @@ export function buttonsNow(): [Action, string][] {
             ? t({ message: "Unselect", comment: "Controller hint: what Confirm does on an app selected in the library, taking it out of those selected" })
             : t({ message: "Select", comment: "Controller hint: what Confirm does on any other control" })
         : play
-          ? play.innerText.trim() || t({ message: "Play", comment: "Controller hint: what Confirm does on a library card" })
+          // Not drawn yet, on a card only just there: its innerText is empty till it is.
+          ? play.innerText.trim() || play.textContent?.trim() || t({ message: "Play", comment: "Controller hint: what Confirm does on a library card" })
           : focused.matches("article .card-open")
             ? t({ message: "Open", comment: "Controller hint: what Confirm does on an app card" })
             : t({ message: "Select", comment: "Controller hint: what Confirm does on any other control" });
@@ -1916,6 +1929,7 @@ export function startSpatialNavigation() {
     (e) => {
       // Some keydowns name no key, as autofill's can: nothing was pressed.
       if (!e.key || suspended) return;
+      if (!MODIFIERS.has(e.key)) placed = null;
       if (capture?.kind === "pad" && e.key === "Escape") {
         e.stopImmediatePropagation();
         return finish(null);
@@ -1989,7 +2003,7 @@ export function startSpatialNavigation() {
   window.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "touch" && takesText(e.target)) edit(e.target);
   });
-  window.addEventListener("pointerdown", () => ((pointing = true), markSide(null), queueHalo()), true);
+  window.addEventListener("pointerdown", () => ((placed = null), (pointing = true), markSide(null), queueHalo()), true);
   // Only a real move, not one the browser makes up as the page scrolls under a resting mouse.
   // The box goes with it: never the controller's box and the mouse's pick both at once.
   window.addEventListener("pointermove", (e) => (e.movementX || e.movementY) && (navigating(false), setPadLook(false), pointing || ((pointing = true), queueHalo())), { passive: true });
@@ -2024,6 +2038,7 @@ export function startSpatialNavigation() {
     if (!down) return void (scroll && glide(0));
     if (capture?.kind === "pad") return finish(key);
     if (!padOn || suspended || !document.hasFocus()) return; // A game is running in front, or TV mode has it.
+    placed = null;
     setPadUsed(true);
     if (rowStick(key, action)) {
       setPadLook(true);
