@@ -763,6 +763,14 @@ msgid "{feedbackShare}% runs well"
 msgstr ""
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{file} can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file."
+msgstr "{file} 無法覆蓋安裝到用 Windows 安裝程式（MSI）安裝的應用程式上。請先解除安裝該應用程式，再安裝此檔案。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{file} is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."
+msgstr "{file} 是 Windows 安裝程式（MSI），無法覆蓋目前安裝的檔案。請先解除安裝該應用程式，再安裝此檔案。"
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{file} was removed from {listed} by its developer."
 msgstr "開發者已從 {listed} 中移除 {file}。"
 
@@ -11140,6 +11148,10 @@ msgstr "Quiver 會檢查遊戲是否接受此副本。"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files."
 msgstr "Quiver 會檢查你的副本，並將其放到遊戲讀取的位置，除非遊戲本身會提示你提供檔案。Quiver 絕不會下載遊戲檔案。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Quiver couldn't find {file} in this release. Try again, or choose another file."
+msgstr "Quiver 在此版本中找不到 {file}。請重試，或選擇其他檔案。"
 
 #: ../../apps/launcher/src/music.ts
 msgid "Quiver couldn't open that music file. It may have been moved or deleted."

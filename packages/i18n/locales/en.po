@@ -762,6 +762,14 @@ msgid "{feedbackShare}% runs well"
 msgstr "{feedbackShare}% runs well"
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{file} can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file."
+msgstr "{file} can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{file} is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."
+msgstr "{file} is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{file} was removed from {listed} by its developer."
 msgstr "{file} was removed from {listed} by its developer."
 
@@ -11139,6 +11147,10 @@ msgstr "Quiver checks it's a copy the game takes."
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files."
 msgstr "Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Quiver couldn't find {file} in this release. Try again, or choose another file."
+msgstr "Quiver couldn't find {file} in this release. Try again, or choose another file."
 
 #: ../../apps/launcher/src/music.ts
 msgid "Quiver couldn't open that music file. It may have been moved or deleted."

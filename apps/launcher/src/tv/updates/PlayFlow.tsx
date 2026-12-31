@@ -64,7 +64,7 @@ export function usePlayFlow({ bridge, settings, router, gate, inGame, asking, la
     const outcome = await latest.current.bridge.updateAndWait(app.id);
     if (current.current !== mine) return;
     if (typeof outcome === "object") setFlow({ kind: "failed", app, error: outcome.error });
-    else if (outcome === "installed" || outcome === "needs-choice") setFlow({ kind: "settled", id: app.id, start: outcome === "installed" });
+    else if (outcome === "installed" || outcome === "unchanged" || outcome === "needs-choice") setFlow({ kind: "settled", id: app.id, start: outcome !== "needs-choice" });
     // The player's own no to the update: nothing was installed, and nothing starts.
     else setFlow(null);
   }

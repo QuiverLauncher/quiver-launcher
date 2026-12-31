@@ -290,7 +290,7 @@ const Tile = memo(function Tile({
   // Play, or Get, as the large round button in the card's corner, which the names make room for (app.css).
   const round = !busy && !pulled && Boolean(install || gettable);
   const open = () => onOpen(entry.packParent ?? entry);
-  const get = (e: Entry) => void now.current.get(entry.packParent ?? e);
+  const get = (e: Entry) => now.current.get(entry.packParent ?? e);
   const pack = entry.packGame ? { portGameId: entry.packGame.portGameId, gameId: entry.packGame.gameId } : undefined;
   const play = () => void now.current.play(entry.id, undefined, undefined, undefined, undefined, pack);
   // Plain names for the sentences below to put in place.

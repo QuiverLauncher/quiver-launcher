@@ -105,7 +105,6 @@ test("a file Quiver doesn't offer whose virus scan isn't finished says so, and s
   const s = await open(process.env.SHOT_DIR && `${process.env.SHOT_DIR}/which-download-scan-pending.png`, SCAN_PENDING);
   try {
     const dialog = s.page.locator(".choose");
-    await dialog.getByRole("button", { name: "Show all files" }).click();
     const file = dialog.locator(".choices button").filter({ hasText: "Port-windows-x64.zip" });
     assert.match(await file.innerText(), /Windows · Virus scan not finished/);
     assert.doesNotMatch(await file.innerText(), /Not approved/);
@@ -620,15 +619,26 @@ test("a remembered pick of another system's file never installs one by itself la
   } finally {
     await asks.close();
   }
-  // An automatic update takes this computer's build when there is one, and waits quietly when there isn't.
+  // An automatic update takes this computer's build when there is one.
   const own = await updating(ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"], ["Port-win.zip", "windows"]) }), true);
   try {
     assert.equal(await installedFile(own), "Port-win.zip");
   } finally {
     await own.close();
   }
-  // So does one where Quiver doesn't offer the file picked: it's still the player's to choose, as #726 has it.
-  for (const release of [ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"]) }), ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]), otherAssets: unticked(["Port-server-linux.zip", "linux"]) })]) {
+  // Nor when the file picked before is one Quiver doesn't offer now.
+  for (const autoUpdates of [true, false]) {
+    const s = await updating(ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]), otherAssets: unticked(["Port-server-linux.zip", "linux"]) }), autoUpdates);
+    try {
+      if (!autoUpdates) await clickMenu(s, "Update to v1.0.0");
+      assert.equal(await installedFile(s), "Port-win.zip");
+      assert.equal(await s.page.locator(".choose").count(), 0);
+    } finally {
+      await s.close();
+    }
+  }
+  // With nothing for this computer, it waits quietly.
+  for (const release of [ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"]) }), ONLY_OTHERS()]) {
     const s = await updating(release, true);
     try {
       await s.page.locator('article[data-slug="test-port"]').first().waitFor();
@@ -782,6 +792,123 @@ test("Unpin and install keeps the pin when the release has nothing for this comp
     }
   } finally {
     await s.close();
+  }
+});
+
+test("Install shows only this computer's file when Quiver doesn't offer it, not another system's it does", async () => {
+  const s = await openOnlyOthers(ONLY_OTHERS({ assets: files(["Port-linux.zip", "linux"], ["Port-macos.zip", "macos"]), otherAssets: unticked(["Port-win.zip", "windows"], ["Port-server-linux.zip", "linux"]) }));
+  try {
+    await clickMenu(s, "Install");
+    const choices = s.page.locator(".choose .choices button");
+    await choices.first().waitFor();
+    assert.deepEqual((await choices.allInnerTexts()).map((text) => /Port\S+/.exec(text)[0]), ["Port-win.zip"]);
+    assert.equal(await s.page.locator(".choose").getByRole("button", { name: "Show all files" }).count(), 0);
+    await choices.first().click();
+    const prompt = s.page.locator(".unverified-prompt");
+    await prompt.getByText("Install a file Quiver doesn't offer?").waitFor();
+    assert.equal(await installCalls(s), 0);
+    await prompt.getByRole("button", { name: "Install anyway" }).click();
+    assert.equal(await installedFile(s), "Port-win.zip");
+  } finally {
+    await s.close();
+  }
+});
+
+test("Install says a release files filter that only keeps other systems' files is why there's nothing to install", async () => {
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1, overrides: { releaseFiles: "linux" } }] },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setReleases("test-port", [ONLY_OTHERS({ assets: files(["Port-linux.zip", "linux"], ["Port-win.zip", "windows"]) })]),
+  });
+  try {
+    await clickMenu(s, "Install");
+    await s.page.getByText(/None of this release's files match your release files filter/).first().waitFor();
+    assert.equal(await s.page.locator(".choose").count(), 0);
+    assert.equal(await installCalls(s), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a file picked on the Releases tab that can't go over the kind installed installs nothing in its place", async () => {
+  const zips = files(["Port-linux.zip", "linux"], ["Port-win.zip", "windows"]);
+  const msi = ["Port-setup.msi", "windows"];
+  const was = { version: "0.9.0", releasedAt: 1, folder: "test-port", executables: ["port.exe"] };
+  for (const [install, release, file, says] of [
+    [was, { assets: zips, otherAssets: unticked(msi) }, "Port-setup.msi", "Port-setup.msi is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."],
+    [was, { assets: [...zips, ...files(msi)] }, "Port-setup.msi", "Port-setup.msi is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."],
+    [{ ...was, installer: "msi" }, { assets: files(msi), otherAssets: unticked(["Port-win.zip", "windows"]) }, "Port-win.zip", "Port-win.zip can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file."],
+  ]) {
+    const s = await openApp({
+      state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: { [ID]: install } },
+      config: { os: "windows", arch: "x64" },
+      prepare: (api) => api.setReleases("test-port", [ONLY_OTHERS(release)]),
+    });
+    try {
+      const card = await onReleases(s, "1.0.0");
+      const unoffered = card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ });
+      if (await unoffered.count()) await unoffered.click();
+      await card.locator("button.download", { hasText: file }).click();
+      await s.page.waitForFunction((text) => window.__calls.some((c) => c.cmd === "install") || document.body.innerText.includes(text), says);
+      assert.equal(await installCalls(s), 0);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("a file picked on the Releases tab that can't be found again installs nothing in its place", async () => {
+  const s = await openOnlyOthers(ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]), otherAssets: unticked(["Port-alt.zip", "windows"]) }));
+  try {
+    const card = await onReleases(s, "1.0.0");
+    await card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ }).click();
+    // Taken out of the release since the tab was read.
+    s.api.setReleases("test-port", [ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]) })]);
+    await card.locator("button.download", { hasText: "Port-alt.zip" }).click();
+    await s.page.waitForFunction(() => window.__calls.some((c) => c.cmd === "install") || document.body.innerText.includes("Quiver couldn't find Port-alt.zip in this release."));
+    assert.equal(await installCalls(s), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a pin goes only once a release is really installed over a withdrawn one", async () => {
+  const open = (version, releasedAt) =>
+    openApp({
+      state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: { [ID]: { version, releasedAt, folder: "test-port", executables: ["port.exe"], updates: "pinned" } } },
+      config: { os: "windows", arch: "x64" },
+      prepare: (api) => (api.setReleases("test-port", [ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]) })]), api.setEntry("test-port", { withdrawn: [{ version, reason: "Broken." }] })),
+    });
+  const unpin = async (s, onPage) => {
+    await s.page.locator('article[data-slug="test-port"]').first().hover();
+    if (onPage) await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await s.page.getByRole("button", { name: /^Unpin and / }).first().click();
+  };
+  for (const onPage of [false, true]) {
+    // Newer than the release Quiver offers: nothing goes over it.
+    const newer = await open("2.0.0", RELEASE.releasedAt + 1);
+    try {
+      await unpin(newer, onPage);
+      await newer.page.getByText(/already has v2\.0\.0/).first().waitFor();
+      await newer.page.waitForTimeout(500);
+      assert.equal(await installCalls(newer), 0);
+      assert.ok((await updatesSaved(newer)).every((u) => u === "pinned"));
+    } finally {
+      await newer.close();
+    }
+  }
+  // Older, it updates: a setup program kept for later leaves what's installed, and its pin; one that's in takes the pin off.
+  for (const [done, updates] of [[{ keptSetup: {} }, "pinned"], [{}, null]]) {
+    const s = await open("0.9.0", 1);
+    try {
+      await unpin(s, false);
+      await installedFile(s);
+      await s.page.evaluate(([id, more]) => window.__installs.get(id).resolve({ dir: "/games/test-port", version: "1.0.0", installer: null, program: null, location: null, restart: false, ...more }), [ID, done]);
+      await s.page.waitForTimeout(700);
+      assert.equal((await updatesSaved(s)).at(-1), updates);
+    } finally {
+      await s.close();
+    }
   }
 });
 
