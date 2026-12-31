@@ -18,6 +18,20 @@ export const FAST_AFTER = 800;
 export const TAB_REPEAT_DELAY = 260;
 export const TAB_REPEAT_EVERY = 95;
 
+/** The most of a repeat's delay kept back for a release to be heard in. */
+const RELEASE_ROOM = 50;
+
+/**
+ * Runs a held control's next repeat after `delay`, giving `keep` the timer to clear when it's let go. When a press keeps
+ * the page busy past the delay, WebKit runs the overdue timer before the release waiting behind it, and one tap moved
+ * twice. So the last of the delay is a timer of its own, started only once the first has run: the release is heard
+ * between them. A quarter of a short delay at most, so that a slow redraw doesn't slow a held direction.
+ */
+export function repeatAfter(delay: number, keep: (timer: ReturnType<typeof setTimeout>) => void, run: () => void) {
+  const room = Math.min(RELEASE_ROOM, Math.floor(delay / 4));
+  keep(setTimeout(() => keep(setTimeout(run, room)), delay - room));
+}
+
 const isTabStep = (a: InputAction) => a === "tabPrev" || a === "tabNext";
 
 export class RepeatFilter {
@@ -59,13 +73,14 @@ export class RepeatFilter {
   }
 
   private schedule(action: InputAction, since: number, delay: number, tab: boolean) {
-    this.timers.set(
-      action,
-      setTimeout(() => {
+    repeatAfter(
+      delay,
+      (timer) => this.timers.set(action, timer),
+      () => {
         this.emit({ action, phase: "repeat" });
         const nextDelay = tab ? TAB_REPEAT_EVERY : this.now() - since >= FAST_AFTER ? REPEAT_FAST : REPEAT_EVERY;
         this.schedule(action, since, nextDelay, tab);
-      }, delay),
+      },
     );
   }
 

@@ -100,6 +100,123 @@ test("a port's settings show in groups, greyed out where they don't apply, with 
   assert.deepEqual(s.errors, []);
 });
 
+/**
+ * Goes from Overview, once loaded, to the shorter Settings, and to its foot with `down`. In one trip to the page, so
+ * the scroll comes before the page lets go of Overview's height, however busy the computer is.
+ */
+const toSettings = async ({ down }) => {
+  await page.getByRole("tab", { name: "Settings" }).waitFor();
+  await page.waitForFunction(() => document.querySelector(".app-content")?.offsetHeight > 600);
+  const held = await page.evaluate(async (down) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    // Overview's height seen by the page's own ResizeObserver first.
+    await frame();
+    await frame();
+    [...document.querySelectorAll("[role=tab]")].find((tab) => tab.textContent.trim() === "Settings").click();
+    while (!document.querySelector(".port-settings-advanced")) await frame();
+    const main = document.querySelector(".shell > main");
+    if (down) main.scrollTop = main.scrollHeight;
+    const panel = document.querySelector(".port-settings");
+    return panel.closest(".app-content").offsetHeight - panel.offsetHeight;
+  }, down);
+  assert.ok(held > 100, `Settings is held at Overview's height, ${held}px more than its own`);
+};
+/** Scrolls up by `by` and waits for the page to let go of that much of the height it's held at. Where the button was in each frame, less the scroll. */
+const scrollUp = (by) =>
+  page.evaluate(async (by) => {
+    const main = document.querySelector(".shell > main");
+    const button = document.querySelector(".port-settings-advanced");
+    const panel = document.querySelector(".port-settings");
+    const content = panel.closest(".app-content");
+    const tops = [];
+    const watch = async (frames, until = () => false) => {
+      const end = performance.now() + 8000;
+      for (let i = 0; i < frames && !until() && performance.now() < end; i++) {
+        tops.push(Math.round(button.getBoundingClientRect().top));
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    await watch(40);
+    const [height, foot] = [content.offsetHeight, main.scrollTop];
+    main.scrollTop = foot - by;
+    const before = tops.splice(0);
+    await watch(Infinity, () => content.offsetHeight < height);
+    await watch(10);
+    return { tops: [...before, ...tops.map((top) => top - by)], gone: height - content.offsetHeight, left: content.offsetHeight - panel.offsetHeight, at: main.scrollTop };
+  }, by);
+const spread = (tops) => Math.max(...tops) - Math.min(...tops);
+/** Nothing is left of the last tab's height. */
+const letGo = () =>
+  page.waitForFunction(() => {
+    const panel = document.querySelector(".port-settings");
+    return panel.closest(".app-content").offsetHeight - panel.offsetHeight <= 1;
+  });
+
+test("scrolled down in a tab shorter than the last one, the page stays where it is once the tab has come", async () => {
+  await settingsAre(structuredClone(VIEW));
+  await openPage();
+  await toSettings({ down: true });
+  const { tops, gone, left } = await scrollUp(60);
+  assert.ok(spread(tops) <= 1, `the button moves only as the page is scrolled: ${[...new Set(tops)]}`);
+  assert.ok(Math.abs(gone - 60) <= 1, `the page lets go of what was scrolled up, 60px: ${gone}px`);
+  assert.ok(left > 1, "and keeps what its place still needs");
+  await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
+  await letGo();
+  assert.deepEqual(s.errors, []);
+});
+
+test("in a window tall enough for the whole page, a tab shorter than the last one keeps none of its height", async () => {
+  try {
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await settingsAre(structuredClone(VIEW));
+    await openPage();
+    await toSettings({ down: false });
+    await letGo();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+test("scrolled down in a tab shorter than the last one, a window made taller and small again leaves none of its height", async () => {
+  try {
+    await settingsAre(structuredClone(VIEW));
+    await openPage();
+    await toSettings({ down: true });
+    await scrollUp(60);
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await page.waitForFunction(() => document.querySelector(".shell > main").scrollTop === 0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await letGo();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
+test("Back from a page opened over a tab shorter than the last one finds it where it was scrolled to", async () => {
+  await settingsAre(structuredClone(VIEW));
+  await openPage();
+  await toSettings({ down: true });
+  const { at } = await scrollUp(65);
+  await page.locator(".topbar").getByRole("button", { name: "Settings" }).click();
+  await page.locator(".port-settings").waitFor({ state: "hidden" });
+  // The page under it told of its scroll to the top, as it is by the time a player goes back.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+  });
+  await page.keyboard.press("Escape");
+  await page.locator(".port-settings").waitFor();
+  const back = await page.evaluate(async () => {
+    for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+    return document.querySelector(".shell > main").scrollTop;
+  });
+  assert.ok(Math.abs(back - at) <= 1, `scrolled to ${at}px, and ${back}px once back`);
+  await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
+  await letGo();
+  assert.deepEqual(s.errors, []);
+});
+
 test("a change is sent to the launcher, and a slider once it stops", async () => {
   await settingsAre(structuredClone(VIEW));
   await openPage();
