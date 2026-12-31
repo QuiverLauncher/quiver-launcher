@@ -520,7 +520,7 @@ export const fileName = (path: string) => path.split(/[/\\]/).pop() || path;
 
 /** An app's main action, as its page has it, and what goes with it at the top of its menus. */
 function useMainItems(entry: LibraryEntry, onOpen: () => void): { main?: Item; top: Item[] } {
-  const { config, library, installs, catalog, settings, get, play, cancel, dismiss, declineUpdate, addToLibrary } = useLauncher();
+  const { config, library, installs, catalog, settings, get, play, cancel, dismiss, declineUpdate, addToLibrary, runKeptSetup } = useLauncher();
   const install = installs[entry.id];
   const ownLauncher = useOwnLauncher(entry.slug, install);
   const job = useJob(entry.id);
@@ -530,8 +530,8 @@ function useMainItems(entry: LibraryEntry, onOpen: () => void): { main?: Item; t
   const percent = busy && job.total ? Math.round((job.received / job.total) * 100) : null;
   const pack = entry.packGame ? { portGameId: entry.packGame.portGameId, gameId: entry.packGame.gameId } : undefined;
   const main: Item | undefined = failed
-    ? // A local app has nothing to download: Try again plays it again.
-      { glyph: <RotateCw size={15} aria-hidden="true" />, text: t`Try again`, act: () => (install?.local ? (dismiss(entry.id), void play(entry.id, undefined, undefined, undefined, undefined, pack)) : void get(entry.packParent ?? entry)) }
+    ? // A local app has nothing to download: Try again plays it again. A setup that failed runs again.
+      { glyph: <RotateCw size={15} aria-hidden="true" />, text: t`Try again`, act: () => (job.setup ? void runKeptSetup(entry.id) : install?.local ? (dismiss(entry.id), void play(entry.id, undefined, undefined, undefined, undefined, pack)) : void get(entry.packParent ?? entry)) }
     : busy
       ? { glyph: <Loader size={15} aria-hidden="true" />, text: job.phase === "installing" ? t`Installing…` : job.phase === "waiting" ? t`Waiting to download…` : percent === null ? t`Downloading…` : t`Downloading ${percent}%`, act: () => {}, disabled: true }
       : install

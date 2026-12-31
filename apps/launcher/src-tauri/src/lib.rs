@@ -14,6 +14,7 @@ mod game_log;
 mod gamepad;
 mod host;
 mod install;
+mod kept_setup;
 mod keyboard;
 mod launch;
 mod library_art;
@@ -816,6 +817,7 @@ fn target(
             }
         }
     };
+    kept_setup::refuse(&data.apps(), &exe)?;
     let quoted = || vec![exe.to_string_lossy().into_owned()];
     let mut env = Vec::new();
     // The prefix the player chose for it (Launch options), which Quiver makes when it isn't there yet.
@@ -4077,6 +4079,13 @@ fn mark_version(data: State<'_, Data>, folder: String, dir: Option<String>, vers
     install::mark_version(&present_app_dir(&data, &folder, dir)?, &version)
 }
 
+/// Deletes the setup programs kept for any app but `ids`, whose the player can still run (kept_setup.rs).
+#[tauri::command]
+async fn keep_setups(data: State<'_, Data>, ids: Vec<String>) -> Result<(), String> {
+    let apps = data.apps();
+    tauri::async_runtime::spawn_blocking(move || kept_setup::only(&apps, &ids)).await.map_err(|e| e.to_string())
+}
+
 /// Removes an installed app; fails with "cancelled" when the player says no to Windows uninstalling it.
 #[tauri::command]
 async fn uninstall(app: tauri::AppHandle, folder: String, dir: Option<String>) -> Result<(), String> {
@@ -4984,6 +4993,7 @@ pub fn run() {
             restore_snapshot,
             start_empty_library,
             install,
+            keep_setups,
             launch,
             uninstall,
             find_v3_library,

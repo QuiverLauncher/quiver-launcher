@@ -17,7 +17,7 @@ import { i18n } from "@quiverlauncher/i18n";
 import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
 import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel } from "@quiverlauncher/ui";
 import { GENRE_LABELS, genreLabel } from "@quiverlauncher/ui/game";
-import { hasUpdate, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
+import { getTogether, hasUpdate, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
 import { haloMoved, pageArea, readyFocus } from "./spatial";
 import { usePads } from "./pad-hints";
@@ -996,7 +996,7 @@ export function LibraryPage({
             {updateAll.length < updateCount && <> {leftOutOfUpdateAll(updateCount - updateAll.length)}</>}
           </p>
           {updateAll.length > 0 && (
-            <button className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover" onClick={() => updateAll.forEach((i) => get(catalog[i.id]))}>
+            <button className="primary inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover" onClick={() => getTogether(updateAll.map((i) => catalog[i.id]), get)}>
               {updateAllLabel(updateAll.length)}
             </button>
           )}
