@@ -6972,6 +6972,10 @@ msgstr "Если вы её установили и готовы принять �
 msgid "If you keep the file, you can run its setup later from the app's page."
 msgstr "Если оставить файл, установщик можно запустить позже со страницы приложения."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "Если оставить файлы, установщики можно запустить позже со страницы каждого приложения."
+
 #: ../ui/src/game.tsx
 msgid "IGDB"
 msgstr ""

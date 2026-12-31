@@ -1366,7 +1366,7 @@ describe("isStaleReleaseList", () => {
 
 describe("a setup program that's kept", () => {
   const next = { version: "2.0.0", releasedAt: 2, executables: [], filename: "Game-Setup.exe", checksum: "sha256:b" };
-  const kept = { version: "1.0.0", releasedAt: 1, folder: "game", executables: [], keptSetup: { as: next, url: "https://example.com/Game-Setup.exe", filesToAdd: [] } };
+  const kept = { version: "1.0.0", releasedAt: 1, folder: "game", executables: [], keptSetup: { as: next, asset: { id: "1", url: "https://example.com/Game-Setup.exe", os: "windows" as const, architecture: "x64" as const }, filesToAdd: [] } };
   const alone = { ...kept, keptSetup: { ...kept.keptSetup, alone: true as const } };
   it("is waited for only when there's nothing else to play", () => {
     expect(setupWaits(alone)).toBe(true);

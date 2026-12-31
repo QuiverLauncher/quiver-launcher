@@ -141,7 +141,7 @@ fn is_device_name(name: &str) -> bool {
 }
 
 /// An app's own folder in `.staging`. Ids can be "github:owner/repo"; it only needs to be unique.
-pub(crate) fn stage_name(id: &str) -> String {
+fn stage_name(id: &str) -> String {
     id.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
 }
 

@@ -6972,6 +6972,10 @@ msgstr "如果你已安装并愿意接受风险，可以继续使用；否则，
 msgid "If you keep the file, you can run its setup later from the app's page."
 msgstr "如果保留文件，之后可以在应用页面运行安装程序。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "如果保留这些文件，之后可以在各个应用的页面运行安装程序。"
+
 #: ../ui/src/game.tsx
 msgid "IGDB"
 msgstr ""

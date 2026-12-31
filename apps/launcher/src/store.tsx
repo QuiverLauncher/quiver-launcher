@@ -209,8 +209,8 @@ export type Install = {
 /** A setup program Quiver keeps out of the app's folder until it has run (kept_setup.rs), and what its app is once it has. */
 export type KeptSetup = {
   as: Pick<Install, "version" | "releasedAt" | "releaseId" | "executables" | "checksum" | "filename" | "pick" | "format" | "files" | "skip" | "updates" | "unverified" | "blocked">;
-  /** Where to get the same file again, if it's gone from where Quiver kept it. */
-  url: string;
+  /** The release's file, to get it again as its install did if it's gone from where Quiver kept it. */
+  asset: Pick<Asset, "id" | "url" | "os" | "architecture">;
   filesToAdd: string[];
   /** There's nothing to play until it has run. */
   alone?: true;
@@ -286,7 +286,7 @@ export type SetupAsking = { id: number; entries: Entry[]; update: boolean; kept?
  * Apps installed or updated together (selected ones, Update all): the first that opens a setup window asks, the ones
  * that reach theirs while it's asking join its question, and the ones after take its answer, so the player is asked
  * once for them all. `kept`: the same for downloads that turned out to be setup programs, told only once each is in:
- * a yes is for the apps the question named, so ones that finish later ask again, while a no keeps theirs too.
+ * its answer is for the apps it named alone, so none joins a question that's showing. Ones that finish later ask after it.
  */
 export type SetupBatch = { asking?: { id: number; answer: Promise<boolean> }; answer?: boolean; kept?: SetupBatch };
 export const setupBatch = (): SetupBatch => ({});
@@ -3631,16 +3631,21 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   }
 
   const setupAsks = useRef(0);
+  /** The question on the screen (`askingSetup`), which the player can be answering. */
+  const showingSetup = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    showingSetup.current = setupQuestions[0]?.id;
+  }, [setupQuestions]);
   /**
    * Asks the player whether to open an install's setup window (`setupAsked`); resolves to whether they said to. Of a
    * batch, asked once: joining the question already open for it, or taking the answer it was given. `kept`: for a setup
-   * already downloaded, by its batch's own question (`SetupBatch.kept`).
+   * already downloaded, joining its batch's own question (`SetupBatch.kept`) only while that waits behind another.
    */
   function askSetup(entry: Entry, update: boolean, of?: SetupBatch, kept = false): Promise<boolean> {
     const batch = of && kept ? (of.kept ??= {}) : of;
     if (batch?.answer !== undefined) return Promise.resolve(batch.answer);
     const open = batch?.asking;
-    if (open) {
+    if (open && !(kept && showingSetup.current === open.id)) {
       setSetupQuestions((q) => q.map((x) => (x.id === open.id && !x.entries.some((e) => e.id === entry.id) ? { ...x, entries: [...x.entries, entry] } : x)));
       return open.answer;
     }
@@ -3656,8 +3661,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           resolve: (run) => {
             setSetupQuestions((all) => all.filter((x) => x.id !== id));
             if (batch) {
-              if (!kept || !run) batch.answer = run;
-              delete batch.asking;
+              if (!kept) batch.answer = run;
+              if (batch.asking?.id === id) delete batch.asking;
             }
             resolve(run);
           },
@@ -3666,6 +3671,23 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     });
     if (batch) batch.asking = { id, answer };
     return answer;
+  }
+
+  /** Where an app's file comes from, for its install and again for its kept setup, and the download cache as the player set it. */
+  function sourceOf(app: { id: string; slug?: string }, custom: CustomApp | null, version: string, asset: KeptSetup["asset"]) {
+    const { settings, installs } = now.current;
+    const cache = config.cacheDir || settings.cache?.dir ? cacheOf(settings.cache, config.cacheDir ?? "") : undefined;
+    // A GitHub repository's file through GitHub's API, with the player's token, which a private repository's needs.
+    // A token GitHub refuses (expired or revoked) falls back to the browser link, as before the token was saved.
+    // The token and API are the ones its releases were listed with: its host's.
+    const githubHost = custom?.provider === "github" ? (custom.host ?? "github.com") : undefined;
+    const hostToken = githubHost ? tokensNow.current[githubHost] : undefined;
+    const viaApi = githubHost && hostToken ? githubAsset(githubProvider.apiBase(githubHost), custom!.repository, asset.id) : undefined;
+    return {
+      url: viaApi ?? asset.url,
+      ...(viaApi && { githubToken: hostToken, fallbackUrl: asset.url }),
+      ...(cache && { cache: cacheUse(cache, { id: app.id, version, os: asset.os, arch: asset.architecture, slug: app.slug }, protectedFiles(installs)) }),
+    };
   }
 
   /** Apps whose kept setup program the player is being asked about. */
@@ -3691,7 +3713,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // Quiver keeps a setup program only for an app that still has it to run. Not for one downloading now, whose may just be in.
   const keptSetups = Object.keys(installs).filter((id) => installs[id].keptSetup).sort().join("\n");
   useEffect(() => {
-    if (config.os === "windows") void native.keepSetups([...keptSetups.split("\n"), ...installing.current]).catch(() => {});
+    if (config.os === "windows") void native.keepSetups([...(keptSetups ? keptSetups.split("\n") : []), ...installing.current]).catch(() => {});
   }, [keptSetups]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Asks the player which file of a release to download, after any app asked about before it; null: they cancelled. */
@@ -4062,19 +4084,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           (made) => made && (savesChanged(entry.id), sendToCloud(entry.id, was, made)),
           () => {},
         );
-      // A GitHub repository's file through GitHub's API, with the player's token, which a private repository's needs.
-      // A token GitHub refuses (expired or revoked) falls back to the browser link, as before the token was saved.
-      // The token and API are the ones its releases were listed with: its host's.
-      const githubHost = custom?.provider === "github" ? (custom.host ?? "github.com") : undefined;
-      const hostToken = githubHost ? tokensNow.current[githubHost] : undefined;
-      const viaApi = githubHost && hostToken ? githubAsset(githubProvider.apiBase(githubHost), custom!.repository, asset.id) : undefined;
       // Waiting for a slot shows as Waiting; its download shows as it starts.
       const waits = () => setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "waiting", received: 0, total: null } }));
       const starts = () => setJobs((j) => (j[entry.id] && !("error" in j[entry.id]) && (j[entry.id] as Progress).phase === "waiting" ? { ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } } : j));
       const done = await slots.current.run(entry.id, () => (starts(), native.install({
         id: entry.id,
-        url: viaApi ?? asset.url,
-        ...(viaApi && { githubToken: hostToken, fallbackUrl: asset.url }),
+        ...sourceOf(entry, custom, release.version, asset),
         filename: asset.filename,
         // A file still in its own wait is checked against what Quiver saw of it, as any other.
         checksum: asset.checksum ?? asset.unverifiedChecksum,
@@ -4085,7 +4100,6 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         version: release.version,
         preferred: executables,
         program: was?.installer ? was.program : undefined,
-        ...(cacheNow && { cache: cacheUse(cacheNow, { id: entry.id, version: release.version, os: asset.os, arch: asset.architecture, slug: entry.slug }, protectedFiles(installs)) }),
         ...(keepSetup && { runSetup: false }),
       })), waits);
       // Installed only, keeping every system's files or source code: those come once it's in, in the background.
@@ -4106,7 +4120,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const checksum = done.checksum ?? asset.checksum ?? asset.unverifiedChecksum;
       const got: KeptSetup["as"] = { version: release.version, releasedAt: release.releasedAt, releaseId: release.id, executables: msi ? [] : executables, filename: asset.filename, ...(checksum ? { checksum } : {}), ...(pick ? { pick } : {}), ...(format ? { format: format as Install["format"] } : {}), ...(files ? { files } : {}), ...(skip ? { skip } : {}), ...(pin ? { updates: "pinned" as const } : {}), ...(unverified ? { unverified: true } : {}), ...(blocked ? { blocked } : {}) };
       const alone = Boolean(done.keptSetup?.alone && !was?.program && !was?.launch?.executable && !was?.launch?.programs?.length);
-      const keptSetup: KeptSetup | undefined = done.keptSetup ? { as: got, url: asset.url, filesToAdd: files ?? catalogFiles, ...(alone ? { alone } : {}) } : undefined;
+      const keptSetup: KeptSetup | undefined = done.keptSetup ? { as: got, asset: { id: asset.id, url: asset.url, os: asset.os, architecture: asset.architecture }, filesToAdd: files ?? catalogFiles, ...(alone ? { alone } : {}) } : undefined;
       setInstalls((i) => {
         // What's installed stays as it is until the setup has run.
         if (keptSetup && !alone && i[entry.id]) return { ...i, [entry.id]: { ...i[entry.id], keptSetup } };
@@ -5032,6 +5046,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (moving.current.has(id)) return setNotice(t`Wait for it to finish moving, then try again.`);
       const { as } = kept;
       const entry = catalog[id];
+      const custom = isCustom(id) ? (allItems.find((i) => i.id === id)?.custom ?? fromKey(id)) : null;
       installing.current.add(id);
       setJobs((j) => ({ ...j, [id]: { id, phase: "installing", received: 0, total: null, setup: true } }));
       try {
@@ -5041,7 +5056,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             (made) => made && (savesChanged(id), sendToCloud(id, install, made)),
             () => {},
           );
-        const done = await native.install({ id, url: kept.url, filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
+        const done = await native.install({ id, ...sourceOf({ id, slug: entry?.slug }, custom, as.version, kept.asset), filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
         // Installed outside its folder, and Quiver can't tell its program: the player says, as after any setup.
         const program = done.installer ? (done.program ?? (await native.pickProgram(done.location ?? undefined).catch(() => null)) ?? undefined) : undefined;
         setInstalls((i) => {

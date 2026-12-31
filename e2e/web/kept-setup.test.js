@@ -41,7 +41,7 @@ const setupEnds = async (s, id, { done, error }) => {
   await s.app.execute(([id, done, error]) => (error ? window.__installs.get(id).reject(error) : window.__installs.get(id).resolve(done), window.__installs.delete(id)), [id, done, error]);
 };
 /** What an app's record has of a version that was kept. */
-const KEPT = (version, alone) => ({ as: { version, releasedAt: Date.UTC(2026, 0, Number(version[0])), executables: [], filename: "Port.exe", checksum: `sha256:${version[0].repeat(64)}` }, url: "https://example.com/Port.exe", filesToAdd: [], ...(alone ? { alone } : {}) });
+const KEPT = (version, alone) => ({ as: { version, releasedAt: Date.UTC(2026, 0, Number(version[0])), executables: [], filename: "Port.exe", checksum: `sha256:${version[0].repeat(64)}` }, asset: { id: "Port.exe", url: "https://example.com/Port.exe", os: "windows", architecture: "x64" }, filesToAdd: [], ...(alone ? { alone } : {}) });
 const HERE = { setup: true, installer: null, program: null, location: null };
 const page = async (s, slug = "test-port") => {
   await s.page.locator(`article[data-slug="${slug}"] .card-open, article[data-slug="${slug}"]`).first().click();
@@ -273,21 +273,67 @@ test("setups that come in one after the other ask in turn, and a question open h
   }
 });
 
+/** Update all, for both apps. */
+const updateBoth = async (s) => {
+  await s.page.locator(".downloads-button").click();
+  await s.page.locator(".downloads-page").getByRole("button", { name: "Update all (2)" }).click();
+  await s.until(() => s.app.execute(() => window.__installs.size === 2));
+};
+/** Both downloads come in at the same moment: nothing is drawn in between. */
+const bothComeIn = (s) => s.app.execute((ids) => ids.forEach((id) => window.__installs.get(id).resolve({ keptSetup: { alone: false }, checksum: window.__installRequests.findLast((r) => r.id === id).checksum })), [PORT, REMAKE]);
+
+test("an app is never added to a question that's showing: it's asked about after it, whatever the answer", async () => {
+  const was = (folder) => ({ version: "0.5.0", releasedAt: 1, folder, executables: [], installedAt: 1 });
+  for (const [answer, ran] of [["Run its setup", [PORT]], ["Keep the file", []]]) {
+    const s = await open({ installs: { [PORT]: was("test-port"), [REMAKE]: was("test-remake") } });
+    try {
+      await updateBoth(s);
+      await comesIn(s, PORT, BESIDE);
+      await prompt(s).waitFor();
+      // The other one comes in as the player goes for the button.
+      await comesIn(s, REMAKE, BESIDE);
+      await s.until(async () => (await install(s, REMAKE)).keptSetup);
+      await new Promise((r) => setTimeout(r, 300));
+      const said = await prompt(s).innerText();
+      assert.ok(/Open Test Port's setup program\?/.test(said) && !said.includes("Test Remake"), said);
+      // Twice on the button, as an impatient player might: the second isn't an answer to a question they haven't read.
+      await prompt(s).getByRole("button", { name: answer }).dblclick();
+      await s.until(async () => /Open Test Remake's setup program\?/.test(await prompt(s).innerText()));
+      await new Promise((r) => setTimeout(r, 300));
+      assert.match(await prompt(s).innerText(), /Open Test Remake's setup program\?/);
+      assert.deepEqual(await setups(s), ran);
+      await prompt(s).getByRole("button", { name: "Keep the file" }).click();
+      await prompt(s).waitFor({ state: "detached" });
+      assert.deepEqual(await setups(s), ran);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("apps updated together whose downloads finish almost at once are all asked about", async () => {
   const was = (folder) => ({ version: "0.5.0", releasedAt: 1, folder, executables: [], installedAt: 1 });
   for (const apart of [0, 1, 4, 16]) {
     const s = await open({ installs: { [PORT]: was("test-port"), [REMAKE]: was("test-remake") } });
     try {
-      await s.page.locator(".downloads-button").click();
-      await s.page.locator(".downloads-page").getByRole("button", { name: "Update all (2)" }).click();
-      await s.until(() => s.app.execute(() => window.__installs.size === 2));
+      await updateBoth(s);
       await s.app.execute(async ([ids, apart]) => {
         for (const id of ids) {
           window.__installs.get(id).resolve({ keptSetup: { alone: false } });
           if (apart) for (const end = performance.now() + apart; performance.now() < end; ) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
         }
       }, [[PORT, REMAKE], apart]);
-      await s.until(async () => /Open the setup programs of 2 apps\?/.test(await prompt(s).innerText()));
+      // In one question, or the later one in its own if the first was showing by then.
+      const said = [];
+      for (let named = 0; named < 2; named += /2 apps/.test(said.at(-1)) ? 2 : 1) {
+        await s.until(async () => (await prompt(s).count()) && !said.includes(await prompt(s).innerText()));
+        said.push(await prompt(s).innerText());
+        await new Promise((r) => setTimeout(r, 100));
+        await prompt(s).getByRole("button", { name: /^Keep the file/ }).click();
+      }
+      assert.ok(["Test Port", "Test Remake"].every((name) => said.join().includes(name)), said.join());
+      await prompt(s).waitFor({ state: "detached" });
     } finally {
       await s.close();
     }
@@ -298,12 +344,10 @@ test("apps updated together are asked about once, and Keep the files keeps them 
   const was = (folder) => ({ version: "0.5.0", releasedAt: 1, folder, executables: [], installedAt: 1 });
   const s = await open({ installs: { [PORT]: was("test-port"), [REMAKE]: was("test-remake") } });
   try {
-    await s.page.locator(".downloads-button").click();
-    await s.page.locator(".downloads-page").getByRole("button", { name: "Update all (2)" }).click();
-    await comesIn(s, PORT, ALONE);
-    await comesIn(s, REMAKE, ALONE);
+    await updateBoth(s);
+    await bothComeIn(s);
     await s.until(async () => /Open the setup programs of 2 apps\?/.test(await prompt(s).innerText()));
-    assert.match(await prompt(s).innerText(), /Test Port and Test Remake[\s\S]*Run their setups/);
+    assert.match(await prompt(s).innerText(), /Test Port and Test Remake[\s\S]*If you keep the files, you can run their setups later from each app's page[\s\S]*Run their setups/);
     await prompt(s).getByRole("button", { name: "Keep the files" }).click();
     await prompt(s).waitFor({ state: "detached" });
     for (const id of [PORT, REMAKE]) assert.ok((await install(s, id)).keptSetup);
@@ -311,5 +355,54 @@ test("apps updated together are asked about once, and Keep the files keeps them 
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
+  }
+});
+
+test("a kept setup asks for its download as its install did: token, link to fall back on, and cache", async () => {
+  const id = "github:someone/homebrew";
+  const github = { tag_name: "v2.0", draft: false, prerelease: false, published_at: "2026-02-01T00:00:00Z", assets: [{ id: 7, name: "Homebrew.exe", browser_download_url: "https://github.com/someone/homebrew/releases/download/v2.0/Homebrew.exe", size: 5, digest: `sha256:${"b".repeat(64)}` }] };
+  const s = await open({ settings: { cache: { mode: "latest" } }, secrets: { githubToken: "secret" }, library: [{ id, slug: "", addedAt: 1, custom: { provider: "github", repository: "someone/homebrew", name: "Homebrew" } }] });
+  try {
+    await s.page.route("https://api.github.com/repos/someone/homebrew/releases?**", (route) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json: [github] }));
+    await s.page.reload();
+    const card = s.page.locator("article").filter({ hasText: "Homebrew" }).first();
+    await card.locator(".tile-get").waitFor({ state: "attached" });
+    await card.hover();
+    await card.locator(".tile-get").click();
+    await comesIn(s, id, ALONE);
+    await prompt(s).getByRole("button", { name: "Run its setup" }).click();
+    await s.until(async () => (await setups(s)).length === 1);
+    const [download, run] = await s.app.execute(() => window.__installRequests);
+    // All but the files the cache may not drop: its own is one of them by then.
+    const from = ({ url, githubToken, fallbackUrl, cache: { protect: _, ...cache }, checksum }) => ({ url, githubToken, fallbackUrl, cache, checksum });
+    assert.equal(download.githubToken, "secret");
+    assert.ok(download.cache?.dir && download.fallbackUrl);
+    assert.deepEqual(from(run), from(download));
+    assert.ok(!JSON.stringify(await install(s, id)).includes("secret"), "the token isn't kept with the install");
+  } finally {
+    await s.close();
+  }
+});
+
+test("with no setup kept, Quiver names no app to keep one for", async () => {
+  const s = await open({ installs: { [REMAKE]: { ...KEPT("0.9.0").as, folder: "test-remake", installedAt: 1 } } });
+  try {
+    const ids = () => s.app.execute(() => window.__calls.filter((c) => c.cmd === "keep_setups").map((c) => c.args.ids));
+    await s.until(async () => (await ids()).length);
+    assert.deepEqual((await ids())[0], []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the page says Downloaded until its setup has run, and Installed once the player chose a program, as in TV mode", async () => {
+  for (const [launch, label] of [[{}, "Downloaded v0.9.0"], [{ launch: { executable: "Port.exe" } }, "Installed v0.9.0"]]) {
+    const s = await open({ installs: { [PORT]: { ...KEPT("0.9.0").as, folder: "test-port", installedAt: 1, keptSetup: KEPT("0.9.0", true), ...launch } } });
+    try {
+      await page(s);
+      await s.page.locator(".app-page").getByText(label, { exact: true }).first().waitFor({ timeout: 5000 });
+    } finally {
+      await s.close();
+    }
   }
 });

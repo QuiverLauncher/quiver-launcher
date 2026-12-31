@@ -6972,6 +6972,10 @@ msgstr "Se l'hai installata e accetti il rischio, puoi continuare a usarla; altr
 msgid "If you keep the file, you can run its setup later from the app's page."
 msgstr "Se tieni il file, puoi eseguire la sua installazione più tardi dalla pagina dell'app."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "Se tieni i file, puoi eseguire le loro installazioni più tardi dalla pagina di ciascuna app."
+
 #: ../ui/src/game.tsx
 msgid "IGDB"
 msgstr ""

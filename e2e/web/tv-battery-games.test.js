@@ -821,7 +821,7 @@ test("a download that's a setup program asks over TV mode without holding up the
 });
 
 test("a setup program kept for an update: Details plays the version there, runs it, or hears it's installed", async () => {
-  const keptSetup = { as: { version: "2.0.0", releasedAt: Date.now(), executables: [], filename: "Port.exe", checksum: "sha256:b" }, url: "https://example.com/Port.exe", filesToAdd: [] };
+  const keptSetup = { as: { version: "2.0.0", releasedAt: Date.now(), executables: [], filename: "Port.exe", checksum: "sha256:b" }, asset: { id: "Port.exe", url: "https://example.com/Port.exe", os: "windows", architecture: "x64" }, filesToAdd: [] };
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { releasedAt: 1, keptSetup }) } }, { config: { os: "windows", arch: "x64" } });
   try {
     await toTile(s, "Test Port");

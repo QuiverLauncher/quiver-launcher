@@ -3445,7 +3445,7 @@ function AppPage({
           {versionKnown(install) ? (() => {
             const installedVersion = boxVersion(versionLabel(install.version));
             // With nothing but a setup program that hasn't run, there's nothing installed yet.
-            return install.keptSetup?.alone ? <Trans>Downloaded {installedVersion}</Trans> : <Trans>Installed {installedVersion}</Trans>;
+            return setupWaits(install) ? <Trans>Downloaded {installedVersion}</Trans> : <Trans>Installed {installedVersion}</Trans>;
           })() : <Trans>Installed, version unknown</Trans>}
         </span>
       )}
@@ -5886,6 +5886,8 @@ export function SetupPrompt() {
 
 function SetupPromptDialog({ question }: { question: SetupAsking }) {
   const { entries, update, kept, resolve } = question;
+  // Not a double click's second one: it was for the question before, whose buttons were in the same place.
+  const answer = (e: React.MouseEvent, run: boolean) => e.detail < 2 && resolve(run);
   const count = entries.length;
   const name = entries[0].projectName;
   const names = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(entries.map((e) => e.projectName));
@@ -5907,14 +5909,14 @@ function SetupPromptDialog({ question }: { question: SetupAsking }) {
               : t`${name} installs with its own setup program. Quiver opens it, and you finish it there.`}
         </p>
         <p className="muted text-[13px] text-muted">
-          {kept && <><Trans>If you keep the file, you can run its setup later from the app&apos;s page.</Trans>{" "}</>}
+          {kept && `${count > 1 ? t`If you keep the files, you can run their setups later from each app's page.` : t`If you keep the file, you can run its setup later from the app's page.`} `}
           <Trans>To have Quiver run setup programs without asking, turn on Run setup programs in Settings › Apps.</Trans>
         </p>
         <div className={ROW_CLASS}>
-          <button className={`${BTN_PRIMARY} flex-1`} autoFocus onClick={() => resolve(true)}>
+          <button className={`${BTN_PRIMARY} flex-1`} autoFocus onClick={(e) => answer(e, true)}>
             {count > 1 ? t`Run their setups` : t`Run its setup`}
           </button>
-          <button className={`${BTN_SECONDARY} flex-1`} onClick={() => resolve(false)}>{kept ? (count > 1 ? t`Keep the files` : t`Keep the file`) : count > 1 ? t`Skip them` : t`Cancel`}</button>
+          <button className={`${BTN_SECONDARY} flex-1`} onClick={(e) => answer(e, false)}>{kept ? (count > 1 ? t`Keep the files` : t`Keep the file`) : count > 1 ? t`Skip them` : t`Cancel`}</button>
         </div>
       </div>
     </Dialog>

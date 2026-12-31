@@ -6972,6 +6972,10 @@ msgstr "설치했고 위험을 감수하겠다면 계속 사용할 수 있어요
 msgid "If you keep the file, you can run its setup later from the app's page."
 msgstr "파일을 보관하면 나중에 앱 페이지에서 설치 프로그램을 실행할 수 있습니다."
 
+#: ../../apps/launcher/src/App.tsx
+msgid "If you keep the files, you can run their setups later from each app's page."
+msgstr "파일들을 보관하면 나중에 각 앱의 페이지에서 설치 프로그램을 실행할 수 있습니다."
+
 #: ../ui/src/game.tsx
 msgid "IGDB"
 msgstr ""
