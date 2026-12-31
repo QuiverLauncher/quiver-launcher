@@ -2026,6 +2026,8 @@ const LOOK_ICONS: Record<CardLook, ReactNode> = { box: <RectangleVertical size={
 /**
  * A card's box art or icon, at about the size it shows (cardSources: a resized copy, else SteamGridDB's thumbnail,
  * else the picture itself); the next picture when one doesn't load, then the placeholder.
+ * The pictures let the mouse through to the box around them, which stays: WebKit drops a click whose pressed element
+ * is taken away before the button is let go, so a picture replaced just then left the card's page unopened.
  */
 export function CardArt({ entry, image, sizes = artSizes(image, "medium"), className }: { entry: Pick<Entry, "projectName" | "libraryArt" | "artwork"> & { games?: Entry["games"]; remoteArt?: { libraryArt?: Entry["libraryArt"] } }; image: Exclude<CardImage, "cover">; sizes?: string; className?: string }) {
   const isCachedLocal = (url?: string) => Boolean(url && (url.startsWith("quiverart://") || /^https?:\/\/quiverart\.localhost\//i.test(url)));
@@ -2056,7 +2058,7 @@ export function CardArt({ entry, image, sizes = artSizes(image, "medium"), class
     <div className={`card-art ${art.fit} relative grid ${sized ? "" : "size-full "}place-items-center overflow-hidden text-muted${art.fit === "icon" ? " bg-field" : ""}${className ? ` ${className}` : ""}`} data-fit={art.fit}>
       {art.fit === "letterbox" && (
         <img
-          className="card-art-blur absolute inset-0 block size-full scale-[1.2] object-cover opacity-50 blur-[16px] saturate-[1.2]"
+          className="card-art-blur pointer-events-none absolute inset-0 block size-full scale-[1.2] object-cover opacity-50 blur-[16px] saturate-[1.2]"
           src={blurSource(art.art)}
           alt=""
           aria-hidden="true"
@@ -2067,10 +2069,10 @@ export function CardArt({ entry, image, sizes = artSizes(image, "medium"), class
         key={art.src}
         className={
           art.fit === "fill"
-            ? "block size-full object-cover"
+            ? "pointer-events-none block size-full object-cover"
             : art.fit === "icon"
-              ? "block size-[58%] object-contain [filter:drop-shadow(0_6px_10px_#0004)] in-[.layout-grid.image-icon_.library-tile]:size-full in-[.layout-grid.image-icon_.library-tile]:min-h-0 in-[.layout-grid.image-icon_.library-tile]:filter-none"
-              : "relative block size-full object-contain"
+              ? "pointer-events-none block size-[58%] object-contain [filter:drop-shadow(0_6px_10px_#0004)] in-[.layout-grid.image-icon_.library-tile]:size-full in-[.layout-grid.image-icon_.library-tile]:min-h-0 in-[.layout-grid.image-icon_.library-tile]:filter-none"
+              : "pointer-events-none relative block size-full object-contain"
         }
         src={art.src}
         srcSet={art.srcSet}

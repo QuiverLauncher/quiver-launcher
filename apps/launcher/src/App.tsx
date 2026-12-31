@@ -45,7 +45,7 @@ import { GamePage, GamesSection, type GameLink } from "./game";
 import { LinkedGameChips, WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
 import { DiscoverRowOptions } from "./discover-rows-ui";
 import { Discover, MoreLikeThis, launcherHero, prefetchBrowse, prefetchMoreLikeThis, type SeeAll } from "./discover";
-import { prefetchApp, prefetchGame, prefetchReviews } from "./app-memory";
+import { answer, appKey, prefetchApp, prefetchGame, prefetchReviews } from "./app-memory";
 import { FOCUS_REST, POINTER_REST, aheadOn } from "./ahead";
 import { KeptScreen } from "./kept-screen";
 import { keepGameGrid, keepGames, keepGrid, keptEntry, keptGameGrid, keptGames, keptGrid } from "./browse-memory";
@@ -88,7 +88,7 @@ const Setup = lazy(() => import("./setup").then((m) => ({ default: m.Setup })));
 const SavesTab = lazy(() => import("./saves-tab").then((m) => ({ default: m.SavesTab })));
 const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !settings.launched && !settings.setupDone;
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
-import { browseShown, hiddenMatches, toggleHidden, type HiddenView } from "./browse-hidden";
+import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, sortGames, toggleHidden, waysOf, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
@@ -324,7 +324,10 @@ export function App() {
     ahead.current = [];
   };
   const depth = useRef(0);
+  // Counts each move to another tab or page, for what a click asked for to see the player is still where they clicked.
+  const moves = useRef(0);
   useLayoutEffect(() => {
+    moves.current++;
     const back = stack.length < depth.current;
     depth.current = stack.length;
     const at = back ? covered.current[stack.length] : undefined;
@@ -607,7 +610,7 @@ export function App() {
     [openApp, toBrowse, addApp, signIn, sidebarDownloads, action, libraryPage, sidebarPick],
   );
   const browseScreen = useMemo(
-    () => <BrowsePage onOpen={openApp} onOpenGame={openGame} search={search} onSearch={setSearch} kept={browseKept} onKeep={setBrowseKept} genreJump={browseJump} />,
+    () => <BrowsePage onOpen={openApp} onOpenGame={openGame} search={search} onSearch={setSearch} kept={browseKept} onKeep={setBrowseKept} genreJump={browseJump} moves={moves} />,
     [openApp, openGame, search, browseKept, browseJump],
   );
   const downloadAction = (entry: Entry) => <Action entry={entry} reasonElsewhere />;
@@ -1208,6 +1211,7 @@ function BrowsePage({
   kept,
   onKeep,
   genreJump,
+  moves,
 }: {
   onOpen: (e: Entry, at?: PageAt) => void;
   onOpenGame: (game: GameLink) => void;
@@ -1218,6 +1222,8 @@ function BrowsePage({
   onKeep: (kept: KeptBrowse) => void;
   /** Clicking a genre chip on a Game page jumps straight to Discover filtered by that genre. */
   genreJump?: { genre: Genre; seq: number } | null;
+  /** Goes up as the player goes to another tab or page. */
+  moves: { readonly current: number };
 }) {
   const { client, config, library, catalog, remember, consoles, consoleNames, settings, setSettings, jobs } = useLauncher();
   const saved = useAccount().user?.catalogDefaults;
@@ -1238,14 +1244,17 @@ function BrowsePage({
   const [hiddenApps, setHiddenApps] = useState<Entry[] | null>(null);
   // Refresh's presses, which ask for them again.
   const [reloads, setReloads] = useState(0);
+  // Their own, apart from the catalog's: neither list's failure is the other's.
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
   useEffect(() => {
+    setHiddenError(null);
     if (!only) return setHiddenApps(null);
     let live = true;
     Promise.allSettled((settings.browseHidden ?? []).map((h) => client.app(h.slug))).then((answers) => {
       if (!live) return;
       // One the catalog no longer lists just doesn't show.
       const found = answers.flatMap((a) => (a.status === "fulfilled" ? [a.value.entry] : []));
-      if (!found.length && answers.some((a) => a.status === "rejected")) setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
+      if (!found.length && answers.some((a) => a.status === "rejected")) setHiddenError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
       remember(found);
       setHiddenApps(found);
     });
@@ -1296,6 +1305,8 @@ function BrowsePage({
   const [remembered] = useState(() => keptGrid(gridKey(filters, search)));
   const [rememberedGames] = useState(() => keptGameGrid(gameGridKey(filters, gameSort, search)));
   const [owned, setOwned] = useState<Set<string>>(() => new Set(remembered?.owned));
+  // The same for the Games view's pages: the ways to play in the library when they came.
+  const [ownedWays, setOwnedWays] = useState<Set<string>>(() => new Set(rememberedGames?.owned));
   // The account can load after Browse opens: its saved filters apply until the player picks their own.
   const picked = useRef(Boolean(kept || genreJump));
   useEffect(() => {
@@ -1306,7 +1317,7 @@ function BrowsePage({
     setFilters(next);
   };
   const [pages, setPages] = useState<Page<Entry>[]>(() => remembered?.pages ?? []);
-  const [gamePages, setGamePages] = useState<Page<GameCatalogItem>[]>(() => rememberedGames ?? []);
+  const [gamePages, setGamePages] = useState<Page<GameCatalogItem>[]>(() => rememberedGames?.pages ?? []);
   // The search and filters `pages` came with (gridKey). Their cursors go with those alone: the site refuses one with
   // others (400), so the moment between a new filter and its first page, the last list's Show more asks for nothing.
   const [pagesFor, setPagesFor] = useState(() => (remembered ? gridKey(filters, search) : null));
@@ -1318,7 +1329,7 @@ function BrowsePage({
   const nextUp = useRef<{ key: string; cursor: string } | null>(
     rememberedEnd && !rememberedEnd.isDone && rememberedEnd.nextCursor ? { key: gridKey(filters, search), cursor: rememberedEnd.nextCursor } : null,
   );
-  const rememberedGamesEnd = rememberedGames?.at(-1);
+  const rememberedGamesEnd = rememberedGames?.pages.at(-1);
   const nextGamesUp = useRef<{ key: string; cursor: string } | null>(
     rememberedGamesEnd && !rememberedGamesEnd.isDone && rememberedGamesEnd.nextCursor
       ? { key: gameGridKey(filters, gameSort, search), cursor: rememberedGamesEnd.nextCursor }
@@ -1450,7 +1461,10 @@ function BrowsePage({
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (request !== latestGames.current) return;
         nextGamesUp.current = page.isDone || !page.nextCursor ? null : { key, cursor: page.nextCursor };
+        const mine = new Set(libraryNow.current.map((i) => i.id));
+        const left = page.items.flatMap((g) => waysOf(g) ?? []).filter((id) => mine.has(id));
         startTransition(() => {
+          setOwnedWays((o) => new Set([...(cursor ? o : []), ...left]));
           setGamePages((p) => {
             if (!cursor) return [page];
             const shown = new Set(p.flatMap((q) => q.items.map((g) => g.id)));
@@ -1474,22 +1488,23 @@ function BrowsePage({
   // Browse opens with the grid it remembered for them; Refresh asks again by itself.
   const asked = useRef<{ key: string; client: typeof client } | null>(remembered ? { key: gridKey(filters, search), client } : null);
   useEffect(() => {
-    if (gamesMode) return;
+    // Nor for Only hidden apps, which isn't of the catalog's pages: they're asked for once it's left.
+    if (gamesMode || only) return;
     const key = gridKey(filters, query);
     if (asked.current?.key === key && asked.current.client === client) return;
     asked.current = { key, client };
     load();
-  }, [gamesMode, query, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gamesMode, only, query, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
   const askedGames = useRef<{ key: string; client: typeof client } | null>(
     rememberedGames ? { key: gameGridKey(filters, gameSort, search), client } : null,
   );
   useEffect(() => {
-    if (!gamesMode) return;
+    if (!gamesMode || only) return;
     const key = gameGridKey(filters, gameSort, query);
     if (askedGames.current?.key === key && askedGames.current.client === client) return;
     askedGames.current = { key, client };
     loadGames();
-  }, [gamesMode, query, gameSort, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gamesMode, only, query, gameSort, JSON.stringify(filters), client]); // eslint-disable-line react-hooks/exhaustive-deps
   // Abort any in-flight first-page fetch on unmount and clear its `asked` guard so a React StrictMode remount retries instead of stranding the spinner.
   useEffect(() => {
     return () => {
@@ -1510,8 +1525,8 @@ function BrowsePage({
     if (!loading && !error && pages.length && pagesFor) keepGrid(pagesFor, pages, owned);
   }, [pages, owned, loading, error]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!gamesLoading && !error && gamePages.length && gamePagesFor) keepGameGrid(gamePagesFor, gamePages);
-  }, [gamePages, gamesLoading, error]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!gamesLoading && !error && gamePages.length && gamePagesFor) keepGameGrid(gamePagesFor, gamePages, ownedWays);
+  }, [gamePages, ownedWays, gamesLoading, error]); // eslint-disable-line react-hooks/exhaustive-deps
   // As on the website: games whose titles match the search, above the apps (omitted in Games mode).
   useEffect(() => {
     // As on the website, the last search's games go as soon as the search changes.
@@ -1531,35 +1546,43 @@ function BrowsePage({
   }, [gamesMode, query, client]);
   /**
    * Opens a game card from Games view: when the game has only one matching app
-   * under the active filters, goes directly to that app's page; otherwise opens
-   * the Game page comparing every way to play.
+   * under the active filters, those that hide apps included, goes directly to
+   * that app's page; otherwise opens the Game page comparing every way to play.
    */
+  const opening = useRef(0);
   const openGameCard = useCallback(
     (game: GameCatalogItem) => {
-      const single = game.appCount === 1 ? game.singleApp : undefined;
-      if (!single) return onOpenGame({ slug: game.slug, title: game.title });
-      const cached =
-        catalog[single.id] ??
-        libraryNow.current.find((i) => i.id === single.id) ??
-        keptEntry(single.slug);
+      // What a card has to ask for first opens only while the player waits for it: not over another tab or page they
+      // went to meanwhile, another card they opened, or a list they changed or asked for again.
+      const [asked, from] = [++opening.current, moves.current];
+      const waited = () => asked === opening.current && from === moves.current;
+      const openGame = () => onOpenGame({ slug: game.slug, title: game.title });
+      const openFound = (looked: Promise<Entry | undefined>) =>
+        void looked
+          .catch(() => undefined)
+          .then((entry) => {
+            if (entry) remember([entry]);
+            if (!waited()) return;
+            if (entry) onOpen(entry);
+            else openGame();
+          });
+      const left = game.appCount === 1 ? waysOf(game)?.[0] : undefined;
+      if (!left) return openGame();
+      const single = game.singleApp;
+      // The one left of several, the rest in the library or hidden: the site names only a game's sole app, so it's found among the game's.
+      if (!single) return openFound(answer(appKey.game(game.slug), () => client.game(game.slug)).then((detail) => detail?.entries.find((e) => e.id === left)));
+      const cached = catalog[single.id] ?? libraryNow.current.find((i) => i.id === single.id) ?? keptEntry(single.slug);
       if (cached) return onOpen(cached);
-      void client
-        .app(single.slug)
-        .then(
-          (detail) => {
-            remember([detail.entry]);
-            onOpen(detail.entry);
-          },
-          () => onOpenGame({ slug: game.slug, title: game.title }),
-        );
+      openFound(client.app(single.slug).then((detail) => detail.entry));
     },
-    [catalog, client, onOpen, onOpenGame, remember],
+    [catalog, client, moves, onOpen, onOpenGame, remember],
   );
+  useEffect(() => void opening.current++, [catalogView, search, gameSort, hiddenView, hidden, showOwned, filters]);
   // Usage data: a search that found no apps, by its length only, once its games are in too.
   const reported = useRef<string | null>(null);
   useEffect(() => {
     const typed = query.trim();
-    if (!typed || loading || error || gamesFor !== query || pages.length !== 1 || pages[0].items.length || reported.current === typed) return;
+    if (!typed || loading || error || gamesFor !== query || pagesFor !== gridKey(filters, query) || pages.length !== 1 || pages[0].items.length || reported.current === typed) return;
     reported.current = typed;
     const filtered = filtering > 0;
     track("search_no_results", { query_length: typed.length, results: 0, games: games.length, filtered });
@@ -1653,20 +1676,29 @@ function BrowsePage({
         pages.flatMap((p) => p.items).filter((e) => !filters.projectTypes?.length || filters.projectTypes.includes(e.projectType))
       : [];
   const all = matching.filter(runs);
-  const shown = (o: { showOwned?: boolean; view?: HiddenView }) => browseShown(all, { owned, showOwned, hidden, view: hiddenView, ...o });
-  const entries = shown({});
-  // What the notes under the list offer to show: apps in the library, and hidden ones.
-  const left = showOwned ? 0 : shown({ showOwned: true }).length - entries.length;
-  const hiddenLeft = hiddenView === "hide" ? shown({ view: "show" }).length - entries.length : 0;
+  const entries = browseShown(all, { owned, showOwned, hidden, view: hiddenView });
+  const hiddenGames = !gamesMode || !only ? [] : gamesOfHidden((hiddenApps ?? []).filter((e) => hidden.has(e.id) && runs(e)), (e) => hiddenMatches(e, query, filters, makers));
+  const listedGames = !gamesMode ? [] : !only ? gamePages.flatMap((p) => p.items) : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
+  const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
+  // The apps the list is of, which the notes under it count: in the Games view the games' ways to play, one that plays several games once.
+  const counted: { id: string }[] = gamesMode ? [...new Set(listedGames.flatMap((g) => waysOf(g) ?? []))].map((id) => ({ id })) : all;
+  const by = { owned: gamesMode ? ownedWays : owned, showOwned, hidden, view: hiddenView };
+  // What the notes under the list offer to show: apps in the library, hidden ones, and those that are both.
+  const { left, hiddenLeft, bothLeft } = leftOutOf(counted, by);
   // Only hidden apps has those in the library whichever way this is, so it offers nothing there.
-  const mine = showOwned && hiddenView !== "only" ? entries.filter((e) => inLibrary.has(e.id)).length : 0;
+  const mine = showOwned && hiddenView !== "only" ? browseShown(counted, by).filter((e) => inLibrary.has(e.id)).length : 0;
   // Another search or filters' list has no next page here: its first is on its way.
   const last = only || pagesFor !== gridKey(filters, query) ? undefined : pages.at(-1);
-  const lastGames = gamePagesFor !== gameGridKey(filters, gameSort, query) ? undefined : gamePages.at(-1);
-  const gameItems = gamePages.flatMap((p) => p.items);
-  const waiting = gamesMode ? gamesLoading : only ? !hiddenApps && !error : loading;
+  const lastGames = only || gamePagesFor !== gameGridKey(filters, gameSort, query) ? undefined : gamePages.at(-1);
+  const problem = only ? hiddenError : error;
+  const waiting = only ? !hiddenApps && !problem : gamesMode ? gamesLoading : loading;
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
-  const refresh = () => (gamesMode ? loadGames(null, true) : only ? (setHiddenApps(null), setReloads((n) => n + 1)) : load(null, true));
+  const refresh = () => {
+    opening.current++;
+    if (only) (setHiddenApps(null), setHiddenError(null), setReloads((n) => n + 1));
+    else if (gamesMode) loadGames(null, true);
+    else load(null, true);
+  };
   const typed = search.trim();
   // Stuck at the top of the page once the sentinel above the search has scrolled away: its backing toggles directly on the DOM without re-rendering Discover, as the library's does.
   const browseSearch = useFittingPlaceholder(t`Search apps, ports and tools`, { ref: takeFocus });
@@ -1674,6 +1706,51 @@ function BrowsePage({
   const stickyBox = useRef<HTMLDivElement>(null);
   const stickyShade = useRef<HTMLDivElement>(null);
   useStickyShade({ sentinelRef: stickySentinel, boxRef: stickyBox, shadeRef: stickyShade });
+  const anyShown = gamesMode ? gameItems.length : entries.length;
+  // Under either list: how many apps the filters left out of it, and a way to see them.
+  const leftOut = (
+    <>
+      {!waiting && left > 0 && (
+        <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+          <Plural value={left} one="# app here is already in your library." other="# apps here are already in your library." />{" "}
+          <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(true)}>
+            <Plural value={left} one="Show it" other="Show them" />
+          </button>
+        </p>
+      )}
+      {!waiting && hiddenLeft > 0 && (
+        <p className={anyShown || left ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+          <Plural value={hiddenLeft} one="# app here is hidden." other="# apps here are hidden." />{" "}
+          <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
+            <Plural value={hiddenLeft} one="Show it" other="Show them" />
+          </button>
+        </p>
+      )}
+      {!waiting && bothLeft > 0 && (
+        <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
+          <Plural value={bothLeft} one="# app here is in your library and hidden." other="# apps here are in your library and hidden." />{" "}
+          <button
+            type="button"
+            className={LINK_BTN_CLASS}
+            onClick={() => {
+              setShowOwned(true);
+              setHiddenView("show");
+            }}
+          >
+            <Plural value={bothLeft} one="Show it" other="Show them" />
+          </button>
+        </p>
+      )}
+      {!waiting && mine > 0 && (
+        <p className="owned-note mt-3.5 mb-0 text-center text-[13px] text-muted">
+          <Trans>Apps in your library are shown here too.</Trans>{" "}
+          <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(false)}>
+            <Trans>Hide them</Trans>
+          </button>
+        </p>
+      )}
+    </>
+  );
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
     <BrowseTickArea shown={entries.map((e) => e.id)}>
@@ -1935,10 +2012,10 @@ function BrowsePage({
       {!gamesMode && !typed && !filtering && !sorted && !error && hiddenView === "hide" && (
         <Discover onOpen={onOpen} showOwned={showOwned} hidden={hidden} action={shelfAction} onSeeAll={seeAll} />
       )}
-      {error ? (
+      {problem ? (
         <div className={EMPTY_CLASS}>
-          <p>{error}</p>
-          <button className={BTN_PRIMARY} onClick={() => (gamesMode ? loadGames() : load())}>
+          <p>{problem}</p>
+          <button className={BTN_PRIMARY} onClick={() => (opening.current++, only ? refresh() : gamesMode ? loadGames() : load())}>
             <Trans>Try again</Trans>
           </button>
         </div>
@@ -1980,7 +2057,8 @@ function BrowsePage({
           <div className={looks.grid}>
             {gameItems.map((game) => {
               const single = game.appCount === 1 ? game.singleApp : undefined;
-              const ownedGame = game.appIds?.some((id) => inLibrary.has(id));
+              const ways = waysOf(game);
+              const badge = ways?.every((id) => hidden.has(id)) ? t`Hidden` : ways?.some((id) => inLibrary.has(id)) ? t`In library` : undefined;
               return (
                 <div
                   key={game.id}
@@ -2000,24 +2078,26 @@ function BrowsePage({
                           )
                         : undefined
                     }
-                    badge={ownedGame ? t`In library` : undefined}
+                    badge={badge}
                     onOpen={() => openGameCard(game)}
                   />
                 </div>
               );
             })}
           </div>
-          {!waiting && !gameItems.length && (
+          {!waiting && !gameItems.length && !left && !hiddenLeft && !bothLeft && (!lastGames || lastGames.isDone) && (
             <p className={EMPTY_CLASS}>
               <Trans>Nothing matches that search and those filters.</Trans>
             </p>
           )}
+          {leftOut}
           {waiting ? (
             <div className="more flex justify-center p-6">
               <span className="spinner" />
             </div>
           ) : (
-            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1} />
+            // With most of the first page left out there's little or nothing to scroll, so the next comes without it.
+            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1 && gameItems.length > listedGames.length / 2} />
           )}
         </>
       ) : (
@@ -2057,35 +2137,12 @@ function BrowsePage({
             ))}
           </div>
           {/* Or apps came, and none of them is for here, with no note below to say why: Only hidden apps, with none in these filters. */}
-          {!waiting && (!all.length || (!entries.length && !left && !hiddenLeft && last?.isDone)) && (
+          {!waiting && (!all.length || (!entries.length && !left && !hiddenLeft && !bothLeft && last?.isDone)) && (
             <p className={EMPTY_CLASS}>
               <Trans>Nothing matches that search and those filters.</Trans>
             </p>
           )}
-          {!waiting && left > 0 && (
-            <p className={entries.length ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
-              <Plural value={left} one="# app here is already in your library." other="# apps here are already in your library." />{" "}
-              <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(true)}>
-                <Plural value={left} one="Show it" other="Show them" />
-              </button>
-            </p>
-          )}
-          {!waiting && hiddenLeft > 0 && (
-            <p className={entries.length || left ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
-              <Plural value={hiddenLeft} one="# app here is hidden." other="# apps here are hidden." />{" "}
-              <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
-                <Plural value={hiddenLeft} one="Show it" other="Show them" />
-              </button>
-            </p>
-          )}
-          {!waiting && mine > 0 && (
-            <p className="owned-note mt-3.5 mb-0 text-center text-[13px] text-muted">
-              <Trans>Apps in your library are shown here too.</Trans>{" "}
-              <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(false)}>
-                <Trans>Hide them</Trans>
-              </button>
-            </p>
-          )}
+          {leftOut}
           {waiting ? (
             <div className="more flex justify-center p-6">
               <span className="spinner" />

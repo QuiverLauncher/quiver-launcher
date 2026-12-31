@@ -73,6 +73,9 @@ export class RepeatFilter {
   }
 
   private schedule(action: InputAction, since: number, delay: number, tab: boolean) {
+    // What the press did can have forgotten it already (reset: RB in Settings, on to a section spatial.ts drives). Its
+    // release goes elsewhere, so nothing would stop it repeating, into the tabs underneath.
+    if (!this.isHeld(action)) return;
     repeatAfter(
       delay,
       (timer) => this.timers.set(action, timer),
