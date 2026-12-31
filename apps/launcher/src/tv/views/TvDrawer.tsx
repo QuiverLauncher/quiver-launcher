@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { t } from "@lingui/core/macro";
-import { useInputHandler, useTv } from "../context";
+import { atOnce, useInputHandler, useTv } from "../context";
 import { LAYER, type ButtonHint, type Layer } from "../input/router";
 
 export const HOLD_MS = 1500;
@@ -201,7 +201,7 @@ export function TvDrawer({
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "back") return onClose();
         if (!rows.length) return;
         const row = currentRow();
@@ -221,7 +221,7 @@ export function TvDrawer({
         } else if (action === "secondary") {
           if (row?.kind === "action" && !row.disabled && row.onSecondary && !row.secondaryHold) row.onSecondary();
         }
-      },
+      }),
       holdFor: (action) => {
         const row = currentRow();
         if (!row || row.disabled || row.kind !== "action") return undefined;
@@ -230,12 +230,12 @@ export function TvDrawer({
         return undefined;
       },
       holdTarget: () => currentRow()?.id,
-      onHold: (action) => {
+      onHold: atOnce((action) => {
         const row = currentRow();
         if (!row || row.disabled || row.kind !== "action") return;
         if (action === "accept" && row.hold) row.run();
         else if (action === "secondary" && row.secondaryHold && row.onSecondary) row.onSecondary();
-      },
+      }),
       hints: (): ButtonHint[] => {
         const out: ButtonHint[] = [];
         if (focused && !focused.disabled) {

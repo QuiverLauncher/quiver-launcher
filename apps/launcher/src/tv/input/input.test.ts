@@ -118,6 +118,15 @@ describe("RepeatFilter", () => {
     expect(events.at(-1)).toEqual({ action: "down", phase: "release" });
   });
 
+  it.each(["down", "tabNext"] as const)("hears a release that waited behind an overdue repeat of %s before repeating", (action) => {
+    filter.input("pad0", action, true);
+    // The page was busy past the delay: the timer that's due runs first, then the release that came meanwhile.
+    vi.advanceTimersToNextTimer();
+    filter.input("pad0", action, false);
+    vi.advanceTimersByTime(1000);
+    expect(events).toEqual([{ action, phase: "press" }, { action, phase: "release" }]);
+  });
+
   it("never repeats anything but directions", () => {
     filter.input("pad0:South", "accept", true);
     vi.advanceTimersByTime(3000);
@@ -131,6 +140,25 @@ describe("RepeatFilter", () => {
     expect(events).toEqual([{ action: "up", phase: "press" }]);
     filter.input("pad0:LeftStickUp", "up", false);
     expect(events.at(-1)).toEqual({ action: "up", phase: "release" });
+  });
+
+  it("doesn't repeat a press that was forgotten as it was handled, or a repeat that was", () => {
+    let forget: InputEvent["phase"] = "press";
+    const seen: string[] = [];
+    const inner: RepeatFilter = new RepeatFilter((e) => {
+      seen.push(`${e.action} ${e.phase}`);
+      if (e.phase === forget) inner.reset();
+    });
+    for (const action of ["tabNext", "right"] as const) {
+      inner.input("a", action, true);
+      inner.input("a", action, false);
+    }
+    vi.advanceTimersByTime(2000);
+    expect(seen).toEqual(["tabNext press", "right press"]);
+    forget = "repeat";
+    inner.input("a", "tabNext", true);
+    vi.advanceTimersByTime(2000);
+    expect(seen.slice(2)).toEqual(["tabNext press", "tabNext repeat"]);
   });
 
   it("forgets what's held on reset, without releasing, and ignores the late release", () => {
@@ -237,6 +265,36 @@ describe("InputRouter", () => {
     router.dispatch(release("accept"));
     vi.advanceTimersByTime(1000);
     expect(view.got).toEqual([]);
+  });
+
+  it.each([0, 400])("lets a release that waited behind an overdue hold win, the page free %i ms after the hold's end", (after) => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    // The page was busy past the hold's end: the timer that's due runs first, then the release that came meanwhile.
+    vi.setSystemTime(Date.now() + after);
+    vi.advanceTimersToNextTimer();
+    router.dispatch(release("secondary"));
+    expect(router.holding).toBeNull();
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual([]);
+  });
+
+  it("still confirms a hold kept through a busy page, once, just after the page is free", () => {
+    const router = new InputRouter();
+    const view = handler({ holdFor: () => 1000 });
+    router.push(view.h);
+    router.dispatch(press("secondary"));
+    vi.setSystemTime(Date.now() + 400);
+    vi.advanceTimersToNextTimer();
+    expect(view.got).toEqual([]);
+    expect(router.holding).not.toBeNull();
+    vi.advanceTimersByTime(50);
+    expect(view.got).toEqual(["hold:secondary"]);
+    router.dispatch(release("secondary"));
+    vi.advanceTimersByTime(3000);
+    expect(view.got).toEqual(["hold:secondary"]);
   });
 
   it("cancels a hold when a dialog opens over it", () => {

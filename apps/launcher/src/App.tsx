@@ -22,13 +22,13 @@ import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/inc
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
 import { releaseKindOf } from "@quiverlauncher/ui/releases";
-import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, stillWaiting, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
+import { PORTABLE_FILE, availableOn, bigTvOn, canAdd, canGet, catalogOs, declinedUpdate, desktopTvOn, earlyGetOffer, earlyOffer, filesAddable, folderNameOf, hasUpdate, locatable, movable, noProgram, placeOf, pulledVerified, renamable, rootOf, samePath, setupBatch, skipped, twinsOf, updateFor, updatesByItself, updatesOf, useJob, useLauncher, KeptLauncher, versionKnown, type AppMove, type Install, type Choice, type SetupAsking } from "./store";
 import { TabPrompt } from "./pad-hints";
 import { TabScroller } from "./tab-scroller";
 import { DIALOG_TITLE_CLASS, Dialog, FilterPill, LibraryPage, MultiPill, Popover, consoleOptions, filterLabel, genreOptions, pickedLabel, projectTypeOptions, releaseFormatOptions, verdictOptions, withOverrides, type MultiOption } from "./library";
 import { BrowseCardOptions, LOOK_SETTINGS, browseCardSource, useBrowseCards, useLibraryView, useSidebarFits } from "./library-view";
 import { DownloadsButton, DownloadsPage, DownloadsStrip, SidebarDownloads } from "./downloads-page";
-import { ChangelogDialog, DeveloperLink, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
+import { ChangelogDialog, DeveloperLink, EarlyStatus, VersionsDialog, ProjectDetails, Readme, ReleasesTab, Shortcuts, SuggestPlatform, Consoles, Tags, Versions, checkingOf, foldersOn, hoursFrom, portFeatures, scanText, shortcutsOn, useAppDetail, useListed, useReleaseHistory, useReleases } from "./detail";
 import { UpdateBanner, useUpdateCheck } from "./update";
 import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
@@ -39,6 +39,7 @@ import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent, type Result } fr
 import { playTimeLabel } from "./sidebar";
 import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, ThreadDetails, useDiscussionCount, useDiscussionsAhead, useThread } from "./discussions";
 import { useWiderThan } from "./wide";
+import { boxZoom } from "./zoom";
 import { CorrectionStatusPanel, useReportProblem } from "./correction";
 import { GamePage, GamesSection, type GameLink } from "./game";
 import { LinkedGameChips, WaysToPlay, prefetchWaysToPlay } from "./ways-to-play";
@@ -2016,7 +2017,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            lastGames && !lastGames.isDone && <ShowMore onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1} />
+            lastGames && !lastGames.isDone && <ShowMore key={lastGames.nextCursor} onMore={() => loadGames(lastGames.nextCursor)} untilScrolled={gamePages.length === 1} />
           )}
         </>
       ) : (
@@ -2090,7 +2091,7 @@ function BrowsePage({
               <span className="spinner" />
             </div>
           ) : (
-            last && !last.isDone && <ShowMore onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
+            last && !last.isDone && <ShowMore key={last.nextCursor} onMore={() => load(last.nextCursor)} untilScrolled={pages.length === 1} />
           )}
         </>
       )}
@@ -2100,8 +2101,10 @@ function BrowsePage({
 
 /**
  * The catalog's Show more, which presses itself as it nears the screen, so
- * scrolling to the end goes on through the catalog. Each page's comes anew
- * (the spinner's in its place meanwhile), so one still near asks again.
+ * scrolling to the end goes on through the catalog. Each page's comes anew,
+ * so one still near asks again: keyed by the page it asks for, as a page that
+ * comes before the spinner was drawn in its place would leave the last one
+ * there, its observer with no change to tell of and the list stopped.
  *
  * Under a list's first page alone (`untilScrolled`), only once the player
  * scrolls the list down (the keys or a stick going down the cards scroll it
@@ -2113,7 +2116,9 @@ function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled
   const ref = useRef<HTMLDivElement>(null);
   const more = useRef(onMore);
   more.current = onMore;
-  useEffect(() => {
+  // As it is drawn, not an effect after it: on a busy computer the player could scroll in between, which was then taken
+  // for where the list already was, so the next page waited for another scroll.
+  useLayoutEffect(() => {
     const area = pageArea();
     let near = false;
     let scrolled = !untilScrolled;
@@ -2675,33 +2680,59 @@ function AppPage({
   }, [tab, hasManage, site, removed, entry.id]);
   // Another tab: its content keeps the last one's height until it has come (nothing loading in it, and no longer
   // changing size), so More like this, under it, doesn't come up into sight for a moment and go down again.
+  // Then it lets go of that height, but for what a page scrolled down still needs: all of it at once made the page too
+  // short for its place, and what the player was pressing jumped from under the pointer. The rest goes as they scroll up.
   const content = useRef<HTMLDivElement>(null);
   const lastHeight = useRef(0);
   useEffect(() => {
     const el = content.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const sized = new ResizeObserver(() => void (el.style.minHeight || (lastHeight.current = el.offsetHeight)));
+    const sized = new ResizeObserver(() => void (lastHeight.current = el.offsetHeight));
     sized.observe(el);
     return () => sized.disconnect();
   }, []);
   useLayoutEffect(() => {
     const el = content.current;
     if (!el || !lastHeight.current) return;
+    const view = el.closest("main");
     el.style.minHeight = `${lastHeight.current}px`;
     // Its own height, under the one it's held at: from its top to its last part's foot.
     const natural = () => (el.lastElementChild ? el.lastElementChild.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0);
+    const letGo = () => {
+      // Hidden under another page, which scrolls the same view: its place, and the height that needs, wait for its return.
+      if (!el.offsetHeight) return;
+      // What the page can lose without the browser scrolling it up: all of it at the top, where there may be nothing to
+      // scroll. Never less than nothing, as a rounded scroll place can have it.
+      const spare = view && view.scrollTop > 0 ? Math.max(0, view.scrollHeight - view.clientHeight - view.scrollTop) : Infinity;
+      const needed = Math.ceil(el.offsetHeight - spare);
+      if (needed > natural() / boxZoom()) return void (el.style.minHeight = `${needed}px`);
+      el.style.minHeight = "";
+      stop();
+    };
+    // Looked at again as the page scrolls, and as the window or the content changes size or the page is shown again.
+    const resized = new ResizeObserver(letGo);
+    const stop = () => {
+      resized.disconnect();
+      view?.removeEventListener("scroll", letGo);
+    };
     const start = performance.now();
     let [was, still, frame] = [-1, 0, 0];
     const watch = () => {
       const now = natural();
       still = !el.querySelector(".spinner") && Math.abs(now - was) < 1 ? still + 1 : 0;
       was = now;
-      if (still >= 8 || performance.now() - start > 4000) return void (el.style.minHeight = "");
+      if (still >= 8 || performance.now() - start > 4000) {
+        view?.addEventListener("scroll", letGo, { passive: true });
+        if (view) resized.observe(view);
+        resized.observe(el);
+        return letGo();
+      }
       frame = requestAnimationFrame(watch);
     };
     frame = requestAnimationFrame(watch);
     return () => {
       cancelAnimationFrame(frame);
+      stop();
       el.style.minHeight = "";
     };
   }, [tab]);
@@ -3781,11 +3812,7 @@ function AppPage({
               {early && (
                 <p className={RELEASE_PINNED_LINE_CLASS}>
                   <span>
-                    {stillWaiting(early.releasedAt) ? (
-                      <Trans>{earlyVersion} is less than 48 hours old, so Quiver Launcher isn&apos;t offering it yet.</Trans>
-                    ) : (
-                      <Trans>{earlyVersion} is out, but Quiver Launcher isn&apos;t offering it yet.</Trans>
-                    )}
+                    <EarlyStatus version={earlyVersion} releasedAt={early.releasedAt} />
                   </span>
                   <button type="button" className={LINK_BTN_CLASS} onClick={() => void get(known, undefined, { early: true })}>
                     {install ? <Trans>Update early…</Trans> : <Trans>Install latest…</Trans>}

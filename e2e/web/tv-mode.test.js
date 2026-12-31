@@ -28,6 +28,14 @@ const flashed = (s, text) => s.until(() => s.page.evaluate((t) => window.__flash
 
 /** A controller's press: down, then up. */
 const press = (s, key) => s.tap(key);
+/** Several presses in one trip to the page, once what's on it is drawn, with no time to draw between them. */
+const burst = (s, ...keys) =>
+  s.page.evaluate(async (keys) => {
+    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+    for (const key of keys)
+      for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+    return new Promise((done) => setTimeout(done));
+  }, keys);
 
 test("the top bar's TV button opens TV mode over the desktop, and its Settings go back", async () => {
   const s2 = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
@@ -762,6 +770,409 @@ test("L3 opens Jump-to picker and TV Settings has full desktop parity with D-pad
   }
 });
 
+test("TV Settings: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big", updateBehavior: "ask" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    await press(s2, "Start");
+    const focused = page.locator(".tv-settings .tv-settings-list li.focused");
+    await focused.filter({ hasText: "Updates when playing" }).waitFor();
+
+    // To the tabs and back down into the list, then on to its second row.
+    await burst(s2, "DPadUp", "DPadDown", "DPadDown");
+    await focused.filter({ hasText: "After getting a game" }).waitFor();
+
+    // Up to the tabs, then Right twice: past General (where spatial.ts takes over) to UI, with no setting changed.
+    await burst(s2, "DPadUp", "DPadUp", "DPadRight", "DPadRight");
+    await page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: /^UI$/ }).waitFor();
+    assert.equal(await s2.app.execute(() => window.__files.settings.tv.updateBehavior ?? "ask"), "ask", "Right went to the tabs, not the setting under them");
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Settings: RB or Right into General is one press, and doesn't go on moving what's under Settings", async () => {
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s2;
+    const tab = (id) => page.locator(`.tv-tab.selected[data-tab="${id}"]`).waitFor();
+    await press(s2, "RightTrigger");
+    await tab("all");
+    await page.locator(".tv-tile.focused").waitFor();
+    const under = () => page.evaluate(() => [document.querySelector(".tv-tile.focused")?.textContent, document.querySelectorAll(".tv-tab.scrubbing").length]);
+    const before = await under();
+    for (const keys of [["RightTrigger"], ["DPadUp", "DPadRight"]]) {
+      await press(s2, "Start");
+      await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+      for (const key of keys) await press(s2, key);
+      await page.locator(".tv-settings-tabs [aria-selected='true']", { hasText: /^General$/ }).waitFor();
+      // Longer than a held button waits before it repeats.
+      await new Promise((r) => setTimeout(r, 600));
+      assert.deepEqual(await under(), before, `after ${keys.at(-1)}`);
+      await press(s2, "East");
+      await page.locator(".tv-settings").waitFor({ state: "detached" });
+    }
+    // The next press of a tab button goes from the tab that was open: LB from All is Home.
+    await press(s2, "LeftTrigger");
+    await tab("home");
+  } finally {
+    await s2.close();
+  }
+});
+
+const slowTap = async (key) => {
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s;
+    await press(s, "Start");
+    await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+    await page.evaluate(() => {
+      // Every move: the Settings rows the focus goes down (two drawn at once are two), and the right stick's scrolls.
+      window.__moved = 0;
+      const rows = () => [...document.querySelectorAll(".tv-settings .tv-settings-list li")];
+      const at = () => rows().findIndex((li) => li.classList.contains("focused"));
+      let last = at();
+      new MutationObserver(() => {
+        const now = at();
+        if (now < 0) return;
+        window.__moved += (now - last + rows().length) % rows().length;
+        last = now;
+      }).observe(document.querySelector(".tv-settings"), { subtree: true, attributes: true, childList: true });
+      window.addEventListener("quiver-tv-fast-scroll", () => window.__moved++);
+      // Heard after TV mode's own listener: a slow press, its release coming only once the page is free again.
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      window.__busy = 0;
+      const handler = transformCallback(({ payload: { key, down } }) => {
+        window.__letGo = !down;
+        if (!down || !window.__busy) return;
+        for (const end = performance.now() + window.__busy; performance.now() < end; );
+        invoke("plugin:event|emit", { event: "pad", payload: { key, down: false } });
+      });
+      return invoke("plugin:event|listen", { event: "pad", handler });
+    });
+    const moved = () => page.evaluate(() => window.__moved);
+    await page.evaluate(() => Object.assign(window, { __busy: 400, __moved: 0, __letGo: false }));
+    await s.pad(key, true);
+    await s.until(() => page.evaluate(() => window.__letGo));
+    await page.waitForTimeout(200); // For the screen to draw where that came to.
+    assert.equal(await moved(), 1, "one tap, one move");
+
+    await page.evaluate(() => Object.assign(window, { __busy: 0, __moved: 0 }));
+    await s.pad(key, true);
+    await page.waitForTimeout(1000);
+    await s.pad(key, false);
+    await page.waitForTimeout(100);
+    const held = await moved();
+    assert.ok(held >= 4, `held for a second, it repeats (${held} moves)`);
+    await page.waitForTimeout(400);
+    assert.equal(await moved(), held, "none once let go");
+  } finally {
+    await s.close();
+  }
+};
+for (const key of ["DPadDown", "RightStickDown"])
+  test(`${key}: a tap that keeps the page busy past the repeat delay moves once, and held it repeats until let go`, () => slowTap(key));
+
+for (const [name, hold] of [
+  ["an arrow key", (s, down) => s.page.keyboard[down ? "down" : "up"]("ArrowDown")],
+  ["the d-pad", (s, down) => s.pad("DPadDown", down)],
+])
+  test(`leaving TV mode with ${name} held down ends its repeats and their sounds`, async () => {
+    const s = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
+    try {
+      const { page } = s;
+      // Every sound, counted without needing the machine to have any audio.
+      await page.evaluate(() => {
+        window.__sounds = 0;
+        const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+        const node = { frequency: param, gain: param, connect: (to) => to, start: () => window.__sounds++, stop() {} };
+        window.AudioContext = class {
+          state = "running";
+          currentTime = 0;
+          createOscillator = () => node;
+          createGain = () => node;
+          close = async () => {};
+        };
+      });
+      const sounds = () => page.evaluate(() => window.__sounds);
+      await page.locator(".tv-button").click();
+      await page.locator(".tv-root").waitFor();
+      await press(s, "Start");
+      await page.locator(".tv-settings .tv-settings-list li.focused").waitFor();
+      const before = await sounds();
+      await hold(s, true);
+      await s.until(async () => (await sounds()) >= before + 4);
+      await page.locator(".tv-settings li", { hasText: "Switch to desktop mode" }).click();
+      await page.locator(".tv-root").waitFor({ state: "detached" });
+      const left = await sounds();
+      await hold(s, false);
+      await page.waitForTimeout(600);
+      assert.equal(await sounds(), left, "no sounds once TV mode is gone");
+    } finally {
+      await s.close();
+    }
+  });
+
+/** Holds `key` till `focused` has moved a few times, then takes the window's focus away: the key's release never comes. */
+const loseFocusHolding = async (s, key, focused) => {
+  const { page } = s;
+  await page.evaluate((focused) => {
+    window.__moved = 0;
+    let last = document.querySelector(focused);
+    new MutationObserver(() => {
+      const now = document.querySelector(focused);
+      if (now !== last) window.__moved++;
+      last = now;
+    }).observe(document.body, { subtree: true, attributes: true, childList: true });
+  }, focused);
+  const moved = () => page.evaluate(() => window.__moved);
+  await page.keyboard.down(key);
+  await s.until(async () => (await moved()) >= 4);
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")));
+  await page.waitForTimeout(100); // For the last move to be drawn.
+  const lost = await moved();
+  await page.waitForTimeout(600);
+  assert.equal(await moved(), lost, "no moves with the window behind another");
+  // Back in front, the key works as before.
+  await page.keyboard.up(key);
+  await page.keyboard.down(key);
+  await s.until(async () => (await moved()) >= lost + 4);
+  await page.keyboard.up(key);
+};
+
+test("the on-screen keyboard stops moving when the window loses focus with an arrow key held", async () => {
+  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "desktop" } } }, config: { os: "windows", arch: "x64" } });
+  try {
+    const search = s.page.locator('input[placeholder*="Search your library"]');
+    await search.waitFor();
+    await search.focus();
+    await s.page.evaluate(() => document.documentElement.setAttribute("data-navigating", ""));
+    await press(s, "South");
+    await s.page.locator(".desktop-osk button[data-focused='true']").waitFor();
+    await loseFocusHolding(s, "ArrowRight", ".desktop-osk button[data-focused='true']");
+  } finally {
+    await s.close();
+  }
+});
+
+test("the TV file browser stops moving when the window loses focus with an arrow key held", async () => {
+  const rom = { id: "rom", label: "Game ROM", destination: "baserom.z64", extensions: ["z64"], accepted: [{ algo: "sha1", value: "ab".repeat(20), label: "US 1.0" }] };
+  const entries = Array.from({ length: 200 }, (_, i) => ({ name: `Folder ${i}`, folder: true }));
+  const s = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } }, browse: { "C:\\Games": { path: "C:\\Games", parent: "C:\\", entries, places: [] } }, browseDefault: "C:\\Games" },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: [rom] } }),
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s, "South");
+    await s.page.locator(".own-copy-prompt").waitFor();
+    await s.until(() => s.page.evaluate(() => document.activeElement?.textContent?.includes("Choose a file")));
+    await press(s, "South");
+    await s.page.locator(".tv-file-browser").getByText("Folder 1", { exact: true }).waitFor();
+    await loseFocusHolding(s, "ArrowDown", ".tv-file-list [data-focused='true']");
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV Discover: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    const tile = (index) => page.locator(`.tv-discover [data-index="${index}"].focused`);
+    await press(s2, "RightTrigger2");
+    await tile(0).waitFor();
+
+    // Up to the consoles, then Left to Filter/Sort: not Left in the grid, which goes round to the last game.
+    await burst(s2, "DPadUp", "DPadLeft");
+    await page.locator(".tv-filter-button.focused").waitFor();
+
+    // Down to the games, still on the first, then Right to the second: not Right along the consoles.
+    await burst(s2, "DPadDown", "DPadRight");
+    await tile(1).waitFor();
+    assert.equal(await page.locator(".tv-chip-row.consoles .tv-filter.chosen").innerText(), "All consoles");
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s2 = await openApp({
+    prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 1, reportMinor: 0, reportBroken: 0 }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    const tab = (name) => page.locator(".tv-details-tabs [aria-selected='true']", { hasText: name }).waitFor();
+    const button = (name) => page.locator(".tv-details-button.focused", { hasText: name }).waitFor();
+    await press(s2, "North");
+    await button("Play");
+    await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
+
+    // Along the tabs to Feedback, then down into it and on to its third filter.
+    await press(s2, "DPadUp");
+    await press(s2, "DPadRight");
+    await tab("README");
+    await press(s2, "DPadRight");
+    await tab("Feedback");
+    await page.locator(".tv-details-feedback article").first().waitFor();
+    await burst(s2, "DPadDown", "DPadRight", "DPadRight");
+    await page.locator(".tv-details-feedback [role='tab']:nth-child(3)[aria-selected='true']").waitFor();
+
+    // Back up to the tabs and left: README, not Feedback's filter before.
+    await burst(s2, "DPadUp", "DPadLeft");
+    await tab("README");
+
+    // Down into README, LB to Overview, then right along its buttons.
+    await burst(s2, "DPadDown", "LeftTrigger", "DPadRight");
+    await tab("Overview");
+    await button("2 ways to play");
+
+    // Options opens on its first row: Down goes to the second, and once B closes it, Right goes along the buttons again.
+    await burst(s2, "West", "DPadDown");
+    await page.locator(".tv-options-drawer .tv-drawer-row.focused[data-row-id='ways-to-play']").waitFor();
+    await burst(s2, "East", "DPadRight");
+    await page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    await button("Saves");
+
+    // B closes the Saves just opened, not the page under it.
+    await burst(s2, "South", "East", "DPadRight");
+    await button("Mods");
+    assert.equal(await page.locator(".tv-saves").count(), 0);
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details of a pack: Down then a quick A plays the game it moved to, not the whole pack", async () => {
+  const s2 = await openApp({
+    prepare: (api) =>
+      api.setEntry("test-port", {
+        games: [
+          { id: "g1", title: "Alpha Quest", slug: "alpha-quest", portGameId: "alpha" },
+          { id: "g2", title: "Beta Odyssey", slug: "beta-odyssey", portGameId: "beta" },
+        ],
+      }),
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    await press(s2, "North");
+    await s2.page.locator(".tv-details").getByText("Alpha Quest", { exact: true }).waitFor();
+    await burst(s2, "DPadDown", "South");
+    const launches = () => s2.app.execute(() => window.__calls.filter((c) => c.cmd === "launch").map((c) => c.args));
+    await s2.until(async () => (await launches()).length > 0);
+    assert.match(JSON.stringify(await launches()), /"portGameId":"alpha"/);
+  } finally {
+    await s2.close();
+  }
+});
+
+/**
+ * A twice from Test Port's Details, with no time to draw what the first opened: the second does nothing in it. Then B
+ * closes it and nothing else. `did` is what the second A would have had the launcher do.
+ */
+const unseen = {
+  "the update prompt": { version: "0.7.0", button: "Play", opened: ".tv-dialog-backdrop", did: ["install", "launch"] },
+  Saves: { button: "Saves", opened: ".tv-saves", did: ["pick_folder"] },
+  Options: { button: "Options", opened: ".tv-options-drawer", did: [] },
+  "a mod's question about the mods it needs": { button: "Mods", list: ".tv-mods .focused", opened: "[role='dialog'][aria-label='Required mods']", did: ["mod_files"] },
+};
+for (const [name, { version = "1.0.0", button, list, opened, did }] of Object.entries(unseen))
+  test(`TV Details: a second A before ${name} has been on the screen does nothing in it`, async () => {
+    const s2 = await openApp({
+      state: { ...installed, installs: { "entry_test-port": { ...state.installs["entry_test-port"], version } }, settings: { tvMode: "on", tv: { style: "big", updateBehavior: "ask" } } },
+      config: { os: "windows", arch: "x64" },
+      ready: ".tv-tab.selected",
+    });
+    try {
+      const { page } = s2;
+      const mod = (key, downloads, dependencies) => ({ key, name: key, provider: "thunderstore", author: "a", description: "", version: "1.0.0", updated: 1, downloads, rating: 1, icon: null, url: "", nsfw: false, dependencies, files: [] });
+      await page.evaluate((mods) => {
+        const { invoke } = window.__TAURI_INTERNALS__;
+        window.__TAURI_INTERNALS__.invoke = (cmd, args) => (cmd === "mod_packages" ? Promise.resolve(mods) : invoke(cmd, args));
+      }, [mod("Big mod", 2, ["Its library"]), mod("Its library", 1, [])]);
+      const calls = () => s2.app.execute((did) => window.__calls.filter((c) => did.includes(c.cmd)).map((c) => c.cmd), did);
+      if (version !== "1.0.0") await page.getByText("Updates available").waitFor();
+      await press(s2, "North");
+      await page.locator(".tv-details-button", { hasText: "2 ways to play" }).waitFor();
+      const at = (await page.locator(".tv-details-button").allInnerTexts()).findIndex((text) => text.includes(button));
+      for (let i = 0; i < at; i++) await press(s2, "DPadRight");
+      await page.locator(".tv-details-button.focused", { hasText: button }).waitFor();
+      if (list) {
+        await press(s2, "South");
+        await page.locator(list).first().waitFor();
+      }
+
+      await burst(s2, "South", "South");
+      // Time for anything the second had started to show.
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(await page.locator(opened).count(), 1, "what the first A opened is still there");
+      assert.deepEqual(await calls(), []);
+      assert.equal(await s2.app.execute(() => window.__files.settings.tv.pinned?.length ?? 0), 0, "Pin to Home, Options' first row, wasn't pressed");
+      await press(s2, "East");
+      await page.locator(opened).waitFor({ state: "detached" });
+
+      // B straight after A closes what it opened, not what's under it.
+      await burst(s2, "South", "East");
+      await page.locator(opened).waitFor({ state: "detached" });
+      await page.locator(list ?? ".tv-details-button.focused").first().waitFor();
+      assert.deepEqual(await calls(), []);
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  });
+
+/** Keys sent as soon as the search's keyboard is on the page, before it has been drawn. */
+const searchAtOnce = (s, ...then) =>
+  s.page.evaluate(async (then) => {
+    await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
+    const key = (name) => {
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { key: name, code: name, bubbles: true, cancelable: true }));
+    };
+    await new Promise((there) => {
+      new MutationObserver((_, seen) => document.querySelector(".tv-osk") && (seen.disconnect(), there())).observe(document.body, { childList: true, subtree: true });
+      key("/");
+    });
+    for (const name of then)
+      if (name === "Start") for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key: name, down } });
+      else key(name);
+  }, then);
+
+test("TV search: text typed before the keyboard has been on the screen can be confirmed at once, by Enter or Start; Enter alone can't", async () => {
+  const s2 = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected" });
+  try {
+    const { page } = s2;
+    for (const done of ["Enter", "Start"]) {
+      await searchAtOnce(s2, "z", "z", done);
+      await page.locator(".tv-osk").waitFor({ state: "detached" });
+      await page.getByText("Nothing matches “zz”").waitFor();
+      await press(s2, "East");
+      await page.locator(".tv-search-chip").waitFor({ state: "detached" });
+    }
+    await searchAtOnce(s2, "Enter");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(await page.locator(".tv-osk").count(), 1, "Enter alone, before the keyboard was seen, leaves it open");
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
 test("TV Mode controller reachability: Discover Filter/Sort via DPadLeft, top bar Search, and TvMods header via DPadUp", async () => {
   const s2 = await openApp({
     state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
@@ -1007,6 +1418,58 @@ test("Big TV top menu bar is reachable via D-pad / analog stick / keyboard Up an
     await page.locator('.tv-status-exit[data-focused="true"]').waitFor();
     await press(s2, "South");
     await page.locator(".tv-root").waitFor({ state: "detached" });
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("Big TV top menu bar: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const DAY = 86400_000;
+  const apps = ["test-port", "tampered-port"];
+  const s2 = await openApp({
+    state: {
+      library: apps.map((slug) => ({ id: `entry_${slug}`, slug, addedAt: Date.now() - DAY })),
+      installs: Object.fromEntries(apps.map((slug) => [`entry_${slug}`, { version: "1.0.0", folder: slug, executables: [], installedAt: Date.now() - DAY }])),
+      settings: { tvMode: "on", tv: { style: "big" } },
+    },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  try {
+    const { page } = s2;
+    const onBar = (tab) => page.locator(`.tv-topbar [data-tab="${tab}"][data-focused="true"]`);
+    const tile = (index) => page.locator(`.tv-library .tv-tile.focused[data-index="${index}"]`);
+    await press(s2, "RightTrigger");
+    await tile(0).waitFor();
+
+    // Up to the bar, then Left to Home: not Left in the grid, which goes round to the last game.
+    await burst(s2, "DPadUp", "DPadLeft");
+    await onBar("home").waitFor();
+
+    // Right to All, Down to its games, then Right to the second: not Right along the bar.
+    await burst(s2, "DPadRight", "DPadDown", "DPadRight");
+    await tile(1).waitFor();
+    assert.equal(await selectedTab(s2), "All");
+
+    // B leaves the bar too; and Down on another tab's name goes to that tab's page, not the one it came from.
+    await burst(s2, "DPadUp", "East", "DPadLeft");
+    await tile(0).waitFor();
+    await burst(s2, "DPadUp", "DPadLeft", "DPadDown", "DPadUp");
+    await onBar("home").waitFor();
+    assert.equal(await selectedTab(s2), "Home");
+
+    // Up from Discover's consoles, then Left to Library: not Left along the consoles, to Filter/Sort.
+    await press(s2, "RightTrigger2");
+    await page.locator('.tv-discover [data-index="0"].focused').waitFor();
+    await burst(s2, "DPadUp", "DPadUp", "DPadLeft");
+    await onBar("__library").waitFor();
+    assert.equal(await page.locator(".tv-filter-button.focused").count(), 0);
+
+    // A on the bar's Settings, then Down: its second row, not a move behind it.
+    await press(s2, "East");
+    await burst(s2, "DPadUp", ...Array(10).fill("DPadRight"), "DPadLeft", "South", "DPadDown");
+    await page.locator(".tv-settings .tv-settings-list li.focused", { hasText: "After getting a game" }).waitFor();
     assert.deepEqual(s2.errors, []);
   } finally {
     await s2.close();

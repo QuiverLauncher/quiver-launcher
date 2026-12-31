@@ -228,9 +228,19 @@ pub fn data_dir(identifier: &str) -> Option<PathBuf> {
 /// Starts this launcher again on the host, in a new sandbox of its own, so
 /// it outlives this one: `flatpak run` with the given arguments.
 pub fn relaunch(args: &[&OsStr]) -> Option<Command> {
+    Some(host(run(&id()?, args)))
+}
+
+/// The updated launcher, started on the host once this one has closed (update.rs, `start_next`): both have the same
+/// profile, and the same /tmp, where Chromium finds the one that has it.
+pub fn next_copy() -> Option<Command> {
+    Some(host(crate::update::once_closed(&run(&id()?, &[]))))
+}
+
+fn run(id: &str, args: &[&OsStr]) -> Command {
     let mut command = Command::new("flatpak");
-    command.arg("run").arg(id()?).args(args);
-    Some(host(command))
+    command.arg("run").arg(id).args(args);
+    command
 }
 
 #[cfg(test)]

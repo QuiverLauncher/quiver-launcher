@@ -347,7 +347,7 @@ export type Preparing = {
   playAnyway: () => void;
 };
 
-type Launcher = {
+export type Launcher = {
   config: Config;
   client: Client;
   github: Github;

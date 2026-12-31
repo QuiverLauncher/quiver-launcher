@@ -63,6 +63,8 @@ async function toTab(s, name) {
   }
   assert.match(await selectedTab(s), new RegExp(`^${name}`));
 }
+/** The tile named `title` is on the screen: a game shows once its own details have loaded, each in its own time. */
+const tileShows = (s, title) => s.page.locator(`.tv-tile[aria-label="${title}"]`).waitFor();
 /** Along the grid to the tile named `title`. */
 async function toTile(s, title) {
   await s.page.locator(".tv-tile.focused").waitFor();
@@ -96,6 +98,17 @@ async function details(s) {
   await press(s, "North");
   await s.page.locator(".tv-details").waitFor();
 }
+/** Y on Home's first tile as the app opens: once the tile is there, as before it is Y does nothing. */
+async function detailsFromHome(s) {
+  await s.page.locator(".tv-tile.focused").waitFor();
+  await details(s);
+}
+/**
+ * Home's Updates shelf with `games` in it. Updates are looked up after the games show, so a press before that finds
+ * none: Play starts the installed version, and X opens Sort.
+ */
+const updatesKnown = (s, games = 1) =>
+  s.page.locator(".tv-shelf", { hasText: "Updates available" }).locator(".tv-shelf-count", { hasText: new RegExp(`^${games}$`) }).waitFor();
 const buttons = (s) => s.page.locator(".tv-details-button").allInnerTexts();
 const focusedButton = (s) => s.page.locator(".tv-details-button.focused").innerText();
 /** Along Details' buttons to `label`. */
@@ -286,6 +299,41 @@ test("Details: a hold started on Uninstall does Uninstall, not the row the d-pad
     const f = await files(s);
     assert.ok(!f.installs.includes(PORT) || (await s.page.locator(".tv-details").count()) === 1, "something happened or nothing did");
     assert.ok(f.library.includes(PORT), "the hold that started on Uninstall must not take the game out of the library too");
+  } finally {
+    await s.close();
+  }
+});
+
+test("Details: a tap on Uninstall that keeps the page busy past the hold's time doesn't uninstall; a hold through it does", async () => {
+  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
+  try {
+    await toTab(s, "All");
+    await toTile(s, "Test Port");
+    await details(s);
+    await openOptions(s);
+    await toDrawerRow(s, "uninstall");
+    await hintsSay(s, /Uninstall\s*hold/i);
+    // Heard after TV mode's own listener: a press that keeps the page busy, a tap's release coming only once it's free.
+    await s.page.evaluate(() => {
+      const { invoke, transformCallback } = window.__TAURI_INTERNALS__;
+      const handler = transformCallback(({ payload: { key, down } }) => {
+        window.__letGo = !down;
+        if (!down) return;
+        for (const end = performance.now() + 1700; performance.now() < end; );
+        if (window.__tap) invoke("plugin:event|emit", { event: "pad", payload: { key, down: false } });
+      });
+      window.__tap = true;
+      return invoke("plugin:event|listen", { event: "pad", handler });
+    });
+    await s.pad("South", true);
+    await s.until(() => s.page.evaluate(() => window.__letGo === true));
+    await pause(300);
+    assert.equal((await calls(s, "uninstall")).length, 0, "a tap doesn't uninstall");
+    assert.equal(await s.page.locator(".tv-details").count(), 1);
+    await s.page.evaluate(() => (window.__tap = false));
+    await hold(s, "South", async () => (await s.page.locator(".tv-details").count()) === 0);
+    assert.equal((await calls(s, "uninstall")).length, 1, "a hold does, once");
+    assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
   }
@@ -532,6 +580,7 @@ test("Downloads: Update all (X) updates every game, one at a time; focus stays o
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0" }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     const updateAll = s.page.locator(".tv-dl-row.update-all");
     await updateAll.waitFor();
@@ -787,6 +836,7 @@ test("Play on a game that needs the player's own copy: Play without it starts it
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } }, { prepare: needsCopy });
   try {
     await toTab(s, "All");
+    await toTile(s, "Test Port");
     await press(s, "South");
     const prompt = s.page.locator(".own-copy-prompt");
     await prompt.waitFor();
@@ -833,6 +883,7 @@ async function playFromHome(s) {
 test("Play with an update: the question says from what to what; Play without updating starts the installed one", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), /v0\.7\.0\s*→\s*v1\.0\.0/);
@@ -873,6 +924,7 @@ test("Play with an update: Skip this version plays, and the update isn't offered
 test("Play with an update: Cancel does nothing; Update downloads it without starting the game", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "East");
@@ -898,6 +950,7 @@ test("Play with an update: Cancel does nothing; Update downloads it without star
 test("Play with an update: Update & play updates, then starts it; B meanwhile lets it update without starting", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "South");
@@ -917,6 +970,7 @@ test("Play with an update: Update & play updates, then starts it; B meanwhile le
   // B while it updates: no game started after.
   const s2 = await tv(outdated());
   try {
+    await updatesKnown(s2);
     await playFromHome(s2);
     await prompt(s2).waitFor();
     await press(s2, "South");
@@ -938,6 +992,7 @@ test("Play with an update: Update & play updates, then starts it; B meanwhile le
 test("Play with an update: Update & play when the update fails offers to play the installed version", async () => {
   const s = await tv(outdated());
   try {
+    await updatesKnown(s);
     await playFromHome(s);
     await prompt(s).waitFor();
     await press(s, "South");
@@ -959,6 +1014,7 @@ test("Play with an update: Update & play when the update fails offers to play th
 test("TV mode's Updates setting: Off plays at once, Automatic updates first", async () => {
   const off = await tv(outdated({ settings: { tv: { updateBehavior: "off" } } }));
   try {
+    await updatesKnown(off);
     await playFromHome(off);
     await off.until(async () => (await calls(off, "launch")).length === 1);
     assert.equal(await prompt(off).count(), 0);
@@ -968,6 +1024,7 @@ test("TV mode's Updates setting: Off plays at once, Automatic updates first", as
   }
   const auto = await tv(outdated({ settings: { tv: { updateBehavior: "auto" } } }));
   try {
+    await updatesKnown(auto);
     await playFromHome(auto);
     await auto.until(async () => (await underWay(auto)).includes(PORT));
     assert.equal(await prompt(auto).count(), 0);
@@ -1160,7 +1217,7 @@ test("Home's Updates shelf: Update all (A or X) updates every game; X on one of 
   };
   const s = await tv(two);
   try {
-    await s.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor();
+    await updatesKnown(s, 2);
     // Down from Recently played: the Updates shelf, its Update all card first.
     await press(s, "DPadDown");
     await s.page.locator(".tv-shelf.active", { hasText: "Updates available" }).waitFor();
@@ -1181,7 +1238,7 @@ test("Home's Updates shelf: Update all (A or X) updates every game; X on one of 
   }
   const s2 = await tv(two);
   try {
-    await s2.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor();
+    await updatesKnown(s2, 2);
     await press(s2, "DPadDown");
     await s2.until(async () => /Update all/.test(await hints(s2)));
     await press(s2, "South");
@@ -1206,6 +1263,7 @@ test("an installed game waiting its turn to update stays on Home's shelves", asy
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0", lastPlayed: Date.now() - 2 * HOUR }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     await s.page.locator(".tv-dl-row.update-all").waitFor();
     await press(s, "West");
@@ -1229,6 +1287,7 @@ test("an installed game waiting its turn to update: its Details still offer Play
     installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - HOUR }), [TAMPERED]: inst("tampered-port", { version: "0.7.0", lastPlayed: Date.now() - 2 * HOUR }) },
   });
   try {
+    await updatesKnown(s, 2);
     await toPage(s, "Downloads");
     await s.page.locator(".tv-dl-row.update-all").waitFor();
     await press(s, "West");
@@ -1249,6 +1308,7 @@ test("a failed update can be tried again from TV mode", async () => {
   try {
     await toTab(s, "All");
     await toTile(s, "Test Port");
+    await hintsSay(s, /Play[\s\S]*Update/);
     await press(s, "West");
     await s.until(async () => (await underWay(s)).includes(PORT));
     await failInstall(s, PORT, "The server said no.");
@@ -1296,40 +1356,363 @@ test("a game with an update that crashed once still has its update offered", asy
   }
 });
 
-test("Details' Options → Change version lists the releases; A installs the one picked, B closes it", async () => {
-  const two = (api) =>
-    api.setReleases("test-port", [
-      { id: "release_1.0.0", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 2), prerelease: false, assets: [asset("Port-linux.zip", "linux")] },
-      { id: "release_0.9.0", version: "0.9.0", releasedAt: Date.UTC(2026, 0, 1), prerelease: false, assets: [asset("Port-linux-old.zip", "linux")] },
-    ]);
-  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } }, { prepare: two });
+/** What Change version and its questions say of the control the controller is on: its row's version, and its text. */
+const activeVersion = (s) =>
+  s.page.evaluate(() => ({ version: document.activeElement?.closest(".version")?.querySelector("strong")?.textContent ?? null, text: document.activeElement?.textContent?.trim() ?? "" }));
+/** Along Change version's list with the d-pad to `text` (Install, Choose file…) on `version`'s row. */
+async function toVersion(s, version, text) {
+  const list = s.page.locator(".versions-window");
+  await list.locator("li.version").first().waitFor();
+  const rows = await list.locator("li.version > strong").allInnerTexts();
+  const to = rows.indexOf(version);
+  assert.ok(to >= 0, `Change version lists ${version}: ${rows.join(", ")}`);
+  for (let i = 0; i < 24; i++) {
+    const at = await activeVersion(s);
+    if (at.version === version && at.text === text) return;
+    const order = await list.locator("li.version", { has: s.page.locator(`strong:text-is("${version}")`) }).locator("button").allInnerTexts();
+    const row = rows.indexOf(at.version);
+    const key = row !== to ? (row < to ? "DPadDown" : "DPadUp") : order.findIndex((t) => t.trim() === text) > order.findIndex((t) => t.trim() === at.text) ? "DPadRight" : "DPadLeft";
+    await press(s, key);
+    await s.until(async () => JSON.stringify(await activeVersion(s)) !== JSON.stringify(at), 1500).catch(() => {});
+  }
+  assert.deepEqual(await activeVersion(s), { version, text });
+}
+/** Details, Options, then Change version, all with the controller. */
+async function changeVersion(s) {
+  await openOptions(s);
+  await toDrawerRow(s, "version");
+  await press(s, "South");
+  await s.page.locator('[aria-label="Change version"], .versions-window').first().waitFor();
+}
+/** Test Port 1.0.0 offered, and 1.1.0, out an hour, with its virus scan still running. */
+const checkingRelease = (over = {}) => ({
+  releaseId: "rel_test-port_1.1.0",
+  version: "v1.1.0",
+  releasedAt: Date.now() - HOUR,
+  prerelease: false,
+  state: "unverified",
+  reasons: ["Its virus scan hasn't finished."],
+  checkEndsAt: Date.now() + 47 * HOUR - 60_000,
+  scan: { verdict: "pending" },
+  assets: [asset("Port-1.1-linux.zip", "linux")],
+  ...over,
+});
+const blockedRelease = () => checkingRelease({ releaseId: "rel_test-port_1.2.0", version: "v1.2.0", state: "blocked", reasons: ["A maintainer is taking a closer look."], checkEndsAt: undefined, scan: { verdict: "flagged", engines: "9 of 70 engines" } });
+const checking = (...more) => (api) => {
+  api.setReleases("test-port", [
+    { id: "release_1.0.0", version: "1.0.0", releasedAt: Date.UTC(2026, 0, 2), prerelease: false, assets: [asset("Port-linux.zip", "linux")] },
+    { id: "release_0.9.0", version: "0.9.0", releasedAt: Date.UTC(2026, 0, 1), prerelease: false, assets: [asset("Port-linux-old.zip", "linux")] },
+  ]);
+  api.setUnverified("test-port", [checkingRelease(), ...more]);
+};
+const portInstalled = () => ({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
+const versionPrompt = (s) => s.page.locator(".unverified-prompt");
+const installRequest = (s, at = 0) => s.app.execute((at) => window.__installRequests?.[at], at);
+
+test("Change version shows a version whose virus scan hasn't finished, and installs it once the player says so", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
   try {
+    await detailsFromHome(s);
+    await changeVersion(s);
+    await s.until(async () => /1\.0\.0/.test(await s.page.locator('[aria-label="Change version"], .versions-window').first().innerText()));
+    // The same list as the desktop's: the version being checked first, marked as not offered, and the rest under it.
+    const list = s.page.locator('[aria-label="Change version"], .versions-window').first();
+    assert.match(await list.innerText(), /v1\.1\.0/, "the version still being checked is in the list");
+    assert.deepEqual(await list.locator("li.version > strong").allInnerTexts(), ["v1.1.0", "1.0.0", "0.9.0"]);
+    assert.equal(await list.locator("li.version.unverified").count(), 1);
+    assert.match(await s.page.locator(".tv-dialog-hints").innerText(), /Move[\s\S]*Select[\s\S]*Back/);
+    await toVersion(s, "v1.1.0", "Install");
+    await pause(600);
+    assert.equal(await s.page.locator('.fluent-tooltip:visible').count(), 0, "no tooltip over the buttons");
+    await press(s, "South");
+    // The desktop's question, with Wait where the controller starts.
+    await versionPrompt(s).waitFor();
+    const said = await versionPrompt(s).innerText();
+    assert.match(said, /Install v1\.1\.0 before its 48 hours are up\?/);
+    assert.match(said, /Its virus scan hasn't finished\./);
+    assert.match(said, /VirusTotal: still scanning its files\./);
+    assert.match(said, /its 48 hours are up in about 47 hours/);
+    await s.until(async () => (await activeText(s)) === "Wait");
+    // Wait installs nothing and goes back to the list; so does B.
+    await press(s, "South");
+    await versionPrompt(s).waitFor({ state: "detached" });
+    await toVersion(s, "v1.1.0", "Install");
+    await press(s, "South");
+    await versionPrompt(s).waitFor();
+    await press(s, "East");
+    await versionPrompt(s).waitFor({ state: "detached" });
+    assert.deepEqual(await requests(s), []);
+    await toVersion(s, "v1.1.0", "Install");
+    await press(s, "South");
+    await s.until(async () => (await activeText(s)) === "Wait");
+    await press(s, "DPadRight");
+    await s.until(async () => (await activeText(s)) === "Install anyway");
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(PORT));
+    assert.equal((await installRequest(s)).version, "v1.1.0");
+    // While it downloads the page has the controller, and Options opened from it stays when the install is over.
+    await s.page.locator(".tv-details-busy", { hasText: "Downloading" }).waitFor();
+    await pause(150);
+    assert.equal(await s.page.evaluate(() => Boolean(document.activeElement?.closest(".tv-details"))), false, "no second focus on the page under the list");
+    await openOptions(s);
+    await finish(s, PORT);
+    await s.until(async () => (await s.app.execute(() => window.__files.installs["entry_test-port"].version)) === "v1.1.0");
+    await s.page.locator(".tv-details-busy").waitFor({ state: "detached" });
+    assert.equal(await s.page.locator(".tv-options-drawer").count(), 1);
+    await press(s, "East");
+    await s.page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    await press(s, "East");
+    await s.page.locator(".tv-details").waitFor({ state: "detached" });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Change version keeps a blocked version behind the player's own consent", async () => {
+  const s = await tv(portInstalled(), { prepare: checking(blockedRelease()) });
+  try {
+    await detailsFromHome(s);
+    await changeVersion(s);
+    await toVersion(s, "v1.2.0", "Install");
+    await press(s, "South");
+    await versionPrompt(s).waitFor();
+    assert.match(await versionPrompt(s).innerText(), /Install a blocked release\?[\s\S]*A maintainer is taking a closer look\./);
+    await s.until(async () => (await activeText(s)) === "Keep v1.0.0");
+    const anyway = versionPrompt(s).getByRole("button", { name: "Install v1.2.0 anyway" });
+    assert.equal(await anyway.isDisabled(), true);
+    // The box first, up from the buttons; then the button can be pressed.
+    await press(s, "DPadUp");
+    await s.until(() => s.page.evaluate(() => document.activeElement?.matches(".blocked-consent input")));
+    await press(s, "South");
+    await s.until(async () => !(await anyway.isDisabled()));
+    assert.deepEqual(await requests(s), []);
+    await press(s, "East");
+    await versionPrompt(s).waitFor({ state: "detached" });
+    await press(s, "East");
+    await s.page.locator(".versions-window").waitFor({ state: "detached" });
+    assert.equal(await s.page.locator(".tv-details").count(), 1, "B closes only the list");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Details offers the newest version still being checked: Update early… installed, Install latest… not, never first", async () => {
+  for (const [state, label, first] of [
+    [portInstalled(), "Update early…", "Play"],
+    [{ library: [item(PORT, "test-port")] }, "Install latest…", "Install"],
+  ]) {
+    const s = await tv(state, {
+      prepare: (api) => {
+        checking()(api);
+        api.setEntry("test-port", { lastReleaseVersion: "v1.1.0", lastReleaseAt: Date.now() - HOUR });
+      },
+    });
+    try {
+      if (state.installs) await toTab(s, "All");
+      else await toPage(s, "Discover");
+      await toTile(s, "Test Port");
+      await details(s);
+      await s.until(async () => (await buttons(s)).includes(label));
+      assert.equal(await focusedButton(s), first);
+      assert.match(await s.page.locator(".tv-details-early").innerText(), /v1\.1\.0 is less than 48 hours old, so Quiver Launcher isn't offering it yet\./);
+      await toButton(s, label);
+      await press(s, "South");
+      await versionPrompt(s).waitFor();
+      assert.match(await versionPrompt(s).innerText(), /v1\.1\.0 before its 48 hours are up\?/);
+      await s.until(async () => (await activeText(s)) === "Wait");
+      await press(s, "DPadRight");
+      await s.until(async () => (await activeText(s)) === "Install anyway");
+      await press(s, "South");
+      await s.until(async () => (await underWay(s)).includes(PORT));
+      assert.equal((await installRequest(s)).version, "v1.1.0");
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Change version's Choose file… lists a release's files, backs out to the list, and waits its turn behind another download", async () => {
+  const s = await tv(portInstalled(), {
+    prepare: (api) => {
+      checking()(api);
+      api.setUnverified("test-port", [checkingRelease({ assets: [asset("Port-1.1-linux.zip", "linux"), asset("Port-1.1.AppImage", "linux")] })]);
+    },
+  });
+  try {
+    // Tampered Port downloading, so the pick has to wait.
+    await toPage(s, "Discover");
+    await toTile(s, "Tampered Port");
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(TAMPERED));
+    await toPage(s, "Home");
+    await toTab(s, "All");
+    await tileShows(s, "Test Port");
+    await toTile(s, "Test Port");
+    await details(s);
+    await changeVersion(s);
+    await toVersion(s, "v1.1.0", "Choose file…");
+    await press(s, "South");
+    await s.until(async () => (await activeText(s)) === "Wait");
+    await press(s, "DPadRight");
+    await s.until(async () => (await activeText(s)) === "Install anyway");
+    await press(s, "South");
+    await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
+    assert.equal(await s.page.locator(".versions-window").count(), 0);
+    assert.deepEqual(await requests(s), [TAMPERED]);
+    await finish(s, TAMPERED);
+    const files = s.page.locator(".tv-asset-list li");
+    await files.first().waitFor();
+    assert.match((await files.allInnerTexts()).join(), /Port-1\.1-linux\.zip[\s\S]*Port-1\.1\.AppImage|Port-1\.1\.AppImage[\s\S]*Port-1\.1-linux\.zip/);
+    // B: back to the list, with the controller on it.
+    await press(s, "East");
+    await s.page.locator(".tv-asset-list").waitFor({ state: "detached" });
+    await toVersion(s, "v1.1.0", "Choose file…");
+    await press(s, "South");
+    await s.until(async () => (await activeText(s)) === "Wait");
+    await press(s, "DPadRight");
+    await s.until(async () => (await activeText(s)) === "Install anyway");
+    await press(s, "South");
+    await files.first().waitFor();
+    while (!/AppImage/.test(await s.page.locator(".tv-asset-list li.focused").innerText())) {
+      const was = await s.page.locator(".tv-asset-list li.focused").innerText();
+      await press(s, "DPadDown");
+      await s.until(async () => (await s.page.locator(".tv-asset-list li.focused").innerText()) !== was);
+    }
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(PORT));
+    assert.match(JSON.stringify(await installRequest(s, 1)), /Port-1\.1\.AppImage/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Change version says it's loading while the game's details are slow, and B gives up on it for good", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
+  try {
+    await s.page.locator(".tv-tile.focused").waitFor();
+    // Asked for as its page opens: held until `answer`.
+    let answer;
+    const held = new Promise((resolve) => (answer = resolve));
+    await s.page.route(/\/api\/v1\/apps\/test-port$/, async (route) => (await held, route.continue()));
     await details(s);
     await openOptions(s);
     await toDrawerRow(s, "version");
+    const list = s.page.locator(".versions-window");
     await press(s, "South");
-    const picker = s.page.locator('.tv-dialog-backdrop[aria-label="Change version"]');
-    await picker.waitFor();
-    await picker.locator(".tv-version-list li").first().waitFor();
-    assert.match(await picker.innerText(), /Installed: v1\.0\.0/);
-    const rows = await picker.locator(".tv-version-list li").allInnerTexts();
-    assert.equal(rows.length, 2);
-    assert.match(rows[0], /v1\.0\.0[\s\S]*Installed/);
-    await hintsSay(s, /Install this version[\s\S]*Back/);
+    await list.locator(".spinner").waitFor({ timeout: 3000 });
+    assert.match(await s.page.locator(".tv-dialog-hints").innerText(), /Back/);
     await press(s, "East");
-    await picker.waitFor({ state: "detached" });
-    assert.equal(await s.page.locator(".tv-details").count(), 1, "B closes only the list");
+    await list.waitFor({ state: "detached" });
+    // Details has the controller, and the answer coming later opens nothing.
+    await openOptions(s);
+    await press(s, "East");
+    await s.page.locator(".tv-options-drawer").waitFor({ state: "detached" });
+    // Asked again, and waited for this time: the list comes in its place.
     await openOptions(s);
     await toDrawerRow(s, "version");
     await press(s, "South");
-    await picker.waitFor();
-    await picker.locator(".tv-version-list li").first().waitFor();
-    await press(s, "DPadDown");
-    await s.until(async () => /v0\.9\.0/.test(await picker.locator("li.focused").innerText()));
+    await list.locator(".spinner").waitFor();
+    await press(s, "East");
+    await list.waitFor({ state: "detached" });
+    answer();
+    await pause(800);
+    assert.equal(await list.count(), 0);
+    await changeVersion(s);
+    await toVersion(s, "v1.1.0", "Install");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Change version stays out of the way from its pick to the end of the install: waiting its turn, starting, and failing", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
+  try {
+    await toPage(s, "Discover");
+    await toTile(s, "Tampered Port");
     await press(s, "South");
-    await picker.waitFor({ state: "detached" });
+    await s.until(async () => (await underWay(s)).includes(TAMPERED));
+    await toPage(s, "Home");
+    await toTab(s, "All");
+    await tileShows(s, "Test Port");
+    await toTile(s, "Test Port");
+    await details(s);
+    await changeVersion(s);
+    await toVersion(s, "0.9.0", "Install");
+    await press(s, "South");
+    await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
+    await s.page.locator(".versions-window").waitFor({ state: "detached" });
+    // Every time the list or its hints are put on the page from here on, however briefly.
+    await s.page.evaluate(() => {
+      window.__flashes = [];
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes)
+          for (const n of addedNodes)
+            for (const what of [".versions-window", ".tv-dialog-hints"]) if (n instanceof Element && (n.matches(what) || n.querySelector(what))) window.__flashes.push(what);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await finish(s, TAMPERED);
     await s.until(async () => (await underWay(s)).includes(PORT));
-    assert.equal(await s.app.execute(() => window.__installRequests[0].version), "0.9.0");
+    await failInstall(s, PORT, "The server said no.");
+    await s.page.locator(".tv-details .tv-error", { hasText: "The server said no." }).waitFor();
+    await pause(300);
+    assert.deepEqual(await s.page.evaluate(() => window.__flashes), []);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a version picked for a game from Discover is in Downloads while it waits its turn", async () => {
+  const s = await tv({}, { prepare: checking() });
+  try {
+    await toPage(s, "Discover");
+    await toTile(s, "Tampered Port");
+    await press(s, "South");
+    await s.until(async () => (await underWay(s)).includes(TAMPERED));
+    await toTile(s, "Test Port");
+    await details(s);
+    await changeVersion(s);
+    await toVersion(s, "0.9.0", "Install");
+    await press(s, "South");
+    await s.page.locator(".tv-details-busy", { hasText: "Waiting to download…" }).waitFor();
+    await press(s, "East");
+    await s.page.locator(".tv-details").waitFor({ state: "detached" });
+    await toPage(s, "Downloads");
+    await s.page.locator(".tv-dl-row.queued", { hasText: "Test Port" }).waitFor({ timeout: 4000 });
+    assert.deepEqual(await requests(s), [TAMPERED]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Details' Options → Change version lists the releases; Install installs the one picked, B closes it, a failed update doesn't hide it", async () => {
+  const s = await tv(portInstalled(), { prepare: checking() });
+  try {
+    await detailsFromHome(s);
+    await changeVersion(s);
+    const list = s.page.locator(".versions-window");
+    await toVersion(s, "0.9.0", "Install");
+    assert.match(await list.locator("li.version", { hasText: "1.0.0" }).nth(0).innerText(), /Installed/);
+    await press(s, "East");
+    await list.waitFor({ state: "detached" });
+    assert.equal(await s.page.locator(".tv-details").count(), 1, "B closes only the list");
+    for (const fails of [true, false]) {
+      await changeVersion(s);
+      await toVersion(s, "0.9.0", "Install");
+      await press(s, "South");
+      await s.until(async () => (await underWay(s)).includes(PORT));
+      await list.waitFor({ state: "detached" });
+      if (!fails) break;
+      await failInstall(s, PORT, "The server said no.");
+      await s.page.locator(".tv-details .tv-error", { hasText: "The server said no." }).waitFor();
+    }
+    assert.equal((await installRequest(s, 1)).version, "0.9.0");
     await finish(s, PORT);
     await s.until(async () => (await s.app.execute(() => window.__files.installs["entry_test-port"].version)) === "0.9.0");
     assert.deepEqual(s.errors, []);
@@ -1345,7 +1728,7 @@ test("Options drawer: Pin to Home adds Pinned shelf on Home, Updates policy pins
     collections: [{ key: "favs", name: "Favorites", tags: [], consoles: [], apps: [], order: 0 }],
   });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await openOptions(s);
     // Pin to Home
     await toDrawerRow(s, "pin-home");
@@ -1385,7 +1768,7 @@ test("Options drawer: Pin to Home adds Pinned shelf on Home, Updates policy pins
 test("Ways to play on Details: opens the original game's page and switches Details to another port", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await s.page.locator(".tv-details-identity", { hasText: "Based on Test Port (original)" }).waitFor();
     await s.until(async () => (await buttons(s)).includes("2 ways to play"));
     await toButton(s, "2 ways to play");
@@ -1414,7 +1797,7 @@ test("Ways to play on Details: opens the original game's page and switches Detai
 test("Saves and Mods buttons on Details open their TV views and close back cleanly", async () => {
   const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
   try {
-    await details(s);
+    await detailsFromHome(s);
     await s.until(async () => (await buttons(s)).includes("Saves") && (await buttons(s)).includes("Mods"));
     // Open Saves drawer
     await toButton(s, "Saves");
@@ -1461,6 +1844,7 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
     await press(s, "DPadRight");
     await s.page.locator('.tv-playlist-chip.focused[data-playlist="snes-smart"]').waitFor();
     // Down enters the grid showing Tampered Port (matched via consoles: ["snes"])
+    await tileShows(s, "Tampered Port");
     await press(s, "DPadDown");
     await s.until(async () => (await focusedTile(s)) === "Tampered Port");
     // Y opens Details directly from a playlist
@@ -1474,6 +1858,46 @@ test("Playlists tab: appears after All when playlists exist, switches playlists 
     await press(s, "DPadRight");
     await s.page.locator('.tv-playlist-chip.focused[data-playlist="empty-list"]').waitFor();
     await s.page.locator(".tv-empty", { hasText: "This playlist is empty" }).waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Playlists tab: presses quicker than the screen draws each go to where the one before left the controls", async () => {
+  const s = await tv({
+    library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")],
+    installs: { [PORT]: inst("test-port"), [TAMPERED]: inst("tampered-port") },
+    collections: ["first", "second", "third"].map((key, order) => ({ key, name: key, tags: [], consoles: [], apps: [PORT, TAMPERED], order })),
+  });
+  try {
+    const { page } = s;
+    /** Several presses in one trip to the page, with no time to draw between them. */
+    const burst = (...keys) =>
+      page.evaluate((keys) => {
+        for (const key of keys)
+          for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+        return new Promise((done) => setTimeout(done));
+      }, keys);
+    const name = (key) => page.locator(`.tv-playlist-chip.focused[data-playlist="${key}"]`);
+    await toTab(s, "Playlists");
+    await page.locator('.tv-tile.focused[data-index="0"]').waitFor();
+    // The second game too, for the presses below to move to: each comes once its details have loaded.
+    await page.locator('.tv-tile[data-index="1"]').waitFor();
+
+    // Up to the names, then Right twice: two playlists along, not to the next game.
+    await burst("DPadUp", "DPadRight", "DPadRight");
+    await name("third").waitFor();
+
+    // Down (or A, or B) to the games, then Right to the second: not Right along the names.
+    for (const [key, list, to] of [["DPadDown", "third", "second"], ["South", "second", "first"], ["East", "first", null]]) {
+      await burst(key, "DPadRight");
+      await page.locator('.tv-tile.focused[data-index="1"]').waitFor();
+      assert.equal(await page.locator(".tv-playlist-chip.chosen").getAttribute("data-playlist"), list);
+      if (!to) break;
+      await burst("DPadUp", "DPadLeft");
+      await name(to).waitFor();
+    }
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

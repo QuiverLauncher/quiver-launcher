@@ -30,14 +30,14 @@ test("a long README: the d-pad reads through it, the right stick and Page Down s
   assert.ok(await inSight());
   assert.ok(steps >= 2, `it stepped through the text (${steps} steps)`);
   // The right stick held: a smooth scroll for as long as it is, which stops when it's let go.
-  const hold = (key, down) => app.execute((key, down) => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } }), key, down);
+  // Back only once the page has heard it (events come after the call that sends them, as Tauri's do): two reads of where
+  // the page is can match while the stick is still down, between two frames, so that can't tell that it has stopped.
+  const hold = (key, down) => app.execute((key, down) => window.__reach.emit(key, down), key, down);
   const bottom = await y();
   await hold("RightStickUp", true);
   await pause(500);
   await hold("RightStickUp", false);
-  // Where it stopped, once the page has heard it let go (events come after the call that sends them, as Tauri's do).
-  let glided = await y();
-  await s.until(async () => glided === (glided = await y()));
+  const glided = await y();
   assert.ok(glided < bottom - 100, `it scrolled up (${bottom} to ${glided})`);
   await pause(300);
   assert.equal(await y(), glided);

@@ -171,7 +171,7 @@ export function suspendSpatialNavigation(on: boolean) {
     if (halo) halo.hidden = false;
     queueHalo();
     // The focus put back if it went while suspended (startSpatialNavigation's observer waited meanwhile).
-    window.setTimeout(refocus, 50);
+    window.setTimeout(() => suspended || refocus(), 50);
   }
 }
 
@@ -1896,6 +1896,8 @@ export function moveFocus(el: HTMLElement) {
 }
 
 
+/** How long before a held control repeats the page must be free to hear that it was let go, in ms. */
+const RELEASE_ROOM = 50;
 const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
 /** A Steam Deck's own controls come as Steam's desktop layout's keys: its A Enter, B Escape, Y Space. */
 let steamDesktop = false;
@@ -1921,7 +1923,8 @@ export function startSpatialNavigation() {
     // Not while TV mode has the controls: its every step changes the page, and looking for a focus to put back
     // restyled the whole of it, the desktop under it too.
     if (suspended) return;
-    pending ||= window.setTimeout(() => ((pending = 0), refocus()), 50);
+    // Nor once TV mode has taken them back meanwhile: a dialog of its own closing would leave a second focus ring under it.
+    pending ||= window.setTimeout(() => ((pending = 0), suspended || refocus()), 50);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
 
   window.addEventListener(
@@ -2025,6 +2028,10 @@ export function startSpatialNavigation() {
 
   // Controllers come from the Rust side ("pad" events): act on press, repeat directions while held.
   const repeats = new Map<string, ReturnType<typeof setTimeout>>();
+  // The end of each wait is a timer of its own, begun only once the page is free again. When a press kept the page busy
+  // for longer than the wait, WebKit ran the overdue repeat ahead of the release waiting behind it: one tap moved twice.
+  const repeat = (key: string, delay: number, run: () => void) =>
+    repeats.set(key, setTimeout(() => repeats.set(key, setTimeout(run, RELEASE_ROOM)), delay - RELEASE_ROOM));
   void listen<{ key: string; down: boolean }>("pad", ({ payload: { key, down } }) => {
     clearTimeout(repeats.get(key));
     repeats.delete(key);
@@ -2037,7 +2044,7 @@ export function startSpatialNavigation() {
     if (rowStick(key, action)) {
       setPadLook(true);
       if (!key.startsWith("RightStick")) return;
-      const again = (delay: number) => repeats.set(key, setTimeout(() => (rowStick(key), again(400)), delay));
+      const again = (delay: number) => repeat(key, delay, () => (rowStick(key), again(400)));
       return again(450);
     }
     if (!action) return;
@@ -2046,7 +2053,7 @@ export function startSpatialNavigation() {
     if (scroll) return glide(scroll);
     act(action);
     if (action === "confirm" || action === "back" || action === "forward" || action === "options" || action === "quick" || action === "top" || action === "prevTab" || action === "nextTab") return;
-    const again = (delay: number) => repeats.set(key, setTimeout(() => (act(action), again(120)), delay));
+    const again = (delay: number) => repeat(key, delay, () => (act(action), again(120)));
     again(300);
   });
 }

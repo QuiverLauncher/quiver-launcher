@@ -70,9 +70,12 @@ export async function openApp({ state = {}, width = 1280, height = 800, maximize
      * A button pressed and let go, both sent in one trip to the page, so they arrive one after the other as a tap's do.
      * Sent as two trips, a busy runner can leave the button down between them for longer than TV mode waits before it
      * repeats a held direction (380 ms, tv/input/repeat.ts): one press of Right then moves two tiles.
+     * Sent once what's on the page has been drawn, as a player presses what they see: TV mode has A do nothing in a
+     * prompt or drawer that hasn't been on the screen yet (useInputHandler).
      */
     tap: (key) =>
-      page.evaluate((key) => {
+      page.evaluate(async (key) => {
+        await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
         for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
         // Back once both have been handed out (the stand-in sends each on a timer of its own, queued ahead of this one).
         return new Promise((done) => setTimeout(done));

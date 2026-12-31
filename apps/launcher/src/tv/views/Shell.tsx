@@ -3,6 +3,7 @@
  * and header, the tab's view, the hint bar, and overlays above them.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { t } from "@lingui/core/macro";
 import { useTv, useInputHandler } from "../context";
 import { LAYER } from "../input/router";
@@ -99,7 +100,9 @@ export function Shell() {
       ...(bridge.config.os !== "android" ? ["__search", "__settings", "__exit"] : []),
     ];
   }, [tabs, libraryTabs, inLibrary, launcherUpdate, bridge.config.os]);
-  const enterTopBar = () => setTopBarFocus(tab.id);
+  // A press that moves between the page and the top bar draws at once: the next press can come before React's own render,
+  // and went to what had them before (Up then Right moved along the games, not the tabs).
+  const enterTopBar = () => flushSync(() => setTopBarFocus(tab.id));
   const leaveTopBar = () => setTopBarFocus(null);
 
   // If the focused top-bar tab disappears (e.g. a console's last game uninstalled), snap to the active tab.
@@ -223,36 +226,42 @@ export function Shell() {
     return () => window.removeEventListener("quiver-tv-jump-console", onJumpEvent);
   }, []);
 
+  /** Any press on the top bar but Left and Right leaves it: for the tab or button it was on (`cur`), or the page below. */
+  const leaveTopBarBy = (action: InputAction, cur: string, repeat: boolean) => {
+    if (action === "tabPrev" || action === "tabNext" || action === "pagePrev" || action === "pageNext" || action === "menu" || action === "search") {
+      setTopBarFocus(null);
+      global(action, repeat);
+    } else if (action === "accept") {
+      setTopBarFocus(null);
+      if (cur === "__library") go(keepTab(tabs, library.current).id);
+      else if (cur === "__update") go("downloads");
+      else if (cur === "__search") global("search");
+      else if (cur === "__settings") setOverlay({ kind: "menu" });
+      else if (cur === "__exit") exit();
+      else go(cur);
+    } else if (action === "down") {
+      setTopBarFocus(null);
+      if (cur === "__library") go(keepTab(tabs, library.current).id);
+      else if (cur !== "__update" && cur !== "__search" && cur !== "__settings" && cur !== "__exit") go(cur);
+    } else if (action === "back") {
+      setTopBarFocus(null);
+    }
+  };
+
   // Top menu bar D-pad / analog stick / keyboard navigation (Up from any tab enters here; Left/Right glides across
   // tabs, Discover, Downloads, Jump, and Settings without wrap-around; A/Enter or Down selects and returns to content).
   useInputHandler(
     {
       onAction(action, repeat) {
-        if (action === "tabPrev" || action === "tabNext" || action === "pagePrev" || action === "pageNext" || action === "menu" || action === "search") {
-          setTopBarFocus(null);
-          global(action, repeat);
-          return;
-        }
         const cur = topBarFocusRef.current ?? tab.id;
         const idx = Math.max(0, topBarItems.indexOf(cur));
         if (action === "left") {
           setTopBarFocus(topBarItems[Math.max(0, idx - 1)]);
         } else if (action === "right") {
           setTopBarFocus(topBarItems[Math.min(topBarItems.length - 1, idx + 1)]);
-        } else if (action === "accept") {
-          setTopBarFocus(null);
-          if (cur === "__library") go(keepTab(tabs, library.current).id);
-          else if (cur === "__update") go("downloads");
-          else if (cur === "__search") global("search");
-          else if (cur === "__settings") setOverlay({ kind: "menu" });
-          else if (cur === "__exit") exit();
-          else go(cur);
-        } else if (action === "down") {
-          setTopBarFocus(null);
-          if (cur === "__library") go(keepTab(tabs, library.current).id);
-          else if (cur !== "__update" && cur !== "__search" && cur !== "__settings" && cur !== "__exit") go(cur);
-        } else if (action === "back") {
-          setTopBarFocus(null);
+        } else {
+          // Leaving the bar and what it leads to, drawn as one (see enterTopBar).
+          flushSync(() => leaveTopBarBy(action, cur, repeat));
         }
       },
       hints: () => [

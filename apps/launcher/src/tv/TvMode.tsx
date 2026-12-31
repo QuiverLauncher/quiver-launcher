@@ -15,7 +15,7 @@ import { setTvPadLast, useTvPadLast, useTvSettings, useTvSpatialOverlay } from "
 import { useWindowSize } from "./useWindowHeight";
 import { TvContext, type Tv, type InputFamily } from "./context";
 import { keyAction, padAction, type InputAction } from "./input/actions";
-import { RepeatFilter } from "./input/repeat";
+import { RepeatFilter, repeatAfter } from "./input/repeat";
 import { InputGate } from "./input/gate";
 import { InputRouter, LAYER } from "./input/router";
 import { closeSound, playFor, suspendSound } from "./sound";
@@ -208,11 +208,15 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
       const fire = () => window.dispatchEvent(new CustomEvent("quiver-tv-fast-scroll", { detail: dir }));
       fire();
       const loop = (delay: number) => {
-        stickTimer = setTimeout(() => {
-          if (!gate.isOpen || browsing.current) return stopStick();
-          fire();
-          loop(140);
-        }, delay);
+        repeatAfter(
+          delay,
+          (timer) => (stickTimer = timer),
+          () => {
+            if (!gate.isOpen || browsing.current) return stopStick();
+            fire();
+            loop(140);
+          },
+        );
       };
       loop(260);
     };
@@ -298,6 +302,8 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     const stopped = tvNative.onAppStopped(onGameEnded);
     return () => {
       stopStick();
+      // Whatever is held is let go of with nobody left to hear it, and would repeat (and sound) for ever.
+      gate.reset();
       void started.then((stop) => stop());
       void exited.then((stop) => stop());
       void stopped.then((stop) => stop());
