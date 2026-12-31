@@ -1324,6 +1324,7 @@ function BrowsePage({
   // The search among those.
   const [pagesSearch, setPagesSearch] = useState(search);
   const [gamePagesFor, setGamePagesFor] = useState(() => (rememberedGames ? gameGridKey(filters, gameSort, search) : null));
+  const [gamePagesSearch, setGamePagesSearch] = useState(search);
   // The one page that may be asked for next: the list's own next cursor, with its search and filters. None while a
   // first page is on its way (a new filter, Refresh, signing in), so a Show more still answering its observer then, or
   // one already gone, asks for nothing.
@@ -1477,7 +1478,10 @@ function BrowsePage({
             const shown = new Set(p.flatMap((q) => q.items.map((g) => g.id)));
             return [...p, { ...page, items: page.items.filter((g) => !shown.has(g.id)) }];
           });
-          if (!cursor) setGamePagesFor(key);
+          if (!cursor) {
+            setGamePagesFor(key);
+            setGamePagesSearch(query);
+          }
           setGamesLoading(false);
           setRefreshing(false);
         });
@@ -1486,6 +1490,8 @@ function BrowsePage({
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (controller.signal.aborted || request !== latestGames.current) return;
         if (cursor) askedGamePages.current.delete(cursor);
+        // As the apps' list: another search's notes don't come back while this one is tried again.
+        setGamePagesFor((listed) => (listed === key ? listed : null));
         setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setGamesLoading(false);
         setRefreshing(false);
@@ -1718,10 +1724,16 @@ function BrowsePage({
   const stickyShade = useRef<HTMLDivElement>(null);
   useStickyShade({ sentinelRef: stickySentinel, boxRef: stickyBox, shadeRef: stickyShade });
   const anyShown = gamesMode ? gameItems.length : entries.length;
+  // A new search with the same filters keeps the last list's notes till its own come, as it keeps the cards: a press on
+  // one's button was lost when it went meanwhile. The buttons change the filters, whichever search they're pressed under.
+  const newSearch = gamesMode
+    ? gamePagesSearch !== query && gamePagesFor === gameGridKey(filters, gameSort, gamePagesSearch)
+    : pagesSearch !== query && pagesFor === gridKey(filters, pagesSearch);
+  const noted = !waiting || newSearch;
   // Under either list: how many apps the filters left out of it, and a way to see them.
   const leftOut = (
     <>
-      {!waiting && left > 0 && (
+      {noted && left > 0 && (
         <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={left} one="# app here is already in your library." other="# apps here are already in your library." />{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(true)}>
@@ -1729,7 +1741,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && hiddenLeft > 0 && (
+      {noted && hiddenLeft > 0 && (
         <p className={anyShown || left ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={hiddenLeft} one="# app here is hidden." other="# apps here are hidden." />{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setHiddenView("show")}>
@@ -1737,7 +1749,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && bothLeft > 0 && (
+      {noted && bothLeft > 0 && (
         <p className={anyShown ? "owned-note mt-3.5 mb-0 text-center text-[13px] text-muted" : EMPTY_CLASS}>
           <Plural value={bothLeft} one="# app here is in your library and hidden." other="# apps here are in your library and hidden." />{" "}
           <button
@@ -1752,7 +1764,7 @@ function BrowsePage({
           </button>
         </p>
       )}
-      {!waiting && mine > 0 && (
+      {noted && mine > 0 && (
         <p className="owned-note mt-3.5 mb-0 text-center text-[13px] text-muted">
           <Trans>Apps in your library are shown here too.</Trans>{" "}
           <button type="button" className={LINK_BTN_CLASS} onClick={() => setShowOwned(false)}>

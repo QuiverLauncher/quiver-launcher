@@ -186,6 +186,62 @@ async function hold(page, url) {
 /** Time for an answer that has come to have opened a page. */
 const settle = (page) => page.waitForTimeout(700);
 
+for (const view of ["Games", "Apps"]) {
+  const both = ["tampered-port"];
+  const openBoth = async () => {
+    const s = await openDiscover(both, both);
+    await s.page.getByRole("button", { name: view, exact: true }).click();
+    const card = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
+    const note = s.note("1 app here is in your library and hidden.");
+    await note.waitFor();
+    return { ...s, card, note };
+  };
+
+  test(`${view}: a note's button pressed as a new search is asked for, and let go before its answer, does what it says`, async () => {
+    const s = await openBoth();
+    // The matching games too, which come in above the apps and move the note.
+    const searches = /\/api\/v1\/(apps|games|games-catalog)\?.*search=/;
+    const answers = await hold(s.page, searches);
+    try {
+      await s.page.getByLabel("Search the catalog").fill("tampered");
+      await s.note.getByRole("button", { name: "Show it" }).hover();
+      await s.page.mouse.down();
+      await s.page.locator(".more .spinner").waitFor();
+      await s.page.mouse.up();
+      // In the last list already, then in the search's own.
+      const badge = s.card("tampered-port").locator(".cover-badge", { hasText: /hidden/i });
+      await badge.waitFor();
+      assert.equal(await s.note.count(), 0);
+      answers.release(true);
+      await s.card("test-port").waitFor({ state: "detached" });
+      await badge.waitFor();
+      assert.equal(await s.note.count(), 0);
+    } finally {
+      answers.release(true);
+      await s.page.unroute(searches);
+      await s.close();
+    }
+  });
+
+  test(`${view}: a new filter takes the last list's notes away at once`, async () => {
+    const s = await openBoth();
+    const filtered = /\/api\/v1\/(apps|games-catalog)\?.*projectType=/;
+    const answers = await hold(s.page, filtered);
+    try {
+      await s.page.getByRole("button", { name: /^Filters/ }).click();
+      await s.page.getByRole("button", { name: /Project type/ }).click();
+      await s.page.getByRole("menuitemcheckbox", { name: "Port" }).click();
+      await s.until(() => answers.asked() > 0);
+      await s.page.locator(".more .spinner").waitFor();
+      assert.equal(await s.note.count(), 0);
+    } finally {
+      answers.release(true);
+      await s.page.unroute(filtered);
+      await s.close();
+    }
+  });
+}
+
 // A game with one of its two apps left, and a game of one app the launcher hasn't seen: each has to be asked for.
 const LOOKUPS = {
   "the one app left of several": { library: ["test-port"], hidden: [], card: "test-port", url: /\/api\/v1\/games\/test-port$/, title: "Test Remake" },
