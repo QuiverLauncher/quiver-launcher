@@ -59,13 +59,84 @@ test("Simple layout grows one card at a time, shifts following cards, hides Grou
     await row.locator(".library-grid > .entry-card").first().waitFor();
     const cards = row.locator(".library-grid > .entry-card");
     await sBox.until(async () => (await cards.nth(0).getAttribute("data-grown")) !== null);
-    await sBox.page.waitForTimeout(250);
-    const [grownBox, otherBox] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
-    assert.ok(grownBox && otherBox, "box-art Simple cards measured");
+    // Its growing is a transition that openApp's still style doesn't stop (app.css's is !important), and it moves on only
+    // as frames are drawn: on a busy runner it can still be at its start after any set time, so wait for the size itself.
+    let grownBox, otherBox;
+    const grownLarger = async () => {
+      [grownBox, otherBox] = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
+      return Boolean(grownBox && otherBox) && grownBox.width >= otherBox.width * 1.3;
+    };
+    await sBox.until(grownLarger).catch(() => assert.fail(`grown box card (${grownBox?.width}px) is visibly larger than un-grown (${otherBox?.width}px)`));
     assert.ok(otherBox.width <= 200, `un-grown box card kept base width (${otherBox.width}px)`);
-    assert.ok(grownBox.width >= otherBox.width * 1.3, `grown box card (${grownBox.width}px) is visibly larger than un-grown (${otherBox.width}px)`);
   } finally {
     await sBox.close();
+  }
+});
+
+test("Simple layout grows the first card however late its details come, and leaves a card the player picked grown", async () => {
+  const s = await openApp({ state: { library, installs, settings: { library: { layout: "row", image: "box" } } } });
+  const { page } = s;
+  try {
+    const cards = page.locator(".group-row.bottom-row .library-grid > .entry-card");
+    const grown = () => cards.evaluateAll((all) => all.map((card) => card.hasAttribute("data-grown")));
+    const focused = () => cards.evaluateAll((all) => all.map((card) => card.contains(document.activeElement)));
+    const second = cards.filter({ hasText: "Test Remake" });
+    const connect = async () => {
+      await s.emit("pads", ["Xbox Controller"]);
+      await s.until(async () => (await focused()).join() === "true");
+    };
+    // What happens while the second card is there alone, and whether that's the player picking it. `focus`: where the
+    // focus is after, the same card as the grown one, or on none.
+    const cases = [
+      { name: "nothing", picks: false, focus: false, act: async () => {} },
+      { name: "a controller there, which the app gives the focus", picks: false, focus: true, act: connect },
+      { name: "the window back in front with the app's focus as it was", picks: false, focus: true, act: async () => {
+        await connect();
+        await page.evaluate(() => {
+          // As it comes back without its ring.
+          const at = document.activeElement;
+          at.blur();
+          at.focus({ focusVisible: false });
+          window.dispatchEvent(new Event("focus"));
+        });
+      } },
+      { name: "a controller's press on the card that's grown already", picks: true, focus: true, act: async () => (await connect(), await s.tap("DPadRight")) },
+      { name: "a controller's move away and back to it", picks: true, focus: true, act: async () => {
+        await connect();
+        // The first press only shows where the focus is.
+        await s.tap("DPadRight");
+        await s.tap("DPadUp");
+        await s.until(async () => (await focused()).join() === "false");
+        await s.tap("DPadDown");
+        await s.until(async () => (await focused()).join() === "true");
+      } },
+      { name: "the keys' focus", picks: true, focus: true, act: () => second.locator(".card-open").focus() },
+      { name: "the mouse on it, the focus the app's", picks: true, focus: true, act: async () => (await connect(), await second.hover()) },
+    ];
+    // Nothing kept from the page before, cleared before the app starts: Discover's lists are (browse-memory.ts), and
+    // brought the first card in with no request to hold.
+    await page.addInitScript(() => localStorage.clear());
+    for (const { name, picks, focus, act } of cases) {
+      // Opened again with the first card's app answered last: nothing but the second's own details till then, as what
+      // the app looks up ahead (the page of the game that has the focus, Discover's lists) has the first's in it too.
+      let answer;
+      const held = new Promise((resolve) => (answer = resolve));
+      await page.route(/\/api\/v1\/(?!apps\/test-remake$)/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.mouse.move(0, 0);
+      await page.reload();
+      await s.until(async () => (await grown()).join() === "true");
+      await act();
+      answer();
+      await s.until(async () => (await cards.count()) === 2);
+      assert.deepEqual(await grown(), [!picks, picks], `after ${name}, the ${picks ? "second card stays" : "first card is"} grown`);
+      assert.deepEqual(await focused(), focus ? [!picks, picks] : [false, false], `after ${name}, the focus is ${focus ? "on the grown card" : "on neither"}`);
+      await page.unrouteAll({ behavior: "wait" });
+    }
+  } finally {
+    await s.close();
   }
 });
 
