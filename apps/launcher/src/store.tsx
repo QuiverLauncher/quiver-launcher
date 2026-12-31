@@ -509,6 +509,11 @@ export type Launcher = {
   setPrereleases: (id: string, prereleases: Install["prereleases"]) => void;
   /** Stops offering this release of an app; a newer one is offered as usual. */
   declineUpdate: (id: string, version: string) => void;
+  /**
+   * Whether the site has a newer release of an installed app and Quiver is still finding out if it's an update here
+   * (`updateFor`). Not once that failed, nor for one the player pinned or skipped.
+   */
+  checkingUpdate: (id: string) => boolean;
   /** Records the update as what's installed already, downloading nothing: the player has it (`installedAs`). */
   haveUpdate: (id: string, release: { version: string; releasedAt?: number }) => void;
   /** Sets how an installed app starts; nothing set goes back to the launcher's choice. */
@@ -1648,6 +1653,10 @@ export function isStaleReleaseList(
 /** What `forHere` was looked up for: this verified release, and the kind of build installed. */
 export const forHereKey = (verified: { version: string }, install: Install) =>
   `${bare(verified.version)}:${install.wine ? "windows" : "own"}:${install.installer === "msi" ? "msi" : "files"}`;
+
+/** Each lookup's key in its queue: the app, and what it's looked up for. */
+const forHereAsked = (id: string, of: string) => `${id}@${of}`;
+const earlyAsked = (id: string, of: string, pre: boolean) => `${id}@${of}${pre ? ":pre" : ""}`;
 
 /** Whether there might be an update, which only the app's releases can say: the catalog's verified release is newer. */
 export const mayUpdate = (entry: CatalogEntry | undefined, install: Install | undefined) =>
@@ -3432,7 +3441,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const install = installs[item.id];
       if (!entry || !install || !mayUpdate(entry, install)) continue;
       const of = forHereKey(entry.verified!, install);
-      const asked = `${item.id}@${of}`;
+      const asked = forHereAsked(item.id, of);
       if (entry.forHere?.of === of) continue;
       pool.enqueue(asked, item.id, { item, entry, install, of });
     }
@@ -3543,7 +3552,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!entry || !of || entry.early?.of === of) continue;
       // Pre-releases or not, as the release history is read for them (`earlyHere`).
       const pre = prereleasesFor(item.id);
-      const asked = `${item.id}@${of}${pre ? ":pre" : ""}`;
+      const asked = earlyAsked(item.id, of, pre);
       pool.enqueue(asked, item.id, { item, entry, install, of, pre });
     }
   }, [catalog, installs, library, client, newestRightAway, settings.pioneerApps, settings.pioneerOffApps]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -4400,6 +4409,17 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         return { ...i, [id]: prereleases ? { ...install, prereleases } : install };
       }),
     declineUpdate: (id, version) => setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], declined: version } } : i)),
+    checkingUpdate: (id) => {
+      const entry = catalog[id];
+      const install = installs[id];
+      if (!entry || !install || install.updates === "pinned" || hasUpdate(entry, install)) return false;
+      if (mayUpdate(entry, install) && bare(install.declined ?? "") !== bare(entry.verified!.version)) {
+        const of = forHereKey(entry.verified!, install);
+        if (entry.forHere?.of !== of && !forHereQueue.current?.gaveUp(forHereAsked(id, of))) return true;
+      }
+      const early = rightAwayFor(id) && !isCustom(id) && earlyKey(entry, install);
+      return Boolean(early) && entry.early?.of !== early && !earlyQueue.current?.gaveUp(earlyAsked(id, early as string, prereleasesFor(id)));
+    },
     haveUpdate: (id, release) => {
       const install = installs[id];
       if (!install) return;

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TvApp } from "../bridge";
-import { decide, noteLines } from "./policy";
+import { CHECK_WAIT_MS, afterCheck, decide, noteLines, updateMatters } from "./policy";
 
 const app = (over: Partial<TvApp> = {}) => ({ state: "updateAvailable", latestVersion: "v1.2.0", updates: undefined, ...over }) as TvApp;
 
@@ -18,6 +18,51 @@ describe("decide", () => {
   it("updates first an app set in desktop mode to install updates automatically", () => {
     expect(decide(app({ updates: "auto" }), "ask")).toBe("update");
     expect(decide(app({ updates: "auto" }), "off")).toBe("update");
+  });
+});
+
+describe("updateMatters", () => {
+  it("is so only when an update found now would ask or update first", () => {
+    const none = app({ state: "installed" });
+    expect(updateMatters(none, "ask")).toBe(true);
+    expect(updateMatters(none, "auto")).toBe(true);
+    expect(updateMatters(none, "off")).toBe(false);
+    expect(updateMatters(app({ state: "installed", updates: "auto" }), "off")).toBe(true);
+    // Known already, or on its way.
+    expect(updateMatters(app(), "ask")).toBe(false);
+    expect(updateMatters(app({ state: "updating" }), "ask")).toBe(false);
+  });
+});
+
+describe("afterCheck", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("goes on as soon as the check has answered or failed, once", () => {
+    let checking = true;
+    const then = vi.fn();
+    afterCheck(() => checking, then);
+    vi.advanceTimersByTime(300);
+    expect(then).not.toHaveBeenCalled();
+    checking = false;
+    vi.advanceTimersByTime(50);
+    expect(then).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(CHECK_WAIT_MS * 2);
+    expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("never holds a game up longer than its limit, however slow the check", () => {
+    const then = vi.fn();
+    afterCheck(() => true, then);
+    vi.advanceTimersByTime(CHECK_WAIT_MS + 50);
+    expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing once called off", () => {
+    const then = vi.fn();
+    afterCheck(() => true, then)();
+    vi.advanceTimersByTime(CHECK_WAIT_MS * 2);
+    expect(then).not.toHaveBeenCalled();
   });
 });
 

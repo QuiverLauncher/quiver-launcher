@@ -68,6 +68,11 @@ export class BatchedLookupQueue<Task, Result> {
     return true;
   }
 
+  /** Whether this key's last lookup failed or was skipped and no other is under way: its answer isn't coming for now. */
+  gaveUp(key: string): boolean {
+    return this.cooldownUntil.has(key) && !this.active.has(key);
+  }
+
   private scheduleStart() {
     if (this.disposed) return;
     if (!this.started && this.startDelayMs > 0) {

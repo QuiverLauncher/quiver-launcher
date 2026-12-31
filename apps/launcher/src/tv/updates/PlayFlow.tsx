@@ -3,9 +3,10 @@
  * (Update & play, Play without updating, Skip this version, Cancel), or updating
  * first with its progress (B stops the game starting; the download carries on,
  * as upstream can't stop one), and if the update fails, playing the version
- * already installed.
+ * already installed. While the launcher is still finding out whether a newer release is an update here (just after it
+ * starts, mostly), Play waits a moment for the answer, then goes on without it.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowUpCircle } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -31,7 +32,7 @@ import {
   TV_DIALOG_TITLE,
   TV_PROGRESS_BAR,
 } from "../views/TvPrimitives";
-import { decide, noteLines } from "./policy";
+import { afterCheck, decide, noteLines, updateMatters } from "./policy";
 
 type Flow =
   | { kind: "ask"; app: TvApp; notes: string[] }
@@ -63,10 +64,33 @@ export function usePlayFlow({ bridge, settings, launch, decline }: { bridge: Bri
     }
   }
 
+  /** The game Play was pressed on while its update check is under way. */
+  const waiting = useRef<{ id: string; stop: () => void } | null>(null);
+  useEffect(() => () => waiting.current?.stop(), []);
+
   function play(id: string) {
+    // Pressed again meanwhile: still the one wait.
+    if (waiting.current?.id === id) return;
+    waiting.current?.stop();
+    waiting.current = null;
     const { bridge, settings } = latest.current;
     const app = bridge.apps.find((a) => a.id === id);
     if (!app) return;
+    if (!updateMatters(app, settings.updateBehavior) || !bridge.checkingUpdate(id)) return go(app);
+    const stop = afterCheck(
+      () => latest.current.bridge.checkingUpdate(id),
+      () => {
+        waiting.current = null;
+        const now = latest.current.bridge.apps.find((a) => a.id === id);
+        if (now) go(now);
+      },
+    );
+    waiting.current = { id, stop };
+  }
+
+  function go(app: TvApp) {
+    const { bridge, settings } = latest.current;
+    const id = app.id;
     const decision = decide(app, settings.updateBehavior);
     if (decision === "launch") return launch(id);
     if (decision === "update") return void updateThenLaunch(app);

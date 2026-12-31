@@ -42,6 +42,8 @@ export function useBridge() {
         if (job && "error" in job) latest.current.dismiss(id);
         return latest.current.play(id);
       },
+      /** Whether an update to it may be about to show: the launcher is still finding out. */
+      checkingUpdate: (id: string) => latest.current.checkingUpdate(id),
       /** Adds the app to the library and installs it (or the given release). */
       install: (entry: Entry, release?: Release) => {
         // In the library at once, so it shows there (and in its console's tab) while it waits its turn.

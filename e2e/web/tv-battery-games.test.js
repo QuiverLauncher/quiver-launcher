@@ -991,6 +991,94 @@ test("Play with an update: Update & play when the update fails offers to play th
   }
 });
 
+/** Test Port's releases, which say whether its newer release is an update here, answered by `answer`; resolves once asked. */
+const releasesAsked = (s, answer) =>
+  new Promise((asked) => void s.page.route("**/api/v1/apps/test-port/releases?*", (route) => (asked(), answer(route))));
+/**
+ * Home with Test Port's update check answered by `answer`, once the launcher has asked: opened again for it, as the
+ * first time asks before a test can step in.
+ */
+async function checkedBy(answer, state = outdated()) {
+  const s = await tv(state);
+  const asked = releasesAsked(s, answer);
+  await s.page.reload();
+  await asked;
+  await s.page.locator(".tv-tile.focused").waitFor();
+  return s;
+}
+
+test("Play while its update check is under way waits for the answer: the question when there is one, else the game", async () => {
+  for (const update of [true, false]) {
+    let answer;
+    const ready = new Promise((r) => (answer = r));
+    const s = await checkedBy(async (route) => (await ready, update ? route.continue() : route.fulfill({ json: { items: [{ id: "r", version: "1.0.0", releasedAt: Date.now(), prerelease: false, assets: [] }], nextCursor: null, isDone: true } })));
+    try {
+      // Its limit is by the clock, stopped here: a busy runner mustn't reach it before the answer.
+      await s.page.clock.setFixedTime(Date.now());
+      await playFromHome(s);
+      // Pressed again meanwhile, it's still one Play.
+      await press(s, "South");
+      assert.equal((await calls(s, "launch")).length, 0);
+      answer();
+      if (update) {
+        await prompt(s).waitFor();
+        assert.equal((await calls(s, "launch")).length, 0);
+      } else {
+        await s.until(async () => (await calls(s, "launch")).length > 0);
+        await pause(300);
+        assert.equal((await calls(s, "launch")).length, 1);
+        assert.equal(await prompt(s).count(), 0);
+      }
+      assert.deepEqual(s.errors, []);
+    } finally {
+      answer();
+      await s.close();
+    }
+  }
+});
+
+test("Play starts the game without the question when its update check doesn't answer, fails or is refused", async () => {
+  for (const answer of [() => {}, (route) => route.abort("internetdisconnected"), (route) => route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Too many requests" } } })]) {
+    const s = await checkedBy(answer);
+    try {
+      await playFromHome(s);
+      await s.until(async () => (await calls(s, "launch")).length === 1, 4000);
+      assert.equal(await prompt(s).count(), 0);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("Play offline asks about an update found the last time, and starts a game with none", async () => {
+  const last = await tv(outdated());
+  let catalog;
+  try {
+    await last.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor();
+    await last.until(async () => (catalog = await last.app.execute(() => window.__files.catalog))?.[PORT]?.forHere?.release);
+  } finally {
+    await last.close();
+  }
+  for (const version of ["0.7.0", "1.0.0"]) {
+    const s = await tv({ ...outdated(), installs: { [PORT]: inst("test-port", { version, lastPlayed: Date.now() - HOUR }) }, catalog });
+    try {
+      await s.page.route(`${s.api.api}/**`, (route) => route.abort("internetdisconnected"));
+      await s.page.reload();
+      await playFromHome(s);
+      if (version === "0.7.0") {
+        await prompt(s).waitFor();
+        assert.equal((await calls(s, "launch")).length, 0);
+      } else {
+        await s.until(async () => (await calls(s, "launch")).length === 1);
+        assert.equal(await prompt(s).count(), 0);
+      }
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("TV mode's Updates setting: Off plays at once, Automatic updates first", async () => {
   const off = await tv(outdated({ settings: { tv: { updateBehavior: "off" } } }));
   try {
