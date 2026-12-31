@@ -15,7 +15,7 @@ import { answer, appKey, forgetKey, keptAnswer } from "../../app-memory";
 import { reportCount } from "../../catalog";
 import { runsWellShare } from "../../ways-to-play";
 import { versionLabel } from "../../versions";
-import { useInputHandler } from "../context";
+import { atOnce, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 
 type Filter = "all" | "runs" | "issues" | "broken";
@@ -168,7 +168,7 @@ export function TvDetailsFeedback({
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "tabPrev") return onTabStep(-1);
         if (action === "tabNext") return onTabStep(1);
         if (action === "left") stepFilter(-1);
@@ -182,7 +182,7 @@ export function TvDetailsFeedback({
         else if (action === "secondary") onOptions();
         else if (action === "menu") onMenu?.();
         else if (action === "back" || action === "details") onBack();
-      },
+      }),
       hints: (): ButtonHint[] => [
         { action: "right", label: t`Filter` },
         ...(nextCursor ? [{ action: "accept" as const, label: t`Load more` }] : []),

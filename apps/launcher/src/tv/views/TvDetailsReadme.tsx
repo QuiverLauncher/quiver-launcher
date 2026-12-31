@@ -14,7 +14,7 @@ import { splitReadmeChapters } from "@quiverlauncher/ui/readme-chapters";
 import { useLauncher } from "../../store";
 import { answer, appKey, keptAnswer } from "../../app-memory";
 import { isLocal } from "../../custom";
-import { useInputHandler } from "../context";
+import { atOnce, useInputHandler } from "../context";
 
 type ReadmeText = NonNullable<Awaited<ReturnType<ReturnType<typeof useLauncher>["client"]["readme"]>>>;
 import { LAYER, type ButtonHint } from "../input/router";
@@ -108,7 +108,7 @@ export function TvDetailsReadme({
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "tabPrev") return onTabStep(-1);
         if (action === "tabNext") return onTabStep(1);
         if (action === "left") selectChapter(chapterRef.current - 1);
@@ -121,7 +121,7 @@ export function TvDetailsReadme({
         else if (action === "secondary") onOptions();
         else if (action === "menu") onMenu?.();
         else if (action === "back" || action === "details") onBack();
-      },
+      }),
       hints: (): ButtonHint[] => [
         ...(tabs.length > 1 ? [{ action: "right" as const, label: t`Chapters` }] : []),
         { action: "down", label: t`Scroll` },

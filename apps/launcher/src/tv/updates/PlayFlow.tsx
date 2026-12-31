@@ -7,6 +7,7 @@
  * starts, mostly), Play waits a moment for the answer, then goes on without it.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { AlertTriangle, ArrowUpCircle } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -47,6 +48,8 @@ export function usePlayFlow({ bridge, settings, launch, decline }: { bridge: Bri
   // Async steps check the flow is still theirs: the player may have backed out meanwhile.
   const current = useRef<Flow>(null);
   const setFlow = (next: Flow) => setFlowState((current.current = next));
+  /** Backed out of: drawn at once, or the next press goes to the dialog that was there. */
+  const close = () => flushSync(() => setFlow(null));
   const tokens = useRef(0);
   const latest = useRef({ bridge, settings });
   latest.current = { bridge, settings };
@@ -113,6 +116,7 @@ export function usePlayFlow({ bridge, settings, launch, decline }: { bridge: Bri
         app={flow.app}
         notes={flow.notes}
         onChoice={(choice) => {
+          if (choice === "cancel") return close();
           setFlow(null);
           if (choice === "update") void updateThenLaunch(flow.app);
           else if (choice === "updateOnly") void latest.current.bridge.update(flow.app.id);
@@ -125,14 +129,15 @@ export function usePlayFlow({ bridge, settings, launch, decline }: { bridge: Bri
         }}
       />
     ) : flow?.kind === "updating" ? (
-      <Updating id={flow.id} onBack={() => setFlow(null)} />
+      <Updating id={flow.id} onBack={close} />
     ) : flow?.kind === "failed" ? (
       <UpdateFailed
         app={flow.app}
         error={flow.error}
         onChoice={(playOld) => {
+          if (!playOld) return close();
           setFlow(null);
-          if (playOld) launch(flow.app.id);
+          launch(flow.app.id);
         }}
       />
     ) : null;

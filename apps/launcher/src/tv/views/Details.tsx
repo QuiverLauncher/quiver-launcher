@@ -6,7 +6,7 @@
  * options, updates policy, playlists, Pin to Home, and hold-to-uninstall.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Archive, ArrowUpCircle, Disc3, Download, Layers, MoreHorizontal, Play, Puzzle, SlidersHorizontal } from "lucide-react";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
 import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
@@ -14,7 +14,7 @@ import { resolvePackGames } from "../../packs";
 import { useGameArts } from "../../game-art";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
-import { useTv, useInputHandler } from "../context";
+import { atOnce, useTv, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 import type { TvApp } from "../bridge";
 import { isInstalled } from "../bridge";
@@ -72,6 +72,8 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const [tabsFocused, showTabsFocused] = useState(false);
   const tabsFocusedRef = useRef(false);
   const setTabsFocused = (on: boolean) => showTabsFocused((tabsFocusedRef.current = on));
+  // A direction that moves the controls to another part of the page draws at once, as atOnce does for the buttons.
+  const moveToTabs = (on: boolean) => flushSync(() => setTabsFocused(on));
   useEffect(() => {
     setDetailsTab("overview");
     setTabsFocused(false);
@@ -80,6 +82,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const atRef = useRef(0);
   const setIndex = (i: number) => showIndex((atRef.current = i));
   const [zone, setZone] = useState<"actions" | "pack">("actions");
+  const moveZone = (to: "actions" | "pack") => flushSync(() => setZone(to));
   const [packIndex, showPackIndex] = useState(0);
   const packRef = useRef(0);
   const setPackIndex = (i: number) => showPackIndex((packRef.current = i));
@@ -256,13 +259,13 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
 
   useInputHandler(
     {
-      onAction(action) {
+      onAction: atOnce((action) => {
         if (action === "tabPrev") return stepDetailsTab(-1);
         if (action === "tabNext") return stepDetailsTab(1);
         if (tabsFocusedRef.current && detailTabs.length > 1) {
-          if (action === "left") stepDetailsTab(-1);
-          else if (action === "right") stepDetailsTab(1);
-          else if (action === "down" || action === "accept") setTabsFocused(false);
+          if (action === "left") flushSync(() => stepDetailsTab(-1));
+          else if (action === "right") flushSync(() => stepDetailsTab(1));
+          else if (action === "down" || action === "accept") moveToTabs(false);
           else if (action === "secondary") setSub("options");
           else if (action === "menu") onMenu?.();
           else if (action === "back" || action === "details") goBack();
@@ -277,7 +280,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
             if (packRef.current - cols >= 0) {
               setPackIndex(packRef.current - cols);
             } else {
-              setZone("actions");
+              moveZone("actions");
               bodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
             }
           } else if (action === "down") {
@@ -301,19 +304,19 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
         else if (action === "right") setIndex(Math.min(buttons.length - 1, atRef.current + 1));
         else if (action === "down") {
           if (hasPackZone) {
-            setZone("pack");
+            moveZone("pack");
             packGridRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
           } else {
             bodyRef.current?.scrollBy({ top: 160, behavior: "smooth" });
           }
         } else if (action === "up") {
-          if ((bodyRef.current?.scrollTop ?? 0) <= 8 && detailTabs.length > 1) setTabsFocused(true);
+          if ((bodyRef.current?.scrollTop ?? 0) <= 8 && detailTabs.length > 1) moveToTabs(true);
           else bodyRef.current?.scrollBy({ top: -160, behavior: "smooth" });
         } else if (action === "accept") currentButton()?.run();
         else if (action === "secondary") setSub("options");
         else if (action === "menu") onMenu?.();
         else if (action === "back" || action === "details") goBack();
-      },
+      }),
       hints: (): ButtonHint[] => {
         if (tabsFocused && detailTabs.length > 1) {
           return [
@@ -340,6 +343,8 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
     },
     LAYER.overlay,
     !layered && (detailsTab === "overview" || tabsFocused),
+    // Another game's page, or this one as a drawer over it closes.
+    `${app.id} ${layered}`,
   );
 
   const hero = app.art.hero ?? app.art.capsule;
@@ -411,7 +416,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
             entry={app.entry}
             active={!layered && !tabsFocused && detailsTab === "readme"}
             onTabStep={stepDetailsTab}
-            onTopUp={() => setTabsFocused(true)}
+            onTopUp={() => moveToTabs(true)}
             onOptions={() => setSub("options")}
             onMenu={onMenu}
             onBack={goBack}
@@ -421,7 +426,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
             entry={app.entry}
             active={!layered && !tabsFocused && detailsTab === "feedback"}
             onTabStep={stepDetailsTab}
-            onTopUp={() => setTabsFocused(true)}
+            onTopUp={() => moveToTabs(true)}
             onOptions={() => setSub("options")}
             onMenu={onMenu}
             onBack={goBack}
@@ -629,7 +634,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
           onClose={() => setSub((now) => (now === "version" ? null : now))}
         />
       )}
-      {sub === "console" && <ConsolePicker app={app} onClose={() => setSub(null)} />}
+      {sub === "console" && <ConsolePicker app={app} onClose={() => flushSync(() => setSub(null))} />}
       {sub === "port-settings" && <TvPortSettings app={app} state={portSettings} onClose={() => setSub(null)} />}
       {sub === "launch-options" && <TvLaunchOptions app={app} onClose={() => setSub(null)} onNotice={setNotice} />}
       {sub === "saves" && <TvSaves app={app} onClose={() => setSub(null)} />}
