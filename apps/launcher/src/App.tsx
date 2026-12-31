@@ -2116,7 +2116,9 @@ function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled
   const ref = useRef<HTMLDivElement>(null);
   const more = useRef(onMore);
   more.current = onMore;
-  useEffect(() => {
+  // As it is drawn, not an effect after it: on a busy computer the player could scroll in between, which was then taken
+  // for where the list already was, so the next page waited for another scroll.
+  useLayoutEffect(() => {
     const area = pageArea();
     let near = false;
     let scrolled = !untilScrolled;
