@@ -988,6 +988,49 @@ test("Play with an update: the question says from what to what; Play without upd
   }
 });
 
+test("Play with an update: the question has the notes of the version it offers, with the 48-hour wait on or off", async () => {
+  const day = (month) => Date.UTC(2026, month, 1);
+  const release = (version, month) => ({
+    id: `rel_${version}`, version, releasedAt: day(month), prerelease: false, notes: `What's in ${version}.`,
+    assets: [{ id: version, url: `https://example.com/Port-${version}.zip`, filename: `Port-${version}.zip`, os: "windows", architecture: "x64", format: "zip", checksum: `sha256:${"a".repeat(64)}` }],
+  });
+  const { id: releaseId, ...newest } = release("2.0.0", 2);
+  const waiting = { ...newest, releaseId, state: "unverified", reasons: [], checkEndsAt: Date.now() + 36 * HOUR };
+  const cases = [
+    { name: "wait off", appUpdates: "newest", offered: "2.0.0" },
+    { name: "wait off, the site's history without the version yet", appUpdates: "newest", offered: "2.0.0", unlisted: true },
+    // The mock's verified release is 1.0.0.
+    { name: "wait on", appUpdates: "wait", offered: "1.0.0" },
+  ];
+  for (const { name, appUpdates, offered, unlisted } of cases) {
+    const s = await tv(outdated({ settings: { appUpdates } }), {
+      config: { os: "windows", arch: "x64" },
+      prepare(api) {
+        api.setEntry("test-port", { lastReleaseVersion: "2.0.0", lastReleaseAt: day(2) });
+        api.setReleases("test-port", [release("1.0.0", 0), release("0.7.0", -12)]);
+        api.setUnverified("test-port", [waiting]);
+      },
+    });
+    try {
+      // The verified release can show as the update first, until the check for a newer one is back.
+      await s.page.getByText(`v0.7.0 → v${offered}`).first().waitFor();
+      if (unlisted) s.api.setUnverified("test-port", []);
+      const answered = s.page.waitForResponse(/\/apps\/test-port\/release/);
+      await playFromHome(s);
+      await prompt(s).waitFor();
+      assert.match(await prompt(s).locator(".tv-dialog-delta").innerText(), new RegExp(`v0\\.7\\.0\\s*→\\s*v${offered}`), name);
+      await answered;
+      const notes = prompt(s).locator(".tv-dialog-notes li");
+      if (unlisted) await pause(300);
+      else await notes.first().waitFor();
+      assert.deepEqual(await notes.allInnerTexts(), unlisted ? [] : [`What's in ${offered}.`], name);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("Play with an update: Skip this version plays, and the update isn't offered again", async () => {
   const s = await tv(outdated());
   try {
