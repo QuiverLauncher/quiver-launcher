@@ -169,7 +169,7 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     await press(get);
     // Asked of a release or file Quiver hasn't verified yet. Its first button is the one that doesn't install: Wait, or Cancel.
     const unverified = () => app.$('[role="dialog"][aria-label="Install a release before Quiver offers it"]');
-    // The files are all marked for other systems, or for none: Quiver asks the player which one runs here, and this can't know.
+    // None of the files is marked for this computer: Quiver asks the player which one runs here, which this can't know, or says there's none.
     const choice = () => app.$('[role="dialog"][aria-label="Choose a download"]');
     let unmarked = false;
     // Wait for Play, an error, that question, or a choice between files. The button that says just Play: a card's own
@@ -185,9 +185,6 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     if (unmarked) {
       await choice().$("button=Cancel").click();
       await until(async () => !(await choice().isExisting()), 10000);
-      console.log(`${slug}: skipped, none of its files is marked for this computer`);
-      skipped.push(slug);
-      continue;
     }
     if (await unverified().isExisting()) {
       await unverified().$("button").click();
@@ -198,6 +195,11 @@ test("Add then Install installs verified ports, and Play starts one", async () =
     }
     const error = await (await card()).$('[role="alert"] p');
     const outcome = (await error.isExisting()) ? await error.getText() : "installed";
+    if (unmarked || /This release has no download for your computer/.test(outcome)) {
+      console.log(`${slug}: skipped, no file for this computer`);
+      skipped.push(slug);
+      continue;
+    }
     console.log(`${slug}: ${outcome} (${Math.round((Date.now() - started) / 1000)} s)`);
     results.push({ slug, outcome });
     assert.doesNotMatch(outcome, /doesn't match the file Quiver checked/, `${slug} failed its checksum`);
