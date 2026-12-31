@@ -957,6 +957,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     /** The playlists an account has saved, as libraryCollections keeps them. */
     collections: account.collections,
     reviews: account.reviews,
+    seedReview: account.seed,
     /** Corrections sent, oldest first: { user, entryId, topic, body, source, client, status, createdAt }. */
     corrections: account.corrections,
     /** Marks a correction done or dismissed, with a reply, as a maintainer would; its author is told. */
@@ -1410,5 +1411,5 @@ function mockAccount(entries) {
     if (user) user.avatar = avatar || undefined;
   };
   const collections = (name) => [...(users.get(name)?.collections.values() ?? [])];
-  return { handle, reviews, corrections, setups, resolveCorrection, feedback, lists, analyticsCalls, setAnalytics, setCatalogDefaults, setRole, setAvatar, collections, cloud };
+  return { handle, seed, reviews, corrections, setups, resolveCorrection, feedback, lists, analyticsCalls, setAnalytics, setCatalogDefaults, setRole, setAvatar, collections, cloud };
 }

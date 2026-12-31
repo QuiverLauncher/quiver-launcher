@@ -185,13 +185,21 @@ test("Reviews shows Overall health + My review + Ideas & issues on the right rai
     assert.match(await issueLink.getAttribute("href"), /\/issues$/);
     assert.equal(await feedback.getByText(/EZ setup|Share your setup/i).count(), 0, "Easy setup prompt does not live in Reviews");
 
-    // Clicking a tier chip inside Overall health filters reviews; right-clicking Filters clears active filters.
+    // Overall health only informs; the results are chosen over the list, always in sight. Filters holds the others: its
+    // number leaves the result out, and right-clicking it clears them.
+    assert.equal(await feedback.locator(".how-it-runs button").count(), 0);
     const filtersBtn = feedback.getByRole("button", { name: /^Filters/ });
     assert.equal(await filtersBtn.getAttribute("aria-expanded"), "false");
-    await feedback.locator(".how-it-runs button", { hasText: /Runs great/i }).click();
+    const results = feedback.getByRole("group", { name: "Filter feedback by result" });
+    await results.getByRole("button", { name: /Runs great/ }).click();
+    assert.doesNotMatch(await filtersBtn.innerText(), /\d/);
+    await filtersBtn.click();
+    assert.equal(await results.count(), 1, "not in the panel too");
+    await feedback.getByRole("button", { name: "With note" }).click();
     assert.match(await filtersBtn.innerText(), /1/);
     await filtersBtn.click({ button: "right" });
-    assert.doesNotMatch(await filtersBtn.innerText(), /1/);
+    assert.doesNotMatch(await filtersBtn.innerText(), /\d/);
+    assert.equal(await results.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed"), "true");
 
     // Discussions remains its own top-level tab.
     await page.getByRole("tab", { name: /Discussions/ }).click();

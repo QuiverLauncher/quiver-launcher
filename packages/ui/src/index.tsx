@@ -495,6 +495,7 @@ export function Score({
   minor = 0,
   broken,
   scroll = false,
+  verdictOnly = false,
 }: {
   runs: number;
   /** Minor and major issues together, as sites count them (`reportIssues`). */
@@ -504,6 +505,8 @@ export function Score({
   broken: number;
   /** On a catalog card: truncate to one line and scroll it while the card is hovered. */
   scroll?: boolean;
+  /** Leaves out the counts, for where they're shown beside it another way. */
+  verdictOnly?: boolean;
 }) {
   const major = issues - minor;
   const total = runs + issues + broken;
@@ -529,11 +532,11 @@ export function Score({
   ].filter(Boolean);
   // Everyone agrees: "Runs great · 4 reports", rather than repeating the verdict. Reports, not players: a player can
   // report on each platform they played on.
-  const counts = ` · ${said.length === 1 ? plural(total, { one: "# report", other: "# reports" }) : said.join(", ")}`;
+  const counts = verdictOnly ? "" : ` · ${said.length === 1 ? plural(total, { one: "# report", other: "# reports" }) : said.join(", ")}`;
   const content = (
     <>
       {label}
-      <small>{counts}</small>
+      {counts && <small>{counts}</small>}
     </>
   );
   return <span className={`score ${tone} text-[length:var(--size-11)] ${SCORE_TONE_CLASS[tone]}`}>{scroll ? <ScrollingText text={label + counts}>{content}</ScrollingText> : content}</span>;

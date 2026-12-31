@@ -35,7 +35,7 @@ import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDi
 import { LaunchOptionsButton, opensOwnLauncher, outsideFolder, ownLauncherAction, useOwnLauncher } from "./launch-options";
 import { AddFilesButton, AddFilesDialogBody } from "./app-files";
 import { versionLabel, wayOffLabel } from "./versions";
-import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent } from "./feedback";
+import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent, type Result } from "./feedback";
 import { playTimeLabel } from "./sidebar";
 import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, ThreadDetails, useDiscussionCount, useDiscussionsAhead, useThread } from "./discussions";
 import { useWiderThan } from "./wide";
@@ -50,7 +50,7 @@ import { FOCUS_REST, POINTER_REST, aheadOn } from "./ahead";
 import { KeptScreen } from "./kept-screen";
 import { keepGameGrid, keepGames, keepGrid, keptEntry, keptGameGrid, keptGames, keptGrid } from "./browse-memory";
 import { ErrorBoundary } from "./boundary";
-import { FORWARD, focusShownPage, pageArea, toTop } from "./spatial";
+import { FORWARD, focusShownPage, moveFocus, pageArea, pageTo, toTop } from "./spatial";
 import { StickyBack } from "./sticky-back";
 import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
@@ -2853,6 +2853,21 @@ function AppPage({
       ? { manage: wantHistory, releases: wantHistory }
       : {};
   const history = useReleaseHistory(entry, (site || hasRepo) && historyFor === entry.id, source);
+  const [reviewTier, setReviewTier] = useState<Result | "all">("all");
+  const reviewList = useRef<HTMLDivElement>(null);
+  /** The reviews with one result, from the counts at the page's top. */
+  function showReviews(tier: Result) {
+    setReviewTier(tier);
+    setTab("feedback");
+    requestAnimationFrame(() => {
+      const list = reviewList.current;
+      if (!list) return;
+      pageTo(list);
+      // On to the chosen result's button over the list, for the d-pad and keyboard to go on from.
+      const chosen = list.querySelector<HTMLElement>('[role="group"] button[aria-pressed="true"]');
+      if (chosen) moveFocus(chosen);
+    });
+  }
   // Sharing feedback asked for here; signing in comes first when needed.
   const [intent, setIntent] = useState<Intent | null>(null);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -3419,6 +3434,9 @@ function AppPage({
           own={own}
           mine={mine}
           onSaved={refresh}
+          tierFilter={reviewTier}
+          setTierFilter={setReviewTier}
+          reviewList={reviewList}
           intent={intent}
           onIntentDone={() => setIntent(null)}
           onShare={share}
@@ -3800,7 +3818,7 @@ function AppPage({
                           {install && foldersOn(config.os) && !(job && !("error" in job)) && <OwnCopyChips entry={entry} install={install} />}
                           {site && !removed && (
                             <div className="app-feedback-spot w-full min-w-0">
-                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} />
+                              <FeedbackBox entry={entry} count={said} own={own} onShare={share} onOpen={showReviews} />
                             </div>
                           )}
                         </div>

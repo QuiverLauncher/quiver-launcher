@@ -18,8 +18,8 @@ import { versionLabel } from "../../versions";
 import { atOnce, useInputHandler } from "../context";
 import { LAYER, type ButtonHint } from "../input/router";
 
-type Filter = "all" | "runs" | "issues" | "broken";
-const FILTERS: Filter[] = ["all", "runs", "issues", "broken"];
+type Filter = "all" | FeedbackTier;
+const FILTERS: Filter[] = ["all", "runs", "minor", "major", "broken"];
 
 function tierBadge(tier: FeedbackTier) {
   if (tier === "runs") {
@@ -135,15 +135,10 @@ export function TvDetailsFeedback({
   const shown = useMemo(() => {
     const list = reviews ?? [];
     if (filter === "all") return list;
-    return list.filter((r) => {
-      const tier = tierOf(r);
-      if (filter === "runs") return tier === "runs";
-      if (filter === "issues") return tier === "minor" || tier === "major";
-      return tier === "broken";
-    });
+    return list.filter((r) => tierOf(r) === filter);
   }, [reviews, filter]);
 
-  const stepFilter = (by: -1 | 1) => {
+  const stepFilter = (by: number) => {
     const next = Math.max(0, Math.min(FILTERS.length - 1, filterRef.current + by));
     if (next === filterRef.current) return;
     filterRef.current = next;
@@ -202,7 +197,8 @@ export function TvDetailsFeedback({
   const filterLabels: Record<Filter, string> = {
     all: t`All (${total})`,
     runs: t`Runs great (${runsCount})`,
-    issues: t`Issues (${issuesCount})`,
+    minor: t`Minor issues (${entry.reportMinor ?? 0})`,
+    major: t`Major issues (${issuesCount - (entry.reportMinor ?? 0)})`,
     broken: t`Doesn't run (${brokenCount})`,
   };
 
@@ -246,7 +242,7 @@ export function TvDetailsFeedback({
                     ? "border-transparent bg-accent text-[#04121b] shadow-[0_0_calc(var(--u)*12)_var(--tv-glow)]"
                     : "border-white/12 bg-white/6 text-text-2 hover:bg-white/12 hover:text-white"
                 }`}
-                onClick={() => ((filterRef.current = i), setFilterIdx(i))}
+                onClick={() => stepFilter((isCur ? 0 : i) - filterRef.current)}
               >
                 {filterLabels[f]}
               </button>
@@ -273,7 +269,9 @@ export function TvDetailsFeedback({
                 ? t`This app is no longer listed on Quiver, so its reviews aren't available.`
                 : filter === "all"
                   ? t`No player reports for this app yet.`
-                  : t`No reports match this filter.`}
+                  : nextCursor
+                    ? t`No loaded reports match yet.`
+                    : t`No reports match this filter.`}
             </p>
           </div>
         ) : (
@@ -313,17 +311,17 @@ export function TvDetailsFeedback({
                 </article>
               );
             })}
-            {nextCursor && (
-              <button
-                type="button"
-                className="self-center rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer"
-                disabled={loadingMore}
-                onClick={loadMore}
-              >
-                {loadingMore ? t`Loading…` : t`Load more reports`}
-              </button>
-            )}
           </>
+        )}
+        {reviews !== undefined && !notFound && nextCursor && (
+          <button
+            type="button"
+            className="self-center rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer"
+            disabled={loadingMore}
+            onClick={loadMore}
+          >
+            {loadingMore ? t`Loading…` : t`Load more reports`}
+          </button>
         )}
       </div>
     </div>

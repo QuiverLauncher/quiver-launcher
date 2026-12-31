@@ -107,6 +107,21 @@ it("scores only what players said, in words that read naturally", () => {
   expect(text(0, 2, 2)).toBe("Doesn't run · 2 major issues, 2 don't run");
 });
 
+it("gives a score's verdict alone, in its colour, when asked to", () => {
+  const verdict = (runs: number, issues: number, minor: number, broken: number) => {
+    const whole = render(<Score runs={runs} issues={issues} minor={minor} broken={broken} />).container.querySelector(".score")!;
+    const alone = render(<Score runs={runs} issues={issues} minor={minor} broken={broken} verdictOnly />).container.querySelector(".score")!;
+    expect(alone.className).toBe(whole.className);
+    expect(whole.textContent!.startsWith(alone.textContent!)).toBe(true);
+    return alone.textContent;
+  };
+  expect(verdict(6, 5, 3, 1)).toBe("Runs great");
+  expect(verdict(1, 3, 3, 0)).toBe("Minor issues");
+  expect(verdict(2, 2, 0, 0)).toBe("Major issues");
+  expect(verdict(2, 2, 0, 2)).toBe("Doesn't run");
+  expect(verdict(0, 0, 0, 0)).toBe("Not rated yet");
+});
+
 describe("resized pictures", () => {
   const grid = "https://cdn2.steamgriddb.com/grid/fb3fb416095812f23a22302e9efe50b6.png";
   const resized = (width: number, quality: number, url = grid) => `https://quiverlauncher.com/cdn-cgi/image/width=${width},quality=${quality},format=auto,fit=scale-down/${url}`;

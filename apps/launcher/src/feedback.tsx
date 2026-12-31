@@ -14,6 +14,7 @@ import { OS_NAMES, PlatformIcons, Score, fullDate } from "@quiverlauncher/ui";
 import {
   FeedbackFilterBar,
   HowItRunsCard,
+  ReviewTierButtons,
   REVIEW_RESULTS as RESULTS,
   REVIEW_TIERS as TIERS,
   REVIEW_TONE_CLASS,
@@ -383,11 +384,14 @@ export function FeedbackBox({
   count,
   own,
   onShare,
+  onOpen,
 }: {
   entry: Entry;
   count: number;
   own: Feedback | null | undefined;
   onShare: (intent: Intent) => void;
+  /** Shows the reviews with one result. */
+  onOpen: (tier: Result) => void;
 }) {
   const { user } = useAccount();
   const [open, setOpen] = useState(() => Boolean(user && readDraft(user.id, entry.id)));
@@ -409,12 +413,12 @@ export function FeedbackBox({
   return (
     <section
       ref={box}
-      className="panel feedback-box relative z-[3] rounded-[10px] border border-line-strong bg-[color-mix(in_srgb,var(--panel)_88%,transparent)] py-1.5 pr-2 pl-3 backdrop-blur-[6px] [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.66)] [.app-backdrop.has-art_&]:text-[#f3f7fb] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&_.score.positive]:text-[#4ade80] [.app-backdrop.has-art_&_.score.minor]:text-[#86efac] [.app-backdrop.has-art_&_.score.caution]:text-[#fbbf24] [.app-backdrop.has-art_&_.score.negative]:text-[#f87171] [.app-backdrop.has-art_&_.score_small]:text-[#cbd5e1]"
+      className="panel feedback-box relative z-[3] rounded-[10px] border border-line-strong bg-[color-mix(in_srgb,var(--panel)_88%,transparent)] py-1.5 pr-2 pl-3 backdrop-blur-[6px] [.app-backdrop.has-art_&]:border-white/22 [.app-backdrop.has-art_&]:bg-[rgb(12_17_25/0.66)] [.app-backdrop.has-art_&]:text-[#f3f7fb] [.app-backdrop.has-art_&]:backdrop-blur-[8px] [.app-backdrop.has-art_&_.score.positive]:text-[#4ade80] [.app-backdrop.has-art_&_.score.minor]:text-[#86efac] [.app-backdrop.has-art_&_.score.caution]:text-[#fbbf24] [.app-backdrop.has-art_&_.score.negative]:text-[#f87171]"
       data-open={open || undefined}
       aria-label={t`What players said`}
     >
-      <div className="feedback-box-head flex items-center gap-3 [&_.score]:min-w-0 [&_.score]:flex-1 [&_.score]:text-[13px]">
-        <Score runs={entry.recommended} issues={entry.reportIssues} minor={entry.reportMinor} broken={entry.reportBroken} />
+      <div className="feedback-box-head flex items-center gap-3 [&_.score]:min-w-0 [&_.score]:flex-1 [&_.score]:text-[13px] [&_.score]:font-semibold">
+        <Score runs={entry.recommended} issues={entry.reportIssues} minor={entry.reportMinor} broken={entry.reportBroken} verdictOnly />
         <button
           ref={toggle}
           type="button"
@@ -427,6 +431,13 @@ export function FeedbackBox({
           <ChevronDown size={18} className={`transition-transform duration-[160ms] ${open ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
       </div>
+      <ReviewTierButtons
+        said={{ runs: entry.recommended, minor: entry.reportMinor ?? 0, major: entry.reportIssues - (entry.reportMinor ?? 0), broken: entry.reportBroken }}
+        onOpen={(tier) => {
+          setOpen(false);
+          onOpen(tier);
+        }}
+      />
       {open && <ReportPrompt entry={entry} count={count} own={own} onShare={(intent) => (setOpen(false), onShare(intent))} />}
     </section>
   );
@@ -442,7 +453,9 @@ export function FeedbackTab({
   intent,
   onIntentDone,
   onShare,
-  initialFilter = "all",
+  tierFilter,
+  setTierFilter,
+  reviewList,
   removedFromCatalog = false,
 }: {
   entry: Entry;
@@ -457,8 +470,10 @@ export function FeedbackTab({
   intent: Intent | null;
   onIntentDone: () => void;
   onShare: (intent: Intent) => void;
-  /** Pre-selected compatibility tier filter (e.g. from clicking a health breakdown pill). */
-  initialFilter?: Result | "all";
+  tierFilter: Result | "all";
+  setTierFilter: (tier: Result | "all") => void;
+  /** The list and its filters, for the page to scroll to. */
+  reviewList: React.RefObject<HTMLDivElement | null>;
   /** True when the app is no longer listed in the Quiver catalog (404). */
   removedFromCatalog?: boolean;
 }) {
@@ -474,7 +489,6 @@ export function FeedbackTab({
   }, [config]);
   const initialSaved = readGlobalFilters();
   const [globalFilters, setGlobalFilters] = useState(Boolean(initialSaved));
-  const [tierFilter, setTierFilter] = useState<Result | "all">(initialFilter);
   const [myOsOnly, setMyOsOnly] = useState(Boolean(initialSaved?.myOsOnly));
   const [myVersionOnly, setMyVersionOnly] = useState(Boolean(initialSaved?.myVersionOnly));
   const [writtenOnly, setWrittenOnly] = useState(Boolean(initialSaved?.writtenOnly));
@@ -492,7 +506,6 @@ export function FeedbackTab({
     }
   }, [globalFilters, myOsOnly, myVersionOnly, writtenOnly, repliedOnly, similarPcOnly, hideFixed, sortOrder]);
   useEffect(() => {
-    setTierFilter(initialFilter);
     if (!globalFilters) {
       setMyOsOnly(false);
       setMyVersionOnly(false);
@@ -502,7 +515,7 @@ export function FeedbackTab({
       setHideFixed(false);
       setSortOrder("newest");
     }
-  }, [initialFilter, entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const issues = entry.reportIssues ?? 0;
   const minor = entry.reportMinor ?? 0;
   const counts: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
@@ -605,7 +618,6 @@ export function FeedbackTab({
   const hasAnyExtraFilter = myOsOnly || myVersionOnly || writtenOnly || repliedOnly || similarPcOnly || hideFixed;
   const hasAnyFilter = tierFilter !== "all" || hasAnyExtraFilter;
   const activeFilterCount =
-    (tierFilter !== "all" ? 1 : 0) +
     (myOsOnly ? 1 : 0) +
     (myVersionOnly ? 1 : 0) +
     (writtenOnly ? 1 : 0) +
@@ -722,7 +734,7 @@ export function FeedbackTab({
             onSaved={handleSaved}
           />
         )}
-        <div className="min-w-0 rounded-xl border border-line bg-panel p-5">
+        <div ref={reviewList} role="region" aria-label={t`Reviews`} className="min-w-0 scroll-mt-4 rounded-xl border border-line bg-panel p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
             <Smile size={14} aria-hidden="true" />
@@ -777,6 +789,7 @@ export function FeedbackTab({
           <div className="mb-4">
             <FeedbackFilterBar
               collapsible
+              tiersShown
               open={filtersOpen}
               onOpenChange={setFiltersOpen}
               activeCount={activeFilterCount}
@@ -905,9 +918,6 @@ export function FeedbackTab({
           broken={counts.broken}
           heading={t({ message: "Overall health", comment: "Heading over the app health summary card on the Reviews tab" })}
           verdictBadge
-          hideCta
-          activeTier={tierFilter}
-          onOpen={(tier) => setTierFilter(tier ?? "all")}
         />
 
         {!isRemoved && !(user && form) && (user && own && mine ? (
