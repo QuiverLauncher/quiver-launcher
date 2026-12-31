@@ -41,6 +41,11 @@ export type Hold = { action: InputAction; since: number; duration: number };
 export const LAYER = { view: 0, overlay: 1, dialog: 2, keyboard: 3 } as const;
 export type Layer = (typeof LAYER)[keyof typeof LAYER];
 
+/** How late the end of a hold can run, in ms, before the page counts as having been busy. */
+const LATE = 5;
+/** After a busy page, how long a release that was waiting has to be heard before the hold confirms, in ms. */
+const RELEASE_ROOM = 50;
+
 export class InputRouter {
   private stack: InputHandler[] = [];
   private readonly layers = new Map<InputHandler, Layer>();
@@ -133,12 +138,20 @@ export class InputRouter {
   private startHold(handler: InputHandler, action: InputAction, duration: number) {
     this.cancelHold();
     const target = handler.holdTarget?.(action);
-    const timer = setTimeout(() => {
+    const since = this.now();
+    const confirm = () => {
       this.hold = null;
       this.changed();
       if (this.top === handler && Object.is(handler.holdTarget?.(action), target)) handler.onHold?.(action);
-    }, duration);
-    this.hold = { action, since: this.now(), duration, timer, target };
+    };
+    // The hold's last moment is a timer of its own, which a release still cancels. When the page was busy past the end of
+    // the hold, WebKit ran the overdue timer ahead of the release waiting behind it, and a tap confirmed. Then the
+    // release gets a little longer, as it can reach the page just after the timer.
+    const timer = setTimeout(() => {
+      const late = this.now() - since - duration > LATE;
+      if (this.hold) this.hold.timer = setTimeout(confirm, late ? RELEASE_ROOM : 1);
+    }, duration - 1);
+    this.hold = { action, since, duration, timer, target };
     this.changed();
   }
 
