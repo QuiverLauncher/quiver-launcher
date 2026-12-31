@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { sound } from "./ui-sound";
 import { native } from "./native";
 import { glideBy } from "./row-glide";
+import { isPlaced, movePlaced } from "./spatial";
 
 /** Below the cards, to the window's edge; and how short the banner may get to fit the Single row layout's page. */
 const GAP = 24;
@@ -218,8 +219,11 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     let fresh = 0;
     // Whether the player picked the grown one, or it's grown only as the first.
     let picked = false;
+    // What the app itself put the focus on, a controller there as the library came (spatial.ts's readyFocus): the
+    // player's pick only once they press something.
+    let given: HTMLElement | null = null;
     const grow = (card: HTMLElement | null, quiet = false) => {
-      picked = !quiet;
+      picked = !quiet || (picked && card === grown);
       if (card === grown) return;
       if (card && card !== ticked) sound("cardPick");
       ticked = card;
@@ -262,10 +266,15 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     const first = () => {
       const start = cards()[0] ?? null;
       const here = grown?.parentElement === scroller;
-      if (here && (picked || grown === start)) return after();
+      const idle = given && isPlaced(given);
+      if (here && (picked || (given && !idle) || grown === start)) return after();
       if (!here) grown = null;
       ticked = start;
       grow(start, true);
+      // The focus the app gave goes along, never left on one card with another grown.
+      const open = start?.querySelector<HTMLElement>(".card-open");
+      if (!idle) given = null;
+      else if (open) movePlaced(open);
     };
     first();
     const changed = new MutationObserver(first);
@@ -273,7 +282,9 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     // The keys' or a controller's focus grows its card too.
     const focused = (e: FocusEvent) => {
       const card = (e.target as Element | null)?.closest<HTMLElement>(".entry-card, .library-split");
-      if (card && card.parentElement === scroller) grow(card);
+      if (!card || card.parentElement !== scroller) return;
+      given = e.target instanceof HTMLElement && isPlaced(e.target) ? e.target : null;
+      grow(card, Boolean(given));
     };
     scroller.addEventListener("focusin", focused);
     // Card by card: ignore hover, a card not picked clicked: only picked (grown), its main button not pressed nor its
