@@ -1317,6 +1317,30 @@ test("Play waiting for its update check asks when the update that started by its
   }
 });
 
+test("Play lets go of a game that still says it's updating with no update under way: nothing starts, and TV mode carries on", async () => {
+  const { answer, check } = heldCheck();
+  const s = await checkedBy(check);
+  try {
+    await stopLimit(s);
+    await playFromHome(s);
+    // Progress of an install that isn't there: nothing ever ends it.
+    await s.emit("install-progress", { id: PORT, phase: "downloading", received: 5, total: 10 });
+    await s.page.locator(".tv-tab", { hasText: "Downloads" }).locator("span", { hasText: /^1$/ }).waitFor();
+    answer();
+    await updateFound(s);
+    await passes(s, 5000);
+    await pause(300);
+    // Looking again without end, React gives up and the whole launcher is its "hit a problem" page.
+    assert.equal(await s.page.getByText("Quiver Launcher hit a problem").count(), 0);
+    assert.equal(await launched(s), 0);
+    assert.equal(await s.page.locator(".tv-dialog-backdrop").count(), 0);
+    await toPage(s, "Discover");
+  } finally {
+    answer();
+    await s.close();
+  }
+});
+
 const newest = (install = {}) => ({ ...portInstalled(), installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR, ...install }) }, settings: { appUpdates: "newest" } });
 const newestIs = (version, at = Date.now() - HOUR) => (api) => (checking()(api), api.setEntry("test-port", { lastReleaseVersion: version, lastReleaseAt: at }));
 

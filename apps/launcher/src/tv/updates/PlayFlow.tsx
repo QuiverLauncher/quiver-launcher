@@ -42,7 +42,7 @@ type Flow =
   | { kind: "ask"; app: TvApp; notes: string[] }
   | { kind: "updating"; id: string }
   /** The wait for its check, or its update, is over: on to starting it, or to what Play does with what is known now. */
-  | { kind: "settled"; id: string; start: boolean }
+  | { kind: "settled"; id: string; start: boolean; retried?: boolean }
   | { kind: "failed"; app: TvApp; error: string }
   | null;
 
@@ -99,9 +99,12 @@ export function usePlayFlow({ bridge, settings, router, gate, inGame, asking, la
     if (flow?.kind !== "settled" || current.current !== flow) return;
     const app = bridge.apps.find((a) => a.id === flow.id);
     // An update that ended as this was drawn: how it ended is in the next one.
-    if (app?.state === "updating" && !bridge.updatingNow(flow.id)) return setFlow({ ...flow });
+    const stale = app?.state === "updating" && !bridge.updatingNow(flow.id);
+    if (stale && !flow.retried) return setFlow({ ...flow, retried: true });
     stopWaiting();
     setFlow(null);
+    // Still said to be updating, with no update known: nothing starts, and the player can go on.
+    if (stale) return;
     if (flow.start) return launch(flow.id);
     if (!app || !bridge.input.installs[flow.id]) return;
     // The launcher found the update and installs it by itself: the game starts after that.
