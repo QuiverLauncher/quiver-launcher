@@ -224,7 +224,7 @@ pub async fn install(
                     write_record(&dir, VERSION_FILE, "").map_err(text)?;
                 }
                 let setup = crate::msi::install(&file, &dir, &preferred, keep.as_deref())?;
-                write_record(&dir, VERSION_FILE, version.trim()).map_err(text)?;
+                mark_version(&dir, &version)?;
                 Ok(setup)
             })
             .await
@@ -462,9 +462,12 @@ pub fn is_install(dir: &Path) -> bool {
 }
 
 /// Records the release the player says a folder holds in its version file, as installing that release does: the
-/// folder is then an install of it, and locating it again keeps the version (v3.rs `existing`).
+/// folder is then an install of it, and locating it again keeps the version (v3.rs `existing`). What a single program
+/// Quiver installed before was called says nothing about it, nor about what a Windows installer put there.
 pub fn mark_version(dir: &Path, version: &str) -> Result<(), String> {
-    write_record(dir, VERSION_FILE, version.trim()).map_err(text)
+    write_record(dir, VERSION_FILE, version.trim()).map_err(text)?;
+    let _ = fs::remove_file(dir.join(PROGRAM_FILE));
+    Ok(())
 }
 
 #[cfg(test)]
@@ -2630,6 +2633,29 @@ mod tests {
             install_file(&dir, "build-8\n", "Game.tar", tar);
             assert_eq!(started(&dir, &[], "windows"), "Game.exe", "{:?}", names_in(&dir));
             assert!(!dir.join(PROGRAM_FILE).exists());
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[test]
+        fn marking_a_version_takes_the_single_programs_record_away() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Zeta-r7.exe", "7");
+            mark_version(&dir, "build-8").unwrap();
+            assert!(!dir.join(PROGRAM_FILE).exists());
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn a_windows_installer_package_takes_the_single_programs_record_away() {
+            let (apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Zeta-r7.exe", "7");
+            // In place of Windows Installer, which no test here runs.
+            let stand_in = apps.path().join("msiexec.cmd");
+            fs::write(&stand_in, "@exit /b 0\r\n").unwrap();
+            std::env::set_var("QUIVER_MSIEXEC", &stand_in);
+            install_file(&dir, "build-8", "Game.msi", "8");
+            assert!(!dir.join(PROGRAM_FILE).exists(), "{:?}", names_in(&dir));
             assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
         }
 

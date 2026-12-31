@@ -447,7 +447,7 @@ fn start_empty_library(data: State<Data>) -> Result<(), String> {
 #[tauri::command]
 async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Result<install::Installed, String> {
     let apps = app.state::<Data>().apps();
-    let id = request.id.clone();
+    let (id, folder) = (request.id.clone(), request.folder.clone());
     let (cancel, cancelled) = tokio::sync::watch::channel(false);
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), cancel);
     let result = install::install(&apps, request, cancelled, |p| {
@@ -455,7 +455,25 @@ async fn install(app: tauri::AppHandle, request: install::InstallRequest) -> Res
     })
     .await;
     app.state::<Installing>().0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    if let Ok(done) = &result {
+        follow_in_steam(&app, &folder, done);
+    }
     result
+}
+
+/// Has the app's Steam shortcuts that skip Quiver start the program an update put in place of the one they name. On a
+/// thread of its own, and only noted in quiver.log when it fails: the update itself is done.
+fn follow_in_steam(app: &tauri::AppHandle, folder: &str, done: &install::Installed) {
+    let (Some(replaced), Ok(folder)) = (&done.replaced, install::plain_name(folder)) else { return };
+    let (data, folder, dir) = (app.state::<Data>().0.clone(), folder.to_string(), PathBuf::from(&done.dir));
+    let from: Vec<PathBuf> = replaced.from.iter().map(|name| dir.join(name)).collect();
+    let to = dir.join(&replaced.to);
+    tauri::async_runtime::spawn_blocking(move || {
+        let icon = || shortcut::program_icon(&data, &folder, &to);
+        if let Err(why) = steam::follow(&data, &folder, &from, &to, icon, |queued| wait_for_steam(&data, queued)) {
+            append_log(&data.join("quiver.log"), &format!("Steam shortcuts after an update: {why}"));
+        }
+    });
 }
 
 /// The download cache's fetches (cache.rs), one at a time: sending true cancels the one under way.
@@ -683,7 +701,15 @@ fn program_os<'a>(os: &'a str, wine: bool, single: Option<&Path>) -> &'a str {
 
 /// Whether a program is one Wine runs on Linux.
 fn windows_program(exe: &Path) -> bool {
-    exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat"))
+    exe.extension().is_some_and(|e| ["exe", "bat", "cmd"].iter().any(|w| e.eq_ignore_ascii_case(w)))
+}
+
+#[cfg(test)]
+#[test]
+fn wine_runs_every_kind_of_windows_program() {
+    for (name, os) in [("Game.exe", "windows"), ("Game.BAT", "windows"), ("Game.cmd", "windows"), ("Game.AppImage", "linux"), ("cmd", "linux")] {
+        assert_eq!(program_os("linux", false, Some(Path::new(name))), os, "{name}");
+    }
 }
 
 const NO_PROGRAM: &str = "Couldn't find a program to start in this app's folder.";
@@ -2006,7 +2032,10 @@ async fn create_shortcut(app: tauri::AppHandle, request: shortcut::ShortcutReque
     let game = target(&data, &request.folder, request.dir.clone(), &request.preferred, request.wine, request.program.clone(), &request.launch)?;
     // Through Quiver, so its saves sync first and are backed up after (shortcut_play.rs).
     let target = shortcut_play::shortcut_target(&request.id);
-    let icon = shortcut_icon(&data, &request).await.or_else(|| cfg!(windows).then(|| game.exe.clone()));
+    let icon = shortcut_icon(&data, &request).await.or_else(|| {
+        let folder = install::plain_name(&request.folder).ok().filter(|_| cfg!(windows))?;
+        Some(shortcut::program_icon(&data.0, folder, &game.exe))
+    });
     let path = shortcut::desktop(&target, &request.name, icon.as_deref())?;
     Ok(format!("{} is on your desktop.", path.file_name().unwrap_or_default().to_string_lossy()))
 }
@@ -2161,7 +2190,7 @@ async fn steam_pictures(dir: PathBuf, folder: String, art: shortcut::Art) -> (Op
 
 /// What starts the game from Steam, worked out before its pictures are fetched, and its folder's name. Steam starts
 /// Quiver with --launch, so its saves sync first and are backed up after (shortcut_play.rs), unless the player bypasses
-/// Quiver. On Windows the game's own program is its icon when the catalog has none.
+/// Quiver. On Windows the game's own program gives its icon when the catalog has none.
 fn steam_target(data: &Data, request: &shortcut::ShortcutRequest, bypass: Option<bool>) -> Result<(shortcut::Target, String, Option<PathBuf>), String> {
     // Whether it can start now, said here rather than when Steam starts it.
     let game = target(data, &request.folder, request.dir.clone(), &request.preferred, request.wine, request.program.clone(), &request.launch)?;
@@ -2190,7 +2219,7 @@ async fn add_to_steam(app: tauri::AppHandle, request: shortcut::ShortcutRequest,
     let (target, folder, game_icon) = steam_target(&data, &request, bypass)?;
     steam::account()?;
     let (icon, art) = steam_pictures(data.0.clone(), folder.clone(), request.art.clone()).await;
-    let icon = icon.or(game_icon);
+    let icon = icon.or_else(|| game_icon.map(|exe| shortcut::program_icon(&data.0, &folder, &exe)));
     let ready = SteamReady { name: request.name.clone(), folder, target, icon, art };
     let done = place_in_steam(&data, ready, bypass, None)?;
     Ok(steam_message(&request.name, done, launch_how(bypass)))
@@ -2242,7 +2271,7 @@ async fn add_selected_to_steam(app: tauri::AppHandle, requests: Vec<shortcut::Sh
     while let Some(pictures) = fetching.next().await {
         let Some((request, target, folder, game_icon)) = targets.next() else { break };
         let (icon, art) = pictures.unwrap_or_default();
-        let icon = icon.or(game_icon);
+        let icon = icon.or_else(|| game_icon.map(|exe| shortcut::program_icon(&data.0, &folder, &exe)));
         let ready = SteamReady { name: request.name.clone(), folder, target, icon, art };
         match place_in_steam(&data, ready, bypass, Some(&mut batch)) {
             Ok(report) => done.push(report),
