@@ -292,21 +292,22 @@ export function DownloadsPage({
         {downloads.updates.length || launcher.available ? (
           <ul className="m-0 grid list-none gap-2 p-0">
             {launcher.available && (
+              /* Its buttons go under its name where they don't fit beside it: three, and long ones in some languages. */
               <li
-                className="download-row flex flex-wrap items-center gap-4 rounded-xl border border-line bg-panel p-2.5 md:flex-nowrap"
+                className="download-row flex flex-wrap items-center gap-4 rounded-xl border border-line bg-panel p-2.5"
                 data-slug="quiver-launcher"
               >
                 <span className="download-thumb launcher-thumb grid h-[48px] w-[96px] shrink-0 place-items-center overflow-hidden rounded-lg bg-field md:h-[60px] md:w-[128px]">
                   <img src="/quiver-icon-96.png" alt="" width="40" height="40" />
                 </span>
-                <div className="download-names grid min-w-0 flex-1 gap-0.5">
+                <div className="download-names grid min-w-0 flex-1 gap-0.5 md:basis-[220px]">
                   <span className="download-name truncate text-left text-sm font-semibold text-strong">Quiver Launcher</span>
                   <span className="download-detail text-[13px] text-muted tabular-nums">
                     <Trans>{newest} is out. You have {yours}.</Trans>
                   </span>
                   {launcher.error && <span className="job-error download-detail text-[13px] text-danger">{launcher.error}</span>}
                 </div>
-                <div className="download-action flex w-full shrink-0 justify-end md:w-auto">
+                <div className="download-action flex w-full justify-end md:ml-auto md:w-auto">
                   {launcher.installing ? (
                     <div className="progress relative h-8 w-full overflow-hidden rounded-lg bg-field md:w-[260px]" aria-label={t`Updating Quiver Launcher`}>
                       <div className="bar absolute inset-y-0 left-0 bg-[color-mix(in_srgb,var(--accent)_33%,transparent)] transition-[width] duration-200" style={{ width: `${launcher.installing.total ? Math.floor((launcher.installing.done / launcher.installing.total) * 100) : 5}%` }} />
@@ -315,19 +316,25 @@ export function DownloadsPage({
                       </span>
                     </div>
                   ) : (
-                    <span className="download-buttons flex w-full flex-wrap gap-2 md:w-auto md:flex-nowrap">
+                    <span className="download-buttons flex w-full flex-wrap justify-end gap-2 md:w-auto">
                       <button
                         className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
                         onClick={() => setLauncherNotes(true)}
                       >
                         <ScrollText size={15} /> <Trans>See changelog</Trans>
                       </button>
+                      <button
+                        className="inline-flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-field px-3.5 py-2 text-[13px] font-medium whitespace-nowrap text-text-2 transition-colors hover:bg-field-hover hover:text-strong md:flex-none"
+                        onClick={launcher.remindLater}
+                      >
+                        <Trans comment="Button: puts off Quiver Launcher's own update for 7 days">Remind me in 7 days</Trans>
+                      </button>
                       {launcher.available.manual ? (
-                        <button className="primary inline-flex min-h-9 flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover md:flex-none" onClick={() => void native.openUrl(launcher.available!.url)}>
+                        <button className="primary inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover md:flex-none" onClick={() => void native.openUrl(launcher.available!.url)}>
                           <Trans>Open the release page</Trans>
                         </button>
                       ) : (
-                        <button className="primary inline-flex min-h-9 flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover md:flex-none" onClick={() => void launcher.install(launcher.available!.version)}>
+                        <button className="primary inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-[7px] text-[13px] font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover md:flex-none" onClick={() => void launcher.install(launcher.available!.version)}>
                           {launcher.error ? t`Try again` : t`Update and restart`}
                         </button>
                       )}

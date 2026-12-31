@@ -121,6 +121,8 @@ struct Config {
     steam_deck: bool,
     /// How this copy was installed, sent with usage data (update.rs).
     package: &'static str,
+    /// `QUIVER_NO_UPDATE_CHECK` (update.rs): Quiver only looks for a newer one of itself when asked.
+    no_update_check: bool,
     /// Started by a shortcut, with no window (shortcut_play.rs): what for.
     shortcut: shortcut_play::Started,
 }
@@ -167,6 +169,7 @@ fn build_config(app: &tauri::AppHandle, data: &Data) -> Config {
         os_version: device::os_version(),
         steam_deck: device::steam_deck(|name| std::env::var(name).ok(), device::board_vendor()),
         package: update::package(),
+        no_update_check: update::no_check(|name| std::env::var(name).ok()),
         shortcut: shortcut_play::started(&std::env::args().collect::<Vec<_>>()),
     }
 }
@@ -3095,7 +3098,7 @@ async fn library_art_sync(data: State<'_, Data>, urls: Vec<String>, prune: bool)
 }
 
 /// A newer Quiver Launcher, if there is one. Debug builds only look when
-/// `QUIVER_UPDATE_API` says where; `QUIVER_SKIP_UPDATES` turns checking off.
+/// `QUIVER_UPDATE_API` says where; `QUIVER_SKIP_UPDATES` turns checking off, asked for or not.
 #[tauri::command]
 async fn check_update(app: tauri::AppHandle, preview: bool) -> Result<Option<update::Available>, String> {
     if std::env::var_os("QUIVER_SKIP_UPDATES").is_some() || (cfg!(debug_assertions) && std::env::var_os("QUIVER_UPDATE_API").is_none()) {

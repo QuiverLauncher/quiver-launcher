@@ -1195,10 +1195,6 @@ msgstr "{name} 的安裝程式尚未執行。請從 Quiver 啟動 {name} 來執�
 msgid "{names} has something in it, so it stays in the folder."
 msgstr "{names} 中仍有內容，因此會保留在資料夾中。"
 
-#: ../../apps/launcher/src/update.tsx
-msgid "{newer} is ready to install: see the banner above the list."
-msgstr "{newer} 已準備好安裝：請檢視列表上方的橫幅。"
-
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{newerLabel} not offered yet"
 msgstr "{newerLabel} 暫未提供"
@@ -9773,7 +9769,6 @@ msgstr "尚未保留"
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
-#: ../../apps/launcher/src/update.tsx
 msgid "Not now"
 msgstr "暫不"
 
@@ -11650,6 +11645,20 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remember sections"
 msgstr ""
+
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+#: ../../apps/launcher/src/update.tsx
+msgid "Remind me in 7 days"
+msgstr "7 天後提醒我"
+
+#. Settings, under an update of Quiver Launcher the player put off with Remind me in 7 days: the day it's offered again, such as January 7
+#: ../../apps/launcher/src/update.tsx
+msgid "Reminders resume on {resumes}."
+msgstr "{resumes}恢復提醒。"
 
 #. Button: no background music, or no background picture
 #. Button: takes the selected apps out of the library

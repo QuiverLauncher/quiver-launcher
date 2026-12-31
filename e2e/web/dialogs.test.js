@@ -72,7 +72,7 @@ test("Downloads' See changelog shows what's new over the page, read and closed w
 
 test("the launcher's What's new shows the release's notes in the launcher, with a way on to its page", async () => {
   const launcherUpdate = { version: "4.0.0-beta.2", notes: ["## Better", "The release's own words.", ...Array.from({ length: 40 }, (_, i) => `Change ${i + 1}.`)].join("\n\n"), url: "https://example.com/release", preview: true };
-  const s2 = await openApp({ state: { ...installed, launcherUpdate } });
+  const s2 = await openApp({ state: { ...installed, launcherUpdate, settings: { previewUpdates: true } } });
   const { page: p, app: a } = s2;
   const dialog = p.locator('[role="dialog"].changelog');
   const opened = () => a.execute(() => window.__opened);

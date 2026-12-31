@@ -1195,10 +1195,6 @@ msgstr "Le programme d'installation de {name} n'a pas encore été lancé. Lance
 msgid "{names} has something in it, so it stays in the folder."
 msgstr "{names} contient des données : le fichier reste dans le dossier."
 
-#: ../../apps/launcher/src/update.tsx
-msgid "{newer} is ready to install: see the banner above the list."
-msgstr "{newer} est prête à être installée : voir la bannière au-dessus de la liste."
-
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "{newerLabel} not offered yet"
 msgstr "{newerLabel} pas encore proposée"
@@ -9773,7 +9769,6 @@ msgstr "Pas encore conservé"
 #: ../../apps/launcher/src/own-copy-settings.tsx
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
-#: ../../apps/launcher/src/update.tsx
 msgid "Not now"
 msgstr "Pas maintenant"
 
@@ -11650,6 +11645,20 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Remember sections"
 msgstr ""
+
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#. Button: puts off Quiver Launcher's own update for 7 days
+#: ../../apps/launcher/src/downloads-page.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+#: ../../apps/launcher/src/update.tsx
+msgid "Remind me in 7 days"
+msgstr "Me le rappeler dans 7 jours"
+
+#. Settings, under an update of Quiver Launcher the player put off with Remind me in 7 days: the day it's offered again, such as January 7
+#: ../../apps/launcher/src/update.tsx
+msgid "Reminders resume on {resumes}."
+msgstr "Les rappels reprennent le {resumes}."
 
 #. Button: no background music, or no background picture
 #. Button: takes the selected apps out of the library

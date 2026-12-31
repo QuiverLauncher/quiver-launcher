@@ -1,7 +1,8 @@
 /**
  * Downloads: Quiver Launcher update (when available), Update all (when games have updates), then what's
  * downloading, waiting, failed, and finished this session. A updates Quiver, plays a finished game, or
- * retries a failed one; Y opens release notes or game details; X updates all, or (held) cancels a download.
+ * retries a failed one; Y opens release notes or game details; X updates all, puts off Quiver's update, or (held)
+ * cancels a download.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowUpCircle, CheckCircle2, Clock, Download, RefreshCw } from "lucide-react";
@@ -157,6 +158,7 @@ function hintsFor(row: TvDownloadRow | undefined, launcherInstalling: boolean, b
   if (row?.kind === "launcherUpdate") {
     if (!launcherInstalling) {
       hints.push({ action: "accept", label: row.update.manual ? t`View on GitHub` : t`Update now` });
+      hints.push({ action: "secondary", label: t({ message: "Remind me in 7 days", comment: "Button: puts off Quiver Launcher's own update for 7 days" }) });
     }
     if (row.update.notes) hints.push({ action: "details", label: t`What's new` });
   } else if (row?.kind === "updateAll") hints.push({ action: "secondary", label: t`Update all` });
@@ -177,7 +179,7 @@ export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, o
   const { bridge, settings } = useTv();
   const actions = useTileActions(() => {});
   const { runKeptSetup } = useLauncher();
-  const { available: launcherUpdate, installing: launcherInstalling, error: launcherError, install: installLauncherUpdate } = useLauncherUpdate();
+  const { available: launcherUpdate, installing: launcherInstalling, error: launcherError, install: installLauncherUpdate, remindLater } = useLauncherUpdate();
   const [notesOpen, setNotesOpen] = useState(false);
 
   const rows: TvDownloadRow[] = useMemo(
@@ -207,11 +209,20 @@ export function Downloads({ active = true, onTopEdge, onPointerFocus, onFocus, o
     else void installLauncherUpdate(u.version);
   };
 
+  /** Puts Quiver's update off. The focus goes to the row after it, or with none left, up to the Downloads tab. */
+  const putOffLauncherUpdate = () => {
+    if (launcherInstalling) return;
+    remindLater();
+    setFocusKey(rows[1] ? keyOf(rows[1]) : null);
+    if (!rows[1]) onTopEdge?.();
+  };
+
   const move = (to: number) => rows[to] && setFocusKey(keyOf(rows[to]));
   const act = (r: TvDownloadRow | undefined, action: InputAction) => {
     if (!r) return;
     if (r.kind === "launcherUpdate") {
       if (action === "accept") runLauncherUpdate(r.update);
+      else if (action === "secondary") putOffLauncherUpdate();
       else if (action === "details" && r.update.notes) setNotesOpen(true);
     } else if (r.kind === "updateAll") {
       if (action === "secondary" || action === "accept") actions.updateAll(r.apps);
