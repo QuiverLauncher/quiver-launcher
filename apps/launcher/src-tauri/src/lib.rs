@@ -662,9 +662,28 @@ fn app_dir(data: &Data, folder: &str, dir: Option<String>) -> Result<PathBuf, St
 fn single_program(data: &Data, dir: &Path) -> Option<PathBuf> {
     install::single_program(dir, || {
         let installs = read_state_sync(&data.0, &data.apps(), "installs").ok()??;
-        let here = |i: &&serde_json::Value| app_dir(data, i["folder"].as_str().unwrap_or_default(), i["dir"].as_str().map(Into::into)).is_ok_and(|d| d == dir);
-        installs.as_object()?.values().find(here)?["filename"].as_str().map(Into::into)
+        let installs = installs.as_object()?;
+        let at = |i: &serde_json::Value| app_dir(data, i["folder"].as_str().unwrap_or_default(), i["dir"].as_str().map(Into::into));
+        // By its path as written first: only one written another way needs the disk asked which folder it is.
+        let written = installs.values().find(|i| at(i).is_ok_and(|d| d == dir));
+        written.or_else(|| installs.values().find(|i| at(i).is_ok_and(|d| v3::same_folder(&d, dir))))?["filename"].as_str().map(Into::into)
     })
+}
+
+/// The system whose programs an app starts from: Windows through Wine, and on Linux when the single program it was
+/// installed with is a Windows one, even with Wine off.
+fn program_os<'a>(os: &'a str, wine: bool, single: Option<&Path>) -> &'a str {
+    let windows = single.is_some_and(|p| windows_program(p) && !install::is_helper_name(p));
+    if wine || (os == "linux" && windows) {
+        "windows"
+    } else {
+        os
+    }
+}
+
+/// Whether a program is one Wine runs on Linux.
+fn windows_program(exe: &Path) -> bool {
+    exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat"))
 }
 
 const NO_PROGRAM: &str = "Couldn't find a program to start in this app's folder.";
@@ -717,7 +736,7 @@ fn target(
                     format!("Can't find {chosen} in the app's folder. Choose the executable again in Launch options.")
                 });
             }
-            let windows = exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("bat"));
+            let windows = windows_program(&exe);
             (exe, OS == "linux" && windows)
         }
         (None, Some(program)) => {
@@ -755,13 +774,16 @@ fn target(
                 });
             }
             let preferred_for = |os: &str| with_setup_programs(preferred, &dir, options.setup_file.as_deref(), os);
-            let os = if wine { "windows" } else { OS };
             let single = single_program(data, &dir);
+            let os = program_os(OS, wine, single.as_deref());
             let find = |os: &str| install::find_program(&dir, &preferred_for(os), os, single.as_deref());
             match find(os) {
                 // A script that installs the app somewhere else: what it installed, once that's there (script.rs).
                 Some(exe) if cfg!(windows) && script::installs(&dir, &exe) => (script::installed(&dir).unwrap_or(exe), wine),
-                Some(exe) => (exe, wine),
+                Some(exe) => {
+                    let wine = wine || (OS == "linux" && windows_program(&exe));
+                    (exe, wine)
+                }
                 // A folder with only a Windows build runs through Wine on Linux.
                 None if OS == "linux" && !wine => (find("windows").ok_or(NO_PROGRAM)?, true),
                 None => return Err(NO_PROGRAM.into()),
@@ -3210,8 +3232,8 @@ fn found_program(data: State<'_, Data>, folder: String, dir: Option<String>, pre
     if msi::installed(&dir) || setup::elsewhere(&dir) || flatpak::installed(&dir).is_some() {
         return Ok(None);
     }
-    let os = if wine { "windows" } else { OS };
     let single = single_program(&data, &dir);
+    let os = program_os(OS, wine, single.as_deref());
     let find = |os: &str| install::find_program(&dir, &with_setup_programs(&preferred, &dir, None, os), os, single.as_deref());
     let found = find(os).or_else(|| (OS == "linux" && !wine).then(|| find("windows")).flatten());
     let Some(exe) = found else { return Ok(None) };
@@ -5127,4 +5149,23 @@ fn an_earlier_quivers_single_program_is_known_from_installs_json() {
     let installs = r#"{"other":{"folder":"other","filename":"Game-preview.504.exe"},"game":{"folder":"game","filename":"Game-preview.505.exe"}}"#;
     std::fs::write(data.path().join("installs.json"), installs).unwrap();
     assert_eq!(single_program(&state, &dir), Some(dir.join("Game-preview.505.exe")));
+}
+
+#[test]
+fn a_single_program_is_known_however_its_folder_is_written() {
+    let data = tempfile::tempdir().unwrap();
+    let state = Data(data.path().to_path_buf(), std::sync::Mutex::new(data.path().join("apps")));
+    let dir = data.path().join("Custom/Game");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Game-505.exe"), "").unwrap();
+    own_copy::link_dir(&data.path().join("Custom"), &data.path().join("Linked")).unwrap();
+    let mut written = vec![data.path().join("Linked/Game")];
+    if cfg!(windows) {
+        written.push(data.path().join("custom/game"));
+    }
+    for other in written {
+        let installs = serde_json::json!({ "game": { "folder": "Game", "dir": other, "filename": "Game-505.exe" } });
+        std::fs::write(data.path().join("installs.json"), installs.to_string()).unwrap();
+        assert_eq!(single_program(&state, &dir), Some(dir.join("Game-505.exe")), "{other:?}");
+    }
 }

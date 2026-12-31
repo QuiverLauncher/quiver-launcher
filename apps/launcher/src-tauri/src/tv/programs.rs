@@ -39,9 +39,9 @@ pub fn tv_programs(
     if !dir.is_dir() || crate::msi::installed(&dir) || crate::setup::elsewhere(&dir) || crate::flatpak::installed(&dir).is_some() {
         return Ok(Programs { matched: None, choices: Vec::new(), unsure: false });
     }
-    let os = if wine.unwrap_or(false) { "windows" } else { crate::OS };
-    let hints = crate::with_setup_programs(&hints, &dir, setup_file.as_deref(), os);
     let single = crate::single_program(&data, &dir);
+    let os = crate::program_os(crate::OS, wine.unwrap_or(false), single.as_deref());
+    let hints = crate::with_setup_programs(&hints, &dir, setup_file.as_deref(), os);
     Ok(programs(&dir, crate::install::programs(&dir, os), &hints, os, single.as_deref()))
 }
 
@@ -125,6 +125,19 @@ mod tests {
         assert!(found.choices.iter().all(|c| !c.contains("setup") && !c.contains("updater")), "{:?}", found.choices);
         let hit = windows(dir.path(), &["bin/Game.exe".into()]).matched.unwrap().replace('\\', "/");
         assert_eq!(hit, "bin/Game.exe");
+    }
+
+    #[test]
+    fn play_and_launch_options_pick_the_same_program_on_linux() {
+        let dir = folder(&["Game-linux.AppImage", "Game-win.exe"]);
+        for name in ["Game-linux.AppImage", "Game-win.exe"] {
+            let single = dir.path().join(name);
+            let os = crate::program_os("linux", false, Some(&single));
+            let play = programs(dir.path(), crate::install::programs(dir.path(), os), &[], os, Some(&single)).matched;
+            let options = crate::install::find_program(dir.path(), &[], os, Some(&single)).unwrap();
+            assert_eq!(options, single);
+            assert_eq!(play.as_deref(), Some(name));
+        }
     }
 
     #[test]

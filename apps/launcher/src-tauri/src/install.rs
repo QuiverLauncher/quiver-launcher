@@ -221,10 +221,10 @@ pub async fn install(
                 // Marked as Quiver's first, as other installs are; its files go where the setup puts them.
                 fs::create_dir_all(&dir).map_err(text)?;
                 if !dir.join(VERSION_FILE).exists() {
-                    fs::write(dir.join(VERSION_FILE), "").map_err(text)?;
+                    write_record(&dir, VERSION_FILE, "").map_err(text)?;
                 }
                 let setup = crate::msi::install(&file, &dir, &preferred, keep.as_deref())?;
-                fs::write(dir.join(VERSION_FILE), &version).map_err(text)?;
+                write_record(&dir, VERSION_FILE, version.trim()).map_err(text)?;
                 Ok(setup)
             })
             .await
@@ -247,7 +247,7 @@ pub async fn install(
         let setup = cfg!(target_os = "android") && filename.to_lowercase().ends_with(".apk");
         progress(Progress { id: req.id.clone(), phase: "installing", received: 0, total: None, setup });
         let files = req.files_to_add.clone();
-        let version = req.version.clone();
+        let version = req.version.trim().to_string();
         // A download that's a single program, kept as it is rather than unpacked.
         let single = (!is_archive(&filename)).then(|| filename.clone());
         let out = staging.join("out");
@@ -336,6 +336,10 @@ pub async fn install(
             // Once the program is in, and before an earlier one goes: cut short at any step, Play has one to start.
             let before = recorded(&dir);
             let known = single.as_ref().is_some_and(|name| write_record(&dir, PROGRAM_FILE, &format!("{program_hash}\n{name}")).is_ok());
+            // Not left to speak for an archive, which has no such record.
+            if !known {
+                let _ = fs::remove_file(dir.join(PROGRAM_FILE));
+            }
             // Earlier releases' copies of the program, which this one's is in place of now: Play would find one of
             // them first, and every version would stay. Taken away only once this one is in.
             let replaced = single.and_then(|to| {
@@ -460,7 +464,7 @@ pub fn is_install(dir: &Path) -> bool {
 /// Records the release the player says a folder holds in its version file, as installing that release does: the
 /// folder is then an install of it, and locating it again keeps the version (v3.rs `existing`).
 pub fn mark_version(dir: &Path, version: &str) -> Result<(), String> {
-    fs::write(dir.join(VERSION_FILE), version).map_err(text)
+    write_record(dir, VERSION_FILE, version.trim()).map_err(text)
 }
 
 #[cfg(test)]
@@ -490,7 +494,7 @@ pub fn remove_install(dir: &Path, remove: impl Fn(&Path) -> io::Result<()>) -> i
         Err(e) if dir.exists() => {
             for (path, contents) in markers {
                 if !path.exists() {
-                    let _ = fs::write(path, contents);
+                    let _ = write_record(dir, &path.file_name().unwrap_or_default().to_string_lossy(), &String::from_utf8_lossy(&contents));
                 }
             }
             Err(e)
@@ -1155,29 +1159,28 @@ impl Recorded {
     }
 }
 
-/// The single program Quiver last installed in an app's folder, while it's there. The version file ends in a new line
-/// only when what was installed last has such a record: an archive, a setup or an earlier Quiver, which knows of no
-/// record, writes the version alone, and one left from before then says nothing any more.
+/// The single program Quiver last put in an app's folder, while it's there.
 fn recorded(dir: &Path) -> Option<Recorded> {
-    if !fs::read_to_string(dir.join(VERSION_FILE)).ok()?.ends_with('\n') {
-        return None;
-    }
     let record = fs::read_to_string(dir.join(PROGRAM_FILE)).ok()?;
     let (hash, name) = record.split_once('\n')?;
-    let file = fs::symlink_metadata(dir.join(plain_name(name).ok()?)).is_ok_and(|m| m.is_file());
-    file.then(|| Recorded { name: name.into(), hash: hash.into() })
+    let name = plain_name(name).ok()?;
+    let file = fs::symlink_metadata(dir.join(name)).is_ok_and(|m| m.is_file());
+    file.then(|| Recorded { name: name.into(), hash: hash.trim().into() })
 }
 
 /// The single program an app's folder was last installed with, for Play to start before any beside it: the one Quiver
 /// wrote down, else `filename`, the download an earlier Quiver installed, when it's there as it came.
+/// The version file ends in a new line only when what was installed last is the program written down: an archive, a
+/// setup or an earlier Quiver, which knows of no record, writes the version alone.
 pub fn single_program(dir: &Path, filename: impl FnOnce() -> Option<String>) -> Option<PathBuf> {
-    let name = recorded(dir).map(|r| r.name).or_else(|| filename().filter(|name| plain_name(name).is_ok() && !is_archive(name)))?;
+    let current = fs::read_to_string(dir.join(VERSION_FILE)).is_ok_and(|v| v.ends_with('\n'));
+    let name = recorded(dir).filter(|_| current).map(|r| r.name).or_else(|| filename().filter(|name| plain_name(name).is_ok() && !is_archive(name)))?;
     Some(dir.join(name)).filter(|p| p.is_file())
 }
 
 /// Writes one of Quiver's own files in an app's folder: whole or not at all, and in place of a link by its name rather
 /// than through it.
-fn write_record(dir: &Path, name: &str, contents: &str) -> io::Result<()> {
+pub(crate) fn write_record(dir: &Path, name: &str, contents: &str) -> io::Result<()> {
     let part = dir.join(format!("{name}.part"));
     // One an install cut short left, or a link.
     let _ = fs::remove_file(&part);
@@ -1190,16 +1193,30 @@ fn write_record(dir: &Path, name: &str, contents: &str) -> io::Result<()> {
     })
 }
 
-/// A folder in `to` that has the name of a file in `from`. (A link to one is only a link.)
+/// Whether `dest`, in `to`, is a link to somewhere outside it: a folder of the player's own game linked in here
+/// (own_copy.rs) stays theirs, and an update never writes through the link into it.
+/// (A link the app's own files made stays inside the app's folder, and is merged into as before.)
+fn leads_out(dest: &Path, to: &Path) -> bool {
+    crate::own_copy::is_link(dest) && !dest.canonicalize().is_ok_and(|t| to.canonicalize().is_ok_and(|root| t.starts_with(root)))
+}
+
+/// A folder in `to` that has the name of a file in `from`, by the same links `move_into` follows. (A link to one is
+/// only a link.)
 fn folder_in_the_way(from: &Path, to: &Path) -> io::Result<Option<PathBuf>> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let dest = to.join(entry.file_name());
-        if !dest.is_dir() || crate::own_copy::is_link(&dest) {
+        if !dest.is_dir() {
             continue;
         }
         if !entry.file_type()?.is_dir() {
+            if crate::own_copy::is_link(&dest) {
+                continue;
+            }
             return Ok(Some(dest));
+        }
+        if leads_out(&dest, to) {
+            continue;
         }
         if let Some(found) = folder_in_the_way(&entry.path(), &dest)? {
             return Ok(Some(found));
@@ -1226,17 +1243,14 @@ fn move_into(from: &Path, to: &Path) -> io::Result<()> {
         let entry = entry?;
         let dest = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
-            // A folder of the player's own game linked in here (own_copy.rs) stays theirs: an update never writes
-            // through the link into it.
-            // (A link the app's own files made stays inside the app's folder, and is merged into as before.)
-            if crate::own_copy::is_link(&dest) && !dest.canonicalize().is_ok_and(|t| to.canonicalize().is_ok_and(|root| t.starts_with(root))) {
+            if leads_out(&dest, to) {
                 continue;
             }
             move_into(&entry.path(), &dest)?;
         } else {
-            // A link to a folder: only the link goes.
+            // A link to a folder: only the link goes, and a folder itself never does.
             if dest.is_dir() {
-                fs::remove_dir_all(&dest)?;
+                crate::own_copy::remove_link(&dest).map_err(io::Error::other)?;
             }
             // So it can be replaced now, and its new version next time.
             writable(&dest);
@@ -2555,6 +2569,97 @@ mod tests {
             assert_eq!(names_in(&dir), ["Alpha-r7.exe", "Beta-r8.exe"]);
             assert_eq!(started(&dir, &[], "windows"), "Beta-r8.exe");
             drop(running);
+        }
+
+        #[test]
+        fn a_folder_reached_through_a_link_is_never_deleted() {
+            let root = tempfile::tempdir().unwrap();
+            let (from, to) = (root.path().join("from"), root.path().join("to"));
+            fs::create_dir_all(from.join("sub")).unwrap();
+            fs::write(from.join("a.exe"), "new").unwrap();
+            fs::write(from.join("sub/saves"), "new").unwrap();
+            fs::create_dir_all(to.join("real/saves")).unwrap();
+            fs::write(to.join("real/saves/save.dat"), "theirs").unwrap();
+            fs::write(to.join("a.exe"), "old").unwrap();
+            crate::own_copy::link_dir(&to.join("real"), &to.join("sub")).unwrap();
+            let merged = merge(&from, &to);
+            assert_eq!(fs::read_to_string(to.join("real/saves/save.dat")).ok().as_deref(), Some("theirs"));
+            assert!(merged.is_err());
+            assert_eq!(fs::read_to_string(to.join("a.exe")).unwrap(), "old", "nothing moved");
+            // Nor by the move itself.
+            assert!(move_into(&from, &to).is_err());
+            assert!(to.join("real/saves/save.dat").exists());
+        }
+
+        #[test]
+        fn a_file_takes_the_place_of_a_link_to_a_folder_only() {
+            let root = tempfile::tempdir().unwrap();
+            let (from, to, theirs) = (root.path().join("from"), root.path().join("to"), root.path().join("theirs"));
+            for dir in [&from, &to, &theirs] {
+                fs::create_dir_all(dir).unwrap();
+            }
+            fs::write(from.join("data"), "new").unwrap();
+            fs::write(theirs.join("save.dat"), "theirs").unwrap();
+            crate::own_copy::link_dir(&theirs, &to.join("data")).unwrap();
+            merge(&from, &to).unwrap();
+            assert_eq!(fs::read_to_string(to.join("data")).unwrap(), "new");
+            assert_eq!(fs::read_to_string(theirs.join("save.dat")).unwrap(), "theirs");
+        }
+
+        #[test]
+        fn a_first_install_that_fails_part_way_is_tidied_up_by_the_next() {
+            // A new folder, and one an earlier Quiver installed an archive in.
+            for version in ["", "build-6"] {
+                let (_apps, dir) = folder(version, &[]);
+                assert!(try_install(&dir, "build-7", "Alpha-r7.AppImage", "7", &["../bad"]).is_err());
+                install_file(&dir, "build-8", "Beta-r8.AppImage", "8");
+                assert_eq!(names_in(&dir), ["Beta-r8.AppImage"], "after {version:?}");
+            }
+        }
+
+        #[test]
+        fn an_archive_takes_the_single_programs_record_away() {
+            let (_apps, dir) = folder("", &[]);
+            install_file(&dir, "build-7", "Zeta-r7.exe", "7");
+            let mut tar = tar::Builder::new(Vec::new());
+            let mut header = tar::Header::new_ustar();
+            header.set_size(1);
+            header.set_mode(0o755);
+            tar.append_data(&mut header, "Game.exe", &b"8"[..]).unwrap();
+            let tar: &'static str = Box::leak(String::from_utf8(tar.into_inner().unwrap()).unwrap().into_boxed_str());
+            install_file(&dir, "build-8\n", "Game.tar", tar);
+            assert_eq!(started(&dir, &[], "windows"), "Game.exe", "{:?}", names_in(&dir));
+            assert!(!dir.join(PROGRAM_FILE).exists());
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[test]
+        fn marking_a_version_never_writes_through_a_link() {
+            let (apps, dir) = folder("", &[]);
+            let outside = apps.path().join("outside.txt");
+            fs::write(&outside, "theirs").unwrap();
+            fs::remove_file(dir.join(VERSION_FILE)).unwrap();
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&outside, dir.join(VERSION_FILE)).unwrap();
+            #[cfg(windows)]
+            if let Err(e) = std::os::windows::fs::symlink_file(&outside, dir.join(VERSION_FILE)) {
+                eprintln!("no links without the right to make them: {e}");
+                return;
+            }
+            mark_version(&dir, "build-8").unwrap();
+            assert_eq!(fs::read_to_string(&outside).unwrap(), "theirs");
+            assert_eq!(fs::read_to_string(dir.join(VERSION_FILE)).unwrap(), "build-8");
+        }
+
+        #[test]
+        fn a_record_another_tool_changed_the_line_ends_of_still_counts() {
+            let (_apps, dir) = folder("", &["Alpha.exe"]);
+            install_file(&dir, "build-7", "Beta-r7.exe", "7");
+            let record = fs::read_to_string(dir.join(PROGRAM_FILE)).unwrap();
+            fs::write(dir.join(PROGRAM_FILE), format!("{}\r\n", record.replace('\n', "\r\n"))).unwrap();
+            assert_eq!(started(&dir, &[], "windows"), "Beta-r7.exe");
+            install_file(&dir, "build-8", "Gamma-r8.exe", "8");
+            assert_eq!(names_in(&dir), ["Alpha.exe", "Gamma-r8.exe"]);
         }
     }
 
