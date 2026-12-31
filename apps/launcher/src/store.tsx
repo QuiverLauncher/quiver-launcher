@@ -17,7 +17,7 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, nothingHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, markedElsewhere, nothingHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
@@ -247,7 +247,7 @@ export type Finished = { id: string; version: string; update: boolean; at: numbe
 /** Several files suit this computer: the player picks one. */
 /**
  * `unmatched`: none of the files is marked for this computer, so these are the ones the site didn't put on any
- * platform, or for this system on another architecture. A release with only other systems' files never asks. `all`: every file of the release this computer can install, for Show all files, the
+ * platform, or for this system on another architecture; other systems' too when the player asked to choose. `all`: every file of the release this computer can install, for Show all files, the
  * ones a maintainer didn't tick too.
  */
 export type Choice = {
@@ -3856,6 +3856,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const mine = releaseFilesOf(entry.id);
     const wanted = (list: Asset[]) => wantedFiles(list, mine);
     // Every file of the release is another system's, or none can install here. A phone or tablet is a device, not a computer.
+    // Another system's file installs only when the player chooses it themselves: the file, or to be shown them all.
+    const byHand = Boolean(options.pickFile || options.asset);
     const notForHere = () => new Problem(config.os === "android" ? msg`This release has no download for your device.` : msg`This release has no download for your computer.`);
     const noAnswer = () => new Problem(msg`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
     const stop = (stage: "unverified_prompt" | "file_choice" | "setup_prompt") => {
@@ -3920,8 +3922,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         if (newest) {
           version = newest.version;
-          // Before asking about a release there'd be nothing to install from.
-          if (!madeForHere([...newest.assets, ...(newest.otherAssets ?? [])], config.os)) throw notForHere();
+          // Before asking about a release there'd be nothing to install from, unless the player asked to choose a file.
+          if (!byHand && !madeForHere([...newest.assets, ...(newest.otherAssets ?? [])], config.os)) throw notForHere();
           if (newest.state !== "verified") {
             if (!(await ask({ entry, version: newest.version, reasons: newest.reasons, scan: newest.scan, checkEndsAt: newest.checkEndsAt }))) return stop("unverified_prompt");
             unverified = true;
@@ -3996,8 +3998,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const filtered = Boolean(filter) && installable(release.assets, config.os).length > 0 && !installable(wanted(release.assets), config.os).length;
       const noDownload = () =>
         filtered ? new Problem(msg`None of this release's files match your release files filter "${filter}". Change it under Release files, on the app's Manage tab.`) : notForHere();
-      // Only other systems' files, the ones a maintainer didn't tick too: nothing here would start, so none is offered.
-      if (!madeForHere(candidates, config.os) && !madeForHere(release.assets, config.os) && !madeForHere(await otherFiles(), config.os)) {
+      // Only other systems' files, the ones a maintainer didn't tick too: nothing here would start, so none is offered
+      // unless the player asked to choose one.
+      if (!options.pickFile && !clicked && !madeForHere(candidates, config.os) && !madeForHere(release.assets, config.os) && !madeForHere(await otherFiles(), config.os)) {
         if (auto) return waitForPlayer();
         throw notForHere();
       }
@@ -4010,8 +4013,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const unmatched = !asset || (others.length > 0 && asset.os === "unknown");
       if (!asset && !stray) [asset, ...others] = approved;
       if (!asset && auto) return waitForPlayer();
-      // The file the player picked last time, when it's still one of these: taken again without asking.
-      const again = !options.pickFile && !formatMismatch && asset ? pickedBefore([asset, ...others], lastPick) : undefined;
+      // The file the player picked last time, when it's still one of these: taken again without asking, unless it's
+      // another system's, which is only ever installed when the player picks it there and then.
+      const last = !options.pickFile && !formatMismatch && asset ? pickedBefore([asset, ...others], lastPick) : undefined;
+      const again = last && !markedElsewhere(last, config.os) ? last : undefined;
       let pick = lastPick;
       // The release's files a maintainer didn't tick, which Show all files offers too, once the player is asked.
       let unapproved: Asset[] = clickedUnapproved && clicked ? [clicked] : [];
@@ -4083,6 +4088,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         if (!(await askSetup(entry, Boolean(was), options.setups))) return stop("setup_prompt");
         setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } }));
       }
+      // In the library once it installs: cancelling the list of files, or a question about one, leaves the library as it was.
+      if (byHand) add(entry);
       format = installFormat(asset.filename);
       // One folder, one app: uninstalling either would take the other's files. A new install keeps clear of names apps
       // use in other apps folders too, as Quiver keeps an app's Proton prefix, icon and Steam art by its folder's
@@ -4726,9 +4733,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       // The player asks to choose where each new app goes: whichever button this came from, the folder first.
       const desktop = config.os !== "android" && config.os !== "ios";
-      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id) && !(release && nothingHere(release, config.os))) return askPlace(entry, release, options);
+      const byHand = Boolean(options?.pickFile || options?.asset);
+      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id) && (byHand || !(release && nothingHere(release, config.os)))) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
-      add(entry);
+      if (!byHand) add(entry);
       return await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
     },
     async checkPortFiles(id) {

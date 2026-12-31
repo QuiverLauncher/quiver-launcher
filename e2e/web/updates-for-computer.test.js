@@ -86,12 +86,12 @@ test("Install's own choices name the release it installs on this computer", asyn
     await s.page.locator(".tile-get-more").first().click();
     const get = s.page.locator(".get-choices button.primary");
     await get.filter({ hasText: "Install v0.5.0" }).waitFor();
-    // Linux's release says so, and has nothing to install here; Windows' say nothing.
+    // Linux's release says so, and only a file the player chooses can install; Windows' say nothing.
     const row = (version) => s.page.locator(".versions li", { hasText: version });
     assert.equal(await row("0.5.0").locator(".other-system-tag").count(), 0);
     assert.equal(await row("1.0.0").locator(".other-system-tag").innerText(), "Linux only");
     await row("1.0.0").getByText("No Windows build").waitFor();
-    assert.equal(await row("1.0.0").getByRole("button").count(), 0);
+    assert.deepEqual(await row("1.0.0").getByRole("button").allInnerTexts(), ["Choose file…"]);
     await row("0.4.0").getByRole("button", { name: "Install", exact: true }).waitFor();
     await get.click();
     assert.equal(await installedFile(s), "Port-0.5.0-Windows.zip");

@@ -464,6 +464,7 @@ const ONLY_OTHERS = (more = {}) => ({
   otherAssets: undefined,
   ...more,
 });
+const unticked = (...list) => files(...list).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
 const NOTHING_HERE = "This release has no download for your computer.";
 const openOnlyOthers = (release, { config = { os: "windows", arch: "x64" }, settings = {}, prepare } = {}) =>
   openApp({
@@ -477,9 +478,20 @@ const nothingInstalled = async (s) => {
   assert.equal(await s.page.evaluate(() => window.__calls.filter((c) => c.cmd === "install").length), 0);
 };
 
+const installCalls = (s) => s.page.evaluate(() => window.__calls.filter((c) => c.cmd === "install").length);
+/** Which download? with ONLY_OTHERS' files, each with its system and that it isn't marked for this computer. */
+const otherSystemsListed = async (s) => {
+  const choices = s.page.locator(".choose:not(.versions-window) .choices button");
+  await choices.first().waitFor();
+  const texts = await choices.allInnerTexts();
+  assert.equal(texts.length, 2, texts.join());
+  assert.match(texts[0], /Linux\s+ccr-universe-server-linux\S+\s+Not marked for this computer/);
+  assert.match(texts[1], /macOS\s+ccr-universe-server-macos\S+\s+Not marked for this computer/);
+  assert.equal(await installCalls(s), 0);
+};
+
 test("a release with only other systems' files says there's no download, and installs none of them", async () => {
-  const unticked = files(["Port-linux-debug.zip", "linux"]).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
-  for (const release of [ONLY_OTHERS(), ONLY_OTHERS({ otherAssets: unticked })]) {
+  for (const release of [ONLY_OTHERS(), ONLY_OTHERS({ otherAssets: unticked(["Port-linux-debug.zip", "linux"]) })]) {
     const s = await openOnlyOthers(release);
     try {
       await clickMenu(s, "Install");
@@ -490,57 +502,143 @@ test("a release with only other systems' files says there's no download, and ins
   }
 });
 
-test("Install's own choices and the list of versions have nothing to install of a release for other systems", async () => {
-  const s = await openOnlyOthers(ONLY_OTHERS(), { settings: { theme: process.env.SHOT_THEME ?? "dark" } });
+test("the list of versions has no Install for a release for other systems, and Choose file… still lets the player pick one", async () => {
+  const s = await openOnlyOthers(ONLY_OTHERS());
   try {
     await s.page.locator("article[data-slug]").first().hover();
     await s.page.locator(".tile-get-more").first().click();
     const row = s.page.locator(".versions li", { hasText: "1.0.0" });
-    await row.waitFor();
-    if (process.env.SHOT_DIR) await s.page.screenshot({ path: `${process.env.SHOT_DIR}/versions-other-systems.png` });
     await row.getByText("No Windows build").waitFor();
     await s.page.locator(".get-choices").getByText("No Windows build").waitFor();
-    assert.equal(await s.page.locator(".versions-window").getByRole("button", { name: /^(Install( v?[\d.]+)?|Choose file…)$/ }).count(), 0);
+    assert.equal(await s.page.locator(".versions-window").getByRole("button", { name: /^Install( v?[\d.]+)?$/ }).count(), 0);
+    await row.getByRole("button", { name: "Choose file…" }).click();
+    await otherSystemsListed(s);
+    await s.page.locator(".choose:not(.versions-window) .choices button", { hasText: "ccr-universe-server-linux" }).click();
+    assert.equal(await installedFile(s), "ccr-universe-server-linux-v2026.12.29");
   } finally {
     await s.close();
   }
 });
 
-test("the Releases tab opens other systems' files on their host, in place of offering to install one", async () => {
-  // Beside a file on no platform, the one Quiver doesn't offer is still the player's to install.
-  const unticked = files(["Port-linux-debug.zip", "linux"]).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
-  const others = ONLY_OTHERS({ otherAssets: unticked });
-  for (const [release, tag] of [
-    [others, "a"],
-    [{ ...others, assets: [...others.assets, ...files(["Port.zip", "unknown"])] }, "button"],
-  ]) {
+test("the Releases tab installs another system's file the player picks, saying it isn't marked for this computer", async () => {
+  // One Quiver doesn't offer: from its own button, which asks first.
+  const others = ONLY_OTHERS({ otherAssets: unticked(["Port-linux-debug.zip", "linux"], ["Port.zip", "unknown"]) });
+  for (const release of [others, { ...others, otherAssets: others.otherAssets.slice(0, 1) }, { ...others, assets: files(["Port-win.zip", "windows"]) }]) {
     const s = await openOnlyOthers(release);
     try {
-      await s.page.locator('article[data-slug="test-port"]').first().hover();
-      await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
-      await s.page.locator('[aria-label="App sections"] button', { hasText: "Manage" }).click();
-      const card = s.page.locator("article.release").first();
-      await card.locator(".release-summary").click();
-      await card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ }).click();
-      const file = card.locator(".download.unoffered", { hasText: "Port-linux-debug.zip" });
-      await file.waitFor();
-      assert.equal(await file.evaluate((e) => e.localName), tag);
-      if (tag === "a") assert.equal(await file.getAttribute("href"), "https://example.com/Port-linux-debug.zip");
+      const card = await onReleases(s, "1.0.0");
+      await card.getByRole("button", { name: /Show \d files? Quiver doesn't offer/ }).click();
+      const file = card.locator("button.download.unoffered", { hasText: "Port-linux-debug.zip" });
+      assert.match(await file.innerText(), /Linux\s+Port-linux-debug\.zip\s+Not marked for this computer/);
+      for (const unplaced of await card.locator(".download.unoffered", { hasText: "Port.zip" }).all()) assert.doesNotMatch(await unplaced.innerText(), /Not marked/);
+      await file.click();
+      const prompt = s.page.locator(".unverified-prompt");
+      await prompt.getByRole("button", { name: "Cancel" }).click();
+      await prompt.waitFor({ state: "detached" });
+      assert.equal(await installCalls(s), 0);
+      await file.click();
+      await prompt.getByRole("button", { name: "Install anyway" }).click();
+      assert.equal(await installedFile(s), "Port-linux-debug.zip");
     } finally {
       await s.close();
     }
   }
-});
-
-test("an app for other systems says so from Choose a file anyway… too", async () => {
-  const s = await openOnlyOthers(ONLY_OTHERS(), { settings: { platforms: ["windows", "linux"] }, prepare: (api) => api.setEntry("test-port", { supportedOS: ["linux", "macos"] }) });
+  // One it does, of a release with nothing for this computer: from Choose file…, beside an Install that only says so.
+  const s = await openOnlyOthers(ONLY_OTHERS());
   try {
-    await s.page.locator('article[data-slug="test-port"]').first().hover();
-    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
-    await s.page.getByRole("button", { name: "Choose a file anyway…" }).click();
-    await nothingInstalled(s);
+    const card = await onReleases(s, "1.0.0");
+    await card.getByRole("button", { name: "Install v1.0.0" }).waitFor();
+    await card.getByRole("button", { name: "Choose file…" }).click();
+    await otherSystemsListed(s);
+    if (process.env.SHOT_DIR) await s.page.screenshot({ path: `${process.env.SHOT_DIR}/releases-choose-file.png` });
+    await s.page.locator(".choose .choices button", { hasText: "ccr-universe-server-macos" }).click();
+    assert.equal(await installedFile(s), "ccr-universe-server-macos-v2026.12.29");
   } finally {
     await s.close();
+  }
+});
+
+test("Choose a file anyway… lists other systems' files, and installs only the one the player picks", async () => {
+  const s = await openApp({
+    state: { library: [], settings: { platforms: ["windows", "linux"] } },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => (api.setReleases("test-port", [ONLY_OTHERS()]), api.setEntry("test-port", { supportedOS: ["linux", "macos"] })),
+  });
+  const written = (name) => s.page.evaluate((n) => window.__calls.filter((c) => c.cmd === "write_state" && c.args?.name === n).at(-1)?.args.value ?? null, name);
+  try {
+    await s.page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
+    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByRole("button", { name: /^Platform: / }).click();
+    await s.page.getByRole("menu", { name: "Platform" }).getByRole("menuitemcheckbox", { name: "Linux" }).click();
+    await s.page.keyboard.press("Escape");
+    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    const choose = s.page.getByRole("button", { name: "Choose a file anyway…" });
+    await choose.waitFor();
+    await s.page.waitForTimeout(500);
+    const settings = await written("settings");
+    await choose.click();
+    await otherSystemsListed(s);
+    if (process.env.SHOT_DIR) await s.page.screenshot({ path: `${process.env.SHOT_DIR}/choose-anyway.png` });
+    // Cancelling leaves everything as it was: the app isn't put in the library either.
+    await s.page.locator(".choose").getByRole("button", { name: "Cancel" }).click();
+    await s.page.locator(".choose").waitFor({ state: "detached" });
+    await s.page.waitForTimeout(500);
+    assert.equal(await installCalls(s), 0);
+    assert.deepEqual((await written("library")) ?? [], []);
+    assert.deepEqual(await written("settings"), settings);
+    await s.page.locator(".app-actions").getByRole("button", { name: "Add", exact: true }).waitFor();
+    await choose.click();
+    await s.page.locator(".choose .choices button", { hasText: "ccr-universe-server-linux" }).click();
+    assert.equal(await installedFile(s), "ccr-universe-server-linux-v2026.12.29");
+    await s.until(async () => ((await written("library")) ?? []).some((i) => i.slug === "test-port"));
+  } finally {
+    await s.close();
+  }
+});
+
+// Installed by hand from another system's file, "server" being what Quiver remembers of the pick.
+const PICKED = { [ID]: { version: "0.9.0", releasedAt: 1, folder: "test-port", executables: ["port.exe"], pick: "server", filename: "Port-server-linux.zip" } };
+
+test("a remembered pick of another system's file never installs one by itself later", async () => {
+  const updating = async (release, autoUpdates) => {
+    const s = await openApp({
+      state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: PICKED, settings: { autoUpdates } },
+      config: { os: "windows", arch: "x64" },
+      prepare: (api) => api.setReleases("test-port", [release]),
+    });
+    return s;
+  };
+  // This computer's build isn't ticked: Install on the version asks, rather than taking Linux's again.
+  const asks = await updating(ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"], ["Port-mac.zip", "macos"]), otherAssets: unticked(["Port-win.zip", "windows"]) }), false);
+  try {
+    await asks.page.locator("article[data-slug]").first().click({ button: "right" });
+    await asks.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
+    await asks.page.locator('[role="menu"] [role="menuitem"]', { hasText: "Change version" }).first().click();
+    await asks.page.locator(".versions li", { hasText: "1.0.0" }).getByRole("button", { name: "Install", exact: true }).click();
+    await asks.page.waitForFunction(() => window.__calls.some((c) => c.cmd === "install") || document.querySelector(".choose:not(.versions-window)"));
+    assert.equal(await installCalls(asks), 0);
+  } finally {
+    await asks.close();
+  }
+  // An automatic update takes this computer's build when there is one, and waits quietly when there isn't.
+  const own = await updating(ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"], ["Port-win.zip", "windows"]) }), true);
+  try {
+    assert.equal(await installedFile(own), "Port-win.zip");
+  } finally {
+    await own.close();
+  }
+  // So does one where Quiver doesn't offer the file picked: it's still the player's to choose, as #726 has it.
+  for (const release of [ONLY_OTHERS({ assets: files(["Port-server-linux.zip", "linux"]) }), ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]), otherAssets: unticked(["Port-server-linux.zip", "linux"]) })]) {
+    const s = await updating(release, true);
+    try {
+      await s.page.locator('article[data-slug="test-port"]').first().waitFor();
+      await s.page.waitForTimeout(1500);
+      assert.equal(await installCalls(s), 0);
+      assert.equal(await s.page.locator(".choose").count(), 0);
+      assert.equal(await s.page.getByText(NOTHING_HERE).count(), 0);
+    } finally {
+      await s.close();
+    }
   }
 });
 
@@ -560,7 +658,6 @@ test("an unverified release with only other systems' files says so without askin
   }
 });
 
-const unticked = (...list) => files(...list).map(({ checksum, ...a }) => ({ ...a, unverifiedChecksum: checksum }));
 const UNVERIFIED = (release, more = {}) => (api) => {
   api.setEntry("test-port", { verified: null, lastReleaseVersion: release.version });
   api.setUnverified("test-port", [{ releaseId: release.id, version: release.version, releasedAt: release.releasedAt, prerelease: false, state: "unverified", reasons: [], assets: release.assets, otherAssets: release.otherAssets, ...more }]);
@@ -612,6 +709,28 @@ test("the Releases tab's Install of an older release for other systems says so, 
     await s.page.getByText(NOTHING_HERE).or(s.page.locator(".unverified-prompt")).first().waitFor();
     assert.equal(await s.page.locator(".unverified-prompt").count(), 0);
     await nothingInstalled(s);
+    assert.ok((await updatesSaved(s)).every((u) => u === null));
+  } finally {
+    await s.close();
+  }
+});
+
+test("cancelling Choose file… on an older release for other systems leaves its updates as they were", async () => {
+  const newest = ONLY_OTHERS({ id: "release_2.0.0", version: "2.0.0", releasedAt: Date.UTC(2026, 1, 1), assets: files(["Port-win.zip", "windows"]) });
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }], installs: { [ID]: { version: "2.0.0", releasedAt: newest.releasedAt, folder: "test-port", executables: ["port.exe"] } }, settings: { autoUpdates: true } },
+    config: { os: "windows", arch: "x64" },
+    prepare: (api) => api.setReleases("test-port", [newest, ONLY_OTHERS()]),
+  });
+  try {
+    const card = await onReleases(s, "1.0.0");
+    await card.getByRole("button", { name: "Choose file…" }).click();
+    await s.page.getByRole("button", { name: "Switch to Offer" }).click();
+    await otherSystemsListed(s);
+    await s.page.locator(".choose").getByRole("button", { name: "Cancel" }).click();
+    await s.page.locator('[role="dialog"]').waitFor({ state: "detached" });
+    await s.page.waitForTimeout(500);
+    assert.equal(await installCalls(s), 0);
     assert.ok((await updatesSaved(s)).every((u) => u === null));
   } finally {
     await s.close();

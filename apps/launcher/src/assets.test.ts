@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { Asset, Os } from "@quiverlauncher/api";
-import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, madeForHere, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
+import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, madeForHere, markedElsewhere, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
 
 const asset = (filename: string, os: Asset["os"], architecture: Asset["architecture"] = "x64"): Asset => ({
   id: filename, url: `https://example.com/${filename}`, filename, os, architecture, format: "",
@@ -457,4 +457,13 @@ test("a release is for this computer with a file for a system it runs, or for no
   // This system's build for another architecture is still this system's.
   expect(madeForHere([asset("Game-win-arm64.zip", "windows", "arm64"), windows[1]], "windows")).toBe(true);
   expect(madeForHere([], "windows")).toBe(false);
+});
+
+test("a file is another system's only where this computer doesn't run that system's files", () => {
+  expect(markedElsewhere(asset("Game-linux.zip", "linux"), "windows")).toBe(true);
+  expect(markedElsewhere(asset("Game-win.zip", "windows"), "macos")).toBe(true);
+  // Windows' files run on Linux through Wine; one on no platform isn't marked for any.
+  expect(markedElsewhere(asset("Game-win.zip", "windows"), "linux")).toBe(false);
+  expect(markedElsewhere(asset("Game.zip", "unknown"), "windows")).toBe(false);
+  expect(markedElsewhere(asset("Game-win-arm64.zip", "windows", "arm64"), "windows")).toBe(false);
 });

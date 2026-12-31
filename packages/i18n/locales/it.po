@@ -9759,6 +9759,16 @@ msgstr "Non ancora installata"
 msgid "Not kept yet"
 msgstr "Non ancora conservato"
 
+#. Under a release file marked for another system
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this computer"
+msgstr "Non indicato per questo computer"
+
+#. Under a release file marked for another system, on Android
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this device"
+msgstr "Non indicato per questo dispositivo"
+
 #. Button: stop asking the player to share their setup of this app
 #. Button: stop telling the player this app has a Linux version now
 #: ../../apps/launcher/src/app-updates.tsx

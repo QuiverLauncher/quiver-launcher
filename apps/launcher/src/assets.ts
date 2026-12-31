@@ -91,7 +91,13 @@ export const runsHere = (asset: Asset, os: Os, arch: string) =>
  */
 export const madeForHere = (assets: Asset[], os: Os) => installable(assets, os).some((a) => osFallbacks(os).includes(a.os));
 
-/** Whether every file a release lists is another system's, the ones Quiver doesn't offer too: installing it only says there's no download. */
+/** Marked for another system, whose files this computer doesn't run: only the player's own pick installs one. */
+export const markedElsewhere = (asset: Asset, os: Os) => !osFallbacks(os).includes(asset.os);
+
+/**
+ * Whether every file a release lists is another system's, the ones Quiver doesn't offer too: Install only says there's
+ * no download, and Choose file… still lists them.
+ */
 export const nothingHere = (release: { assets: Asset[]; otherAssets?: Asset[] }, os: Os) => {
   const files = [...release.assets, ...(release.otherAssets ?? [])];
   return files.length > 0 && !madeForHere(files, os);

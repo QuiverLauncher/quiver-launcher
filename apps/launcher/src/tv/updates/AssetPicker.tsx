@@ -12,7 +12,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useTv, useInputHandler } from "../context";
 import { LAYER } from "../input/router";
-import { versionLabel } from "../../versions";
+import { elsewhereNote, versionLabel } from "../../versions";
 import { sizeLabel } from "../../downloads";
 import { linuxFormat, type LinuxFormat } from "../../assets";
 import {
@@ -142,6 +142,7 @@ export function AssetPicker() {
               : "";
     const parts = [
       showLabels ? (a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)) : "",
+      (showLabels && elsewhereNote(a, bridge.config.os)) || "",
       a.architecture !== "unknown" ? a.architecture : "",
       size(a.size),
       choice.installedFile && a.filename === choice.installedFile

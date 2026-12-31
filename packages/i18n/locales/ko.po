@@ -9759,6 +9759,16 @@ msgstr "아직 설치되지 않음"
 msgid "Not kept yet"
 msgstr "아직 보관 안 됨"
 
+#. Under a release file marked for another system
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this computer"
+msgstr "이 컴퓨터용으로 표시되지 않음"
+
+#. Under a release file marked for another system, on Android
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this device"
+msgstr "이 기기용으로 표시되지 않음"
+
 #. Button: stop asking the player to share their setup of this app
 #. Button: stop telling the player this app has a Linux version now
 #: ../../apps/launcher/src/app-updates.tsx
