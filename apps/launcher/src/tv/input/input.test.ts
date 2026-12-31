@@ -142,6 +142,25 @@ describe("RepeatFilter", () => {
     expect(events.at(-1)).toEqual({ action: "up", phase: "release" });
   });
 
+  it("doesn't repeat a press that was forgotten as it was handled, or a repeat that was", () => {
+    let forget: InputEvent["phase"] = "press";
+    const seen: string[] = [];
+    const inner: RepeatFilter = new RepeatFilter((e) => {
+      seen.push(`${e.action} ${e.phase}`);
+      if (e.phase === forget) inner.reset();
+    });
+    for (const action of ["tabNext", "right"] as const) {
+      inner.input("a", action, true);
+      inner.input("a", action, false);
+    }
+    vi.advanceTimersByTime(2000);
+    expect(seen).toEqual(["tabNext press", "right press"]);
+    forget = "repeat";
+    inner.input("a", "tabNext", true);
+    vi.advanceTimersByTime(2000);
+    expect(seen.slice(2)).toEqual(["tabNext press", "tabNext repeat"]);
+  });
+
   it("forgets what's held on reset, without releasing, and ignores the late release", () => {
     filter.input("pad0:DPadLeft", "left", true);
     filter.reset();
