@@ -12587,7 +12587,6 @@ msgstr "Scroll {title} back"
 msgid "Scroll {title} on"
 msgstr "Scroll {title} on"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "Scroll down"
@@ -12606,7 +12605,6 @@ msgstr "Scroll on arrow hover"
 msgid "Scroll the tabs back"
 msgstr "Scroll the tabs back"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "Scroll up"

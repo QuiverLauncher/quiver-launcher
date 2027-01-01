@@ -12588,7 +12588,6 @@ msgstr "Faire défiler {title} vers l'arrière"
 msgid "Scroll {title} on"
 msgstr "Faire défiler {title} vers l'avant"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "Défiler vers le bas"
@@ -12607,7 +12606,6 @@ msgstr ""
 msgid "Scroll the tabs back"
 msgstr "Faire défiler les onglets vers l'arrière"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "Défiler vers le haut"

@@ -22,6 +22,9 @@ const DWELL = 70;
 /** The margin round each arrow that's the arrow's, not the card's under it (app.css's .group-arrow::before). */
 const ARROW_ROOM = 56;
 
+/** A card's menu is open: the row stays as it is behind it. */
+const menuOpen = () => Boolean(document.querySelector(".card-menu-panel"));
+
 /**
  * `bottom`: the Single row layout's, sat at the bottom of the window, however little there is above it. `more`: there
  * are more cards to draw, called as the row nears the end of those it has.
@@ -65,17 +68,20 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     const scope = row.closest(".kept-box") ?? document;
     view.scrollTop = 0;
     view.style.overflowY = "hidden";
-    // Not scrolled even by the focus moving to a card (scrollIntoView scrolls what hides its overflow too).
+    // Whether it all doesn't fit, at its smallest (place, below): then the page scrolls as any other does.
+    let tight = false;
+    // Where it fits, not scrolled even by the focus moving to a card (scrollIntoView scrolls what hides its overflow too).
     // Only while the library shows: the page it's on is kept, hidden, under Discover and Settings, which scroll as ever.
     const showing = () => row.getClientRects().length > 0;
-    const still = () => void (showing() && view.scrollTop && (view.scrollTop = 0));
+    const still = () => void (!tight && showing() && view.scrollTop && (view.scrollTop = 0));
     view.addEventListener("scroll", still, { passive: true });
-    // The mouse's wheel, up and down anywhere on the page (which has nothing to scroll): the row slid along as its arrows
+    // The mouse's wheel, up and down anywhere on the page (where it has nothing to scroll; else the wheel's the page's): the row slid along as its arrows
     // do, down on, up back; once a turn of it, not once each notch. Not over the banner when its wheel steps it (its
     // own, first), nor in a menu or list that scrolls itself.
     let wheeled = 0;
     const wheel = (e: WheelEvent) => {
-      if (wheelOffRef.current || !showing() || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (showing() && menuOpen()) return e.preventDefault();
+      if (tight || wheelOffRef.current || !showing() || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if ((e.target as Element | null)?.closest?.(".menu, [role='dialog'], [role='listbox']")) return;
       e.preventDefault();
       if (performance.now() - wheeled < (wheelCardsRef.current ? 90 : 300)) return;
@@ -85,6 +91,8 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     view.addEventListener("wheel", wheel, { passive: false });
     let frame = 0;
     let least = 0;
+    // The bottom of what shows of the page, on the screen, as last placed.
+    let foot = 0;
     const resized = new ResizeObserver(() => later());
     const place = () => {
       frame = 0;
@@ -111,7 +119,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       if (names) for (const card of rest) card.style.setProperty("--tile-names", `${names}px`);
       const tall = rest.length ? Math.max(...rest.map((c) => c.offsetHeight)) : 0;
       if (rest[0]) resized.observe(rest[0]);
-      if (!tall) return;
+      if (!tall) return void ((tight = false), still());
       // The page's pixels against the screen's (the interface size, zoom.ts).
       const box = view.getBoundingClientRect();
       const z = box.height / (view.offsetHeight || box.height) || 1;
@@ -134,9 +142,11 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
         grow = Math.max(1, (room + shorter) / tall);
       }
       grow = Math.min(1.8, Math.max(1, grow));
-      // On very short viewports (e.g. phone landscape), let the page scroll rather than clipping the banner or card row.
-      const tight = room + shorter < tall;
+      // In a short window (a small one, a notice over the banner), the page scrolls rather than clipping the banner or cards.
+      tight = room + shorter < tall;
       view.style.overflowY = tight ? "auto" : "hidden";
+      // It all fits again (a taller window, a notice gone): back to the top, where it's all in sight.
+      still();
       if (banner && shorter > 0) {
         banner.style.setProperty("--fit-h", `${high - shorter}px`);
         banner.classList.add("fit-banner");
@@ -155,6 +165,11 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       row.style.setProperty("--row-tall", `${tall}px`);
       // And 40px over them for the big card's ring and glow, the row's box reaching up into the room above it (app.css).
       scroller.style.height = `${Math.ceil(tall * grow) + 24 + HEAD}px`;
+      // The focused card, in sight till what shows got shorter (a controller's hints come, a smaller window): kept so.
+      const was = foot;
+      foot = box.bottom;
+      const focused = tight && foot < was ? rest.find((card) => card.contains(document.activeElement))?.getBoundingClientRect() : undefined;
+      if (focused && focused.bottom > foot && focused.bottom <= was) view.scrollTop += (focused.bottom - foot) / z + 8;
       // The window no shorter than all of it at its smallest: the banner at MIN_BANNER, the cards not grown.
       const around = window.innerHeight - box.height;
       const smallest = Math.ceil(around + (top - spare + tall + GAP + 12 + HEAD) * z);
@@ -341,7 +356,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       // Ignore mouse hover selection: the wheel picks the card, not the pointer.
       if (e.pointerType === "touch" || document.documentElement.hasAttribute("data-hover-pick-off")) return;
       const over = (e.target as Element | null)?.closest?.<HTMLElement>(".entry-card, .library-split");
-      if (!over || over.parentElement !== scroller || over.hasAttribute("data-under-arrow")) return;
+      if (!over || over.parentElement !== scroller || over.hasAttribute("data-under-arrow") || menuOpen()) return;
       // Swept across quickly, the cards on the way aren't each grown and shrunk in turn (all that drawing at once
       // lagged): the one the pointer stays on a moment, or comes to slowly.
       if (over === waiting) return;
@@ -349,7 +364,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       waiting = over;
       const speed = Math.hypot(e.movementX, e.movementY);
       if (speed < 6) return grow(over), void (waiting = null);
-      timer = window.setTimeout(() => (waiting === over && grow(over), (waiting = null)), DWELL);
+      timer = window.setTimeout(() => (waiting === over && !menuOpen() && grow(over), (waiting = null)), DWELL);
     };
     let timer = 0;
     let waiting: HTMLElement | null = null;
@@ -556,7 +571,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
   const slide = (way: 1 | -1) => {
     const scroller = grid();
     const card = scroller?.querySelector<HTMLElement>(":scope > .entry-card");
-    if (!scroller || !card) return;
+    if (!scroller || !card || (bottom && menuOpen())) return;
     // A whoosh as it slides, only where there's further to go that way.
     const room = way > 0 ? scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 : scroller.scrollLeft > 0;
     if (room) sound("rowSlide");

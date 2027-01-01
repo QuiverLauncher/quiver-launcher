@@ -12588,7 +12588,6 @@ msgstr "Прокрутить «{title}» назад"
 msgid "Scroll {title} on"
 msgstr "Прокрутить «{title}» вперёд"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "Прокрутить вниз"
@@ -12607,7 +12606,6 @@ msgstr ""
 msgid "Scroll the tabs back"
 msgstr "Прокрутить вкладки назад"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "Прокрутить вверх"

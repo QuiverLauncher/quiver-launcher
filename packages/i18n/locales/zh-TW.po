@@ -12588,7 +12588,6 @@ msgstr "向後滾動 {title}"
 msgid "Scroll {title} on"
 msgstr "滾動 {title}"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "向下滾動"
@@ -12607,7 +12606,6 @@ msgstr ""
 msgid "Scroll the tabs back"
 msgstr "向回捲動分頁"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "向上滾動"

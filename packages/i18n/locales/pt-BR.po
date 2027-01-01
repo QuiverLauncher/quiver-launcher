@@ -12588,7 +12588,6 @@ msgstr "Rolar {title} para trás"
 msgid "Scroll {title} on"
 msgstr "Rolar {title} para frente"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "Rolar para baixo"
@@ -12607,7 +12606,6 @@ msgstr ""
 msgid "Scroll the tabs back"
 msgstr "Rolar as abas para trás"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "Rolar para cima"

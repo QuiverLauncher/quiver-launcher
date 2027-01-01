@@ -9,9 +9,8 @@
  * the same ways.
  */
 import { holdOpens } from "./card-touch";
-import { createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as KeyEvent, type PointerEvent as PointerEv, type PointerEventHandler, type ReactNode } from "react";
-import { AppWindow, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleMinus, Clock, CloudDownload, Download, ExternalLink, Eye, EyeOff, FilePlus, FileSearch, Folder, FolderDown, FolderInput, FolderOpen, FolderPen, Gamepad2, HardDrive, HardDriveDownload, History, Info, ListPlus, Loader, Monitor, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Rocket, RotateCw, Search, Settings2, SkipForward, SquareCheck, SquareMenu, Tag, Tags, Trash2, X, Zap } from "lucide-react";
+import { AppWindow, Check, ChevronRight, CircleMinus, Clock, CloudDownload, Download, ExternalLink, Eye, EyeOff, FilePlus, FileSearch, Folder, FolderDown, FolderInput, FolderOpen, FolderPen, Gamepad2, HardDrive, HardDriveDownload, History, Info, ListPlus, Loader, Monitor, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Rocket, RotateCw, Search, Settings2, SkipForward, SquareCheck, SquareMenu, Tag, Tags, Trash2, X, Zap } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
@@ -82,58 +81,39 @@ export function GameMenu({
   heading?: string;
   pad?: boolean;
 }) {
-  // In the Simple layout (.bottom-row), a card's menu opens inside the card over its artwork.
-  const [inCard, setInCard] = useState<Element | null>(null);
   const [opened, setOpened] = useState<{ kind: "point"; x: number; y: number; back?: HTMLElement | null } | { kind: "button"; keys: boolean } | null>(null);
-  const instead = useRef<(() => boolean) | null>(null);
-  instead.current = () => {
-    const card = where === "card" ? target() : null;
-    if (!card?.closest(".bottom-row")) return false;
-    setInCard(card);
-    return true;
+  useDelegatedMenu(target, where, pad, (x, y, back) => setOpened({ kind: "point", x, y, back }));
+  // Closed in the Simple layout with nothing else taking the focus (a click on the page, its ⋯ button drawn anew): back
+  // on its card, which the row is at.
+  const closed = () => {
+    setOpened(null);
+    const open = where === "card" ? target()?.closest(".bottom-row .entry-card")?.querySelector<HTMLElement>(".card-open") : null;
+    if (open) requestAnimationFrame(() => document.activeElement === document.body && open.focus({ preventScroll: true }));
   };
-  useDelegatedMenu(target, where, pad, (x, y, back) => {
-    if (!instead.current?.()) setOpened({ kind: "point", x, y, back });
-  });
   const escape = useRef<(() => boolean) | null>(null);
   const name = entry.projectName;
   const label = t({ message: `${name} menu`, comment: "An app's menu, named for the app" });
   return (
     <>
-      {inCard &&
-        createPortal(
-          <InCardMenu entry={entry} onOpen={onOpen} label={label} close={() => setInCard(null)} />,
-          inCard.querySelector(".tile-overlay") ?? inCard,
-        )}
       {opened ? (
-        <span
-          style={{ display: "contents" }}
-          onClickCapture={(e) => {
-            const button = (e.target as Element).closest(".menu-button");
-            if (!button || !e.currentTarget.contains(button) || !instead.current?.()) return;
-            e.preventDefault();
-            e.stopPropagation();
-          }}
+        <Popover
+          label={label}
+          icon={<MoreHorizontal size={16} />}
+          bare={bare}
+          role="menu"
+          escape={escape}
+          align="end"
+          panel="card-menu-panel"
+          initialOpen={opened}
+          onClose={closed}
         >
-          <Popover
-            label={label}
-            icon={<MoreHorizontal size={16} />}
-            bare={bare}
-            role="menu"
-            escape={escape}
-            align="end"
-            panel="card-menu-panel"
-            initialOpen={opened}
-            onClose={() => setOpened(null)}
-          >
-            {(close) => (
-              <>
-                {heading && <div className={MENU_HEADING}>{heading}</div>}
-                <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} />
-              </>
-            )}
-          </Popover>
-        </span>
+          {(close) => (
+            <>
+              {heading && <div className={MENU_HEADING}>{heading}</div>}
+              <MenuItems entry={entry} onOpen={onOpen} close={close} escape={escape} />
+            </>
+          )}
+        </Popover>
       ) : !bare ? (
         <button
           type="button"
@@ -142,121 +122,12 @@ export function GameMenu({
           title={label}
           aria-haspopup="menu"
           aria-expanded={false}
-          onClick={(e) => {
-            if (instead.current?.()) {
-              e.preventDefault();
-              e.stopPropagation();
-              return;
-            }
-            setOpened({ kind: "button", keys: e.detail === 0 });
-          }}
+          onClick={(e) => setOpened({ kind: "button", keys: e.detail === 0 })}
         >
           <MoreHorizontal size={16} />
         </button>
       ) : null}
     </>
-  );
-}
-
-/** In-card menu for Simple layout (.bottom-row) cards. */
-function InCardMenu({ entry, onOpen, label, close }: { entry: Entry; onOpen: () => void; label: string; close: () => void }) {
-  const escape = useRef<(() => boolean) | null>(null);
-  return <InCardPanel label={label} close={close} escape={escape}>{(done) => <MenuItems entry={entry} onOpen={onOpen} close={done} escape={escape} inCard />}</InCardPanel>;
-}
-
-/**
- * Frosted dark scrim overlay inside a Simple-layout card (for its menu or ways to play):
- * always uses a high-contrast dark surface + white text (On-Art Exception) so it stays WCAG AA legible in both Dark and Light themes.
- */
-export function InCardPanel({
-  label,
-  close,
-  escape,
-  className = "",
-  children,
-}: {
-  label: string;
-  close: () => void;
-  escape?: { current: (() => boolean) | null };
-  className?: string;
-  children: (done: () => void) => ReactNode;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  const back = useRef(document.activeElement as HTMLElement | null);
-  const done = () => {
-    close();
-    back.current?.focus({ preventScroll: true });
-  };
-  const list = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ up: false, down: false });
-  useLayoutEffect(() => {
-    const el = list.current;
-    if (!el) return;
-    const check = () => setEdges({ up: el.scrollTop > 2, down: el.scrollTop + el.clientHeight < el.scrollHeight - 2 });
-    check();
-    el.addEventListener("scroll", check, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : undefined;
-    ro?.observe(el);
-    box.current?.querySelector<HTMLElement>("[data-item]:not(:disabled)")?.focus({ preventScroll: true });
-    return () => {
-      el.removeEventListener("scroll", check);
-      ro?.disconnect();
-    };
-  }, []);
-  useEffect(() => {
-    const away = (e: Event) => {
-      const target = e.target as Node | null;
-      if (target && !box.current?.contains(target)) done();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (!escape?.current?.()) done();
-    };
-    window.addEventListener("pointerdown", away, true);
-    window.addEventListener("keydown", onKey, true);
-    return () => {
-      window.removeEventListener("pointerdown", away, true);
-      window.removeEventListener("keydown", onKey, true);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const scrollStep = (dir: -1 | 1) => list.current?.scrollBy({ top: dir * 96, behavior: "smooth" });
-  return (
-    <div
-      ref={box}
-      role="menu"
-      aria-label={label}
-      className={`card-inmenu pointer-events-auto absolute inset-0 z-[5] flex flex-col overflow-hidden rounded-lg border border-white/15 bg-[#090f17]/88 p-1.5 text-white shadow-[0_8px_24px_rgb(0_0_0/0.5)] backdrop-blur-md ${className}`}
-      onClick={(e) => e.stopPropagation()}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {edges.up && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t`Scroll up`}
-          className="flex h-5 shrink-0 items-center justify-center rounded bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
-          onClick={() => scrollStep(-1)}
-        >
-          <ChevronUp size={14} aria-hidden="true" />
-        </button>
-      )}
-      <div ref={list} className="card-inmenu-list flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {children(done)}
-      </div>
-      {edges.down && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={t`Scroll down`}
-          className="flex h-5 shrink-0 items-center justify-center rounded bg-white/10 text-white/80 hover:bg-white/20 hover:text-white"
-          onClick={() => scrollStep(1)}
-        >
-          <ChevronDown size={14} aria-hidden="true" />
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -601,7 +472,7 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 }
 
 /** The menu's items, made anew each time it opens. */
-function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; inCard?: boolean }) {
+function MenuItems({ entry, onOpen, close, escape }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null } }) {
   const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames, hidePackGame } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
   // Where each submenu sits: beside its menu, or under its item where neither side has room (a phone). Kept for each one so Manage stays put behind Add to Steam.
@@ -835,11 +706,9 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
 
   // Once a keyboard/controller-opened submenu is positioned and visible, move focus to its first item.
   useLayoutEffect(() => {
-    if (!sub?.focus || (!inCard && !places[sub.key])) return;
+    if (!sub?.focus || !places[sub.key]) return;
     const el = isManageChild(sub.key) ? nestedSubMenu.current : subMenu.current;
-    const items = el?.querySelectorAll<HTMLElement>("[data-item]:not(:disabled)");
-    // In a card, a submenu takes the menu's place, under a row that goes back.
-    const first = inCard ? items?.[1] : items?.[0];
+    const first = el?.querySelector<HTMLElement>("[data-item]:not(:disabled)");
     if (first) {
       first.focus();
       first.scrollIntoView?.({ block: "nearest" });
@@ -848,19 +717,11 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     setSub({ ...sub, focus: false });
   }, [sub, places]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // In a card, the item a submenu opened from comes back as the submenu goes, and takes the focus then.
-  const wasIn = useRef<Sub["key"]>(undefined);
-  useLayoutEffect(() => {
-    const from = wasIn.current;
-    wasIn.current = sub?.key;
-    if (inCard && from && from !== sub?.key) trigger(from)?.focus();
-  }, [sub?.key]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // The mouse opens a submenu by moving onto its item, and moving onto another item of the menu closes it, at once.
   // Only while the pointer heads for the open submenu does that wait, as it crosses other items on its way into it; resting there a moment then switches.
   // Only a moving pointer counts: a menu opening under one that's resting (a right-click, a key, a long press) opens no submenu by itself, so Escape closes the menu.
   const hover = (key?: Sub["key"]) => (e: PointerEv) => {
-    if (inCard || e.pointerType !== "mouse") return;
+    if (e.pointerType !== "mouse") return;
     clearTimeout(pending.current);
     const next = () => setSub((s) => (key ? (s?.key === key ? s : { key, by: "hover" }) : null));
     if (sub && sub.key !== key && heading(e.clientX, e.clientY)) pending.current = setTimeout(next, AIM_RESTS);
@@ -887,10 +748,6 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
   };
   const choose = (act: () => void) => () => (close(), act());
-  const itemClass = inCard
-    ? "flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] whitespace-nowrap text-white focus:outline-0 disabled:text-white/45 enabled:hover:bg-white/14 enabled:focus-visible:bg-white/14"
-    : MENU_ITEM;
-  const hrClass = inCard ? "mx-1 my-1 border-0 border-t border-white/15" : MENU_HR;
   const item = ({ text, act, kind, disabled, note, sub: open, glyph }: Item, inSub: boolean | Sub["key"] = false): ReactNode =>
     open ? (
       <Fragment key={text}>{opens(open, text, glyph)}</Fragment>
@@ -900,7 +757,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
           type="button"
           role="menuitem"
           data-item
-          className={`${kind ? `${kind} text-danger ` : ""}${itemClass}`}
+          className={`${kind ? `${kind} text-danger ` : ""}${MENU_ITEM}`}
           disabled={disabled}
           onClick={choose(act)}
           onPointerMove={inSub === true ? undefined : hover(inSub === false ? undefined : inSub)}
@@ -917,40 +774,22 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       role="menuitem"
       data-item
       data-sub={key}
-      className={itemClass}
+      className={MENU_ITEM}
       aria-haspopup="menu"
       aria-expanded={showing(key)}
       onClick={(e) => {
         if (sub?.key === key && sub.by === "click") setSub(isManageChild(key) ? { key: "manage", by: "click" } : null);
         else if (key === "manage" && isManageChild(sub?.key)) setSub({ key: "manage", by: "click" });
-        else setSub({ key, by: "click", focus: inCard || e.detail === 0 });
+        else setSub({ key, by: "click", focus: e.detail === 0 });
       }}
       onPointerMove={hover(key)}
     >
       {glyph}
       <span className="truncate">{text}</span>
-      <ChevronRight size={14} className={`game-menu-arrow ml-auto shrink-0 ${inCard ? "text-white/60" : "text-muted"}`} aria-hidden="true" />
+      <ChevronRight size={14} className="game-menu-arrow ml-auto shrink-0 text-muted" aria-hidden="true" />
     </button>
   );
   const submenu = (key: Sub["key"], label: string, children: ReactNode, className = "", scrollable = false) => {
-    if (inCard) {
-      if (sub?.key !== key) return null;
-      return (
-        <div ref={isManageChild(key) ? nestedSubMenu : subMenu} className={`game-submenu in-card flex flex-col ${className}`} role="menu" aria-label={label}>
-          <button
-            type="button"
-            role="menuitem"
-            data-item
-            className="mb-1 flex items-center gap-1.5 rounded-lg border-b border-white/15 px-2 py-1.5 text-left text-xs font-semibold text-white/80 hover:bg-white/14 hover:text-white"
-            onClick={() => setSub(isManageChild(key) ? { key: "manage", by: "click" } : null)}
-          >
-            <ChevronLeft size={14} aria-hidden="true" />
-            <span>{label}</span>
-          </button>
-          {children}
-        </div>
-      );
-    }
     const here = places[key];
     const side = here?.side ?? "right";
     const isNested = isManageChild(key);
@@ -1016,19 +855,18 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
     }
   };
 
-  const inCardSub = inCard && sub !== null;
   const programsPanel = submenu(
     "programs",
     t`Choose executable`,
     <>
       <div className={SUBMENU_SCROLL} onScroll={haloMoved}>
         {found === null ? (
-          <button type="button" role="menuitem" data-item className={itemClass} disabled>
+          <button type="button" role="menuitem" data-item className={MENU_ITEM} disabled>
             <Trans>Looking for programs…</Trans>
           </button>
         ) : (
           [...found, ...picked.filter((p) => !found.includes(p))].map((p) => (
-            <button key={p} type="button" role="menuitemcheckbox" data-item className={itemClass} aria-checked={picked.includes(p)} title={p} onClick={() => togglePlay(p)}>
+            <button key={p} type="button" role="menuitemcheckbox" data-item className={MENU_ITEM} aria-checked={picked.includes(p)} title={p} onClick={() => togglePlay(p)}>
               <span className={MENU_CHECK}>{picked.includes(p) && <Check size={14} />}</span>
               {fileName(p)}
               {p !== fileName(p) && <span className="game-menu-path min-w-0 max-w-[180px] overflow-hidden text-ellipsis text-xs text-muted">{p.slice(0, -fileName(p).length - 1)}</span>}
@@ -1042,7 +880,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
         )}
       </div>
       <div className={SUBMENU_FOOT}>
-        <hr className={hrClass} />
+        <hr className={MENU_HR} />
         {item({ glyph: <FileSearch size={15} aria-hidden="true" />, text: t`Choose another…`, act: () => void chooseAnother() }, true)}
         {picked.length > 0 && item({ text: t`Let Quiver choose`, act: () => pick([]) }, true)}
       </div>
@@ -1057,15 +895,15 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       {manage.map((i) => (
         <Fragment key={i.text}>
           {item(i, "manage")}
-          {!inCard && i.sub === "steam" && steamChoices}
-          {!inCard && i.sub === "programs" && programsPanel}
+          {i.sub === "steam" && steamChoices}
+          {i.sub === "programs" && programsPanel}
         </Fragment>
       ))}
-      {manage.length > 0 && leave.length > 0 && <hr className={hrClass} />}
+      {manage.length > 0 && leave.length > 0 && <hr className={MENU_HR} />}
       {leave.map((i) => item(i, "manage"))}
       {(inLibrary || install) && (
         <>
-          <hr className={hrClass} />
+          <hr className={MENU_HR} />
           {item({ glyph: <Settings2 size={15} aria-hidden="true" />, text: t({ message: "All options…", comment: "Menu item, last under Manage: opens the app's page at its Manage tab" }), act: () => (askManage(entry.id), onOpen()) }, "manage")}
         </>
       )}
@@ -1078,7 +916,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       {playlists.length > 0 && (
         <div className={SUBMENU_SCROLL} onScroll={haloMoved}>
           {playlists.map((c) => (
-            <button key={c.key} type="button" role="menuitemcheckbox" data-item className={itemClass} aria-checked={on(c.key)} onClick={() => toggle(c.key)}>
+            <button key={c.key} type="button" role="menuitemcheckbox" data-item className={MENU_ITEM} aria-checked={on(c.key)} onClick={() => toggle(c.key)}>
               <span className={MENU_CHECK}>{on(c.key) && <Check size={14} />}</span>
               {c.name}
             </button>
@@ -1110,7 +948,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
         {(allTags.length > 0 || theirTags.length > 0) && (
           <div className={SUBMENU_SCROLL} onScroll={haloMoved}>
             {allTags.map((tag) => (
-              <button key={tag} type="button" role="menuitemcheckbox" data-item className={itemClass} aria-checked={hasTag(tag)} onClick={() => toggleTag(tag)}>
+              <button key={tag} type="button" role="menuitemcheckbox" data-item className={MENU_ITEM} aria-checked={hasTag(tag)} onClick={() => toggleTag(tag)}>
                 <span className={MENU_CHECK}>{hasTag(tag) && <Check size={14} />}</span>
                 {tag}
               </button>
@@ -1121,7 +959,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
                   <Trans comment="Heading in an app's Tags menu, over the tags the catalog gave it">From the catalog</Trans>
                 </div>
                 {theirTags.map((tag) => (
-                  <button key={tag} type="button" role="menuitemcheckbox" data-item className={itemClass} aria-checked={!hiddenOnApp(settings.hiddenTags, entry.id, tag)} onClick={() => toggleTheirs(tag)}>
+                  <button key={tag} type="button" role="menuitemcheckbox" data-item className={MENU_ITEM} aria-checked={!hiddenOnApp(settings.hiddenTags, entry.id, tag)} onClick={() => toggleTheirs(tag)}>
                     <span className={MENU_CHECK}>{!hiddenOnApp(settings.hiddenTags, entry.id, tag) && <Check size={14} />}</span>
                     {tagLabel(tag)}
                   </button>
@@ -1143,7 +981,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
           />
           {(allTags.length > 0 || theirTags.length > 0) && (
             <>
-              <hr className={hrClass} />
+              <hr className={MENU_HR} />
               {item({ glyph: <Tags size={15} aria-hidden="true" />, text: t({ message: "Manage tags…", comment: "Menu item: rename or delete the player's tags, in Settings" }), act: manageTags }, true)}
             </>
           )}
@@ -1153,34 +991,22 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       true,
     );
 
-  if (inCardSub) {
-    return (
-      <div ref={root} className="game-menu flex flex-col" data-arrows="" onKeyDown={keys}>
-        {sub.key === "manage" && managePanel}
-        {sub.key === "steam" && steamChoices}
-        {sub.key === "programs" && programsPanel}
-        {sub.key === "add" && addPanel}
-        {sub.key === "tags" && tagsPanel}
-      </div>
-    );
-  }
-
   return (
     <div ref={root} className="game-menu flex flex-col" data-arrows="" onKeyDown={keys} onPointerMoveCapture={track}>
-      {!inCard && main && <MainItem main={main} onClick={choose(main.act)} onPointerMove={hover()} />}
+      {main && <MainItem main={main} onClick={choose(main.act)} onPointerMove={hover()} />}
       {top.map((i) => item(i))}
-      {top.length > 0 && <hr className={hrClass} />}
-      {!inCard && item({ glyph: <Info size={15} aria-hidden="true" />, text: t`App page`, act: onOpen })}
-      {!inCard && openFolder && item(openFolder)}
+      {top.length > 0 && <hr className={MENU_HR} />}
+      {item({ glyph: <Info size={15} aria-hidden="true" />, text: t`App page`, act: onOpen })}
+      {openFolder && item(openFolder)}
       {opens("manage", t({ message: "Manage", comment: "Menu item opening an app's folder, shortcuts and uninstalling" }), <Folder size={15} aria-hidden="true" />)}
-      {!inCard && managePanel}
+      {managePanel}
       {inLibrary && (
         <>
-          <hr className={hrClass} />
+          <hr className={MENU_HR} />
           {opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
-          {!inCard && addPanel}
+          {addPanel}
           {opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}
-          {!inCard && tagsPanel}
+          {tagsPanel}
           {tickToggle && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
         </>
       )}
