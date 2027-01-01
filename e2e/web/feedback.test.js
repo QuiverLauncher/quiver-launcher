@@ -85,6 +85,46 @@ test(`not installed, the release is picked, or Not sure, before it's shared; a "
   }
 });
 
+/** Puts the caret at `at` in a text field, presses `key` for real, and says whether the field kept the focus, and where its caret is now. */
+async function arrow(page, field, at, key) {
+  await field.evaluate((el, at) => (el.focus(), el.setSelectionRange(at, at)), at);
+  await page.keyboard.press(key);
+  return field.evaluate((el) => ({ stayed: el === document.activeElement, caret: el.selectionStart }));
+}
+/** Lines alike, so the caret keeps its place in them from one to the next in any font. */
+const LINES = "ooo\nooo\nooo";
+
+test("a keyboard's arrows move the caret through a note's lines, and never leave it, even from its very start and end", async () => {
+  const s = await form({});
+  try {
+    const { page, note } = s;
+    await note.fill(LINES);
+    // From the middle line: a character or a line on.
+    for (const [key, caret] of [["ArrowLeft", 4], ["ArrowRight", 6], ["ArrowUp", 1], ["ArrowDown", 9]]) assert.deepEqual(await arrow(page, note, 5, key), { stayed: true, caret }, key);
+    for (const at of [0, LINES.length]) for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]) assert.ok((await arrow(page, note, at, key)).stayed, `${key} from ${at}`);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("on a Steam Deck's desktop, where the d-pad comes as the arrow keys, they move within a note and leave it from its edges", async () => {
+  const s = await form({});
+  try {
+    const { page, note } = s;
+    await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true });
+    // The stand-in hands events out on a timer of its own.
+    await page.evaluate(() => new Promise((r) => setTimeout(r)));
+    await note.fill(LINES);
+    for (const [key, caret] of [["ArrowLeft", 4], ["ArrowRight", 6], ["ArrowUp", 1], ["ArrowDown", 9]]) assert.deepEqual(await arrow(page, note, 5, key), { stayed: true, caret }, key);
+    // The end, and the middle of the first line and of the last. Nothing is left of the note to go to (input.test.js has Left).
+    for (const [key, at] of [["ArrowRight", LINES.length], ["ArrowUp", 1], ["ArrowDown", 9]]) assert.equal((await arrow(page, note, at, key)).stayed, false, `${key} from ${at}`);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("PC specs can be kept from other players, and aren't sent for feedback on another platform", async () => {
   const s = await form({ [ID]: { version: "1.0.0", releaseId: RELEASE, folder: "test-port", executables: [] } });
   try {
