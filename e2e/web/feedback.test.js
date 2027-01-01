@@ -217,13 +217,17 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
   }
 });
 
-test("an app removed from the catalog keeps its project link only when the site gives it, for that very app", async () => {
+test("an app removed from the catalog shows its project link and reason only when the site gives them, for that very app", async () => {
   const project = { provider: "gitea", host: "git.example.dev", repository: "owner/gone-port" };
   const id = "entry_gone-port";
+  // As long as the site allows, with a word that never ends and text that looks like markup.
+  const reason = `Moved to <b>another</b> place, see https://git.example.dev and [here](https://git.example.dev).\nSecond line. ${"w".repeat(380)}`;
   for (const { name, removed, linked } of [
-    { name: "kept by staff", removed: { id, project }, linked: true },
+    { name: "link only", removed: { id, project }, linked: true },
+    { name: "reason only", removed: { id, reason }, linked: false },
+    { name: "both", removed: { id, project, reason }, linked: true },
     { name: "nothing said", removed: undefined, linked: false },
-    { name: "another app's", removed: { id: "entry_other", project }, linked: false },
+    { name: "another app's", removed: { id: "entry_other", project, reason }, linked: false },
   ]) {
     const entry = {
       id,
@@ -261,6 +265,16 @@ test("an app removed from the catalog keeps its project link only when the site 
       assert.equal(await links.count(), linked ? 2 : 0, name);
       assert.equal(await notice.getByRole("link").count(), linked ? 1 : 0, name);
       for (const link of await links.all()) assert.equal(await link.getAttribute("href"), "https://git.example.dev/owner/gone-port", name);
+      const why = notice.locator(".removed-catalog-reason");
+      const shown = removed?.id === id && !!removed.reason;
+      assert.equal(await why.count(), shown ? 1 : 0, name);
+      if (shown) {
+        assert.equal(await why.locator("[dir=auto]").textContent(), reason, name);
+        for (const width of [1280, 420]) {
+          await page.setViewportSize({ width, height: 800 });
+          assert.equal(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth), true, `${name}: wraps at ${width}`);
+        }
+      }
       assert.deepEqual(s.errors, [], name);
     } finally {
       await s.close();

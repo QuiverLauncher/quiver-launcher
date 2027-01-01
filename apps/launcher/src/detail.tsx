@@ -66,6 +66,8 @@ export function useAppDetail(entry: Entry): {
    * link to show and nothing else, so no README or releases are read from it.
    */
   removedSource: Source | null;
+  /** Why an app left the catalog, when Quiver staff show it: plain text, as they wrote it. */
+  removedReason: string | undefined;
 } {
   const { client, library, providers } = useLauncher();
   const custom = library.find((i) => i.id === entry.id)?.custom;
@@ -73,10 +75,10 @@ export function useAppDetail(entry: Entry): {
   // One asked ahead (app-memory.ts) draws the page whole at once.
   const [detail, setDetail] = useState<Detail | null | undefined>(() => (own ? null : keptAnswer<Detail>(appKey.detail(entry.slug))));
   const [removed, setRemoved] = useState(false);
-  const [removedProject, setRemovedProject] = useState<RemovedApp | undefined>();
+  const [removedApp, setRemovedApp] = useState<RemovedApp | undefined>();
   useEffect(() => {
     setRemoved(false);
-    setRemovedProject(undefined);
+    setRemovedApp(undefined);
     if (own) return;
     let live = true;
     // The README with it, not after it.
@@ -91,7 +93,7 @@ export function useAppDetail(entry: Entry): {
         if (!live) return;
         if (err instanceof ApiError && err.status === 404) {
           setRemoved(true);
-          setRemovedProject(err.removed);
+          setRemovedApp(err.removed);
         }
         setDetail(null);
       },
@@ -142,11 +144,9 @@ export function useAppDetail(entry: Entry): {
     return () => void (live = false);
   }, [customKey, providers, source]);
   // Only for the app on screen: its address may have been another's.
-  const removedSource = useMemo(
-    () => (removedProject?.id === entry.id ? sourceOf(removedProject.project.provider, removedProject.project.repository, removedProject.project.host) : null),
-    [removedProject, entry.id],
-  );
-  return { source, detail, repoInfo, removed, removedSource };
+  const kept = removedApp?.id === entry.id ? removedApp : undefined;
+  const removedSource = useMemo(() => (kept?.project ? sourceOf(kept.project.provider, kept.project.repository, kept.project.host) : null), [kept]);
+  return { source, detail, repoInfo, removed, removedSource, removedReason: kept?.reason };
 }
 
 /** The catalog's apps for one the player added from its repository, once the catalog lists it. */

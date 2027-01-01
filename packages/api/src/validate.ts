@@ -39,11 +39,29 @@ function removedProject(data: unknown): RemovedApp["project"] | undefined {
   return parseRepository(`https://${hostOf(project)}/${repository}`, provider)?.repository === repository ? project : undefined;
 }
 
-/** `removed` in an app's 404: undefined when it isn't there, or isn't whole. */
+/** The most the site sends of a reason (its removedAppRules.ts). */
+const REASON_MAX = 500;
+/** A removed app's reason as plain text: no control characters but line breaks, and no marks that turn text around. */
+function removedReason(data: unknown): string | undefined {
+  if (typeof data !== "string") return undefined;
+  const text = data
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/(?!\n)\p{Cc}/gu, " ")
+    .replace(/[^\S\n]*\n[^\S\n]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  // Cut by what's read as one character, so none is left half.
+  return (text.length > REASON_MAX ? text.slice(0, REASON_MAX).replace(/[\ud800-\udbff]$/, "").trimEnd() : text) || undefined;
+}
+
+/** `removed` in an app's 404: undefined when it isn't there, or has nothing to show. Each part is read on its own. */
 export function removedApp(data: unknown): RemovedApp | undefined {
   if (!isRecord(data) || !isRecord(data.removed) || typeof data.removed.id !== "string") return undefined;
   const project = removedProject(data.removed.project);
-  return project && { id: data.removed.id, project };
+  const reason = removedReason(data.removed.reason);
+  if (!project && !reason) return undefined;
+  return { id: data.removed.id, ...(project ? { project } : {}), ...(reason ? { reason } : {}) };
 }
 
 export function expectPage<T>(data: unknown, label: string): Page<T> {

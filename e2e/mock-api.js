@@ -874,7 +874,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       } catch (error) {
         return send({ error: { code: "INVALID_PARAMETERS", message: String(error.message) } }, 400);
       }
-      // An app that left the catalog is a 404 too, with its project when staff kept the link (the site's removedApps.ts).
+      // An app that left the catalog is a 404 too, with its project and reason when staff show them (the site's removedApps.ts).
       if (value === null) return send({ error: { code: "NOT_FOUND", message: "Not found" }, ...(path === "catalog:detail" && removedApps[slug] ? { removed: removedApps[slug] } : {}) }, 404);
       if (Array.isArray(value)) return send({ items: value });
       if (value && "continueCursor" in value) return send({ items: value.page, nextCursor: value.isDone ? null : value.continueCursor, isDone: value.isDone });
@@ -1000,9 +1000,9 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       consoles = next;
       brands = Object.fromEntries(consoles.map((c) => [c.id, c.brand]));
     },
-    /** Changes a catalog app as the site has it (its tags, say). */
     /** What the site still says of an app that left the catalog, with its 404. */
     setRemoved: (slug, removed) => (removedApps[slug] = removed),
+    /** Changes a catalog app as the site has it (its tags, say). */
     setEntry: (slug, changes) => Object.assign(entries.find((e) => e.slug === slug), changes),
     /** Adds apps to the catalog: `count` of them, named "App 1" on (after those added before), each with `overrides(i)`. */
     addApps(count, overrides = () => ({})) {

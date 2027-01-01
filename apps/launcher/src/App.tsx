@@ -2700,7 +2700,7 @@ function AppPage({
   }, [entry.id, installedAs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Apps the player added have no page on the site: no reviews or discussions there.
   const site = !isOwn(entry.id);
-  const { source, detail, repoInfo, removed, removedSource } = useAppDetail(entry);
+  const { source, detail, repoInfo, removed, removedSource, removedReason } = useAppDetail(entry);
   const [removedNoticeHidden, setRemovedNoticeHidden] = useState(() => {
     try {
       const raw = localStorage.getItem("quiver-removed-notice-hidden");
@@ -3876,6 +3876,15 @@ function AppPage({
                       <span className="text-muted">
                         <Trans>This app is no longer listed in the catalog. Installed copies still work, but updates, reviews, and discussions aren&apos;t available.</Trans>
                       </span>
+                      {removedReason && (
+                        // Quiver staff's own words: plain text, never read as Markdown or for links.
+                        <span className="removed-catalog-reason mt-0.5 flex flex-wrap items-start gap-x-1.5">
+                          {t({ message: "Reason", comment: "Before why an app was removed from the catalog, as Quiver staff wrote it" })}
+                          <span className="min-w-0 whitespace-pre-line text-strong [overflow-wrap:anywhere]" dir="auto">
+                            {removedReason}
+                          </span>
+                        </span>
+                      )}
                       {removedSource && (
                         <span className="removed-catalog-project mt-0.5 flex flex-wrap items-start gap-x-1.5">
                           {t({ message: "Source", comment: "Where an app's code is: a link to its repository" })}

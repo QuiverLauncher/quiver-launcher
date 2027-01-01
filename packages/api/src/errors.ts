@@ -1,12 +1,14 @@
 /**
- * What the site still says of an app that left the catalog, with its 404: where its project lives, only when Quiver
- * staff chose to keep that link. The site never says why an app went, nor that a link was held back.
+ * What the site still says of an app that left the catalog, with its 404: where its project lives and why it went,
+ * each only when Quiver staff chose to show it. The site never says that either was held back.
  */
 export type RemovedApp = {
   /** The app's id: check it's the app asked about before using the rest. */
   id: string;
   /** `host` for a Forgejo or Gitea site. */
-  project: { provider: string; host?: string; repository: string };
+  project?: { provider: string; host?: string; repository: string };
+  /** Why it went, as staff wrote it: plain text that may have line breaks, never HTML or Markdown. */
+  reason?: string;
 };
 
 /** A request the catalog, or a repository host, refused; the status and the message for the player. */

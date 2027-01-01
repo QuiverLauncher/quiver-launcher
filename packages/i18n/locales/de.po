@@ -11522,6 +11522,11 @@ msgstr "Bereit: eine gute Kopie"
 msgid "Ready: a good copy ({dump})"
 msgstr "Bereit: eine gute Kopie ({dump})"
 
+#. Before why an app was removed from the catalog, as Quiver staff wrote it
+#: ../../apps/launcher/src/App.tsx
+msgid "Reason"
+msgstr "Grund"
+
 #. Library sidebar heading: apps played or added in the last two weeks
 #. Library sort: the app played, added, installed or updated most lately first, whichever was latest
 #: ../../apps/launcher/src/sidebar.ts
