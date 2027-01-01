@@ -36,6 +36,7 @@ import type { LibraryView } from "./view";
 import { nearestInterfaceSize, pageZoom } from "./zoom";
 import { applySafeArea } from "./safe-area";
 import { setupFileText } from "./port-setup";
+import { isSubGameReady } from "./packs";
 import { copiesNeeded, ezSetupOff, launchCopies, portFilesFor, withWrongInput } from "./own-copy";
 import { reportSaveLocations, reportSaveWarning, savesChanged, savesOf, savesOn, savesOnComputer } from "./saves";
 import { reportMissedPrograms, startPatterns } from "./start-programs";
@@ -333,6 +334,10 @@ export type SetUpCopyRequest = {
   portGameId?: string;
   /** Canonical catalog game id when setting up a sub-game inside a multi-game pack. */
   gameId?: string;
+  /** The setup step refused a file: only what's needed is asked for, not the optional files offered before it ran. */
+  neededOnly?: boolean;
+  /** Files skipped since the player pressed Play: not offered again before the game starts. */
+  skipped?: string[];
   /** When set, only setup files whose `portInput` (or `id`) is in this list are asked for. */
   scopedInputIds?: string[];
   /** Lead `games[].id` when prompting the player to pick a console edition (`edition_of`). */
@@ -476,8 +481,8 @@ export type Launcher = {
    * (shortcut_play.rs); what Play would ask the player about first, the shortcut says to do in Quiver instead.
    */
   /** `ownLauncher`: open the app's own launcher window first (true) or go straight in (false); unset, as the app's
-   * Launch options and Settings say. */
-  play: (id: string, executable?: string, withoutCopy?: boolean, shortcut?: ShortcutPlay, ownLauncher?: boolean, pack?: { portGameId?: string; gameId?: string }) => Promise<void>;
+   * Launch options and Settings say. `skipped`: the optional files the player skipped on the way here (SetUpCopyRequest). */
+  play: (id: string, executable?: string, withoutCopy?: boolean, shortcut?: ShortcutPlay, ownLauncher?: boolean, pack?: { portGameId?: string; gameId?: string }, skipped?: string[]) => Promise<void>;
   /** Finds the files an installed app's own setup step needs, as Play does, so its page says so before Play is pressed. */
   checkPortFiles: (id: string) => Promise<void>;
   /** What each installed app's own setup step asks, as `checkPortFiles` found it: one for the app, or one a game of a pack the player answered for. */
@@ -2456,17 +2461,24 @@ async function prepareOptionsOf(entry: Entry | undefined, saved: Install, setupF
 }
 
 /**
- * The files an install's own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
- * the catalog's, rather than the step run to fail without them. Nothing when there's nothing to ask or to let go.
+ * The files an install's own setup step takes and the player hasn't given, whatever the catalog asks for: asked for with
+ * the catalog's, rather than the step run to fail without the ones it needs. With a pack's `manifest`, the optional files
+ * of its other games that are set up too, so looking again for one game, or for none, doesn't lose them. Nothing when there's nothing to ask or to let go.
  */
-async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFile: string | undefined, portGameId?: string): Promise<SetupFile[] | undefined> {
+async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFile: string | undefined, manifest: ManifestGames | null, portGameId?: string): Promise<SetupFile[] | undefined> {
   const starting = portStarting(entry, saved, setupFile, portGameId);
-  const [prepMissing, gameMissing] = await Promise.all([
+  const gameFiles = (game: string) =>
+    native.portGameMissing(saved.folder, saved.dir, Boolean(saved.wine), portStarting(entry, saved, setupFile, game)).catch(() => null);
+  const games = (manifest?.games ?? []).flatMap((g) => [g, ...g.editions.filter((e) => e.id !== g.id)]);
+  const setUp = games.filter((g) => entry && g.id !== portGameId && g.optionalInputs?.length && isSubGameReady(entry, saved, g));
+  const [prepMissing, gameMissing, ...others] = await Promise.all([
     native.portPrepareMissing(saved.folder, saved.dir, Boolean(saved.wine), starting).catch(() => null),
-    portGameId ? native.portGameMissing(saved.folder, saved.dir, Boolean(saved.wine), starting).catch(() => null) : Promise.resolve(null),
+    portGameId ? gameFiles(portGameId) : Promise.resolve(null),
+    ...setUp.map((g) => gameFiles(g.id)),
   ]);
   const merged = [...(gameMissing ?? [])];
-  for (const m of prepMissing ?? []) if (!merged.some((x) => x.id === m.id)) merged.push(m);
+  const optional = others.flatMap((found) => (found ?? []).filter((m) => m.optional));
+  for (const m of [...(prepMissing ?? []), ...optional]) if (!merged.some((x) => x.id === m.id)) merged.push(m);
   const asked = portFilesFor(entry, saved, merged);
   return asked.length || saved.portFiles?.length ? asked : undefined;
 }
@@ -4773,13 +4785,14 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         return;
       }
       const setupFile = slug ? await setupFileText(client, slug) : undefined;
-      const [asked, options] = await Promise.all([portFilesAsked(catalog[id], saved, setupFile), prepareOptionsOf(catalog[id], saved, setupFile)]);
+      const manifest = await loadManifestGames(catalog[id]).catch(() => null);
+      const [asked, options] = await Promise.all([portFilesAsked(catalog[id], saved, setupFile, manifest), prepareOptionsOf(catalog[id], saved, setupFile)]);
       setPrepareOptions((all) => (options.length || all[id]?.length ? { ...all, [id]: options } : all));
       // Only when what's asked changed: the page asks each time it opens.
-      const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id);
+      const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id && f.required === b[n].required);
       if (asked && !same(asked, saved.portFiles)) setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
     },
-    async play(id, executable, withoutCopy, shortcut, ownLauncher, pack) {
+    async play(id, executable, withoutCopy, shortcut, ownLauncher, pack, skipped) {
       /**
        * A shortcut's app doesn't start: with what to say, which a Quiver the shortcut started shows its window for
        * first, so it stays open with it rather than quitting with nothing left to do.
@@ -4859,7 +4872,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           gameMissingIds = missing.map((m) => m.id);
           scopedInputIds = gameMissingIds;
         }
-        const asked = await portFilesAsked(catalog[id], saved, setupFile, activePortGameId);
+        const asked = await portFilesAsked(catalog[id], saved, setupFile, manifest, activePortGameId);
         if (asked) {
           portFiles = asked;
           setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
@@ -4879,6 +4892,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ...(activePortGameId ? { portGameId: activePortGameId } : {}),
           ...(pack?.gameId ? { gameId: pack.gameId } : {}),
           ...(scopedInputIds?.length ? { scopedInputIds } : {}),
+          ...(skipped?.length ? { skipped } : {}),
           ...(shortcut ? { shortcut } : {}),
         });
       }
@@ -4891,6 +4905,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             id,
             play: true,
             options,
+            ...(skipped?.length ? { skipped } : {}),
             ...(activePortGameId ? { portGameId: activePortGameId } : {}),
             ...(pack?.gameId ? { gameId: pack.gameId } : {}),
             ...(shortcut ? { shortcut } : {}),
@@ -5041,6 +5056,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
                   setUpCopy({
                     id,
                     play: true,
+                    neededOnly: true,
+                    ...(skipped?.length ? { skipped } : {}),
                     ...(activePortGameId ? { portGameId: activePortGameId } : {}),
                     ...(pack?.gameId ? { gameId: pack.gameId } : {}),
                     ...(shortcut ? { shortcut } : {}),

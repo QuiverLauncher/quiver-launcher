@@ -67,6 +67,8 @@ pub struct EditionInfo {
     pub console: String,
     pub has_args: bool,
     pub inputs: Vec<String>,
+    /// Those of `inputs` the game does without.
+    pub optional_inputs: Vec<String>,
     pub saves: Vec<String>,
 }
 
@@ -79,6 +81,8 @@ pub struct ResolvedGame {
     pub console: Option<String>,
     pub has_args: bool,
     pub inputs: Vec<String>,
+    /// Those of `inputs` the game does without.
+    pub optional_inputs: Vec<String>,
     pub saves: Vec<String>,
     /// Populated when this game has 2+ console editions (`edition_of`); empty otherwise.
     pub editions: Vec<EditionInfo>,
@@ -139,6 +143,8 @@ pub fn resolved_games(m: &Manifest) -> ManifestGames {
     if all.len() < 2 {
         return ManifestGames { kind: "single".into(), games: Vec::new() };
     }
+    let optional: HashSet<String> = crate::port_inputs::list(m).into_iter().filter(|i| i.optional).map(|i| i.id).collect();
+    let optional_of = |g: &PortGame| g.inputs.iter().filter(|id| optional.contains(*id)).cloned().collect::<Vec<_>>();
     // Map lead candidates: entries without `edition_of`.
     let lead_consoles: BTreeMap<&str, Option<&str>> = all.iter().filter(|g| g.edition_of.is_none()).map(|g| (g.id.as_str(), g.console.as_deref())).collect();
     let mut editions_by_lead: BTreeMap<String, Vec<&PortGame>> = BTreeMap::new();
@@ -175,6 +181,7 @@ pub fn resolved_games(m: &Manifest) -> ManifestGames {
                     console: lead_console.clone(),
                     has_args: !g.args.is_empty(),
                     inputs: g.inputs.clone(),
+                    optional_inputs: optional_of(g),
                     saves: g.saves.clone(),
                 });
                 for e in others {
@@ -185,6 +192,7 @@ pub fn resolved_games(m: &Manifest) -> ManifestGames {
                             console: c.clone(),
                             has_args: !e.args.is_empty(),
                             inputs: e.inputs.clone(),
+                            optional_inputs: optional_of(e),
                             saves: e.saves.clone(),
                         });
                     }
@@ -197,6 +205,7 @@ pub fn resolved_games(m: &Manifest) -> ManifestGames {
             console: g.console.clone(),
             has_args: !g.args.is_empty(),
             inputs: g.inputs.clone(),
+            optional_inputs: optional_of(g),
             saves: g.saves.clone(),
             editions,
         });
@@ -748,13 +757,15 @@ mod tests {
         let editions = manifest(
             r#"{"format":1,"games":[
                 {"id":"sw","name":"My Game","console":"switch","inputs":["sw"]},
-                {"id":"ps4","name":"My Game Complete","console":"ps4","inputs":["ps4"],"edition_of":"sw"}
-            ]}"#,
+                {"id":"ps4","name":"My Game Complete","console":"ps4","inputs":["ps4","music"],"edition_of":"sw"}
+            ],"inputs":[{"id":"sw"},{"id":"ps4"},{"id":"music","optional":true}]}"#,
         );
         let res = resolved_games(&editions);
         assert_eq!(res.kind, "editions");
         assert_eq!(res.games.len(), 1);
         assert_eq!(res.games[0].editions.len(), 2);
+        assert!(res.games[0].optional_inputs.is_empty());
+        assert_eq!(res.games[0].editions[1].optional_inputs, ["music"]);
 
         // Invalid edition_of (duplicate console) falls back to standalone entry in pack.
         let dup = manifest(

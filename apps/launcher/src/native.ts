@@ -240,6 +240,8 @@ export type EditionInfo = {
   console: string;
   hasArgs: boolean;
   inputs: string[];
+  /** Those of `inputs` the game does without. */
+  optionalInputs?: string[];
   saves: string[];
 };
 /** One playable game declared in `recomplauncher.json`'s `games[]`. */
@@ -249,6 +251,8 @@ export type ResolvedGame = {
   console: string | null;
   hasArgs: boolean;
   inputs: string[];
+  /** Those of `inputs` the game does without. */
+  optionalInputs?: string[];
   saves: string[];
   editions: EditionInfo[];
 };
@@ -270,7 +274,7 @@ export type PrepareOption = { id: string; label: string; note: string | null; li
 export type PrepareOptions = { scope: string | null; perGame: boolean; ask: boolean; options: PrepareOption[] };
 /** The player's answers by option, for each `scope` ("" for none); `license`, the address of the one they were shown. */
 export type PrepareAnswers = Record<string, Record<string, { on: boolean; license?: string }>>;
-/** A file the port's own setup step needs that the player hasn't given (port_prepare.rs). */
+/** A file the port's own setup step takes that the player hasn't given (port_prepare.rs). */
 export type MissingInput = {
   id: string;
   label: string;
@@ -278,6 +282,8 @@ export type MissingInput = {
   folder: boolean;
   orFolder: boolean;
   asGiven: boolean;
+  /** The port does without it: offered, never waited for. */
+  optional: boolean;
   extensions: string[];
 };
 /** A file the setup step says is wrong, why (in the port's words, or empty), and what to ask for again. */
@@ -562,7 +568,7 @@ export const native = {
   /** The resolved `games[]` (pack or console editions) declared by a port's `recomplauncher.json`, if any. */
   portManifestGames: (folder: string, dir: string | undefined, setupFile: string | undefined) =>
     invoke<ManifestGames | null>("port_manifest_games", { folder, dir, setupFile }),
-  /** The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet. */
+  /** The files a specific game/edition in a multi-game/edition port takes that haven't been provided yet, optional ones marked so. */
   portGameMissing: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>
     invoke<MissingInput[]>("port_game_missing", { folder, dir, wine, launch }),
   portPrepareMissing: (folder: string, dir: string | undefined, wine: boolean, launch: LaunchOptions) =>

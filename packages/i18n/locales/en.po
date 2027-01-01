@@ -1171,6 +1171,14 @@ msgstr "{name} needs your own copy of the game to run. Choose the folder with th
 msgid "{name} needs your own copy of the game to run. Choose the ROM, and Quiver checks it and puts it where {name} needs it."
 msgstr "{name} needs your own copy of the game to run. Choose the ROM, and Quiver checks it and puts it where {name} needs it."
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this."
+msgstr "{name} plays without this."
+
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this. You can add it later from the app's page."
+msgstr "{name} plays without this. You can add it later from the app's page."
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} updates with its own setup program. Quiver opens it, and you finish it there."
 msgstr "{name} updates with its own setup program. Quiver opens it, and you finish it there."

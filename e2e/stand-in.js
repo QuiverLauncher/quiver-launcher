@@ -403,6 +403,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
             attached.add(g.id);
           }
         }
+        const optionalInputs = (g) => (g.inputs ?? []).filter((id) => m.inputs?.some((i) => i?.id === id && i.optional === true));
         const resolved = [];
         for (const g of m.games) {
           if (!g?.id || !g?.name || attached.has(g.id)) continue;
@@ -413,6 +414,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
             console: g.console ?? null,
             hasArgs: Array.isArray(g.args) && g.args.length > 0,
             inputs: Array.isArray(g.inputs) ? g.inputs : [],
+            optionalInputs: optionalInputs(g),
             saves: Array.isArray(g.saves) ? g.saves : [],
             editions: eds
               ? [g, ...eds].map((e) => ({
@@ -421,6 +423,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
                   console: e.console,
                   hasArgs: Array.isArray(e.args) && e.args.length > 0,
                   inputs: Array.isArray(e.inputs) ? e.inputs : [],
+                  optionalInputs: optionalInputs(e),
                   saves: Array.isArray(e.saves) ? e.saves : [],
                 }))
               : [],
@@ -447,11 +450,12 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
         const own = new Set(Array.isArray(target.inputs) ? target.inputs : []);
         const given = new Set((launch.copies ?? []).map((c) => c.portInput).filter(Boolean));
         return m.inputs
-          .filter((i) => i?.id && !i.optional && (own.has(i.id) || !claimed.has(i.id)) && !given.has(i.id))
+          .filter((i) => i?.id && (!i.optional || claimed.has(i.id)) && (own.has(i.id) || !claimed.has(i.id)) && !given.has(i.id))
           .map((i) => ({
             id: i.id,
             label: i.label ?? i.id,
             help: i.help ?? null,
+            optional: i.optional === true,
             folder: Array.isArray(i.formats) && i.formats.every((f) => f.type === "folder"),
             orFolder: Array.isArray(i.formats) && i.formats.some((f) => f.type === "folder") && i.formats.some((f) => f.type !== "folder"),
             asGiven: i.role === "other",

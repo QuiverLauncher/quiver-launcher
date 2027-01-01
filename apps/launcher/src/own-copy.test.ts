@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetupFile } from "@quiverlauncher/api";
-import { copiesNeeded, copyFoldersFor, delivered, EVERY_CONSOLE, launchCopies, nameWords, portFilesFor, rankCopies, setupFiles, withWrongInput, sizeText, withCopyFolder } from "./own-copy";
+import { copiesNeeded, copyFoldersFor, copyOffered, delivered, EVERY_CONSOLE, launchCopies, nameWords, portFilesFor, rankCopies, setupFiles, withWrongInput, sizeText, withCopyFolder } from "./own-copy";
 
 describe("copy folders", () => {
   const folders = { n64: ["D:/roms/n64", "E:/n64"], ps1: ["D:/roms/ps1"], [EVERY_CONSOLE]: ["D:/roms", "E:/n64"] };
@@ -161,7 +161,7 @@ describe("own copy", () => {
 });
 
 describe("what the port's own setup step needs", () => {
-  const missing = (id: string, more = {}) => ({ id, label: "Your base game", help: null, folder: false, orFolder: false, asGiven: false, extensions: ["nsp"], ...more });
+  const missing = (id: string, more = {}) => ({ id, label: "Your base game", help: null, folder: false, orFolder: false, asGiven: false, optional: false, extensions: ["nsp"], ...more });
   const copy = { path: "D:/g.nsp", at: 1 };
 
   it("is asked for at Play, and handed to the step by the port's name for it", () => {
@@ -204,6 +204,30 @@ describe("what the port's own setup step needs", () => {
     expect(copiesNeeded(entry, after, "windows")).toEqual([dlc]);
     const never = withWrongInput(undefined, {}, { id: "dlc", reason: "none given", input: missing("dlc") });
     expect(copiesNeeded(undefined, never, "windows").map((f) => f.id)).toEqual(["port-dlc"]);
+  });
+
+  it("offers a file the port calls optional without waiting for it", () => {
+    const portFiles = portFilesFor(undefined, {}, [missing("game"), missing("soundtrack", { optional: true, extensions: ["mp3"] })]);
+    expect(portFiles.map((f) => [f.id, f.required])).toEqual([["port-game", undefined], ["port-soundtrack", false]]);
+    const offered = (install: Parameters<typeof copyOffered>[1]) => portFiles.filter((f) => copyOffered(f, install)).map((f) => f.id);
+    expect(copiesNeeded(undefined, { portFiles }, "windows").map((f) => f.id)).toEqual(["port-game"]);
+    expect(offered({})).toEqual(["port-soundtrack"]);
+    // Chosen: no longer offered, and passed like any other.
+    const copies = { "port-game": copy, "port-soundtrack": { path: "D:/m.mp3", at: 1 } };
+    expect(offered({ copies })).toEqual([]);
+    expect(launchCopies(undefined, { portFiles, copies })).toContainEqual({ portInput: "soundtrack", path: "D:/m.mp3" });
+    // In the catalog's words, and its say on whether it's needed.
+    const known: SetupFile = { id: "st", portInput: "soundtrack", label: "Soundtrack", required: false, accepted: [] };
+    const entry = { launcher: { setupFiles: [known] } } as unknown as Parameters<typeof setupFiles>[0];
+    expect(portFilesFor(entry, {}, [missing("soundtrack", { optional: true, extensions: ["mp3"] })])).toEqual([{ ...known, extensions: ["mp3"] }]);
+  });
+
+  it("keeps the catalog's own files when all the port asks for is optional", () => {
+    const rom: SetupFile = { id: "rom", label: "Game ROM", destination: "rom.z64", accepted: [] };
+    const entry = { launcher: { setupFiles: [rom] } } as unknown as Parameters<typeof setupFiles>[0];
+    const portFiles = portFilesFor(entry, {}, [missing("soundtrack", { optional: true })]);
+    expect(setupFiles(entry, "windows", { portFiles }).map((f) => f.id)).toEqual(["rom", "port-soundtrack"]);
+    expect(copiesNeeded(entry, { portFiles }, "windows")).toEqual([rom]);
   });
 
   it("takes the kinds of file the installed port takes, over a catalog entry from a release that took fewer", () => {
