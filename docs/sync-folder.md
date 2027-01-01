@@ -77,3 +77,9 @@ it is treated as a file from a stranger, as one from the account is ([cloud save
   computer already keeps the app's saves in, another folder is shown to the player first, and only saves come out.
 - Links in the folder aren't followed, and a folder full of other things costs a bounded amount of looking.
 - Nothing in the folder is removed but backups that read as the app's own, beyond the newest 5.
+
+## An app moved to its new listing
+
+The folder keeps backups by app, so a move to the listing that replaced an app's own (see
+[Cloud saves](cloud-saves.md#an-app-moved-to-its-new-listing)) checks the old listing's before it and the new one's
+after it, with the same question as before play. The old listing's backups stay in the folder.

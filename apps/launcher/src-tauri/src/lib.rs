@@ -36,6 +36,7 @@ mod provider_http;
 #[cfg_attr(target_os = "android", allow(dead_code))]
 mod sandbox;
 mod saves;
+mod saves_move;
 mod script;
 mod secrets;
 mod session;
@@ -1354,6 +1355,34 @@ async fn saves_backup(data: State<'_, Data>, running: State<'_, Running>, of: Sa
         return Err(saves::NO_SAVES.into());
     }
     Ok(made)
+}
+
+/// Takes an app's save backups, and what Quiver knows of its saves, over to the app that replaced its listing
+/// (move-listing.ts), after a backup of the saves as they are now. The old listing keeps its own until `saves_retire`.
+#[tauri::command]
+async fn saves_move(data: State<'_, Data>, running: State<'_, Running>, of: SavesOf, to: SavesOf) -> Result<usize, String> {
+    if running.has(&of.id) || running.has(&to.id) {
+        return Err(CLOSE_FIRST.into());
+    }
+    let (roots, store, os) = saves_at(&data, &of)?;
+    let (_, new_store, _) = saves_at(&data, &to)?;
+    if store == new_store {
+        return Err("An app can't replace itself.".into());
+    }
+    let state = saves::state(&store);
+    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    saves_reach(&store, &state, &places)?;
+    saves::backup(&store, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "update", os })?;
+    saves_move::take_over(&store, &new_store, &to.id, &places, &saves::catalog_templates(&to.locations, os))
+}
+
+/// Sets the old listing's backups aside once its game is the new one's and has them all (`saves_move`).
+#[tauri::command]
+async fn saves_retire(data: State<'_, Data>, id: String, to: String) -> Result<(), String> {
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let store = |id: &str| data.0.join("saves").join(saves::store_name(id));
+    saves_move::retire(&store(&id), &store(&to))
 }
 
 /// The folders restoring a backup would write to that this computer doesn't keep the app's saves in yet, for the
@@ -5054,6 +5083,8 @@ pub fn run() {
             open_folder,
             saves_info,
             saves_backup,
+            saves_move,
+            saves_retire,
             saves_restore,
             saves_restore_plan,
             saves_remove,

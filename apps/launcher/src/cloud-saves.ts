@@ -253,7 +253,7 @@ export async function fetchCopy(of: SavesOf, copy: CloudCopy, via: { api: CloudA
 }
 
 /** Sends the backup of the saves as they are now, when there is one the account doesn't have. */
-export async function sendCurrent(of: SavesOf, entryId: string, via: { api: CloudApi; native: Native }): Promise<Sent | null> {
+export async function sendCurrent(of: SavesOf, entryId: string, via: { api: CloudApi; native: Native; manual?: boolean }): Promise<Sent | null> {
   const [state, info] = await Promise.all([via.native.savesCloud(of), via.native.savesInfo(of)]);
   if (state.off || state.hold || !state.hash || state.hash === state.synced) return null;
   // Only a backup of the saves as they are: an older one, or what a restore replaced, isn't where the player is.
@@ -276,6 +276,8 @@ export type Conflict = {
    * is told both versions before choosing it, and can update first.
    */
   newer?: { cloud: string; here: string };
+  /** Asked as the app is moved to its new listing (move-listing.ts), not before it starts. */
+  moving?: true;
 };
 
 /**
@@ -304,7 +306,7 @@ export type Elsewhere = {
   from?: "folder";
 };
 
-const within = <T>(work: Promise<T>, ms: number) => Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms))]);
+export const within = <T>(work: Promise<T>, ms: number) => Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer in ${ms / 1000} s`)), ms))]);
 
 /**
  * Before an app starts: brings its saves in line with the account's. Resolves to whether to start it ("stop" only

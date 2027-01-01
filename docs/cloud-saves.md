@@ -171,3 +171,21 @@ saves in other places, so a backup from the other system is put in this system's
 catalog's places pair up in the order they're listed, a system's first with the other's first (`moves` in saves.rs).
 Without that the two stay apart in the account. The player's "These saves work on my other systems too" is about
 their computers and isn't offered on Android. There is no sync folder on Android, and nothing about where apps save is reported from it.
+
+## An app moved to its new listing
+
+When staff name the listing that replaced an archived one, the player can move their install to it from the old one's
+page (`apps/launcher/src/move-listing.ts`). Copies in the account belong to one listing, so:
+
+- **Before the move**, the saves here are brought in line with the old listing's copies, with the same check and
+  question as Play (`inLineBefore`). The site says `allowed: false` for an archived app, which Play leaves at that; the
+  move reads the copies anyway. It never sends or removes any there. When the account can't be reached, nothing is moved
+  until the player says to go on without the check; signed out, the question says so from the start.
+- **The backups on the computer** are copied to the new listing's, each checked, and the old set is set aside as
+  `<app>.moved-1` beside it (`saves_move.rs`). Nothing is deleted. Where the app saves, cloud saves being off for it, and
+  the switch for other systems come along.
+- **After the move**, the newest backup is sent to the new listing (`inLineAfter`, `sentAfter`). When another computer
+  moved first and sent its own, the player is asked as before play. Until the two have been compared, no backup of this
+  computer's is sent over them (`unmet`): Play asks again. One that couldn't be sent goes with the next backup or Play.
+
+The old listing's copies stay in the account until the player removes them.

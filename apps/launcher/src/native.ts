@@ -629,6 +629,13 @@ export const native = {
   savesInfo: (of: SavesOf) => invoke<SavesInfo | null>("saves_info", { of }),
   /** Backs up an app's saves if they changed; null when there was nothing new. Fails while the app runs. */
   savesBackup: (of: SavesOf, reason: "manual" | "update" | "uninstall") => invoke<SaveBackup | null>("saves_backup", { of, reason }),
+  /**
+   * Backs up an app's saves, then copies every backup to the app that replaced its listing (saves_move.rs). Rejects
+   * with what to say, the old app's backups and saves as they were.
+   */
+  savesMove: (of: SavesOf, to: SavesOf) => invoke<number>("saves_move", { of, to }),
+  /** Sets the old listing's backups aside, once the new one has them all. */
+  savesRetire: (id: string, to: string) => invoke<void>("saves_retire", { id, to }),
   /** Puts a backup back, after backing up what's there; resolves to how many files. */
   /**
    * The folders restoring a backup would write to that this computer doesn't keep the app's saves in yet, for the

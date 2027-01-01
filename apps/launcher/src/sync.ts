@@ -49,6 +49,8 @@ export function joinAccount(local: LibraryItem[], account: string): LibraryItem[
   return local.flatMap((item) => {
     if (item.local) return [item];
     if (item.account) return item.account === account ? [item] : [];
+    // One whose listing was replaced: gone from this computer's library, never from the account (move-listing.ts).
+    if (item.removed) return [item];
     return [{ ...item, account, pending: { added: true } }];
   });
 }

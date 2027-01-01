@@ -73,10 +73,13 @@ describe("sync.ts property invariants", () => {
         }
         // Foreign non-local items are removed.
         for (const item of joined) {
-          if (!item.local) expect(item.account).toBe(ACCOUNT);
+          if (!item.local && !(item.removed && !item.account)) expect(item.account).toBe(ACCOUNT);
         }
+        // One whose listing was replaced stays out of the account, as it is.
+        const replaced = (i: LibraryItem) => !i.local && !i.account && i.removed;
+        expect(joined.filter(replaced)).toEqual(local.filter(replaced));
         // Guest (account-less, non-local) items join the account with pending.added.
-        for (const item of local.filter((i) => !i.local && !i.account)) {
+        for (const item of local.filter((i) => !i.local && !i.account && !i.removed)) {
           const found = joined.find((j) => j.id === item.id);
           expect(found?.account).toBe(ACCOUNT);
           expect(found?.pending?.added).toBe(true);
