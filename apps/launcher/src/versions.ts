@@ -3,8 +3,9 @@
  * quiverlauncher.com knows, each verified, unverified or blocked.
  */
 import { t } from "@lingui/core/macro";
-import { tierOf, type Asset, type Feedback, type FeedbackTier, type HistoryRelease, type Release, type ReleaseScan, type UnverifiedRelease, type Withdrawn } from "@quiverlauncher/api";
+import { tierOf, type Asset, type Feedback, type FeedbackTier, type HistoryRelease, type Os, type Release, type ReleaseScan, type UnverifiedRelease, type Withdrawn } from "@quiverlauncher/api";
 import type { ReleaseState } from "@quiverlauncher/ui";
+import { markedElsewhere } from "./assets";
 
 /**
  * A release in Change version: verified (published on the site), or not.
@@ -199,6 +200,14 @@ export function installedFile(checksum: string | undefined, release: Pick<Releas
  */
 export const insteadOf = (releases: Release[], failed: string, installed: { version: string; releasedAt?: number } | undefined, fits: (release: Release) => boolean) =>
   releases.find((r) => bare(r.version) !== bare(failed) && (!installed || (bare(r.version) !== bare(installed.version) && cameAfter(r, installed))) && fits(r));
+
+/** Under a file marked for another system, where the player can pick one anyway: nothing for any other file. */
+export const elsewhereNote = (asset: Asset, os: Os) =>
+  !markedElsewhere(asset, os)
+    ? undefined
+    : os === "android"
+      ? t({ message: "Not marked for this device", comment: "Under a release file marked for another system, on Android" })
+      : t({ message: "Not marked for this computer", comment: "Under a release file marked for another system" });
 
 /** How many players said a version runs great, has minor or major issues, or doesn't run. */
 export type Said = Record<FeedbackTier, number>;

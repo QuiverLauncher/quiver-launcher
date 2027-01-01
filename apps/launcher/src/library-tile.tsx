@@ -291,7 +291,7 @@ const Tile = memo(function Tile({
   // Play, or Get, as the large round button in the card's corner, which the names make room for (app.css).
   const round = !busy && !pulled && Boolean(install || gettable);
   const open = () => onOpen(entry.packParent ?? entry);
-  const get = (e: Entry) => void now.current.get(entry.packParent ?? e);
+  const get = (e: Entry) => now.current.get(entry.packParent ?? e);
   const pack = entry.packGame ? { portGameId: entry.packGame.portGameId, gameId: entry.packGame.gameId } : undefined;
   const play = () => void now.current.play(entry.id, undefined, undefined, undefined, undefined, pack);
   // Plain names for the sentences below to put in place.
@@ -482,7 +482,7 @@ const Tile = memo(function Tile({
                       type="button"
                       className="tile-fix flex w-full min-w-0 flex-1 items-center justify-center gap-1.5 rounded-l-lg bg-accent px-2.5 py-2 text-[13px] font-semibold text-on-accent shadow-none hover:bg-accent-hover focus-visible:bg-accent-hover in-[.size-small]:px-2 in-[.size-small]:py-1.5 in-[.size-small]:text-xs [&>span]:min-w-0 [&>span]:truncate [&>svg]:shrink-0 in-[.size-small]:[&>svg]:hidden"
                       title={wayOffLabel(install!, latest.verified!)}
-                      onClick={() => (pinned && now.current.setUpdates(entry.id, undefined), get(latest))}
+                      onClick={async () => (await get(latest)) === "installed" && pinned && now.current.setUpdates(entry.id, undefined)}
                     >
                       <Download size={15} aria-hidden="true" />
                       <span>{wayOffLabel(install!, latest.verified!)}</span>

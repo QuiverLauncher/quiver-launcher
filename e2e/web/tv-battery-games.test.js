@@ -880,6 +880,44 @@ test("a release with several files for this computer: TV mode's own Which downlo
   }
 });
 
+test("a release with only other systems' files says there's no download in TV mode, and doesn't ask which", async () => {
+  const others = (api) => api.setReleases("test-port", releaseOf(asset("Port-linux.tar.gz", "linux"), asset("Port-macos.zip", "macos")));
+  const s = await tv({ library: [item(PORT, "test-port")] }, { config: { os: "windows", arch: "x64" }, prepare: others });
+  try {
+    await toPage(s, "Discover");
+    await toTile(s, "Test Port");
+    await press(s, "South");
+    await s.page.getByText("This release has no download for your computer.").first().waitFor();
+    assert.equal(await s.page.locator('[aria-label="Choose a download"]').count(), 0);
+    assert.equal((await calls(s, "install")).length, 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Which download? in TV mode says device, not computer, on Android", async () => {
+  for (const [files, says] of [
+    [[asset("Port-a.apk", "android"), asset("Port-b.apk", "android")], "Test Port v1.0.0 has more than one file for your device."],
+    [[asset("Port-a.zip", "unknown"), asset("Port-b.zip", "unknown")], "None of Test Port v1.0.0's files are marked for your device. If you know which one runs on it, pick it."],
+  ]) {
+    const s = await tv(
+      { library: [item(PORT, "test-port")] },
+      { config: { os: "android", arch: "x64" }, prepare: (api) => (api.setReleases("test-port", releaseOf(...files)), api.setEntry("test-port", { supportedOS: ["android"] })) },
+    );
+    try {
+      await toPage(s, "Discover");
+      await toTile(s, "Test Port");
+      await press(s, "South");
+      const picker = s.page.locator('.tv-dialog-backdrop[aria-label="Choose a download"]');
+      await picker.getByText(says).waitFor();
+      assert.doesNotMatch(await picker.innerText(), /computer/);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test("Which download? in TV mode shows VirusTotal status, expands Show all files, and never mounts desktop ChooseFile", async () => {
   const mixed = (api) =>
     api.setReleases(

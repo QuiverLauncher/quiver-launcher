@@ -23,9 +23,9 @@ import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-m
 import { i18n } from "@quiverlauncher/i18n";
 import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, stillWaiting, updatesOf, useLauncher, wantsPrereleases, type CatalogEntry, type Install, type Launcher, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
-import { bare, changesUpTo, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
+import { bare, changesUpTo, elsewhereNote, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
-import { AUXILIARY, withoutExtras, formatChoices, hasBuildFor, installable, installPreference, otherSystems, releaseFor, runsHere, wantedFiles } from "./assets";
+import { AUXILIARY, withoutExtras, formatChoices, hasBuildFor, installable, installPreference, nothingHere, otherSystems, releaseFor, runsHere, wantedFiles } from "./assets";
 import { useAccount } from "./account";
 import { correctionClient } from "./corrections";
 import { track } from "./telemetry";
@@ -683,6 +683,7 @@ function ReleaseCard({
   onPickFile,
   runsHere,
   canInstallFile,
+  onlyElsewhere,
   platformOnly = false,
   matchesPlatform,
   unchecked = false,
@@ -710,6 +711,8 @@ function ReleaseCard({
   runsHere: (asset: Asset) => boolean;
   /** Whether this computer can install an unoffered file picked by hand (whatever system the site says it's for). */
   canInstallFile: (asset: Asset) => boolean;
+  /** Whether every file of it is another system's: Install only says there's no download, and Choose file… lists them. */
+  onlyElsewhere?: boolean;
   /** When true, only lists files matching this computer's native platform. */
   platformOnly?: boolean;
   /** Native platform predicate used when `platformOnly` is enabled (defaults to `runsHere`). */
@@ -721,6 +724,8 @@ function ReleaseCard({
   /** Opens this release's full notes in a wide modal dialog for comfortable reading. */
   onExpandNotes?: () => void;
 }) {
+  // A phone or tablet is a device, not a computer.
+  const device = useLauncher().config.os === "android";
   const { state, scan, withdrawn, version } = release;
   const keepForPlatform = matchesPlatform ?? runsHere;
   const visibleAssets = state === "blocked" ? [] : platformOnly ? release.assets.filter(keepForPlatform) : release.assets;
@@ -744,7 +749,8 @@ function ReleaseCard({
   const fileVerb = installed
     ? t({ message: "Switch", comment: "Button on the currently installed release that switches to a different download file of the same version" })
     : t({ message: "Install", comment: "Button that installs this version" });
-  const hasGetMain = Boolean(mainInstall || (state === "blocked" && install && onPickFile));
+  const choosesFile = install && (state === "blocked" || (onlyElsewhere && [...release.assets, ...otherAssets].some(canInstallFile))) ? onPickFile : undefined;
+  const hasGetMain = Boolean(mainInstall || choosesFile);
   const releaseKind = releaseKindOf(release);
   const KindIcon = releaseKind === "nightly" ? Moon : releaseKind === "beta" ? FlaskConical : Tag;
   const kindTone = releaseKind === "nightly" ? "text-violet-400" : releaseKind === "beta" ? "text-caution" : "text-green";
@@ -929,11 +935,15 @@ function ReleaseCard({
                       <Download size={18} aria-hidden="true" /> {installLabel(version)}
                     </button>
                   )}
-                  {state === "blocked" && install && onPickFile && (
+                  {choosesFile && (
                     <button
                       type="button"
-                      className="release-choose-file h-[38px] rounded-lg bg-transparent px-3.5 text-[13px] font-semibold whitespace-nowrap text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--danger)_50%,var(--line))] hover:bg-danger/12"
-                      onClick={onPickFile}
+                      className={`release-choose-file h-[38px] rounded-lg bg-transparent px-3.5 text-[13px] font-semibold whitespace-nowrap ${
+                        state === "blocked"
+                          ? "text-danger shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--danger)_50%,var(--line))] hover:bg-danger/12"
+                          : "text-strong shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-field-hover"
+                      }`}
+                      onClick={choosesFile}
                     >
                       <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
@@ -999,10 +1009,15 @@ function ReleaseCard({
               {hiddenByPlatform > 0 && (
                 <p className="muted m-0 text-xs text-muted">
                   {files === 0
-                    ? plural(hiddenByPlatform, {
-                        one: "No files for this computer (# file for another platform hidden by Platform only).",
-                        other: "No files for this computer (# files for other platforms hidden by Platform only).",
-                      })
+                    ? device
+                      ? plural(hiddenByPlatform, {
+                          one: "No files for this device (# file for another platform hidden by Platform only).",
+                          other: "No files for this device (# files for other platforms hidden by Platform only).",
+                        })
+                      : plural(hiddenByPlatform, {
+                          one: "No files for this computer (# file for another platform hidden by Platform only).",
+                          other: "No files for this computer (# files for other platforms hidden by Platform only).",
+                        })
                     : plural(hiddenByPlatform, {
                         one: "# file for another platform hidden by Platform only.",
                         other: "# files for other platforms hidden by Platform only.",
@@ -1031,7 +1046,11 @@ function ReleaseCard({
                   {unofferedOpen && (
                     <>
                       <p className="muted release-unoffered-note m-0 text-xs leading-normal text-muted">
-                        <Trans>These files aren&apos;t offered by Quiver and may not run on your computer. Installing one asks you to confirm first.</Trans>
+                        {device ? (
+                          <Trans>These files aren&apos;t offered by Quiver and may not run on your device. Installing one asks you to confirm first.</Trans>
+                        ) : (
+                          <Trans>These files aren&apos;t offered by Quiver and may not run on your computer. Installing one asks you to confirm first.</Trans>
+                        )}
                       </p>
                       <div className="download-list -mx-2 flex flex-col gap-0.5">
                         {otherAssets.map((a) => {
@@ -1148,6 +1167,8 @@ function FileFacts({ file: a, release }: { file: Asset; release: HistoryRelease 
 
 /** A release's unoffered file: its system, name, approval reason, and VirusTotal status. */
 function UnofferedFileFacts({ file: a }: { file: Asset }) {
+  const { config } = useLauncher();
+  const elsewhere = elsewhereNote(a, config.os);
   const verdict = a.scan?.verdict;
   const engines = a.scan?.engines;
   const mark =
@@ -1176,6 +1197,7 @@ function UnofferedFileFacts({ file: a }: { file: Asset }) {
           {a.architecture !== "unknown" ? ` · ${a.architecture}` : ""}
         </strong>
         <small className="text-xs text-muted [overflow-wrap:anywhere]">{a.filename}</small>
+        {elsewhere && <small className="file-why text-xs text-caution">{elsewhere}</small>}
       </span>
       <span className={`file-mark flex-none text-[11px] ${markTone}`}>{mark}</span>
     </>
@@ -1549,6 +1571,7 @@ export function ReleasesTab({
         runsHere={fits}
         matchesPlatform={matchesPlatform}
         canInstallFile={canInstallFile}
+        onlyElsewhere={nothingHere(release, config.os)}
         platformOnly={filters.platformOnly}
         unchecked={unchecked}
         compact={compact}
@@ -1636,6 +1659,7 @@ export function ReleasesTab({
           onAlwaysShowInstalledToggle={() => updateFilters((f) => ({ ...f, alwaysShowInstalled: !f.alwaysShowInstalled }))}
           showPlatformOnlyToggle={hasMultiplePlatforms}
           platformOnly={filters.platformOnly}
+          myOs={config.os}
           onPlatformOnlyToggle={() => updateFilters((f) => ({ ...f, platformOnly: !f.platformOnly }))}
           onMakeGlobal={makeGlobal}
           madeGlobal={madeGlobal}
@@ -2529,6 +2553,8 @@ export function Versions({
       setVersions(e instanceof Error ? e.message : String(e));
     }
   }
+  /** The file the player chose, of the release `start` names. By its version: a verified one installs from the effect that found it, before `started` is set. */
+  const fileOf = (version: Version) => (start && bare(version.release.version) === bare(start.version) ? start.asset : undefined);
   async function installVersion(version: Version, pin: boolean, pickFile = false, method?: "ask" | "auto") {
     // Going back to an older version while updates are Automatic: ask first whether to pin or switch to Offer.
     const newest = (catalog[entry.id] ?? entry).verified;
@@ -2541,16 +2567,18 @@ export function Versions({
       return;
     }
     const blocked = !custom && version.state === "blocked" ? (version.reasons[0] ?? "Quiver blocked this release.") : undefined;
-    // By its version: a verified one installs from the effect that found it, before `started` is set.
-    const asset = start && bare(version.release.version) === bare(start.version) ? start.asset : undefined;
+    const asset = fileOf(version);
     const result = await get(entry, version.release, { pin, unverified: !custom && version.state !== "verified", ...(blocked ? { blocked } : {}), ...(asset ? { asset } : {}), ...(pickFile ? { pickFile: true } : {}), ...(platform ? { platform } : {}) });
     // If the player cancelled a prompt (e.g. Which download?) from the Versions list, keep Versions open so they return right to it.
     if (result === "cancelled" && !start) return;
-    if (method === "ask" && result !== "cancelled") setUpdates(entry.id, "ask");
+    if (method === "ask" && result === "installed") setUpdates(entry.id, "ask");
     setVersions(null);
     onClose?.();
   }
   function pick(version: Version, pin = false, pickFile = false) {
+    // Nothing to install, so nothing to ask first: not how to update, nor to accept a risk. It says there's no download.
+    // Another system's file the player chooses themselves asks as any other.
+    if (!pickFile && !fileOf(version) && nothingHere(version.release, config.os)) return void installVersion(version, false, false, "auto");
     if (version.state === "blocked" && !custom) return (setUnderstood(false), setInsisting({ version, pin, pickFile }));
     // With Newest right away the app's update installs without the question, here as from Update (store.tsx), unless its scan asks.
     const early = earlyHereFor(catalog[entry.id] ?? entry, install)?.version;
@@ -2773,8 +2801,9 @@ export function Versions({
   const fitting = newest ? releaseFor(stable, config.os, config.arch, { filter: custom ? undefined : (r) => (r.installationOverride ?? entry.launcher).releaseAssetFilter, platform, files: library.find((i) => i.id === entry.id)?.overrides?.releaseFiles }) : undefined;
   const newestRelease = fitting ?? listed.find((v) => newest && bare(v.release.version) === bare(newest))?.release;
   const buildName = (os: Os) => (os === "windows" ? t`Windows (Wine)` : (OS_NAMES[os] ?? os));
-  const build = platform && buildName(platform);
-  const missing = build && t`No ${build} build`;
+  const noBuild = (build: string) => t`No ${build} build`;
+  const missing = platform && noBuild(buildName(platform));
+  const noneHere = noBuild(OS_NAMES[config.os] ?? config.os);
   const version = versionLabel(newestRelease?.version);
   const head = getting && (
     <div className="get-choices mb-4 grid gap-3">
@@ -2802,8 +2831,8 @@ export function Versions({
           ))}
         </div>
       )}
-      {newestRelease && lacks(newestRelease) ? (
-        <p className="muted text-[13px] text-muted">{missing}</p>
+      {newestRelease && (lacks(newestRelease) || nothingHere(newestRelease, config.os)) ? (
+        <p className="muted text-[13px] text-muted">{missing ?? noneHere}</p>
       ) : (
         <button
           className="primary inline-flex min-h-10 items-center justify-center gap-1.5 justify-self-start rounded-lg bg-accent px-5 py-0 text-sm font-semibold text-on-accent hover:bg-accent-hover"
@@ -2887,10 +2916,10 @@ export function Versions({
             custom || state !== "blocked" ? "" : [...(version.withdrawn ? [t({ message: "Withdrawn:", comment: "Before why a release was withdrawn" })] : []), ...reasons, ...(unavailable ? [t`Quiver won't install it.`] : [])].join(" ");
           // "No files" for one with nothing to install, though not for one Quiver hasn't seen, whose files the host lists.
           const badge = version.known ? badgeState({ state, assets: hasAnyFiles ? (release.assets.length ? release.assets : (release.otherAssets ?? [])) : [] }) : state;
-          // Files for other systems only: still the player's to install, as the site can mark a file wrongly, but it says so.
+          // Files for other systems only: it says whose, and only one the player chooses installs, as the site can mark a file wrongly.
           const elsewhere = otherSystems(release.assets, config.os, config.arch);
           const systems = platformList(elsewhere);
-          const canPickFiles = hasAnyFiles;
+          const canPickFiles = installable([...release.assets, ...(release.otherAssets ?? [])], config.os).length > 0;
           const isInstalled = Boolean(install && bare(install.version) === bare(release.version));
           const installedName = isInstalled ? installedAssetName(install, release) : undefined;
           const releaseFilter = (release.installationOverride ?? entry.launcher).releaseAssetFilter;
@@ -2902,7 +2931,9 @@ export function Versions({
           const recFile = recommended.length === 1 ? recommended[0].filename : undefined;
           const installTitle = recFile
             ? t`Install recommended download (${recFile})`
-            : t`Install recommended download for this computer`;
+            : config.os === "android"
+              ? t`Install recommended download for this device`
+              : t`Install recommended download for this computer`;
           const isBlocked = !custom && state === "blocked";
           // One row each: the badge as its icon (its word for screen readers and on hover), the version with when under it, its buttons, and why.
           return (
@@ -2945,14 +2976,14 @@ export function Versions({
                   </span>
                   <PinButton pressed={pinned} onClick={() => setUpdates(entry.id, pinned ? undefined : "pinned")} />
                 </span>
-              ) : unavailable ? null : lacks(release) ? (
+              ) : unavailable ? null : lacks(release) || nothingHere(release, config.os) ? (
                 <span className="version-actions muted inline-flex items-center gap-1.5 text-[13px] text-muted [grid-area:actions] @max-[440px]/versions:mt-1 @max-[440px]/versions:w-full @max-[440px]/versions:flex-wrap @max-[440px]/versions:justify-end @max-[440px]/versions:border-t @max-[440px]/versions:border-line @max-[440px]/versions:pt-[7px]">
                   {canPickFiles && (
                     <button type="button" className={fileBtnClass(isBlocked)} title={t`Choose a specific file from ${release.version} to install`} onClick={() => pick(version, false, true)}>
                       <Trans comment="Button on a version row that opens the file picker for that release">Choose file…</Trans>
                     </button>
                   )}
-                  {missing}
+                  {missing ?? noneHere}
                 </span>
               ) : (
                 <span className="version-actions inline-flex items-center gap-1.5 [grid-area:actions] @max-[440px]/versions:mt-1 @max-[440px]/versions:w-full @max-[440px]/versions:flex-wrap @max-[440px]/versions:justify-end @max-[440px]/versions:border-t @max-[440px]/versions:border-line @max-[440px]/versions:pt-[7px]">

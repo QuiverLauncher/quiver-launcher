@@ -181,6 +181,7 @@ export function ReleaseFilterBar({
   showPlatformOnlyToggle,
   platformOnly,
   onPlatformOnlyToggle,
+  myOs,
   collapsible,
   open = true,
   onOpenChange,
@@ -210,6 +211,8 @@ export function ReleaseFilterBar({
   showPlatformOnlyToggle?: boolean;
   platformOnly?: boolean;
   onPlatformOnlyToggle?: () => void;
+  /** The system this runs on: on a phone's, its words say device. Left out, computer. */
+  myOs?: string;
   /** When true, wraps the filter controls behind a calm collapsible Filters button with count & summary. */
   collapsible?: boolean;
   open?: boolean;
@@ -306,7 +309,7 @@ export function ReleaseFilterBar({
           type="button"
           aria-pressed={Boolean(platformOnly)}
           onClick={onPlatformOnlyToggle}
-          title={t`Show only download files that run on this computer`}
+          title={myOs === "android" || myOs === "ios" ? t`Show only download files that run on this device` : t`Show only download files that run on this computer`}
           className={pillClass(Boolean(platformOnly))}
         >
           <Monitor size={12} aria-hidden="true" />

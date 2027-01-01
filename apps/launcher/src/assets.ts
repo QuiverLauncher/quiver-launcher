@@ -84,6 +84,26 @@ export const runsHere = (asset: Asset, os: Os, arch: string) =>
   installable([asset], os).length > 0 && osFallbacks(os).includes(asset.os) && archRank(asset, arch) >= 0;
 
 /**
+ * Whether any of a release's files that could install here is for this computer: marked for a system whose files it
+ * runs (Windows' too on Linux, through Wine), or for none, which may still run. Without one, every file is another
+ * system's and there's nothing to install. Its architecture isn't looked at: a build for this system may be marked
+ * for the wrong one, so the player still picks.
+ */
+export const madeForHere = (assets: Asset[], os: Os) => installable(assets, os).some((a) => osFallbacks(os).includes(a.os));
+
+/** Marked for another system, whose files this computer doesn't run: only the player's own pick installs one. */
+export const markedElsewhere = (asset: Asset, os: Os) => !osFallbacks(os).includes(asset.os);
+
+/**
+ * Whether every file a release lists is another system's, the ones Quiver doesn't offer too: Install only says there's
+ * no download, and Choose file… still lists them.
+ */
+export const nothingHere = (release: { assets: Asset[]; otherAssets?: Asset[] }, os: Os) => {
+  const files = [...release.assets, ...(release.otherAssets ?? [])];
+  return files.length > 0 && !madeForHere(files, os);
+};
+
+/**
  * Whether a release has `platform`'s build (Windows' on Linux) for this computer: what installing it with that choice
  * would take is that build, or a file the site couldn't place on a platform, not the other one's.
  */
@@ -253,8 +273,11 @@ export function installable(assets: Asset[], os: Os): Asset[] {
       // Not a RAR there, which Android can't unpack yet, and never an unsigned Android build (Android rejects it).
       (os === "android" ? !UNSIGNED.test(a.filename) && (isApk(a.filename) || (isArchive(a.filename) && !/\.rar$/i.test(a.filename))) : !isApk(a.filename)),
   );
-  const builds = found.filter((a) => !DEBUG.test(a.filename));
-  return builds.length ? builds : found;
+  // A debug build goes only where this computer runs another build, or its own system has one: another system's never
+  // hides it, as that one wouldn't start here.
+  const built = new Set(found.filter((a) => !DEBUG.test(a.filename)).map((a) => a.os));
+  const runs = osFallbacks(os).some((o) => built.has(o));
+  return found.filter((a) => !DEBUG.test(a.filename) || !(runs || built.has(a.os)));
 }
 
 /**

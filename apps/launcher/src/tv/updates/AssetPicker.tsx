@@ -12,7 +12,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useTv, useInputHandler } from "../context";
 import { LAYER } from "../input/router";
-import { versionLabel } from "../../versions";
+import { elsewhereNote, versionLabel } from "../../versions";
 import { sizeLabel } from "../../downloads";
 import { linuxFormat, type LinuxFormat } from "../../assets";
 import {
@@ -112,16 +112,24 @@ export function AssetPicker() {
   const unapproved = new Set(choice.unapproved ?? []);
   const showLabels = Boolean(choice.unmatched || choice.reason === "pick" || choice.reason === "format_mismatch" || choice.installedFile || showAll);
   const missingFormat = formatName(choice.installedFormat);
+  // A phone or tablet is a device, not a computer.
+  const device = bridge.config.os === "android";
   const intro =
     choice.reason === "format_mismatch"
       ? t`${name} ${version} doesn't offer ${missingFormat} (what you currently have installed). You can switch to the offered download, or pick another file below.`
       : choice.reason === "pick"
         ? choice.unmatched
-          ? t`None of ${name} ${version}'s offered files are marked for your computer. Pick a file below to install.`
+          ? device
+            ? t`None of ${name} ${version}'s offered files are marked for your device. Pick a file below to install.`
+            : t`None of ${name} ${version}'s offered files are marked for your computer. Pick a file below to install.`
           : t`Choose which file of ${name} ${version} to install.`
         : choice.unmatched
-          ? t`None of ${name} ${version}'s files are marked for your computer. If you know which one runs on it, pick it.`
-          : t`${name} ${version} has more than one file for your computer.`;
+          ? device
+            ? t`None of ${name} ${version}'s files are marked for your device. If you know which one runs on it, pick it.`
+            : t`None of ${name} ${version}'s files are marked for your computer. If you know which one runs on it, pick it.`
+          : device
+            ? t`${name} ${version} has more than one file for your device.`
+            : t`${name} ${version} has more than one file for your computer.`;
 
   const metaFor = (a: Asset, allowMatch: boolean) => {
     const verdict = a.scan?.verdict;
@@ -142,6 +150,7 @@ export function AssetPicker() {
               : "";
     const parts = [
       showLabels ? (a.os === "unknown" ? t`Platform unspecified` : (OS_NAMES[a.os] ?? a.os)) : "",
+      (showLabels && elsewhereNote(a, bridge.config.os)) || "",
       a.architecture !== "unknown" ? a.architecture : "",
       size(a.size),
       choice.installedFile && a.filename === choice.installedFile

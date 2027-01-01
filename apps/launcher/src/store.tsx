@@ -17,7 +17,7 @@ import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
 import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
-import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
+import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, markedElsewhere, nothingHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
 import { cameAfter, fromSite, scanAsks, installedAssetName, installedFile, insteadOf, newestUnblocked, sameChecksum, unverifiedFile, versionLabel, withdrawnAsBlocked } from "./versions";
 import { captureError, captureFailure, captureSetupFailure, failureKind, Problem, reasonOf, reportStartupFailure, setTelemetryAppsDir, setTelemetryAppsFolders, telemetryChoice, track, type TelemetryContext } from "./telemetry";
@@ -246,8 +246,8 @@ export type Job = Progress | { error: string; download?: true; instead?: Release
 export type Finished = { id: string; version: string; update: boolean; at: number };
 /** Several files suit this computer: the player picks one. */
 /**
- * `unmatched`: none of the files is marked for this computer, so these are all the release's, or the ones the site
- * didn't put on any platform. `all`: every file of the release this computer can install, for Show all files, the
+ * `unmatched`: none of the files is marked for this computer, so these are the ones the site didn't put on any
+ * platform, or for this system on another architecture; other systems' too when the player asked to choose. `all`: every file of the release this computer can install, for Show all files, the
  * ones a maintainer didn't tick too.
  */
 export type Choice = {
@@ -661,7 +661,8 @@ export type Launcher = {
  * How an install or update ended. "cancelled": the player backed out of its question; "stopped": they stopped its
  * download, or it couldn't start; "needs-choice": an automatic one that waits for the player to say something first.
  */
-export type InstallOutcome = "installed" | "cancelled" | "stopped" | "needs-choice" | { error: string };
+/** How an install ended. "unchanged": nothing failed, but what was installed is still what is, as when it was already the newest. */
+export type InstallOutcome = "installed" | "unchanged" | "cancelled" | "stopped" | "needs-choice" | { error: string };
 
 /** What Get installs with: `to`, the folder a new install goes in; the default apps folder when absent. */
 export type GetOptions = Omit<InstallOptions, "app" | "auto">;
@@ -3821,7 +3822,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const { app, pin = false, blocked, auto = false } = options;
     const updatesByItself = updatesOf(settings, installs[entry.id]) === "auto";
     // The player's own files are never downloaded over.
-    if (isLocal(entry.id) || installs[entry.id]?.local) return "installed";
+    if (isLocal(entry.id) || installs[entry.id]?.local) return "unchanged";
     forgetProgress(entry.id);
     setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } }));
     const ref = appRef(entry.id, entry.slug);
@@ -3855,6 +3856,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     // The player's own release files filter: only the files it keeps are installed, unless they click one themselves.
     const mine = releaseFilesOf(entry.id);
     const wanted = (list: Asset[]) => wantedFiles(list, mine);
+    // Every file of the release is another system's, or none can install here. A phone or tablet is a device, not a computer.
+    // Another system's file installs only when the player chooses it themselves: the file, or to be shown them all.
+    const byHand = Boolean(options.pickFile || options.asset);
+    const notForHere = () => new Problem(config.os === "android" ? msg`This release has no download for your device.` : msg`This release has no download for your computer.`);
     const noAnswer = () => new Problem(msg`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
     const stop = (stage: "unverified_prompt" | "file_choice" | "setup_prompt") => {
       setJobs(({ [entry.id]: _, ...rest }) => rest);
@@ -3918,6 +3923,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         if (newest) {
           version = newest.version;
+          // Before asking about a release there'd be nothing to install from, unless the player asked to choose a file.
+          if (!byHand && !madeForHere([...newest.assets, ...(newest.otherAssets ?? [])], config.os)) throw notForHere();
           if (newest.state !== "verified") {
             if (!(await ask({ entry, version: newest.version, reasons: newest.reasons, scan: newest.scan, checkEndsAt: newest.checkEndsAt }))) return stop("unverified_prompt");
             unverified = true;
@@ -3936,7 +3943,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           const installed = versionLabel(was.version);
           setNotice(t`${name} already has ${installed}, the newest release it can update to.`);
         }
-        return "installed";
+        return "unchanged";
       }
       version = release.version;
       const settings = release.installationOverride ?? entry.launcher;
@@ -3947,7 +3954,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         loadedOther = stray || custom ? [] : (release!.otherAssets ?? (await otherFilesOf(entry.slug, release!.version)));
         return loadedOther;
       };
-      // The file the player picked on the app's Releases tab (offered or unoffered): that one, unless it isn't the kind installed.
+      // The file the player picked on the app's Releases tab (offered or unoffered): that one, or nothing at all.
       let clicked = options.asset ? release.assets.find((a) => a.filename === options.asset) : undefined;
       let clickedUnapproved = false;
       if (options.asset && !clicked && !custom) {
@@ -3957,10 +3964,22 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           clickedUnapproved = true;
         }
       }
+      if (options.asset && !clicked) {
+        const file = options.asset;
+        throw new Problem(msg`Quiver couldn't find ${file} in this release. Try again, or choose another file.`);
+      }
+      if (clicked && kind && isMsi(clicked.filename) !== (kind === "msi")) {
+        const file = clicked.filename;
+        throw new Problem(
+          kind === "msi"
+            ? msg`${file} can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file.`
+            : msg`${file} is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file.`,
+        );
+      }
       let candidates = stray
         ? []
         : clicked
-          ? !kind || isMsi(clicked.filename) === (kind === "msi") ? [clicked] : []
+          ? [clicked]
           : formatChoices(wanted(release.assets), config.os, config.arch, settings.releaseAssetFilter, kind, platform, was ? "automatic" : preference);
       // A file the player picked that a later release names differently: they pick again, even from one.
       const missed = !stray && !candidates.length && !clicked && Boolean(custom && settings.releaseAssetFilter);
@@ -3988,22 +4007,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             ? msg`This release has no Windows installer (MSI) to update it with. Uninstall it, then get it again to install this release's download.`
             : msg`This release only comes as a Windows installer (MSI). Uninstall it, then get it again to install it that way.`,
         );
-      // A phone or tablet is a device, not a computer.
+      // Another system's files are for the player to ask for: never among those Quiver shows or takes by itself.
+      const shown = (list: Asset[]) => installable(list, config.os).filter((a) => options.pickFile || !markedElsewhere(a, config.os));
       const filter = mine?.trim() ?? "";
-      const filtered = Boolean(filter) && installable(release.assets, config.os).length > 0 && !installable(wanted(release.assets), config.os).length;
-      const noDownload = filtered
-        ? msg`None of this release's files match your release files filter "${filter}". Change it under Release files, on the app's Manage tab.`
-        : config.os === "android"
-          ? msg`This release has no download for your device.`
-          : msg`This release has no download for your computer.`;
+      const filtered = Boolean(filter) && shown(release.assets).length > 0 && !shown(wanted(release.assets)).length;
+      const noDownload = () =>
+        filtered ? new Problem(msg`None of this release's files match your release files filter "${filter}". Change it under Release files, on the app's Manage tab.`) : notForHere();
+      // Only other systems' files, the ones a maintainer didn't tick too: nothing here would start, so none is offered
+      // unless the player asked to choose one.
+      if (!options.pickFile && !clicked && !madeForHere(candidates, config.os) && !madeForHere(release.assets, config.os) && !madeForHere(await otherFiles(), config.os)) {
+        if (auto) return waitForPlayer();
+        throw notForHere();
+      }
       // Of the release's files, the ones this computer can install, of the kind installed.
       const ofKind = (list: Asset[]) => installable(list, config.os).filter((a) => !kind || isMsi(a.filename) === (kind === "msi"));
       const approved = ofKind(wanted(release.assets));
-      // None marked for this computer: the player picks from the files there are, as they may know which runs. Files
-      // the site put on no platform aren't marked for it either (a PS5 or Switch build can be one), so several of them
-      // ask the same way, not as files for this computer.
+      // None marked for this computer, though one could be for it: the player picks from the files there are, as they
+      // may know which runs. Files the site put on no platform aren't marked for it either (a PS5 or Switch build can
+      // be one), so several of them ask the same way, not as files for this computer.
       const unmatched = !asset || (others.length > 0 && asset.os === "unknown");
-      if (!asset && !stray) [asset, ...others] = approved;
+      if (!asset && !stray) [asset, ...others] = ofKind(shown(wanted(release.assets)));
       if (!asset && auto) return waitForPlayer();
       // The file the player picked last time, when it's still one of these: taken again without asking.
       const again = !options.pickFile && !formatMismatch && asset ? pickedBefore([asset, ...others], lastPick) : undefined;
@@ -4011,10 +4034,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       // The release's files a maintainer didn't tick, which Show all files offers too, once the player is asked.
       let unapproved: Asset[] = clickedUnapproved && clicked ? [clicked] : [];
       // If the player previously picked a specific file that isn't among the offered candidates, check whether a
-      // matching build exists among the release's unoffered files so updates don't silently switch away from it.
+      // matching build for this computer exists among the release's unoffered files, so updates don't silently switch
+      // away from it.
       let missedPickInOther = false;
       if (was && !clicked && !options.pickFile && !formatMismatch && lastPick && !again && asset && !others.length && !stray && !custom) {
-        const otherOfKind = ofKind(wanted(await otherFiles()));
+        const otherOfKind = ofKind(shown(wanted(await otherFiles())));
         if (pickedBefore(otherOfKind, lastPick)) {
           missedPickInOther = true;
           unapproved = otherOfKind;
@@ -4028,18 +4052,21 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       else if (options.pickFile || formatMismatch || missedPickInOther || !asset || others.length || missed || unmatched) {
         if (auto) return waitForPlayer();
         if (!unapproved.length) unapproved = ofKind(wanted(await otherFiles()));
-        if (!asset && !unapproved.length) throw new Problem(noDownload);
         const choices = asset ? [asset, ...others] : [];
-        const all = [...approved, ...unapproved];
-        const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
         const expandAll = choices.length === 0 || Boolean(options.pickFile || formatMismatch || missedPickInOther);
+        // Listed from the start, only the files for this computer, unless the player asked to choose: behind Show all
+        // files, which is asking, every one.
+        const everyFile = [...approved, ...unapproved];
+        const all = expandAll ? shown(everyFile) : everyFile;
+        if (!all.length) throw noDownload();
+        const reason = formatMismatch ? ("format_mismatch" as const) : options.pickFile ? ("pick" as const) : undefined;
         const currentFile = installedAssetName(was, { version: release.version, assets: release.assets, otherAssets: unapproved });
         const picked = await chooseFile({
           entry,
           version: release.version,
           assets: choices,
           all,
-          unapproved: unapproved.map((a) => a.id),
+          unapproved: unapproved.filter((a) => all.includes(a)).map((a) => a.id),
           unmatched,
           ...(reason ? { reason } : {}),
           ...(formatMismatch ? { installedFormat: formatMismatch } : {}),
@@ -4048,11 +4075,11 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         });
         if (!picked) return stop("file_choice");
         asset = picked;
-        // Told apart from every file it could have been, as Show all files may have offered any of them.
-        const files = [...new Set([...choices, ...all].map((a) => a.filename))];
+        // Told apart from every file of the release, those not listed too.
+        const files = [...new Set([...choices, ...everyFile].map((a) => a.filename))];
         pick = assetFilterFor(picked.filename, files);
       }
-      if (!asset) throw new Problem(noDownload);
+      if (!asset) throw noDownload();
       // One a maintainer didn't tick always asks first, whatever the release: it's installed as the developer
       // published it, checked against the file Quiver saw. A file of a verified release that isn't verified itself asks
       // first, as an unverified release does. An automatic update takes one that changed with Newest right away, as it
@@ -4078,6 +4105,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         if (!(await askSetup(entry, Boolean(was), options.setups))) return stop("setup_prompt");
         setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "downloading", received: 0, total: null } }));
       }
+      // In the library once it installs: cancelling the list of files, or a question about one, leaves the library as it was.
+      if (byHand) add(entry);
       format = installFormat(asset.filename);
       // One folder, one app: uninstalling either would take the other's files. A new install keeps clear of names apps
       // use in other apps folders too, as Quiver keeps an app's Proton prefix, icon and Steam art by its folder's
@@ -4199,7 +4228,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ).catch(() => {});
         }
       }
-      return "installed";
+      // A setup program kept for later: until it has run, what was installed is what still is.
+      return was && keptSetup && !alone ? "unchanged" : "installed";
     } catch (error) {
       // A Windows installer's setup the player closed is cancelled too.
       if (error === "cancelled") {
@@ -4721,9 +4751,10 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       }
       // The player asks to choose where each new app goes: whichever button this came from, the folder first.
       const desktop = config.os !== "android" && config.os !== "ios";
-      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id)) return askPlace(entry, release, options);
+      const byHand = Boolean(options?.pickFile || options?.asset);
+      if (settings.askWhereToInstall && desktop && !installs[entry.id] && !options?.to && !isLocal(entry.id) && (byHand || !(release && nothingHere(release, config.os)))) return askPlace(entry, release, options);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
-      add(entry);
+      if (!byHand) add(entry);
       return await installEntry(entry, release, { ...options, unverified: options?.unverified || Boolean(options?.blocked) });
     },
     async checkPortFiles(id) {

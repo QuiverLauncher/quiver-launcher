@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 import type { Asset, Os } from "@quiverlauncher/api";
-import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
+import { assetFilterFor, bestAssets, fileWanted, formatChoices, hasBuildFor, installable, installedFormat, installFormat, installPreference, keepFormat, keepFormatStrict, madeForHere, markedElsewhere, otherSystems, parseFileFilter, pickedBefore, releaseFiles, releaseFor, runsHere, wantedFiles, withoutExtras } from "./assets";
 
 const asset = (filename: string, os: Asset["os"], architecture: Asset["architecture"] = "x64"): Asset => ({
   id: filename, url: `https://example.com/${filename}`, filename, os, architecture, format: "",
@@ -417,4 +417,53 @@ test("offers a debug build only where the release has no other build", () => {
   const all = [debug, asset("Game-windows.zip", "windows"), asset("Game-windows-debug.zip", "windows")];
   expect(names(releaseFiles(all))).toEqual(["app-debug.apk", "Game-windows.zip"]);
   expect(names(withoutExtras(all))).toEqual(["app-debug.apk", "Game-windows.zip"]);
+});
+
+test("another system's build never hides this one's debug build", () => {
+  const names = (list: Asset[]) => list.map((a) => a.filename);
+  const debug = asset("Game-Windows-debug.zip", "windows");
+  const linux = asset("Game-linux.zip", "linux");
+  for (const files of [[debug], [debug, linux], [linux, debug]]) {
+    expect(madeForHere(files, "windows")).toBe(true);
+    expect(names(bestAssets(files, "windows", "x64"))).toEqual(["Game-Windows-debug.zip"]);
+  }
+  // Nor an app's APK behind an archive, which Android could unpack.
+  expect(names(bestAssets([asset("app-debug.apk", "android", "unknown"), asset("Game-win64.zip", "windows")], "android", "arm64"))).toEqual(["app-debug.apk"]);
+  // A build this computer runs still goes before it: its own, or one on no platform.
+  expect(names(installable([debug, asset("Game-win64.zip", "windows"), linux], "windows"))).toEqual(["Game-win64.zip", "Game-linux.zip"]);
+  expect(names(bestAssets([debug, asset("Game.zip", "unknown")], "windows", "x64"))).toEqual(["Game.zip"]);
+  // Another system's debug build stays out where that system has a build.
+  expect(names(installable([debug, linux, asset("Game-linux-debug.zip", "linux")], "windows"))).toEqual(["Game-Windows-debug.zip", "Game-linux.zip"]);
+});
+
+test("a release is for this computer with a file for a system it runs, or for none", () => {
+  // ChuChu Rocket! Universe Re-United's v2026.12.29, offered on Windows with nothing for it.
+  const chuchu = [
+    asset("ccr-universe-server-linux-v2026.12.29", "linux", "unknown"),
+    asset("ccr-universe-server-macos-v2026.12.29", "macos", "unknown"),
+    asset("libccr_android_rt-v2026.12.29.so", "android", "unknown"),
+  ];
+  expect(madeForHere(chuchu, "windows")).toBe(false);
+  expect(madeForHere(chuchu, "linux")).toBe(true);
+  // Its Android file is a library, not an app.
+  expect(madeForHere(chuchu, "android")).toBe(false);
+  // One on no platform may run here, so the player still picks.
+  expect(madeForHere([...chuchu, asset("Game.zip", "unknown", "unknown")], "windows")).toBe(true);
+  // Linux runs Windows' through Wine, but for a Windows installer or script; a Mac doesn't.
+  const windows = [asset("Game-win64.zip", "windows"), asset("Game-mac.zip", "macos")];
+  expect(madeForHere(windows, "linux")).toBe(true);
+  expect(madeForHere([windows[0]], "macos")).toBe(false);
+  expect(madeForHere([asset("Game.msi", "windows"), windows[1]], "linux")).toBe(false);
+  // This system's build for another architecture is still this system's.
+  expect(madeForHere([asset("Game-win-arm64.zip", "windows", "arm64"), windows[1]], "windows")).toBe(true);
+  expect(madeForHere([], "windows")).toBe(false);
+});
+
+test("a file is another system's only where this computer doesn't run that system's files", () => {
+  expect(markedElsewhere(asset("Game-linux.zip", "linux"), "windows")).toBe(true);
+  expect(markedElsewhere(asset("Game-win.zip", "windows"), "macos")).toBe(true);
+  // Windows' files run on Linux through Wine; one on no platform isn't marked for any.
+  expect(markedElsewhere(asset("Game-win.zip", "windows"), "linux")).toBe(false);
+  expect(markedElsewhere(asset("Game.zip", "unknown"), "windows")).toBe(false);
+  expect(markedElsewhere(asset("Game-win-arm64.zip", "windows", "arm64"), "windows")).toBe(false);
 });

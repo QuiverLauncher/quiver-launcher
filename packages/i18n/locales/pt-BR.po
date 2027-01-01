@@ -763,6 +763,14 @@ msgid "{feedbackShare}% runs well"
 msgstr ""
 
 #: ../../apps/launcher/src/store.tsx
+msgid "{file} can't go over an app installed with a Windows installer (MSI). Uninstall the app first, then install this file."
+msgstr "{file} não pode ser instalado sobre um app instalado com um instalador do Windows (MSI). Desinstale o app primeiro e depois instale este arquivo."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "{file} is a Windows installer (MSI), which can't go over the files installed now. Uninstall the app first, then install this file."
+msgstr "{file} é um instalador do Windows (MSI) e não pode ser instalado sobre os arquivos atuais. Desinstale o app primeiro e depois instale este arquivo."
+
+#: ../../apps/launcher/src/store.tsx
 msgid "{file} was removed from {listed} by its developer."
 msgstr "O desenvolvedor removeu {file} de {listed}."
 
@@ -800,6 +808,10 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "{hiddenByPlatform, plural, one {No files for this computer (# file for another platform hidden by Platform only).} other {No files for this computer (# files for other platforms hidden by Platform only).}}"
 msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "{hiddenByPlatform, plural, one {No files for this device (# file for another platform hidden by Platform only).} other {No files for this device (# files for other platforms hidden by Platform only).}}"
+msgstr "{hiddenByPlatform, plural, one {Nenhum arquivo para este dispositivo (# arquivo para outra plataforma oculto por \"Platform only\").} other {Nenhum arquivo para este dispositivo (# arquivos para outras plataformas ocultos por \"Platform only\").}}"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "{hiddenCatalogCount} hidden"
@@ -1028,6 +1040,7 @@ msgid "{name} {version} has more than one file for your computer."
 msgstr "{name} {version} tem mais de um arquivo para o seu computador."
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "{name} {version} has more than one file for your device."
 msgstr "{name} {version} tem mais de um arquivo para o seu dispositivo."
 
@@ -7243,6 +7256,10 @@ msgstr ""
 msgid "Install recommended download for this computer"
 msgstr ""
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download for this device"
+msgstr "Instalar o download recomendado para este dispositivo"
+
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Install required mods too?"
 msgstr ""
@@ -9614,6 +9631,7 @@ msgid "None of {name} {version}'s files are marked for your computer. If you kno
 msgstr "Nenhum arquivo de {name} {version} está marcado para o seu computador. Se você souber qual roda nele, escolha-o."
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "None of {name} {version}'s files are marked for your device. If you know which one runs on it, pick it."
 msgstr "Nenhum arquivo de {name} {version} está marcado para o seu dispositivo. Se você souber qual roda nele, escolha-o."
 
@@ -9623,6 +9641,7 @@ msgid "None of {name} {version}'s offered files are marked for your computer. Pi
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "None of {name} {version}'s offered files are marked for your device. Pick a file below to install."
 msgstr ""
 
@@ -9765,6 +9784,16 @@ msgstr "Ainda não instalado"
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Not kept yet"
 msgstr "Ainda não guardado"
+
+#. Under a release file marked for another system
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this computer"
+msgstr "Não marcado para este computador"
+
+#. Under a release file marked for another system, on Android
+#: ../../apps/launcher/src/versions.ts
+msgid "Not marked for this device"
+msgstr "Não marcado para este dispositivo"
 
 #. Button: stop asking the player to share their setup of this app
 #. Button: stop telling the player this app has a Linux version now
@@ -11132,6 +11161,10 @@ msgstr "O Quiver confere se é uma cópia que o jogo aceita."
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Quiver checks your copy, and puts it where the game reads it unless the game asks for it itself. It never downloads game files."
 msgstr "O Quiver confere sua cópia e coloca onde o jogo lê, a não ser que o jogo peça por ela. Ele nunca baixa arquivos de jogos."
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Quiver couldn't find {file} in this release. Try again, or choose another file."
+msgstr "O Quiver não encontrou {file} nesta versão. Tente de novo ou escolha outro arquivo."
 
 #: ../../apps/launcher/src/music.ts
 msgid "Quiver couldn't open that music file. It may have been moved or deleted."
@@ -13235,6 +13268,10 @@ msgstr ""
 msgid "Show only download files that run on this computer"
 msgstr ""
 
+#: ../ui/src/releases.tsx
+msgid "Show only download files that run on this device"
+msgstr "Mostrar só os arquivos que rodam neste dispositivo"
+
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Show only the main game settings"
 msgstr ""
@@ -14778,6 +14815,10 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "These files aren't offered by Quiver and may not run on your computer. Installing one asks you to confirm first."
 msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "These files aren't offered by Quiver and may not run on your device. Installing one asks you to confirm first."
+msgstr "O Quiver não oferece estes arquivos, e eles podem não rodar no seu dispositivo. Antes de instalar um, você precisa confirmar."
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "These go after the executable. To put the executable somewhere else, write %command% there. NAME=value at the start sets an environment variable."

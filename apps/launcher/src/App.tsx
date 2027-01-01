@@ -34,7 +34,7 @@ import { useAnnouncementsCheck } from "./announcements";
 import { AnnouncementBanner, AnnouncementsButton, AnnouncementsDialog, useTidyDismissals } from "./announcements-ui";
 import { LaunchOptionsButton, opensOwnLauncher, outsideFolder, ownLauncherAction, useOwnLauncher } from "./launch-options";
 import { AddFilesButton, AddFilesDialogBody } from "./app-files";
-import { versionLabel, wayOffLabel } from "./versions";
+import { elsewhereNote, versionLabel, wayOffLabel } from "./versions";
 import { FeedbackBox, FeedbackTab, useOwnFeedback, type Intent, type Result } from "./feedback";
 import { playTimeLabel } from "./sidebar";
 import { CommunityButton, CommunityPage, DiscussionNavProvider, DiscussionsTab, ThreadDetails, useDiscussionCount, useDiscussionsAhead, useThread } from "./discussions";
@@ -2500,7 +2500,7 @@ function Action({ entry, apart, reasonElsewhere }: { entry: Entry; apart?: boole
         {noWayOff ? (
           choose
         ) : (
-          <button className={primaryBtn} onClick={() => (install.updates === "pinned" && setUpdates(entry.id, undefined), get(catalog[entry.id]))}>
+          <button className={primaryBtn} onClick={async () => (await get(catalog[entry.id])) === "installed" && install.updates === "pinned" && setUpdates(entry.id, undefined)}>
             {wayOffLabel(install, catalog[entry.id].verified ?? { version: "" })}
           </button>
         )}
@@ -5682,6 +5682,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
   // What the site says each is for, with its name under it.
   const labelled = (a: Asset) => {
     const isUnapproved = unapproved.has(a.id);
+    const elsewhere = elsewhereNote(a, config.os);
     const verdict = a.scan?.verdict;
     const engines = a.scan?.engines;
     const statusText =
@@ -5722,6 +5723,7 @@ function ChooseFileDialog({ choice }: { choice: Choice }) {
           )}
         </strong>
         <small className="text-xs font-normal text-muted [overflow-wrap:anywhere]">{a.filename}</small>
+        {elsewhere && <small className="file-why text-xs font-normal text-caution">{elsewhere}</small>}
       </span>
     );
   };
