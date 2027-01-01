@@ -19,6 +19,8 @@ import { consoleShelves, type ConsoleShelf } from "./console-shelves";
 import { keepShelf, keptShelf, shownShelf } from "./browse-memory";
 import { answer, appKey, keptAnswer } from "./app-memory";
 import { FEATURED, shownRows, type DiscoverRows } from "./discover-rows";
+import { appSteps, listAt, type AppList } from "./app-list";
+import type { PageAt } from "./App";
 
 export type ShelfKey = "rating" | "updated" | "added" | `consoles:${string}`;
 /** A shelf's See all: its order, or its consoles as Browse's console filter takes them. */
@@ -166,11 +168,11 @@ export const Discover = memo(function Discover({
   showOwned,
   hidden,
 }: {
-  onOpen: (entry: Entry) => void;
+  onOpen: (entry: Entry, at?: PageAt, list?: AppList) => void;
   /** Shows a shelf's whole list in the grid under it: its order, or its console. */
   onSeeAll: (to: SeeAll) => void;
-  /** A card's Get, Play or Update. */
-  action: (entry: Entry) => ReactNode;
+  /** A card's Get, Play or Update, and its menu, which opens its page as the card does. */
+  action: (entry: Entry, open: (entry: Entry, at?: PageAt) => void) => ReactNode;
   /** Browse shows apps already in the library too (as its grid does, else they stay out). */
   showOwned: boolean;
   /** The apps hidden from Browse (browse-hidden.ts), out of it as the grid has them. */
@@ -211,16 +213,19 @@ export const Discover = memo(function Discover({
   );
   const consoleName = (tag: string) => (Object.hasOwn(consoleNames, tag) ? consoleNames[tag] : undefined);
   const looks = useBrowseCards();
-  const card = (entry: Entry) => (
+  /** Opens a page from a row: its Previous and Next go through that row. */
+  const openFrom = (row: readonly Entry[]) => (entry: Entry, at?: PageAt) =>
+    onOpen(entry, at, listAt({ steps: appSteps(row), hides: "discover" }, row.findIndex((e) => e.id === entry.id), entry));
+  const card = (entry: Entry, open: ReturnType<typeof openFrom>) => (
     <TickableCard
       key={entry.id}
       entry={withShownTags(entry)}
       {...looks.card(entry)}
       className={jobs[entry.id] ? "busy" : undefined}
       consoleNames={consoleNames}
-      onOpen={() => onOpen(entry)}
+      onOpen={() => open(entry)}
       badge={inLibrary.has(entry.id) ? t`In library` : undefined}
-      action={action(entry)}
+      action={action(entry, open)}
     />
   );
   const shelf = (key: ShelfKey, title: string, to: SeeAll) => {
@@ -228,6 +233,7 @@ export const Discover = memo(function Discover({
     const entries = loaded && showing(key === "rating" ? loaded.filter(runsWell) : loaded);
     // One that came back empty (no apps for this computer, or no answer) isn't shown.
     if (entries && !entries.length) return null;
+    const open = openFrom(entries ?? []);
     return (
       <Shelf
         key={key}
@@ -239,7 +245,7 @@ export const Discover = memo(function Discover({
           </button>
         }
       >
-        {entries?.map(card)}
+        {entries?.map((entry) => card(entry, open))}
       </Shelf>
     );
   };
@@ -254,7 +260,7 @@ export const Discover = memo(function Discover({
           sources={launcherHero}
           consoleName={consoleName}
           open={(entry, content, props) => (
-            <button type="button" {...props} onClick={() => onOpen(entry as Entry)}>
+            <button type="button" {...props} onClick={() => openFrom(featured.map((slide) => slide.entry))(entry as Entry)}>
               {content}
             </button>
           )}
