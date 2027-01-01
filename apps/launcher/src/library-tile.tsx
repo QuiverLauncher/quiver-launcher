@@ -730,12 +730,12 @@ function portsOf({ game, ports }: Stack, { installs, jobs, catalog, settings }: 
   return { ready, chosen: ports.length > 1 ? (ports.find((p) => p.id === settings.gamePorts?.[game.id]) ?? ready) : undefined };
 }
 
-/** A library card as its app page's Previous and Next have it (app-list.ts): the page a click on it opens, and its large name. */
+/** A library card as its app page's Previous and Next have it (app-list.ts): the page a click on it opens, then its other apps', and its large name. */
 export function cardStep(card: LibraryEntry | Stack, nameOrder: NameOrder, launcher: Parameters<typeof portsOf>[1]): AppStep {
-  if (!isStack(card)) return { entry: card.packParent ?? card, name: namesOf(card, nameOrder)[0] };
+  if (!isStack(card)) return { name: namesOf(card, nameOrder)[0], apps: [card.packParent ?? card] };
   const { ready, chosen } = portsOf(card, launcher);
-  const port = chosen ?? ready ?? card.ports[0];
-  return { entry: port.packParent ?? port, name: card.game.title };
+  const first = chosen ?? ready ?? card.ports[0];
+  return { name: card.game.title, apps: [first, ...card.ports.filter((p) => p !== first)].map((p) => p.packParent ?? p) };
 }
 
 /**

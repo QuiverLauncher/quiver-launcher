@@ -90,7 +90,7 @@ const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !s
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, sortGames, toggleHidden, waysOf, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
-import { appSteps, listAt, stepBy, type AppList } from "./app-list";
+import { appSteps, listAt, stepBy, type AppList, type Step, type StepApp } from "./app-list";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
@@ -195,11 +195,23 @@ export function App() {
     [push],
   );
   const openApp = useCallback((entry: Entry, at?: PageAt, list?: AppList) => open({ kind: "app", entry, at, list }), [open]);
-  const stepTopApp = useCallback((list: AppList, navFocus: "prev" | "next") => {
-    ahead.current = [];
-    setStack((s) => [...s.slice(0, -1), { kind: "app", entry: list.steps[list.at].entry, list, navFocus }]);
-    pageArea().scrollTo({ top: 0 });
-  }, []);
+  // Counts each move to another tab or page, for what a click asked for to see the player is still where they clicked.
+  const moves = useRef(0);
+  const stepping = useRef(0);
+  const stepTopApp = useCallback(
+    async (list: AppList, { at, app }: Step, navFocus: "prev" | "next") => {
+      const [asked, from] = [++stepping.current, moves.current];
+      const entry = "load" in app ? await app.load().catch(() => undefined) : app;
+      // One that had to be asked for shows only while the player waits for it, on the same page.
+      if (asked !== stepping.current || from !== moves.current) return;
+      if (!entry) return setNotice(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
+      if (entry !== app) remember([entry]);
+      ahead.current = [];
+      setStack((s) => [...s.slice(0, -1), { kind: "app", entry, list: listAt(list, at, entry), navFocus }]);
+      pageArea().scrollTo({ top: 0 });
+    },
+    [remember, setNotice],
+  );
   const openGame = useCallback((game: GameLink) => open({ kind: "game", game }), [open]);
   const openGenre = useCallback((genre: Genre) => {
     ahead.current = [];
@@ -326,8 +338,6 @@ export function App() {
     ahead.current = [];
   };
   const depth = useRef(0);
-  // Counts each move to another tab or page, for what a click asked for to see the player is still where they clicked.
-  const moves = useRef(0);
   useLayoutEffect(() => {
     moves.current++;
     const back = stack.length < depth.current;
@@ -1561,37 +1571,45 @@ function BrowsePage({
     };
   }, [gamesMode, query, client]);
   /**
-   * Opens a game card from Games view: when the game has only one matching app
-   * under the active filters, those that hide apps included, goes directly to
-   * that app's page; otherwise opens the Game page comparing every way to play.
+   * The app whose page a game card opens: when the game has only one matching app under the active filters, those that
+   * hide apps included. None for a game with more, whose card opens the Game page comparing every way to play.
    */
+  const appOf = useCallback(
+    (game: GameCatalogItem): StepApp | undefined => {
+      const id = game.appCount === 1 ? waysOf(game)?.[0] : undefined;
+      if (!id) return undefined;
+      const single = game.singleApp;
+      // The one left of several, the rest in the library or hidden: the site names only a game's sole app, so it's found among the game's.
+      if (!single) return { id, load: () => answer(appKey.game(game.slug), () => client.game(game.slug)).then((detail) => detail?.entries.find((e) => e.id === id)) };
+      const cached = catalog[id] ?? libraryNow.current.find((i) => i.id === id) ?? keptEntry(single.slug);
+      return cached ?? { id, load: () => client.app(single.slug).then((detail) => detail.entry) };
+    },
+    [catalog, client],
+  );
+  // The Games view's cards as they are when one is pressed, for its app's Previous and Next (set where they're listed).
+  const gamesNow = useRef<(game: GameCatalogItem) => (entry: Entry) => AppList | undefined>(() => () => undefined);
   const opening = useRef(0);
   const openGameCard = useCallback(
     (game: GameCatalogItem) => {
       // What a card has to ask for first opens only while the player waits for it: not over another tab or page they
       // went to meanwhile, another card they opened, or a list they changed or asked for again.
       const [asked, from] = [++opening.current, moves.current];
-      const waited = () => asked === opening.current && from === moves.current;
       const openGame = () => onOpenGame({ slug: game.slug, title: game.title });
-      const openFound = (looked: Promise<Entry | undefined>) =>
-        void looked
-          .catch(() => undefined)
-          .then((entry) => {
-            if (entry) remember([entry]);
-            if (!waited()) return;
-            if (entry) onOpen(entry);
-            else openGame();
-          });
-      const left = game.appCount === 1 ? waysOf(game)?.[0] : undefined;
-      if (!left) return openGame();
-      const single = game.singleApp;
-      // The one left of several, the rest in the library or hidden: the site names only a game's sole app, so it's found among the game's.
-      if (!single) return openFound(answer(appKey.game(game.slug), () => client.game(game.slug)).then((detail) => detail?.entries.find((e) => e.id === left)));
-      const cached = catalog[single.id] ?? libraryNow.current.find((i) => i.id === single.id) ?? keptEntry(single.slug);
-      if (cached) return onOpen(cached);
-      openFound(client.app(single.slug).then((detail) => detail.entry));
+      const app = appOf(game);
+      if (!app) return openGame();
+      const listed = gamesNow.current(game);
+      if (!("load" in app)) return onOpen(app, undefined, listed(app));
+      void app
+        .load()
+        .catch(() => undefined)
+        .then((entry) => {
+          if (entry) remember([entry]);
+          if (asked !== opening.current || from !== moves.current) return;
+          if (entry) onOpen(entry, undefined, listed(entry));
+          else openGame();
+        });
     },
-    [catalog, client, moves, onOpen, onOpenGame, remember],
+    [appOf, moves, onOpen, onOpenGame, remember],
   );
   useEffect(() => void opening.current++, [catalogView, search, gameSort, hiddenView, hidden, showOwned, filters]);
   // Usage data: a search that found no apps, by its length only, once its games are in too.
@@ -1695,14 +1713,21 @@ function BrowsePage({
       : [];
   const all = matching.filter(runs);
   const entries = browseShown(all, { owned, showOwned, hidden, view: hiddenView });
+  const hides = hiddenView === "hide" ? "discover" : undefined;
   // A card of the grid's page goes through the grid as it is when it's pressed: the same function each time, so the cards aren't drawn again.
   const gridNow = useRef<(entry: Entry, at?: PageAt) => void>(() => {});
   gridNow.current = (entry, at) =>
-    onOpen(entry, at, listAt(appSteps(entries), entries.findIndex((e) => e.id === entry.id), entry, !only && !pages.at(-1)?.isDone));
+    onOpen(entry, at, listAt({ steps: appSteps(entries), more: !only && !pages.at(-1)?.isDone, hides }, entries.findIndex((e) => e.id === entry.id), entry));
   const openInGrid = useCallback((entry: Entry, at?: PageAt) => gridNow.current(entry, at), []);
   const hiddenGames = !gamesMode || !only ? [] : gamesOfHidden((hiddenApps ?? []).filter((e) => hidden.has(e.id) && runs(e)), (e) => hiddenMatches(e, query, filters, makers));
   const listedGames = !gamesMode ? [] : !only ? gamePages.flatMap((p) => p.items) : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
   const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
+  // The same for the Games view: its cards that open an app's page, not those that open a game's.
+  gamesNow.current = (game) => {
+    const cards = gameItems.flatMap((g) => ((app) => (app ? [{ id: g.id, step: { name: g.title, apps: [app] } }] : []))(appOf(g)));
+    const list = { steps: cards.map((c) => c.step), more: !only && !gamePages.at(-1)?.isDone, hides } as const;
+    return (entry) => listAt(list, cards.findIndex((c) => c.id === game.id), entry);
+  };
   // The apps the list is of, which the notes under it count: in the Games view the games' ways to play, one that plays several games once.
   const counted: { id: string }[] = gamesMode ? [...new Set(listedGames.flatMap((g) => waysOf(g) ?? []))].map((id) => ({ id })) : all;
   const by = { owned: gamesMode ? ownedWays : owned, showOwned, hidden, view: hiddenView };
@@ -2683,7 +2708,7 @@ function AppPage({
   /** The list it was opened from, which Previous and Next go through; none opened from anywhere else (a link, another page). */
   list?: AppList;
   /** Shows the list's app before or after in this one's place (Previous / Next, without growing Back history). */
-  onStep?: (list: AppList, navFocus: "prev" | "next") => void;
+  onStep?: (list: AppList, to: Step, navFocus: "prev" | "next") => void;
   onOpenGame: (game: GameLink) => void;
   /** Opens another app's page, from More like this. */
   onOpenApp: (entry: Entry, at?: PageAt) => void;
@@ -2900,8 +2925,10 @@ function AppPage({
     setIntent(next);
     if (!user) onSignIn();
   };
-  // Previous / Next through the list it was opened from (#550, #935), less the player's own apps removed since.
-  const gone = (e: Entry) => isOwn(e.id) && !library.some((i) => i.id === e.id);
+  // Previous / Next through the list it was opened from (#550, #935), less the player's own apps removed since, and
+  // those hidden since from a list that leaves hidden apps out.
+  const hiddenNow = list?.hides === "library" ? settings.hidden : list?.hides === "discover" ? settings.browseHidden?.map((h) => h.id) : undefined;
+  const gone = ({ id }: StepApp) => Boolean(hiddenNow?.includes(id)) || (isOwn(id) && !library.some((i) => i.id === id));
   const steps = list && onStep && { prev: stepBy(list, -1, gone), next: stepBy(list, 1, gone) };
   const features = useMemo(() => portFeatures(entry), [entry]);
   const developer = detail?.entry.developer ?? entry.developer;
@@ -3508,8 +3535,7 @@ function AppPage({
     </div>
   );
   const stepButton = (way: "prev" | "next") => {
-    const to = steps?.[way];
-    const step = to?.steps[to.at];
+    const step = steps?.[way];
     const Icon = way === "prev" ? ChevronLeft : ChevronRight;
     const label = !step ? (way === "prev" ? t`Previous` : t`Next`) : way === "prev" ? t`Previous app: ${step.name}` : t`Next app: ${step.name}`;
     // At the end of what has come of a longer list, the focus goes on the way back instead.
@@ -3524,8 +3550,8 @@ function AppPage({
         }`}
         aria-label={label}
         title={step?.name}
-        disabled={!to}
-        onClick={() => to && onStep?.(to, way)}
+        disabled={!step}
+        onClick={() => list && step && onStep?.(list, step, way)}
       >
         <Icon size={14} aria-hidden="true" />
       </button>

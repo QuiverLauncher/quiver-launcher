@@ -215,7 +215,7 @@ export const Discover = memo(function Discover({
   const looks = useBrowseCards();
   /** Opens a page from a row: its Previous and Next go through that row. */
   const openFrom = (row: readonly Entry[]) => (entry: Entry, at?: PageAt) =>
-    onOpen(entry, at, listAt(appSteps(row), row.findIndex((e) => e.id === entry.id), entry));
+    onOpen(entry, at, listAt({ steps: appSteps(row), hides: "discover" }, row.findIndex((e) => e.id === entry.id), entry));
   const card = (entry: Entry, open: ReturnType<typeof openFrom>) => (
     <TickableCard
       key={entry.id}

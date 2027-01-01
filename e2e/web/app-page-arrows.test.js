@@ -183,3 +183,132 @@ test("Discover with more of the list to come: the arrows stop at its first and l
     await s.close();
   }
 });
+
+/** Hides the app showing from the library, on its Manage tab, or shows it there again. */
+async function toggleInLibrary(page, name) {
+  await page.locator(".app-page:visible .detail-tabs").getByText("Manage", { exact: true }).click();
+  await page.locator(".app-page:visible").getByRole("button", { name, exact: true }).click();
+}
+
+test("an app hidden from its page is passed over, unless shown again, and its own page keeps its place", async () => {
+  const s = await open({ library: { nameOrder: "game" } });
+  try {
+    const { page } = s;
+    await page.locator(".library-search input").fill("killzone");
+    await s.until(async () => (await page.locator("article.entry-card:visible").count()) === 4);
+    await card(page, "Valkyrie").click();
+    await toggleInLibrary(page, "Hide from library");
+    await toggleInLibrary(page, "Show in library");
+    assert.deepEqual(await walk(s, "next", 1), ["Valkyrie", "Helghast"]);
+    assert.deepEqual(await walk(s, "prev", 1), ["Helghast", "Valkyrie"]);
+    await toggleInLibrary(page, "Hide from library");
+    assert.equal(await arrow(page, "next").getAttribute("aria-label"), "Next app: Killzone 2");
+    assert.equal(await arrow(page, "prev").getAttribute("aria-label"), "Previous app: Killzone 10");
+    assert.deepEqual(await walk(s, "next", 1), ["Valkyrie", "Helghast"]);
+    assert.equal(await arrow(page, "prev").getAttribute("aria-label"), "Previous app: Killzone 10");
+    assert.deepEqual(await walk(s, "next", 3), ["Helghast", "Omen", "Bullet", "Helghast"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the Hidden tab and Show hidden keep their hidden apps in the arrows", async () => {
+  const hidden = ["Valkyrie", "Helghast", "Omen"].map(id);
+  const s = await open({ hidden, library: { nameOrder: "game" } });
+  try {
+    const { page } = s;
+    await page.locator("nav.playlists button", { hasText: "Hidden (3)" }).click();
+    await s.until(async () => (await page.locator("article.entry-card:visible").count()) === 3);
+    await card(page, "Valkyrie").click();
+    assert.deepEqual(await walk(s, "next", 3), ["Valkyrie", "Helghast", "Omen", "Valkyrie"]);
+    await page.locator(".app-path .back-link").click();
+    await page.locator("nav.playlists button", { hasText: "All" }).click();
+    await page.locator(".library-search input").fill("killzone 2");
+    await page.getByRole("button", { name: "Show hidden apps" }).click();
+    await page.locator(".library-search input").fill("killzone");
+    await s.until(async () => (await page.locator("article.entry-card:visible").count()) === 4);
+    await card(page, "Bullet").click();
+    await toggleInLibrary(page, "Hide from library");
+    assert.deepEqual(await walk(s, "next", 1), ["Bullet", "Valkyrie"]);
+    assert.deepEqual(await walk(s, "prev", 1), ["Valkyrie", "Bullet"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a game's card with its opened app hidden: its other app is the step", async () => {
+  const s = await open({ library: { byGame: true, nameOrder: "game" } }, {
+    prepare: (api) => {
+      prepare(api);
+      api.setEntry("app-1", { games: [{ id: "game_7", slug: "game-7", title: "Killzone 2" }] });
+    },
+  });
+  try {
+    const { page } = s;
+    await page.locator(".library-search input").fill("killzone");
+    await s.until(async () => (await page.locator("article.entry-card:visible").count()) === 3);
+    await card(page, "Killzone 2").press("Enter");
+    await page.locator(".port-panel .port-open", { hasText: "Omen" }).click();
+    await page.locator(".app-page .app-title", { hasText: "Omen" }).waitFor();
+    await toggleInLibrary(page, "Hide from library");
+    assert.deepEqual(await walk(s, "next", 1), ["Omen", "Bullet"]);
+    assert.deepEqual(await walk(s, "prev", 2), ["Bullet", "Helghast", "Valkyrie"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+const gamesView = async (page) => page.getByRole("button", { name: "Games", exact: true }).click();
+
+test("Discover's Games view: through the cards that open an app, past those that open a game's page", async () => {
+  const s = await open({}, { library: [], prepare: (api) => api.addApps(4) });
+  try {
+    const { page } = s;
+    await gamesView(page);
+    const cards = page.locator("[data-game-card]");
+    await s.until(async () => (await cards.count()) === 6);
+    // Test Port's game, the first card, has two apps: going round passes over it.
+    assert.equal(await cards.first().getAttribute("data-game-card"), "test-port");
+    await page.locator('[data-game-card="app-1"] button.card-open').click();
+    await page.locator(".app-page .app-title", { hasText: "App 1" }).waitFor();
+    assert.equal(await arrow(page, "next").getAttribute("aria-label"), "Next app: App 2 (original)");
+    assert.deepEqual(await walk(s, "next", 5), ["App 1", "App 2", "App 3", "App 4", "Tampered Port", "App 1"]);
+    await page.locator(".app-path .back-link").click();
+    await cards.first().locator("button.card-open").click();
+    await page.locator("section.game-page").waitFor();
+    assert.equal(await arrow(page, "next").count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Discover's Games view: an app not loaded yet comes when its arrow is pressed, or says why it didn't", async () => {
+  const s = await open({}, { library: [], prepare: (api) => api.addApps(40) });
+  try {
+    const { page } = s;
+    await gamesView(page);
+    // More to come: the arrows stop at the first card, as in the Apps view.
+    await s.until(async () => (await page.locator("[data-game-card]").count()) >= 24);
+    await page.locator('[data-game-card="tampered-port"] button.card-open').click();
+    await arrow(page, "next").waitFor();
+    assert.ok(await arrow(page, "prev").isDisabled());
+    await page.locator(".app-path .back-link").click();
+    // App 30 on are past the first page of apps, so nothing has asked for them.
+    await page.locator(".browse-bar input").fill("app 3");
+    await s.until(async () => (await page.locator("[data-game-card]").count()) === 11);
+    await page.locator('[data-game-card="app-30"] button.card-open').click();
+    await page.locator(".app-page .app-title", { hasText: "App 30" }).waitFor();
+    assert.deepEqual(await walk(s, "next", 2), ["App 30", "App 31", "App 32"]);
+    await page.route(/app-33/, (route) => route.abort());
+    await arrow(page, "next").click();
+    await page.getByText("Couldn't reach quiverlauncher.com. Check your connection and try again.").waitFor();
+    assert.deepEqual(await walk(s, "prev", 1), ["App 32", "App 31"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

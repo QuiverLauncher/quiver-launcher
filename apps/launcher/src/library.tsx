@@ -1338,12 +1338,12 @@ export function LibraryPage({
   const cardsOf = (entries: LibraryEntry[]) => (view.byGame ? stacks(entries, sortFacts) : entries);
   // The cards an app's page is opened from, for its Previous and Next: its section's, all of them (the grid draws a
   // long one a part at a time).
-  const listIn = (cards: readonly (LibraryEntry | Stack)[], at: number, entry: Entry) =>
-    listAt(cards.map((c) => cardStep(c, view.nameOrder, { installs, jobs, catalog, settings })), at, entry);
+  const listIn = (cards: readonly (LibraryEntry | Stack)[], at: number, entry: Entry, hides = !hiddenToo && !collection?.follows) =>
+    listAt({ steps: cards.map((c) => cardStep(c, view.nameOrder, { installs, jobs, catalog, settings })), hides: hides ? "library" : undefined }, at, entry);
   const cardsIn = (section: string) => (section === LOOSE ? loose : cardsOf(shelvesBy ? (shelves.find(([name]) => name === section)?.[1] ?? []) : items));
   listFrom.current = (section, key, entry) => {
     const cards = cardsIn(section);
-    return listIn(cards, cards.findIndex((c) => cardKey(c) === key), entry);
+    return listIn(cards, cards.findIndex((c) => cardKey(c) === key), entry, section === LOOSE ? false : undefined);
   };
   // A banner's app: where it is in the library under it, if it shows there.
   const openBanner = (entry: Entry) => {
