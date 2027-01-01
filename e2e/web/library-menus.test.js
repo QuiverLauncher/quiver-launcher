@@ -622,6 +622,65 @@ for (const [width, height] of [[1440, 1000], [1280, 800], [960, 600], [760, 500]
   });
 }
 
+test("in the Simple layout, a card's menu opened from its button and closed puts the focus back on that card, not the next, however late the next frame is", async () => {
+  const options = withUpdate({ layout: "row" });
+  options.state.library = [...installed.library, ...Array.from({ length: 12 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 }))];
+  // Roomy, so the card's at its biggest, and the next card's buttons are nearer its menu button than its own middle is.
+  const s2 = await openApp({ ...options, width: 1440, height: 1000, prepare: (api) => api.addApps(12) });
+  try {
+    const { page: p, app: a } = s2;
+    await p.locator(".bottom-row .library-tile").nth(3).waitFor();
+    await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+    await reach.install(a);
+    const card = testPort(p);
+    const button = card.locator(".card-menu .menu-button");
+    const menu = p.locator(".card-menu-panel > .game-menu");
+    const focused = () => p.evaluate(() => document.activeElement?.closest("article")?.dataset.slug);
+    // The page's frames held back while `late`, as on a busy computer; then all drawn.
+    await p.evaluate(() => {
+      const draw = window.requestAnimationFrame.bind(window);
+      let held = [];
+      window.requestAnimationFrame = (run) => (window.__late ? -held.push(run) : draw(run));
+      window.__frames = (late) => {
+        window.__late = late;
+        for (const run of held.splice(0)) draw(run);
+      };
+    });
+    for (const [how, open] of [
+      ["by a key", () => button.press("Enter")],
+      ["by a click", async () => {
+        // As the mouse moving does (spatial.ts), its buttons back after the keys: Playwright's moves say they went nowhere.
+        await p.evaluate(() => document.documentElement.removeAttribute("data-navigating"));
+        await card.hover({ position: { x: 40, y: 40 } });
+        await button.click();
+        await menu.waitFor();
+        await p.keyboard.press("ArrowDown");
+      }],
+    ]) {
+      await card.locator(".card-open").focus();
+      await s2.until(async () => (await rowNow(p))[0] === "test-port");
+      await open();
+      await s2.until(async () => (await focusIs(a)) === "Play");
+      // The mouse left on the next card, whose buttons show.
+      const next = await p.locator('article[data-slug="app-1"]').boundingBox();
+      await p.mouse.move(next.x + next.width - 12, next.y + 30, { steps: 3 });
+      await p.evaluate(() => window.__frames(true));
+      await p.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+      // Past spatial.ts's wait (50 ms) before it puts a focus that's gone on what's nearest.
+      await pause(200);
+      assert.equal(await focused(), "test-port", `opened ${how}, before the next frame`);
+      await p.evaluate(() => window.__frames(false));
+      await pause(100);
+      assert.equal(await focused(), "test-port", `opened ${how}`);
+      assert.equal((await rowNow(p))[0], "test-port", `opened ${how}, the row's still at it`);
+    }
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
 for (const way of ["Down", "Right", "Left", "Up"]) {
   test(`in the Simple layout, with a card's menu opened by a click on its button, ${way} first goes into the menu, and the row stays`, async () => {
     const options = withUpdate({ layout: "row" });

@@ -83,13 +83,22 @@ export function GameMenu({
 }) {
   const [opened, setOpened] = useState<{ kind: "point"; x: number; y: number; back?: HTMLElement | null } | { kind: "button"; keys: boolean } | null>(null);
   useDelegatedMenu(target, where, pad, (x, y, back) => setOpened({ kind: "point", x, y, back }));
+  const closed = useRef(false);
   // Closed in the Simple layout with nothing else taking the focus (a click on the page, its ⋯ button drawn anew): back
-  // on its card, which the row is at.
-  const closed = () => {
-    setOpened(null);
-    const open = where === "card" ? target()?.closest(".bottom-row .entry-card")?.querySelector<HTMLElement>(".card-open") : null;
-    if (open) requestAnimationFrame(() => document.activeElement === document.body && open.focus({ preventScroll: true }));
-  };
+  // on its card, which the row is at. At once as its button's drawn, not left on nothing till the next frame: after a
+  // slow one, spatial.ts had put it on what was nearest meanwhile, the next card. And in the next frame, for a click on
+  // the page, which takes it away again after this.
+  useLayoutEffect(() => {
+    if (opened || !closed.current) return;
+    closed.current = false;
+    const toCard = () => {
+      if (where !== "card" || document.activeElement !== document.body) return;
+      target()?.closest(".bottom-row .entry-card")?.querySelector<HTMLElement>(".card-open")?.focus({ preventScroll: true });
+    };
+    toCard();
+    const frame = requestAnimationFrame(toCard);
+    return () => cancelAnimationFrame(frame);
+  }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
   const escape = useRef<(() => boolean) | null>(null);
   const name = entry.projectName;
   const label = t({ message: `${name} menu`, comment: "An app's menu, named for the app" });
@@ -105,7 +114,7 @@ export function GameMenu({
           align="end"
           panel="card-menu-panel"
           initialOpen={opened}
-          onClose={closed}
+          onClose={() => ((closed.current = true), setOpened(null))}
         >
           {(close) => (
             <>
