@@ -148,8 +148,12 @@ function statusOf(row: Extract<DownloadRow, { kind: "app" }>) {
   }
   if (status === "queued") return t`Waiting for the download ahead`;
   if (status === "failed") return app.error ?? t({ message: "Failed", comment: "A download that didn't finish, when there's no message saying why" });
-  const version = versionLabel(app.keptSetup ?? app.installedVersion);
-  if (app.keptSetup) return t`Downloaded ${version}, but its setup hasn't run yet`;
+  if (app.keptSetup) {
+    const version = versionLabel(app.keptSetup);
+    return t`Downloaded ${version}, but its setup hasn't run yet`;
+  }
+  const version = app.installedLabel;
+  if (!version) return t`Installed, version unknown`;
   return t({ message: `Installed ${version}`, comment: "A finished download: the version now installed, as in Installed v1.2" });
 }
 

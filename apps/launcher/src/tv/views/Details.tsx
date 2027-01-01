@@ -525,14 +525,14 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                   </dd>
                 </div>
               )}
-              {app.installedVersion && (
+              {app.installedLabel && (
                 <div>
                   <dt>
                     {waits
                       ? t({ message: "Downloaded", context: "release", comment: "The version downloaded, then a version: its setup program hasn't run yet" })
                       : t({ message: "Installed", context: "release", comment: "The version installed, then a version" })}
                   </dt>
-                  <dd>{versionLabel(app.installedVersion)}</dd>
+                  <dd>{app.installedLabel}</dd>
                 </div>
               )}
               {app.latestVersion && (

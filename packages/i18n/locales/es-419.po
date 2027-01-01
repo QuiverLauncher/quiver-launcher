@@ -2299,6 +2299,7 @@ msgid "Always stay on {installedVersion}"
 msgstr "Quedarse siempre en {installedVersion}"
 
 #: ../../apps/launcher/src/detail.tsx
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Always stay on this version"
 msgstr "Quedarse siempre en esta versión"
 
@@ -2761,12 +2762,12 @@ msgid "Auto Update won't put {updateVersion} back. It installs the next new rele
 msgstr "La actualización automática no volverá a poner {updateVersion}. Instala la siguiente versión nueva."
 
 #: ../../apps/launcher/src/saves-tab.tsx
-msgid "Auto-backed up after playing, before updates and uninstalling · Keeps newest 10 on this computer."
-msgstr ""
+msgid "Auto-backed up after playing, before updates and uninstalling · Keeps newest {keep} on this computer."
+msgstr "Respaldo automático después de jugar, antes de actualizar y de desinstalar · Conserva los {keep} más recientes en esta computadora."
 
 #: ../../apps/launcher/src/saves-tab.tsx
-msgid "Auto-backed up after playing, before updates and uninstalling · Keeps newest 10 on this device."
-msgstr ""
+msgid "Auto-backed up after playing, before updates and uninstalling · Keeps newest {keep} on this device."
+msgstr "Respaldo automático después de jugar, antes de actualizar y de desinstalar · Conserva los {keep} más recientes en este dispositivo."
 
 #: ../../apps/launcher/src/launch-options.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -4147,6 +4148,10 @@ msgstr ""
 #: ../../apps/launcher/src/library-tile.tsx
 msgid "Choose…"
 msgstr "Elegir…"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Chosen for this app."
+msgstr "Elegida para esta app."
 
 #. Library view option, Search bar colour: as it has always looked
 #: ../../apps/launcher/src/view.ts
@@ -7445,6 +7450,9 @@ msgid "Installed, not played yet"
 msgstr "Instalados, aún sin jugar"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/tv/views/Downloads.tsx
+#: ../../apps/launcher/src/tv/views/GameHeader.tsx
 msgid "Installed, version unknown"
 msgstr "Instalada, versión desconocida"
 
@@ -16725,10 +16733,6 @@ msgstr ""
 #: ../../apps/launcher/src/setup.tsx
 msgid "You can override this per app in its Manage tab."
 msgstr ""
-
-#: ../../apps/launcher/src/saves-tab.tsx
-msgid "You chose this folder."
-msgstr "Elegiste esta carpeta."
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "You have it installed. If you're happy to accept the risk, you can keep using it; otherwise, remove it and install an available release instead."

@@ -1487,7 +1487,12 @@ fn kept(store: &Path) -> usize {
     if beside.into_iter().any(|e| e.file_name().to_string_lossy().ends_with(MOVING) && e.path().is_dir()) {
         return usize::MAX;
     }
-    state(store).keep.max(KEEP)
+    keeps(&state(store))
+}
+
+/// How many of its backups an app keeps.
+pub fn keeps(state: &State) -> usize {
+    state.keep.max(KEEP)
 }
 
 /// A folder picked in Android's file picker: Android's own address for it, and its name as the picker showed it.

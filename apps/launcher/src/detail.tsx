@@ -21,7 +21,7 @@ import { ReadmeChapters, ReadmeSearchInput, splitReadmeChapters } from "@quiverl
 import { cacheOf, keepsReadme } from "./cache";
 import { FIRST_RELEASES, answer, appKey, keptAnswer, prefetchApp } from "./app-memory";
 import { i18n } from "@quiverlauncher/i18n";
-import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, stillWaiting, updatesOf, useLauncher, wantsPrereleases, type CatalogEntry, type Install, type Launcher, type Settings } from "./store";
+import { earlyHereFor, earlyKey, mainRelease, onlyPrereleases, pioneerOn, pulledVerified, stillWaiting, updatesOf, useLauncher, versionKnown, wantsPrereleases, type CatalogEntry, type Install, type Launcher, type Settings } from "./store";
 import { launchCopies } from "./own-copy";
 import { bare, changesUpTo, elsewhereNote, installedAssetName, saidOf, scanAsks, unverifiedFile, unverifiedIn, versionLabel, versionList, withdrawnAsBlocked, type Said, type Version } from "./versions";
 import { native, type ShortcutRequest } from "./native";
@@ -2657,7 +2657,7 @@ export function Versions({
   if (insisting) {
     const close = () => (insisting.version === started ? onClose?.() : setInsisting(null));
     const { release, reasons, scan, withdrawn } = insisting.version;
-    const keep = install && !install.local ? versionLabel(install.version) : undefined;
+    const keep = install && !install.local && versionKnown(install) ? versionLabel(install.version) : undefined;
     // Withdrawn or blocked, the same insisting: only the words differ.
     const { version } = release;
     return (

@@ -17,7 +17,7 @@ import { i18n } from "@quiverlauncher/i18n";
 import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
 import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel } from "@quiverlauncher/ui";
 import { GENRE_LABELS, genreLabel } from "@quiverlauncher/ui/game";
-import { getTogether, hasUpdate, updateFor, updatesWithSetup, useLauncher, type LibraryItem } from "./store";
+import { getTogether, hasUpdate, updateFor, updatesWithSetup, useLauncher, versionKnown, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
 import { haloMoved, pageArea, readyFocus } from "./spatial";
 import { usePads } from "./pad-hints";
@@ -2411,7 +2411,7 @@ function ContinuePlaying({ entry, played, onOpen, action, tall }: { entry: Entry
           <BannerIcon src={entry.artwork ?? entry.libraryArt?.logo} name={name} />
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <span>{name}</span>
-            {install && !install.local && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[16px]">{versionLabel(install.version)}</span>}
+            {install && !install.local && versionKnown(install) && <span className="continue-version text-[24px] font-medium tracking-normal text-text-3 max-[600px]:text-[16px]">{versionLabel(install.version)}</span>}
           </span>
         </h2>
         {/* Under the name, not a label over it: what this is, and when it was last played. */}

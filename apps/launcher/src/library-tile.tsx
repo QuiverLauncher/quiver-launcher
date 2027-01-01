@@ -19,7 +19,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { AiChip, Artwork, OS_ICONS, PlatformIcons, ReleaseAge, Score, ScrollingText, TitleIcon, boxSubtitle, cardSources, coverOf, ownIcon, tagLabel } from "@quiverlauncher/ui";
-import { canGet, earlyGet, hasUpdate, notOfferedYet, pulledVerified, stillWaiting, updateFor, useLauncher, useLauncherNow, type CatalogEntry, type Install, type Job } from "./store";
+import { canGet, earlyGet, hasUpdate, notOfferedYet, pulledVerified, stillWaiting, updateFor, useLauncher, useLauncherNow, versionKnown, type CatalogEntry, type Install, type Job } from "./store";
 import { bare, versionLabel, wayOffLabel } from "./versions";
 import { OverMenu, VersionsDialog, foldersOn } from "./detail";
 import { native, type Config } from "./native";
@@ -160,7 +160,7 @@ function TileLines({ entry, details, version, update }: { entry?: Entry; details
       {details.includes("updated") && <span className="tile-line">{entry && <ReleaseAge entry={entry} />}</span>}
       {details.includes("version") && (
         <span className="tile-line tile-version">
-          {entry && version && <ScrollingText text={t({ message: `Installed ${installedLabel}`, comment: "Under an app's name on its library card: the version installed on this computer" })} />}
+          {entry && version && <ScrollingText text={versionKnown({ version }) ? t({ message: `Installed ${installedLabel}`, comment: "Under an app's name on its library card: the version installed on this computer" }) : t`Installed, version unknown`} />}
         </span>
       )}
       {details.includes("update") && <span className="tile-line tile-version-update">{entry && version && update && <ScrollingText text={t`Available ${availableLabel}`} />}</span>}
@@ -403,7 +403,7 @@ const Tile = memo(function Tile({
               {/* Said under the name already, when the cards show the version there. */}
               {install && !(names && details.includes("version")) && (
                 <span>
-                  <Trans>Installed {installedLabel}</Trans>
+                  {versionKnown(install) ? <Trans>Installed {installedLabel}</Trans> : <Trans>Installed, version unknown</Trans>}
                 </span>
               )}
               {/* On the available version with a newer one not offered yet: that line says it all, without the same number twice. */}

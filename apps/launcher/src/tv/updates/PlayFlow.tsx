@@ -23,6 +23,7 @@ import { LAYER, type ButtonHint, type InputRouter } from "../input/router";
 import { versionLabel } from "../../versions";
 import { Glyph } from "../views/Glyph";
 import { GameLogo } from "../views/GameHeader";
+import { HINT } from "../views/tileActions";
 import {
   TV_DIALOG,
   TV_DIALOG_BACKDROP,
@@ -279,7 +280,12 @@ function UpdatePrompt({ app, notes, onChoice }: { app: TvApp; notes: string[]; o
         <ArrowUpCircle aria-hidden="true" /> <Trans>Update available</Trans>
       </h2>
       <p className="tv-dialog-delta m-0 text-[calc(var(--u)*17)] font-bold text-[#e0f2fe] tabular-nums [&>span]:mx-1.5 [&>span]:text-accent">
-        {versionLabel(app.installedVersion)} <span>→</span> {versionLabel(app.latestVersion)}
+        {app.installedLabel && (
+          <>
+            {app.installedLabel} <span>→</span>{" "}
+          </>
+        )}
+        {versionLabel(app.latestVersion)}
       </p>
       {notes.length > 0 && (
         <ul className="tv-dialog-notes m-0 max-h-[calc(var(--u)*140)] list-disc overflow-y-auto rounded-lg bg-white/5 py-2.5 pr-3.5 pl-[calc(var(--u)*30)] text-[calc(var(--u)*13.5)] leading-normal text-text-2 [scrollbar-width:thin]">
@@ -329,9 +335,9 @@ function Updating({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 function UpdateFailed({ app, error, onChoice }: { app: TvApp; error: string; onChoice: (playOld: boolean) => void }) {
-  const installed = versionLabel(app.installedVersion);
+  const installed = app.installedLabel;
   const hints: ButtonHint[] = [
-    { action: "accept", label: t({ message: `Play ${installed}`, comment: "Button: plays the version already installed, as in Play v1.2" }) },
+    { action: "accept", label: installed ? t({ message: `Play ${installed}`, comment: "Button: plays the version already installed, as in Play v1.2" }) : HINT.play() },
     { action: "back", label: t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" }) },
   ];
   const [focused, setFocused] = useState(0);

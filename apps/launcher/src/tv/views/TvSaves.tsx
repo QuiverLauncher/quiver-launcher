@@ -20,7 +20,7 @@ import type { TvApp } from "../bridge";
 import { TvDrawer, type DrawerRow } from "./TvDrawer";
 import { TV_ERROR } from "./TvPrimitives";
 
-const NOTHING: SavesInfo = { places: [], from: "none", backups: [] };
+const NOTHING: SavesInfo = { places: [], from: "none", backups: [], keep: 10 };
 
 function reasonLabel(reason: string) {
   if (reason === "played") return t({ message: "After playing", comment: "Why a save backup was made" });

@@ -24,7 +24,7 @@ function world(start: { state: SavesCloud; copies?: CloudCopy[]; backups?: SaveB
   };
   const native = {
     savesCloud: vi.fn(async () => ({ ...state })),
-    savesInfo: vi.fn(async () => ({ places: [], from: "found" as const, backups: start.backups ?? [] })),
+    savesInfo: vi.fn(async () => ({ places: [], from: "found" as const, keep: 10, backups: start.backups ?? [] })),
     savesUpload: vi.fn(async () => {}),
     savesSynced: vi.fn(async (_: SavesOf, hash: string | null) => void (state.synced = hash)),
     savesDownload: vi.fn(async (_of: SavesOf, _url: string, _size: number, hash: string) => backup(hash, { name: "9.zip" })),

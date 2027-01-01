@@ -314,7 +314,7 @@ export function AppOptionsDrawer({
       icon: <History aria-hidden="true" />,
       label: t`Change version`,
       detail: t`Install an older or newer release`,
-      value: app.installedVersion ? versionLabel(app.installedVersion) : undefined,
+      value: app.installedLabel,
       chevron: true,
       run: () => (onClose(), onOpenVersion()),
     });
@@ -326,7 +326,7 @@ export function AppOptionsDrawer({
       { value: "default", label: launcherSettings.autoUpdates && auto ? t`Default (Auto)` : t`Default (Ask)` },
       { value: "ask", label: t`Offer them` },
       ...(auto ? [{ value: "auto", label: t`Automatic` }] : []),
-      ...(versionKnown(install) || install.updates === "pinned" ? [{ value: "pinned", label: t`Stay on ${ver}` }] : []),
+      ...(versionKnown(install) || install.updates === "pinned" ? [{ value: "pinned", label: versionKnown(install) ? t`Stay on ${ver}` : t`Always stay on this version` }] : []),
     ];
     const currentUpdates = install.updates === "auto" && !auto ? "ask" : (install.updates ?? "default");
     rows.push({
