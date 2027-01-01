@@ -164,6 +164,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   ];
   let brands = Object.fromEntries(consoles.map((c) => [c.id, c.brand]));
   const catalogQueries = [];
+  /** Whether the site is one from before feedback could be asked for by verdict and order (setOldReviews). */
+  let oldReviews = false;
   /** What the site still says of apps that left the catalog, by address (setRemoved). */
   const removedApps = {};
   /** Every catalog API request's path and query, oldest first. */
@@ -280,7 +282,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     "catalog:facets": {},
     "catalog:matchingGames": { search: "string!", hideDevelopers: "array" },
     "catalog:game": { slug: "string!" },
-    "reviews:list": { slug: "string!", paginationOpts: "page!" },
+    "reviews:list": { slug: "string!", paginationOpts: "page!", verdict: ["runs", "minor", "major", "broken"], sort: ["newest", "oldest"] },
     "sharedLists:get": { slug: "string!" },
   };
   function validate(path, args) {
@@ -482,8 +484,11 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         .map((g) => ({ slug: g.game.slug, title: g.game.title, ...(g.art ? { art: g.art } : {}), apps: g.apps.length }))
         .slice(0, 4);
     },
-    // What players said, newest first.
-    "reviews:list": ({ slug, paginationOpts }) => page(account.feedback(slug), paginationOpts),
+    // What players said, newest first unless asked for the oldest.
+    "reviews:list": ({ slug, paginationOpts, verdict, sort }) => {
+      const items = account.feedback(slug).filter((r) => !verdict || r.tier === verdict);
+      return page(sort === "oldest" ? items.reverse() : items, paginationOpts);
+    },
     // A list a player shared, as anyone sees it.
     "sharedLists:get": ({ slug }) => {
       const list = account.lists.get(slug);
@@ -858,7 +863,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           : resource === "apps" && child === "releases" ? ["catalog:releases", { slug, paginationOpts }]
           : resource === "apps" && child === "unverified-releases" ? ["catalog:unverifiedReleases", { slug }]
           : resource === "apps" && child === "release-history" ? ["catalog:releaseHistory", { slug, paginationOpts }]
-          : resource === "apps" && child === "reviews" ? ["reviews:list", { slug, paginationOpts }]
+          : resource === "apps" && child === "reviews" ? ["reviews:list", { slug, paginationOpts, ...(oldReviews ? {} : given("verdict", "sort")) }]
           : resource === "facets" && !slug ? ["catalog:facets", {}]
           : resource === "games" && !slug && p.has("search") ? ["catalog:matchingGames", { search: p.get("search") }]
           : resource === "games" && slug && !child ? ["catalog:game", { slug }]
@@ -866,6 +871,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           : null;
       if (!route) return send({ error: { code: "NOT_FOUND", message: "Route not found" } }, 404);
       const [path, args] = route;
+      if (path === "reviews:list") {
+        // As the site refuses them; one from before verdicts and orders ignores a verdict, and refuses the order.
+        if (args.verdict && !["runs", "minor", "major", "broken"].includes(args.verdict)) return send({ error: { code: "INVALID_FILTER", message: "Unknown verdict" } }, 400);
+        const sort = p.get("sort");
+        if (sort && (oldReviews || !["newest", "oldest"].includes(sort))) return send({ error: { code: "INVALID_SORT", message: "Unknown sort" } }, 400);
+      }
       catalogQueries.push({ path, args });
       let value;
       try {
@@ -961,6 +972,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     collections: account.collections,
     reviews: account.reviews,
     seedReview: account.seed,
+    /** Makes the site one that lists feedback of every verdict, newest first only. */
+    setOldReviews: (old = true) => (oldReviews = old),
     /** Corrections sent, oldest first: { user, entryId, topic, body, source, client, status, createdAt }. */
     corrections: account.corrections,
     /** Marks a correction done or dismissed, with a reply, as a maintainer would; its author is told. */

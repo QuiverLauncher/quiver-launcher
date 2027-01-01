@@ -4687,6 +4687,7 @@ msgid "Couldn't load releases"
 msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Couldn't load reviews right now"
 msgstr ""
 
@@ -5871,6 +5872,10 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Filter/Sort"
 msgstr "Filtrar/Ordenar"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Filtering loaded reviews only. Load more to check the rest."
+msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-sidebar.tsx
@@ -8532,7 +8537,7 @@ msgstr "Somente versões principais"
 msgid "Major issues"
 msgstr "Problemas graves"
 
-#. placeholder {0}: issuesCount - (entry.reportMinor ?? 0)
+#. placeholder {0}: counts.major
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Major issues ({0})"
 msgstr ""
@@ -8726,7 +8731,7 @@ msgstr "Minimizar"
 msgid "Minor issues"
 msgstr "Problemas leves"
 
-#. placeholder {0}: entry.reportMinor ?? 0
+#. placeholder {0}: counts.minor
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Minor issues ({0})"
 msgstr ""
@@ -9657,6 +9662,10 @@ msgstr "Ainda sem relatos"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "No reviews from other players yet"
+msgstr ""
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "No reviews match this filter."
 msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
@@ -15368,6 +15377,7 @@ msgstr "Criador confiável"
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Try again"
 msgstr "Tentar de novo"

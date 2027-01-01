@@ -234,6 +234,32 @@ describe("@quiverlauncher/api client", () => {
     expect(calls.at(-1)).toMatch(/^https:\/\/api\.quiverlauncher\.com\/api\/v1\/apps\?/);
   });
 
+  it("asks the site, not the static file, for reviews by verdict or oldest first, by their public names", async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return jsonResponse({ items: [], nextCursor: null, isDone: true });
+    });
+    const client = createClient(DEFAULT_API, { fetch: fetchMock });
+    const asked = async (...args: Parameters<typeof client.reviews>) => {
+      calls.length = 0;
+      await client.reviews(...args);
+      return calls;
+    };
+    const site = `${DEFAULT_API}/apps/a/reviews`;
+    const file = `${DEFAULT_CDN}/v1/apps/a/reviews.json`;
+    // Unfiltered, as it always was: the file, and the same addresses.
+    expect(await asked("a", null, 10)).toEqual([file]);
+    expect(await asked("a", null, 10, {})).toEqual([file]);
+    expect(await asked("a", null, 10, { sort: "newest" })).toEqual([file]);
+    expect(await asked("a")).toEqual([`${site}?limit=12`]);
+    expect(await asked("a", "c/2", 10, { sort: "newest" })).toEqual([`${site}?limit=10&cursor=c%2F2`]);
+    // "major" goes by that name, not the "issues" the site stores.
+    for (const verdict of ["runs", "minor", "major", "broken"] as const) expect(await asked("a", null, 10, { verdict })).toEqual([`${site}?limit=10&verdict=${verdict}`]);
+    expect(await asked("a", null, 10, { sort: "oldest" })).toEqual([`${site}?limit=10&sort=oldest`]);
+    expect(await asked("a", "c2", 10, { verdict: "broken", sort: "oldest" })).toEqual([`${site}?limit=10&cursor=c2&verdict=broken&sort=oldest`]);
+  });
+
   it("takes a shelf file only for the sort it was made with: no sort is the site's name order", async () => {
     const calls: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

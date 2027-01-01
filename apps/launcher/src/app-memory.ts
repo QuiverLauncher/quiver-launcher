@@ -10,7 +10,7 @@
  * developer's profile have no such copy, and asked for with every card they were most of what the site paid for, so
  * the page no longer needs them to open: the details carry the developer's badges and the discussion count.
  */
-import type { Client } from "@quiverlauncher/api";
+import type { Client, FeedbackSort, FeedbackTier } from "@quiverlauncher/api";
 import { warmImage } from "@quiverlauncher/ui";
 
 /**
@@ -37,8 +37,9 @@ export const appKey = {
   game: (slug: string) => `game|${slug}`,
   /** Every release's first page, the Releases tab's, whose length its count shows (detail.tsx's useReleaseHistory). */
   history: (slug: string) => `history|${slug}`,
-  /** The newest player feedback, as the Feedback tab lists it first (feedback.tsx). */
-  reviews: (slug: string) => `reviews|${slug}`,
+  /** The first page of player feedback, as the Feedback tab lists it first (review-list.ts); each verdict and order apart. */
+  reviews: (slug: string, verdict: FeedbackTier | "all" = "all", sort: FeedbackSort = "newest") =>
+    verdict === "all" && sort === "newest" ? `reviews|${slug}` : `reviews|${slug}|${verdict}|${sort}`,
   /** A manually added repository's README, metadata, and releases (keyed by provider|host|repo). */
   repoReadme: (key: string) => `repo-readme|${key}`,
   repoInfo: (key: string) => `repo-info|${key}`,
@@ -107,6 +108,11 @@ export function prefetchReviews(client: Client, slug: string): void {
 /** Drops specific cached keys (e.g. after saving a review so detail/reviews re-fetch fresh data). */
 export function forgetKey(...keys: string[]) {
   for (const key of keys) kept.delete(key);
+}
+
+/** Drops an app's feedback, whatever its verdict and order, after the player shares or edits theirs. */
+export function forgetReviews(slug: string) {
+  for (const verdict of ["all", "runs", "minor", "major", "broken"] as const) forgetKey(appKey.reviews(slug, verdict), appKey.reviews(slug, verdict, "oldest"));
 }
 
 /** Forgets everything (a test's next case). */

@@ -647,3 +647,138 @@ test("a count at the page's top scrolls only the page: the top bar stays whole, 
     await s.close();
   }
 });
+
+/** Test Port's Reviews with two pages and more: twelve run great, and the only one that doesn't is the oldest of all. */
+async function buried({ prepare, ...more } = {}) {
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+    width: 1440,
+    height: 960,
+    prepare(api) {
+      api.setEntry("test-port", { recommended: 13, reportIssues: 1, reportMinor: 0, reportBroken: 1 });
+      for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "runs", "Fine here.", Date.UTC(2026, 8, 21, i));
+      api.seedReview("jo", "broken", "Stops at launch.", Date.UTC(2026, 8, 1));
+      prepare?.(api);
+    },
+    ...more,
+  });
+  await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+  const reviews = s.page.locator("section.feedback");
+  return {
+    ...s,
+    reviews,
+    result: (label) => reviews.getByRole("group", { name: "Filter feedback by result" }).getByRole("button", { name: new RegExp(`^${label}`) }),
+    openReviews: () => s.page.getByRole("tab", { name: /Reviews/ }).click(),
+    /** What was asked of the site for the reviews, oldest first. */
+    asked: () => s.api.apiRequests().filter((r) => r.includes("/test-port/reviews")).map((r) => r.split("?")[1]),
+  };
+}
+
+test("a result whose only review is pages in shows it at once, from the row over the list and from the page's top", async () => {
+  for (const from of ["the row", "the page's top"]) {
+    const s = await buried();
+    try {
+      const { page, reviews, result, openReviews, asked } = s;
+      if (from === "the row") {
+        await openReviews();
+        await reviews.getByText("player11", { exact: true }).waitFor();
+        assert.equal(await reviews.getByText("jo", { exact: true }).count(), 0, "not among the first");
+        const before = await result("Doesn't run").boundingBox();
+        await result("Doesn't run").click();
+        await reviews.getByText("Stops at launch.").waitFor();
+        assert.deepEqual(await result("Doesn't run").boundingBox(), before, "the row stays where it is");
+      } else {
+        // Reviews hasn't been opened: only the chosen result is asked for.
+        await page.locator(".feedback-box").getByRole("button", { name: "Show Doesn't run reviews (1)", exact: true }).click();
+        await reviews.getByText("Stops at launch.").waitFor();
+      }
+      assert.equal(await reviews.locator("article.review").count(), 1);
+      assert.equal(await reviews.getByRole("button", { name: "Load more reviews" }).count(), 0);
+      await reviews.getByRole("button", { name: "Sort feedback" }).filter({ hasText: "Newest first" }).waitFor();
+      await reviews.getByRole("button", { name: /^Filters/ }).waitFor();
+      assert.deepEqual(asked(), from === "the row" ? ["limit=10", "limit=10&verdict=broken"] : ["limit=10&verdict=broken"]);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("more of a result, and the oldest first, are asked of the site; once every review is here, nothing is", async () => {
+  const s = await buried();
+  try {
+    const { reviews, result, openReviews, asked } = s;
+    await openReviews();
+    await result("Runs great").click();
+    await reviews.getByText("player11", { exact: true }).waitFor();
+    await reviews.getByRole("button", { name: "Next page", exact: true }).click();
+    await reviews.getByText("ada", { exact: true }).waitFor();
+    assert.match(asked().at(-1), /^limit=10&cursor=[^&]+&verdict=runs$/);
+    await result("All").click();
+    await reviews.getByRole("button", { name: "Sort feedback" }).filter({ hasText: "Newest first" }).click();
+    await reviews.getByText("jo", { exact: true }).waitFor();
+    assert.equal(asked().at(-1), "limit=10&sort=oldest");
+    await reviews.getByRole("button", { name: "Next page", exact: true }).click();
+    await reviews.getByText("player11", { exact: true }).waitFor();
+    const sofar = asked().length;
+    await result("Doesn't run").click();
+    await reviews.getByText("Stops at launch.").waitFor();
+    await reviews.getByRole("button", { name: "Sort feedback" }).filter({ hasText: "Oldest first" }).click();
+    await result("Major issues").click();
+    await reviews.getByText("lin", { exact: true }).waitFor();
+    assert.equal(asked().length, sofar, "every review was here");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("an answer for the result chosen before is left out, and one that didn't come can be asked for again", async () => {
+  const s = await buried();
+  try {
+    const { page, reviews, result, openReviews } = s;
+    await openReviews();
+    await reviews.getByText("player11", { exact: true }).waitFor();
+    let answer;
+    const answered = new Promise((done) => (answer = done));
+    await page.route(/verdict=runs/, async (route) => (await answered, route.continue()));
+    let down = true;
+    await page.route(/verdict=broken/, (route) => (down ? route.fulfill({ status: 503, contentType: "application/json", body: "{}" }) : route.continue()));
+    await result("Runs great").click();
+    await reviews.getByRole("status", { name: "Loading player notes" }).waitFor();
+    await result("Doesn't run").click();
+    await reviews.getByText("Couldn't load reviews right now").waitFor();
+    down = false;
+    await reviews.getByRole("button", { name: "Try again" }).click();
+    await reviews.getByText("Stops at launch.").waitFor();
+    const late = page.waitForResponse(/verdict=runs/);
+    answer();
+    await (await late).finished();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    assert.equal(await reviews.locator("article.review").count(), 1);
+    await reviews.getByText("Stops at launch.").waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("with a site that doesn't know results or the oldest first yet, the loaded reviews are filtered and sorted, with Load more for the rest", async () => {
+  const s = await buried({ prepare: (api) => api.setOldReviews() });
+  try {
+    const { page, reviews, result, openReviews } = s;
+    await openReviews();
+    await reviews.getByRole("button", { name: "Sort feedback" }).filter({ hasText: "Newest first" }).click();
+    await reviews.getByRole("button", { name: "Sort feedback" }).filter({ hasText: "Oldest first" }).waitFor();
+    await reviews.locator("article.review").first().getByText("player2", { exact: true }).waitFor();
+    assert.equal(await reviews.getByText("Couldn't load reviews right now").count(), 0);
+    await result("Doesn't run").click();
+    await reviews.getByText("No loaded reviews match these filters yet.").waitFor();
+    assert.equal(await page.getByText("Nobody has shared how it runs yet").count(), 0);
+    await reviews.getByRole("button", { name: "Load more reviews" }).click();
+    await reviews.getByText("Stops at launch.").waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});

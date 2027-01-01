@@ -571,6 +571,14 @@ export type FeedbackTier = "runs" | "minor" | "major" | "broken";
 /** A piece of feedback's tier, also from older sites, which only said "issues" (read as major, as the site does). */
 export const tierOf = (f: Pick<Feedback, "result" | "tier">): FeedbackTier => f.tier ?? (f.result === "issues" ? "major" : f.result);
 
+/** The order feedback comes in. */
+export type FeedbackSort = "newest" | "oldest";
+/**
+ * Which feedback to list, and in what order. `verdict` is a tier by its public name: the site stores major issues as
+ * "issues" and maps the name itself. A site that doesn't know these yet lists every verdict, and answers 400 to "oldest".
+ */
+export type ReviewsQuery = { verdict?: FeedbackTier; sort?: FeedbackSort };
+
 /** What a player said about how an app ran (reviews.list on the site). */
 export type Feedback = {
   id: string;
@@ -955,8 +963,8 @@ export type Client = {
   unverifiedReleases(slug: string): Promise<UnverifiedRelease[]>;
   /** Every release of the app's repository, newest first, each with its state. A 404 ApiError from a site that doesn't list them yet. */
   releaseHistory(slug: string, limit?: number, cursor?: string | null): Promise<Page<HistoryRelease>>;
-  /** What players said, newest first. */
-  reviews(slug: string, cursor?: string | null, limit?: number): Promise<Page<Feedback>>;
+  /** What players said: every verdict, newest first, unless `options` says otherwise. A cursor is only good for the options it came with. */
+  reviews(slug: string, cursor?: string | null, limit?: number, options?: ReviewsQuery): Promise<Page<Feedback>>;
   /** A developer's profile; null when there's none, or the site has no profiles yet. */
   developer(key: string): Promise<DeveloperProfile | null>;
   /** Up to four original games whose titles match a search of 2 or more characters; none from a site without game search. */
@@ -1248,15 +1256,17 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
           (d) => expectPage<HistoryRelease>(d, "release-history"),
         ),
       ),
-    reviews: async (slug: string, cursor?: string | null, limit = 12) => {
-      if (!cursor && limit >= 1 && limit <= 10) {
+    reviews: async (slug: string, cursor?: string | null, limit = 12, options: ReviewsQuery = {}) => {
+      const query = `${options.verdict ? `&verdict=${options.verdict}` : ""}${options.sort === "oldest" ? "&sort=oldest" : ""}`;
+      // The static file is the newest of every verdict.
+      if (!query && !cursor && limit >= 1 && limit <= 10) {
         const hit = await tryCdn(`v1/apps/${encodeURIComponent(slug)}/reviews.json`, (d) => {
           const page = expectPage<Feedback>(d, "reviews");
           return limit === 10 || page.items.length <= limit ? page : undefined;
         });
         if (hit.hit) return hit.value;
       }
-      return get<Page<Feedback>>(`${app(slug)}/reviews?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, (d) =>
+      return get<Page<Feedback>>(`${app(slug)}/reviews?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${query}`, undefined, (d) =>
         expectPage<Feedback>(d, "reviews"),
       );
     },

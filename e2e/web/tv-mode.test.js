@@ -1275,25 +1275,55 @@ test("TV Details has Overview, README, and Feedback tabs switchable with LB/RB a
   }
 });
 
-test("TV Details' Feedback: a tier whose report is on a later page says so, with Load more for the mouse and A", async () => {
+/** TV Details' Feedback, where the only report with major issues is on the second page. */
+async function laterReport(prepare) {
+  const s2 = await openApp({
+    prepare: (api) => {
+      api.setEntry("test-port", { recommended: 13, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
+      // Newer than lin's, the one with major issues, which that leaves for the second page.
+      for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "runs", "Fine here.", Date.UTC(2026, 8, 21, i));
+      prepare?.(api);
+    },
+    state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+  });
+  await press(s2, "North");
+  await s2.page.locator(".tv-details").waitFor();
+  await press(s2, "RightTrigger");
+  await press(s2, "RightTrigger");
+  const feedback = s2.page.locator(".tv-details-feedback");
+  await feedback.getByText("player11", { exact: true }).waitFor();
+  return { ...s2, feedback, asked: () => s2.api.apiRequests().filter((r) => r.includes("/test-port/reviews")).map((r) => r.split("?")[1]) };
+}
+
+test("TV Details' Feedback: a tier whose only report is on a later page shows it at once, and the tiers stepped past aren't asked for", async () => {
+  const s2 = await laterReport();
+  try {
+    const { feedback, asked } = s2;
+    // Down into the tiers, then past Runs great and Minor issues.
+    await press(s2, "DPadDown");
+    await burst(s2, "DPadRight", "DPadRight", "DPadRight");
+    await feedback.getByText("lin", { exact: true }).waitFor();
+    assert.equal(await feedback.getByRole("tab", { selected: true }).innerText(), "Major issues (1)");
+    assert.equal(await feedback.locator("article").count(), 1);
+    assert.equal(await feedback.getByRole("button", { name: "Load more reports" }).count(), 0);
+    assert.deepEqual(asked(), ["limit=10", "limit=10&verdict=major"]);
+    // The d-pad goes on along the tiers from there.
+    await press(s2, "DPadRight");
+    await feedback.getByText("No reports match this filter.").waitFor();
+    assert.equal(await feedback.getByRole("tab", { selected: true }).innerText(), "Doesn't run (0)");
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+test("TV Details' Feedback: with a site that doesn't know tiers yet, one whose report is on a later page says so, with Load more for the mouse and A", async () => {
   for (const how of ["A", "a click"]) {
-    const s2 = await openApp({
-      prepare: (api) => {
-        api.setEntry("test-port", { recommended: 13, reportIssues: 1, reportMinor: 0, reportBroken: 0 });
-        // Newer than lin's, the one with major issues, which that leaves for the second page.
-        for (let i = 0; i < 12; i++) api.seedReview(`player${i}`, "runs", "Fine here.", Date.UTC(2026, 8, 21, i));
-      },
-      state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } },
-      config: { os: "windows", arch: "x64" },
-      ready: ".tv-tab.selected",
-    });
+    const s2 = await laterReport((api) => api.setOldReviews());
     try {
-      await press(s2, "North");
-      await s2.page.locator(".tv-details").waitFor();
-      await press(s2, "RightTrigger");
-      await press(s2, "RightTrigger");
-      const feedback = s2.page.locator(".tv-details-feedback");
-      await feedback.getByText("player11", { exact: true }).waitFor();
+      const { feedback } = s2;
       await feedback.getByRole("tab", { name: "Major issues (1)" }).click();
       await feedback.getByText("No loaded reports match yet.").waitFor();
       const more = feedback.getByRole("button", { name: "Load more reports" });
