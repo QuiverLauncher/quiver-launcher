@@ -161,8 +161,6 @@ test("playing notes the save places first, and closing backs the saves up", asyn
 test("uninstalling backs the saves up first", async () => {
   await savesAre({ places: [place], from: "found", backups: [] });
   await page.locator("article[data-slug]").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await page.locator('[role="menu"] [role="menuitem"]', { hasText: "Manage" }).first().click();
   await page.locator('.game-submenu [role="menuitem"]', { hasText: /^Uninstall$/ }).click();
   await page.locator(".uninstall-prompt").getByRole("button", { name: /Uninstall/ }).click();

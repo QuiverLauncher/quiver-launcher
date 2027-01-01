@@ -3032,7 +3032,7 @@ export function Popover({
   useEffect(() => void (at && haloMoved()), [at]);
   const isCardMenu = Boolean(panelClass?.includes("card-menu-panel"));
   const isViewPanel = Boolean(panelClass?.includes("view-panel"));
-  // Kept inside the window and above the controller hint bar, before it's seen and whenever its height changes (e.g. More unfolding).
+  // Kept inside the window and above the controller hint bar, before it's seen and whenever its height changes (e.g. an update's items coming).
   useLayoutEffect(() => {
     const p = panel.current;
     if (!at || !p || sheet) return;
@@ -3049,6 +3049,18 @@ export function Popover({
       const shift = r.left < leftMin ? leftMin - r.left : r.right > rightMax ? rightMax - r.right : 0;
       // Its left set outright: no centring on its button left over (align "center"), or that half its width put it out again.
       if (shift) Object.assign(p.style, { left: `${(r.left + shift) / z}px`, right: "auto", transform: "none" });
+      // An app's menu taller than the window scrolls, its submenus then under their items (card-menu.tsx). Otherwise
+      // nothing of it is cut off, for the submenus beside it.
+      if (isCardMenu) {
+        const room = (bottom - topMin) / z;
+        if ((p.style.getPropertyPriority("overflow-y") ? p.scrollHeight + p.offsetHeight - p.clientHeight : p.offsetHeight) > room + 0.5) {
+          p.style.setProperty("max-height", `${room}px`, "important");
+          p.style.setProperty("overflow-y", "auto", "important");
+        } else {
+          p.style.removeProperty("max-height");
+          p.style.removeProperty("overflow-y");
+        }
+      }
       const rv = p.getBoundingClientRect();
       if (at.point) {
         const nextTop = Math.max(topMin, Math.min(at.top * z, bottom - rv.height)) / z;

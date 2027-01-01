@@ -1,8 +1,8 @@
 /**
  * An app's menu, laid out like Steam's library menu: its main action (Play,
- * Get, Try again) first, its update, then "Play with" (which of its programs
- * Play starts), "Add to playlist", "Tags" and "Manage" (its
- * folder, shortcuts, hiding and uninstalling) to the side, and its page.
+ * Get, Try again) first, with what goes with it (its update, say); then its
+ * page, its folder and "Manage" (its programs, shortcuts, repository, hiding
+ * and uninstalling, to the side); then "Add to playlist", "Tags" and "Select".
  * A library card has it behind its ⋯ button; a card or a sidebar row opens it
  * on a right-click, a long press on a touch screen, the Menu key or Shift+F10,
  * or a controller's Options button. A Browse card opens its own, smaller one
@@ -513,7 +513,8 @@ const AIM_TRAIL = 4;
 /** How far above and below the submenu still counts as heading into it, in pixels. */
 const AIM_SLACK = 20;
 type Sub = { key: "programs" | "add" | "tags" | "manage" | "steam"; by: "hover" | "click"; focus?: boolean };
-type Place = { side: "right" | "left" | "below"; top: number; maxHeight?: number };
+/** `scrolls`: taller than the window, so it scrolls inside. */
+type Place = { side: "right" | "left" | "below"; top: number; maxHeight?: number; scrolls?: boolean };
 
 /** A program's file name, without the folders it's in. */
 export const fileName = (path: string) => path.split(/[/\\]/).pop() || path;
@@ -603,8 +604,6 @@ function MainItem({ main, onClick, onPointerMove }: { main: Item; onClick: () =>
 function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEntry; onOpen: () => void; close: () => void; escape: { current: (() => boolean) | null }; inCard?: boolean }) {
   const { config, installs, jobs, catalog, collections, library, settings, setSettings, get, reinstall, confirmUninstall, askRename, askName, askManage, askAddFiles, changeVersion, locateInstall, remove, saveCollection, setNotice, setLaunch, setTags, askPlace, appMoves, consoleNames, hidePackGame } = useLauncher();
   const [sub, setSub] = useState<Sub | null>(null);
-  // More, unfolded: everything past the main items.
-  const [more, setMore] = useState(false);
   // Where each submenu sits: beside its menu, or under its item where neither side has room (a phone). Kept for each one so Manage stays put behind Add to Steam.
   const [places, setPlaces] = useState<Partial<Record<Sub["key"], Place>>>({});
   const [name, setName] = useState("");
@@ -706,6 +705,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       text: t({ message: "Cache now", comment: "Menu item: the download cache keeps this installed app's file now" }),
       act: () => requestCache([entry.id]),
     });
+  if (repo) manage.push(repo);
   if (inLibrary)
     manage.push({
       glyph: hidden ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />,
@@ -802,14 +802,17 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       const safeBottom = (box.height - bottomInset()) / z - 8;
       const avail = Math.max(120, safeBottom - safeTop);
       const width = el.offsetWidth * z + 8;
-      const side = box.width - safe.right - p.right >= width ? "right" : p.left - safe.left >= width ? "left" : "below";
+      // A menu too tall for the window scrolls, which would cut off what's beside it: under its item there too.
+      const scrolling = getComputedStyle(panel).overflowY === "auto";
+      const side = scrolling ? "below" : box.width - safe.right - p.right >= width ? "right" : p.left - safe.left >= width ? "left" : "below";
       if (side === "below") {
         setPlaces((p0) => (p0[key]?.side === "below" ? p0 : { ...p0, [key]: { side: "below", top: 0 } }));
         return;
       }
       // Natural content height, accounting for any inner scrollable list currently constrained by an earlier maxHeight.
       const scroller = el.querySelector<HTMLElement>(".game-submenu-list");
-      const naturalH = el.offsetHeight + (scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : 0);
+      const inner = scroller ?? el;
+      const naturalH = el.offsetHeight + Math.max(0, inner.scrollHeight - inner.clientHeight);
       const h = Math.min(naturalH, avail);
       const boxOfItem = item.getBoundingClientRect();
       const ideal = (boxOfItem.top - p.top) / z - 7;
@@ -817,30 +820,41 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
       const maxTop = safeBottom - p.top / z - h;
       const top = Math.max(minTop, Math.min(ideal, maxTop));
       const maxHeight = Math.max(120, safeBottom - (p.top / z + top));
+      const scrolls = naturalH > avail;
       setPlaces((p0) => {
         const prev = p0[key];
-        if (prev && prev.side === side && Math.abs(prev.top - top) < 1 && Math.abs((prev.maxHeight ?? 0) - maxHeight) < 1) return p0;
-        return { ...p0, [key]: { side, top, maxHeight } };
+        if (prev && prev.side === side && Math.abs(prev.top - top) < 1 && Math.abs((prev.maxHeight ?? 0) - maxHeight) < 1 && prev.scrolls === scrolls) return p0;
+        return { ...p0, [key]: { side, top, maxHeight, scrolls } };
       });
     };
     place();
     const sized = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : undefined;
     sized?.observe(panel);
     return () => sized?.disconnect();
-  }, [sub?.key, more, playlists.length, allTags.length, theirTags.length, found, picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sub?.key, playlists.length, allTags.length, theirTags.length, found, picked.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Once a keyboard/controller-opened submenu is positioned and visible, move focus to its first item.
   useLayoutEffect(() => {
-    if (!sub?.focus || !places[sub.key]) return;
+    if (!sub?.focus || (!inCard && !places[sub.key])) return;
     const el = isManageChild(sub.key) ? nestedSubMenu.current : subMenu.current;
-    const first = el?.querySelector<HTMLElement>("[data-item]:not(:disabled)");
+    const items = el?.querySelectorAll<HTMLElement>("[data-item]:not(:disabled)");
+    // In a card, a submenu takes the menu's place, under a row that goes back.
+    const first = inCard ? items?.[1] : items?.[0];
     if (first) {
       first.focus();
       first.scrollIntoView?.({ block: "nearest" });
       haloMoved();
     }
     setSub({ ...sub, focus: false });
-  }, [sub, places]);
+  }, [sub, places]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // In a card, the item a submenu opened from comes back as the submenu goes, and takes the focus then.
+  const wasIn = useRef<Sub["key"]>(undefined);
+  useLayoutEffect(() => {
+    const from = wasIn.current;
+    wasIn.current = sub?.key;
+    if (inCard && from && from !== sub?.key) trigger(from)?.focus();
+  }, [sub?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The mouse opens a submenu by moving onto its item, and moving onto another item of the menu closes it, at once.
   // Only while the pointer heads for the open submenu does that wait, as it crosses other items on its way into it; resting there a moment then switches.
@@ -951,7 +965,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
           className={subClass}
           role="menu"
           aria-label={label}
-          style={here ? (here.side === "below" ? undefined : { top: here.top, ...(scrollable && here.maxHeight ? { maxHeight: here.maxHeight } : {}) }) : { visibility: "hidden" }}
+          style={here ? (here.side === "below" ? undefined : { top: here.top, ...(scrollable && here.maxHeight ? { maxHeight: here.maxHeight } : here.scrolls ? { maxHeight: here.maxHeight, overflowY: "auto" } : {}) }) : { visibility: "hidden" }}
           onPointerEnter={() => clearTimeout(pending.current)}
         >
           {children}
@@ -1047,7 +1061,7 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
           {!inCard && i.sub === "programs" && programsPanel}
         </Fragment>
       ))}
-      <hr className={hrClass} />
+      {manage.length > 0 && leave.length > 0 && <hr className={hrClass} />}
       {leave.map((i) => item(i, "manage"))}
       {(inLibrary || install) && (
         <>
@@ -1154,25 +1168,20 @@ function MenuItems({ entry, onOpen, close, escape, inCard }: { entry: LibraryEnt
   return (
     <div ref={root} className="game-menu flex flex-col" data-arrows="" onKeyDown={keys} onPointerMoveCapture={track}>
       {!inCard && main && <MainItem main={main} onClick={choose(main.act)} onPointerMove={hover()} />}
+      {top.map((i) => item(i))}
+      {top.length > 0 && <hr className={hrClass} />}
       {!inCard && item({ glyph: <Info size={15} aria-hidden="true" />, text: t`App page`, act: onOpen })}
       {!inCard && openFolder && item(openFolder)}
-      {repo && item(repo)}
       {opens("manage", t({ message: "Manage", comment: "Menu item opening an app's folder, shortcuts and uninstalling" }), <Folder size={15} aria-hidden="true" />)}
       {!inCard && managePanel}
-      <hr className={hrClass} />
-      <button type="button" role="menuitem" data-item className={`game-menu-more ${itemClass}`} aria-expanded={more} onClick={(e) => (setSub(null), setMore(!more), e.currentTarget.focus())} onPointerMove={hover()}>
-        <MoreHorizontal size={15} aria-hidden="true" />
-        {t({ message: "More", comment: "Menu item on an app's menu: unfolds the rest of its items under it" })}
-        <ChevronDown size={14} className={`game-menu-arrow ml-auto ${inCard ? "text-white/60" : "text-muted"} transition-transform duration-150 ${more ? "rotate-180" : ""}`} aria-hidden="true" />
-      </button>
-      {more && (
+      {inLibrary && (
         <>
-          {top.map((i) => item(i))}
-          {inLibrary && opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
-          {inLibrary && !inCard && addPanel}
-          {inLibrary && opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}
+          <hr className={hrClass} />
+          {opens("add", t({ message: "Add to playlist", comment: "Menu item opening the playlists to add an app to" }), <ListPlus size={15} aria-hidden="true" />)}
+          {!inCard && addPanel}
+          {opens("tags", t({ message: "Tags", comment: "Menu item opening the player's tags for an app" }), <Tag size={15} aria-hidden="true" />)}
           {!inCard && tagsPanel}
-          {tickToggle && inLibrary && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
+          {tickToggle && item({ glyph: <SquareCheck size={15} aria-hidden="true" />, text: ticked ? t({ message: "Unselect", comment: "Menu item: takes an app out of the apps selected in the library" }) : t({ message: "Select", comment: "Menu item: selects an app in the library, to change several at once" }), act: () => tickToggle([entry.id]) })}
         </>
       )}
     </div>

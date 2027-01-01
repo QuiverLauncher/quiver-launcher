@@ -1,5 +1,5 @@
 /**
- * A library card's menu has the app's repository, as Discover's does (issue 628): View on GitHub opens it in the browser.
+ * A library card's menu has the app's repository under Manage (issue 628): View on GitHub opens it in the browser.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,8 @@ after(async () => {
 test("a library card's menu opens the app's repository", async () => {
   const { page } = s;
   await page.locator('.library-tile article[data-slug="test-port"], article[data-slug="test-port"]').first().click({ button: "right" });
-  const item = page.locator('[role="menu"]').getByRole("menuitem", { name: "View on GitHub", exact: true });
+  await page.locator('.game-menu [data-sub="manage"]').click();
+  const item = page.getByRole("menu", { name: "Manage" }).getByRole("menuitem", { name: "View on GitHub", exact: true });
   await item.click();
   assert.deepEqual(
     await page.evaluate(() => window.__calls.filter((c) => c.cmd === "open_url").map((c) => c.args.url)),

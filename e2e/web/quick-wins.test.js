@@ -61,7 +61,7 @@ test("#865: Choose executable is directly inside the Manage submenu without open
     // Open the card menu via right-click (popup menu)
     await card.click({ button: "right" });
     await page.locator(".game-menu").waitFor();
-    // Open Manage directly (without clicking More)
+    // Open Manage directly
     await page.locator('.game-menu [role="menuitem"]', { hasText: "Manage" }).click();
     const playWithTrigger = page.locator('.game-submenu [role="menuitem"]', { hasText: "Choose executable" });
     await playWithTrigger.waitFor();

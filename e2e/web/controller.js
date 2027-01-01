@@ -95,7 +95,7 @@ export const everything = async (name, ignore) => {
   assert.deepEqual(missed, [], `${name}: the d-pad doesn't get to these (of ${reached + missed.length})`);
   assert.deepEqual(cut, [], `${name}: these focus rings are cut off`);
 };
-/** An installed app's page: Y on its library card, then App page, its menu's second item. */
+/** An installed app's page: Y on its library card, then App page, next under Play with no update waiting. */
 export const appPage = async () => {
   await home();
   await open(".topbar nav button", { text: "Library" });
@@ -112,10 +112,6 @@ export const section = (name) => open('[aria-label="App sections"] button', { te
 export const toMenuItem = async (a, text, { manage = false, steam = false } = {}) => {
   await reach.pressOn(a, ".library-tile .card-open", "North");
   const move = (name) => a.execute((name) => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.innerText.trim() === name)?.focus(), name);
-  // Not among its first items: under More (card-menu.tsx).
-  await a.execute((name) => {
-    if (![...document.querySelectorAll('[role="menu"] [role="menuitem"]')].some((b) => b.innerText.trim() === name)) document.querySelector('.game-menu-more[aria-expanded="false"]')?.click();
-  }, manage || steam ? "Manage" : text);
   await move(manage || steam ? "Manage" : text);
   if (manage || steam) {
     await reach.press(a, "DPadRight");
