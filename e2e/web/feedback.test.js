@@ -112,7 +112,7 @@ test("on a Steam Deck's desktop, where the d-pad comes as the arrow keys, they m
   const s = await form({});
   try {
     const { page, note } = s;
-    await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true });
+    await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true, deckKeys: true });
     // The stand-in hands events out on a timer of its own.
     await page.evaluate(() => new Promise((r) => setTimeout(r)));
     await note.fill(LINES);
@@ -124,6 +124,31 @@ test("on a Steam Deck's desktop, where the d-pad comes as the arrow keys, they m
       await arrow(page, note, at, key);
       assert.equal(await note.getAttribute("data-taken"), taken, `${key} from ${at}`);
     }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a Steam Deck's desktop d-pad leaves a note from its first and last line with another controller connected too, whose buttons the hints show", async () => {
+  const s = await form({});
+  try {
+    const { page, note } = s;
+    const leaves = async (key, at) => !(await arrow(page, note, at, key)).stayed;
+    const labels = async (labels) => {
+      await s.emit("pad-labels", labels);
+      await page.evaluate(() => new Promise((r) => setTimeout(r)));
+    };
+    const playstation = { kind: "playstation", south: "Cross", east: "Circle", west: "Square", north: "Triangle", desktop: false };
+    await note.fill(LINES);
+    await s.emit("pads", ["Steam Deck", "DualSense Wireless Controller"]);
+    await labels({ ...playstation, deckKeys: true });
+    await page.locator('.pad-hints[data-kind="playstation"]').waitFor();
+    for (const [key, at] of [["ArrowUp", 1], ["ArrowDown", 9]]) assert.ok(await leaves(key, at), `${key} from ${at}`);
+    assert.deepEqual(await arrow(page, note, 5, "ArrowDown"), { stayed: true, caret: 9 }, "within the note, the caret's");
+    // The same controller where no Deck's controls come as keys: the arrows are a keyboard's, and stay.
+    await labels({ ...playstation, deckKeys: false });
+    for (const [key, at] of [["ArrowUp", 1], ["ArrowDown", 9]]) assert.ok(!(await leaves(key, at)), `${key} from ${at}, a keyboard's`);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();

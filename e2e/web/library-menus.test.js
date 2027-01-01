@@ -242,7 +242,7 @@ test("a game's card: Y lists its ports, B and Get there put the focus back on th
 });
 
 test("in Steam's desktop layout, A (which comes as Enter) on a library card plays it, as the hints say", async () => {
-  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true });
+  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true, deckKeys: true });
   // An event comes after the call that sent it returns (stand-in.js): here before the press.
   await page.evaluate(() => new Promise((r) => setTimeout(r)));
   await page.focus(".library-tile .card-open");

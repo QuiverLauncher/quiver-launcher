@@ -177,7 +177,7 @@ test("moving by a controller, nothing on a card eases, and a shelf glides along 
 
 test("in Steam's desktop layout, where X isn't Quiver's, a catalog card offers its menu and doesn't mark Add with X", async () => {
   await s.emit("pads", ["Steam Deck"]);
-  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true });
+  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true, deckKeys: true });
   await page.evaluate(() => new Promise((r) => setTimeout(r)));
   await open("button", { text: "Discover" });
   const CARD = page.locator('article[data-slug="tampered-port"]').first();

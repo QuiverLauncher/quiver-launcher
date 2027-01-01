@@ -405,6 +405,8 @@ export type PadLabels = {
   north: string;
   /** Its presses come as Steam's desktop layout's keys (a Steam Deck's own controls in its desktop): A Enter, B Escape, Y Space, X Steam's keyboard. */
   desktop?: boolean;
+  /** A Steam Deck's own controls come as those keys, whichever controller these labels are of (another one connected is the one labelled). */
+  deckKeys?: boolean;
 };
 
 /** An app, as the Rust side needs it named for its saves. */

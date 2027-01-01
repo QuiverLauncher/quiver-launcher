@@ -117,7 +117,7 @@ test("a keyboard's Left and Right stay in a single-line field at its ends, and U
   assert.ok(await stays(4, "ArrowRight"), "Right from its end");
   for (const key of ["ArrowUp", "ArrowDown"]) assert.ok(!(await stays(2, key)), key);
   // There the d-pad comes as the arrow keys.
-  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true });
+  await s.emit("pad-labels", { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true, deckKeys: true });
   await page.evaluate(() => new Promise((r) => setTimeout(r)));
   for (const key of ["ArrowLeft", "ArrowRight"]) assert.ok(await stays(2, key), `${key} mid-text on a Deck`);
   assert.ok(!(await stays(0, "ArrowLeft")), "Left from its start on a Deck");
