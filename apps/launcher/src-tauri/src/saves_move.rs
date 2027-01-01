@@ -493,6 +493,36 @@ mod tests {
         assert!(w.old.with_file_name("old.moved-1").join("5.zip").exists());
     }
 
+    #[cfg(windows)]
+    /// Saves that don't get smaller in a zip, so a backup of them has a middle far from its directory.
+    fn big() -> Vec<u8> {
+        let mut n = 1u32;
+        (0..300_000).map(|_| (n = n.wrapping_mul(1_664_525).wrapping_add(1_013_904_223), (n >> 24) as u8).1).collect()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_another_program_locked_part_of_stops_the_move() {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::LockFile;
+        let w = world();
+        fs::write(w.roots.app.join("saves/slot.sav"), big()).unwrap();
+        back_up(&w, &w.old, "old");
+        let before = everything(&w.old);
+        let newest = zips(&w.old).unwrap().into_iter().max().unwrap();
+        let held = fs::File::open(&newest).unwrap();
+        let middle = held.metadata().unwrap().len() as u32 / 2;
+        assert_ne!(unsafe { LockFile(held.as_raw_handle() as _, middle, 0, 1000, 0) }, 0);
+        assert!(saves::read_manifest(&newest).is_some(), "its directory can still be read");
+        assert_eq!(stage(&w, &places()).unwrap_err(), FAILED);
+        undo_all(&w);
+        drop(held);
+        assert!(everything(&w.old) == before && !w.new.exists());
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        assert_eq!(hashes(&w.new).len(), 3);
+    }
+
     #[test]
     fn backups_both_had_are_all_kept_through_the_next_ones() {
         let w = world();
