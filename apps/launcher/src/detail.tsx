@@ -10,7 +10,7 @@ import { FaSteam } from "react-icons/fa6";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
-import { ApiError, providerFor, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type ReleaseScan, type RepoStats, type RepositoryInfo, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
+import { ApiError, providerFor, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type RemovedApp, type ReleaseScan, type RepoStats, type RepositoryInfo, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
 import { OS_NAMES, ReleaseBadge, alertTitles, badgeState, fullDate, platformList, tagLabel } from "@quiverlauncher/ui";
 import { AiUseCompactRow, AiUseEvidencePanel } from "@quiverlauncher/ui/ai-use";
 import { AppDetailsCard } from "@quiverlauncher/ui/app-details";
@@ -61,6 +61,13 @@ export function useAppDetail(entry: Entry): {
   detail: Detail | null | undefined;
   repoInfo: RepositoryInfo | null | undefined;
   removed: boolean;
+  /**
+   * The project of an app that left the catalog, when the site still gives it (RemovedApp). Apart from `source`: it's a
+   * link to show and nothing else, so no README or releases are read from it.
+   */
+  removedSource: Source | null;
+  /** Why an app left the catalog, when Quiver staff show it: plain text, as they wrote it. */
+  removedReason: string | undefined;
 } {
   const { client, library, providers } = useLauncher();
   const custom = library.find((i) => i.id === entry.id)?.custom;
@@ -68,8 +75,10 @@ export function useAppDetail(entry: Entry): {
   // One asked ahead (app-memory.ts) draws the page whole at once.
   const [detail, setDetail] = useState<Detail | null | undefined>(() => (own ? null : keptAnswer<Detail>(appKey.detail(entry.slug))));
   const [removed, setRemoved] = useState(false);
+  const [removedApp, setRemovedApp] = useState<RemovedApp | undefined>();
   useEffect(() => {
     setRemoved(false);
+    setRemovedApp(undefined);
     if (own) return;
     let live = true;
     // The README with it, not after it.
@@ -82,7 +91,10 @@ export function useAppDetail(entry: Entry): {
       },
       (err: unknown) => {
         if (!live) return;
-        if (err instanceof ApiError && err.status === 404) setRemoved(true);
+        if (err instanceof ApiError && err.status === 404) {
+          setRemoved(true);
+          setRemovedApp(err.removed);
+        }
         setDetail(null);
       },
     );
@@ -131,7 +143,10 @@ export function useAppDetail(entry: Entry): {
     );
     return () => void (live = false);
   }, [customKey, providers, source]);
-  return { source, detail, repoInfo, removed };
+  // Only for the app on screen: its address may have been another's.
+  const kept = removedApp?.id === entry.id ? removedApp : undefined;
+  const removedSource = useMemo(() => (kept?.project ? sourceOf(kept.project.provider, kept.project.repository, kept.project.host) : null), [kept]);
+  return { source, detail, repoInfo, removed, removedSource, removedReason: kept?.reason };
 }
 
 /** The catalog's apps for one the player added from its repository, once the catalog lists it. */

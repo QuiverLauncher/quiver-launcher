@@ -217,6 +217,71 @@ test("app removed from catalog (404) shows dismissible notice that collapses to 
   }
 });
 
+test("an app removed from the catalog shows its project link and reason only when the site gives them, for that very app", async () => {
+  const project = { provider: "gitea", host: "git.example.dev", repository: "owner/gone-port" };
+  const id = "entry_gone-port";
+  // As long as the site allows, with a word that never ends and text that looks like markup.
+  const reason = `Moved to <b>another</b> place, see https://git.example.dev and [here](https://git.example.dev).\nSecond line. ${"w".repeat(380)}`;
+  for (const { name, removed, linked } of [
+    { name: "link only", removed: { id, project }, linked: true },
+    { name: "reason only", removed: { id, reason }, linked: false },
+    { name: "both", removed: { id, project, reason }, linked: true },
+    { name: "nothing said", removed: undefined, linked: false },
+    { name: "another app's", removed: { id: "entry_other", project, reason }, linked: false },
+  ]) {
+    const entry = {
+      id,
+      slug: "gone-port",
+      name: "Gone Port",
+      projectName: "Gone Port",
+      description: "No longer listed.",
+      games: [{ id: "game_gone", slug: "gone", title: "Gone Game" }],
+      tags: ["port"],
+      launcher: { folderName: "gone-port" },
+      projectType: "port",
+      supportedOS: ["linux", "windows"],
+      recommended: 0,
+      reviewCount: 0,
+      reportIssues: 0,
+      reportBroken: 0,
+      addedAt: 1,
+    };
+    const s = await openApp({
+      state: {
+        library: [{ id, slug: "gone-port", addedAt: 1 }],
+        catalog: { [id]: entry },
+        installs: { [id]: { version: "1.0.0", folder: "gone-port", executables: [] } },
+        settings: { setupDone: true },
+      },
+      prepare: (api) => removed && api.setRemoved("gone-port", removed),
+    });
+    const { page } = s;
+    try {
+      await page.locator('article[data-slug="gone-port"] .card-open').click();
+      const notice = page.locator(".removed-catalog-notice");
+      await notice.waitFor();
+      // In the notice, and as App details' Source.
+      const links = page.getByRole("link", { name: "Gitea / Forgejo: owner/gone-port" });
+      assert.equal(await links.count(), linked ? 2 : 0, name);
+      assert.equal(await notice.getByRole("link").count(), linked ? 1 : 0, name);
+      for (const link of await links.all()) assert.equal(await link.getAttribute("href"), "https://git.example.dev/owner/gone-port", name);
+      const why = notice.locator(".removed-catalog-reason");
+      const shown = removed?.id === id && !!removed.reason;
+      assert.equal(await why.count(), shown ? 1 : 0, name);
+      if (shown) {
+        assert.equal(await why.locator("[dir=auto]").textContent(), reason, name);
+        for (const width of [1280, 420]) {
+          await page.setViewportSize({ width, height: 800 });
+          assert.equal(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth), true, `${name}: wraps at ${width}`);
+        }
+      }
+      assert.deepEqual(s.errors, [], name);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 /** Test Port's page, with a report of each result: ada's, sam's, lin's and jo's. */
 async function reported(more = {}) {
   const s = await openApp({

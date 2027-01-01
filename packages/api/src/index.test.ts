@@ -439,3 +439,64 @@ describe("ratingVerdict", () => {
     expect(ratingVerdict({ recommended: 2, reportIssues: 2, reportBroken: 0 })).toBe("major");
   });
 });
+
+describe("what the site says of an app that left the catalog", () => {
+  const removedFrom = async (project: unknown, reason?: unknown) => {
+    const body = { error: { code: "NOT_FOUND", message: "App not found" }, removed: { id: "a", project, reason } };
+    const client = createClient("https://api.test", { fetch: (async () => jsonResponse(body, 404)) as typeof globalThis.fetch });
+    const error = await client.app("a").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 404, message: "App not found" });
+    return (error as ApiError).removed;
+  };
+
+  it.each([
+    { provider: "github", repository: "owner/re.po_1-x" },
+    { provider: "gitlab", repository: "group/sub/project" },
+    { provider: "gitea", host: "codeberg.org", repository: "owner/repo" },
+    { provider: "gitea", host: "git.example.dev", repository: "owner/repo" },
+  ])("gives the project for $provider at $host/$repository", async (project) => {
+    expect(await removedFrom(project)).toEqual({ id: "a", project });
+  });
+
+  const wrong: [string, object][] = [
+    ["a GitHub project on another host", { provider: "github", host: "evil.example", repository: "o/r" }],
+    ["a GitLab project on another host", { provider: "gitlab", host: "evil.example", repository: "o/r" }],
+    ["an unknown provider", { provider: "sourcehut", repository: "o/r" }],
+    ["a provider the catalog doesn't link to", { provider: "feed", host: "git.example.dev", repository: "o/r" }],
+    ["a provider named like an object's own property", { provider: "constructor", repository: "o/r" }],
+    ["a Gitea project with no host", { provider: "gitea", repository: "o/r" }],
+    ["GitHub's host under another provider", { provider: "gitea", host: "github.com", repository: "o/r" }],
+    ...["evil.example/x", "user@evil.example", "git.example.dev:8443", "https://git.example.dev", "git.example.dev#", "git.example.dev?a", "git example.dev", "127.0.0.1", "localhost", "-a.example.dev", "git..dev", "git.example.dev\n", ""].map(
+      (host): [string, object] => [`the host ${JSON.stringify(host)}`, { provider: "gitea", host, repository: "o/r" }],
+    ),
+    ...["", "o", "/o/r", "o/r/", "o//r", "../r", "o/..", "o/.", "o/r?x=1", "o/r#x", "o/r\\x", "o/%2e%2e", "o/r x", "@evil.example/o/r", "https://evil.example/r", "o/r\n"].map(
+      (repository): [string, object] => [`the path ${JSON.stringify(repository)}`, { provider: "github", repository }],
+    ),
+    ["a page of a GitHub repository", { provider: "github", repository: "o/r/releases" }],
+    ["a page of a GitLab project", { provider: "gitlab", repository: "g/p/releases" }],
+  ];
+  it.each(wrong)("leaves out the project for %s", async (_, project) => {
+    expect(await removedFrom(project)).toBeUndefined();
+  });
+
+  const good = { provider: "github", repository: "o/r" };
+  it("comes with the reason, and either without the other", async () => {
+    expect(await removedFrom(good, "Moved away")).toEqual({ id: "a", project: good, reason: "Moved away" });
+    expect(await removedFrom(undefined, "Moved away")).toEqual({ id: "a", reason: "Moved away" });
+    expect(await removedFrom({ provider: "nope" }, "Moved away")).toEqual({ id: "a", reason: "Moved away" });
+    for (const odd of [undefined, null, 1, {}, ["Moved"], "", " \n\u0000 "]) expect(await removedFrom(good, odd)).toEqual({ id: "a", project: good });
+    expect(await removedFrom(undefined, " ")).toBeUndefined();
+  });
+
+  it.each([
+    ["spaces around it", "  Moved away \n", "Moved away"],
+    ["line breaks of every kind", "One\r\ntwo\rthree\u2028four \n\n\n\n five", "One\ntwo\nthree\nfour\n\nfive"],
+    ["control characters and turned text", "A\u0007b\tc\u202ed\u2066e", "A b cde"],
+    ["markup, kept as text", "<b>No</b> [link](https://a.example)", "<b>No</b> [link](https://a.example)"],
+    ["500 characters", "a".repeat(500), "a".repeat(500)],
+    ["more than 500", "a".repeat(501), "a".repeat(500)],
+    ["an emoji across the limit", "a".repeat(499) + "\u{1f600}", "a".repeat(499)],
+  ])("reads a reason with %s", async (_, reason, shown) => {
+    expect((await removedFrom(undefined, reason))?.reason).toBe(shown);
+  });
+});

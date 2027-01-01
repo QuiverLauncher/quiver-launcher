@@ -3,7 +3,8 @@
  * Rejects malformed or proxy/captive-portal payloads at the API seam with a typed ApiError
  * instead of letting `undefined` propagate deep into UI or sync state.
  */
-import { ApiError } from "./errors";
+import { ApiError, type RemovedApp } from "./errors";
+import { hostOf, parseRepository, providerForHost } from "./providers/registry";
 import type { DeveloperProfile, Facets, GameDetail, Page, PortSetupFile, Readme, SharedList } from "./index";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -12,6 +13,55 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invalid(label: string): never {
   throw new ApiError(502, `Unexpected catalog response (${label})`);
+}
+
+/** A public website's name: no scheme, port, path, account or IP address. */
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
+/** "owner/name", or a GitLab project in its groups; no "." or "..", which lead elsewhere. */
+const REPOSITORY = /^(?!(?:.*\/)?\.+(?:\/|$))[\w.-]+(?:\/[\w.-]+)+$/;
+
+/**
+ * A removed app's project, when it's one the catalog can have (the site's repositoryHosts.ts): on GitHub or GitLab
+ * themselves, or on the named host of a Forgejo or Gitea site. It becomes a link labelled with its provider, so one
+ * that's off in any way is no project at all.
+ */
+function removedProject(data: unknown): RemovedApp["project"] | undefined {
+  if (!isRecord(data)) return undefined;
+  const { provider, host, repository } = data;
+  if (typeof repository !== "string" || !REPOSITORY.test(repository)) return undefined;
+  let project: RemovedApp["project"];
+  if (provider === "gitea") {
+    if (typeof host !== "string" || !HOST.test(host) || (providerForHost(host)?.id ?? provider) !== provider) return undefined;
+    project = { provider, host, repository };
+  } else if ((provider === "github" || provider === "gitlab") && host === undefined) project = { provider, repository };
+  else return undefined;
+  // Whole as the launcher reads an address: the project itself, not a page of it.
+  return parseRepository(`https://${hostOf(project)}/${repository}`, provider)?.repository === repository ? project : undefined;
+}
+
+/** The most the site sends of a reason (its removedAppRules.ts). */
+const REASON_MAX = 500;
+/** A removed app's reason as plain text: no control characters but line breaks, and no marks that turn text around. */
+function removedReason(data: unknown): string | undefined {
+  if (typeof data !== "string") return undefined;
+  const text = data
+    .replace(/\r\n?|[\u2028\u2029]/g, "\n")
+    .replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/(?!\n)\p{Cc}/gu, " ")
+    .replace(/[^\S\n]*\n[^\S\n]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  // Cut by what's read as one character, so none is left half.
+  return (text.length > REASON_MAX ? text.slice(0, REASON_MAX).replace(/[\ud800-\udbff]$/, "").trimEnd() : text) || undefined;
+}
+
+/** `removed` in an app's 404: undefined when it isn't there, or has nothing to show. Each part is read on its own. */
+export function removedApp(data: unknown): RemovedApp | undefined {
+  if (!isRecord(data) || !isRecord(data.removed) || typeof data.removed.id !== "string") return undefined;
+  const project = removedProject(data.removed.project);
+  const reason = removedReason(data.removed.reason);
+  if (!project && !reason) return undefined;
+  return { id: data.removed.id, ...(project ? { project } : {}), ...(reason ? { reason } : {}) };
 }
 
 export function expectPage<T>(data: unknown, label: string): Page<T> {

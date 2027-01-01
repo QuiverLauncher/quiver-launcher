@@ -12,6 +12,7 @@ import {
   expectReadme,
   expectSetupFile,
   expectSharedList,
+  removedApp,
 } from "./validate";
 export type Os = "windows" | "linux" | "macos" | "android" | "ios" | "unknown";
 export type Architecture = "x64" | "x86" | "arm64" | "arm" | "universal" | "unknown";
@@ -757,7 +758,7 @@ export type InstalledSizeReport = {
   bytes: number;
 };
 
-export { ApiError } from "./errors";
+export { ApiError, type RemovedApp } from "./errors";
 
 export const DEFAULT_API = "https://api.quiverlauncher.com/api/v1";
 /**
@@ -1132,7 +1133,7 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
   async function answer(response: Response): Promise<Response> {
     if (response.ok) return response;
     const body = await response.json().catch(() => null);
-    throw new ApiError(response.status, body?.error?.message ?? `The catalog answered ${response.status}`);
+    throw new ApiError(response.status, body?.error?.message ?? `The catalog answered ${response.status}`, response.status === 404 ? removedApp(body) : undefined);
   }
   async function get<T>(path: string, init?: RequestInit, validate?: (data: unknown) => T): Promise<T> {
     const response = await answer(await request(path, init));
