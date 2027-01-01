@@ -13,7 +13,7 @@ import { native, type CheckedCopy, type CopyProgress } from "./native";
 import { bigTvOn, useLauncher, type Install, type OwnCopy } from "./store";
 import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { optionsOn, useOptionsName } from "./setup-options";
-import { copiesNeeded, copyFoldersFor, copyNeeded, delivered, EVERY_CONSOLE, ezPillsHidden, ezSetupOff, rankCopies, setupFiles, sizeText, withCopyFolder } from "./own-copy";
+import { copiesNeeded, copyFoldersFor, copyNeeded, copyOffered, delivered, EVERY_CONSOLE, ezPillsHidden, ezSetupOff, rankCopies, setupFiles, sizeText, withCopyFolder } from "./own-copy";
 
 /** Shortens very long setup-file labels for compact hero chips. */
 function pillName(file: SetupFile) {
@@ -104,10 +104,12 @@ export function OwnCopyChips({ entry, install }: { entry: Entry; install: Instal
   const ready = files.filter((f) => install.copies?.[f.id] && install.copies[f.id].wrong === undefined && !gone.has(f.id)).length;
   const total = files.length;
   const allReady = ready === total;
+  // Optional files not given ask for nothing.
+  const waits = files.some((f) => gone.has(f.id) || install.copies?.[f.id]?.wrong !== undefined || (f.required !== false && !install.copies?.[f.id]));
   return (
     <>
       <button
-        className={`own-copy-chip inline-flex min-h-[34px] items-center gap-[7px] rounded-full px-3.5 py-0 text-sm whitespace-nowrap [.has-art_&]:bg-[rgb(12_17_25/0.66)] [.has-art_&]:backdrop-blur-[8px] [[data-tv]_&]:min-h-10 [[data-tv]_&]:px-4 [[data-tv]_&]:text-base ${allReady ? "ready text-text-2 shadow-[inset_0_0_0_1px_var(--line-strong)] [.has-art_&]:text-[#eef3f8]" : "needed text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_55%,transparent)]"}`}
+        className={`own-copy-chip inline-flex min-h-[34px] items-center gap-[7px] rounded-full px-3.5 py-0 text-sm whitespace-nowrap [.has-art_&]:bg-[rgb(12_17_25/0.66)] [.has-art_&]:backdrop-blur-[8px] [[data-tv]_&]:min-h-10 [[data-tv]_&]:px-4 [[data-tv]_&]:text-base ${allReady ? "ready text-text-2 shadow-[inset_0_0_0_1px_var(--line-strong)] [.has-art_&]:text-[#eef3f8]" : waits ? "needed text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_55%,transparent)]" : "text-text-2 shadow-[inset_0_0_0_1px_var(--line-strong)] [.has-art_&]:text-[#eef3f8]"}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -186,10 +188,13 @@ export function OwnCopyPrompt() {
   const [after, setAfter] = useState<string[] | null>(null);
   const others = asking?.fileId && !install?.copies?.[asking.fileId] ? files.filter((f) => f.id !== asking.fileId && !install?.copies?.[f.id]).map((f) => f.id) : [];
   const chain = asking?.fileId ? [asking.fileId, ...(after ?? others)] : [];
+  // Then the optional ones, which the game starts without: not those whose chip the player hid, nor again after the
+  // setup step refused a file.
+  const offered = asking?.play && !asking.neededOnly ? files.filter((f) => copyOffered(f, install) && !settings.pillsDismissed?.includes(`${asking.id}/${f.id}`)) : [];
   // The ones asked for, or each the game still needs in turn: the first left, as each set up drops out.
-  const queue = (asking?.fileId ? chain.map((id) => files.find((f) => f.id === id)).filter((f): f is SetupFile => !!f) : files.filter((f) => copyNeeded(f, install))).filter(
-    (f) => !handled.includes(f.id),
-  );
+  const queue = (
+    asking?.fileId ? chain.map((id) => files.find((f) => f.id === id)).filter((f): f is SetupFile => !!f) : [...files.filter((f) => copyNeeded(f, install)), ...offered]
+  ).filter((f) => !handled.includes(f.id));
   // Copies set up since it opened, for which file to pick in the game when it asks for them itself.
   const [placed, setPlaced] = useState<{ file: SetupFile; copy: OwnCopy }[]>([]);
   const [done, setDone] = useState<OwnCopy | null>(null);
@@ -438,8 +443,23 @@ export function OwnCopyPrompt() {
     if (asking.play) setLaunching(true);
     else close();
   };
-  // Not this one, from a chip with more to come: the next. Play's own queue has Play without it instead.
-  const skip = () => (dropUnpacked(), setHandled((h) => [...h, file.id]));
+  const optional = file.required === false;
+  // Not this one: the next, from a chip with more to come, or for an optional one. After the last, the game starts when
+  // Play asked, and otherwise what was set up is ready. Play's own queue has Play without it for one the game needs.
+  const skip = () => {
+    dropUnpacked();
+    // One the setup step refused is let go, so Play doesn't wait for it.
+    if (optional && copy?.wrong !== undefined) setCopy(entry.id, file.id, undefined);
+    const last = placed[placed.length - 1];
+    if (queue.length > 1 || asking.play || !last) setHandled((h) => [...h, file.id]);
+    if (queue.length > 1) return;
+    if (asking.play) return setLaunching(true);
+    if (!last) return close();
+    // A search still running for the one skipped has nothing left to say.
+    asked.current++;
+    setDone(last.copy);
+    setPhase({ kind: "done", copy: last.copy });
+  };
   const askAgain = () => (setCopy(entry.id, file.id, undefined), cancel());
   const choose = async (asFolder = false) => {
     const path = await native.pickCopy(asFolder ? { ...file, kind: "folder" } : file, folders[0]).catch(() => null);
@@ -552,9 +572,11 @@ export function OwnCopyPrompt() {
           <>
             <h2 className={DIALOG_TITLE_CLASS}>
               <Disc3 size={18} className="text-accent" aria-hidden="true" />
-              <span>{t`Your copy: ${file.label}`}</span>
+              <span>{optional ? file.label : t`Your copy: ${file.label}`}</span>
+              {optional && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-muted">{t`Optional`}</span>}
             </h2>
-            <p className="m-0 text-sm text-fg">{file.prompt ?? intro(file, name)}</p>
+            {(!optional || file.prompt) && <p className="m-0 text-sm text-fg">{file.prompt ?? intro(file, name)}</p>}
+            {optional && <p className="m-0 text-sm text-fg">{tv ? t`${name} plays without this.` : t`${name} plays without this. You can add it later from the app's page.`}</p>}
             {copy?.wrong !== undefined && phase.kind !== "problem" && (
               <div className="own-copy-problem my-1 grid gap-1 rounded-lg border border-danger px-3 py-2.5" role="alert">
                 <p className="m-0 flex items-start gap-2 text-sm text-fg [&>svg]:mt-[3px] [&>svg]:shrink-0 [&>svg]:text-danger">
@@ -692,8 +714,8 @@ export function OwnCopyPrompt() {
             )}
             {(() => {
               const hasFolder = Boolean(file.orFolder && !folder);
-              const hasSkip = Boolean(asking.fileId && queue.length > 1 && !busy);
-              const hasPlayWithout = Boolean(asking.play && !busy);
+              const hasSkip = Boolean(!busy && (asking.fileId ? queue.length > 1 || (optional && placed.length) : optional));
+              const hasPlayWithout = Boolean(asking.play && !optional && !busy);
               const count = 2 + Number(hasFolder) + Number(hasSkip) + Number(hasPlayWithout);
               const twoByTwo = count >= 4;
               const btnFlex = twoByTwo || count === 2 ? "w-full" : "flex-auto";

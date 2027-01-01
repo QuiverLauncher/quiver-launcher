@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Entry } from "@quiverlauncher/api";
 import type { ManifestGames } from "./native";
 import type { Install } from "./store";
-import { projectLibraryEntries, projectSubGame, resolvePackGames, withGameArtwork, withHydratedGameArts } from "./packs";
+import { isSubGameReady, projectLibraryEntries, projectSubGame, resolvePackGames, withGameArtwork, withHydratedGameArts } from "./packs";
 import { libraryModeOf } from "./view";
 import { packCollageArts } from "@quiverlauncher/ui";
 import { isStack, stacks } from "./group";
@@ -109,6 +109,20 @@ describe("multi-game pack projection and Combine same game", () => {
     });
     expect(projected.map((e) => e.packGame?.title ?? e.projectName)).toEqual(["G1R Deluxe", "Pokemon Gold"]);
     expect(projected[1].consoles).toEqual(["gbc"]);
+  });
+
+  it("counts a sub-game as set up without its optional files", () => {
+    const portFiles = [
+      { id: "port-rom", portInput: "rom", label: "ROM", accepted: [] },
+      { id: "port-music", portInput: "music", label: "Music", required: false, accepted: [] },
+    ];
+    const target = { ...resolvePackGames(g1r, g1rManifest).games[0], inputs: ["rom", "music"] };
+    const rom = { path: "/roms/red.gb", at: 1 };
+    expect(isSubGameReady(g1r, { portFiles, copies: { "port-rom": rom } }, target)).toBe(true);
+    expect(isSubGameReady(g1r, { portFiles, copies: { "port-music": rom } }, target)).toBe(false);
+    expect(isSubGameReady(g1r, { portFiles, copies: { "port-rom": rom, "port-music": { ...rom, wrong: "bad file" } } }, target)).toBe(false);
+    // Nothing given is nothing set up.
+    expect(isSubGameReady(g1r, { portFiles, copies: {} }, { ...target, inputs: ["music"] })).toBe(false);
   });
 
   it("merges split pack games with standalone ports into one Combine same game stack", () => {

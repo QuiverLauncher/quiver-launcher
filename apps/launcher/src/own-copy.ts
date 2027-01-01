@@ -38,20 +38,22 @@ export function setupFiles(entry: Pick<Entry, "launcher"> | undefined, os: strin
  * - `"catalog"`: catalog `setupFiles` win exclusively; any `portFiles` from `recomplauncher.json` are ignored.
  * - `"port"` (or default when `asked` has inputs from `recomplauncher.json`): `recomplauncher.json` wins — only
  *   catalog files explicitly linked via `portInput` (for curated wording/hashes) and `asked` are shown, suppressing
- *   unlinked catalog `setupFiles` so players are never asked for their copy twice.
+ *   unlinked catalog `setupFiles` so players are never asked for their copy twice. Not when all it asks for is
+ *   optional: the catalog's files stay, as the game's own copy may be one of them.
  */
 function withPortFiles(files: SetupFile[], asked: SetupFile[] | undefined, source?: "port" | "catalog"): SetupFile[] {
   if (source === "catalog") return files;
   const list = asked ?? [];
   if (source !== "port" && !list.length) return files;
+  const portAsks = source === "port" || list.some((f) => f.required !== false);
   const same = (a: SetupFile, b: SetupFile) => a.portInput !== undefined && a.portInput === b.portInput;
   const linked = files.filter((f) => f.portInput !== undefined);
-  return [...linked.map((f) => list.find((p) => same(p, f)) ?? f), ...list.filter((p) => !linked.some((f) => same(p, f)))];
+  return [...(portAsks ? linked : files).map((f) => list.find((p) => same(p, f)) ?? f), ...list.filter((p) => !linked.some((f) => same(p, f)))];
 }
 
 /**
- * The files an install's own setup step needs, for Play to ask for: those missing now, in the catalog's words when it
- * has the input (which the step needs, whatever the catalog says), and those the player gave it before. The rest of
+ * The files an install's own setup step takes, for Play to ask for: those missing now, in the catalog's words when it
+ * has the input (needed when the step needs it, whatever the catalog says), and those the player gave it before. The rest of
  * what was asked is let go, as a new release may not need it.
  */
 export function portFilesFor(entry: Pick<Entry, "launcher"> | undefined, install: Pick<Install, "copies" | "portFiles">, missing: MissingInput[]): SetupFile[] {
@@ -70,7 +72,7 @@ function portFile(entry: Pick<Entry, "launcher"> | undefined, input: MissingInpu
     const kinds = input.folder ? { kind: "folder" as const } : { ...(input.orFolder ? { orFolder: true } : {}), ...(input.extensions.length ? { extensions: input.extensions } : {}) };
     // One the port takes any file for keeps the catalog's kinds.
     const same = !input.folder && !input.orFolder && !input.extensions.length;
-    return { ...(same ? known : words), ...kinds, required: true };
+    return { ...(same ? known : words), ...kinds, ...(input.optional ? {} : { required: true }) };
   }
   const { label, help } = input;
   const short = label.length > 80 ? `${label.slice(0, 79).replace(/\s+\S*$/, "")}…` : label;
@@ -82,6 +84,7 @@ function portFile(entry: Pick<Entry, "launcher"> | undefined, input: MissingInpu
     ...(input.folder ? { kind: "folder" as const } : {}),
     ...(input.orFolder ? { orFolder: true } : {}),
     ...(input.asGiven ? { asGiven: true } : {}),
+    ...(input.optional ? { required: false } : {}),
     extensions: input.extensions,
     accepted: [],
   };
@@ -105,6 +108,11 @@ export function withWrongInput<T extends Pick<Install, "copies" | "portFiles">>(
 export function copyNeeded(file: SetupFile, install: Pick<Install, "copies"> | undefined): boolean {
   const copy = install?.copies?.[file.id];
   return delivered(file) && (copy?.wrong !== undefined || (file.required !== false && !copy));
+}
+
+/** Whether Easy setup offers this file without waiting for it: optional, got to the app by the launcher, and not given yet. */
+export function copyOffered(file: SetupFile, install: Pick<Install, "copies"> | undefined): boolean {
+  return file.required === false && delivered(file) && !install?.copies?.[file.id];
 }
 
 /** The setup files Play waits for: got to the app by the launcher, and needed without the player's copy yet, or with one that's wrong. */

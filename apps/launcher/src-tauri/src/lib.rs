@@ -3603,7 +3603,7 @@ async fn port_manifest_games(
     Ok(manifest.map(|m| port_setup::resolved_games(&m)).filter(|g| g.kind != "single"))
 }
 
-/// The files needed to play a specific game/edition in a multi-game/edition port that haven't been provided yet.
+/// The files a specific game/edition in a multi-game/edition port takes that haven't been provided yet, optional ones marked so.
 #[tauri::command]
 async fn port_game_missing(
     data: State<'_, Data>,
@@ -3615,7 +3615,7 @@ async fn port_game_missing(
     let Ok(app_dir) = present_app_dir(&data, &folder, dir) else { return Ok(Vec::new()) };
     let Some(m) = port_setup::read(&app_dir, launch.setup_file.as_deref()) else { return Ok(Vec::new()) };
     let passed = port_inputs::passed(&m, launch::port_inputs(&launch.copies));
-    let mut missing = port_inputs::required_for_game(&m, &passed, launch.port_game_id.as_deref());
+    let mut missing = port_inputs::inputs_for_game(&m, &passed, launch.port_game_id.as_deref());
     let ticks = prepare_ticks(&m, &app_dir, wine, &launch);
     for ask in port_prepare::missing_for_game(&data.0, &m, &app_dir, &passed, launch.port_game_id.as_deref(), &ticks) {
         if !missing.iter().any(|existing| existing.id == ask.id) {
@@ -3625,7 +3625,8 @@ async fn port_game_missing(
     Ok(missing)
 }
 
-/// The files the port's own setup step needs that the player hasn't given (port_prepare.rs), for Play to ask for first.
+/// The files the port's own setup step takes that the player hasn't given (port_prepare.rs), for Play to ask for first:
+/// those it needs, and those it calls optional, marked so.
 #[tauri::command]
 async fn port_prepare_missing(
     data: State<'_, Data>,

@@ -1172,6 +1172,14 @@ msgstr "{name} 需要你自己的游戏副本才能运行。请选择包含游�
 msgid "{name} needs your own copy of the game to run. Choose the ROM, and Quiver checks it and puts it where {name} needs it."
 msgstr "{name} 需要你自己的游戏副本才能运行。请选择 ROM，Quiver 会检查它，并将其放到 {name} 所需的位置。"
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this."
+msgstr ""
+
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this. You can add it later from the app's page."
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} updates with its own setup program. Quiver opens it, and you finish it there."
 msgstr "{name} 使用自带的安装程序进行更新。Quiver 会打开它，由你在其中完成更新。"

@@ -1172,6 +1172,14 @@ msgstr "{name}을(를) 실행하려면 직접 가진 게임 사본이 필요해�
 msgid "{name} needs your own copy of the game to run. Choose the ROM, and Quiver checks it and puts it where {name} needs it."
 msgstr "{name}을(를) 실행하려면 직접 가진 게임 사본이 필요해요. ROM을 고르면 Quiver가 확인하고 {name}에 필요한 위치에 놓아요."
 
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this."
+msgstr ""
+
+#: ../../apps/launcher/src/own-copy-setup.tsx
+msgid "{name} plays without this. You can add it later from the app's page."
+msgstr ""
+
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} updates with its own setup program. Quiver opens it, and you finish it there."
 msgstr "{name}은(는) 자체 설치 프로그램으로 업데이트됩니다. Quiver가 열어 주면 그 안에서 업데이트를 마치세요."

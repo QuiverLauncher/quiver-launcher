@@ -333,6 +333,8 @@ export type SetUpCopyRequest = {
   portGameId?: string;
   /** Canonical catalog game id when setting up a sub-game inside a multi-game pack. */
   gameId?: string;
+  /** The setup step refused a file: only what's needed is asked for, not the optional files offered before it ran. */
+  neededOnly?: boolean;
   /** When set, only setup files whose `portInput` (or `id`) is in this list are asked for. */
   scopedInputIds?: string[];
   /** Lead `games[].id` when prompting the player to pick a console edition (`edition_of`). */
@@ -2456,8 +2458,8 @@ async function prepareOptionsOf(entry: Entry | undefined, saved: Install, setupF
 }
 
 /**
- * The files an install's own setup step needs and the player hasn't given, whatever the catalog asks for: asked for with
- * the catalog's, rather than the step run to fail without them. Nothing when there's nothing to ask or to let go.
+ * The files an install's own setup step takes and the player hasn't given, whatever the catalog asks for: asked for with
+ * the catalog's, rather than the step run to fail without the ones it needs. Nothing when there's nothing to ask or to let go.
  */
 async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFile: string | undefined, portGameId?: string): Promise<SetupFile[] | undefined> {
   const starting = portStarting(entry, saved, setupFile, portGameId);
@@ -4776,7 +4778,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const [asked, options] = await Promise.all([portFilesAsked(catalog[id], saved, setupFile), prepareOptionsOf(catalog[id], saved, setupFile)]);
       setPrepareOptions((all) => (options.length || all[id]?.length ? { ...all, [id]: options } : all));
       // Only when what's asked changed: the page asks each time it opens.
-      const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id);
+      const same = (a: SetupFile[] = [], b: SetupFile[] = []) => a.length === b.length && a.every((f, n) => f.id === b[n].id && f.required === b[n].required);
       if (asked && !same(asked, saved.portFiles)) setInstalls((i) => (i[id] ? { ...i, [id]: { ...i[id], portFiles: asked } } : i));
     },
     async play(id, executable, withoutCopy, shortcut, ownLauncher, pack) {
@@ -5041,6 +5043,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
                   setUpCopy({
                     id,
                     play: true,
+                    neededOnly: true,
                     ...(activePortGameId ? { portGameId: activePortGameId } : {}),
                     ...(pack?.gameId ? { gameId: pack.gameId } : {}),
                     ...(shortcut ? { shortcut } : {}),

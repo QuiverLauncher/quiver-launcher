@@ -148,15 +148,19 @@ export function resolvePackGames(
   return { kind: "single", eligibleToSplit: false, games: [] };
 }
 
-/** Whether a sub-game has been set up (all of its declared inputs are present in `install.copies`). */
+/** Whether a sub-game has been set up (all of its declared inputs are present in `install.copies`, but for optional ones not given). */
 export function isSubGameReady(entry: Entry, install: Pick<Install, "copies" | "portFiles"> | undefined, target: SubGameTarget): boolean {
   if (!install?.copies || target.inputs.length === 0) return false;
   const allFiles = [...(entry.launcher?.setupFiles ?? []), ...(install.portFiles ?? [])];
-  return target.inputs.every((inputId) => {
+  let given = 0;
+  const complete = target.inputs.every((inputId) => {
     const file = allFiles.find((f) => f.portInput === inputId || f.id === inputId || f.id === `port-${inputId}`);
     const copy = file ? install.copies?.[file.id] : install.copies?.[inputId] ?? install.copies?.[`port-${inputId}`];
-    return Boolean(copy && copy.wrong === undefined);
+    if (!copy) return file?.required === false;
+    given++;
+    return copy.wrong === undefined;
   });
+  return complete && given > 0;
 }
 
 /** Unique React key for a library entry (distinguishing projected sub-games from the same parent app). */

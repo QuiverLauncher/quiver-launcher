@@ -447,11 +447,12 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
         const own = new Set(Array.isArray(target.inputs) ? target.inputs : []);
         const given = new Set((launch.copies ?? []).map((c) => c.portInput).filter(Boolean));
         return m.inputs
-          .filter((i) => i?.id && !i.optional && (own.has(i.id) || !claimed.has(i.id)) && !given.has(i.id))
+          .filter((i) => i?.id && (!i.optional || claimed.has(i.id)) && (own.has(i.id) || !claimed.has(i.id)) && !given.has(i.id))
           .map((i) => ({
             id: i.id,
             label: i.label ?? i.id,
             help: i.help ?? null,
+            optional: i.optional === true,
             folder: Array.isArray(i.formats) && i.formats.every((f) => f.type === "folder"),
             orFolder: Array.isArray(i.formats) && i.formats.some((f) => f.type === "folder") && i.formats.some((f) => f.type !== "folder"),
             asGiven: i.role === "other",

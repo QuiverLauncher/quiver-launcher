@@ -47,6 +47,8 @@ pub struct Ask {
     pub or_folder: bool,
     /// Handed to the port as the player chose it: not unpacked, and only its kind checked.
     pub as_given: bool,
+    /// The port does without it: offered, never waited for.
+    pub optional: bool,
     pub extensions: Vec<String>,
 }
 
@@ -152,6 +154,7 @@ impl Input {
             folder: !files,
             or_folder: files && folders,
             as_given: self.role == "other",
+            optional: self.optional,
             extensions,
         }
     }
@@ -195,8 +198,8 @@ pub fn passed(m: &Manifest, given: Given) -> Given {
     given.iter().filter(|(id, _)| goes(&all, id, &given, 0)).map(|(id, p)| (id.clone(), p.clone())).collect()
 }
 
-/// The inputs in `used` the player must still choose. An update or DLC waits for a game that may be a .nup, and isn't
-/// asked for when that .nup holds it.
+/// The inputs in `used` the player hasn't chosen, those the port calls optional marked so. An update or DLC it needs
+/// waits for a game that may be a .nup, and neither kind is asked for when that .nup holds it.
 #[cfg(test)]
 pub fn missing(m: &Manifest, used: &[String], given: &Given) -> Vec<Ask> {
     missing_for_game(m, used, given, None)
@@ -217,24 +220,24 @@ pub fn missing_for_game(m: &Manifest, used: &[String], given: &Given, game_id: O
     let waits = game.is_some_and(|g| used.contains(&g.id) && !given.contains_key(&g.id));
     let held = game.and_then(|g| given.get(&g.id)).and_then(|p| holds(p));
     let dlc = all.iter().filter(|i| in_scope(&i.id) && i.role == "dlc").count();
-    let included = |i: &Input| i.in_nup() && (waits || held.as_ref().is_some_and(|h| if i.role == "dlc" { h.dlc >= dlc } else { h.update }));
+    let included = |i: &Input| i.in_nup() && ((waits && !i.optional) || held.as_ref().is_some_and(|h| if i.role == "dlc" { h.dlc >= dlc } else { h.update }));
     all.iter()
-        .filter(|i| {
-            i.asked() && !i.optional && in_scope(&i.id) && used.contains(&i.id) && !given.contains_key(&i.id) && goes(&all, &i.id, given, 0) && !included(i)
-        })
+        .filter(|i| i.asked() && in_scope(&i.id) && used.contains(&i.id) && !given.contains_key(&i.id) && goes(&all, &i.id, given, 0) && !included(i))
         .map(Input::ask)
         .collect()
 }
 
-/// Missing required inputs needed directly to play `game_id` (its declared `inputs`, placeholders in its `args`,
-/// plus shared required inputs). Used for multi-game packs and editions even when there is no `prepare` step.
-pub fn required_for_game(m: &Manifest, given: &Given, game_id: Option<&str>) -> Vec<Ask> {
+/// Missing inputs to play `game_id`: its own (its declared `inputs`, placeholders in its `args`), optional ones marked
+/// so, plus shared required inputs. A shared optional one is the setup step's to ask for, as only the step is given it.
+/// Used for multi-game packs and editions even when there is no `prepare` step.
+pub fn inputs_for_game(m: &Manifest, given: &Given, game_id: Option<&str>) -> Vec<Ask> {
     let all = list(m);
     let all_ids: Vec<String> = all.iter().map(|i| i.id.clone()).collect();
     let Some(scoped) = crate::port_setup::scoped_input_ids(m, game_id, &all_ids) else {
         return Vec::new();
     };
-    missing_for_game(m, &scoped, given, game_id)
+    let claimed = crate::port_setup::claimed_input_ids(m);
+    missing_for_game(m, &scoped, given, game_id).into_iter().filter(|a| !a.optional || claimed.contains(&a.id)).collect()
 }
 
 /// What a Switch .nup holds beside the base game.
@@ -306,8 +309,14 @@ mod tests {
         list.iter().map(|(k, v)| (k.to_string(), v.to_path_buf())).collect()
     }
 
+    fn asked(m: &Manifest, used: &[&str], chosen: &Given, optional: bool) -> Vec<String> {
+        let all = missing(m, &used.iter().map(|s| s.to_string()).collect::<Vec<_>>(), chosen);
+        all.into_iter().filter(|a| a.optional == optional).map(|a| a.id).collect()
+    }
+
+    /// The ones it needs.
     fn ids(m: &Manifest, used: &[&str], chosen: &Given) -> Vec<String> {
-        missing(m, &used.iter().map(|s| s.to_string()).collect::<Vec<_>>(), chosen).into_iter().map(|a| a.id).collect()
+        asked(m, used, chosen, false)
     }
 
     /// A .nup with these titles (id, version) and nothing else.
@@ -379,6 +388,22 @@ mod tests {
         // A game that takes no .nup: nothing waits for it.
         let xci = manifest(r#"[{"id":"game","formats":[{"type":"file","extensions":["xci"]}]},{"id":"u","role":"update"}]"#);
         assert_eq!(ids(&xci, &["game", "u"], &Given::new()), ["game", "u"]);
+    }
+
+    #[test]
+    fn offers_optional_inputs_marked_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = manifest(SWITCH);
+        let path = dir.path().join("g.nup");
+        // Beside the game, not after it: Play asks once.
+        assert_eq!(asked(&m, &USED, &Given::new(), true), ["dlc1"]);
+        nup(&path, &[(BASE, 0)]);
+        assert_eq!(asked(&m, &USED, &given(&[("game", &path)]), true), ["dlc1"]);
+        // Not one the .nup holds, one already given, or one the step isn't given.
+        nup(&path, &[(BASE, 0), (BASE + 0x1001, 0)]);
+        assert!(asked(&m, &USED, &given(&[("game", &path)]), true).is_empty());
+        assert!(asked(&m, &USED, &given(&[("dlc1", Path::new("d.nsp"))]), true).is_empty());
+        assert!(asked(&m, &["game"], &Given::new(), true).is_empty());
     }
 
     #[test]
@@ -511,7 +536,7 @@ mod tests {
     }
 
     #[test]
-    fn required_for_game_scopes_to_game_and_shared_inputs() {
+    fn inputs_for_game_scopes_to_game_and_shared_inputs() {
         let m: Manifest = serde_json::from_str(
             r#"{"format":1,
                 "inputs":[
@@ -526,12 +551,22 @@ mod tests {
                 ]}"#,
         )
         .unwrap();
-        let gold_missing: Vec<String> = required_for_game(&m, &Given::new(), Some("gold")).into_iter().map(|a| a.id).collect();
+        let gold_missing: Vec<String> = inputs_for_game(&m, &Given::new(), Some("gold")).into_iter().map(|a| a.id).collect();
         assert_eq!(gold_missing, vec!["bios", "gold"]);
         let with_gold = Given::from([("gold".into(), PathBuf::from("/roms/gold.gbc")), ("bios".into(), PathBuf::from("/roms/bios.bin"))]);
-        assert!(required_for_game(&m, &with_gold, Some("gold")).is_empty());
+        assert!(inputs_for_game(&m, &with_gold, Some("gold")).is_empty());
         // Red still asks for its own ROM even though Gold is set up.
-        let red_missing: Vec<String> = required_for_game(&m, &with_gold, Some("red")).into_iter().map(|a| a.id).collect();
+        let red_missing: Vec<String> = inputs_for_game(&m, &with_gold, Some("red")).into_iter().map(|a| a.id).collect();
         assert_eq!(red_missing, vec!["red"]);
+        // An optional one a game names is offered with it, and only with it.
+        let m: Manifest = serde_json::from_str(
+            r#"{"format":1,
+                "inputs":[{"id":"red","role":"game"},{"id":"gold","role":"game"},{"id":"music","role":"dlc","optional":true}],
+                "games":[{"id":"red","name":"Red","inputs":["red"]},{"id":"gold","name":"Gold","inputs":["gold","music"]}]}"#,
+        )
+        .unwrap();
+        let of = |game: &str| inputs_for_game(&m, &Given::new(), Some(game)).into_iter().map(|a| (a.id, a.optional)).collect::<Vec<_>>();
+        assert_eq!(of("gold"), [("gold".into(), false), ("music".into(), true)]);
+        assert_eq!(of("red"), [("red".into(), false)]);
     }
 }

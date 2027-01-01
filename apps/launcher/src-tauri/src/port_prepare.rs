@@ -272,7 +272,9 @@ pub fn words(step: &Step, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>, wi
 /// it leaves (no `done`), which is taken as set up once it has run. One with no `done` that has never run here is asked
 /// for: the game it starts is mostly what the step builds (Inhale's `--play` of a folder only the step makes), and a
 /// player who set the port up in its own window says so in the question ("I've already set it up").
-/// Files the port calls optional aren't asked for, nor ones it downloads (`runtime`).
+/// Files the port calls optional are listed too, marked so, and still are once the step has run here: one chosen then
+/// runs it again. Not when the port was set up elsewhere, as the step doesn't run to take one. Ones the port downloads
+/// (`runtime`) never are.
 #[cfg(test)]
 pub fn missing(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &BTreeMap<String, PathBuf>) -> Vec<Ask> {
     missing_for_game(data_dir, m, app_dir, inputs, None, &[])
@@ -286,10 +288,13 @@ pub fn missing_for_game(data_dir: &Path, m: &Manifest, app_dir: &Path, inputs: &
     let before = ran_for(data_dir, app_dir, scope);
     let set_up = (scope.is_none() && left_all(m, app_dir)) || (done(m).is_empty() && before.is_some());
     // One that keeps its copy builds again without it, once it has had it.
-    if (set_up && !changed(before.as_ref(), ticks)) || (step.keeps_copy && before.is_some()) {
+    let needs_none = (set_up && !changed(before.as_ref(), ticks)) || (step.keeps_copy && before.is_some());
+    if needs_none && before.is_none() {
         return Vec::new();
     }
-    port_inputs::missing_for_game(m, &inputs_used(&step, ticks), inputs, game_id)
+    let mut asks = port_inputs::missing_for_game(m, &inputs_used(&step, ticks), inputs, game_id);
+    asks.retain(|a| a.optional || !needs_none);
+    asks
 }
 
 // ---- When it runs ----
@@ -810,19 +815,20 @@ mod tests {
         std::fs::write(app.join(port_setup::DATA).join("main"), "").unwrap();
         assert!(ids(&m, &[]).is_empty());
 
-        // As PokiNative's: the update is needed, the DLC isn't, a runtime is the port's own business.
+        // As PokiNative's: the update is needed, the DLC is offered, a runtime is the port's own business.
         let poki = |done: &str| {
             manifest(&format!(
                 r#"{{"format":1,"inputs":[{{"id":"game","role":"game"}},{{"id":"update","role":"update"}},{{"id":"dlc","role":"dlc","optional":true}},{{"id":"rt","role":"runtime"}},{{"id":"keys","role":"key"}},{{"id":"unused"}}],
                 "prepare":{{"program":"game.exe","args":["{{input:game}}","{{input:update}}","{{input:dlc}}","{{input:rt}}","{{input:keys}}"]{done}}}}}"#
             ))
         };
-        assert_eq!(ids(&poki(r#","done":["{install}/ready"]"#), &[]), ["game", "update", "keys"]);
+        assert_eq!(ids(&poki(r#","done":["{install}/ready"]"#), &[]), ["game", "update", "dlc", "keys"]);
         // No files to tell it's done by: asked for until it has run here, then taken as set up.
-        assert_eq!(ids(&poki(""), &[]), ["game", "update", "keys"]);
+        assert_eq!(ids(&poki(""), &[]), ["game", "update", "dlc", "keys"]);
         let other = tempfile::tempdir().unwrap();
         record(other.path(), &poki(""), app, &inputs(&[("game", "/d/g.xci")]));
-        assert!(missing(other.path(), &poki(""), app, &BTreeMap::new()).is_empty());
+        let left = missing(other.path(), &poki(""), app, &BTreeMap::new());
+        assert_eq!(left.iter().map(|a| (a.id.as_str(), a.optional)).collect::<Vec<_>>(), [("dlc", true)]);
         // As Inhale's: the older `game` at the top, a file or a folder, and a start that plays what the step builds.
         let inhale = manifest(
             r#"{"format":1,"game":{"kind":"iso_or_folder","label":"Your copy","check":{"nup_build_id":"395fc326"}},
@@ -841,6 +847,37 @@ mod tests {
             r#"{"format":1,"inputs":[{"id":"game","formats":[{"type":"folder"}]}],"prepare":{"program":"game.exe","args":["{input:game}"],"done":["{install}/ready"]}}"#,
         );
         assert!(missing(data.path(), &m, app, &BTreeMap::new())[0].folder);
+    }
+
+    #[test]
+    fn offers_an_optional_file_before_and_after_the_step_runs() {
+        let data = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        std::fs::write(app.join("Xenon2.exe"), "v1").unwrap();
+        // Xenon 2's setup file: a disc it needs, and a soundtrack it does without.
+        let m = manifest(
+            r#"{"format":1,"inputs":[{"id":"disc1","role":"disc","optional":false},
+              {"id":"soundtrack","label":"Extra: Megablast, MP3","role":"dlc","optional":true,"formats":[{"type":"file","extensions":["mp3"]}]}],
+            "prepare":{"program":["Xenon2.exe"],"args":["--prepare","--disc1={input:disc1}","--soundtrack={input:soundtrack}"],"keeps_copy":true,"done":["{install}/ready"]}}"#,
+        );
+        let asked = |given: &[(&str, &str)]| missing(data.path(), &m, app, &inputs(given)).into_iter().map(|a| (a.id, a.optional)).collect::<Vec<_>>();
+        assert_eq!(asked(&[]), [("disc1".into(), false), ("soundtrack".into(), true)]);
+        let disc = [("disc1", "/d/1.adf")];
+        assert_eq!(asked(&disc), [("soundtrack".into(), true)]);
+        // Skipped: the step runs without it, and it's still there to add.
+        assert!(needed(data.path(), &m, app, &inputs(&disc)).is_some());
+        std::fs::write(app.join("ready"), "").unwrap();
+        // Set up elsewhere: the step won't run to take it.
+        assert!(asked(&disc).is_empty());
+        record(data.path(), &m, app, &inputs(&disc));
+        assert!(needed(data.path(), &m, app, &inputs(&disc)).is_none());
+        assert_eq!(asked(&disc), [("soundtrack".into(), true)]);
+        // Added later: the step runs again and is given it.
+        let both = inputs(&[("disc1", "/d/1.adf"), ("soundtrack", "/d/m.mp3")]);
+        let step = needed(data.path(), &m, app, &both).expect("runs again with the soundtrack");
+        assert!(words(&step, app, &both, false, &[]).0.contains(&"--soundtrack=/d/m.mp3".to_string()));
+        assert!(missing(data.path(), &m, app, &both).is_empty());
     }
 
     #[test]
