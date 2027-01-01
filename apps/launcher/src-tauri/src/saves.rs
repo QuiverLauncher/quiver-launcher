@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -955,7 +955,10 @@ fn now() -> u64 {
 }
 
 pub(crate) fn read_manifest(zip_file: &Path) -> Option<Manifest> {
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?;
+    manifest_in(&mut zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?)
+}
+
+fn manifest_in<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> Option<Manifest> {
     let mut text = String::new();
     archive.by_name(MANIFEST).ok()?.take(8 * 1024 * 1024).read_to_string(&mut text).ok()?;
     serde_json::from_str(&text).ok()
@@ -1160,8 +1163,12 @@ pub fn adopt(store: &Path, downloaded: &Path, hash: &str) -> Result<Backup, Stri
 /// file it names is in it with the size and checksum it says. `None` for one cut short, still being written by
 /// something else, or changed since it was made. Nothing is unpacked to find out.
 pub fn verify(zip_file: &Path) -> Option<Manifest> {
-    let manifest = read_manifest(zip_file).filter(|m| sized_like_saves(m) && set_hash(&m.files) == m.hash)?;
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?;
+    verify_in(&mut zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?)
+}
+
+/// `verify`, for a zip that's open already.
+pub(crate) fn verify_in<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> Option<Manifest> {
+    let manifest = manifest_in(archive).filter(|m| sized_like_saves(m) && set_hash(&m.files) == m.hash)?;
     for info in &manifest.files {
         let mut entry = archive.by_name(&format!("{}/{}", info.place, info.path)).ok()?;
         let mut sha = Sha256::new();

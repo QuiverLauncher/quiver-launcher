@@ -1379,7 +1379,7 @@ async fn saves_move(data: State<'_, Data>, running: State<'_, Running>, of: Save
     if store == new_store {
         return Err("An app can't replace itself.".into());
     }
-    let state = saves::state(&store);
+    let state = saves_move::known(&store)?;
     let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let stage = saves_move::open(&new_store)?;
@@ -1388,7 +1388,7 @@ async fn saves_move(data: State<'_, Data>, running: State<'_, Running>, of: Save
     let catalog = saves::catalog_templates(&to.locations, os);
     saves_move::fill(&stage, &store, &new_store, &to.id, &places, &catalog, |stage| {
         let (roots, _, os) = saves_in(&data, &to, stage.to_path_buf())?;
-        let state = saves::state(stage);
+        let state = saves_move::known(stage)?;
         let (places, _) = saves::places(&state, &catalog);
         saves_reach(stage, &state, &places)?;
         saves::backup(stage, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &to.id, version: to.version.as_deref(), reason: "update", os })?;

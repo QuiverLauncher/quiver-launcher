@@ -8,11 +8,13 @@
 //! wherever it was stopped, and the stage goes last, so no stage means it's done. While there is one, no app's oldest
 //! backup makes way for a new one (`saves::kept`). Nothing of the player's is ever deleted or written over.
 use crate::saves::{self, Manifest, State};
+use std::cell::RefCell;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-const FAILED: &str = "Couldn't copy your save backups. Check the disk has space and try again.";
+const FAILED: &str = "Couldn't copy your save backups. Close other programs that may be using them, check the disk has space, and try again.";
 /// Backups the move itself can add: one of the new listing's own places, and where another computer moved first, its
 /// copy and the saves that one takes the place of. None of them pushes out one that was there.
 const ROOM: usize = 3;
@@ -72,7 +74,8 @@ fn free(store: &Path, at: u64) -> PathBuf {
     (at..).map(|n| store.join(format!("{n}.zip"))).find(|p| fs::symlink_metadata(p).is_err()).unwrap_or_default()
 }
 
-/// Whether a folder has this very backup, whole. Two can have the same time and files and still be of other places.
+/// Whether a folder has this very backup, whole. Two can have the same time and files and still be of other places. One
+/// that can't be read isn't taken for it, so both are kept.
 fn there(store: &Path, backup: &Manifest) -> io::Result<bool> {
     let same = |m: Manifest| Manifest { app: backup.app.clone(), ..m } == *backup;
     Ok(zips(store)?.iter().any(|file| saves::read_manifest(file).is_some_and(same) && saves::verify(file).is_some()))
@@ -106,15 +109,78 @@ pub fn open(to: &Path) -> Result<PathBuf, String> {
     opened.map(|_| stage).map_err(|_: io::Error| FAILED.into())
 }
 
+/// What the launcher knows of an app's saves, where not being able to read it isn't knowing nothing.
+pub fn known(store: &Path) -> Result<State, String> {
+    match fs::read(store.join("state.json")) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(FAILED.into()),
+        _ => Ok(saves::state(store)),
+    }
+}
+
+/// A file as it's read, and the first thing that went wrong in reading it. What reads a zip makes the same of a file
+/// that another program holds as of one that's damaged, and only the second may be left behind.
+struct Reading<R> {
+    from: R,
+    at: u64,
+    len: u64,
+    failed: Rc<RefCell<Option<io::Error>>>,
+}
+
+impl<R> Reading<R> {
+    fn note<T>(&self, done: io::Result<T>) -> io::Result<T> {
+        done.map_err(|e| {
+            let kind = e.kind();
+            if kind != io::ErrorKind::Interrupted {
+                self.failed.borrow_mut().get_or_insert(e);
+            }
+            kind.into()
+        })
+    }
+}
+
+impl<R: Read> Read for Reading<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.from.read(buf);
+        let n = self.note(read)?;
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+impl<R: Seek> Seek for Reading<R> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        // A damaged zip can name a place no file has. That's the zip's fault, not the disk's.
+        let at = match to {
+            SeekFrom::Start(n) => Some(n),
+            SeekFrom::End(n) => self.len.checked_add_signed(n),
+            SeekFrom::Current(n) => self.at.checked_add_signed(n),
+        };
+        let at = at.filter(|n| i64::try_from(*n).is_ok()).ok_or(io::ErrorKind::InvalidInput)?;
+        let moved = self.from.seek(SeekFrom::Start(at));
+        self.at = self.note(moved)?;
+        Ok(at)
+    }
+}
+
+type Whole<R> = (zip::ZipArchive<Reading<R>>, Manifest);
+
+/// A backup that's whole (`saves::verify`), or none when what's in it is damaged. An error when it couldn't be read.
+fn whole<R: Read + Seek>(mut from: R) -> io::Result<Option<Whole<R>>> {
+    let len = from.seek(SeekFrom::End(0))?;
+    from.rewind()?;
+    let failed = Rc::new(RefCell::new(None));
+    let found = zip::ZipArchive::new(Reading { from, at: 0, len, failed: failed.clone() }).ok().and_then(|mut archive| {
+        let manifest = saves::verify_in(&mut archive)?;
+        Some((archive, manifest))
+    });
+    let failed = failed.borrow_mut().take();
+    failed.map_or(Ok(found), Err)
+}
+
 /// Copies one backup to the stage as the app `id`'s, which is the only thing in it that changes. One that's damaged
-/// is no backup at all, and is left.
-fn copy(file: &Path, stage: &Path, id: &str) -> io::Result<()> {
-    let mut archive = match zip::ZipArchive::new(fs::File::open(file)?) {
-        Ok(archive) => archive,
-        Err(zip::result::ZipError::Io(e)) => return Err(e),
-        Err(_) => return Ok(()),
-    };
-    let Some(mut manifest) = saves::verify(file) else { return Ok(()) };
+/// is no backup at all, and is left. One that can't be read is an error: it may be a good one.
+fn copy(from: impl Read + Seek, stage: &Path, id: &str) -> io::Result<()> {
+    let Some((mut archive, mut manifest)) = whole(from)? else { return Ok(()) };
     manifest.app = id.to_string();
     let target = free(stage, manifest.at);
     let mut zip = zip::ZipWriter::new(fs::File::create_new(&target)?);
@@ -145,7 +211,7 @@ pub fn fill(
 ) -> Result<(), String> {
     let failed = |_: io::Error| FAILED.to_string();
     let old = zips(from).map_err(failed)?;
-    let mut state = carried(saves::state(from), saves::state(to), used, catalog);
+    let mut state = carried(known(from)?, known(to)?, used, catalog);
     let count = old.len() + zips(to).map_err(failed)?.len() + ROOM;
     if count > saves::KEEP {
         state.keep = state.keep.max(count);
@@ -155,7 +221,7 @@ pub fn fill(
     own(stage)?;
     let own = zips(stage).map_err(failed)?;
     for file in &old {
-        copy(file, stage, id).map_err(failed)?;
+        fs::File::open(file).and_then(|from| copy(from, stage, id)).map_err(failed)?;
     }
     // The old listing's places are the new one's too: its newest backup does for both.
     for file in own {
@@ -184,7 +250,7 @@ fn finish_by(from: &Path, to: &Path, aside: bool, step: &mut dyn FnMut() -> io::
     fs::create_dir_all(to)?;
     // First, as it says how many backups stay.
     let state = stage.join("state.json");
-    if state.exists() {
+    if state.try_exists()? {
         step()?;
         fs::rename(&state, to.join("state.json"))?;
     }
@@ -197,7 +263,7 @@ fn finish_by(from: &Path, to: &Path, aside: bool, step: &mut dyn FnMut() -> io::
             fs::rename(&file, free(to, backup.at))?;
         }
     }
-    if aside && from.exists() {
+    if aside && from.try_exists()? {
         step()?;
         let name = (1..).map(|n| beside(from, &format!(".moved-{n}"))).find(|p| fs::symlink_metadata(p).is_err());
         fs::rename(from, name.unwrap_or_default())?;
@@ -493,7 +559,6 @@ mod tests {
         assert!(w.old.with_file_name("old.moved-1").join("5.zip").exists());
     }
 
-    #[cfg(windows)]
     /// Saves that don't get smaller in a zip, so a backup of them has a middle far from its directory.
     fn big() -> Vec<u8> {
         let mut n = 1u32;
@@ -521,6 +586,87 @@ mod tests {
         stage(&w, &places()).unwrap();
         finish(&w.old, &w.new, true).unwrap();
         assert_eq!(hashes(&w.new).len(), 3);
+    }
+
+    /// A file that can't be read at one place, as when another program holds that part of it.
+    struct Held {
+        file: io::Cursor<Vec<u8>>,
+        at: u64,
+        how: io::ErrorKind,
+        met: Rc<RefCell<bool>>,
+    }
+    impl Read for Held {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let from = self.file.position();
+            if (from..from + buf.len() as u64).contains(&self.at) {
+                *self.met.borrow_mut() = true;
+                return Err(self.how.into());
+            }
+            self.file.read(buf)
+        }
+    }
+    impl Seek for Held {
+        fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+            self.file.seek(to)
+        }
+    }
+
+    #[test]
+    fn a_backup_that_cant_be_read_somewhere_is_never_taken_for_a_damaged_one() {
+        let w = world();
+        fs::write(w.roots.app.join("saves/slot.sav"), big()).unwrap();
+        back_up(&w, &w.old, "old");
+        let bytes = fs::read(zips(&w.old).unwrap().into_iter().max().unwrap()).unwrap();
+        let stage = open(&w.new).unwrap();
+        let (len, mut stopped) = (bytes.len() as u64, 0);
+        // Its start, its manifest, the saves in the middle and its directory at the end, under the kinds a zip's reader
+        // gives to damage too.
+        for at in (0..20).map(|n| n * len / 20).chain([40, 100, len - 60, len - 1]) {
+            for how in [io::ErrorKind::Other, io::ErrorKind::PermissionDenied, io::ErrorKind::UnexpectedEof, io::ErrorKind::InvalidData] {
+                let met = Rc::new(RefCell::new(false));
+                let copied = copy(Held { file: io::Cursor::new(bytes.clone()), at, how, met: met.clone() }, &stage, "new");
+                // A few bytes are never looked at, such as a second copy of a file's name.
+                assert_eq!(copied.is_err(), *met.borrow(), "{how:?} at {at} of {len}");
+                stopped += usize::from(copied.is_err());
+                for made in zips(&stage).unwrap() {
+                    assert!(copied.is_ok());
+                    fs::remove_file(made).unwrap();
+                }
+            }
+        }
+        assert!(stopped >= 20 * 4, "{stopped}");
+        copy(io::Cursor::new(bytes), &stage, "new").unwrap();
+        assert_eq!(zips(&stage).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_backup_damaged_anywhere_doesnt_stop_the_move() {
+        let w = world();
+        fs::write(w.roots.app.join("saves/slot.sav"), big()).unwrap();
+        back_up(&w, &w.old, "old");
+        let bytes = fs::read(zips(&w.old).unwrap().into_iter().max().unwrap()).unwrap();
+        let len = bytes.len();
+        // Older than the good ones: cut short, other bytes in the middle, and a directory that points nowhere.
+        fs::write(w.old.join("5.zip"), &bytes[..len / 2]).unwrap();
+        for (name, at) in [("6.zip", len / 2), ("7.zip", len - 6)] {
+            let mut bad = bytes.clone();
+            bad[at..at + 4].iter_mut().for_each(|b| *b = !*b);
+            fs::write(w.old.join(name), bad).unwrap();
+        }
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        assert_eq!(hashes(&w.new).len(), 3);
+        assert_eq!(zips(&beside(&w.old, ".moved-1")).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn what_is_known_of_the_saves_is_never_dropped_for_not_being_readable() {
+        for of in ["old", "new"] {
+            let w = world();
+            // A folder by its name can't be read on any system.
+            fs::create_dir_all(w.old.with_file_name(of).join("state.json")).unwrap();
+            assert_eq!(stage(&w, &places()).unwrap_err(), FAILED);
+        }
     }
 
     #[test]
