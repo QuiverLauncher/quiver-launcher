@@ -3,6 +3,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { openApp } from "./app.js";
 import { app, back, everything, home, open, page, s, useSharedApp, where } from "./controller.js";
 import * as reach from "../reach.js";
 
@@ -202,6 +203,41 @@ test("a console shelf's See all puts its maker on the console filter, in place o
   await s.until(async () => (await page.locator("article[data-slug]").count()) > 0);
   await clear.click();
   await page.locator(".discover").waitFor();
+});
+
+test("Down and Up between Discover's shelves keep the column, and See all is still a stop from the first card", async () => {
+  // An app of its own, with enough in the catalog for shelves wider than the window.
+  const s2 = await openApp({ prepare: (api) => api.addApps(12, () => ({ consoles: ["n64"] })) });
+  try {
+    const { app: a, page: p } = s2;
+    await reach.install(a);
+    await p.getByRole("button", { name: "Discover" }).first().click();
+    const shelf = (n) => p.locator(".discover > section.shelf").nth(n);
+    await shelf(1).locator(".card-open").nth(4).waitFor();
+    /** The shelf and card the focus is on, from 0, and how far across the window it is; or the name of the button. */
+    const at = () =>
+      a.execute(() => {
+        const el = document.activeElement;
+        const own = el.closest("section.shelf");
+        const card = own ? [...own.querySelectorAll(".card-open")].indexOf(el) : -1;
+        return card < 0 ? el.getAttribute("aria-label") : { shelf: [...document.querySelectorAll(".discover > section.shelf")].indexOf(own), card, left: Math.round(el.getBoundingClientRect().left) };
+      });
+    // The first press after the mouse only shows the focus.
+    await reach.press(a, "DPadDown");
+    await shelf(0).locator(".card-open").nth(3).focus();
+    const start = await at();
+    assert.deepEqual([start.shelf, start.card], [0, 3]);
+    await reach.press(a, "DPadDown");
+    assert.deepEqual(await at(), { ...start, shelf: 1 }, "Down: the card under it, on the next shelf");
+    await reach.press(a, "DPadUp");
+    assert.deepEqual(await at(), start, "Up: back to the card it came from");
+    // From the first card, See all is straight ahead.
+    await shelf(0).locator(".card-open").first().focus();
+    await reach.press(a, "DPadDown");
+    assert.match(String(await at()), /^See all: /);
+  } finally {
+    await s2.close();
+  }
 });
 
 test("Refresh asks the catalog again for the same search, by the d-pad, and keeps the search", async () => {
