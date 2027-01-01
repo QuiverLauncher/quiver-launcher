@@ -142,9 +142,11 @@ type Of = Pick<Entry, "id" | "projectName" | "launcher">;
 /**
  * Before a move: the saves here are brought in line with the old listing's copies in the account and the sync folder,
  * as Play does it, so a newer one made on another computer comes along, and the player chooses when both changed.
- * "stopped": they closed the question. "cloud" and "folder": that one couldn't be checked, or its copy not put in place.
+ * The saves here are backed up first; rejects with what to say when they can't be, or the app is running. "stopped":
+ * they closed the question. "cloud" and "folder": that one couldn't be checked, or its copy not put in place.
  */
 export async function inLineBefore(of: SavesOf, entry: Of, { api, folder, ...via }: Elsewhere): Promise<"ok" | "stopped" | "cloud" | "folder"> {
+  await via.native.savesBackup(of, "update");
   if (api) {
     // The site takes no more copies of an app that left the catalog, which Play leaves at that. The ones it has can
     // still be read, and nothing is sent or removed there.

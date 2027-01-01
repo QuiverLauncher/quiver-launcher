@@ -194,6 +194,12 @@ it("before a move, brings in newer saves from the old listing's copies in the ac
   both.ask.mockResolvedValue("here");
   expect(await inLineBefore(of, entry("a"), both.via)).toBe("ok");
   expect(both.here.hash).toBe(C);
+  // The saves here are backed up before any are put in their place, and nothing is while the game runs.
+  expect(newer.files.savesBackup).toHaveBeenCalledWith(of, "update");
+  const running = account({ synced: A }, [copy(B)], archived);
+  running.files.savesBackup.mockRejectedValue("Close the app first.");
+  await expect(inLineBefore(of, entry("a"), running.via)).rejects.toBe("Close the app first.");
+  expect(running.files.savesRestore).not.toHaveBeenCalled();
   // Nothing of the old listing's in the account is added to or removed.
   for (const { api } of [newer, both]) expect([api.begin, api.remove].flatMap((f) => f.mock.calls)).toEqual([]);
 });
