@@ -5873,10 +5873,6 @@ msgstr ""
 msgid "Filter/Sort"
 msgstr "Filtern/Sortieren"
 
-#: ../../apps/launcher/src/feedback.tsx
-msgid "Filtering loaded reviews only. Load more to check the rest."
-msgstr ""
-
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-sidebar.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -10222,6 +10218,10 @@ msgstr "Nur ausgeblendete Apps"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Only show installed games on All and console tabs; X there changes it too"
+msgstr ""
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Only the reviews loaded so far are filtered."
 msgstr ""
 
 #. placeholder {0}: s.needs[0]

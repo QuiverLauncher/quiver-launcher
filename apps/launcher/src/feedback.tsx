@@ -777,7 +777,7 @@ export function FeedbackTab({
             />
             {hasAnyExtraFilter && hasMore && (
               <p className="m-0 mt-2 text-xs text-muted">
-                <Trans>Filtering loaded reviews only. Load more to check the rest.</Trans>
+                <Trans>Only the reviews loaded so far are filtered.</Trans>
               </p>
             )}
           </div>
