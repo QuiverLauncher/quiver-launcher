@@ -88,7 +88,9 @@ export function CloudSavesSettings() {
     run(app, async () => {
       const of = here(app);
       if (!api || !of) return null;
-      if ((await native.savesCloud(of)).off) return t`Cloud saves are switched off for this app on its Saves tab.`;
+      const state = await native.savesCloud(of);
+      if (state.off) return t`Cloud saves are switched off for this app on its Saves tab.`;
+      if (state.waiting) return t`Confirm this app's save folder on its Saves tab first.`;
       const made = await native.savesBackup(of, "manual");
       const backups = (await native.savesInfo(of))?.backups ?? [];
       const newest = made ?? backups.find((b) => b.reason !== "restore") ?? backups[0];

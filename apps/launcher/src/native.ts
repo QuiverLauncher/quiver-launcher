@@ -437,6 +437,8 @@ export type SaveBackup = {
   os: string;
   /** The checksum of the save files in it, which is how two copies are told apart. */
   hash: string;
+  /** It has files of a folder the player hasn't confirmed, with "Ask me before using a save folder" on: it stays on this computer. */
+  unconfirmed?: boolean;
 };
 /** An app's saves as cloud saves compares them (cloud-saves.ts). */
 export type SavesCloud = {
@@ -446,8 +448,10 @@ export type SavesCloud = {
   synced?: string | null;
   /** The player switched cloud saves off for this app. */
   off: boolean;
-  /** Automatic cloud uploads are held until the player confirms a flagged auto-found folder or picks another. */
+  /** Automatic cloud uploads are held: the folder isn't confirmed (`waiting`), or it's flagged as more than saves (saves.rs `paused`). */
   hold?: boolean;
+  /** The folder isn't confirmed (saves.rs `waits`): nothing from the account is put in it before play either. */
+  waiting?: boolean;
   os: "windows" | "linux" | "macos" | "android";
   /** The player said this app's saves load on any system. */
   anywhere?: boolean;
@@ -463,6 +467,8 @@ export type SavesFolder = {
   there: boolean;
   /** False when it's there and what it has of the app can't be looked at. */
   readable: boolean;
+  /** The app's save folder isn't confirmed (saves.rs `waits`): nothing goes between the two. */
+  waiting?: boolean;
   /** The folder's backups of the app, newest first. The first arrived whole. */
   copies: SaveBackup[];
   /** The player said this app's saves load on any system. */
@@ -485,6 +491,12 @@ export type SavesInfo = {
   anywhere?: boolean;
   /** Signs that the places hold more than saves, for the tab to ask about (saves.rs `looks`). */
   look?: SavesLook | null;
+  /** The places wait for the player to confirm them (saves.rs `waits`). */
+  waiting?: boolean;
+  /** The app closed, and the player is to be asked about its folder (save-folder-ask.ts). */
+  ask?: boolean;
+  /** Automatic cloud uploads are paused until the player says "These are my saves" (saves.rs `paused`). */
+  paused?: boolean;
   /** Android only: what stands between Quiver and the app's saves, which Android keeps from other apps. */
   device?: {
     /** A place is in the device's shared storage, and Quiver may not read it yet (all files access). */
@@ -656,6 +668,12 @@ export const native = {
   savesRemove: (id: string, name: string) => invoke<void>("saves_remove", { id, name }),
   /** The folder the player says an app saves in, or none to go back to Quiver's choice. */
   savesChoose: (of: SavesOf, path?: string) => invoke<SavesInfo | null>("saves_choose", { of, path }),
+  /** "Use this folder", to the places the player was shown. They still wait in what comes back when they changed meanwhile. */
+  savesConfirm: (of: SavesOf, shown: string[]) => invoke<SavesInfo | null>("saves_confirm", { of, shown }),
+  /** "Not now", to the places the player was shown: those aren't asked about again. */
+  savesNotNow: (of: SavesOf, shown: string[]) => invoke<void>("saves_not_now", { of, shown }),
+  /** Which of these apps closed and still have their save folder to ask about; none while any app runs. */
+  savesToAsk: (apps: SavesOf[]) => invoke<string[] | null>("saves_to_ask", { apps }),
   /** Android: asks the player to let Quiver read the device's shared storage. Resolves once they're back. */
   savesFilesAsk: (of: SavesOf) => invoke<SavesInfo | null>("saves_files_ask", { of }),
   /** Android: the player picks the app's save folder in Android's file picker. Rejects with "cancelled" when they back out. */
@@ -675,7 +693,7 @@ export const native = {
   /** Says whether one app's saves load on any system, for when the catalog doesn't say. */
   savesAnywhere: (of: SavesOf, anywhere: boolean) => invoke<void>("saves_anywhere", { of, anywhere }),
   /** Sends one backup to the link the site signed for it. */
-  savesUpload: (id: string, name: string, url: string, headers: Record<string, string>) => invoke<void>("saves_upload", { id, name, url, headers }),
+  savesUpload: (of: SavesOf, name: string, url: string, headers: Record<string, string>) => invoke<void>("saves_upload", { of, name, url, headers }),
   /** Downloads a copy from the account and takes it in among the app's backups, where `savesRestore` can put it back. */
   savesDownload: (of: SavesOf, url: string, size: number, hash: string) => invoke<SaveBackup>("saves_download", { of, url, size, hash }),
   /**
@@ -735,6 +753,8 @@ export const native = {
     pendingMinHeight = least;
     void applyMinHeight();
   },
+  /** Whether the window is on screen: not in the tray, nor the one of a Quiver a shortcut started (shortcut_play.rs). */
+  windowVisible: () => getCurrentWindow().isVisible(),
   closeWindow: () => getCurrentWindow().close(),
   /** The screen the window is on, in its own pixels, and the system's scale for it; null when it can't say. WebView2's `window.screen` is the window's size instead. */
   screen: () =>

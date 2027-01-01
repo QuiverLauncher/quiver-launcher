@@ -43,6 +43,10 @@ A backup made on another system is only put in place by itself when the app's sa
 says so, or, where it doesn't say, the player did in the app's Saves tab, as for cloud saves. The player can restore
 any of the folder's backups from the app's Saves tab.
 
+With "Ask me before using a save folder" on, an app whose folder the player hasn't confirmed puts nothing in the sync
+folder, and nothing from it is put in place before play. Confirming copies the newest backup in
+([Confirming the save folder](cloud-saves.md#confirming-the-save-folder)).
+
 A folder that isn't there (a drive not plugged in) is never in the way of playing. The launcher says so once, backups
 carry on on the computer, and the newest goes in when the folder is back.
 

@@ -915,6 +915,37 @@ pub struct Backup {
     /// The system its saves are for: "windows" for a Windows app run through Wine.
     pub os: String,
     pub hash: String,
+    /// It has files of a folder the player hasn't confirmed, while Quiver asks before using one (`mark`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unconfirmed: bool,
+    /// The places its files are of.
+    #[serde(skip)]
+    of: Vec<String>,
+}
+
+impl Backup {
+    fn new(name: String, size: u64, m: Manifest) -> Backup {
+        let of = places_with_files(&m);
+        Backup {
+            name,
+            at: m.at,
+            size,
+            files: m.files.len(),
+            version: m.version,
+            reason: m.reason,
+            device: m.device,
+            os: m.os,
+            hash: m.hash,
+            unconfirmed: false,
+            of,
+        }
+    }
+}
+
+/// The places a backup has files of. One that held nothing says nothing about where the saves came from.
+fn places_with_files(manifest: &Manifest) -> Vec<String> {
+    let has = |index: usize| manifest.files.iter().any(|f| f.place == index);
+    manifest.places.iter().enumerate().filter(|(index, _)| has(*index)).map(|(_, p)| p.template.clone()).collect()
 }
 
 /// What a backup is stamped with.
@@ -982,17 +1013,7 @@ pub fn list(store: &Path) -> Vec<Backup> {
             let name = e.file_name().to_string_lossy().into_owned();
             let path = backup_file(store, &name).ok()?;
             let m = read_manifest(&path)?;
-            Some(Backup {
-                name,
-                at: m.at,
-                size: e.metadata().ok()?.len(),
-                files: m.files.len(),
-                version: m.version,
-                reason: m.reason,
-                device: m.device,
-                os: m.os,
-                hash: m.hash,
-            })
+            Some(Backup::new(name, e.metadata().ok()?.len(), m))
         })
         .collect();
     out.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| b.name.cmp(&a.name)));
@@ -1082,7 +1103,7 @@ fn backup_as(store: &Path, templates: &[String], roots: &Roots, abs: &[String], 
         tree: roots.picked_of.clone().filter(|_| !picked_paths(templates).is_empty()),
         places,
         files,
-        hash: hash.clone(),
+        hash,
     };
     let name = format!("{at}.zip");
     let (temp, target) = (store.join(format!("{at}.zip.part")), store.join(&name));
@@ -1095,17 +1116,7 @@ fn backup_as(store: &Path, templates: &[String], roots: &Roots, abs: &[String], 
     for old in before.iter().skip(kept(store) - 1) {
         let _ = fs::remove_file(store.join(&old.name));
     }
-    Ok(Some(Backup {
-        name,
-        at,
-        size,
-        files: manifest.files.len(),
-        version: manifest.version,
-        reason: manifest.reason,
-        device: manifest.device,
-        os: manifest.os,
-        hash,
-    }))
+    Ok(Some(Backup::new(name, size, manifest)))
 }
 
 /// The checksum of the saves as they are now, as a backup of them would carry it. `None` when there are none.
@@ -1146,17 +1157,7 @@ pub fn adopt(store: &Path, downloaded: &Path, hash: &str) -> Result<Backup, Stri
         let _ = fs::remove_file(store.join(&old.name));
     }
     let size = fs::metadata(store.join(&name)).map(|m| m.len()).unwrap_or(0);
-    Ok(Backup {
-        name,
-        at: manifest.at,
-        size,
-        files: manifest.files.len(),
-        version: manifest.version,
-        reason: manifest.reason,
-        device: manifest.device,
-        os: manifest.os,
-        hash: manifest.hash,
-    })
+    Ok(Backup::new(name, size, manifest))
 }
 
 /// A backup that is whole, from wherever it came: its manifest adds up, it holds no more than saves do, and every
@@ -1471,6 +1472,24 @@ pub struct State {
     /// How many backups stay, when it's more than `KEEP`: an app that took over another listing's (saves_move.rs).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub keep: usize,
+    /// The places (`places_set`) the player said the app saves in ("Use this folder"), with "Ask me before using a save
+    /// folder" on. Only their click on this computer writes it. Not `chosen`: the catalog's places go on following the
+    /// catalog, and others are asked about again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed: Option<String>,
+    /// The places (`places_set`) the player answered "Not now" about; "" when there were none to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_now: Option<String>,
+    /// The app closed and its folder is to be asked about, now or the next time Quiver's window is open.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ask: bool,
+    /// `chosen` was picked while Quiver asks before using a folder: automatic cloud uploads wait when it looks like
+    /// more than saves (`paused`), which they never did for a folder chosen before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chosen_asked: bool,
+    /// `chosen` holds the places a move to another listing kept (saves_move.rs), which the player didn't pick.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chosen_by_move: bool,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -1657,6 +1676,78 @@ pub fn places(state: &State, catalog: &[String]) -> (Vec<String>, &'static str) 
         return (state.found.clone(), "found");
     }
     (vec![], "none")
+}
+
+/// A set of places as one string, in any order: the catalog listing the same ones another way round is no change.
+pub fn places_set(templates: &[String]) -> String {
+    let mut all = templates.to_vec();
+    all.sort();
+    all.dedup();
+    places_key(&all)
+}
+
+/// Whether the app's places wait for the player to confirm them: with "Ask me before using a save folder" (`on`), the
+/// ones the catalog or Quiver named and the player hasn't said yes to. Nothing is sent to the account or the sync
+/// folder from them, and nothing from there is put in them before play.
+pub fn waits(on: bool, state: &State, places: &[String], from: &str) -> bool {
+    on && !places.is_empty() && (from != "you" || state.chosen_by_move) && state.confirmed.as_deref() != Some(places_set(places).as_str())
+}
+
+/// Whether to ask the player about them after the app closes: while they wait, or when there are none, unless the
+/// player answered "Not now" to this very set.
+pub fn asks(on: bool, state: &State, places: &[String], from: &str) -> bool {
+    on && (places.is_empty() || waits(on, state, places, from)) && state.not_now.as_deref() != Some(places_set(places).as_str())
+}
+
+/// Whether automatic cloud uploads are paused until the player says "These are my saves", or picks another folder: the
+/// places look like more than saves, and Quiver found them, or they were confirmed or chosen through the question.
+/// Confirming a folder isn't saying that.
+pub fn paused(store: &Path, state: &State, places: &[String], from: &str) -> bool {
+    let asked = state.confirmed.as_deref() == Some(places_set(places).as_str()) || (from == "you" && state.chosen_asked);
+    (from == "found" || asked) && looks(store, state, places).is_some()
+}
+
+pub const UNCONFIRMED: &str = "Confirm this app's save folder on its Saves tab first.";
+
+/// Marks the backups that have files of a folder the player hasn't confirmed: made while the places wait, or of others.
+pub fn mark(on: bool, waiting: bool, places: &[String], backups: &mut [Backup]) {
+    for b in backups {
+        b.unconfirmed = on && (waiting || !b.of.iter().all(|t| places.contains(t)));
+    }
+}
+
+/// Refuses to send a backup `mark` marks, whatever the window asked for.
+pub fn sendable(on: bool, waiting: bool, places: &[String], file: &Path) -> Result<(), String> {
+    let of_others = || read_manifest(file).is_none_or(|m| !places_with_files(&m).iter().all(|t| places.contains(t)));
+    if on && (waiting || of_others()) {
+        return Err(UNCONFIRMED.into());
+    }
+    Ok(())
+}
+
+/// The player's yes to these places, as they were shown them. False, and nothing is kept, when they aren't the places
+/// any more: what wasn't shown isn't confirmed.
+pub fn confirm(state: &mut State, places: &[String], shown: &[String]) -> bool {
+    if places.is_empty() || places_set(places) != places_set(shown) {
+        return false;
+    }
+    state.confirmed = Some(places_set(places));
+    state.ask = false;
+    true
+}
+
+/// The player's "Not now" to these places, as they were shown them.
+pub fn not_now(state: &mut State, shown: &[String]) {
+    state.not_now = Some(places_set(shown));
+    state.ask = false;
+}
+
+/// The player's own folder, or none to go back to what Quiver works out. `asked`: with Quiver asking before using one.
+pub fn choose(state: &mut State, folder: Option<String>, asked: bool) {
+    state.chosen_asked = asked && folder.is_some();
+    state.chosen_by_move = false;
+    state.ask = false;
+    state.chosen = folder.into_iter().collect();
 }
 
 /// Places in one report to the catalog.
@@ -3047,5 +3138,118 @@ mod tests {
         let m4 = make_manifest("slot1.sav", good_bytes.len() as u64, &good_sha);
         write_archive(&p4, "0/slot1.sav", b"EVIL-DATA", &m4);
         assert!(unpack(&p4, &m4, std::slice::from_ref(&place), &temp).is_err());
+    }
+
+    fn strings(all: &[&str]) -> Vec<String> {
+        all.iter().map(|t| t.to_string()).collect()
+    }
+
+    #[test]
+    fn a_folder_waits_for_the_players_yes_only_with_the_setting_on() {
+        let places = strings(&["localData/Game", "app/saves"]);
+        let mut state = State::default();
+        for from in ["catalog", "found"] {
+            assert!(!waits(false, &state, &places, from) && !asks(false, &state, &places, from));
+            assert!(waits(true, &state, &places, from) && asks(true, &state, &places, from));
+        }
+        assert!(!waits(true, &state, &places, "you") && !asks(true, &state, &places, "you"), "a folder the player chose is never asked about");
+        assert!(confirm(&mut state, &places, &strings(&["app/saves", "localData/Game"])), "the same places in another order");
+        assert!(!waits(true, &state, &places, "catalog") && !asks(true, &state, &places, "catalog"));
+        assert!(state.chosen.is_empty(), "the catalog's places stay the catalog's");
+        // The catalog lists another: confirmed again.
+        let changed = strings(&["localData/Game", "app/saves", "documents/Game"]);
+        assert!(waits(true, &state, &changed, "catalog") && asks(true, &state, &changed, "catalog"));
+        assert!(!waits(false, &state, &changed, "catalog"), "the setting off takes the wait away");
+    }
+
+    #[test]
+    fn not_now_is_asked_again_only_for_other_places() {
+        let mut state = State::default();
+        assert!(asks(true, &state, &[], "none") && !waits(true, &state, &[], "none"));
+        not_now(&mut state, &[]);
+        assert!(!asks(true, &state, &[], "none"));
+        let found = strings(&["app/saves"]);
+        assert!(asks(true, &state, &found, "found"), "a folder found later");
+        not_now(&mut state, &found);
+        assert!(!asks(true, &state, &found, "found") && waits(true, &state, &found, "found"), "still not confirmed");
+        assert!(asks(true, &state, &strings(&["app/saves", "data/Game"]), "found"));
+    }
+
+    #[test]
+    fn only_the_places_the_player_was_shown_are_confirmed() {
+        let mut state = State { ask: true, ..Default::default() };
+        let places = strings(&["app/saves", "data/Game"]);
+        assert!(!confirm(&mut state, &places, &strings(&["app/saves"])));
+        assert!(!confirm(&mut state, &[], &[]));
+        assert!(state.confirmed.is_none() && state.ask);
+        // A place agreed to for a restore (a cloud copy's) is kept as found, and never as confirmed.
+        state.found = strings(&["app/saves"]);
+        let found = state.found.clone();
+        assert!(confirm(&mut state, &found, &found));
+        state.found = merge(&state.found, &strings(&["data/Game"]));
+        let (now, from) = super::places(&state, &[]);
+        assert!(waits(true, &state, &now, from));
+    }
+
+    #[test]
+    fn found_places_are_still_reported_once_confirmed() {
+        let (_dir, roots, _) = world();
+        fs::create_dir_all(roots.app.join("saves")).unwrap();
+        let mut state = State { found: strings(&["app/saves"]), ..Default::default() };
+        let before = to_report(&state, &roots);
+        let found = state.found.clone();
+        assert!(confirm(&mut state, &found, &found));
+        assert_eq!(to_report(&state, &roots), before);
+        choose(&mut state, Some("app/mine".into()), true);
+        assert!(to_report(&state, &roots).is_empty(), "a chosen folder is told to nobody");
+    }
+
+    #[test]
+    fn confirming_a_folder_isnt_saying_its_all_saves() {
+        let (_dir, roots, store) = world();
+        fs::create_dir_all(roots.app.join("saves")).unwrap();
+        for n in 0..=MANY {
+            fs::write(roots.app.join(format!("saves/{n}.sav")), format!("{n}")).unwrap();
+        }
+        let places = strings(&["app/saves"]);
+        backup(&store, &places, &roots, &[], &Stamp { app: "a", version: None, reason: "played", os: "linux" }).unwrap().unwrap();
+        let mut state = state(&store);
+        assert!(paused(&store, &state, &places, "found"));
+        assert!(!paused(&store, &state, &places, "catalog") && !paused(&store, &state, &places, "you"), "as before the question");
+        assert!(confirm(&mut state, &places, &places));
+        assert!(paused(&store, &state, &places, "catalog") && paused(&store, &state, &places, "found"));
+        let mut picked = State::default();
+        choose(&mut picked, Some("app/saves".into()), true);
+        assert!(paused(&store, &picked, &places, "you"));
+        state.fine = Some(places_key(&places));
+        picked.fine = state.fine.clone();
+        assert!(!paused(&store, &state, &places, "catalog") && !paused(&store, &picked, &places, "you"));
+    }
+
+    #[test]
+    fn a_backup_of_an_unconfirmed_folder_isnt_sent_even_after_another_is_chosen() {
+        let (_dir, roots, store) = world();
+        for folder in ["wrong", "right"] {
+            fs::create_dir_all(roots.app.join(folder)).unwrap();
+            fs::write(roots.app.join(folder).join("a.sav"), folder).unwrap();
+        }
+        let stamp = Stamp { app: "a", version: None, reason: "played", os: "linux" };
+        // The second place is empty, so it says nothing about what's in the backup.
+        let wrong = strings(&["app/wrong", "app/empty"]);
+        backup(&store, &wrong, &roots, &[], &stamp).unwrap().unwrap();
+        let file = store.join(&list(&store)[0].name);
+        assert!(sendable(false, false, &wrong, &file).is_ok());
+        assert!(sendable(true, true, &wrong, &file).is_err());
+        assert!(sendable(true, false, &strings(&["app/wrong"]), &file).is_ok());
+        let right = strings(&["app/right"]);
+        assert_eq!(sendable(true, false, &right, &file), Err(UNCONFIRMED.to_string()));
+        backup(&store, &right, &roots, &[], &stamp).unwrap().unwrap();
+        let mut backups = list(&store);
+        mark(true, false, &right, &mut backups);
+        assert_eq!(backups.iter().map(|b| b.unconfirmed).collect::<Vec<_>>(), [false, true]);
+        mark(true, true, &right, &mut backups);
+        assert!(backups.iter().all(|b| b.unconfirmed));
+        mark(false, false, &right, &mut backups);
+        assert!(backups.iter().all(|b| !b.unconfirmed));
     }
 }

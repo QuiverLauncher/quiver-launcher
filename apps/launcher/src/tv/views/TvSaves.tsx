@@ -5,17 +5,18 @@
  * sync folder backups, open save folder, and choose/reset custom save folder.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, Cloud, CloudDownload, CloudUpload, FolderOpen, FolderSearch, FolderSync, RotateCcw, Undo2 } from "lucide-react";
+import { Archive, CircleCheck, Cloud, CloudDownload, CloudUpload, FolderOpen, FolderSearch, FolderSync, RotateCcw, Undo2 } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { useLauncher } from "../../store";
 import { useAccount } from "../../account";
 import { native, type SaveBackup, type SavesFolder, type SavesInfo } from "../../native";
 import { onSavesChanged, savesOf, savesOnComputer } from "../../saves";
-import { fetchCopy, restoreBackup, sendBackup, type CloudCopy, type CloudMine } from "../../cloud-saves";
+import { fetchCopy, restoreBackup, sendBackup, sendCurrent, type CloudCopy, type CloudMine } from "../../cloud-saves";
 import { restoreFromFolder } from "../../sync-folder";
 import { sizeLabel } from "../../downloads";
 import { isLocal } from "../../custom";
-import { SYSTEM_NAMES, when } from "../../saves-tab";
+import { lookText, SYSTEM_NAMES, when } from "../../saves-tab";
+import { notConfirmedLabel, confirmFolderLabel } from "../../save-folder-ask";
 import type { TvApp } from "../bridge";
 import { TvDrawer, type DrawerRow } from "./TvDrawer";
 import { TV_ERROR } from "./TvPrimitives";
@@ -31,7 +32,7 @@ function reasonLabel(reason: string) {
 }
 
 export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
-  const { installs, catalog, settings, config, cloudSavesFor, cloudCatchUp, confirmSavePlaces } = useLauncher();
+  const { installs, catalog, settings, config, cloudSavesFor, cloudCatchUp, confirmSavePlaces, saveFolderSettled } = useLauncher();
   const account = useAccount();
   const install = installs[app.id];
   const known = catalog[app.id] ?? app.entry;
@@ -85,8 +86,9 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
   const backUpNow = () =>
     run(async () => {
       const made = await native.savesBackup(of, "manual");
-      if (made && api && cloudOn) await sendBackup(of, app.id, made, { api, native, manual: true });
-      if (made && syncFolder) await native.savesFolderPut(of, syncFolder, made.name).catch(() => {});
+      // Not while the folder isn't confirmed, or looks like more than saves, as on the desktop's Saves tab.
+      if (made && api && cloudOn && !(await native.savesCloud(of).catch(() => null))?.hold) await sendBackup(of, app.id, made, { api, native, manual: true });
+      if (made && syncFolder && !made.unconfirmed) await native.savesFolderPut(of, syncFolder, made.name).catch(() => {});
       return made ? t({ message: "Backed up.", comment: "Said after a save backup was made" }) : t`Nothing changed since the last backup.`;
     });
 
@@ -126,6 +128,41 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
 
   // ── Group 1: Actions & Folder ───────────────────────────────────────────
   const actionsGroup = t({ message: "Save actions", comment: "Group heading in TV mode's Saves drawer" });
+  if (info?.waiting) {
+    const shown = info.places.map((p) => p.template);
+    rows.push({
+      kind: "action",
+      id: "confirm-save-folder",
+      group: actionsGroup,
+      icon: <CircleCheck aria-hidden="true" />,
+      label: confirmFolderLabel(shown.length),
+      detail: `${t`Waiting for you to confirm`} · ${info.places.map((p) => p.path || p.template).join(" · ")}`,
+      disabled: busy,
+      run: () =>
+        run(async () => {
+          const now = await native.savesConfirm(of, shown);
+          if (!now?.waiting) await saveFolderSettled(app.id);
+          return null;
+        }),
+    });
+  } else if (info?.paused && info.look && !info.look.reasons.includes("tooBig")) {
+    rows.push({
+      kind: "action",
+      id: "these-are-my-saves",
+      group: actionsGroup,
+      icon: <CircleCheck aria-hidden="true" />,
+      label: t`These are my saves`,
+      detail: lookText(info.look),
+      disabled: busy,
+      run: () =>
+        run(async () => {
+          await native.savesFine(of);
+          if (api && cloudOn) await sendCurrent(of, app.id, { api, native });
+          return null;
+        }),
+    });
+  }
+
   rows.push({
     kind: "action",
     id: "backup-now",
@@ -177,6 +214,7 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
         );
         if (!path) return null;
         await native.savesChoose(of, path);
+        if (settings.askSaveFolder) await saveFolderSettled(app.id);
         return t`Save folder updated.`;
       }),
   });
@@ -222,7 +260,7 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
     });
 
     const newest = info.backups.find((b) => b.reason !== "restore") ?? info.backups[0];
-    const unsent = !info.cloudOff && newest && !cloud.copies.some((c) => c.hash === newest.hash);
+    const unsent = !info.cloudOff && newest && !newest.unconfirmed && !cloud.copies.some((c) => c.hash === newest.hash);
     if (unsent && newest) {
       rows.push({
         kind: "action",
@@ -303,7 +341,7 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
         group: localGroup,
         icon: <RotateCcw aria-hidden="true" />,
         label: when(b.at),
-        detail: `${reasonLabel(b.reason)} · ${sizeLabel(b.size)}`,
+        detail: [reasonLabel(b.reason), sizeLabel(b.size), b.unconfirmed && notConfirmedLabel()].filter(Boolean).join(" · "),
         value: t`Restore`,
         hold: true,
         holdLabel: t`Restore backup`,

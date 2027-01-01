@@ -229,7 +229,7 @@ export async function inLineAfter(of: SavesOf, entry: Of, { api, folder, ...via 
     if (!api) return "met";
     const state = await via.native.savesCloud(of).catch(() => null);
     if (!state) return "later";
-    if (state.off) return "met";
+    if (state.off || state.waiting) return "met";
     const mine = await within(api.mine(entry.id), 6000).catch(() => null);
     if (!mine?.on || !mine.allowed) return state.hash ? "later" : "met";
     if (!mine.copies.length) return "send";

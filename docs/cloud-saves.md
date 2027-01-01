@@ -18,7 +18,8 @@ works for 2 minutes. The site keeps the record: which account, which app, the si
 name. Only that account can list, download or remove its copies.
 
 Only apps from the catalog have cloud saves, only while signed in, and not for an app or a launcher it's switched
-off for (Settings, or the app's Saves tab).
+off for (Settings, or the app's Saves tab). An app whose save folder waits for the player's OK sends nothing
+([Confirming the save folder](#confirming-the-save-folder)).
 
 ## When
 
@@ -51,6 +52,41 @@ player can still restore any copy from the Saves tab.
 
 The check never holds an app back for long: when the account can't be reached within a few seconds, the app starts
 with the saves on the computer.
+
+## Confirming the save folder
+
+"Ask me before using a save folder" (Settings, Apps, Saves; off by default, computers only) holds an app's backups on
+the computer until the player has confirmed the folder they come from. With it off, nothing here applies.
+
+It's about folders the catalog names or Quiver found. One the player chose is already their answer. After such an app
+closes, Quiver shows each place, where it came from, and "Use this folder", "Choose another folder" and "Not now"
+(`save-folder-ask.ts`, and TV mode's own dialog). When no folder was found, it asks for one. It asks about one app that
+closed, never the whole library, and not while an app runs, over another dialog, or in a window that isn't on screen.
+A Quiver a shortcut started doesn't open one to ask; the question is kept (`ask` in `state.json`) for the next time the
+player has Quiver open.
+
+While an app waits:
+
+- Backups on the computer carry on, marked `unconfirmed`, and the Saves tab says "Folder not confirmed". Restoring one
+  works as ever, and the app starts as ever.
+- Nothing goes to the account or the [sync folder](sync-folder.md), and nothing from either is put in place before Play.
+  The Rust side refuses to send (`sendable` in `saves.rs`), whichever way it was asked to.
+
+Which apps wait is worked out in one place (`waits` in `saves.rs`) from the setting and what the player confirmed:
+
+- **Only the player's click on this computer confirms.** A downloaded copy, the catalog or a link never does. What was
+  confirmed is kept in `state.json` (`confirmed`) as the set of places, apart from `chosen`, so catalog updates still
+  apply. When the set changes, the app waits again.
+- **"Not now"** is remembered for that set of places (`not_now`). It's asked again only when the set changes or a folder
+  is found.
+- **Confirming isn't "These are my saves".** When the files don't look like saves, uploads by themselves stay paused
+  until the player says that too. This goes for a folder chosen or confirmed through the question, and stays so with
+  the setting off again. Folders chosen before the setting was on are left as they were.
+- **A folder chosen in the question** goes through `saves_choose`, with the same refusals and the limits on size, type
+  and number of files. Its path isn't sent anywhere.
+
+Confirming sends the newest backup once, unless the account has a newer copy from another computer: then Play asks
+which to keep. Turning the setting off ends the wait for every app.
 
 ## From a shortcut
 

@@ -171,7 +171,8 @@ export async function sendBackup(of: SavesOf, entryId: string, backup: SaveBacku
     for (const listener of sentListeners) listener(of.id, how, Boolean(via.manual), why);
     return how;
   };
-  if (!SYSTEMS.includes(backup.os)) return done("off");
+  // One of a folder the player hasn't confirmed stays here, however it was asked for. saves_upload refuses it too.
+  if (!SYSTEMS.includes(backup.os) || backup.unconfirmed) return done("off");
   try {
     const begun = await via.api.begin({
       entryId,
@@ -187,7 +188,7 @@ export async function sendBackup(of: SavesOf, entryId: string, backup: SaveBacku
     if (begun.status === "full" || begun.status === "off") return done(begun.status);
     if (begun.status === "busy") return done("later", "the account is busy with another upload");
     if (begun.status === "upload") {
-      await via.native.savesUpload(of.id, backup.name, begun.url, begun.headers);
+      await via.native.savesUpload(of, backup.name, begun.url, begun.headers);
       if (!(await via.api.finish(begun.id))) return done("later", "the account didn't take the upload");
     }
     await via.native.savesSynced(of, backup.hash);
@@ -261,6 +262,17 @@ export async function sendCurrent(of: SavesOf, entryId: string, via: { api: Clou
   return backup ? sendBackup(of, entryId, backup, via) : null;
 }
 
+/**
+ * Sends the saves as they are once the player confirmed or chose their folder, when Play would send them too: never
+ * over a newer copy from another computer, which was held back until now. Play asks about that one.
+ */
+export async function sendConfirmed(of: SavesOf, entry: Pick<Entry, "id" | "launcher">, via: { api: CloudApi; native: Native }): Promise<Sent | null> {
+  const [state, mine] = await Promise.all([via.native.savesCloud(of), via.api.mine(entry.id)]);
+  if (!mine?.on || !mine.allowed) return null;
+  const newest = usable(mine.copies, state.os, loadsAnywhere(entry, state.anywhere), (from) => acrossAndroid(entry, from, state.os));
+  return decide(state, newest) === "send" ? sendCurrent(of, entry.id, via) : null;
+}
+
 export type Conflict = {
   entry: Pick<Entry, "id" | "projectName">;
   /** The newest copy kept elsewhere: the account's, or the sync folder's. */
@@ -322,7 +334,7 @@ export function beforePlay(
     async look() {
       // Only the account not answering is said: this computer's side failing starts the app as it is, as it always has.
       const state = await via.native.savesCloud(of).catch(() => null);
-      if (!state || state.off) return null;
+      if (!state || state.off || state.waiting) return null;
       // Never long in the way of playing.
       const mine = await within(via.api.mine(entry.id), 6000);
       return mine?.on && mine.allowed ? { ...state, copies: mine.copies } : null;

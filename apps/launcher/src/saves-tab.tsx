@@ -33,6 +33,7 @@ import { native, type SaveBackup, type SavesFolder, type SavesInfo, type SavesLo
 import { restoreFromFolder } from "./sync-folder";
 import { onSavesChanged, reportSaveWarning, savesOf, savesOnComputer } from "./saves";
 import { telemetryChoice } from "./telemetry";
+import { notConfirmedLabel, confirmFolderLabel } from "./save-folder-ask";
 import { fetchCopy, lastSent, restoreBackup, sendBackup, sendCurrent, type CloudCopy, type CloudMine } from "./cloud-saves";
 import { useAccount } from "./account";
 import { isLocal } from "./custom";
@@ -100,7 +101,7 @@ export function SavesTab({
   /** Jumps directly to Settings → Apps → Saves (Sync folder). */
   onOpenSyncSettings?: () => void;
 }) {
-  const { installs, catalog, settings, cloudSavesFor, cloudCatchUp, confirmSavePlaces, client, config } = useLauncher();
+  const { installs, catalog, settings, cloudSavesFor, cloudCatchUp, confirmSavePlaces, saveFolderSettled, client, config } = useLauncher();
   /** Android keeps an app's files from other apps: the player lets Quiver reach them here first (`info.device`). */
   const android = config.os === "android";
   const account = useAccount();
@@ -176,7 +177,7 @@ export function SavesTab({
         if (!state?.hold) await sendBackup(of, entry.id, made, { api, native, manual: true });
       }
       // And kept in the sync folder; how that went shows in its part.
-      if (made && folder) await native.savesFolderPut(of, folder, made.name).catch((e) => setKeptSaid({ text: String(e), error: true }));
+      if (made && folder && !made.unconfirmed) await native.savesFolderPut(of, folder, made.name).catch((e) => setKeptSaid({ text: String(e), error: true }));
       return made ? t({ message: "Backed up.", comment: "Said after a save backup was made" }) : t`Nothing changed since the last backup.`;
     });
   /** Something done with the account's copies: what it says goes in the cloud part. */
@@ -261,6 +262,15 @@ export function SavesTab({
       const path = await native.pickFolder(t`Choose where this app saves`, info.from === "you" ? info.places.find((p) => p.exists)?.path : undefined, install ? [install.folder, install.dir] : undefined);
       if (!path) return null;
       await native.savesChoose(of, path);
+      // Where Quiver asks first, this is the player's answer: the saves go where backups go.
+      if (settings.askSaveFolder) await saveFolderSettled(entry.id);
+      return null;
+    });
+  /** "Use this folder": the places as they're shown here, and no others. */
+  const confirmFolder = () =>
+    run(async () => {
+      const now = await native.savesConfirm(of, info.places.map((p) => p.template));
+      if (!now?.waiting) await saveFolderSettled(entry.id);
       return null;
     });
   /** The player says the places hold their saves: the note goes, staff are told, and any held cloud upload goes up. */
@@ -358,7 +368,7 @@ export function SavesTab({
     const pct = cloud.limit > 0 ? Math.min(100, Math.round((cloud.used / cloud.limit) * 100)) : 0;
     const sent = lastSent(entry.id);
     const newest = info!.backups.find((b) => b.reason !== "restore") ?? info!.backups[0];
-    const unsent = !info!.cloudOff && newest && !cloud.copies.some((c) => c.hash === newest.hash);
+    const unsent = !info!.cloudOff && newest && !newest.unconfirmed && !cloud.copies.some((c) => c.hash === newest.hash);
     return (
       <div className="cloud-saves flex flex-col gap-2.5">
         <div className="flex flex-col gap-2 rounded-lg border border-line bg-bg/45 px-3 py-2.5">
@@ -404,7 +414,12 @@ export function SavesTab({
               : t`These saves are too big for cloud saves (${max}). They're backed up on this computer only.`}
           </p>
         )}
-        {!info!.cloudOff && info!.from === "found" && info!.look && !info!.look.reasons.includes("tooBig") && (
+        {!info!.cloudOff && info!.waiting && (
+          <p className="save-said m-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] bg-field/80 px-3 py-2 text-xs text-fg" role="status">
+            <Trans>Nothing is sent here until you confirm this app&apos;s save folder above.</Trans>
+          </p>
+        )}
+        {!info!.cloudOff && !info!.waiting && info!.paused && !info!.look?.reasons.includes("tooBig") && (
           <p className="save-said m-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] bg-field/80 px-3 py-2 text-xs text-fg" role="status">
             <Trans>Automatic cloud uploads are paused for this app until you confirm “These are my saves” above or choose its save folder.</Trans>
           </p>
@@ -510,7 +525,7 @@ export function SavesTab({
     }
     if (!kept) return null;
     const newest = info!.backups.find((b) => b.reason !== "restore") ?? info!.backups[0];
-    const missing = kept.there && newest && !kept.copies.some((c) => c.hash === newest.hash);
+    const missing = kept.there && newest && !newest.unconfirmed && !kept.copies.some((c) => c.hash === newest.hash);
     return (
       <div className="sync-saves flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg/45 px-3 py-2 text-xs">
@@ -539,6 +554,11 @@ export function SavesTab({
         {!kept.there && (
           <p className="save-said error m-0 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-[var(--red-text)]" role="status">
             <Trans>Quiver can&apos;t find this folder right now. If it&apos;s on a drive, plug it in. Backups carry on on this computer.</Trans>
+          </p>
+        )}
+        {info!.waiting && (
+          <p className="save-said m-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] bg-field/80 px-3 py-2 text-xs text-fg" role="status">
+            <Trans>Nothing is sent here until you confirm this app&apos;s save folder above.</Trans>
           </p>
         )}
         {missing && (
@@ -741,6 +761,19 @@ export function SavesTab({
             <Trans>Android keeps each app&apos;s files to itself. Some apps offer their folder in Android&apos;s file picker: open its menu and look for the app&apos;s name. If it isn&apos;t there, Quiver can&apos;t back up this app&apos;s saves yet.</Trans>
           </p>
         )}
+        {info.waiting && (
+          <div className={SAVE_LOOK_CLASS} role="note" aria-label={t`Waiting for you to confirm`}>
+            <p className="m-0 text-xs font-semibold text-strong">
+              <Trans>Waiting for you to confirm</Trans>
+            </p>
+            <p className="save-said m-0 text-xs">
+              <Trans>Is this where the app saves? Until you confirm, backups stay on this computer and aren&apos;t sent to your cloud saves or sync folder.</Trans>
+            </p>
+            <button type="button" className={`${SAVE_BUTTON_CLASS} mt-1 w-fit`} disabled={busy} onClick={confirmFolder}>
+              <CircleCheck size={13} aria-hidden="true" /> {confirmFolderLabel(info.places.length)}
+            </button>
+          </div>
+        )}
         {info.look && (
           <div className={SAVE_LOOK_CLASS} role="note" aria-label={t`These may not be only saves`}>
             <p className="save-said m-0 text-xs">{lookText(info.look)}</p>
@@ -878,6 +911,7 @@ export function SavesTab({
                             files,
                             sizeLabel(backup.size),
                             version && t({ message: `Version ${version}`, comment: "The app's version when a save backup was made" }),
+                            backup.unconfirmed && notConfirmedLabel(),
                           ]
                             .filter(Boolean)
                             .join(" · ")}

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { folderBeforePlay, putCurrent, restoreFromFolder, seed } from "./sync-folder";
+import { folderBeforePlay, putConfirmed, putCurrent, restoreFromFolder, seed } from "./sync-folder";
 import type { SaveBackup, SavePlace, SavesFolder, SavesOf } from "./native";
 
 const of: SavesOf = { id: "e1", folder: "Game", wine: false, locations: [], names: ["Game"] };
@@ -151,4 +151,22 @@ it("asks before an older app is given the folder's saves from a newer version", 
   expect(await folderBeforePlay({ ...of, version: "1.1.0" }, entry, FOLDER, w.via)).toEqual({ go: true });
   expect(w.ask).toHaveBeenCalledWith(expect.objectContaining({ from: "folder", newer: { cloud: "1.2.0", here: "1.1.0" } }));
   expect(w.native.savesRestore).not.toHaveBeenCalled();
+});
+
+it("nothing goes between the folder and saves whose own folder isn't confirmed", async () => {
+  const w = world({ state: { hash: A, synced: A, waiting: true, copies: [kept(B)] }, backups: [backup(A)] });
+  expect(await folderBeforePlay(of, entry, FOLDER, w.via)).toEqual({ go: true });
+  await settled();
+  const empty = world({ state: { hash: A, waiting: true }, backups: [backup(A)] });
+  expect(await putCurrent(of, FOLDER, empty.via)).toBeNull();
+  expect(await seed([of], FOLDER, empty.via)).toBe(0);
+  for (const { native } of [w, empty]) for (const call of [native.savesFolderPut, native.savesFolderTake, native.savesBackup]) expect(call).not.toHaveBeenCalled();
+});
+
+it("puts the saves in once their folder is confirmed, but never over another computer's newer ones", async () => {
+  const first = world({ state: { hash: A }, backups: [backup(A)] });
+  expect((await putConfirmed(of, entry, FOLDER, first.via))?.hash).toBe(A);
+  const theirs = world({ state: { hash: A, copies: [kept(B)] }, backups: [backup(A)] });
+  expect(await putConfirmed(of, entry, FOLDER, theirs.via)).toBeNull();
+  expect(theirs.native.savesFolderPut).not.toHaveBeenCalled();
 });

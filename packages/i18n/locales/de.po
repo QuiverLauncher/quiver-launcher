@@ -2141,6 +2141,10 @@ msgstr "Nach dem Holen eines Spiels"
 msgid "After playing"
 msgstr "Nach dem Spielen"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "After you play, Quiver shows the folder it found and waits for your OK. Until then, backups stay on this computer."
+msgstr "Nach dem Spielen zeigt dir Quiver den gefundenen Ordner und wartet auf dein OK. Bis dahin bleiben Sicherungen auf diesem Computer."
+
 #. Browse card detail: AI-assisted or Mostly AI
 #: ../../apps/launcher/src/browse-cards.ts
 msgid "AI label"
@@ -2741,6 +2745,10 @@ msgstr "Jedes Mal fragen"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Ask me again"
 msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Ask me before using a save folder"
+msgstr "Vor dem Verwenden eines Spielstand-Ordners fragen"
 
 #. Under the Ask each time setting
 #: ../../apps/launcher/src/settings-page.tsx
@@ -3917,6 +3925,14 @@ msgstr "Wähle ein AppImage oder ein anderes Programm, das die App startet."
 msgid "Choose an apps folder to add"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Choose another folder"
+msgstr "Anderen Ordner wählen"
+
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Choose another folder…"
+msgstr "Anderen Ordner wählen…"
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Choose another program…"
 msgstr "Anderes Programm wählen…"
@@ -3964,12 +3980,14 @@ msgstr ""
 msgid "Choose file…"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Choose folder"
 msgstr "Ordner wählen"
 
 #: ../../apps/launcher/src/launch-options.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 msgid "Choose folder…"
 msgstr "Ordner wählen…"
 
@@ -4074,6 +4092,7 @@ msgstr ""
 msgid "Choose when it expires."
 msgstr "Wähle, wann er abläuft."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Choose where this app saves"
@@ -4149,6 +4168,7 @@ msgstr ""
 msgid "Choose…"
 msgstr "Auswählen…"
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Chosen for this app."
 msgstr "Für diese App gewählt."
@@ -4492,6 +4512,10 @@ msgstr "Bestätigen / Auswählen"
 msgid "Confirm on {east}, Back on {south}."
 msgstr ""
 
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Confirm this app's save folder on its Saves tab first."
+msgstr "Bestätige zuerst den Spielstand-Ordner dieser App in ihrem Tab „Spielstände“."
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Connect your SteamGridDB API key"
 msgstr ""
@@ -4804,9 +4828,10 @@ msgstr "Teilen konnte nicht beendet werden. Versuch es noch einmal."
 msgid "Couldn't upload your profile picture. Try again."
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Couldn't use that folder. Choose another."
-msgstr ""
+msgstr "Dieser Ordner konnte nicht verwendet werden. Wähle einen anderen."
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Couldn't write to your sync folder. Your backups are on this computer."
@@ -5961,6 +5986,11 @@ msgstr "Ordner"
 msgid "Folder name"
 msgstr "Ordnername"
 
+#. On a save backup's row: the player hasn't confirmed the folder it was made from, so it stays on this computer
+#: ../../apps/launcher/src/save-folder-ask.ts
+msgid "Folder not confirmed"
+msgstr "Ordner nicht bestätigt"
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Folder not found — is its drive connected?"
 msgstr ""
@@ -6121,6 +6151,7 @@ msgstr ""
 msgid "From Quiver Launcher 3. Keep this folder until you move its apps."
 msgstr "Aus Quiver Launcher 3. Behalte diesen Ordner, bis du seine Apps verschiebst."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "From Quiver's catalog."
 msgstr "Aus dem Katalog von Quiver."
@@ -7523,6 +7554,15 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "Is for"
 msgstr "Ist für"
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Is this where {name} saves?"
+msgstr "Speichert {name} hier?"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Is this where the app saves? Until you confirm, backups stay on this computer and aren't sent to your cloud saves or sync folder."
+msgstr "Speichert die App hier? Bis du es bestätigst, bleiben Sicherungen auf diesem Computer und werden nicht an deine Cloud-Spielstände oder deinen Sync-Ordner gesendet."
 
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It closed right after starting. This is what it said:"
@@ -9897,8 +9937,10 @@ msgstr "Nicht für dieses Gerät gekennzeichnet"
 #: ../../apps/launcher/src/linux-build-ui.tsx
 #: ../../apps/launcher/src/old-library.tsx
 #: ../../apps/launcher/src/own-copy-settings.tsx
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 msgid "Not now"
 msgstr "Nicht jetzt"
 
@@ -9961,6 +10003,7 @@ msgstr "Weiß nicht"
 msgid "Not the file Quiver checked"
 msgstr "Nicht die Datei, die Quiver geprüft hat"
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Not there yet. It's made when the app first saves."
 msgstr "Noch nicht vorhanden. Er wird angelegt, wenn die App zum ersten Mal speichert."
@@ -10040,6 +10083,10 @@ msgstr ""
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Nothing is moved, copied or deleted, and your Quiver Launcher 3 folder stays as it is."
 msgstr "Nichts wird verschoben, kopiert oder gelöscht, und dein Quiver Launcher 3-Ordner bleibt, wie er ist."
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Nothing is sent here until you confirm this app's save folder above."
+msgstr "Hierhin wird nichts gesendet, bis du oben den Spielstand-Ordner dieser App bestätigst."
 
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Nothing kept yet."
@@ -10294,6 +10341,7 @@ msgstr ""
 #: ../../apps/launcher/src/cache-page.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
@@ -11313,6 +11361,14 @@ msgstr "Quiver konnte dieses Bild nicht anzeigen. Es wurde vielleicht verschoben
 msgid "Quiver couldn't tell what kind of forge {host} is. Choose its kind and try again."
 msgstr ""
 
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Quiver didn't find a save folder, so these saves aren't backed up yet."
+msgstr "Quiver hat keinen Spielstand-Ordner gefunden, daher sind diese Spielstände noch nicht gesichert."
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Quiver didn't find a save folder, so these saves aren't backed up yet. If you haven't saved in the game, you can do this later from its Saves tab."
+msgstr "Quiver hat keinen Spielstand-Ordner gefunden, daher sind diese Spielstände noch nicht gesichert. Wenn du im Spiel noch nicht gespeichert hast, kannst du das später im Tab „Spielstände“ nachholen."
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Quiver didn't find one in your game folders."
 msgstr "Quiver hat in deinen Spieleordnern keine gefunden."
@@ -11537,6 +11593,7 @@ msgstr ""
 msgid "Quiver remembers the one you pick."
 msgstr "Quiver merkt sich deine Wahl."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Quiver saw the app save here."
 msgstr "Quiver hat gesehen, dass die App hier speichert."
@@ -12477,6 +12534,11 @@ msgstr ""
 msgid "Save folder updated."
 msgstr ""
 
+#. Heading in Settings: how Quiver uses the folders apps save in
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Save folders"
+msgstr "Spielstand-Ordner"
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Save key"
@@ -12846,6 +12908,7 @@ msgid "See which apps"
 msgstr "Welche Apps?"
 
 #. Controller hint in a TV mode drawer: picks the focused item
+#. Controller hint in a TV mode drawer: picks the focused item
 #. Controller hint on the TV mode top bar: opens the focused tab or icon
 #. Controller hint: what Confirm does on any other control
 #. Controller hint: what Confirm does on any other control
@@ -12854,6 +12917,7 @@ msgstr "Welche Apps?"
 #. TV mode controller hint in a dialog: confirms the focused button
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 #: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
 #: ../../apps/launcher/src/tv/views/TvDrawer.tsx
@@ -14940,8 +15004,9 @@ msgid "These apps update with their own setup programs: {names}. Quiver opens th
 msgstr "Diese Apps werden mit eigenen Setup-Programmen aktualisiert: {names}. Quiver öffnet sie nacheinander, und du schließt jedes Update dort ab."
 
 #: ../../apps/launcher/src/saves-tab.tsx
+#: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "These are my saves"
-msgstr ""
+msgstr "Das sind meine Spielstände"
 
 #: ../../apps/launcher/src/port-settings.tsx
 msgid "These are the game's own settings, as its developer lists them. Changes go into its settings file straight away, and changes you make in the game show here once it closes."
@@ -15618,6 +15683,14 @@ msgstr "Auswahl aufheben"
 msgid "Untick a tag to hide it on every app on this computer. Tick it to show it again. To hide one on a single app, untick it in that app's Tags menu."
 msgstr "Entferne den Haken bei einem Tag, um ihn auf diesem Computer bei allen Apps auszublenden. Setze ihn, um ihn wieder anzuzeigen. Um einen nur bei einer App auszublenden, entferne den Haken im Tags-Menü dieser App."
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Until you confirm, backups stay on this computer and aren't sent to your cloud saves or sync folder."
+msgstr "Bis du es bestätigst, bleiben Sicherungen auf diesem Computer und werden nicht an deine Cloud-Spielstände oder deinen Sync-Ordner gesendet."
+
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Until you confirm, backups stay on this computer."
+msgstr "Bis du es bestätigst, bleiben Sicherungen auf diesem Computer."
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Unverified · {hours}h"
 msgstr ""
@@ -16055,6 +16128,11 @@ msgstr ""
 msgid "Use these filters as the default for every app's Releases tab"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-ask.ts
+msgid "Use these folders"
+msgstr "Diese Ordner verwenden"
+
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Use this folder"
@@ -16263,6 +16341,11 @@ msgstr "Warte, bis der Download fertig ist, und versuche es dann noch einmal."
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Waiting for the download ahead"
 msgstr "Wartet auf den vorherigen Download"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+#: ../../apps/launcher/src/tv/views/TvSaves.tsx
+msgid "Waiting for you to confirm"
+msgstr "Wartet auf deine Bestätigung"
 
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
@@ -16508,6 +16591,11 @@ msgstr "Wo Apps installiert werden"
 #: ../../apps/launcher/src/setup.tsx
 msgid "Where are your games?"
 msgstr "Wo sind deine Spiele?"
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Where does {name} save?"
+msgstr "Wo speichert {name}?"
 
 #. Tooltip in the library's View options: Show names
 #: ../../apps/launcher/src/library-view.tsx

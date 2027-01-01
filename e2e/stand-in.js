@@ -292,6 +292,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     // quiverlauncher:// links a test hands the page (window.__links), with the open-links event it emits itself.
     take_links: () => (window.__links ?? []).splice(0),
     saves_choose: () => ({ places: [], from: "none", backups: [], keep: 10 }),
+    saves_to_ask: () => [],
     saves_to_report: () => ({ os: "linux", places: [] }),
     saves_restore_plan: () => [],
     // The keychain: a test's own `secrets`, such as a GitHub token; none else.
@@ -481,6 +482,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
     "plugin:window|is_fullscreen": () => false,
     // In front, as a window the player is using is: TV mode only listens then.
     "plugin:window|is_focused": () => true,
+    "plugin:window|is_visible": () => window.__visible ?? true,
   };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
