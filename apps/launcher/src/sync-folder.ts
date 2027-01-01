@@ -61,7 +61,7 @@ export function folderBeforePlay(
   entry: Pick<Entry, "id" | "projectName" | "launcher">,
   folder: string,
   via: { native: Native; ask: (conflict: Conflict) => Promise<"cloud" | "here" | null>; changed: (id: string) => void },
-): Promise<{ go: boolean; fetched?: CloudCopy; problem?: string }> {
+): Promise<{ go: boolean; fetched?: CloudCopy; problem?: string; unreached?: string }> {
   const kept: Elsewhere = {
     from: "folder",
     async look() {

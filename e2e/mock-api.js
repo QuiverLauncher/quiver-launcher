@@ -1178,7 +1178,7 @@ function mockAccount(entries) {
         },
         // As corrections.unseen: decided since they last looked, newest first.
         correctionNotices: corrections.filter((c) => c.user === name && c.unseen).reverse().map(own),
-        items: [...user.items.values()].map((i) => ({ ...i, ...(i.entryId ? { slug: entries.find((e) => e.id === i.entryId).slug } : {}) })),
+        items: [...user.items.values()].map((i) => ({ ...i, ...(i.entryId ? { slug: entries.find((e) => e.id === i.entryId)?.slug } : {}) })),
         // As libraryCollections.list: the shared list's slug when the collection is shared.
         collections: [...user.collections.values()].map((c) => {
           const shared = [...lists.entries()].find(([, l]) => l.owner === name && l.collectionKey === c.key);

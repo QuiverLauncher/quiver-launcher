@@ -459,6 +459,8 @@ export type SavesFolder = {
   os: "windows" | "linux" | "macos";
   /** False when the folder can't be found now: a drive that isn't plugged in. */
   there: boolean;
+  /** False when it's there and what it has of the app can't be looked at. */
+  readable: boolean;
   /** The folder's backups of the app, newest first. The first arrived whole. */
   copies: SaveBackup[];
   /** The player said this app's saves load on any system. */
@@ -629,6 +631,16 @@ export const native = {
   savesInfo: (of: SavesOf) => invoke<SavesInfo | null>("saves_info", { of }),
   /** Backs up an app's saves if they changed; null when there was nothing new. Fails while the app runs. */
   savesBackup: (of: SavesOf, reason: "manual" | "update" | "uninstall") => invoke<SaveBackup | null>("saves_backup", { of, reason }),
+  /**
+   * Backs up an app's saves, then makes a copy of every backup for the app that replaced its listing, apart from both
+   * apps' own (saves_move.rs). Until they're put in place or taken away, no old backup is dropped for a new one.
+   * Rejects with what to say.
+   */
+  savesMove: (of: SavesOf, to: SavesOf) => invoke<void>("saves_move", { of, to }),
+  /** Once the move counts: the copies become the new app's, and the old one's are set aside (`aside`). Can be done again. */
+  savesMoveFinish: (id: string, to: string, aside: boolean) => invoke<void>("saves_move_finish", { id, to, aside }),
+  /** Takes away the copies of moves that didn't happen: all but those to the apps in `but`. */
+  savesMoveUndo: (but: string[]) => invoke<void>("saves_move_undo", { but }),
   /** Puts a backup back, after backing up what's there; resolves to how many files. */
   /**
    * The folders restoring a backup would write to that this computer doesn't keep the app's saves in yet, for the

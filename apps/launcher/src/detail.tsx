@@ -68,6 +68,8 @@ export function useAppDetail(entry: Entry): {
   removedSource: Source | null;
   /** Why an app left the catalog, when Quiver staff show it: plain text, as they wrote it. */
   removedReason: string | undefined;
+  /** The app that took its place in the catalog, when Quiver staff named one. */
+  replacement: RemovedApp["replacement"];
 } {
   const { client, library, providers } = useLauncher();
   const custom = library.find((i) => i.id === entry.id)?.custom;
@@ -146,7 +148,7 @@ export function useAppDetail(entry: Entry): {
   // Only for the app on screen: its address may have been another's.
   const kept = removedApp?.id === entry.id ? removedApp : undefined;
   const removedSource = useMemo(() => (kept?.project ? sourceOf(kept.project.provider, kept.project.repository, kept.project.host) : null), [kept]);
-  return { source, detail, repoInfo, removed, removedSource, removedReason: kept?.reason };
+  return { source, detail, repoInfo, removed, removedSource, removedReason: kept?.reason, replacement: kept?.replacement };
 }
 
 /** The catalog's apps for one the player added from its repository, once the catalog lists it. */

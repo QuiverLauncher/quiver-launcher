@@ -531,8 +531,8 @@ function groupOf(error: unknown) {
  */
 export class Problem extends Error {
   readonly english: string;
-  constructor(said: MessageDescriptor) {
-    super(i18n._(said));
+  constructor(said: MessageDescriptor, options?: ErrorOptions) {
+    super(i18n._(said), options);
     this.english = said.message ?? this.message;
   }
 }

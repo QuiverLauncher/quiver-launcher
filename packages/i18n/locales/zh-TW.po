@@ -1098,6 +1098,22 @@ msgstr ""
 msgid "{name} has its own setup step to run before it can start. Choose what goes into it."
 msgstr ""
 
+#: ../../apps/launcher/src/move-listing.ts
+msgid "{name} has no version for this computer, so nothing was moved."
+msgstr "{name} 沒有適用於這台電腦的版本，因此未移動任何內容。"
+
+#: ../../apps/launcher/src/move-listing.ts
+msgid "{name} has no version for this device, so nothing was moved."
+msgstr "{name} 沒有適用於這台裝置的版本，因此未移動任何內容。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{name} has taken its place."
+msgstr "{name} 已取代它。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{name} has taken its place. You have both installed, so nothing is moved: each keeps its own files and saves."
+msgstr "{name} 已取代它。兩者都已安裝，因此不會移動任何內容：各自保留自己的檔案和存檔。"
+
 #: ../../apps/launcher/src/library-view.tsx
 msgid "{name} icon"
 msgstr "{name} 圖示"
@@ -1118,6 +1134,10 @@ msgstr "{name} 已在你的遊戲庫中。"
 msgid "{name} is in your library. Sign in to have it on your other devices."
 msgstr ""
 
+#: ../../apps/launcher/src/move-listing.ts
+msgid "{name} is installed too, so nothing was moved."
+msgstr "{name} 也已安裝，因此未移動任何內容。"
+
 #: ../../apps/launcher/src/store.tsx
 msgid "{name} is installed. Windows says to restart the computer to finish setting it up."
 msgstr "{name} 已安裝。Windows 提示需要重啟電腦才能完成設定。"
@@ -1125,6 +1145,14 @@ msgstr "{name} 已安裝。Windows 提示需要重啟電腦才能完成設定。
 #: ../../apps/launcher/src/library.tsx
 msgid "{name} is shared"
 msgstr "{name} 已共享"
+
+#: ../../apps/launcher/src/move-listing.ts
+msgid "{name} isn't available right now, so nothing was moved. Try again later."
+msgstr "{name} 目前無法使用，因此未移動任何內容。請稍後再試。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{name} isn't available right now. Try again later."
+msgstr "{name} 目前無法使用。請稍後再試。"
 
 #: ../../apps/launcher/src/media.tsx
 msgid "{name} media"
@@ -1231,6 +1259,10 @@ msgstr "{newest} 已釋出。你擁有的是 {yours}。"
 #: ../../apps/launcher/src/tag-settings.tsx
 msgid "{off, plural, one {from the catalog, # hidden} other {from the catalog, # hidden}}"
 msgstr "{off, plural, other {個目錄標籤，# 個已隱藏}}"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "{old} is no longer listed on Quiver, and {name} has taken its place."
+msgstr "{old} 已不再列於 Quiver，由 {name} 取代。"
 
 #: ../../apps/launcher/src/downloads-page.tsx
 msgid "{out} is out. You have {have}."
@@ -4263,6 +4295,10 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Close Quiver"
 msgstr "關閉 Quiver"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Close the app first, then try again."
+msgstr "請先關閉應用程式，然後再試一次。"
 
 #. Setting: closing the window leaves Quiver running in the system tray
 #: ../../apps/launcher/src/settings-page.tsx
@@ -7757,6 +7793,14 @@ msgstr "保留 Quiver 下載的檔案，以便不必再次下載就能重新安�
 msgid "Keep the newest release cached offline"
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the saves on this computer"
+msgstr "保留這台電腦上的存檔"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Keep the saves on this device"
+msgstr "保留這台裝置上的存檔"
+
 #: ../../apps/launcher/src/github-token.tsx
 #: ../../apps/launcher/src/gitlab-token.tsx
 msgid "Keep the token private. When it expires, make a new one and save it here."
@@ -8865,6 +8909,7 @@ msgid "Mouse wheel speed"
 msgstr "滑鼠滾輪速度"
 
 #. Controller hint: what Options does on a button the player can move, picking it up
+#. Moves an app to the listing that replaced its own
 #. Moves an app's folder
 #. TV mode controller hint in a dialog: D-pad or stick moves between buttons
 #: ../../apps/launcher/src/App.tsx
@@ -8886,6 +8931,11 @@ msgstr ""
 #: ../../apps/launcher/src/discover-rows-ui.tsx
 msgid "Move {name} up"
 msgstr ""
+
+#. Moves an app to its new listing though newer saves kept elsewhere couldn't be checked
+#: ../../apps/launcher/src/App.tsx
+msgid "Move anyway"
+msgstr "仍要移動"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Move apps"
@@ -8923,6 +8973,14 @@ msgstr "現在移動"
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Move this game to another folder or drive"
 msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Move to {name}"
+msgstr "移至 {name}"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Move to {name}?"
+msgstr "移至 {name}？"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -8963,6 +9021,22 @@ msgstr "已將 {n, plural, other {# 個應用程式}}移到系統資料夾。"
 #: ../../apps/launcher/src/console-folders.tsx
 msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "已移動 {n, plural, one {# 個應用程式} other {# 個應用程式}}。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}, but Quiver couldn't finish all of it. It tries again when it next starts."
+msgstr "已移至 {name}，但 Quiver 未能完成所有動作。下次啟動時會再試一次。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}. Your saves and settings came along."
+msgstr "已移至 {name}。你的存檔和設定也一併保留。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}. Your saves are safe on this computer, but they aren't in your cloud saves yet. Quiver sends them later."
+msgstr "已移至 {name}。你的存檔安全保存在這台電腦上，但尚未上傳到雲端存檔。Quiver 稍後會上傳。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}. Your saves are safe on this device, but they aren't in your cloud saves yet. Quiver sends them later."
+msgstr "已移至 {name}。你的存檔安全保存在這台裝置上，但尚未上傳到雲端存檔。Quiver 稍後會上傳。"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Moves installed files to the trash and removes this app from your library."
@@ -9008,6 +9082,7 @@ msgstr "正在移動應用程式… 第 {0} 個，共 {1} 個"
 msgid "Moving from Patreon? Switch with {trialDays} days free"
 msgstr ""
 
+#. An app is being moved to its new listing
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -11130,6 +11205,14 @@ msgstr ""
 msgid "Quiver backs up saves automatically after you play, or press Back up now above."
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver backs up your saves on this computer first."
+msgstr "Quiver 會先在這台電腦上備份你的存檔。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver backs up your saves on this device first."
+msgstr "Quiver 會先在這台裝置上備份你的存檔。"
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Quiver blocked {version}, so it's not meant to be installed."
 msgstr "Quiver 阻止了 {version}，因此不應安裝。"
@@ -11171,6 +11254,18 @@ msgid "Quiver checks your copy, and puts it where the game reads it unless the g
 msgstr "Quiver 會檢查你的副本，並將其放到遊戲讀取的位置，除非遊戲本身會提示你提供檔案。Quiver 絕不會下載遊戲檔案。"
 
 #: ../../apps/launcher/src/store.tsx
+msgid "Quiver couldn't back up this app's saves, so it wasn't updated. Back them up from its Saves tab, then try again."
+msgstr "Quiver 無法備份此應用程式的存檔，因此未更新。請在其「存檔」分頁中備份，然後再試一次。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver couldn't check the saves in your sync folder, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in the folder."
+msgstr "Quiver 無法檢查你的同步資料夾中的存檔，其中可能有較新的副本。尚未移動任何內容。如果現在移動，該副本會留在資料夾中。"
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Quiver couldn't check your cloud saves, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in your account."
+msgstr "Quiver 無法檢查你的雲端存檔，其中可能有較新的副本。尚未移動任何內容。如果現在移動，該副本會留在你的帳戶中。"
+
+#: ../../apps/launcher/src/store.tsx
 msgid "Quiver couldn't find {file} in this release. Try again, or choose another file."
 msgstr "Quiver 在此版本中找不到 {file}。請重試，或選擇其他檔案。"
 
@@ -11182,10 +11277,18 @@ msgstr "Quiver 無法開啟此音樂檔案。它可能已被移動或刪除。"
 msgid "Quiver couldn't open your library"
 msgstr "Quiver 無法開啟你的遊戲庫"
 
+#: ../../apps/launcher/src/move-listing.ts
+msgid "Quiver couldn't reach the catalog, so nothing was moved. Check your connection and try again."
+msgstr "Quiver 無法連線到目錄，因此未移動任何內容。請檢查網路連線後再試一次。"
+
 #: ../../apps/launcher/src/port-settings.tsx
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Quiver couldn't read {path}, so the settings kept there aren't shown."
 msgstr ""
+
+#: ../../apps/launcher/src/move-listing.ts
+msgid "Quiver couldn't save the move, so nothing was changed. Check the disk has space and try again."
+msgstr "Quiver 無法儲存此次移動，因此未做任何變更。請檢查磁碟空間後再試一次。"
 
 #: ../../apps/launcher/src/library-background-setting.tsx
 msgid "Quiver couldn't show that picture. It may have been moved or deleted."
@@ -14587,6 +14690,10 @@ msgstr ""
 msgid "The game asks for it when it starts. Quiver can check yours first."
 msgstr "遊戲啟動時會提示你提供此檔案。Quiver 可以先檢查你的副本。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "The game stays in the folder it's in."
+msgstr "遊戲留在目前所在的資料夾中。"
+
 #: ../../apps/launcher/src/port-prepare.tsx
 msgid "The game's developer can tell what went wrong from these lines. Copy them to send with your question."
 msgstr ""
@@ -14921,6 +15028,10 @@ msgstr ""
 #: ../../apps/launcher/src/feedback.tsx
 msgid "This app is no longer listed on Quiver."
 msgstr ""
+
+#: ../../apps/launcher/src/move-listing.ts
+msgid "This app isn't installed any more."
+msgstr "此應用程式已不再安裝。"
 
 #: ../../apps/launcher/src/cloud-saves-page.tsx
 msgid "This app isn't installed on this computer. Install it to restore a copy."
@@ -15728,6 +15839,10 @@ msgstr ""
 msgid "Updates before playing, getting new games, and controller prompts"
 msgstr ""
 
+#: ../../apps/launcher/src/App.tsx
+msgid "Updates come from {name} from now on. The first one is yours to install when you want it."
+msgstr "今後的更新將來自 {name}。第一個更新由你決定何時安裝。"
+
 #. Sort order for mods
 #. Sort order for mods
 #: ../../apps/launcher/src/mods.tsx
@@ -15995,6 +16110,10 @@ msgstr ""
 msgid "Very wide, about 1920×620. Behind the app's page and Continue playing."
 msgstr "超寬，約 1920 × 620。顯示在應用程式頁面和“繼續遊玩”後方。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "View {name}"
+msgstr "檢視 {name}"
+
 #: ../../apps/launcher/src/detail.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "View {version} on {host}"
@@ -16122,6 +16241,10 @@ msgstr "等待下載完成後再移動。"
 #: ../../apps/launcher/src/store.tsx
 msgid "Wait for its download to finish, then rename its folder."
 msgstr "等待下載完成後再重新命名其資料夾。"
+
+#: ../../apps/launcher/src/store.tsx
+msgid "Wait for its download to finish, then try again."
+msgstr "請等待下載完成，然後再試一次。"
 
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Waiting for the download ahead"
@@ -16674,6 +16797,10 @@ msgstr "你已登入為 {name}。"
 msgid "You're signed in, so this follows your Quiver account's setting, as on quiverlauncher.com."
 msgstr "你已登入，因此此設定會遵循你的 Quiver 帳戶設定，與 quiverlauncher.com 上的設定一致。"
 
+#: ../../apps/launcher/src/App.tsx
+msgid "You're signed out, so Quiver can't check your account for newer cloud saves. If you use them, sign in before you move."
+msgstr "你尚未登入，因此 Quiver 無法檢查帳戶中是否有較新的雲端存檔。如果你使用雲端存檔，請先登入再移動。"
+
 #: ../ui/src/membership.tsx
 msgid "You're using {pct}% of your {limitText} Free limit ({keepPerApp} backups kept per app). Upgrade anytime for up to 100× more space."
 msgstr ""
@@ -16925,6 +17052,10 @@ msgstr ""
 #: ../../apps/launcher/src/membership-page.tsx
 msgid "Your saves, everywhere you play."
 msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
+msgid "Your saves, save backups, settings and play time are kept."
+msgstr "你的存檔、存檔備份、設定和遊戲時間都會保留。"
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Your setup"

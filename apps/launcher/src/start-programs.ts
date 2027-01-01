@@ -8,11 +8,13 @@ type Os = "windows" | "linux" | "macos";
  * the ones saved when the app was installed (an app the catalog no longer has, or the player's own files). A Windows
  * build run through Wine looks for Windows' programs.
  */
-export function startPatterns(install: Pick<Install, "executables" | "wine" | "local">, entry: Pick<Entry, "launcher"> | undefined, os: string): string[] {
+export function startPatterns(install: Pick<Install, "executables" | "wine" | "local" | "movedFrom">, entry: Pick<Entry, "launcher"> | undefined, os: string): string[] {
   const runs = (install.wine ? "windows" : os) as Os;
   // The player's own files, kept under the catalog's name: what was saved for them.
   if (install.local || !entry?.launcher || !["windows", "linux", "macos"].includes(runs)) return install.executables;
-  return entry.launcher.preferredExecutables?.[runs] ?? [];
+  const named = entry.launcher.preferredExecutables?.[runs] ?? [];
+  // Still the files of the listing this one replaced, whose programs may have other names.
+  return install.movedFrom?.asIs ? [...new Set([...install.executables, ...named])] : named;
 }
 
 const KEY = "quiver.startProgramsReported";

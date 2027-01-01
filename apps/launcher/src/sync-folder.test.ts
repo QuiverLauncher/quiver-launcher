@@ -14,7 +14,7 @@ const kept = (hash: string, more: Partial<SaveBackup> = {}) => backup(hash, { na
 
 /** This computer and the folder, as far as the sync folder reaches them. */
 function world(start: { state: Partial<SavesFolder>; backups?: SaveBackup[]; unknown?: SavePlace[] }) {
-  const state: SavesFolder = { os: "windows", there: true, copies: [], ...start.state };
+  const state: SavesFolder = { os: "windows", there: true, readable: true, copies: [], ...start.state };
   const native = {
     savesFolderState: vi.fn(async () => ({ ...state, copies: [...state.copies] })),
     savesFolderSynced: vi.fn(async (_: SavesOf, _folder: string, hash: string | null) => void (state.synced = hash)),

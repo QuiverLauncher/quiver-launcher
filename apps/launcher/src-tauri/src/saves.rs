@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -33,7 +33,7 @@ const MAX_WALK: usize = 50_000;
 const SMALL_FOLDER: u64 = 32 * 1024 * 1024;
 /// Places kept from watching an app.
 const MAX_FOUND: usize = 8;
-const MANIFEST: &str = "quiver-save.json";
+pub(crate) const MANIFEST: &str = "quiver-save.json";
 
 /// The player sees these as they are (docs/specs/save-backups.md on the website).
 pub const TOO_BIG: &str = "This folder is too big to be only saves. Choose the folder the app saves in.";
@@ -878,7 +878,7 @@ pub struct PlaceInfo {
 }
 
 /// What `quiver-save.json` in a backup says.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
     pub v: u32,
@@ -955,13 +955,16 @@ fn now() -> u64 {
 }
 
 pub(crate) fn read_manifest(zip_file: &Path) -> Option<Manifest> {
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?;
+    manifest_in(&mut zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?)
+}
+
+fn manifest_in<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> Option<Manifest> {
     let mut text = String::new();
     archive.by_name(MANIFEST).ok()?.take(8 * 1024 * 1024).read_to_string(&mut text).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-fn backup_file(store: &Path, name: &str) -> Result<PathBuf, String> {
+pub(crate) fn backup_file(store: &Path, name: &str) -> Result<PathBuf, String> {
     let ok = name.strip_suffix(".zip").is_some_and(|stem| !stem.is_empty() && stem.chars().all(|c| c.is_ascii_digit()));
     if !ok {
         return Err("That isn't one of this app's backups.".into());
@@ -1089,7 +1092,7 @@ fn backup_as(store: &Path, templates: &[String], roots: &Roots, abs: &[String], 
         return Err(FAILED.into());
     }
     let size = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
-    for old in before.iter().skip(KEEP - 1) {
+    for old in before.iter().skip(kept(store) - 1) {
         let _ = fs::remove_file(store.join(&old.name));
     }
     Ok(Some(Backup {
@@ -1139,7 +1142,7 @@ pub fn adopt(store: &Path, downloaded: &Path, hash: &str) -> Result<Backup, Stri
     let name = format!("{at}.zip");
     fs::rename(downloaded, store.join(&name)).map_err(|_| FAILED.to_string())?;
     // It may be older than every backup here by its own clock, and still mustn't be the one that goes.
-    for old in before.iter().skip(KEEP - 1) {
+    for old in before.iter().skip(kept(store) - 1) {
         let _ = fs::remove_file(store.join(&old.name));
     }
     let size = fs::metadata(store.join(&name)).map(|m| m.len()).unwrap_or(0);
@@ -1160,8 +1163,12 @@ pub fn adopt(store: &Path, downloaded: &Path, hash: &str) -> Result<Backup, Stri
 /// file it names is in it with the size and checksum it says. `None` for one cut short, still being written by
 /// something else, or changed since it was made. Nothing is unpacked to find out.
 pub fn verify(zip_file: &Path) -> Option<Manifest> {
-    let manifest = read_manifest(zip_file).filter(|m| sized_like_saves(m) && set_hash(&m.files) == m.hash)?;
-    let mut archive = zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?;
+    verify_in(&mut zip::ZipArchive::new(fs::File::open(zip_file).ok()?).ok()?)
+}
+
+/// `verify`, for a zip that's open already.
+pub(crate) fn verify_in<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> Option<Manifest> {
+    let manifest = manifest_in(archive).filter(|m| sized_like_saves(m) && set_hash(&m.files) == m.hash)?;
     for info in &manifest.files {
         let mut entry = archive.by_name(&format!("{}/{}", info.place, info.path)).ok()?;
         let mut sha = Sha256::new();
@@ -1461,6 +1468,26 @@ pub struct State {
     /// Android: the folder the player picked for this app in Android's file picker, which "picked" places are in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<Tree>,
+    /// How many backups stay, when it's more than `KEEP`: an app that took over another listing's (saves_move.rs).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub keep: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// What the folder of a move that isn't finished is named, after the new listing's (saves_move.rs).
+pub const MOVING: &str = ".moving";
+
+/// How many of an app's backups stay once another is made. All of them while a listing is being moved: a move that
+/// comes to nothing costs none.
+fn kept(store: &Path) -> usize {
+    let beside = store.parent().and_then(|all| fs::read_dir(all).ok()).into_iter().flatten().flatten();
+    if beside.into_iter().any(|e| e.file_name().to_string_lossy().ends_with(MOVING) && e.path().is_dir()) {
+        return usize::MAX;
+    }
+    state(store).keep.max(KEEP)
 }
 
 /// A folder picked in Android's file picker: Android's own address for it, and its name as the picker showed it.

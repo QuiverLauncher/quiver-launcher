@@ -10,7 +10,7 @@ import { musicForOthers, musicQueue, setMusic } from "./music";
 import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
-import { Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, Camera, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Upload, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
+import { ArrowRightLeft, Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, Filter, ArrowLeft, ArrowUp, Save, Camera, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Upload, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
 import { ApiError, type AppQuery, type Asset, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page } from "@quiverlauncher/api";
 import { msg, plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
@@ -54,7 +54,8 @@ import { FORWARD, focusShownPage, moveFocus, pageArea, pageTo, toTop } from "./s
 import { StickyBack } from "./sticky-back";
 import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
-import { track, trackScreen } from "./telemetry";
+import type { Replacement, Unchecked } from "./move-listing";
+import { captureFailure, track, trackScreen } from "./telemetry";
 import { reducedMotion, useEnterOnChange } from "./motion";
 import { TelemetryNotice, useTelemetrySetup } from "./telemetry-ui";
 import { managesCatalog, useAccount, type CatalogDefaults } from "./account";
@@ -2717,7 +2718,7 @@ function AppPage({
   onOpenSyncSettings?: () => void;
 }) {
   const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup } = useLauncher();
-  // An app the player added and switched to the catalog's shows the catalog's.
+  // An app the player added and switched to the catalog's shows the catalog's; a replaced one, the one it moved to.
   const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
   // The player's own name and artwork, live as they change them.
@@ -2736,12 +2737,14 @@ function AppPage({
   }, [entry.id, installedAs]); // eslint-disable-line react-hooks/exhaustive-deps
   // Apps the player added have no page on the site: no reviews or discussions there.
   const site = !isOwn(entry.id);
-  const { source, detail, repoInfo, removed, removedSource, removedReason } = useAppDetail(entry);
+  const { source, detail, repoInfo, removed, removedSource, removedReason, replacement } = useAppDetail(entry);
+  // Hidden before it had a new listing to move to, it's shown once more.
+  const noticeId = replacement ? `${entry.id}>${replacement.id}` : entry.id;
   const [removedNoticeHidden, setRemovedNoticeHidden] = useState(() => {
     try {
       const raw = localStorage.getItem("quiver-removed-notice-hidden");
       const ids = raw ? (JSON.parse(raw) as unknown) : [];
-      return Array.isArray(ids) && ids.includes(entry.id);
+      return Array.isArray(ids) && ids.includes(noticeId);
     } catch {
       return false;
     }
@@ -2750,19 +2753,19 @@ function AppPage({
     try {
       const raw = localStorage.getItem("quiver-removed-notice-hidden");
       const ids = raw ? (JSON.parse(raw) as unknown) : [];
-      setRemovedNoticeHidden(Array.isArray(ids) && ids.includes(entry.id));
+      setRemovedNoticeHidden(Array.isArray(ids) && ids.includes(noticeId));
     } catch {
       setRemovedNoticeHidden(false);
     }
-  }, [entry.id]);
+  }, [noticeId]);
   const setRemovedNotice = (hidden: boolean) => {
     setRemovedNoticeHidden(hidden);
     try {
       const raw = localStorage.getItem("quiver-removed-notice-hidden");
       const prev = raw ? (JSON.parse(raw) as unknown) : [];
       const set = new Set<string>(Array.isArray(prev) ? prev.filter((x): x is string => typeof x === "string") : []);
-      if (hidden) set.add(entry.id);
-      else set.delete(entry.id);
+      if (hidden) set.add(noticeId);
+      else set.delete(noticeId);
       localStorage.setItem("quiver-removed-notice-hidden", JSON.stringify([...set]));
     } catch {
       /* ignore storage errors */
@@ -3912,6 +3915,7 @@ function AppPage({
                           <RepositoryLink source={removedSource} />
                         </span>
                       )}
+                      {replacement && <ReplacementOffer key={replacement.id} entry={entry} to={replacement} onOpenApp={onOpenApp} />}
                     </span>
                   </span>
                   <button
@@ -4045,9 +4049,12 @@ function AppPage({
                   <button type="button" className={LINK_BTN_CLASS} onClick={() => declineUpdate(entry.id, update.version)}>
                     <Trans>Skip this update</Trans>
                   </button>
-                  <button type="button" className={LINK_BTN_CLASS} onClick={() => haveUpdate(entry.id, update)}>
-                    <Trans>I have {updateVersion}</Trans>
-                  </button>
+                  {/* Its files are the listing's it was moved from: no version of this one. */}
+                  {!install?.movedFrom?.asIs && (
+                    <button type="button" className={LINK_BTN_CLASS} onClick={() => haveUpdate(entry.id, update)}>
+                      <Trans>I have {updateVersion}</Trans>
+                    </button>
+                  )}
                 </p>
               )}
               {update && install?.updates !== "pinned" && declinedUpdate(known, install) && (
@@ -5023,7 +5030,7 @@ export function SavesConflictPrompt() {
   if (!conflict) return null;
   // Saves from a newer version than the one installed: updating first is the way that can't go wrong, when there's an update.
   const latest = catalog[conflict.entry.id];
-  const update = conflict.newer && latest && !jobs[conflict.entry.id] ? updateFor(latest, installs[conflict.entry.id]) : undefined;
+  const update = conflict.newer && !conflict.moving && latest && !jobs[conflict.entry.id] ? updateFor(latest, installs[conflict.entry.id]) : undefined;
   const updateTo = versionLabel(update?.version);
   const madeWith = versionLabel(conflict.newer?.cloud);
   const have = versionLabel(conflict.newer?.here);
@@ -5114,7 +5121,13 @@ export function SavesConflictPrompt() {
           <button className={choiceBtn} onClick={() => conflict.answer("here")}>
             <span className="grid gap-0.5 text-left">
               <strong>
-                {android ? <Trans>Play with the saves on this device</Trans> : <Trans>Play with the saves on this computer</Trans>}
+                {conflict.moving ? (
+                  android ? <Trans>Keep the saves on this device</Trans> : <Trans>Keep the saves on this computer</Trans>
+                ) : android ? (
+                  <Trans>Play with the saves on this device</Trans>
+                ) : (
+                  <Trans>Play with the saves on this computer</Trans>
+                )}
               </strong>
               <small className="text-xs font-normal text-muted [overflow-wrap:anywhere]">
                 {folder
@@ -5134,7 +5147,7 @@ export function SavesConflictPrompt() {
         </div>
         <div className={ROW_CLASS}>
           <button className={`${BTN_SECONDARY} flex-1`} onClick={() => conflict.answer(null)}>
-            <Trans>Don&apos;t play yet</Trans>
+            {conflict.moving ? <Trans>Not now</Trans> : <Trans>Don&apos;t play yet</Trans>}
           </button>
         </div>
       </div>
@@ -5396,6 +5409,135 @@ function ChangeVersion() {
   const { changingVersion, changeVersion, catalog } = useLauncher();
   if (!changingVersion) return null;
   return <VersionsDialog entry={catalog[changingVersion.id] ?? changingVersion} onClose={() => changeVersion(null)} />;
+}
+
+/** In the notice of an app that left the catalog: the app that took its place, to look at or to move this one to. */
+function ReplacementOffer({ entry, to, onOpenApp }: { entry: Entry; to: Replacement; onOpenApp: (entry: Entry) => void }) {
+  const { client, installs, catalog, setNotice } = useLauncher();
+  const [asking, setAsking] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const install = installs[entry.id];
+  const both = Boolean(install && installs[to.id]);
+  // A local app's files never get the catalog's updates, and one whose setup hasn't run isn't there to move.
+  const movable = install && !both && !install.local && !setupWaits(install);
+  const name = to.name;
+  const look = async () => {
+    if (catalog[to.id]) return onOpenApp(catalog[to.id]);
+    setOpening(true);
+    const found = await client.app(to.slug).catch((e: unknown) => (e instanceof ApiError && e.status === 404 ? null : undefined));
+    setOpening(false);
+    if (found && found.entry.id === to.id) onOpenApp(found.entry);
+    else setNotice(found === undefined ? t`Couldn't reach quiverlauncher.com. Check your connection and try again.` : t`${name} isn't available right now. Try again later.`);
+  };
+  return (
+    <span className="replacement-offer mt-1.5 flex flex-col items-start gap-1.5">
+      <span className="text-strong">
+        {both ? (
+          <Trans>{name} has taken its place. You have both installed, so nothing is moved: each keeps its own files and saves.</Trans>
+        ) : (
+          <Trans>{name} has taken its place.</Trans>
+        )}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        {movable && (
+          <button type="button" className={BTN_SECONDARY} onClick={() => setAsking(true)}>
+            <Trans>Move to {name}</Trans>
+          </button>
+        )}
+        <button type="button" className={LINK_BTN_CLASS} disabled={opening} onClick={() => void look()}>
+          <Trans>View {name}</Trans>
+        </button>
+      </span>
+      {asking && <MoveListingDialog entry={entry} to={to} onClose={() => setAsking(false)} />}
+    </span>
+  );
+}
+
+/** Asks before an installed app is moved to the listing that replaced its own (move-listing.ts). Nothing changes until then. */
+function MoveListingDialog({ entry, to, onClose }: { entry: Entry; to: Replacement; onClose: () => void }) {
+  const { config, settings, moveToReplacement } = useLauncher();
+  const account = useAccount();
+  const [busy, setBusy] = useState(false);
+  // The copies kept elsewhere couldn't be checked: the player says whether to go on without.
+  const [unchecked, setUnchecked] = useState<Unchecked[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const old = entry.projectName;
+  const name = to.name;
+  const close = () => {
+    if (!busy) onClose();
+  };
+  const move = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const how = await moveToReplacement(entry.id, to, unchecked);
+      if (how === "moved") return onClose();
+      if (how !== "stopped") setUnchecked([...new Set([...unchecked, ...how])]);
+      setBusy(false);
+    } catch (e) {
+      captureFailure("move_listing", e);
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog label={t`Move to ${name}`} onClose={close}>
+      <div className={`${DETAIL_BODY_CLASS} move-listing`}>
+        <h2 className={DIALOG_TITLE_CLASS}>
+          <ArrowRightLeft size={18} aria-hidden="true" />
+          <span>
+            <Trans>Move to {name}?</Trans>
+          </span>
+        </h2>
+        <p>
+          <Trans>
+            {old} is no longer listed on Quiver, and {name} has taken its place.
+          </Trans>
+        </p>
+        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-text-2">
+          <li>
+            <Trans>The game stays in the folder it&apos;s in.</Trans>
+          </li>
+          <li>
+            <Trans>Your saves, save backups, settings and play time are kept.</Trans>
+          </li>
+          <li>
+            <Trans>Updates come from {name} from now on. The first one is yours to install when you want it.</Trans>
+          </li>
+        </ul>
+        <p className="muted text-[13px] text-muted">
+          {config.os === "android" ? <Trans>Quiver backs up your saves on this device first.</Trans> : <Trans>Quiver backs up your saves on this computer first.</Trans>}
+        </p>
+        {!account.cloudSaves && !settings.cloudSavesOff && (
+          <p className="muted text-[13px] text-muted">
+            <Trans>You&apos;re signed out, so Quiver can&apos;t check your account for newer cloud saves. If you use them, sign in before you move.</Trans>
+          </p>
+        )}
+        {(error ? [] : unchecked).map((where) => (
+          <p key={where} className="text-[13px] text-strong" role="alert">
+            {where === "folder" ? (
+              <Trans>Quiver couldn&apos;t check the saves in your sync folder, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in the folder.</Trans>
+            ) : (
+              <Trans>Quiver couldn&apos;t check your cloud saves, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in your account.</Trans>
+            )}
+          </p>
+        ))}
+        {error && (
+          <p className="job-error text-[13px] text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <div className={ROW_CLASS}>
+          <button type="button" className={`${BTN_PRIMARY} flex-1`} autoFocus disabled={busy} onClick={() => void move()}>
+            {busy ? <Trans comment="An app is being moved to its new listing">Moving…</Trans> : error ? <Trans>Try again</Trans> : unchecked.length ? <Trans comment="Moves an app to its new listing though newer saves kept elsewhere couldn't be checked">Move anyway</Trans> : <Trans comment="Moves an app to the listing that replaced its own">Move</Trans>}
+          </button>
+          <button type="button" className={`${BTN_SECONDARY} flex-1`} disabled={busy} onClick={close}>
+            <Trans>Cancel</Trans>
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
 }
 
 /**

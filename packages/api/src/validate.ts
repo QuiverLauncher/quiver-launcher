@@ -55,13 +55,30 @@ function removedReason(data: unknown): string | undefined {
   return (text.length > REASON_MAX ? text.slice(0, REASON_MAX).replace(/[\ud800-\udbff]$/, "").trimEnd() : text) || undefined;
 }
 
+/** An app's address in the catalog. */
+const SLUG = /^[a-z0-9]+(?:-+[a-z0-9]+)*$/;
+const NAME_MAX = 200;
+/**
+ * The app that replaced a removed one, whole or not at all: an id, an address in the catalog, and a name of one line
+ * with no marks that turn text around.
+ */
+function removedReplacement(data: unknown, removed: string): RemovedApp["replacement"] | undefined {
+  if (!isRecord(data)) return undefined;
+  const { id, slug, name } = data;
+  if (typeof id !== "string" || !/^[\w-]{1,100}$/.test(id) || id === removed) return undefined;
+  if (typeof slug !== "string" || slug.length > NAME_MAX || !SLUG.test(slug) || typeof name !== "string") return undefined;
+  const shown = name.replace(/[\u202a-\u202e\u2066-\u2069]/g, "").replace(/[\p{Cc}\s]+/gu, " ").trim();
+  return shown && shown.length <= NAME_MAX ? { id, slug, name: shown } : undefined;
+}
+
 /** `removed` in an app's 404: undefined when it isn't there, or has nothing to show. Each part is read on its own. */
 export function removedApp(data: unknown): RemovedApp | undefined {
   if (!isRecord(data) || !isRecord(data.removed) || typeof data.removed.id !== "string") return undefined;
   const project = removedProject(data.removed.project);
   const reason = removedReason(data.removed.reason);
-  if (!project && !reason) return undefined;
-  return { id: data.removed.id, ...(project ? { project } : {}), ...(reason ? { reason } : {}) };
+  const replacement = removedReplacement(data.removed.replacement, data.removed.id);
+  if (!project && !reason && !replacement) return undefined;
+  return { id: data.removed.id, ...(project ? { project } : {}), ...(reason ? { reason } : {}), ...(replacement ? { replacement } : {}) };
 }
 
 export function expectPage<T>(data: unknown, label: string): Page<T> {

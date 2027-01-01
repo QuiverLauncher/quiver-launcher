@@ -33,7 +33,8 @@ export function savesOf(id: string, install: Pick<Install, "folder" | "dir" | "w
     wine: Boolean(install.wine),
     ...(install.launch?.prefix ? { prefix: install.launch.prefix } : {}),
     locations: entry?.launcher?.saves?.locations ?? [],
-    ...(install.version ? { version: install.version } : {}),
+    // 0.0.0 is one Quiver doesn't know (`versionKnown`).
+    ...(install.version && install.version !== "0.0.0" ? { version: install.version } : {}),
     names: [...new Set(names)],
   };
 }

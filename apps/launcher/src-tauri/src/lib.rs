@@ -36,6 +36,7 @@ mod provider_http;
 #[cfg_attr(target_os = "android", allow(dead_code))]
 mod sandbox;
 mod saves;
+mod saves_move;
 mod script;
 mod secrets;
 mod session;
@@ -1221,9 +1222,18 @@ fn wine_user(data: &Data, of: &SavesOf) -> Option<PathBuf> {
     proton.filter(|p| p.is_dir()).or_else(|| wine().filter(|p| p.is_dir()))
 }
 
+/// The folder of an app's save backups.
+fn saves_store(data: &Data, id: &str) -> PathBuf {
+    data.0.join("saves").join(saves::store_name(id))
+}
+
 /// Where an app's save roots are on this computer, its backups, and the system its saves are for.
 fn saves_at(data: &Data, of: &SavesOf) -> Result<(saves::Roots, PathBuf, &'static str), String> {
-    let store = data.0.join("saves").join(saves::store_name(&of.id));
+    saves_in(data, of, saves_store(data, &of.id))
+}
+
+/// The same, with the app's backups and what's known of its saves in `store`.
+fn saves_in(data: &Data, of: &SavesOf, store: PathBuf) -> Result<(saves::Roots, PathBuf, &'static str), String> {
     // An Android app's files are Android's: only shared storage and a folder the player picked can be reached.
     #[cfg(target_os = "android")]
     {
@@ -1354,6 +1364,54 @@ async fn saves_backup(data: State<'_, Data>, running: State<'_, Running>, of: Sa
         return Err(saves::NO_SAVES.into());
     }
     Ok(made)
+}
+
+/// Gets an app's save backups ready for the listing that replaced it (move-listing.ts): backs the saves up as they are
+/// now, then copies every backup to a folder of their own (saves_move.rs). Neither listing's backups change, and from
+/// here until `saves_move_finish` or `saves_move_undo` none is dropped for a newer one. Done again, it starts over.
+#[tauri::command]
+async fn saves_move(data: State<'_, Data>, running: State<'_, Running>, of: SavesOf, to: SavesOf) -> Result<(), String> {
+    if running.has(&of.id) || running.has(&to.id) {
+        return Err(CLOSE_FIRST.into());
+    }
+    let (roots, store, os) = saves_at(&data, &of)?;
+    let new_store = saves_store(&data, &to.id);
+    if store == new_store {
+        return Err("An app can't replace itself.".into());
+    }
+    let state = saves_move::known(&store)?;
+    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let stage = saves_move::open(&new_store)?;
+    saves_reach(&store, &state, &places)?;
+    saves::backup(&store, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "update", os })?;
+    let catalog = saves::catalog_templates(&to.locations, os);
+    saves_move::fill(&stage, &store, &new_store, &to.id, &places, &catalog, |stage| {
+        let (roots, _, os) = saves_in(&data, &to, stage.to_path_buf())?;
+        let state = saves_move::known(stage)?;
+        let (places, _) = saves::places(&state, &catalog);
+        saves_reach(stage, &state, &places)?;
+        saves::backup(stage, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &to.id, version: to.version.as_deref(), reason: "update", os })?;
+        // Android: the picked folder's files were only copied here for that.
+        let _ = std::fs::remove_dir_all(stage.join(PICKED));
+        Ok(())
+    })
+}
+
+/// Once the game is the new listing's in installs.json: the copies become its backups, and the old one's are set aside,
+/// unless it was installed again (`aside`). Can be done again after any failure.
+#[tauri::command]
+async fn saves_move_finish(data: State<'_, Data>, id: String, to: String, aside: bool) -> Result<(), String> {
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    saves_move::finish(&saves_store(&data, &id), &saves_store(&data, &to), aside)
+}
+
+/// Takes away the copies of every move that didn't happen: all but those to the apps in `but`.
+#[tauri::command]
+async fn saves_move_undo(data: State<'_, Data>, but: Vec<String>) -> Result<(), String> {
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let but: Vec<PathBuf> = but.iter().map(|id| saves_store(&data, id)).collect();
+    saves_move::undo(&data.0.join("saves"), &but)
 }
 
 /// The folders restoring a backup would write to that this computer doesn't keep the app's saves in yet, for the
@@ -1713,6 +1771,8 @@ struct SavesFolder {
     os: &'static str,
     /// False when the folder can't be found now: a drive that isn't plugged in.
     there: bool,
+    /// False when it's there and what it has of the app can't be looked at.
+    readable: bool,
     /// The folder's backups of the app, newest first. The first arrived whole.
     copies: Vec<sync_folder::Kept>,
     /// The player said this app's saves load on any system.
@@ -1729,7 +1789,7 @@ async fn saves_folder_state(data: State<'_, Data>, of: SavesOf, folder: String) 
     let anywhere = state.anywhere;
     let synced = state.folder_synced.filter(|s| s.folder == folder).map(|s| s.hash);
     let at = Path::new(&folder);
-    Ok(SavesFolder { hash, synced, os, there: at.is_dir(), copies: sync_folder::list(at, &of.id, true), anywhere })
+    Ok(SavesFolder { hash, synced, os, there: at.is_dir(), readable: sync_folder::readable(at, &of.id), copies: sync_folder::list(at, &of.id, true), anywhere })
 }
 
 /// Remembers that the saves with this checksum match the newest backup in this sync folder, or with none that
@@ -5054,6 +5114,9 @@ pub fn run() {
             open_folder,
             saves_info,
             saves_backup,
+            saves_move,
+            saves_move_finish,
+            saves_move_undo,
             saves_restore,
             saves_restore_plan,
             saves_remove,

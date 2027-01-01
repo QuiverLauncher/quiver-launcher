@@ -441,8 +441,8 @@ describe("ratingVerdict", () => {
 });
 
 describe("what the site says of an app that left the catalog", () => {
-  const removedFrom = async (project: unknown, reason?: unknown) => {
-    const body = { error: { code: "NOT_FOUND", message: "App not found" }, removed: { id: "a", project, reason } };
+  const removedFrom = async (project: unknown, reason?: unknown, replacement?: unknown) => {
+    const body = { error: { code: "NOT_FOUND", message: "App not found" }, removed: { id: "a", project, reason, replacement } };
     const client = createClient("https://api.test", { fetch: (async () => jsonResponse(body, 404)) as typeof globalThis.fetch });
     const error = await client.app("a").catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 404, message: "App not found" });
@@ -480,6 +480,15 @@ describe("what the site says of an app that left the catalog", () => {
   });
 
   const good = { provider: "github", repository: "o/r" };
+  it("names the app that replaced it, and a bad one never drops the project or the reason", async () => {
+    const replacement = { id: "k17b", slug: "new-listing", name: "New Listing" };
+    expect(await removedFrom(undefined, undefined, replacement)).toEqual({ id: "a", replacement });
+    expect(await removedFrom(good, "Moved", { ...replacement, name: " New\n\u202eListing ", more: 1 })).toEqual({ id: "a", project: good, reason: "Moved", replacement });
+    const odd = [null, "new-listing", [], {}, { ...replacement, id: "a" }, { ...replacement, id: "" }, { ...replacement, id: 7 }, { ...replacement, name: " " }, { ...replacement, name: undefined }, { ...replacement, name: "x".repeat(201) }];
+    const slugs = ["", "../admin", "a/b", "New Listing", "a?b", "a#b", "-a", "a-", undefined].map((slug) => ({ ...replacement, slug }));
+    for (const bad of [...odd, ...slugs]) expect(await removedFrom(good, "Moved", bad)).toEqual({ id: "a", project: good, reason: "Moved" });
+  });
+
   it("comes with the reason, and either without the other", async () => {
     expect(await removedFrom(good, "Moved away")).toEqual({ id: "a", project: good, reason: "Moved away" });
     expect(await removedFrom(undefined, "Moved away")).toEqual({ id: "a", reason: "Moved away" });

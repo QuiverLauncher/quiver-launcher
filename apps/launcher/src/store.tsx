@@ -15,7 +15,7 @@ import { tvNative } from "./tv/tvNative";
 import type { DiscoverRows } from "./discover-rows";
 import { hideOnApp, shownTags, type HiddenTags } from "./catalog-tags";
 import type { GameFailure } from "./game-report";
-import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
+import { native, type Config, type EditionInfo, type Installed, type ManifestGames, type PrepareAnswers, type PrepareFailed, type PrepareOptions, type PrepareProgress, type SaveBackup, type SavesOf, type ShortcutPlay, type LaunchOptions, type MovingApp, type OldApp, type OldFilter, type Progress, type StateProblem, type V3Library, type WindowsRunner } from "./native";
 import { Recovery } from "./recovery";
 import { assetFilterFor, bestAssets, formatChoices, hasLinuxBuild, installable, installedFormat, installFormat, installPreference, isAppImage, isMsi, keepFormatStrict, madeForHere, markedElsewhere, nothingHere, pickedBefore, releaseFor, wantedFiles, type InstallPreference, type LinuxFormat } from "./assets";
 import { linuxBuildFound, linuxBuildKey, linuxBuildUnknown } from "./linux-build";
@@ -41,6 +41,7 @@ import { copiesNeeded, ezSetupOff, launchCopies, portFilesFor, withWrongInput } 
 import { reportSaveLocations, reportSaveWarning, savesChanged, savesOf, savesOn, savesOnComputer } from "./saves";
 import { reportMissedPrograms, startPatterns } from "./start-programs";
 import { reportInstalledSize } from "./installed-size";
+import { finishMove, inLineAfter, inLineBefore, inPlaylists, listedNow, mergedItem, movedInstall, movedLibrary, moveListing, movedSettings, sentAfter, unfinished, unmet, withMoved, type Replacement, type Unchecked, type Unfinished } from "./move-listing";
 import { folderBeforePlay } from "./sync-folder";
 import { beforePlay, onSent, retries, sendBackup, sendCurrent, type CloudApi, type Conflict, type ConfirmPlaces } from "./cloud-saves";
 import { activate, pick, type Language } from "@quiverlauncher/i18n";
@@ -206,6 +207,14 @@ export type Install = {
   editions?: Record<string, string>;
   /** Per-sub-game play time (seconds) and lastPlayed (ms) for multi-game packs, keyed by portGameId or gameId. */
   gameStats?: Record<string, { playTime?: number; lastPlayed?: number }>;
+  /**
+   * The player moved the app here from a listing this one replaced (move-listing.ts). `asIs`: its files are still the
+   * old listing's, so it starts with those programs, and its first update doesn't go ahead without a backup of its
+   * saves.
+   */
+  movedFrom?: { asIs?: true };
+  /** That move isn't finished: the app it was, and this one's slug. Gone once all that goes with the move is on the disk. */
+  unfinishedMove?: { from: string; slug: string };
 };
 /** A setup program Quiver keeps out of the app's folder until it has run (kept_setup.rs), and what its app is once it has. */
 export type KeptSetup = {
@@ -516,7 +525,14 @@ export type Launcher = {
    * files stay the player's own, never updated or deleted.
    */
   switchToCatalog: (id: string, entry: Entry) => void;
-  /** Apps switched to the catalog's since the launcher started: the old key to the new. */
+  /**
+   * Moves an installed app whose listing left the catalog to the one that replaced it (move-listing.ts). Rejects with
+   * what to say when it can't, the app as it was. Nothing is moved either when the player closes the question of which
+   * saves to keep ("stopped"), or when the copies in the account or the sync folder couldn't be checked and they
+   * haven't said to go on without (`told`: those they know of): then each that couldn't.
+   */
+  moveToReplacement: (id: string, to: Replacement, told?: Unchecked[]) => Promise<"moved" | "stopped" | Unchecked[]>;
+  /** Apps switched to the catalog's, or moved to their new listing, since the launcher started: the old key to the new. */
   switched: Record<string, string>;
   /** Adds a repository the catalog doesn't list and installs it. */
   addCustomApp: (app: CustomApp, latest: Release | undefined, art?: GameArt) => Entry;
@@ -2273,6 +2289,8 @@ export type Settings = {
   pinnedGroups?: string[];
   /** The port the player chose for a game's combined card (library-tile.tsx), by the game's id: what its Play starts. */
   gamePorts?: Record<string, string>;
+  /** Apps moved to the listing that replaced theirs, the old id to the new: shortcuts made for the old one start the new one. */
+  movedApps?: Record<string, string>;
   /** Sub-games explicitly pinned into the library from large multi-game packs, keyed by app id -> game ids. */
   packGames?: Record<string, string[]>;
   /** Sub-games hidden from the library for a multi-game pack without uninstalling the pack, keyed by app id -> game ids. */
@@ -2632,6 +2650,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // while the other is under way, even when both start together (an automatic update during Sort into console folders).
   const moving = useRef(new Set<string>());
   const installing = useRef(new Map<string, Promise<InstallOutcome>>());
+  // Each Play on its way to starting its app, whose saves may be on theirs into place.
+  const starting = useRef(new Set<{ id: string }>());
   // The folder the player chose for an app not installed yet (Install to…), so Try again after a failed download
   // installs there too.
   const chosenFolder = useRef(new Map<string, string>());
@@ -2675,6 +2695,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return () => void off.then((stop) => stop());
   }, [setNotice]);
   const library = useMemo(() => allItems.filter((i) => !i.removed), [allItems]);
+  const itemsNow = useRef(allItems);
+  itemsNow.current = allItems;
   // Drop stale not-in-library install records whose folder is already owned by an installed library app.
   useEffect(() => {
     setInstalls((current) => withoutDuplicateLooseInstalls(current, library, config.appsDir));
@@ -2967,7 +2989,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   // Cloud saves are for the catalog's apps, for a signed-in player who hasn't switched them off. Read when a backup
   // is made or an app starts, as things stand by then.
   const cloudNow = useRef<Launcher["cloudSavesFor"]>(() => null);
-  cloudNow.current = (id) => (savesOn(config.os) && !settings.cloudSavesOff && !isLocal(id) && catalog[id]?.slug ? account.cloudSaves : null);
+  cloudNow.current = (id) => (savesOn(config.os) && !settings.cloudSavesOff && !isLocal(id) && !installs[id]?.unfinishedMove && catalog[id]?.slug ? account.cloudSaves : null);
   // The sync folder takes every app's backups, the player's own apps too, signed in or not.
   const syncFolder = savesOnComputer(config.os) ? settings.syncFolder : undefined;
   /** Said once each time the launcher runs: a folder on a drive that's unplugged fails for every backup. */
@@ -2975,8 +2997,16 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   /** Keeps a backup that was just made in the sync folder too. Never waited for by Play; resolves once it's there, or failed. */
   const sendToFolder = (id: string, install: Install, made: SaveBackup) => {
     const folder = forUsage.current.settings.syncFolder;
-    if (!folder || !savesOnComputer(config.os)) return Promise.resolve();
-    return native.savesFolderPut(savesOf(id, install, forUsage.current.catalog[id]), folder, made.name).then(
+    if (!folder || !savesOnComputer(config.os) || install.unfinishedMove) return Promise.resolve();
+    const of = savesOf(id, install, forUsage.current.catalog[id]);
+    const put = async () => {
+      if (install.movedFrom) {
+        const state = await native.savesFolderState(of, folder);
+        if (await unmet(install, state.synced, async () => state.copies)) return;
+      }
+      await native.savesFolderPut(of, folder, made.name);
+    };
+    return put().then(
       () => ((folderFailed.current = false), savesChanged(id)),
       (e) => {
         if (folderFailed.current) return;
@@ -2992,7 +3022,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     if (!api || !made) return folder;
     const cloud = native
       .savesCloud(savesOf(id, install, forUsage.current.catalog[id]))
-      .then((state) => (state.off || state.hold ? null : sendBackup(savesOf(id, install, forUsage.current.catalog[id]), id, made, { api, native })))
+      .then(async (state) => (state.off || state.hold || (await unmet(install, state.synced, async () => (await api.mine(id))?.copies)) ? null : sendBackup(savesOf(id, install, forUsage.current.catalog[id]), id, made, { api, native })))
       .then(() => savesChanged(id))
       .catch(() => {});
     return Promise.all([folder, cloud]);
@@ -3005,7 +3035,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     const api = cloudNow.current(id);
     const install = forUsage.current.installs[id];
     if (!api || !install) return null;
-    return sendCurrent(savesOf(id, install, forUsage.current.catalog[id]), id, { api, native }).finally(() => savesChanged(id));
+    const of = savesOf(id, install, forUsage.current.catalog[id]);
+    if (install.movedFrom && (await unmet(install, (await native.savesCloud(of)).synced, async () => (await api.mine(id))?.copies))) return null;
+    return sendCurrent(of, id, { api, native }).finally(() => savesChanged(id));
   });
   const cloudCatchUp = useRef(() => {
     for (const id of noRoomFor.current) void sendNow.current(id).catch(() => {});
@@ -3371,7 +3403,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const joined = joinAccount(local, userId);
       const next = applyServer(joined, server, userId);
       // Apps on this computer only don't go to the account, so they aren't counted.
-      const fromDevice = local.filter((i) => !i.account && !i.local).length;
+      const fromDevice = local.filter((i) => !i.account && !i.local && !i.removed).length;
       const fromAccount = next.filter((i) => !local.some((l) => l.id === i.id)).length;
       if (fromDevice || fromAccount)
         setNotice(t`Library synced: ${plural(fromDevice, { one: "# app", other: "# apps" })} from this computer, ${fromAccount} from your account.`);
@@ -3811,11 +3843,26 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     return verified ? [...kept.filter((r) => sameVersion(r.version, verified)), ...kept.filter((r) => !sameVersion(r.version, verified))] : kept;
   }
 
+  /** Installing goes on without a backup of the saves, except over the files of a listing this one replaced. */
+  const withoutBackup = (was: Install) => (e: unknown) => {
+    if (!was.movedFrom?.asIs) return;
+    void native.logError(`saves: no backup before the first update of a moved app: ${String(e)}`).catch(() => {});
+    throw new Problem(msg`Quiver couldn't back up this app's saves, so it wasn't updated. Back them up from its Saves tab, then try again.`, { cause: e });
+  };
+
   async function installEntry(entry: Entry, chosen?: Release, options: InstallOptions = {}): Promise<InstallOutcome> {
     if (moving.current.has(entry.id)) {
       // An automatic update tries again next time.
       if (!options.auto) setNotice(t`Wait for it to finish moving, then try again.`);
       return "stopped";
+    }
+    // A backup before its first update has to be of the places the old listing's saves were in.
+    if (installs[entry.id]?.unfinishedMove) {
+      await settleMoves();
+      if (now.current.installs[entry.id]?.unfinishedMove) {
+        if (!options.auto) setNotice(t`Wait for it to finish moving, then try again.`);
+        return "stopped";
+      }
     }
     if (options.to) chosenFolder.current.set(entry.id, options.to);
     // Installed since: an update goes where the app is.
@@ -4151,7 +4198,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (was && savesOn(config.os))
         await native.savesBackup(savesOf(entry.id, was, catalog[entry.id] ?? entry), "update").then(
           (made) => made && (savesChanged(entry.id), sendToCloud(entry.id, was, made)),
-          () => {},
+          withoutBackup(was),
         );
       // Waiting for a slot shows as Waiting; its download shows as it starts.
       const waits = () => setJobs((j) => ({ ...j, [entry.id]: { id: entry.id, phase: "waiting", received: 0, total: null } }));
@@ -4216,7 +4263,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         const dir = into && !msi ? done.dir : i[entry.id]?.dir;
         const inApps = into && !msi ? Boolean(group) || appsFolders(i, config.appsDir, now.current.settings.extraAppsFolders).some((f) => samePath(f.path, into)) : i[entry.id]?.inApps;
         const kept = into && !msi ? group : i[entry.id]?.group;
-        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(i[entry.id]?.prepareAnswers ? { prepareAnswers: i[entry.id].prepareAnswers } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(declined ? { declined } : {}), ...got, folder, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(keptSetup ? { keptSetup } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
+        return { ...i, [entry.id]: { dir, ...(inApps ? { inApps: true as const } : {}), ...(kept ? { group: kept } : {}), lastPlayed: i[entry.id]?.lastPlayed, ...(installedAt ? { installedAt } : {}), ...(updatedAt ? { updatedAt } : {}), playTime: i[entry.id]?.playTime, ...(i[entry.id]?.copies ? { copies: i[entry.id].copies } : {}), ...(i[entry.id]?.portFiles ? { portFiles: i[entry.id].portFiles } : {}), ...(i[entry.id]?.prepareAnswers ? { prepareAnswers: i[entry.id].prepareAnswers } : {}), ...(i[entry.id]?.movedFrom ? { movedFrom: {} } : {}), ...(i[entry.id]?.unfinishedMove ? { unfinishedMove: i[entry.id].unfinishedMove } : {}), ...(launch ? { launch } : {}), ...(updates ? { updates } : {}), ...(declined ? { declined } : {}), ...got, folder, ...(done.installer ? { installer: done.installer, ...(program ? { program } : {}) } : {}), ...(done.setup ? { setup: true as const } : {}), ...(keptSetup ? { keptSetup } : {}), ...(wine ? { wine: true, ...(linuxBuild !== undefined ? { linuxBuild } : {}) } : {}) } };
       });
       setJobs(({ [entry.id]: _, ...rest }) => rest);
       setFinished((f) => [{ id: entry.id, version: release.version, update: Boolean(from), at: Date.now() }, ...f.filter((d) => d.id !== entry.id)]);
@@ -4313,6 +4360,62 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     chosenFolder.current.delete(id);
     track("app_uninstalled", appRef(id, catalog[id]?.slug ?? allItems.find((i) => i.id === id)?.slug ?? ""));
   }
+
+  /** Asks which of two sets of saves to keep: null when the player closes it. */
+  const askWhichSaves = (conflict: Conflict) => new Promise<"cloud" | "here" | null>((resolve) => setSavesConflict({ ...conflict, answer: (keep) => (setSavesConflict(null), resolve(keep)) }));
+
+  // Resolves once what was last set is on the screen, and so on its way to the disk (`usePersist`).
+  const [turn, setTurn] = useState(0);
+  const turns = useRef<{ asked: number; waiting: [number, () => void][] }>({ asked: 0, waiting: [] });
+  useEffect(() => {
+    const { waiting } = turns.current;
+    turns.current.waiting = waiting.filter(([n]) => n > turn);
+    for (const [n, shown] of waiting) if (n <= turn) shown();
+  }, [turn]);
+  const written = async () => {
+    const n = ++turns.current.asked;
+    await new Promise<void>((resolve) => {
+      turns.current.waiting.push([n, resolve]);
+      setTurn(n);
+    });
+    await Promise.all(["library", "collections", "settings", "installs"].map((name) => stateWrites[name]));
+  };
+  /** What goes with an app once its install is the new listing's on the disk (`finishMove`). `again`: the old one was installed again since. */
+  const finishMoved = (move: Unfinished, again: boolean) =>
+    finishMove({
+      rest() {
+        setLibrary((l) => movedLibrary(l, move, userId, again));
+        if (!again) setCollections((all) => inPlaylists(all, move.from, move.to, userId));
+        setSettings((s) => (again ? { ...s, movedApps: { ...s.movedApps, [move.from]: move.to } } : movedSettings(s, move.from, { id: move.to, slug: move.slug })));
+      },
+      written,
+      saves: async () => {
+        if (savesOn(config.os)) await native.savesMoveFinish(move.from, move.to, !again);
+        savesChanged(move.to);
+      },
+      done: () =>
+        setInstalls((i) => {
+          const { unfinishedMove: _, ...install } = i[move.to] ?? {};
+          return i[move.to] ? { ...i, [move.to]: install as Install } : i;
+        }),
+      failed: (what, e) => void native.logError(`moving to a new listing isn't finished (${what}): ${String(e)}`).catch(() => {}),
+    });
+  const settling = useRef<Promise<unknown>>(Promise.resolve());
+  // The apps a move is being made ready for now: their copies aren't leftovers.
+  const readying = useRef(new Set<string>());
+  /** Takes away the copies of moves that didn't happen. Ones that can't go are never in the way: they're tried again. */
+  const undoMoves = async () => {
+    const but = [...readying.current, ...unfinished(now.current.installs).map((m) => m.to)];
+    if (savesOn(config.os)) await native.savesMoveUndo(but).catch((e) => native.logError(`saves: the copies for a move that didn't happen are still there: ${String(e)}`).catch(() => {}));
+  };
+  /** Moves that count are finished, and what the others left is taken away: at each start, and before another move. */
+  const settleMoves = () =>
+    (settling.current = settling.current
+      .then(async () => {
+        await undoMoves();
+        for (const move of unfinished(now.current.installs)) await finishMoved(move, Boolean(now.current.installs[move.from]));
+      })
+      .catch((e) => native.logError(`moves to new listings weren't finished: ${String(e)}`).catch(() => {})));
 
   /** Every app the catalog lists, with its repository. */
   async function catalogStatuses() {
@@ -4624,45 +4727,93 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       if (!(old?.custom || old?.local) || installs[entry.id]) return;
       const existing = library.find((i) => i.id === entry.id);
       setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
-      const synced = userId ?? existing?.account ?? old.account;
-      const mergedTags = [...new Set([...(existing?.overrides?.tags ?? []), ...(old.overrides?.tags ?? [])])];
-      const mergedConsoles = [...new Set([...(existing?.overrides?.consoles ?? []), ...(old.overrides?.consoles ?? [])])];
-      const overrides =
-        old.overrides || existing?.overrides
-          ? {
-              ...old.overrides,
-              ...existing?.overrides,
-              ...(mergedTags.length ? { tags: mergedTags } : {}),
-              ...(mergedConsoles.length ? { consoles: mergedConsoles } : {}),
-            }
-          : undefined;
-      const moved: LibraryItem = {
-        id: entry.id,
-        slug: entry.slug,
-        addedAt: existing ? Math.min(old.addedAt, existing.addedAt) : old.addedAt,
-        ...(overrides ? { overrides } : {}),
-        ...(synced ? { account: synced, pending: { added: true } } : {}),
-      };
+      const moved = mergedItem(old, existing, entry, userId ?? existing?.account ?? old.account);
       // The old one goes as a removal does: from its account too, once synced.
       setLibrary((l) => [...l.flatMap((i) => (i.id === entry.id ? [] : i.id !== id ? [i] : i.account ? [{ ...i, removed: true, pending: { removed: true } }] : [])), moved]);
       // Its files stay where they are; the catalog's releases replace them on its next update.
-      setInstalls(({ [id]: was, ...rest }) => {
-        if (!was) return rest;
-        // A local app's files stay the player's own, under the catalog's name for them.
-        if (was.local) return { ...rest, [entry.id]: was };
-        const { releaseId: _, ...install } = was;
-        const executables = entry.launcher.preferredExecutables?.[config.os as "windows" | "linux" | "macos"] ?? was.executables;
-        return { ...rest, [entry.id]: { ...install, executables, unverified: true } };
-      });
-      setCollections((all) =>
-        all.map((c) => {
-          if (c.removed || !(c.apps?.includes(id) || c.icon === id)) return c;
-          const account = c.account ?? userId;
-          const nextApps = c.apps?.map((a) => (a === id ? entry.id : a)).filter((a, idx, arr) => arr.indexOf(a) === idx);
-          return { ...c, apps: nextApps, ...(c.icon === id ? { icon: entry.id } : {}), account, pending: account ? true : undefined };
+      setInstalls((i) =>
+        withMoved(i, id, entry.id, (was) => {
+          // A local app's files stay the player's own, under the catalog's name for them.
+          if (was.local) return was;
+          const { releaseId: _, ...install } = was;
+          const executables = entry.launcher.preferredExecutables?.[config.os as "windows" | "linux" | "macos"] ?? was.executables;
+          return { ...install, executables, unverified: true };
         }),
       );
+      setCollections((all) => inPlaylists(all, id, entry.id, userId, true));
       setSwitched((m) => ({ ...m, [id]: entry.id }));
+    },
+    async moveToReplacement(id, to, told = []) {
+      const ids = [id, to.id];
+      await settleMoves();
+      const { installs } = now.current;
+      if (unfinished(installs).some((m) => ids.includes(m.from) || ids.includes(m.to))) throw new Problem(msg`Wait for it to finish moving, then try again.`);
+      // From here until it's done, neither is played, installed, updated, moved or uninstalled.
+      if ([...starting.current].some((s) => ids.includes(s.id)) || (preparingNow.current && ids.includes(preparingNow.current.id))) throw new Problem(msg`Close the app first, then try again.`);
+      if (ids.some((i) => installing.current.has(i) || (jobsNow.current[i] && !("error" in jobsNow.current[i])))) throw new Problem(msg`Wait for its download to finish, then try again.`);
+      if (ids.some((i) => moving.current.has(i))) throw new Problem(msg`Wait for it to finish moving, then try again.`);
+      for (const i of ids) moving.current.add(i);
+      const api = cloudNow.current(id);
+      const elsewhere = {
+        api,
+        folder: forUsage.current.settings.syncFolder && savesOnComputer(config.os) ? forUsage.current.settings.syncFolder : undefined,
+        native,
+        ask: (conflict: Conflict) => askWhichSaves({ ...conflict, moving: true }),
+        changed: savesChanged,
+      };
+      const old = now.current.catalog[id];
+      const record = (was: Install, entry: Entry) => movedInstall(was, id, old, config.os, entry.slug);
+      const saves = savesOn(config.os);
+      const name = to.name;
+      let left: "send" | "met" | "later" = "met";
+      let entry: Entry;
+      let of: SavesOf;
+      readying.current.add(to.id);
+      try {
+        const how = await moveListing(id, to, {
+          os: config.os,
+          now: () => now.current.installs,
+          app: (slug) => client.app(slug),
+          runs: (entry) => availableOn(entry, config.os),
+          copy: async (entry, was) => {
+            if (saves) await native.savesMove(savesOf(id, was, old), savesOf(entry.id, record(was, entry), entry));
+          },
+          undo: () => (readying.current.delete(to.id), undoMoves()),
+          inLine: async (was) => (saves && old ? inLineBefore(savesOf(id, was, old), old, elsewhere) : []),
+          told,
+          record,
+          write: (installs) => native.writeState("installs", installs),
+          moved: (entry) => {
+            of = savesOf(entry.id, record(now.current.installs[id], entry), entry);
+            setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
+            setInstalls((i) => withMoved(i, id, entry.id, (was) => record(was, entry)));
+            setJobs(({ [id]: _, ...rest }) => rest);
+            setSwitched((m) => ({ ...m, [id]: entry.id }));
+          },
+        });
+        if (how === "stopped" || Array.isArray(how)) return how;
+        entry = how;
+        if (!(await finishMoved({ from: id, to: entry.id, slug: entry.slug }, false))) {
+          setNotice(t`Moved to ${name}, but Quiver couldn't finish all of it. It tries again when it next starts.`, { stays: true });
+          return "moved";
+        }
+        setNotice(t`Moved to ${name}. Your saves and settings came along.`);
+        if (saves) left = await inLineAfter(of!, entry, elsewhere);
+      } finally {
+        readying.current.delete(to.id);
+        for (const i of ids) moving.current.delete(i);
+      }
+      // Its page is the new listing's by now, and can be played meanwhile.
+      if (left === "send" && api && !(await sentAfter(of!, entry.id, { api, native }))) left = "later";
+      savesChanged(entry.id);
+      if (left === "later")
+        setNotice(
+          config.os === "android"
+            ? t`Moved to ${name}. Your saves are safe on this device, but they aren't in your cloud saves yet. Quiver sends them later.`
+            : t`Moved to ${name}. Your saves are safe on this computer, but they aren't in your cloud saves yet. Quiver sends them later.`,
+          { stays: true },
+        );
+      return "moved";
     },
     switched,
     addCustomApp(app, latest, art) {
@@ -4809,7 +4960,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       const running = preparingNow.current;
       if (running?.id === id) return running.failed ? undefined : running.show();
       const name = catalog[id]?.projectName ?? saved.folder;
-      if (appMoves[id]) return refuse(t`Wait for it to finish moving, then play it.`);
+      if (appMoves[id] || moving.current.has(id)) return refuse(t`Wait for it to finish moving, then play it.`);
       // Its download is a setup program that hasn't run: there's nothing to play until it has, so it asks to run it.
       if (!executable && setupWaits(saved)) {
         if (shortcut) return refuse(t`${name}'s setup program hasn't run yet. Play ${name} from Quiver to run it.`);
@@ -4953,14 +5104,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
       });
       const ref = appRef(id, catalog[id]?.slug ?? allItems.find((i) => i.id === id)?.slug ?? "");
       const played = { ...playedRef(ref, install.version), wine: Boolean(install.wine), via: shortcut ? (shortcut.hidden ? "shortcut_hidden" : "shortcut") : "play", ...(own ? { own_launcher: true } : {}) };
-      const asking = (conflict: Conflict) => new Promise<"cloud" | "here" | null>((resolve) => setSavesConflict({ ...conflict, answer: (keep) => (setSavesConflict(null), resolve(keep)) }));
       // A Quiver a shortcut started has no window: it shows one for the question, and hides it again once answered.
       const ask = !shortcut?.hidden
-        ? asking
+        ? askWhichSaves
         : async (conflict: Conflict) => {
             await native.shortcutWindow(true).catch(() => {});
             try {
-              return await asking(conflict);
+              return await askWhichSaves(conflict);
             } finally {
               void native.shortcutWindow(false).catch(() => {});
             }
@@ -5087,7 +5237,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           track("app_launched", played);
           // None of them is in its folder: which programs are, for the catalog to learn the right one. Only from players
           // who share usage data, only for the catalog's own apps, and never in the way of playing.
-          if (entry?.slug && !program && !launch?.executable && telemetryChoice().enabled)
+          if (entry?.slug && !program && !launch?.executable && !install.movedFrom?.asIs && telemetryChoice().enabled)
             void reportMissedPrograms(install, entry, patterns, config.os, { missed: native.missedPrograms, send: (app, report) => client.startProgram(app, report) }).catch(() => {});
         },
         async (e) => {
@@ -5144,7 +5294,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           if (savesOn(config.os))
             await native.savesBackup(savesOf(id, install, entry), "update").then(
               (made) => made && (savesChanged(id), sendToCloud(id, install, made)),
-              () => {},
+              withoutBackup(install),
             );
           const done = await native.install({ id, ...sourceOf({ id, slug: entry?.slug }, custom, as.version, kept.asset), filename: as.filename!, checksum: as.checksum, folder: install.folder, dir: install.dir, filesToAdd: kept.filesToAdd, version: as.version, preferred: as.executables, kept: true });
           // Installed outside its folder, and Quiver can't tell its program: the player says, as after any setup.
@@ -5153,7 +5303,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             if (!i[id]) return i;
             const { pick: _, format: __, ...was } = installedAs(i[id], as);
             const launch = withReplaced(was.launch, done.replaced, done.dir);
-            return { ...i, [id]: { ...was, ...as, ...(kept.alone ? {} : { updatedAt: Date.now() }), ...(launch ? { launch } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
+            return { ...i, [id]: { ...was, ...as, ...(was.movedFrom ? { movedFrom: {} } : {}), ...(kept.alone ? {} : { updatedAt: Date.now() }), ...(launch ? { launch } : {}), ...(done.setup ? { setup: true as const } : {}), ...(done.installer ? { installer: done.installer, executables: [], ...(program ? { program } : {}) } : {}) } };
           });
           setJobs(({ [id]: _, ...rest }) => rest);
           return "installed";
@@ -5568,8 +5718,22 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     },
     cancel: (id) => void (slots.current.cancel(id) || native.cancelInstall(id).catch(() => {})),
   };
+  // A shortcut made for a listing that was replaced names the old app.
+  const { play } = value;
+  value.play = async (id, ...how) => {
+    const start = { id: listedNow(id, settings.movedApps, installs) };
+    starting.current.add(start);
+    try {
+      // Just started, and its backups are still being put in place. What can't be finished is never in the way.
+      if (installs[start.id]?.unfinishedMove) await settling.current;
+      await play(start.id, ...how);
+    } finally {
+      starting.current.delete(start);
+    }
+  };
   const now = useRef(value);
   now.current = value;
+  useEffect(() => void settleMoves(), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Desktop and Steam shortcuts start their app through Quiver (shortcut_play.rs): Play's steps, then the shortcut
   // starts the game itself. Those that asked before this page was ready are answered now.
   // Not before the account has loaded: until then cloud saves are off, and the game would start without the account's.
@@ -5587,10 +5751,13 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   useEffect(() => {
     if (!upload || uploading.current || !account.ready) return;
     uploading.current = true;
-    const [id, seconds] = upload;
+    const [asked, seconds] = upload;
+    const id = listedNow(asked, settings.movedApps, installs);
     const install = installs[id];
     if (seconds !== null) track("app_closed", { ...playedRef(appRef(id, catalog[id]?.slug ?? ""), install?.version ?? ""), seconds, via: "shortcut_hidden", ended: "handed_off" });
     const send = async () => {
+      await settling.current;
+      const install = now.current.installs[id];
       if (!install || !savesOn(config.os)) return;
       const of = savesOf(id, install, catalog[id]);
       const made = await native.savesPlayed(of).catch(() => null);
@@ -5609,6 +5776,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     </LauncherNow.Provider>
   );
 }
+
+/** How the last write of each state file is going, for what has to know it's on the disk. */
+const stateWrites: Record<string, Promise<unknown> | undefined> = {};
 
 /** Saves a state file whenever it changes after the first render. Debounces large `catalog` cache writes and flushes on exit. */
 function usePersist(name: "library" | "installs" | "catalog" | "settings" | "collections", value: unknown) {
@@ -5636,7 +5806,7 @@ function usePersist(name: "library" | "installs" | "catalog" | "settings" | "col
       return;
     }
     if (name !== "catalog") {
-      void native.writeState(name, value);
+      stateWrites[name] = native.writeState(name, value);
       return;
     }
     dirty.current = true;
