@@ -173,7 +173,7 @@ test("Discover with more of the list to come: the arrows stop at its first and l
     const { page } = s;
     await page.locator(".browse-bar input").fill("app");
     const cards = page.locator("article.entry-card:visible");
-    await s.until(async () => (await cards.count()) === 24);
+    await s.until(async () => (await cards.count()) === 24 && (await cards.first().innerText()).includes("App 1"));
     await cards.first().locator(".card-open").click();
     await arrow(page, "next").waitFor();
     assert.ok(await arrow(page, "prev").isDisabled());
