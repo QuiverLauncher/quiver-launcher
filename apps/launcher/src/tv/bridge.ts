@@ -5,9 +5,10 @@
  * installs never both wait on the store's single release-file choice.
  */
 import type { LibraryArt, ProjectType } from "@quiverlauncher/api";
-import { hasUpdate, setupWaits, updateFor, type CatalogEntry, type Install, type Job, type LibraryItem } from "../store";
+import { hasUpdate, setupWaits, updateFor, versionKnown, type CatalogEntry, type Install, type Job, type LibraryItem } from "../store";
 import { withPictures } from "../custom-art";
 import type { CachedArt } from "../library-art";
+import { versionLabel } from "../versions";
 
 export type TvState = "notInstalled" | "queued" | "downloading" | "installed" | "updateAvailable" | "updating" | "error";
 
@@ -23,6 +24,8 @@ export type TvApp = {
   inLibrary: boolean;
   state: TvState;
   installedVersion?: string;
+  /** The installed version to show; none when Quiver doesn't know which it is (`versionKnown`). */
+  installedLabel?: string;
   latestVersion?: string;
   /** 0–1 while downloading with a known size; null otherwise. */
   progress: number | null;
@@ -100,6 +103,7 @@ export function toTvApp(entry: CatalogEntry, input: BridgeInput, item?: LibraryI
     inLibrary: Boolean(item),
     state: stateOf(entry, install, job, input.queued?.has(entry.id) ?? false),
     installedVersion: install?.version,
+    installedLabel: install && versionKnown(install) ? versionLabel(install.version) : undefined,
     latestVersion: updateFor(entry, install)?.version ?? entry.verified?.version,
     progress,
     phase: job && !("error" in job) ? job.phase : undefined,

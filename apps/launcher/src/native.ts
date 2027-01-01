@@ -475,6 +475,8 @@ export type SavesInfo = {
   /** Who said where they are. */
   from: "you" | "catalog" | "found" | "none";
   backups: SaveBackup[];
+  /** How many of its newest backups stay: more for an app that took over another listing's (saves_move.rs). */
+  keep: number;
   /** The player switched cloud saves off for this app. */
   cloudOff?: boolean;
   /** The player said this app's saves load on any system, where the catalog doesn't say so. */

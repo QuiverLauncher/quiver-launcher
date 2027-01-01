@@ -25,7 +25,7 @@ function world(start: { state: Partial<SavesFolder>; backups?: SaveBackup[]; unk
       return put;
     }),
     savesFolderTake: vi.fn(async (_: SavesOf, _folder: string, name: string) => backup(state.copies.find((c) => c.name === name)!.hash, { name: "9.zip" })),
-    savesInfo: vi.fn(async () => ({ places: [], from: "found" as const, backups: start.backups ?? [] })),
+    savesInfo: vi.fn(async () => ({ places: [], from: "found" as const, keep: 10, backups: start.backups ?? [] })),
     savesRestorePlan: vi.fn(async (): Promise<SavePlace[]> => start.unknown ?? []),
     savesRestore: vi.fn(async (_: SavesOf, _name: string, _confirmed?: string[]) => 1),
     savesBackup: vi.fn(async () => null),

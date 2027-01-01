@@ -87,10 +87,11 @@ export function GameChips({
       {app.state === "updateAvailable" && app.installedVersion && app.latestVersion ? (
         <span className={accent}>
           <ArrowUpCircle aria-hidden="true" />
-          {versionLabel(app.installedVersion)} → {versionLabel(app.latestVersion)}
+          {app.installedLabel ? `${app.installedLabel} → ` : null}
+          {versionLabel(app.latestVersion)}
         </span>
       ) : app.installedVersion ? (
-        <span className={normal}>{versionLabel(app.installedVersion)}</span>
+        <span className={normal}>{app.installedLabel ?? t`Installed, version unknown`}</span>
       ) : app.latestVersion ? (
         <span className={normal}>{versionLabel(app.latestVersion)}</span>
       ) : null}

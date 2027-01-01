@@ -287,11 +287,11 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
       window.__installs.delete(id);
     },
     // An app's saves (saves-tab.tsx): none known and no backups; making and restoring them is the real app's to show.
-    saves_info: () => ({ places: [], from: "none", backups: [] }),
+    saves_info: () => ({ places: [], from: "none", backups: [], keep: 10 }),
     shortcut_requests: () => [],
     // quiverlauncher:// links a test hands the page (window.__links), with the open-links event it emits itself.
     take_links: () => (window.__links ?? []).splice(0),
-    saves_choose: () => ({ places: [], from: "none", backups: [] }),
+    saves_choose: () => ({ places: [], from: "none", backups: [], keep: 10 }),
     saves_to_report: () => ({ os: "linux", places: [] }),
     saves_restore_plan: () => [],
     // The keychain: a test's own `secrets`, such as a GitHub token; none else.

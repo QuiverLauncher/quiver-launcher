@@ -277,6 +277,9 @@ test("a moved game, and a shortcut from before, start in TV mode", async () => {
   await s.tap("South");
   // The new listing's update is offered first, and can wait.
   await s.page.getByText("Play without updating").first().waitFor();
+  // Which version it is isn't known, so only the new one is named.
+  assert.match(await s.page.locator(".tv-dialog-delta").innerText(), /^v[\d.]+$/);
+  assert.equal(await s.page.getByText("v0.0.0").count(), 0);
   await s.tap("North");
   await s.until(async () => (await s.calls("launch")).length === 1);
   assert.equal((await s.calls("launch"))[0].id, NEW);

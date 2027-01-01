@@ -73,6 +73,14 @@ describe("toTvApp", () => {
     expect(app.latestVersion).toBe("v2.0.0");
     expect(app.lastPlayed).toBe(42);
   });
+
+  it("has no installed version to show when Quiver doesn't know which it is, and still counts as installed", () => {
+    const app = toTvApp(entry("a"), input({ installs: { a: install({ version: "0.0.0", releasedAt: undefined }) } }));
+    expect(app.installedLabel).toBeUndefined();
+    expect(app.latestVersion).toBe("v2.0.0");
+    expect(isInstalled(app)).toBe(true);
+    expect(toTvApp(entry("a"), input({ installs: { a: install({ version: "1.9" }) } })).installedLabel).toBe("v1.9");
+  });
 });
 
 describe("libraryApps", () => {

@@ -39,7 +39,7 @@ import { isLocal } from "./custom";
 import { useLauncher } from "./store";
 import { SETTINGS_SWITCH_CLASS } from "./settings-heading";
 
-const NOTHING: SavesInfo = { places: [], from: "none", backups: [] };
+const NOTHING: SavesInfo = { places: [], from: "none", backups: [], keep: 10 };
 
 type BackupTab = "local" | "cloud" | "sync";
 
@@ -288,9 +288,11 @@ export function SavesTab({
       return null;
     });
 
+  const keep = info.keep;
   const source =
     info.from === "you"
-      ? t`You chose this folder.`
+      ? // By the player, or by a move to another listing, which keeps the folders the saves were in (saves_move.rs).
+        t`Chosen for this app.`
       : info.from === "catalog"
         ? t`From Quiver's catalog.`
         : info.from === "found"
@@ -848,9 +850,9 @@ export function SavesTab({
           <div className="flex flex-col gap-2">
             <p className="muted save-source m-0 text-[11.5px] text-muted">
               {android ? (
-                <Trans>Auto-backed up after playing, before updates and uninstalling · Keeps newest 10 on this device.</Trans>
+                <Trans>Auto-backed up after playing, before updates and uninstalling · Keeps newest {keep} on this device.</Trans>
               ) : (
-                <Trans>Auto-backed up after playing, before updates and uninstalling · Keeps newest 10 on this computer.</Trans>
+                <Trans>Auto-backed up after playing, before updates and uninstalling · Keeps newest {keep} on this computer.</Trans>
               )}
             </p>
             {info.backups.length > 0 ? (

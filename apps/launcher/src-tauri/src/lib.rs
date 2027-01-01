@@ -1170,6 +1170,8 @@ struct SavesInfo {
     /// Who said where they are: "you", "catalog", "found" or "none".
     from: &'static str,
     backups: Vec<saves::Backup>,
+    /// How many of its newest backups stay.
+    keep: usize,
     /// The player switched cloud saves off for this app.
     cloud_off: bool,
     /// The player said this app's saves load on any system.
@@ -1330,11 +1332,25 @@ fn saves_shown(data: &Data, of: &SavesOf) -> Result<SavesInfo, String> {
         places: saves::shown(&places, &roots, &saves::chosen_abs(&state)),
         from,
         backups: saves::list(&store),
+        keep: saves::keeps(&state),
         cloud_off: state.cloud_off,
         anywhere: state.anywhere,
         look,
         device,
     })
+}
+
+#[cfg(test)]
+#[test]
+fn the_saves_tab_is_told_how_many_backups_the_app_keeps() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data(dir.path().into(), std::sync::Mutex::new(dir.path().join("Apps")));
+    let of: SavesOf = serde_json::from_value(serde_json::json!({ "id": "new", "folder": "New" })).unwrap();
+    let shown = || serde_json::to_value(saves_shown(&data, &of).unwrap()).unwrap()["keep"].clone();
+    assert_eq!(shown(), saves::KEEP);
+    // One that took over another listing's backups keeps more (saves_move.rs).
+    saves::set_state(&saves_store(&data, "new"), &saves::State { keep: 23, ..Default::default() }).unwrap();
+    assert_eq!(shown(), 23);
 }
 
 /// Where an app's saves are and its backups, for its Saves tab.

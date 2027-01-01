@@ -19,7 +19,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
 import { AiChip, Artwork, OS_ICONS, PlatformIcons, ReleaseAge, Score, ScrollingText, TitleIcon, boxSubtitle, cardSources, coverOf, ownIcon, tagLabel } from "@quiverlauncher/ui";
-import { canGet, earlyGet, hasUpdate, notOfferedYet, pulledVerified, stillWaiting, updateFor, useLauncher, useLauncherNow, type CatalogEntry, type Install, type Job } from "./store";
+import { canGet, earlyGet, hasUpdate, notOfferedYet, pulledVerified, stillWaiting, updateFor, useLauncher, useLauncherNow, versionKnown, type CatalogEntry, type Install, type Job } from "./store";
 import { bare, versionLabel, wayOffLabel } from "./versions";
 import { OverMenu, VersionsDialog, foldersOn } from "./detail";
 import { native, type Config } from "./native";
@@ -151,7 +151,7 @@ function TileTags({ entry, ports, details, consoleNames }: { entry?: Entry; port
  * Blank lines keep their place, so a row's cards line up: on a game's card with more than one port, and for the
  * version, on an app not installed or with no update. Each scrolls when it's too long for the card.
  */
-function TileLines({ entry, details, version, update }: { entry?: Entry; details: readonly LibraryDetail[]; version?: string; update?: string }) {
+function TileLines({ entry, details, version, known, update }: { entry?: Entry; details: readonly LibraryDetail[]; version?: string; known: boolean; update?: string }) {
   const installedLabel = version ? versionLabel(version) : "";
   const availableLabel = update ? versionLabel(update) : "";
   return (
@@ -160,7 +160,7 @@ function TileLines({ entry, details, version, update }: { entry?: Entry; details
       {details.includes("updated") && <span className="tile-line">{entry && <ReleaseAge entry={entry} />}</span>}
       {details.includes("version") && (
         <span className="tile-line tile-version">
-          {entry && version && <ScrollingText text={t({ message: `Installed ${installedLabel}`, comment: "Under an app's name on its library card: the version installed on this computer" })} />}
+          {entry && version && <ScrollingText text={known ? t({ message: `Installed ${installedLabel}`, comment: "Under an app's name on its library card: the version installed on this computer" }) : t`Installed, version unknown`} />}
         </span>
       )}
       {details.includes("update") && <span className="tile-line tile-version-update">{entry && version && update && <ScrollingText text={t`Available ${availableLabel}`} />}</span>}
@@ -374,7 +374,7 @@ const Tile = memo(function Tile({
                   <ScrollingText text={small} />
                 </span>
               )}
-              <TileLines entry={entry} details={details} version={install?.version} update={update && !busy ? updateTo : undefined} />
+              <TileLines entry={entry} details={details} version={install?.version} known={versionKnown(install)} update={update && !busy ? updateTo : undefined} />
             </>
           ) : (
             <>
@@ -403,7 +403,7 @@ const Tile = memo(function Tile({
               {/* Said under the name already, when the cards show the version there. */}
               {install && !(names && details.includes("version")) && (
                 <span>
-                  <Trans>Installed {installedLabel}</Trans>
+                  {versionKnown(install) ? <Trans>Installed {installedLabel}</Trans> : <Trans>Installed, version unknown</Trans>}
                 </span>
               )}
               {/* On the available version with a newer one not offered yet: that line says it all, without the same number twice. */}
@@ -755,6 +755,7 @@ export function GameTile(props: GameTileProps) {
   // The version installed, under the name: of its one port.
   const version = ports.length === 1 ? installs[ports[0].id]?.version : undefined;
   const one = ports.length === 1 ? ports[0] : undefined;
+  const known = versionKnown(one && installs[one.id]);
   const update = one && installs[one.id] && !jobs[one.id] && hasUpdate(catalog[one.id] ?? one, installs[one.id]) ? updateFor(catalog[one.id] ?? one, installs[one.id])?.version : undefined;
   const installed = ports.some((p) => Boolean(installs[p.id]));
   // Selecting many at once (library-ticking.tsx): the card stands for its ports in the library.
@@ -762,7 +763,7 @@ export function GameTile(props: GameTileProps) {
   const { ticking, ticked } = useTicked(mine);
   const hidden = mine.length > 0 && mine.every((id) => settings.hidden?.includes(id));
   const chosenReady = Boolean(chosen && installs[chosen.id] && copies[ports.indexOf(chosen)] !== "withdrawn");
-  return <Game {...props} folders={foldersOn(config.os)} chosen={chosen} chosenReady={chosenReady} tick={mine.join(" ")} ticking={ticking && mine.length > 0} ticked={ticked} hidden={hidden} copy={copy} gettable={gettable} ready={ready} busy={busy} installed={installed} version={version} update={update} state={state} consoleNames={consoleNames} />;
+  return <Game {...props} folders={foldersOn(config.os)} chosen={chosen} chosenReady={chosenReady} tick={mine.join(" ")} ticking={ticking && mine.length > 0} ticked={ticked} hidden={hidden} copy={copy} gettable={gettable} ready={ready} busy={busy} installed={installed} version={version} known={known} update={update} state={state} consoleNames={consoleNames} />;
 }
 
 const Game = memo(
@@ -785,6 +786,7 @@ const Game = memo(
     busy,
     installed,
     version,
+    known,
     update,
     consoleNames,
     tick,
@@ -794,7 +796,7 @@ const Game = memo(
     chosen,
     chosenReady,
     folders,
-  }: GameTileProps & { folders: boolean; chosen?: LibraryEntry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: LibraryEntry; busy?: LibraryEntry; installed: boolean; version?: string; update?: string; state: string; consoleNames: Record<string, string> }) {
+  }: GameTileProps & { folders: boolean; chosen?: LibraryEntry; chosenReady: boolean; tick: string; ticking: boolean; ticked: boolean; hidden: boolean; copy: Copy; gettable: boolean; ready?: LibraryEntry; busy?: LibraryEntry; installed: boolean; version?: string; known: boolean; update?: string; state: string; consoleNames: Record<string, string> }) {
     const now = useLauncherNow();
     // Read as the launcher is when it is pressed (the card is kept while its own ports don't change).
     const choose = (port: Entry) => {
@@ -865,7 +867,7 @@ const Game = memo(
                         <ScrollingText text={small} />
                       </span>
                     )}
-                    <TileLines entry={one} details={details} version={version} update={update} />
+                    <TileLines entry={one} details={details} version={version} known={known} update={update} />
                   </>
                 ) : (
                   <Mark copy={copy} marks={marks} installed={installedMarks} gettable={gettable} />
@@ -1010,6 +1012,7 @@ const Game = memo(
     a.busy === b.busy &&
     a.installed === b.installed &&
     a.version === b.version &&
+    a.known === b.known &&
     a.update === b.update &&
     a.tick === b.tick &&
     a.ticking === b.ticking &&

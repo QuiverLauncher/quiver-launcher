@@ -23,6 +23,7 @@ const savesAre = (info, fails = {}) =>
     ([info, fails]) => {
       const { invoke } = window.__TAURI_INTERNALS__;
       window.__picked = "/games/saves";
+      info = { keep: 10, ...info };
       window.__TAURI_INTERNALS__.invoke = (cmd, args) => {
         if (!cmd.startsWith("saves_") && cmd !== "pick_folder") return invoke(cmd, args);
         window.__calls.push({ cmd, args });
@@ -134,7 +135,7 @@ test("what the launcher refuses is said in the tab", async () => {
 test("the player can choose the folder, and go back to Quiver's choice", async () => {
   await savesAre({ places: [{ template: "abs:/games/saves", path: "/games/saves", exists: true }], from: "you", backups: [] });
   const panel = await openSaves();
-  await panel.getByText("You chose this folder.").waitFor();
+  await panel.getByText("Chosen for this app.").waitFor();
   await panel.getByRole("button", { name: "Choose folder" }).click();
   await page.waitForFunction(() => window.__calls.some((c) => c.cmd === "saves_choose"));
   assert.equal((await calls("saves_choose"))[0].path, "/games/saves");
