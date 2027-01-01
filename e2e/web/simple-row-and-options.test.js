@@ -116,15 +116,18 @@ test("Simple layout grows the first card however late its details come, and leav
     // Nothing kept from the page before, cleared before the app starts: Discover's lists are (browse-memory.ts), and
     // brought the first card in with no request to hold.
     await page.addInitScript(() => localStorage.clear());
+    // One route for every case, not one each: with requests still finishing as a route is taken off, Playwright can
+    // empty its list of routes again after the next one's on. Nothing was held then, and both cards came at once.
+    let held;
+    await page.route(/\/api\/v1\/(?!apps\/test-remake$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
     for (const { name, picks, focus, act } of cases) {
       // Opened again with the first card's app answered last: nothing but the second's own details till then, as what
       // the app looks up ahead (the page of the game that has the focus, Discover's lists) has the first's in it too.
       let answer;
-      const held = new Promise((resolve) => (answer = resolve));
-      await page.route(/\/api\/v1\/(?!apps\/test-remake$)/, async (route) => {
-        await held;
-        await route.continue();
-      });
+      held = new Promise((resolve) => (answer = resolve));
       await page.mouse.move(0, 0);
       await page.reload();
       await s.until(async () => (await grown()).join() === "true");
@@ -133,8 +136,8 @@ test("Simple layout grows the first card however late its details come, and leav
       await s.until(async () => (await cards.count()) === 2);
       assert.deepEqual(await grown(), [!picks, picks], `after ${name}, the ${picks ? "second card stays" : "first card is"} grown`);
       assert.deepEqual(await focused(), focus ? [!picks, picks] : [false, false], `after ${name}, the focus is ${focus ? "on the grown card" : "on neither"}`);
-      await page.unrouteAll({ behavior: "wait" });
     }
+    await page.unrouteAll({ behavior: "wait" });
   } finally {
     await s.close();
   }
