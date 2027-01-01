@@ -529,8 +529,7 @@ test("card menu and long Add to playlist submenu stay above controller hint bar 
     const panel = page.locator(".card-menu-panel");
     await panel.waitFor();
 
-    // Expand More so the main card menu grows tall, and verify it re-clamps strictly above the controller hint bar.
-    await panel.locator(".game-menu-more").click();
+    // The main card menu, opened low in the window, is kept above the controller hint bar.
     const addBtn = panel.locator('[data-sub="add"]');
     await addBtn.waitFor();
 

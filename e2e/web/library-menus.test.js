@@ -299,8 +299,6 @@ test("apps installed here but not in the library: each card is one stop, A opens
 // WebKit, here, would show it from :focus-visible alone; Chromium needs app.css's data-navigating, which this doesn't reach.
 test("after the mouse, a menu shows where the d-pad is", async () => {
   await page.locator(".library-tile").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await page.locator('[role="menu"] [role="menuitem"]').first().waitFor();
   // Not over the items, whose hover would look the same.
   await page.mouse.move(2, 2);
@@ -348,8 +346,6 @@ test("View options' card size slider: the d-pad's left and right size the cards 
 
 test("with the mouse, a submenu switches at once, unless the pointer is heading into the open one", async () => {
   await page.locator(".library-tile").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   const add = page.locator('.game-menu > [role="menuitem"]', { hasText: "Add to playlist" });
   const tags = page.locator('.game-menu > [role="menuitem"]', { hasText: "Tags" });
   await add.waitFor();
@@ -412,5 +408,143 @@ test("with the mouse, a submenu switches at once, unless the pointer is heading 
     assert.ok(diagToTags.afterMs >= 75, `kept Add to playlist open while heading into it before resting on Tags (switched after ${diagToTags.afterMs.toFixed(1)} ms)`);
   } finally {
     await app.execute(() => window.__stopSubmenuObserver?.());
+  }
+});
+
+// Test Port installed, with an update: the longest an app's menu usually gets.
+const withUpdate = (library = {}) => ({
+  state: {
+    settings: { library },
+    library: installed.library,
+    installs: { "entry_test-port": { version: "0.9.0", releasedAt: 1, folder: "test-port", executables: [], lastPlayed: Date.now() - 3600_000 } },
+  },
+  config: { os: "windows", arch: "x64" },
+});
+const testPort = (p) => p.locator('article[data-slug="test-port"]').first();
+/** A menu's own rows, top to bottom, its dividers as "---". */
+const rows = (menu) => menu.evaluate((el) => [...el.children].filter((c) => c.matches("hr, button")).map((c) => (c.tagName === "HR" ? "---" : c.innerText.trim())));
+/** Whether the focus is on the screen, above the controller hints. */
+const inSight = (a) =>
+  a.execute(() => {
+    const r = document.activeElement.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= (document.querySelector(".pad-hints")?.getBoundingClientRect().top ?? window.innerHeight);
+  });
+
+test("a library card's menu shows all it has at once: its update under Play, and its repository in Manage", async () => {
+  const s2 = await openApp(withUpdate());
+  try {
+    const p = s2.page;
+    await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+    await testPort(p).click({ button: "right" });
+    const menu = p.locator(".card-menu-panel > .game-menu");
+    await menu.waitFor();
+    assert.deepEqual(await rows(menu), ["Play", "Update to v1.0.0", "Skip this update", "---", "App page", "Open folder", "Manage", "---", "Add to playlist", "Tags", "Select"]);
+    await menu.locator('[data-sub="manage"]').click();
+    const manage = p.locator('.game-submenu[aria-label="Manage"]');
+    await manage.getByRole("menuitem", { name: "View on GitHub", exact: true }).waitFor();
+    assert.deepEqual((await rows(manage)).slice(-7), ["View on GitHub", "Hide from library", "---", "Uninstall", "Remove from library…", "---", "All options…"]);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+
+    // Skipped, there's nothing between Play and App page: no divider either.
+    await testPort(p).click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Skip this update" }).click();
+    await menu.waitFor({ state: "detached" });
+    await testPort(p).click({ button: "right" });
+    await menu.waitFor();
+    assert.deepEqual(await rows(menu), ["Play", "App page", "Open folder", "Manage", "---", "Add to playlist", "Tags", "Select"]);
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
+  }
+});
+
+// As small as the window goes, then shorter than the menu itself (a phone on its side).
+for (const [height, scrolls] of [[500, ".game-submenu"], [380, ".card-menu-panel"]]) {
+  test(`in a window ${height} tall, with the controller's hints, the d-pad reaches every row of the menu and of Manage`, async () => {
+    const s2 = await openApp({ ...withUpdate(), width: 760, height });
+    try {
+      const { page: p, app: a } = s2;
+      await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+      await reach.install(a);
+      await s2.emit("pads", ["Xbox Controller"]);
+      await p.locator(".pad-hints").waitFor();
+      await testPort(p).locator(".card-open").focus();
+      await testPort(p).click({ button: "right" });
+      const walk = async (menu, steps) => {
+        const seen = new Set([await focusIs(a)]);
+        for (let i = 0; i < steps; i++) {
+          await reach.press(a, "DPadDown");
+          assert.ok(await inSight(a), `${await focusIs(a)} is on the screen`);
+          seen.add(await focusIs(a));
+        }
+        assert.deepEqual([...seen], (await rows(menu)).filter((r) => r !== "---"));
+      };
+      const menu = p.locator(".card-menu-panel > .game-menu");
+      await menu.waitFor();
+      await walk(menu, 9);
+      await menu.locator('[data-sub="manage"]').focus();
+      await reach.press(a, "DPadRight");
+      const manage = p.locator('.game-submenu[aria-label="Manage"]');
+      await s2.until(async () => (await focusIs(a)) === "Choose executable");
+      assert.equal(await p.locator(scrolls).first().evaluate((el) => getComputedStyle(el).overflowY), "auto");
+      await walk(manage, 13);
+      // What opens from a list that scrolls is under its item, not cut off beside it.
+      await manage.locator('[data-sub="steam"]').focus();
+      await reach.press(a, "DPadRight");
+      await s2.until(async () => (await focusIs(a)) === "Launch through Quiver");
+      assert.ok(await inSight(a));
+      assert.equal(await p.locator('.game-submenu.below[aria-label="Add to Steam"]').count(), 1);
+      for (const on of ["Add to Steam", "Manage"]) {
+        await reach.press(a, "East");
+        await s2.until(async () => (await focusIs(a)) === on);
+      }
+      await reach.press(a, "East");
+      await menu.waitFor({ state: "detached" });
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  });
+}
+
+test("in the Simple layout, the menu in the card has the same order, and scrolls to its last row", async () => {
+  const s2 = await openApp(withUpdate({ layout: "row" }));
+  try {
+    const { page: p, app: a } = s2;
+    await p.locator(".bottom-row .library-tile[data-grown]").waitFor();
+    await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+    await testPort(p).click({ button: "right" });
+    const menu = p.locator(".card-inmenu .game-menu");
+    await menu.waitFor();
+    assert.deepEqual(await rows(menu), ["Update to v1.0.0", "Skip this update", "---", "Manage", "---", "Add to playlist", "Tags", "Select"]);
+    const lastInSight = () =>
+      a.execute(() => {
+        const [row, list] = [document.activeElement, document.querySelector(".card-inmenu-list")].map((el) => el.getBoundingClientRect());
+        return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
+      });
+    for (let i = 0; i < 6; i++) await p.keyboard.press("ArrowDown");
+    assert.equal(await focusIs(a), "Select");
+    assert.ok(await lastInSight());
+    await menu.locator('[data-sub="manage"]').focus();
+    await p.keyboard.press("ArrowRight");
+    await s2.until(async () => (await focusIs(a)) === "Choose executable");
+    await menu.getByRole("menuitem", { name: "View on GitHub", exact: true }).waitFor();
+    for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowDown");
+    assert.equal(await focusIs(a), "All options…");
+    assert.ok(await lastInSight());
+    await p.keyboard.press("ArrowLeft");
+    await s2.until(async () => (await focusIs(a)) === "Manage");
+    for (const sub of ["Add to playlist", "Tags"]) {
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await focusIs(a), sub);
+      await p.keyboard.press("ArrowRight");
+      await s2.until(async () => (await focusIs(a)) !== sub);
+      await p.keyboard.press("Escape");
+      await s2.until(async () => (await focusIs(a)) === sub);
+    }
+    assert.deepEqual(s2.errors, []);
+  } finally {
+    await s2.close();
   }
 });

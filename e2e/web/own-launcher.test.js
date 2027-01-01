@@ -36,8 +36,6 @@ test("set to go straight in, Play does, and Open app's launcher opens the app's 
     // The card's menu has it too.
     await page.keyboard.press("Escape");
     await page.locator('article[data-slug="test-port"]').first().click({ button: "right" });
-    // Under More, which holds the rest of its items.
-    await page.getByRole("menuitem", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Open app's launcher" }).waitFor();
     assert.deepEqual(own.errors, []);
   } finally {

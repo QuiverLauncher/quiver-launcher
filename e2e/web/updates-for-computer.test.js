@@ -29,8 +29,6 @@ const open = (releases, installs, config = onWindows) =>
 const looked = (s) => s.until(() => s.api.catalogQueries().some((q) => q.path === "catalog:releases"));
 const menu = async (s) => {
   await s.page.locator("article[data-slug]").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await s.page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   return s.page.locator('[role="menu"] [role="menuitem"]');
 };
 const installedFile = async (s) => {

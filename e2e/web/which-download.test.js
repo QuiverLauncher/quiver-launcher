@@ -50,8 +50,6 @@ const open = (path, release = RELEASE, signIn = false) =>
       await s.page.locator(".account-button").waitFor();
     }
     await s.page.locator("article[data-slug]").first().click({ button: "right" });
-    // Its other items are under More (card-menu.tsx).
-    await s.page.locator('.game-menu-more[aria-expanded="false"]').first().click();
     await s.page.locator('[role="menu"] [role="menuitem"]').filter({ hasText: "Install" }).first().click();
     await s.page.locator(".choose").waitFor();
     if (path) await s.page.locator(".choose").screenshot({ path });
@@ -162,8 +160,6 @@ const onLinux = (releases, installs = {}) =>
   });
 const clickMenu = async (s, text) => {
   await s.page.locator("article[data-slug]").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await s.page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await s.page.locator('[role="menu"] [role="menuitem"]').filter({ hasText: text }).first().click();
 };
 

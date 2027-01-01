@@ -38,8 +38,6 @@ const lastSet = () => page.evaluate(() => window.__calls.filter((c) => c.cmd ===
 /** The app's menu, open on a submenu. */
 async function openSubmenu(name) {
   await page.locator("article[data-slug]").first().click({ button: "right" });
-  // Its other items are under More (card-menu.tsx).
-  await page.locator('.game-menu-more[aria-expanded="false"]').first().click();
   await page.locator('[role="menu"] [role="menuitem"]', { hasText: name }).first().click();
 }
 const openFromMenu = async () => {
@@ -181,8 +179,6 @@ test("an update keeps to the files the player chose, over the catalog's", async 
   try {
     const p = s2.page;
     await p.locator("article[data-slug]").first().click({ button: "right" });
-    // Its other items are under More (card-menu.tsx).
-    await p.locator('.game-menu-more[aria-expanded="false"]').first().click();
     await p.locator('[role="menu"] [role="menuitem"]', { hasText: "Update to" }).click();
     await p.waitForFunction(() => window.__calls.some((c) => c.cmd === "install"));
     const request = await p.evaluate(() => window.__calls.find((c) => c.cmd === "install").args.request);
