@@ -153,10 +153,17 @@ test("apps that are in the library and hidden at once have a note of their own, 
     const s = await openDiscover(both, both);
     try {
       await s.page.getByRole("button", { name: view, exact: true }).click();
-      await s.page.getByLabel("Search the catalog").fill("tampered");
-      const card = s.page.locator(view === "Games" ? '[data-game-card="tampered-port"]' : 'article[data-slug="tampered-port"]');
+      const listed = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
+      const card = listed("tampered-port");
       const note = s.page.locator("p", { hasText: "1 app here is in your library and hidden." });
       const nothing = s.page.getByText("Nothing matches that search and those filters.");
+      // The whole list first, so its other card going means the search's own results are in. The note moves up then, and
+      // down in the Apps view as the matching games come in above it: a press held meanwhile would be let go off it.
+      await note.waitFor();
+      await listed("test-port").first().waitFor();
+      await s.page.getByLabel("Search the catalog").fill("tampered");
+      await listed("test-port").first().waitFor({ state: "detached" });
+      if (view === "Apps") await s.page.getByRole("region", { name: "Matching games" }).locator('[data-game="tampered-port"]').waitFor();
       await note.or(nothing).first().waitFor();
       await shot(s, `${view.toLowerCase()}-both-1`);
       assert.equal(await nothing.count(), 0);
