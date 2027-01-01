@@ -110,6 +110,12 @@ fn app_dirs(folder: &Path, key: &str) -> Vec<PathBuf> {
     dirs_in(folder).into_iter().filter(|(name, _)| dir_of(name, key)).map(|(_, path)| path).collect()
 }
 
+/// Whether the folder, and what it has of an app, can be read: one that can't looks as empty as one with nothing in it.
+pub fn readable(folder: &Path, id: &str) -> bool {
+    let reads = |dir: &Path| fs::read_dir(dir).is_ok_and(|mut entries| entries.all(|e| e.is_ok()));
+    reads(folder) && app_dirs(folder, &saves::store_name(id)).iter().all(|dir| reads(dir))
+}
+
 /// The files in these folders named like backups, newest number first.
 fn named(dirs: &[PathBuf]) -> Vec<(u64, String, PathBuf, u64)> {
     let mut out = vec![];
@@ -630,5 +636,21 @@ mod tests {
         assert_eq!(after.len(), KEEP);
         assert!(after[0].number > nums[0]);
         assert!(after[0].number < 9_999_999_999_999);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cant_be_read_isnt_taken_for_an_empty_one() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Game (game)");
+        fs::create_dir(&app).unwrap();
+        assert!(readable(dir.path(), "game") && !readable(&dir.path().join("gone"), "game"));
+        fs::set_permissions(&app, fs::Permissions::from_mode(0o000)).unwrap();
+        // An administrator reads it all the same.
+        let shut = fs::read_dir(&app).is_err();
+        let (this, other) = (readable(dir.path(), "game"), readable(dir.path(), "other"));
+        fs::set_permissions(&app, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!((this, other), (!shut, true));
     }
 }

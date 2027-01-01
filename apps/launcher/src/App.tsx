@@ -54,7 +54,7 @@ import { FORWARD, focusShownPage, moveFocus, pageArea, pageTo, toTop } from "./s
 import { StickyBack } from "./sticky-back";
 import { notifyScreenShown, useStickyShade } from "./sticky-shade";
 import { useFittingPlaceholder } from "./fitting-placeholder";
-import type { Replacement } from "./move-listing";
+import type { Replacement, Unchecked } from "./move-listing";
 import { captureFailure, track, trackScreen } from "./telemetry";
 import { reducedMotion, useEnterOnChange } from "./motion";
 import { TelemetryNotice, useTelemetrySetup } from "./telemetry-ui";
@@ -5459,7 +5459,7 @@ function MoveListingDialog({ entry, to, onClose }: { entry: Entry; to: Replaceme
   const account = useAccount();
   const [busy, setBusy] = useState(false);
   // The copies kept elsewhere couldn't be checked: the player says whether to go on without.
-  const [unchecked, setUnchecked] = useState<"cloud" | "folder" | null>(null);
+  const [unchecked, setUnchecked] = useState<Unchecked[]>([]);
   const [error, setError] = useState<string | null>(null);
   const old = entry.projectName;
   const name = to.name;
@@ -5470,9 +5470,9 @@ function MoveListingDialog({ entry, to, onClose }: { entry: Entry; to: Replaceme
     setBusy(true);
     setError(null);
     try {
-      const how = await moveToReplacement(entry.id, to, Boolean(unchecked));
+      const how = await moveToReplacement(entry.id, to, unchecked);
       if (how === "moved") return onClose();
-      if (how !== "stopped") setUnchecked(how);
+      if (how !== "stopped") setUnchecked([...new Set([...unchecked, ...how])]);
       setBusy(false);
     } catch (e) {
       captureFailure("move_listing", e);
@@ -5513,15 +5513,15 @@ function MoveListingDialog({ entry, to, onClose }: { entry: Entry; to: Replaceme
             <Trans>You&apos;re signed out, so Quiver can&apos;t check your account for newer cloud saves. If you use them, sign in before you move.</Trans>
           </p>
         )}
-        {unchecked && !error && (
-          <p className="text-[13px] text-strong" role="alert">
-            {unchecked === "folder" ? (
+        {(error ? [] : unchecked).map((where) => (
+          <p key={where} className="text-[13px] text-strong" role="alert">
+            {where === "folder" ? (
               <Trans>Quiver couldn&apos;t check the saves in your sync folder, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in the folder.</Trans>
             ) : (
               <Trans>Quiver couldn&apos;t check your cloud saves, so a newer copy may be there. Nothing was moved yet. If you move now, that copy stays in your account.</Trans>
             )}
           </p>
-        )}
+        ))}
         {error && (
           <p className="job-error text-[13px] text-danger" role="alert">
             {error}
@@ -5529,7 +5529,7 @@ function MoveListingDialog({ entry, to, onClose }: { entry: Entry; to: Replaceme
         )}
         <div className={ROW_CLASS}>
           <button type="button" className={`${BTN_PRIMARY} flex-1`} autoFocus disabled={busy} onClick={() => void move()}>
-            {busy ? <Trans comment="An app is being moved to its new listing">Moving…</Trans> : error ? <Trans>Try again</Trans> : unchecked ? <Trans comment="Moves an app to its new listing though newer saves kept elsewhere couldn't be checked">Move anyway</Trans> : <Trans comment="Moves an app to the listing that replaced its own">Move</Trans>}
+            {busy ? <Trans comment="An app is being moved to its new listing">Moving…</Trans> : error ? <Trans>Try again</Trans> : unchecked.length ? <Trans comment="Moves an app to its new listing though newer saves kept elsewhere couldn't be checked">Move anyway</Trans> : <Trans comment="Moves an app to the listing that replaced its own">Move</Trans>}
           </button>
           <button type="button" className={`${BTN_SECONDARY} flex-1`} disabled={busy} onClick={close}>
             <Trans>Cancel</Trans>

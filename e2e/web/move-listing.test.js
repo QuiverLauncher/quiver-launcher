@@ -37,10 +37,16 @@ function standInForSaves([HERE, token]) {
     saves_upload: ({ url }) => window.__put(url),
     saves_move: () => {
       if (window.__refuse) throw window.__refuse;
-      return 1;
     },
+    saves_move_finish: () => {},
+    // What can't be taken away is never in the way of a move, nor of finishing one.
+    saves_move_undo: () => {
+      throw "in use";
+    },
+    saves_folder_state: () => ({ hash: HERE, synced: null, os: "linux", there: false, readable: false, copies: [] }),
   };
   window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+    if (cmd === "write_state" && args.name === window.__unwritable) throw "disk full";
     if (!answers[cmd]) return invoke(cmd, args);
     window.__calls.push({ cmd, args });
     return answers[cmd](args);
@@ -103,16 +109,17 @@ test("moves the game to its new listing once the player says so, and its old sho
   await s.move();
   await page.getByText("Moved to Test Port. Your saves and settings came along.").waitFor();
   await page.getByRole("heading", { name: "Test Port" }).first().waitFor();
-  await s.until(async () => (await s.files()).movedApps?.[OLD] === NEW);
+  await s.until(async () => !(await s.files()).installs[NEW]?.unfinishedMove);
   const files = await s.files();
+  assert.deepEqual(files.movedApps, { [OLD]: NEW });
   assert.deepEqual(Object.keys(files.installs), [NEW]);
   const { movedFrom, launch, playTime, folder, version } = files.installs[NEW];
-  assert.deepEqual({ movedFrom, launch, playTime, folder, version }, { movedFrom: { ids: [OLD], asIs: true }, launch: install.launch, playTime: 7200, folder: "gone-port", version: "0.0.0" });
+  assert.deepEqual({ movedFrom, launch, playTime, folder, version }, { movedFrom: { asIs: true }, launch: install.launch, playTime: 7200, folder: "gone-port", version: "0.0.0" });
   assert.deepEqual(files.library.filter((i) => !i.removed).map((i) => [i.id, i.overrides?.tags]), [[NEW, ["Favourite"]]]);
   assert.deepEqual(files.collections[0].apps, [NEW]);
   const [{ of, to }] = await s.calls("saves_move");
   assert.deepEqual([of.id, of.folder, to.id, to.folder], [OLD, "gone-port", NEW, "gone-port"]);
-  assert.deepEqual(await s.calls("saves_retire"), [{ id: OLD, to: NEW }]);
+  assert.deepEqual(await s.calls("saves_move_finish"), [{ id: OLD, to: NEW, aside: true }]);
   // The new listing's release is an update, whatever number the old one had.
   await page.getByRole("button", { name: /^Update/ }).first().waitFor();
 
@@ -185,9 +192,33 @@ test("with both installed, or nothing installed, there's only the new listing to
   }
 });
 
+test("a move that couldn't all be written is finished at the next start, and the old shortcut works meanwhile", async () => {
+  const s = await open();
+  await s.page.evaluate(() => void (window.__unwritable = "collections"));
+  await s.ask();
+  await s.move();
+  await s.page.getByText("Moved to Test Port, but Quiver couldn't finish all of it.").waitFor();
+  const left = await s.files();
+  assert.deepEqual(left.installs[NEW].unfinishedMove, { from: OLD, slug: "test-port" });
+  assert.deepEqual(left.collections[0].apps, [OLD]);
+  await s.emit("shortcut-play", { request: 1, app: OLD, hidden: false });
+  await s.until(async () => (await s.calls("shortcut_start")).length === 1);
+  assert.equal((await s.calls("shortcut_start"))[0].id, NEW);
+
+  const { movedApps, ...kept } = left;
+  const next = await open({ ...kept, settings: { movedApps } });
+  await next.until(async () => !(await next.files()).installs[NEW].unfinishedMove);
+  const done = await next.files();
+  assert.deepEqual([done.collections[0].apps, done.movedApps], [[NEW], { [OLD]: NEW }]);
+  assert.deepEqual(await next.calls("saves_move_undo"), [{ but: [NEW] }], "its copies aren't leftovers");
+  assert.deepEqual(await next.calls("saves_move_finish"), [{ id: OLD, to: NEW, aside: true }]);
+  assert.deepEqual(next.errors, []);
+});
+
 test("the newest cloud saves are checked before the move, and kept for the new listing after it", async () => {
   // Another computer's copy under the old listing, which takes no more: both changed.
-  const s = await open({ signedIn: true, prepare: (api) => (api.cloudSaves.rows.push(copyOf(OLD, THERE)), api.cloudSaves.off.add(OLD)) });
+  // And a sync folder on a drive that isn't plugged in.
+  const s = await open({ signedIn: true, settings: { syncFolder: "/media/usb/Quiver Saves" }, prepare: (api) => (api.cloudSaves.rows.push(copyOf(OLD, THERE)), api.cloudSaves.off.add(OLD)) });
   const { page, api } = s;
   const question = page.getByRole("dialog", { name: "Which saves of Gone Port?" });
   // The account can't be reached: said, and nothing is moved unless the player goes on.
@@ -195,6 +226,7 @@ test("the newest cloud saves are checked before the move, and kept for the new l
   await s.ask();
   await s.move();
   await s.dialog.getByText(/couldn't check your cloud saves/).waitFor();
+  await s.dialog.getByText(/couldn't check the saves in your sync folder/).waitFor();
   await s.dialog.getByRole("button", { name: "Move anyway" }).waitFor();
   assert.deepEqual(Object.keys((await s.files()).installs), [OLD]);
   await page.unrouteAll();
@@ -231,11 +263,12 @@ test("a second computer's move meets the copies the first sent, and one that can
 });
 
 test("a moved game, and a shortcut from before, start in TV mode", async () => {
-  const moved = { ...install, version: "0.0.0", releasedAt: undefined, executables: ["gone"], movedFrom: { ids: [OLD], asIs: true } };
+  const moved = { ...install, version: "0.0.0", releasedAt: undefined, executables: ["gone"], movedFrom: { asIs: true }, unfinishedMove: { from: OLD, slug: "test-port" } };
   // The launcher closed right after the move was written: the rest of it is done as it starts.
-  const s = await open({ installs: { [NEW]: moved }, library: [...state.library, { id: NEW, slug: "test-port", addedAt: 1 }], settings: { tv: { style: "big" } }, config: { gameMode: true }, ready: ".tv-tab.selected" });
-  await s.until(async () => (await s.files()).movedApps?.[OLD] === NEW);
-  assert.deepEqual((await s.files()).library.filter((i) => !i.removed).map((i) => i.id), [NEW]);
+  const s = await open({ installs: { [NEW]: moved }, settings: { tv: { style: "big" } }, config: { gameMode: true }, ready: ".tv-tab.selected" });
+  await s.until(async () => !(await s.files()).installs[NEW].unfinishedMove);
+  const done = await s.files();
+  assert.deepEqual([done.library.filter((i) => !i.removed).map((i) => i.id), done.collections[0].apps, done.movedApps], [[NEW], [NEW], { [OLD]: NEW }]);
   await s.emit("shortcut-play", { request: 1, app: OLD, hidden: false });
   await s.until(async () => (await s.calls("shortcut_start")).length === 1);
   assert.equal((await s.calls("shortcut_start"))[0].id, NEW);

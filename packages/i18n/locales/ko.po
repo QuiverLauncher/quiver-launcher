@@ -9023,6 +9023,10 @@ msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "{n, plural, other {앱 #개}}를 옮겼어요."
 
 #: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}, but Quiver couldn't finish all of it. It tries again when it next starts."
+msgstr "{name}(으)로 옮겼지만 Quiver가 모두 마치지는 못했습니다. 다음에 시작할 때 다시 시도합니다."
+
+#: ../../apps/launcher/src/store.tsx
 msgid "Moved to {name}. Your saves and settings came along."
 msgstr "{name}(으)로 옮겼습니다. 세이브와 설정도 함께 옮겨졌습니다."
 

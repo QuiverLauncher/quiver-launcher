@@ -82,4 +82,5 @@ it is treated as a file from a stranger, as one from the account is ([cloud save
 
 The folder keeps backups by app, so a move to the listing that replaced an app's own (see
 [Cloud saves](cloud-saves.md#an-app-moved-to-its-new-listing)) checks the old listing's before it and the new one's
-after it, with the same question as before play. The old listing's backups stay in the folder.
+after it, with the same question as before play. The old listing's backups stay in the folder. A folder
+that isn't there or can't be read is said before the move, which Play doesn't do: the player can go on without it.

@@ -9023,6 +9023,10 @@ msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "{n, plural, one {# app spostata} other {# app spostate}}."
 
 #: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}, but Quiver couldn't finish all of it. It tries again when it next starts."
+msgstr "Spostato su {name}, ma Quiver non è riuscito a completare tutto. Riproverà al prossimo avvio."
+
+#: ../../apps/launcher/src/store.tsx
 msgid "Moved to {name}. Your saves and settings came along."
 msgstr "Passaggio a {name} completato. Salvataggi e impostazioni sono stati mantenuti."
 

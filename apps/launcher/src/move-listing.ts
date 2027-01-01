@@ -4,10 +4,11 @@
  * the old app's id to the new one's, with the player's settings, play time, artwork, tags and playlists, and a copy of
  * the save backups (saves_move.rs).
  *
- * `moveListing` does it a step at a time, so that it can stop at any of them: until the installs are written, the old
- * app is there to play as it was, and after it the new one is. The record written then also says which listings it came
- * from (`Install.movedFrom`), in the same file, so shortcuts made for the old one never lose the game. What's left after
- * that is done when the launcher next starts, if it closed in between (`unsettled`).
+ * `moveListing` does it, and the move counts once installs.json says so: until then the old app is there to play as it
+ * was, with its backups, and what was made ready for the new one is taken away again. In that same file the new record
+ * says what's left to do (`Install.unfinishedMove`): its place in the library, playlists and settings, and its backups.
+ * `finishMove` does that, as often as it takes, and the record goes once all of it is on the disk. Until then it also
+ * leads shortcuts made for the old app to the new one; after it, the settings do (`Settings.movedApps`).
  */
 import { msg } from "@lingui/core/macro";
 import { ApiError, type Detail, type Entry, type RemovedApp } from "@quiverlauncher/api";
@@ -21,10 +22,16 @@ import { Problem } from "./telemetry";
 
 export type Replacement = NonNullable<RemovedApp["replacement"]>;
 
+/** A move that counts, with something left to do. */
+export type Unfinished = { from: string; to: string; slug: string };
+type Installs = Record<string, Pick<Install, "unfinishedMove">>;
+export const unfinished = (installs: Installs): Unfinished[] => Object.entries(installs).flatMap(([to, install]) => (install.unfinishedMove ? [{ ...install.unfinishedMove, to }] : []));
+
 /** The app an id is now: itself while it's installed, else the one its listing was replaced by, and so on. */
-export function listedNow(id: string, moved: Record<string, string> | undefined, installs: Record<string, unknown>): string {
+export function listedNow(id: string, settled: Record<string, string> | undefined, installs: Installs): string {
+  const moved: Record<string, string> = { ...settled, ...Object.fromEntries(unfinished(installs).map((m) => [m.from, m.to])) };
   let now = id;
-  for (const seen = new Set<string>(); !Object.hasOwn(installs, now) && moved && Object.hasOwn(moved, now) && !seen.has(now); now = moved[now]) seen.add(now);
+  for (const seen = new Set<string>(); !Object.hasOwn(installs, now) && Object.hasOwn(moved, now) && !seen.has(now); now = moved[now]) seen.add(now);
   return now;
 }
 
@@ -33,14 +40,15 @@ export function listedNow(id: string, moved: Record<string, string> | undefined,
  * know (`versionKnown`): every release of the new one is its update, which the player takes, and a pin to a version the
  * new one may not have is an offer instead. Its programs stay the ones it starts with until then.
  */
-export function movedInstall(was: Install, id: string, old: Pick<Entry, "launcher"> | undefined, os: string): Install {
+export function movedInstall(was: Install, id: string, old: Pick<Entry, "launcher"> | undefined, os: string, slug: string): Install {
   const { version: _, releasedAt: __, releaseId: ___, checksum: ____, skip: _____, declined: ______, linuxNow: _______, differs: ________, keptSetup: _________, ...kept } = was;
   return {
     ...kept,
     version: "0.0.0",
     executables: startPatterns(was, old, os),
     ...(was.updates === "pinned" ? { updates: "ask" as const } : {}),
-    movedFrom: { ids: [...(was.movedFrom?.ids ?? []), id], asIs: true },
+    movedFrom: { asIs: true },
+    unfinishedMove: { from: id, slug },
   };
 }
 
@@ -87,6 +95,16 @@ export const withoutReplaced = (library: LibraryItem[], id: string): LibraryItem
     ? library.map((i) => (i.id === id ? { id, slug: i.slug, addedAt: i.addedAt, removed: true as const } : i))
     : library;
 
+/** The library after a move: the new app in it as the player had the old one, which stays only when it was installed again (`again`). */
+export function movedLibrary(library: LibraryItem[], { from, to, slug }: Unfinished, account: string | undefined, again = false): LibraryItem[] {
+  const [old, own] = [from, to].map((id) => library.find((i) => i.id === id));
+  const here = own && !own.removed;
+  // Done before.
+  if (here && (again || !old || (old.removed && !old.account))) return library;
+  const joined = [...library.filter((i) => i.id !== to), mergedItem(old, own, { id: to, slug }, account ?? own?.account ?? old?.account)];
+  return again ? joined : withoutReplaced(joined, from);
+}
+
 /** The playlists with `to` where `id` was. One that follows someone's is theirs. */
 export function inPlaylists(all: Collection[], id: string, to: string, account: string | undefined, followed = false): Collection[] {
   return all.some((c) => c.apps?.includes(id) || c.icon === id)
@@ -126,11 +144,30 @@ export function movedSettings(settings: Settings, id: string, to: Pick<Entry, "i
   return next;
 }
 
-/** Moves the settings don't know of yet: the launcher closed right after the installs were written. */
-export const unsettled = (installs: Record<string, Install>, settings: Pick<Settings, "movedApps">): { id: string; to: string }[] =>
-  Object.entries(installs).flatMap(([to, install]) =>
-    (install.movedFrom?.ids ?? []).filter((id) => !installs[id] && settings.movedApps?.[id] !== to).map((id) => ({ id, to })),
-  );
+/**
+ * The rest of a move that counts. Each part can be done again, and a part that fails keeps none of the others from
+ * being done. Its record goes only when all of it is on the disk; otherwise it's tried again at the next start.
+ */
+export async function finishMove(via: {
+  /** Puts the library, playlists and settings as they are after the move; `written` once they're on the disk. */
+  rest: () => void;
+  written: () => Promise<unknown>;
+  /** The copied backups become the new app's, and the old one's folder is set aside. */
+  saves: () => Promise<unknown>;
+  /** Takes the record of it away. */
+  done: () => void;
+  failed: (what: string, e: unknown) => void;
+}): Promise<boolean> {
+  via.rest();
+  const tried = async (what: string, work: () => Promise<unknown>) => work().then(() => true, (e: unknown) => (via.failed(what, e), false));
+  const [kept, saves] = [await tried("library, playlists or settings", via.written), await tried("save backups", via.saves)];
+  if (!kept || !saves) return false;
+  via.done();
+  return tried("record", via.written);
+}
+
+/** Somewhere the player's saves are also kept, that couldn't be checked for newer ones. */
+export type Unchecked = "cloud" | "folder";
 
 type Elsewhere = {
   /** The account's cloud saves, when they're on for this player. */
@@ -146,11 +183,13 @@ type Of = Pick<Entry, "id" | "projectName" | "launcher">;
 /**
  * Before a move: the saves here are brought in line with the old listing's copies in the account and the sync folder,
  * as Play does it, so a newer one made on another computer comes along, and the player chooses when both changed.
- * The saves here are backed up first; rejects with what to say when they can't be, or the app is running. "stopped":
- * they closed the question. "cloud" and "folder": that one couldn't be checked, or its copy not put in place.
+ * "stopped": they closed the question. Otherwise each of the two that couldn't be checked, or whose copy couldn't be
+ * put in place: one of them failing doesn't keep the other from being looked at. Play lets such a start go ahead; here
+ * the player is asked first.
  */
-export async function inLineBefore(of: SavesOf, entry: Of, { api, folder, ...via }: Elsewhere): Promise<"ok" | "stopped" | "cloud" | "folder"> {
-  await via.native.savesBackup(of, "update");
+export async function inLineBefore(of: SavesOf, entry: Of, { api, folder, ...via }: Elsewhere): Promise<"stopped" | Unchecked[]> {
+  const unchecked: Unchecked[] = [];
+  const failed = (met: { problem?: string; unreached?: string } | null) => !met || met.unreached !== undefined || met.problem !== undefined;
   if (api) {
     // The site takes no more copies of an app that left the catalog, which Play leaves at that. The ones it has can
     // still be read, and nothing is sent or removed there.
@@ -163,16 +202,21 @@ export async function inLineBefore(of: SavesOf, entry: Of, { api, folder, ...via
       },
       begin: async () => ({ status: "off" }),
     };
-    const met = await beforePlay(of, entry, { ...via, api: old });
-    if (!met.go) return "stopped";
-    if (met.unreached !== undefined || met.problem !== undefined) return "cloud";
+    const met = (await via.native.savesCloud(of).catch(() => null)) && (await beforePlay(of, entry, { ...via, api: old }));
+    if (met && !met.go) return "stopped";
+    if (failed(met)) unchecked.push("cloud");
   }
   if (folder) {
-    const met = await folderBeforePlay(of, entry, folder, via).catch(() => ({ go: true, problem: "" }));
+    const savesFolderState: typeof native.savesFolderState = async (...asked) => {
+      const state = await via.native.savesFolderState(...asked);
+      if (!state.there || !state.readable) throw new Error("the sync folder can't be read");
+      return state;
+    };
+    const met = await folderBeforePlay(of, entry, folder, { ...via, native: { ...via.native, savesFolderState } });
     if (!met.go) return "stopped";
-    if (met.problem !== undefined) return "folder";
+    if (failed(met)) unchecked.push("folder");
   }
-  return "ok";
+  return unchecked;
 }
 
 /**
@@ -182,8 +226,10 @@ export async function inLineBefore(of: SavesOf, entry: Of, { api, folder, ...via
  */
 export async function inLineAfter(of: SavesOf, entry: Of, { api, folder, ...via }: Elsewhere): Promise<"send" | "met" | "later"> {
   const cloud = async () => {
-    const state = api && (await via.native.savesCloud(of).catch(() => null));
-    if (!api || !state || state.off) return "met";
+    if (!api) return "met";
+    const state = await via.native.savesCloud(of).catch(() => null);
+    if (!state) return "later";
+    if (state.off) return "met";
     const mine = await within(api.mine(entry.id), 6000).catch(() => null);
     if (!mine?.on || !mine.allowed) return state.hash ? "later" : "met";
     if (!mine.copies.length) return "send";
@@ -195,9 +241,16 @@ export async function inLineAfter(of: SavesOf, entry: Of, { api, folder, ...via 
   return left;
 }
 
-/** Sends the newest backup to the new listing's cloud saves. False when it isn't there yet: it's sent later, as any other. */
-export const sentAfter = async (of: SavesOf, id: string, via: { api: CloudApi; native: typeof native }): Promise<boolean> =>
-  ["sent", null].includes(await sendCurrent(of, id, { ...via, manual: true }).catch(() => "later" as const));
+/**
+ * Sends the newest backup to the new listing's cloud saves. True only when it got there, or there's nothing to send: no
+ * saves, or the account has these. Anything else is sent later, as any other backup.
+ */
+export async function sentAfter(of: SavesOf, id: string, via: { api: CloudApi; native: typeof native }): Promise<boolean> {
+  const how = await sendCurrent(of, id, { ...via, manual: true }).catch(() => "later" as const);
+  if (how) return how === "sent";
+  const state = await via.native.savesCloud(of).catch(() => null);
+  return Boolean(state && (state.off || !state.hash || state.hash === state.synced));
+}
 
 /**
  * Whether a moved app's saves here were never compared with the copies kept elsewhere under its new listing, which may
@@ -206,25 +259,25 @@ export const sentAfter = async (of: SavesOf, id: string, via: { api: CloudApi; n
 export const unmet = async (install: Pick<Install, "movedFrom">, synced: string | null | undefined, copies: () => Promise<unknown[] | undefined>): Promise<boolean> =>
   Boolean(install.movedFrom) && !synced && Boolean((await copies())?.length);
 
-type State = { installs: Record<string, Install>; library: LibraryItem[] };
 export type MoveVia = {
   os: string;
-  /** What's kept now, as it stands at each step. */
-  now: () => State;
+  /** What's installed, as it stands at each step. */
+  now: () => Record<string, Install>;
   app: (slug: string) => Promise<Detail>;
   /** Whether this device can run the new app. */
   runs: (entry: Entry) => boolean;
-  /** Backs the saves up and copies every backup to the new app's; the old one's stay. */
-  saves: (entry: Entry, was: Install) => Promise<unknown>;
-  /** The library with the new app in it, the old one still there. */
-  joined: (library: LibraryItem[], entry: Entry) => LibraryItem[];
-  record: (was: Install) => Install;
-  write: {
-    (name: "library", value: LibraryItem[]): Promise<unknown>;
-    (name: "installs", value: Record<string, Install>): Promise<unknown>;
-  };
-  /** The move is on the disk: the launcher goes on with it. */
-  moved: (detail: Detail) => void;
+  /** Backs the saves up and makes copies of every backup for the new app, apart from both apps' own. Done again, it starts over. */
+  copy: (entry: Entry, was: Install) => Promise<unknown>;
+  /** Takes those copies away. */
+  undo: () => Promise<unknown>;
+  /** `inLineBefore`, where saves are kept at all. */
+  inLine: (was: Install) => Promise<"stopped" | Unchecked[]>;
+  /** What the player already knows couldn't be checked, and goes on without. */
+  told: Unchecked[];
+  record: (was: Install, entry: Entry) => Install;
+  write: (installs: Record<string, Install>) => Promise<unknown>;
+  /** The move counts: the launcher goes on with it. */
+  moved: (entry: Entry) => void;
 };
 
 /** What's asked of the site before anything is touched: the very app that was named, still in the catalog. */
@@ -241,30 +294,36 @@ async function replacementOf(to: Replacement, via: Pick<MoveVia, "app" | "runs" 
 }
 
 /**
- * Moves `id`'s install to the listing that replaced it, neither being played, installed or moved meanwhile. Rejects with what to say when it can't: the old app is then as
- * it was, and it can be tried again.
+ * Moves `id`'s install to the listing that replaced it, neither being played, installed or moved meanwhile. Resolves to
+ * the new app, or to why it stopped (`inLineBefore`); rejects with what to say when it can't. The old app is then as it
+ * was, every backup it had is there, and it can be tried again.
  */
-export async function moveListing(id: string, to: Replacement, via: MoveVia): Promise<Entry> {
+export async function moveListing(id: string, to: Replacement, via: MoveVia): Promise<Entry | "stopped" | Unchecked[]> {
   const check = () => {
-    const was = via.now().installs[id];
+    const was = via.now()[id];
     if (!was) throw new Problem(msg`This app isn't installed any more.`);
     const name = to.name;
-    if (via.now().installs[to.id]) throw new Problem(msg`${name} is installed too, so nothing was moved.`);
+    if (via.now()[to.id]) throw new Problem(msg`${name} is installed too, so nothing was moved.`);
     return was;
   };
   check();
-  const detail = await replacementOf(to, via);
+  // Before anything here is touched: most of what stops a move is known by now.
+  const { entry } = await replacementOf(to, via);
   const was = check();
-  await via.saves(detail.entry, was);
-  // The new app is in the library first: an install with no app there would be out of sight.
-  const before = via.now().library;
+  let counts = false;
   try {
-    await via.write("library", via.joined(before, detail.entry));
-    await via.write("installs", withMoved(via.now().installs, id, to.id, via.record));
-  } catch (e) {
-    await via.write("library", via.now().library).catch(() => {});
-    throw new Problem(msg`Quiver couldn't save the move, so nothing was changed. Check the disk has space and try again.`, { cause: e });
+    // First, so that the saves as they are now are backed up before any are put in their place, and again with those.
+    await via.copy(entry, was);
+    const met = await via.inLine(was);
+    if (met === "stopped" || met.some((where) => !via.told.includes(where))) return met;
+    await via.copy(entry, was);
+    await via.write(withMoved(via.now(), id, to.id, (i) => via.record(i, entry))).catch((e: unknown) => {
+      throw new Problem(msg`Quiver couldn't save the move, so nothing was changed. Check the disk has space and try again.`, { cause: e });
+    });
+    counts = true;
+  } finally {
+    if (!counts) await via.undo().catch(() => {});
   }
-  via.moved(detail);
-  return detail.entry;
+  via.moved(entry);
+  return entry;
 }

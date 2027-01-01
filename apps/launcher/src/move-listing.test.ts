@@ -1,10 +1,10 @@
 import { ApiError, type Detail, type Entry } from "@quiverlauncher/api";
 import { expect, it, vi } from "vitest";
 import type { CloudApi, CloudCopy, CloudMine } from "./cloud-saves";
-import { inLineAfter, inLineBefore, inPlaylists, listedNow, mergedItem, movedInstall, movedSettings, moveListing, sentAfter, unmet, unsettled, withMoved, withoutReplaced, type MoveVia } from "./move-listing";
+import { finishMove, inLineAfter, inLineBefore, inPlaylists, listedNow, mergedItem, movedInstall, movedLibrary, movedSettings, moveListing, sentAfter, unfinished, unmet, withMoved, withoutReplaced, type MoveVia, type Unfinished } from "./move-listing";
 import type { native, SaveBackup, SavesCloud, SavesOf } from "./native";
 import type { Install, LibraryItem, Settings } from "./store";
-import { joinAccount, changesFrom } from "./sync";
+import { joinAccount, changesFrom, type Collection } from "./sync";
 
 const entry = (id: string, more: Partial<Entry> = {}) => ({ id, slug: `${id}-slug`, projectName: id, supportedOS: ["windows"], launcher: { folderName: id, filesToAdd: [], preferredExecutables: { windows: [`${id}.exe`] } }, ...more }) as unknown as Entry;
 const to = { id: "b", slug: "b-slug", name: "New Listing" };
@@ -14,62 +14,185 @@ const install: Install = {
 };
 const item: LibraryItem = { id: "a", slug: "a-slug", addedAt: 3, account: "me", overrides: { name: "Mine", tags: ["fun"], pictures: { cover: "art/a.png" } } as LibraryItem["overrides"] };
 
-/** A launcher with the old listing installed: what's on its disk, and the move's way to it. */
-function world(more: Partial<MoveVia> & { installs?: Record<string, Install>; library?: LibraryItem[] } = {}) {
-  const disk = { installs: more.installs ?? { a: install }, library: more.library ?? [item] };
-  const live = { ...disk };
+const old = entry("a");
+const all = [{ key: "1", name: "Mine", tags: [], consoles: [], apps: ["x", "a"] }] as unknown as Collection[];
+type Disk = { installs: Record<string, Install>; library: LibraryItem[]; collections: Collection[]; settings: Settings; saves: Record<string, string[]>; stage?: string[] };
+const full = () => new Error("disk full");
+
+/**
+ * A launcher with the old listing installed and ten backups of it: what's on its disk, and the move's way to it. Each
+ * change to the disk is a step, and the `stop`th fails: that one alone, or with `crash` everything after it too.
+ */
+function world(more: Partial<MoveVia> & { installs?: Record<string, Install>; stop?: number; crash?: boolean } = {}) {
+  const disk: Disk = {
+    installs: more.installs ?? { a: install }, library: [item], collections: all, settings: {} as Settings,
+    saves: { a: Array.from({ length: 10 }, (_, n) => `a${n}`), b: ["b0"] },
+  };
+  const before = structuredClone(disk);
   const steps: string[] = [];
+  let [left, dead] = [more.stop ?? Infinity, false];
+  const change = async (what: string, how: () => void) => {
+    if (dead || left-- === 0) {
+      dead = Boolean(more.crash);
+      throw full();
+    }
+    steps.push(what);
+    how();
+  };
+  // What the launcher has in memory, read from the disk as it starts.
+  let live = disk;
+  let sent: Partial<Record<string, { value: unknown; how: Promise<unknown> }>> = {};
+  const start = () => {
+    live = structuredClone(disk);
+    sent = Object.fromEntries((["library", "collections", "settings", "installs"] as const).map((name) => [name, { value: live[name], how: Promise.resolve() }]));
+  };
+  const write = (name: "installs" | "library" | "collections" | "settings", value = live[name]) => change(name, () => void Object.assign(disk, structuredClone({ [name]: value })));
+  const undo = vi.fn(() => change("undo", () => delete disk.stage));
+  const finish = (move: Unfinished, again = false) => {
+    const { from, to } = move;
+    return finishMove({
+      rest: () =>
+        void Object.assign(live, {
+          library: movedLibrary(live.library, move, "me", again),
+          ...(again ? {} : { collections: inPlaylists(live.collections, from, to, "me"), settings: movedSettings(live.settings, from, { id: to, slug: move.slug }) }),
+        }),
+      // As `usePersist`: each file when it changed, once, and how that went.
+      written: () =>
+        Promise.all(
+          (["library", "collections", "settings", "installs"] as const).map((name) => {
+            if (sent[name]?.value !== live[name]) sent[name] = { value: live[name], how: write(name) };
+            return sent[name]!.how;
+          }),
+        ),
+      // As saves_move.rs, whose own steps its own tests stop at: no stage, nothing to do.
+      saves: () =>
+        change("saves", () => {
+          if (!disk.stage) return;
+          disk.saves[to] = [...new Set([...(disk.saves[to] ?? []), ...disk.stage])];
+          if (!again) (disk.saves[`${from}.moved-1`] = disk.saves[from]), delete disk.saves[from];
+          delete disk.stage;
+        }),
+      done: () => {
+        const { unfinishedMove: _, ...rest } = live.installs[to];
+        live.installs = { ...live.installs, [to]: rest as Install };
+      },
+      failed: () => {},
+    });
+  };
   const via = {
     os: "windows",
-    now: () => live,
+    now: () => live.installs,
     app: vi.fn(async () => ({ entry: entry("b") }) as unknown as Detail),
     runs: () => true,
-    saves: vi.fn(async () => void steps.push("saves")),
-    joined: (l: LibraryItem[], e: Entry) => [...l.filter((i) => i.id !== e.id), mergedItem(l.find((i) => i.id === "a"), l.find((i) => i.id === e.id), e, "me")],
-    record: (was: Install) => movedInstall(was, "a", entry("a"), "windows"),
-    write: vi.fn(async (name: "library" | "installs", value: never) => {
-      steps.push(name);
-      disk[name] = value;
-    }) as unknown as MoveVia["write"],
-    moved: vi.fn(() => void steps.push("moved")),
+    copy: vi.fn(() => change("copy", () => void (disk.stage = [...disk.saves.a]))),
+    undo,
+    inLine: vi.fn(async () => [] as Awaited<ReturnType<MoveVia["inLine"]>>),
+    told: [],
+    record: (was: Install, e: Entry) => movedInstall(was, "a", old, "windows", e.slug),
+    write: (installs: Record<string, Install>) => write("installs", installs),
+    moved: vi.fn((e: Entry) => void (live.installs = withMoved(live.installs, "a", e.id, (was) => movedInstall(was, "a", old, "windows", e.slug)))),
     ...more,
   } satisfies MoveVia;
-  return { disk, steps, via, before: structuredClone(disk) };
+  start();
+  const move = async () => {
+    const how = await moveListing("a", to, via);
+    if (typeof how === "object" && "slug" in how) await finish({ from: "a", to: how.id, slug: how.slug });
+    return how;
+  };
+  /** The launcher started again, with the disk working: what it does before anything else. */
+  const restart = async () => {
+    [left, dead] = [Infinity, false];
+    start();
+    const moves = unfinished(live.installs);
+    if (!moves.length) delete disk.stage;
+    for (const m of moves) await finish(m, Boolean(live.installs[m.from]));
+  };
+  return { disk, steps, via, before, move, restart };
 }
 
 it("moves the install, its folder and what the player chose, as a version Quiver doesn't know", async () => {
-  const { disk, steps, via } = world();
-  await moveListing("a", to, via);
-  // The saves first, then the new app in the library, then the one file that moves the install.
-  expect(steps).toEqual(["saves", "library", "installs", "moved"]);
+  const { disk, steps, via, move } = world();
+  await move();
+  // The copies twice, as the cloud's may have come in between, then the one file that makes it count, then the rest.
+  expect(steps).toEqual(["copy", "copy", "installs", "library", "collections", "settings", "installs", "saves", "installs"]);
+  expect(via.undo).not.toHaveBeenCalled();
   expect(disk.installs).toEqual({
     b: {
       version: "0.0.0", folder: "Game", dir: "D:/Games/Game", executables: ["a.exe"], pick: "*win*", filename: "game-win.zip", playTime: 3600, lastPlayed: 9, installedAt: 1,
-      launch: { command: "%command% -x" }, updates: "ask", copies: { rom: { path: "x" } }, files: ["portable.txt"], movedFrom: { ids: ["a"], asIs: true },
+      launch: { command: "%command% -x" }, updates: "ask", copies: { rom: { path: "x" } }, files: ["portable.txt"], movedFrom: { asIs: true },
     },
   });
   expect(disk.library.find((i) => i.id === "b")).toMatchObject({ slug: "b-slug", addedAt: 3, overrides: { name: "Mine", tags: ["fun"], pictures: { cover: "art/a.png" } }, pending: { added: true } });
+  expect(disk.library.find((i) => i.id === "a")?.removed).toBe(true);
+  expect(disk.collections[0].apps).toEqual(["x", "b"]);
+  expect(disk.settings.movedApps).toEqual({ a: "b" });
 });
 
-it("leaves the old app as it was when any step fails, and can be tried again", async () => {
-  const full = () => Promise.reject(new Error("disk full"));
-  const offline = vi.fn(() => Promise.reject(new ApiError(503, "down")));
-  for (const broken of [{ app: offline }, { saves: full }, { write: full as never }]) {
-    const { disk, via, before } = world(broken);
-    await expect(moveListing("a", to, via)).rejects.toThrow();
-    expect(disk).toEqual(before);
-    expect(via.moved).not.toHaveBeenCalled();
+it("whichever step fails or is the last before a crash, the game is there to play, and the rest is done later", async () => {
+  for (const crash of [false, true])
+    for (let stop = 0; ; stop++) {
+      const at = `${crash ? "crash" : "failure"} at step ${stop}`;
+      const w = world({ stop, crash });
+      const failed = await w.move().then(() => false, () => true);
+      const here = Object.keys(w.disk.installs);
+      const counts = here[0] === "b";
+      expect(here, at).toHaveLength(1);
+      expect(failed, at).toBe(!counts);
+      // Before it counts nothing but the copies was made; from then on the old shortcut leads to the new app.
+      if (!counts) expect({ ...w.disk, stage: undefined }, at).toEqual({ ...w.before, stage: undefined });
+      expect(listedNow("a", w.disk.settings.movedApps, w.disk.installs), at).toBe(here[0]);
+      for (const _ of [1, 2]) {
+        await w.restart();
+        const { installs, library, collections, settings, saves, stage } = w.disk;
+        expect(stage, at).toBeUndefined();
+        if (!counts) expect(w.disk, at).toEqual(w.before);
+        else {
+          expect(unfinished(installs), at).toEqual([]);
+          expect([library.filter((i) => !i.removed).map((i) => i.id), collections[0].apps, settings.movedApps], at).toEqual([["b"], ["x", "b"], { a: "b" }]);
+          expect(saves, at).toEqual({ b: ["b0", ...w.before.saves.a], "a.moved-1": w.before.saves.a });
+        }
+      }
+      if (!counts) await w.move();
+      expect(Object.keys(w.disk.installs), at).toEqual(["b"]);
+      if (stop > w.steps.length) break;
+    }
+});
+
+it("stops for the player's word before anything counts, and takes the copies away again", async () => {
+  for (const [met, told, moves] of [["stopped", [], false], [["cloud", "folder"], [], false], [["cloud", "folder"], ["cloud"], false], [["folder"], ["cloud", "folder"], true]] as const) {
+    const w = world({ inLine: async () => (met === "stopped" ? met : [...met]), told: [...told] });
+    const how = await w.move();
+    expect(Object.keys(w.disk.installs)).toEqual([moves ? "b" : "a"]);
+    if (!moves) expect([how, w.disk]).toEqual([met, w.before]);
   }
-  // The library was written and the installs can't be: it's put back.
-  const { disk, via, before } = world();
-  const write = via.write as unknown as ReturnType<typeof vi.fn>;
-  const whole = write.getMockImplementation()!;
-  write.mockImplementation(async (name: string, value: never) => (name === "installs" ? full() : whole(name, value)));
-  await expect(moveListing("a", to, via)).rejects.toThrow(/couldn't save the move/);
-  expect(disk).toEqual(before);
-  write.mockImplementation(whole);
-  await moveListing("a", to, via);
-  expect(Object.keys(disk.installs)).toEqual(["b"]);
+});
+
+it("looks for the new listing before the saves are touched", async () => {
+  const inLine = vi.fn(async () => []);
+  const { steps, move } = world({ app: () => Promise.reject(new ApiError(503, "down")), inLine });
+  await expect(move()).rejects.toThrow(/couldn't reach the catalog/);
+  expect(steps).toEqual([]);
+  expect(inLine).not.toHaveBeenCalled();
+});
+
+it("leads an old id to the one place it went last, when its app was installed again and moved elsewhere", async () => {
+  const w = world();
+  await w.move();
+  const settings = movedSettings(w.disk.settings, "a", { id: "c", slug: "c-slug" });
+  const installs = { ...w.disk.installs, c: w.disk.installs.b };
+  expect(listedNow("a", settings.movedApps, installs)).toBe("c");
+  // At every start from then on.
+  expect(unfinished(installs)).toEqual([]);
+});
+
+it("leaves the old app in the library when it was installed again before the move was finished", async () => {
+  const w = world({ stop: 3, crash: true });
+  await w.move();
+  w.disk.installs.a = install;
+  await w.restart();
+  expect(w.disk.library.filter((i) => !i.removed).map((i) => i.id)).toEqual(["a", "b"]);
+  expect([w.disk.collections[0].apps, w.disk.saves.a]).toEqual([["x", "a"], w.before.saves.a]);
+  expect(unfinished(w.disk.installs)).toEqual([]);
 });
 
 it("moves nothing to an app that isn't the one named, left the catalog, has nothing for this system, or is installed", async () => {
@@ -83,10 +206,10 @@ it("moves nothing to an app that isn't the one named, left the catalog, has noth
     [{ installs: { a: install, b: { ...install, folder: "Other" } } }, /installed too/],
   ];
   for (const [how, why] of cases) {
-    const { disk, via, before } = world(how);
-    await expect(moveListing("a", to, via)).rejects.toThrow(why);
+    const { disk, before, steps, move } = world(how);
+    await expect(move()).rejects.toThrow(why);
     expect(disk).toEqual(before);
-    expect(via.saves).not.toHaveBeenCalled();
+    expect(steps).toEqual([]);
   }
 });
 
@@ -133,18 +256,15 @@ it("moves every setting kept by app, and remembers where the old one went", () =
 
 it("finds the app a shortcut made for the old listing starts", () => {
   const moved = { z: "a", a: "b" };
-  expect(listedNow("a", moved, { b: 1 })).toBe("b");
-  expect(listedNow("z", moved, { b: 1 })).toBe("b");
-  expect(listedNow("a", moved, { a: 1, b: 1 })).toBe("a");
+  const b = install;
+  expect(listedNow("a", moved, { b })).toBe("b");
+  expect(listedNow("z", moved, { b })).toBe("b");
+  expect(listedNow("a", moved, { a: b, b })).toBe("a");
   expect(listedNow("other", moved, {})).toBe("other");
   expect(listedNow("constructor", {}, {})).toBe("constructor");
   expect(["a", "b"]).toContain(listedNow("a", { a: "b", b: "a" }, {}));
-});
-
-it("knows of a move the launcher closed in the middle of", () => {
-  const installs = withMoved({ a: install }, "a", "b", (was) => movedInstall(was, "a", entry("a"), "windows"));
-  expect(unsettled(installs, {})).toEqual([{ id: "a", to: "b" }]);
-  expect(unsettled(installs, { movedApps: { a: "b" } })).toEqual([]);
+  // Before the settings know of it, the install does.
+  expect(listedNow("z", { z: "a" }, { b: { ...b, unfinishedMove: { from: "a", slug: "b-slug" } } })).toBe("b");
 });
 
 const [A, B, C] = ["a", "b", "c"].map((x) => x.repeat(64));
@@ -186,35 +306,60 @@ const archived = { allowed: false };
 it("before a move, brings in newer saves from the old listing's copies in the account, which the site only lets be read", async () => {
   // Not changed here since they last matched: the newer one is put in place, as Play does.
   const newer = account({ synced: A }, [copy(B)], archived);
-  expect(await inLineBefore(of, entry("a"), newer.via)).toBe("ok");
+  expect(await inLineBefore(of, entry("a"), newer.via)).toEqual([]);
   expect(newer.ask).not.toHaveBeenCalled();
   expect(newer.here.hash).toBe(B);
   // Both changed: the player says, and closing the question moves nothing.
   const both = account({ hash: C, synced: A }, [copy(B)], archived);
   expect(await inLineBefore(of, entry("a"), both.via)).toBe("stopped");
   both.ask.mockResolvedValue("here");
-  expect(await inLineBefore(of, entry("a"), both.via)).toBe("ok");
+  expect(await inLineBefore(of, entry("a"), both.via)).toEqual([]);
   expect(both.here.hash).toBe(C);
-  // The saves here are backed up before any are put in their place, and nothing is while the game runs.
-  expect(newer.files.savesBackup).toHaveBeenCalledWith(of, "update");
-  const running = account({ synced: A }, [copy(B)], archived);
-  running.files.savesBackup.mockRejectedValue("Close the app first.");
-  await expect(inLineBefore(of, entry("a"), running.via)).rejects.toBe("Close the app first.");
-  expect(running.files.savesRestore).not.toHaveBeenCalled();
   // Nothing of the old listing's in the account is added to or removed.
   for (const { api } of [newer, both]) expect([api.begin, api.remove].flatMap((f) => f.mock.calls)).toEqual([]);
 });
 
-it("before a move, says when the copies in the account couldn't be checked or put in place", async () => {
-  expect(await inLineBefore(of, entry("a"), account({}, [], new Error("offline")).via)).toBe("cloud");
-  expect(await inLineBefore(of, entry("a"), account({}, [], null).via)).toBe("cloud");
+it("before a move, looks in the account and the sync folder each on its own, and says which couldn't be checked", async () => {
+  const offline = new Error("offline");
+  const folder = (state: object | Error) => vi.fn(async () => {
+    if (state instanceof Error) throw state;
+    return { hash: A, synced: null, os: "windows", there: true, readable: true, copies: [], ...state };
+  });
+  const before = (from: ReturnType<typeof account>, looked: ReturnType<typeof folder>, more = {}) => {
+    Object.assign(from.files, { savesFolderState: looked });
+    return inLineBefore(of, entry("a"), { ...from.via, folder: "D:/Sync", ...more });
+  };
+  const answers: [Error | null | undefined, object | Error, string[]][] = [
+    [undefined, {}, []],
+    // A drive that isn't plugged in, a folder that can't be opened, and one that fails.
+    [undefined, { there: false }, ["folder"]],
+    [undefined, { readable: false }, ["folder"]],
+    [undefined, offline, ["folder"]],
+    [offline, {}, ["cloud"]],
+    [null, {}, ["cloud"]],
+    [offline, { there: false }, ["cloud", "folder"]],
+  ];
+  for (const [answer, state, unchecked] of answers) {
+    const looked = folder(state);
+    expect(await before(account({}, [], answer), looked)).toEqual(unchecked);
+    expect(looked).toHaveBeenCalled();
+  }
+  // The folder's newer saves come along though the account can't be reached.
+  const there = account({ synced: A }, [copy(B)], offline);
+  Object.assign(there.files, { savesFolderTake: vi.fn(async () => backup(B, "9.zip")), savesFolderSynced: vi.fn(async () => {}) });
+  expect(await before(there, folder({ synced: A, copies: [backup(B)] }))).toEqual(["cloud"]);
+  expect(there.here.hash).toBe(B);
+  // Nor is it checked when the saves here can't be read, or the account's copy can't be put in place.
+  const unread = account({}, []);
+  unread.files.savesCloud.mockRejectedValue("no");
+  expect(await inLineBefore(of, entry("a"), unread.via)).toEqual(["cloud"]);
   const gone = account({ synced: A }, [copy(B)], archived);
   gone.api.download.mockRejectedValue(new Error("gone"));
-  expect(await inLineBefore(of, entry("a"), gone.via)).toBe("cloud");
+  expect(await inLineBefore(of, entry("a"), gone.via)).toEqual(["cloud"]);
   expect(gone.here.hash).toBe(A);
   // Switched off for this app, or for every app: nothing to check.
-  expect(await inLineBefore(of, entry("a"), account({ off: true }, [copy(B)]).via)).toBe("ok");
-  expect(await inLineBefore(of, entry("a"), { ...account({}, []).via, api: null })).toBe("ok");
+  expect(await inLineBefore(of, entry("a"), account({ off: true }, [copy(B)]).via)).toEqual([]);
+  expect(await inLineBefore(of, entry("a"), { ...account({}, []).via, api: null })).toEqual([]);
 });
 
 it("after a move, sends the newest backup to the new listing, or keeps it for later", async () => {
@@ -229,6 +374,16 @@ it("after a move, sends the newest backup to the new listing, or keeps it for la
     none.api.begin.mockResolvedValue({ status } as never);
     expect(await sentAfter(of, "b", none.via)).toBe(false);
   }
+  // No backup matches the saves as they are: nothing was sent, and that's not "sent".
+  const unmatched = account({}, []);
+  unmatched.files.savesInfo.mockResolvedValue({ places: [], from: "found", backups: [backup(B)] });
+  expect(await sentAfter(of, "b", unmatched.via)).toBe(false);
+  expect(unmatched.api.begin).not.toHaveBeenCalled();
+  // What's there already, or no saves at all, leaves nothing to send.
+  for (const state of [{ synced: A }, { hash: null }]) expect(await sentAfter(of, "b", account(state, []).via)).toBe(true);
+  const unread = account({}, []);
+  unread.files.savesCloud.mockRejectedValue("no");
+  expect([await inLineAfter(of, entry("b"), unread.via), await sentAfter(of, "b", unread.via)]).toEqual(["later", false]);
   const off = account({ off: true }, []);
   expect(await inLineAfter(of, entry("b"), off.via)).toBe("met");
   expect(off.api.begin).not.toHaveBeenCalled();
@@ -241,7 +396,7 @@ it("after a second computer's move, asks between its saves and the copies the fi
   expect(second.api.begin).not.toHaveBeenCalled();
   expect(second.here.hash).toBe(C);
   // Until it's answered, no backup of this computer's goes up as the newest.
-  const moved = { movedFrom: { ids: ["a"] } };
+  const moved = { movedFrom: {} };
   const copies = async () => [copy(B)];
   expect(await unmet(moved, null, copies)).toBe(true);
   expect(await unmet(moved, C, copies)).toBe(false);

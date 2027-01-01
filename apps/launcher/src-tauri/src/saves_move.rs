@@ -1,15 +1,21 @@
 //! An app's save backups and what Quiver knows of its saves, taken over by the app that replaced its listing
 //! (move-listing.ts). The saves themselves aren't touched: the game's folder stays where it is. Backups are kept by
-//! app, so the new listing's folder gets a copy of each, checked file by file, and the old folder is only set aside
-//! once every one is there. Nothing is deleted: the old set stays on the disk, under a name no app has.
+//! app, so the new listing gets a copy of each, checked file by file.
 //!
-//! Each step can be done again: a copy that's there already is left as it is.
-use crate::saves::{self, State};
+//! The copies wait in a folder of their own (the stage, `<new listing>.moving`) until the move counts, which is when
+//! installs.json says so. Until then neither listing's backups change, and undoing it all is removing that folder
+//! (`undo`). After it, `finish` puts them in place by renames alone and sets the old folder aside. It goes on from
+//! wherever it was stopped, and the stage goes last, so no stage means it's done. While there is one, no app's oldest
+//! backup makes way for a new one (`saves::kept`). Nothing of the player's is ever deleted or written over.
+use crate::saves::{self, Manifest, State};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 const FAILED: &str = "Couldn't copy your save backups. Check the disk has space and try again.";
+/// Backups the move itself can add: one of the new listing's own places, and where another computer moved first, its
+/// copy and the saves that one takes the place of. None of them pushes out one that was there.
+const ROOM: usize = 3;
 
 /// Whether each of `used` is among `places`, or in a folder that is.
 fn covered(used: &[String], places: &[String]) -> bool {
@@ -45,48 +51,31 @@ fn carried(from: State, to: State, used: &[String], catalog: &[String]) -> State
     state
 }
 
-/// The same backup in `store`, whole.
-fn there(store: &Path, at: u64, hash: &str) -> bool {
-    saves::list(store).iter().any(|b| b.at == at && b.hash == hash && saves::verify(&store.join(&b.name)).is_some())
+/// Whether a folder is there. An error for anything else by its name: a link's folder is somewhere else, and isn't
+/// Quiver's to write in.
+fn folder(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(at) if at.is_dir() => Ok(true),
+        Ok(_) => Err(io::Error::other("a link or a file is where an app's backups go")),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
-/// Copies one backup in among `to`'s as the app `id`'s, which is the only thing in it that changes. Where it went, or
-/// none when it was there, or when it's damaged and no backup at all.
-fn copy(file: &Path, to: &Path, id: &str) -> io::Result<Option<PathBuf>> {
-    let mut archive = match zip::ZipArchive::new(fs::File::open(file)?) {
-        Ok(archive) => archive,
-        Err(zip::result::ZipError::Io(e)) => return Err(e),
-        Err(_) => return Ok(None),
-    };
-    let Some(mut manifest) = saves::verify(file) else { return Ok(None) };
-    if there(to, manifest.at, &manifest.hash) {
-        return Ok(None);
-    }
-    manifest.app = id.to_string();
-    // Never the name of one that's there.
-    let mut number = manifest.at;
-    while to.join(format!("{number}.zip")).exists() {
-        number += 1;
-    }
-    let (temp, target) = (to.join(format!("{number}.zip.part")), to.join(format!("{number}.zip")));
-    let written = (|| {
-        let mut zip = zip::ZipWriter::new(fs::File::create(&temp)?);
-        zip.start_file(saves::MANIFEST, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated))?;
-        zip.write_all(&serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)?)?;
-        for info in &manifest.files {
-            zip.raw_copy_file(archive.by_name(&format!("{}/{}", info.place, info.path))?)?;
-        }
-        zip.finish()?.sync_all()?;
-        let whole = saves::verify(&temp).is_some_and(|m| m.app == id && m.at == manifest.at && m.hash == manifest.hash);
-        if !whole {
-            return Err(io::Error::other("the copy isn't whole"));
-        }
-        fs::rename(&temp, &target)
-    })();
-    if written.is_err() {
-        let _ = fs::remove_file(&temp);
-    }
-    written.map(|_| Some(target))
+fn beside(store: &Path, ending: &str) -> PathBuf {
+    // No app's folder has a dot in its name (`saves::store_name`).
+    store.with_file_name(format!("{}{ending}", store.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+/// The first `<number>.zip` in a folder from `at` up that nothing has.
+fn free(store: &Path, at: u64) -> PathBuf {
+    (at..).map(|n| store.join(format!("{n}.zip"))).find(|p| fs::symlink_metadata(p).is_err()).unwrap_or_default()
+}
+
+/// Whether a folder has this very backup, whole. Two can have the same time and files and still be of other places.
+fn there(store: &Path, backup: &Manifest) -> io::Result<bool> {
+    let same = |m: Manifest| Manifest { app: backup.app.clone(), ..m } == *backup;
+    Ok(zips(store)?.iter().any(|file| saves::read_manifest(file).is_some_and(same) && saves::verify(file).is_some()))
 }
 
 /// The zips in an app's folder, named as its backups are.
@@ -102,45 +91,132 @@ fn zips(store: &Path) -> io::Result<Vec<PathBuf>> {
         .collect()
 }
 
-/// Copies every backup of the old listing (`from`) in among the new one's (`to`, the app `id`) and carries over what
-/// Quiver knows of the saves. The old set is left as it is. When anything fails, the copies just made are taken away
-/// again. How many backups were copied.
-pub fn take_over(from: &Path, to: &Path, id: &str, used: &[String], catalog: &[String]) -> Result<usize, String> {
-    let mut made = vec![];
-    let done = (|| {
-        fs::create_dir_all(to)?;
-        for file in zips(from)? {
-            made.extend(copy(&file, to, id)?);
+/// Starts a move to the app whose backups are in `to`: an empty stage. One left from a move that came to nothing
+/// goes, as it only holds copies.
+pub fn open(to: &Path) -> Result<PathBuf, String> {
+    let stage = beside(to, saves::MOVING);
+    let opened = (|| {
+        folder(to)?;
+        if folder(&stage)? {
+            fs::remove_dir_all(&stage)?;
         }
-        let mut state = carried(saves::state(from), saves::state(to), used, catalog);
-        // Both had backups: the next one mustn't push out all over the usual number at once.
-        let count = saves::list(to).len();
-        if count > saves::KEEP {
-            state.keep = count;
-        }
-        saves::set_state(to, &state).map_err(io::Error::other)
+        fs::create_dir_all(stage.parent().unwrap_or(&stage))?;
+        fs::create_dir(&stage)
     })();
-    if done.is_err() {
-        for copy in &made {
-            let _ = fs::remove_file(copy);
-        }
-        return Err(FAILED.into());
-    }
-    Ok(made.len())
+    opened.map(|_| stage).map_err(|_: io::Error| FAILED.into())
 }
 
-/// Sets the old listing's folder aside, once the new one has every backup in it. It isn't deleted.
-pub fn retire(from: &Path, to: &Path) -> Result<(), String> {
-    if !from.is_dir() {
+/// Copies one backup to the stage as the app `id`'s, which is the only thing in it that changes. One that's damaged
+/// is no backup at all, and is left.
+fn copy(file: &Path, stage: &Path, id: &str) -> io::Result<()> {
+    let mut archive = match zip::ZipArchive::new(fs::File::open(file)?) {
+        Ok(archive) => archive,
+        Err(zip::result::ZipError::Io(e)) => return Err(e),
+        Err(_) => return Ok(()),
+    };
+    let Some(mut manifest) = saves::verify(file) else { return Ok(()) };
+    manifest.app = id.to_string();
+    let target = free(stage, manifest.at);
+    let mut zip = zip::ZipWriter::new(fs::File::create_new(&target)?);
+    zip.start_file(saves::MANIFEST, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated))?;
+    zip.write_all(&serde_json::to_vec_pretty(&manifest).map_err(io::Error::other)?)?;
+    for info in &manifest.files {
+        zip.raw_copy_file(archive.by_name(&format!("{}/{}", info.place, info.path))?)?;
+    }
+    zip.finish()?.sync_all()?;
+    if saves::verify(&target).as_ref() == Some(&manifest) {
+        Ok(())
+    } else {
+        Err(io::Error::other("the copy isn't whole"))
+    }
+}
+
+/// Fills an empty stage with a copy of every backup of the old listing (`from`), and with what the new one (`to`, the
+/// app `id`) is to know of the saves. `own` backs the saves up into the stage from the places the new one will, so it
+/// has a backup that reads as its own. Neither listing's folder is changed.
+pub fn fill(
+    stage: &Path,
+    from: &Path,
+    to: &Path,
+    id: &str,
+    used: &[String],
+    catalog: &[String],
+    own: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let failed = |_: io::Error| FAILED.to_string();
+    let old = zips(from).map_err(failed)?;
+    let mut state = carried(saves::state(from), saves::state(to), used, catalog);
+    let count = old.len() + zips(to).map_err(failed)?.len() + ROOM;
+    if count > saves::KEEP {
+        state.keep = state.keep.max(count);
+    }
+    saves::set_state(stage, &state).map_err(|_| FAILED)?;
+    fs::OpenOptions::new().write(true).open(stage.join("state.json")).and_then(|f| f.sync_all()).map_err(failed)?;
+    own(stage)?;
+    let own = zips(stage).map_err(failed)?;
+    for file in &old {
+        copy(file, stage, id).map_err(failed)?;
+    }
+    // The old listing's places are the new one's too: its newest backup does for both.
+    for file in own {
+        let Some(made) = saves::read_manifest(&file) else { continue };
+        let same = |m: Manifest| (&m.places, &m.hash, &m.tree, &m.os) == (&made.places, &made.hash, &made.tree, &made.os);
+        if zips(stage).map_err(failed)?.iter().any(|f| *f != file && saves::read_manifest(f).is_some_and(same)) {
+            fs::remove_file(&file).map_err(failed)?;
+        }
+    }
+    Ok(())
+}
+
+/// The rest of a move that counts: what's staged becomes the new listing's, beside its own. `aside`: the old one isn't
+/// installed, and its folder is renamed. Done again, it goes on where it stopped.
+pub fn finish(from: &Path, to: &Path, aside: bool) -> Result<(), String> {
+    finish_by(from, to, aside, &mut || Ok(())).map_err(|e| format!("Couldn't finish moving the save backups: {e}"))
+}
+
+/// `step` comes before each change, for the tests to stop it there.
+fn finish_by(from: &Path, to: &Path, aside: bool, step: &mut dyn FnMut() -> io::Result<()>) -> io::Result<()> {
+    let stage = beside(to, saves::MOVING);
+    if !folder(&stage)? {
         return Ok(());
     }
-    if saves::list(from).iter().any(|b| saves::verify(&from.join(&b.name)).is_some() && !there(to, b.at, &b.hash)) {
-        return Err("The new listing doesn't have every backup yet.".into());
+    folder(to)?;
+    fs::create_dir_all(to)?;
+    // First, as it says how many backups stay.
+    let state = stage.join("state.json");
+    if state.exists() {
+        step()?;
+        fs::rename(&state, to.join("state.json"))?;
     }
-    // No app's folder has a dot in its name (`saves::store_name`).
-    let name = from.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let free = (1..).map(|n| from.with_file_name(format!("{name}.moved-{n}"))).find(|p| !p.exists());
-    fs::rename(from, free.unwrap_or_default()).map_err(|e| e.to_string())
+    for file in zips(&stage)? {
+        let backup = saves::verify(&file).ok_or_else(|| io::Error::other("a copy isn't whole"))?;
+        step()?;
+        if there(to, &backup)? {
+            fs::remove_file(&file)?;
+        } else {
+            fs::rename(&file, free(to, backup.at))?;
+        }
+    }
+    if aside && from.exists() {
+        step()?;
+        let name = (1..).map(|n| beside(from, &format!(".moved-{n}"))).find(|p| fs::symlink_metadata(p).is_err());
+        fs::rename(from, name.unwrap_or_default())?;
+    }
+    step()?;
+    fs::remove_dir_all(&stage)
+}
+
+/// Takes away what moves that never counted left: every stage in the folder of all backups but those of `but`, whose
+/// moves do.
+pub fn undo(all: &Path, but: &[PathBuf]) -> Result<(), String> {
+    for entry in fs::read_dir(all).into_iter().flatten().flatten() {
+        let stage = entry.path();
+        let ours = entry.file_name().to_string_lossy().ends_with(saves::MOVING) && folder(&stage).unwrap_or(false);
+        if ours && !but.iter().any(|to| beside(to, saves::MOVING) == stage) {
+            fs::remove_dir_all(&stage).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -185,21 +261,37 @@ mod tests {
         all.sort();
         all
     }
+    /// The backups in a folder, whole, whichever listing's they say they are.
+    fn backups(store: &Path) -> Vec<Manifest> {
+        zips(store).unwrap().iter().filter_map(|f| saves::verify(f)).map(|m| Manifest { app: String::new(), ..m }).collect()
+    }
+    /// Everything up to where the move counts, as `saves_move` does it, with the new listing's places being `catalog`.
+    fn stage(w: &World, catalog: &[String]) -> Result<(), String> {
+        let stage = open(&w.new)?;
+        saves::backup(&w.old, &places(), &w.roots, &[], &Stamp { app: "old", version: None, reason: "update", os: "linux" })?;
+        fill(&stage, &w.old, &w.new, "new", &places(), catalog, |stage| {
+            let (now, _) = saves::places(&saves::state(stage), catalog);
+            saves::backup(stage, &now, &w.roots, &[], &Stamp { app: "new", version: None, reason: "update", os: "linux" }).map(|_| ())
+        })
+    }
+    fn undo_all(w: &World) {
+        undo(w.old.parent().unwrap(), &[]).unwrap();
+    }
 
     #[test]
     fn every_backup_is_copied_checked_and_restorable_and_the_old_set_is_only_set_aside() {
         let w = world();
         let before = everything(&w.old);
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap(), 2);
-        assert_eq!(everything(&w.old), before, "the old set is as it was");
-        assert_eq!(hashes(&w.new), hashes(&w.old));
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
         for b in saves::list(&w.new) {
             // The sync folder only takes a backup that names its app.
             assert_eq!(saves::verify(&w.new.join(b.name)).unwrap().app, "new");
         }
-        retire(&w.old, &w.new).unwrap();
         assert!(!w.old.exists());
-        assert_eq!(everything(&w.old.with_file_name("old.moved-1")).len(), before.len(), "set aside, not deleted");
+        let aside = w.old.with_file_name("old.moved-1");
+        assert_eq!(everything(&aside).into_iter().map(|f| f.1).collect::<Vec<_>>(), before.into_iter().map(|f| f.1).collect::<Vec<_>>(), "set aside as it was");
+        assert_eq!(hashes(&w.new), hashes(&aside));
         save(&w, "broken");
         let oldest = saves::list(&w.new).pop().unwrap();
         let known = places();
@@ -209,50 +301,195 @@ mod tests {
     }
 
     #[test]
-    fn doing_it_again_copies_nothing_twice() {
+    fn until_the_move_counts_neither_set_changes_and_undoing_it_leaves_no_trace() {
         let w = world();
-        take_over(&w.old, &w.new, "new", &places(), &places()).unwrap();
-        let (backups, state) = (hashes(&w.new), saves::state(&w.new));
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap(), 0);
-        assert_eq!((hashes(&w.new), saves::state(&w.new)), (backups, state));
+        save(&w, "the new one's own");
+        back_up(&w, &w.new, "new");
+        saves::set_state(&w.new, &State { chosen: vec!["app/mine".into()], cloud_off: true, ..Default::default() }).unwrap();
+        save(&w, "second");
+        let (old, new) = (everything(&w.old), everything(&w.new));
+        // Twice, as it's done again after the cloud's copies were looked at.
+        stage(&w, &places()).unwrap();
+        stage(&w, &places()).unwrap();
+        assert!(everything(&w.old) == old && everything(&w.new) == new);
+        // Cut short by a crash, or by what can't be written.
+        let cut = beside(&w.new, saves::MOVING).join("7.zip");
+        fs::write(cut, "half a cop").unwrap();
+        undo(w.old.parent().unwrap(), &[w.new.clone()]).unwrap();
+        assert!(beside(&w.new, saves::MOVING).exists(), "one that counts stays");
+        undo_all(&w);
+        undo_all(&w);
+        assert!(everything(&w.old) == old && everything(&w.new) == new);
+        assert_eq!(fs::read_dir(w.old.parent().unwrap()).unwrap().count(), 2);
     }
 
     #[test]
-    fn a_failure_leaves_the_old_set_and_the_new_ones_own_backups_as_they_were() {
+    fn a_move_that_comes_to_nothing_costs_no_backup() {
+        let w = world();
+        for n in 2..saves::KEEP {
+            save(&w, &format!("{n}"));
+            back_up(&w, &w.old, "old");
+        }
+        let before = hashes(&w.old);
+        assert_eq!(before.len(), saves::KEEP);
+        save(&w, "changed since");
+        stage(&w, &places()).unwrap();
+        // The player brings in the account's copy, then thinks better of it.
+        save(&w, "the account's");
+        stage(&w, &places()).unwrap();
+        undo_all(&w);
+        assert!(before.iter().all(|b| hashes(&w.old).contains(b)));
+        assert_eq!(hashes(&w.old).len(), saves::KEEP + 2);
+        // Backups go on as they always did.
+        save(&w, "later");
+        back_up(&w, &w.old, "old");
+        assert_eq!(hashes(&w.old).len(), saves::KEEP);
+    }
+
+    #[test]
+    fn stopped_before_any_step_it_is_finished_later_with_every_backup_of_both() {
+        for stop in 0.. {
+            let w = world();
+            save(&w, "the new one's own");
+            back_up(&w, &w.new, "new");
+            save(&w, "second");
+            // Of the same files from other places, so there's one of its own to put in place too.
+            let catalog = vec!["app/more".to_string(), "app/saves".to_string()];
+            stage(&w, &catalog).unwrap();
+            let had: Vec<Manifest> = [backups(&w.old), backups(&w.new)].concat();
+            let mut left = stop;
+            let done = finish_by(&w.old, &w.new, true, &mut || {
+                left -= 1;
+                if left < 0 {
+                    Err(io::Error::other("stopped"))
+                } else {
+                    Ok(())
+                }
+            });
+            let all = || [&w.old, &w.new, &beside(&w.new, saves::MOVING), &beside(&w.old, ".moved-1")].into_iter().flat_map(|s| backups(s)).collect::<Vec<_>>();
+            assert!(had.iter().all(|b| all().contains(b)), "stopped before step {stop}");
+            if done.is_err() {
+                // Played before it could be finished: nothing makes way for its backup.
+                save(&w, "played meanwhile");
+                back_up(&w, &w.new, "new");
+            }
+            for _ in 0..2 {
+                finish(&w.old, &w.new, true).unwrap();
+                undo(w.old.parent().unwrap(), &[]).unwrap();
+            }
+            let now = backups(&w.new);
+            assert!(had.iter().all(|b| now.contains(b)), "finished after stopping before step {stop}");
+            assert_eq!(now.len(), had.len() + 1 + usize::from(done.is_err()), "none twice");
+            assert!(!w.old.exists() && !beside(&w.new, saves::MOVING).exists());
+            if done.is_ok() {
+                assert!(stop >= 6, "state, four copies, the old folder and the stage");
+                return;
+            }
+        }
+    }
+
+    #[test]
+    fn a_backup_of_the_new_ones_own_places_comes_with_it() {
+        let w = world();
+        // The same files by another way: the saves as they are now match no backup of the old one's.
+        let catalog = vec!["app/more".to_string(), "app/saves".to_string()];
+        stage(&w, &catalog).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        let (now, _) = saves::places(&saves::state(&w.new), &catalog);
+        let hash = saves::current_hash(&now, &w.roots, &[]).unwrap().unwrap();
+        assert_eq!(saves::list(&w.new)[0].hash, hash);
+        assert_eq!(backups(&w.new).len(), 3);
+    }
+
+    #[test]
+    fn what_cant_be_written_or_backed_up_leaves_both_as_they_were() {
         let w = world();
         let before = everything(&w.old);
         // Nowhere to put them.
         fs::write(&w.new, "a file where the folder goes").unwrap();
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap_err(), FAILED);
+        assert_eq!(stage(&w, &places()).unwrap_err(), FAILED);
         fs::remove_file(&w.new).unwrap();
-        // Part way: the copies are in, and what's known of the saves can't be written.
-        save(&w, "the new one's own");
-        back_up(&w, &w.new, "new");
-        let own = hashes(&w.new);
-        fs::create_dir_all(w.new.join("state.json/in the way")).unwrap();
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap_err(), FAILED);
-        assert_eq!(hashes(&w.new), own);
-        assert_eq!(everything(&w.old), before);
-        fs::remove_dir_all(w.new.join("state.json")).unwrap();
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap(), 2);
+        // The new one's places can't be backed up.
+        let at = open(&w.new).unwrap();
+        assert_eq!(fill(&at, &w.old, &w.new, "new", &places(), &places(), |_| Err("too big".into())).unwrap_err(), "too big");
+        undo_all(&w);
+        assert!(everything(&w.old) == before && !w.new.exists());
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        assert_eq!(hashes(&w.new).len(), 2);
     }
 
     #[test]
-    fn the_old_set_stays_until_the_new_one_has_it_all() {
+    fn two_backups_of_the_same_time_and_files_from_other_places_are_both_kept() {
         let w = world();
-        take_over(&w.old, &w.new, "new", &places(), &places()).unwrap();
-        let one = saves::list(&w.new).remove(0);
-        fs::remove_file(w.new.join(one.name)).unwrap();
-        assert!(retire(&w.old, &w.new).is_err());
+        let newest = zips(&w.old).unwrap().into_iter().max().unwrap();
+        // The new listing's own, of another folder.
+        let mut theirs = saves::verify(&newest).unwrap();
+        theirs.places[0].template = "app/other".into();
+        fs::create_dir_all(&w.new).unwrap();
+        let mut zip = zip::ZipWriter::new(fs::File::create_new(w.new.join(newest.file_name().unwrap())).unwrap());
+        zip.start_file(saves::MANIFEST, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(&serde_json::to_vec(&theirs).unwrap()).unwrap();
+        zip.raw_copy_file(zip::ZipArchive::new(fs::File::open(&newest).unwrap()).unwrap().by_name("0/slot.sav").unwrap()).unwrap();
+        zip.finish().unwrap();
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        let of: Vec<_> = backups(&w.new).into_iter().filter(|m| m.at == theirs.at).map(|m| m.places[0].template.clone()).collect();
+        assert!(of.len() == 2 && of.contains(&"app/other".into()) && of.contains(&"app/saves".into()), "{of:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn nothing_is_written_through_a_link() {
+        use std::os::unix::fs::symlink;
+        let w = world();
+        let theirs = w._dir.path().join("theirs");
+        fs::create_dir_all(&theirs).unwrap();
+        fs::write(theirs.join("file"), "keep").unwrap();
+        // The folder itself, and the stage's.
+        for link in [w.new.clone(), beside(&w.new, saves::MOVING)] {
+            symlink(&theirs, &link).unwrap();
+            assert_eq!(stage(&w, &places()).unwrap_err(), FAILED);
+            undo_all(&w);
+            assert_eq!(everything(&theirs).len(), 1);
+            fs::remove_file(link).unwrap();
+        }
+        // A backup's own name, and the one it had while it was written: neither is taken.
+        fs::create_dir_all(&w.new).unwrap();
+        for file in zips(&w.old).unwrap() {
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            symlink(theirs.join("file"), w.new.join(&name)).unwrap();
+            symlink(theirs.join("file"), w.new.join(format!("{name}.part"))).unwrap();
+        }
+        stage(&w, &places()).unwrap();
+        // Made a link since: it isn't finished, and the old set stays.
+        let real = w.new.with_file_name("elsewhere");
+        fs::rename(&w.new, &real).unwrap();
+        symlink(&real, &w.new).unwrap();
+        assert!(finish(&w.old, &w.new, true).is_err());
         assert_eq!(hashes(&w.old).len(), 2);
+        fs::remove_file(&w.new).unwrap();
+        fs::rename(&real, &w.new).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        assert_eq!(fs::read_to_string(theirs.join("file")).unwrap(), "keep");
+        assert_eq!(hashes(&w.new).len(), 2);
+    }
+
+    #[test]
+    fn the_old_folder_stays_when_its_app_was_installed_again() {
+        let w = world();
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, false).unwrap();
+        assert_eq!(hashes(&w.old), hashes(&w.new));
     }
 
     #[test]
     fn a_damaged_backup_is_left_behind_and_doesnt_stop_the_rest() {
         let w = world();
         fs::write(w.old.join("5.zip"), "not a zip").unwrap();
-        assert_eq!(take_over(&w.old, &w.new, "new", &places(), &places()).unwrap(), 2);
-        retire(&w.old, &w.new).unwrap();
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        assert_eq!(zips(&w.new).unwrap().len(), 2);
         assert!(w.old.with_file_name("old.moved-1").join("5.zip").exists());
     }
 
@@ -263,11 +500,20 @@ mod tests {
             save(&w, &format!("new {n}"));
             back_up(&w, &w.new, "new");
         }
-        take_over(&w.old, &w.new, "new", &places(), &places()).unwrap();
-        assert_eq!(saves::list(&w.new).len(), saves::KEEP + 2);
-        save(&w, "after the move");
+        save(&w, "second");
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
+        let had = hashes(&w.new);
+        assert_eq!(had.len(), saves::KEEP + 2);
+        // What the move itself can add pushes none out. After that one goes for each that comes, as ever.
+        for n in 0..ROOM {
+            save(&w, &format!("after the move {n}"));
+            back_up(&w, &w.new, "new");
+            assert!(had.iter().all(|b| hashes(&w.new).contains(b)));
+        }
+        save(&w, "later");
         back_up(&w, &w.new, "new");
-        assert_eq!(saves::list(&w.new).len(), saves::KEEP + 2, "one went for the one that came, as ever");
+        assert_eq!(hashes(&w.new).len(), saves::KEEP + 2 + ROOM);
     }
 
     #[test]
@@ -278,13 +524,15 @@ mod tests {
         saves::set_state(&w.old, &found).unwrap();
         // The new one's own pick was for a game that isn't here any more.
         saves::set_state(&w.new, &State { chosen: vec!["app/gone".into()], synced: Some("y".into()), cloud_off: true, ..Default::default() }).unwrap();
-        take_over(&w.old, &w.new, "new", &places(), &other).unwrap();
+        stage(&w, &other).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
         let state = saves::state(&w.new);
         assert_eq!(saves::places(&state, &other).0, ["app/saves", "app/other"]);
         assert!(state.synced.is_none() && state.anywhere && state.cloud_off);
         // Listed for the new one too: the catalog's word goes on counting.
         let w = world();
-        take_over(&w.old, &w.new, "new", &places(), &places()).unwrap();
+        stage(&w, &places()).unwrap();
+        finish(&w.old, &w.new, true).unwrap();
         assert!(saves::state(&w.new).chosen.is_empty());
     }
 }

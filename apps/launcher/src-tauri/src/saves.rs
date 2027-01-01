@@ -878,7 +878,7 @@ pub struct PlaceInfo {
 }
 
 /// What `quiver-save.json` in a backup says.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
     pub v: u32,
@@ -1470,8 +1470,16 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
-/// How many of an app's backups stay once another is made.
+/// What the folder of a move that isn't finished is named, after the new listing's (saves_move.rs).
+pub const MOVING: &str = ".moving";
+
+/// How many of an app's backups stay once another is made. All of them while a listing is being moved: a move that
+/// comes to nothing costs none.
 fn kept(store: &Path) -> usize {
+    let beside = store.parent().and_then(|all| fs::read_dir(all).ok()).into_iter().flatten().flatten();
+    if beside.into_iter().any(|e| e.file_name().to_string_lossy().ends_with(MOVING) && e.path().is_dir()) {
+        return usize::MAX;
+    }
     state(store).keep.max(KEEP)
 }
 

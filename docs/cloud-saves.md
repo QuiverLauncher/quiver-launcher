@@ -177,15 +177,22 @@ their computers and isn't offered on Android. There is no sync folder on Android
 When staff name the listing that replaced an archived one, the player can move their install to it from the old one's
 page (`apps/launcher/src/move-listing.ts`). Copies in the account belong to one listing, so:
 
-- **Before the move**, the saves here are brought in line with the old listing's copies, with the same check and
-  question as Play (`inLineBefore`). The site says `allowed: false` for an archived app, which Play leaves at that; the
-  move reads the copies anyway. It never sends or removes any there. When the account can't be reached, nothing is moved
-  until the player says to go on without the check; signed out, the question says so from the start.
-- **The backups on the computer** are copied to the new listing's, each checked, and the old set is set aside as
-  `<app>.moved-1` beside it (`saves_move.rs`). Nothing is deleted. Where the app saves, cloud saves being off for it, and
-  the switch for other systems come along.
-- **After the move**, the newest backup is sent to the new listing (`inLineAfter`, `sentAfter`). When another computer
-  moved first and sent its own, the player is asked as before play. Until the two have been compared, no backup of this
-  computer's is sent over them (`unmet`): Play asks again. One that couldn't be sent goes with the next backup or Play.
+- **Before the move**, once the new listing was found, the saves here are backed up and then brought in line with the old
+  listing's copies, with the same check and question as Play (`inLineBefore`). The site says `allowed: false` for an
+  archived app, which Play leaves at that; the move reads the copies anyway. It never sends or removes any there. The
+  account and the sync folder are each checked on their own. When one can't be, nothing is moved until the player, told
+  which, says to go on without the check; signed out, the question says so from the start.
+- **The backups on the computer** are copied, each checked, to a folder of their own, `<new app>.moving`
+  (`saves_move.rs`). With them goes a backup of the saves as the new listing's places read them. Neither listing's own
+  backups change, and none is dropped for a newer one while that folder is there. The move counts once `installs.json`
+  says so. Until then everything is undone by removing that folder.
+- **Once it counts**, the library, playlists and settings follow, the copies are put in among the new listing's, and the
+  old set is set aside as `<app>.moved-1` beside it. Nothing of the player's is deleted. The app's `unfinishedMove` says
+  this is left to do, and goes last: what failed, or was cut short, is done at the next start. Nothing is sent before
+  then. Where the app saves, cloud saves being off for it, and the switch for other systems come along.
+- **After that**, the backup of the new listing's own places is sent to it (`inLineAfter`, `sentAfter`). When another
+  computer moved first and sent its own, the player is asked as before play. Until the two have been compared, no backup
+  of this computer's is sent over them (`unmet`): Play asks again. One that couldn't be sent goes with the next backup or
+  Play, and the player is told.
 
 The old listing's copies stay in the account until the player removes them.

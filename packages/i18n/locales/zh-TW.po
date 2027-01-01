@@ -9023,6 +9023,10 @@ msgid "Moved {n, plural, one {# app} other {# apps}}."
 msgstr "已移動 {n, plural, one {# 個應用程式} other {# 個應用程式}}。"
 
 #: ../../apps/launcher/src/store.tsx
+msgid "Moved to {name}, but Quiver couldn't finish all of it. It tries again when it next starts."
+msgstr "已移至 {name}，但 Quiver 未能完成所有動作。下次啟動時會再試一次。"
+
+#: ../../apps/launcher/src/store.tsx
 msgid "Moved to {name}. Your saves and settings came along."
 msgstr "已移至 {name}。你的存檔和設定也一併保留。"
 
