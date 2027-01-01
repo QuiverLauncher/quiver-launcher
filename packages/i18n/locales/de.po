@@ -12580,7 +12580,6 @@ msgstr "{title} zurückblättern"
 msgid "Scroll {title} on"
 msgstr "{title} weiterblättern"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll down"
 msgstr "Nach unten scrollen"
@@ -12599,7 +12598,6 @@ msgstr ""
 msgid "Scroll the tabs back"
 msgstr "Tabs zurückblättern"
 
-#: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
 msgid "Scroll up"
 msgstr "Nach oben scrollen"

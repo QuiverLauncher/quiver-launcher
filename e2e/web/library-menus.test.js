@@ -508,43 +508,116 @@ for (const [height, scrolls] of [[500, ".game-submenu"], [380, ".card-menu-panel
   });
 }
 
-test("in the Simple layout, the menu in the card has the same order, and scrolls to its last row", async () => {
-  const s2 = await openApp(withUpdate({ layout: "row" }));
-  try {
-    const { page: p, app: a } = s2;
-    await p.locator(".bottom-row .library-tile[data-grown]").waitFor();
-    await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
-    await testPort(p).click({ button: "right" });
-    const menu = p.locator(".card-inmenu .game-menu");
-    await menu.waitFor();
-    assert.deepEqual(await rows(menu), ["Update to v1.0.0", "Skip this update", "---", "Manage", "---", "Add to playlist", "Tags", "Select"]);
-    const lastInSight = () =>
-      a.execute(() => {
-        const [row, list] = [document.activeElement, document.querySelector(".card-inmenu-list")].map((el) => el.getBoundingClientRect());
-        return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
-      });
-    for (let i = 0; i < 6; i++) await p.keyboard.press("ArrowDown");
-    assert.equal(await focusIs(a), "Select");
-    assert.ok(await lastInSight());
-    await menu.locator('[data-sub="manage"]').focus();
-    await p.keyboard.press("ArrowRight");
-    await s2.until(async () => (await focusIs(a)) === "Choose executable");
-    await menu.getByRole("menuitem", { name: "View on GitHub", exact: true }).waitFor();
-    for (let i = 0; i < 12; i++) await p.keyboard.press("ArrowDown");
-    assert.equal(await focusIs(a), "All options…");
-    assert.ok(await lastInSight());
-    await p.keyboard.press("ArrowLeft");
-    await s2.until(async () => (await focusIs(a)) === "Manage");
-    for (const sub of ["Add to playlist", "Tags"]) {
-      await p.keyboard.press("ArrowDown");
-      assert.equal(await focusIs(a), sub);
-      await p.keyboard.press("ArrowRight");
-      await s2.until(async () => (await focusIs(a)) !== sub);
-      await p.keyboard.press("Escape");
-      await s2.until(async () => (await focusIs(a)) === sub);
+/** How much of the menu really shows: its opacity with all it's in, and whether it's whole, on the screen, over all else. */
+const showsMenu = (p) =>
+  p.evaluate(() => {
+    const menu = document.activeElement.closest('[role="menu"]') ?? document.querySelector(".card-menu-panel");
+    let opacity = 1;
+    for (let el = menu; el; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      opacity *= style.visibility === "hidden" ? 0 : Number(style.opacity);
     }
-    assert.deepEqual(s2.errors, []);
-  } finally {
-    await s2.close();
-  }
-});
+    const r = menu.getBoundingClientRect();
+    const foot = document.querySelector(".pad-hints")?.getBoundingClientRect().top ?? innerHeight;
+    const top = [[r.left + 12, r.top + 12], [r.right - 12, r.top + 12], [r.left + 12, r.bottom - 12], [r.right - 12, r.bottom - 12]].every(([x, y]) => menu.contains(document.elementFromPoint(x, y)));
+    return { opacity, whole: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= foot, top, scale: Math.round((r.width / menu.offsetWidth) * 100) / 100 };
+  });
+/** The Simple layout's row: how far it's slid, and its grown card's place. */
+const rowNow = (p) =>
+  p.evaluate(() => {
+    const r = document.querySelector(".bottom-row [data-grown]").getBoundingClientRect();
+    return [document.querySelector(".bottom-row [data-grown]").dataset.slug, document.querySelector(".bottom-row .library-grid").scrollLeft, r.left, r.top, r.width, r.height].map((n) => (typeof n === "number" ? Math.round(n) : n));
+  });
+
+// Roomy, so the card's at its biggest; then shorter, down to the smallest window.
+for (const [width, height] of [[1440, 1000], [1280, 800], [960, 600], [760, 500]]) {
+  test(`in the Simple layout at ${width}x${height}, a card's menu is the other layouts' popup, in full view however it's opened, the row still behind it`, async () => {
+    const options = withUpdate({ layout: "row" });
+    options.state.library = [...installed.library, ...Array.from({ length: 12 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 }))];
+    const s2 = await openApp({ ...options, width, height, prepare: (api) => api.addApps(12) });
+    try {
+      const { page: p, app: a } = s2;
+      await p.locator(".bottom-row .library-tile").nth(3).waitFor();
+      await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+      await reach.install(a);
+      const card = testPort(p);
+      const open = card.locator(".card-open");
+      const menu = p.locator(".card-menu-panel > .game-menu");
+      const onCard = () => p.evaluate(() => document.activeElement?.closest("article")?.dataset.slug === "test-port");
+      const ways = {
+        "right-click": () => card.click({ button: "right", position: { x: 40, y: 20 } }),
+        "Shift+F10": () => p.keyboard.press("Shift+F10"),
+        "the Menu key": () => p.keyboard.press("ContextMenu"),
+        "a long press": async () => {
+          const r = await card.boundingBox();
+          const at = { pointerType: "touch", clientX: r.x + 40, clientY: r.y + 20, bubbles: true };
+          // The first tap only lights the card (card-touch.ts); held after that, its menu.
+          for (const type of ["pointerdown", "pointerup", "click"]) await open.dispatchEvent(type, at);
+          await open.dispatchEvent("pointerdown", at);
+          await menu.waitFor();
+          for (const type of ["pointerup", "click"]) await open.dispatchEvent(type, at);
+        },
+        "its menu button, clicked": async () => {
+          await card.hover({ position: { x: 40, y: 40 } });
+          await card.locator(".card-menu .menu-button").click();
+        },
+        "its menu button, by a key": () => card.locator(".card-menu .menu-button").press("Enter"),
+        // Last: its hints stay at the foot of the window.
+        "a controller's Options": async () => {
+          await s2.emit("pads", ["Xbox Controller"]);
+          await p.locator(".pad-hints").waitFor();
+          await reach.press(a, "North");
+        },
+      };
+      for (const [way, act] of Object.entries(ways)) {
+        await open.focus();
+        await s2.until(async () => (await rowNow(p))[0] === "test-port");
+        await act();
+        await menu.waitFor();
+        // The mouse's press leaves the focus where it was, as in the other layouts: into the menu for the keys below.
+        if (way === "its menu button, clicked") await menu.locator("[data-item]").first().focus();
+        await s2.until(async () => (await focusIs(a)) === "Play");
+        assert.deepEqual(await rows(menu), ["Play", "Update to v1.0.0", "Skip this update", "---", "App page", "Open folder", "Manage", "---", "Add to playlist", "Tags", "Select"], way);
+        assert.deepEqual(await showsMenu(p), { opacity: 1, whole: true, top: true, scale: 1 }, way);
+        // Once the card's done growing or making room for the controller's hints, which came just before.
+        let before;
+        await s2.until(async () => {
+          const was = String(before);
+          before = await rowNow(p);
+          await pause(60);
+          return String(before) === was;
+        });
+        if (height === 1000) assert.ok(before[4] > 1.3 * (await p.locator(".bottom-row .library-tile:not([data-grown])").first().boundingBox()).width, "the card is grown");
+
+        // Left and right are the menu's: nothing on Play, into Manage and back out.
+        const key = way === "a controller's Options" ? (k) => reach.press(a, `DPad${k}`) : (k) => p.keyboard.press(`Arrow${k}`);
+        await key("Right");
+        await key("Left");
+        assert.equal(await focusIs(a), "Play", way);
+        await menu.locator('[data-sub="manage"]').focus();
+        await key("Right");
+        await s2.until(async () => (await focusIs(a)) === "Choose executable");
+        assert.equal((await showsMenu(p)).opacity, 1, `${way}, Manage`);
+        await key("Left");
+        await s2.until(async () => (await focusIs(a)) === "Manage");
+
+        // Nor does the mouse, moved or its wheel turned over the row, change what's behind it.
+        const other = await p.locator(".bottom-row .library-tile:not([data-grown])").first().boundingBox();
+        await p.mouse.move(other.x + other.width - 12, Math.min(other.y + 30, height - 60), { steps: 3 });
+        await p.mouse.wheel(0, 300);
+        await pause(150);
+        assert.deepEqual(await rowNow(p), before, `${way}, the row is as it was`);
+
+        if (way === "a controller's Options") await reach.press(a, "East");
+        else if (way === "right-click") await p.mouse.click(3, height - 3);
+        else await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached" });
+        await s2.until(onCard);
+        await p.mouse.move(0, 0);
+      }
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  });
+}

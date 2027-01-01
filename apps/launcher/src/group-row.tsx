@@ -22,6 +22,9 @@ const DWELL = 70;
 /** The margin round each arrow that's the arrow's, not the card's under it (app.css's .group-arrow::before). */
 const ARROW_ROOM = 56;
 
+/** A card's menu is open: the row stays as it is behind it. */
+const menuOpen = () => Boolean(document.querySelector(".card-menu-panel"));
+
 /**
  * `bottom`: the Single row layout's, sat at the bottom of the window, however little there is above it. `more`: there
  * are more cards to draw, called as the row nears the end of those it has.
@@ -77,6 +80,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
     // own, first), nor in a menu or list that scrolls itself.
     let wheeled = 0;
     const wheel = (e: WheelEvent) => {
+      if (showing() && menuOpen()) return e.preventDefault();
       if (tight || wheelOffRef.current || !showing() || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if ((e.target as Element | null)?.closest?.(".menu, [role='dialog'], [role='listbox']")) return;
       e.preventDefault();
@@ -352,7 +356,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       // Ignore mouse hover selection: the wheel picks the card, not the pointer.
       if (e.pointerType === "touch" || document.documentElement.hasAttribute("data-hover-pick-off")) return;
       const over = (e.target as Element | null)?.closest?.<HTMLElement>(".entry-card, .library-split");
-      if (!over || over.parentElement !== scroller || over.hasAttribute("data-under-arrow")) return;
+      if (!over || over.parentElement !== scroller || over.hasAttribute("data-under-arrow") || menuOpen()) return;
       // Swept across quickly, the cards on the way aren't each grown and shrunk in turn (all that drawing at once
       // lagged): the one the pointer stays on a moment, or comes to slowly.
       if (over === waiting) return;
@@ -360,7 +364,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
       waiting = over;
       const speed = Math.hypot(e.movementX, e.movementY);
       if (speed < 6) return grow(over), void (waiting = null);
-      timer = window.setTimeout(() => (waiting === over && grow(over), (waiting = null)), DWELL);
+      timer = window.setTimeout(() => (waiting === over && !menuOpen() && grow(over), (waiting = null)), DWELL);
     };
     let timer = 0;
     let waiting: HTMLElement | null = null;
@@ -567,7 +571,7 @@ export function GroupRow({ children, bottom, more, hoverScroll, wheelCards, whee
   const slide = (way: 1 | -1) => {
     const scroller = grid();
     const card = scroller?.querySelector<HTMLElement>(":scope > .entry-card");
-    if (!scroller || !card) return;
+    if (!scroller || !card || (bottom && menuOpen())) return;
     // A whoosh as it slides, only where there's further to go that way.
     const room = way > 0 ? scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1 : scroller.scrollLeft > 0;
     if (room) sound("rowSlide");
