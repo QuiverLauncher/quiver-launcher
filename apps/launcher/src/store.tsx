@@ -530,8 +530,8 @@ export type Launcher = {
    * "folder") and they haven't said to go on without it (`unchecked`).
    */
   moveToReplacement: (id: string, to: Replacement, unchecked?: boolean) => Promise<"moved" | "stopped" | "cloud" | "folder">;
-  /** The app an opened one is now: the catalog's it was switched to, or the one that replaced its listing. */
-  appNow: (id: string) => string;
+  /** Apps switched to the catalog's, or moved to their new listing, since the launcher started: the old key to the new. */
+  switched: Record<string, string>;
   /** Adds a repository the catalog doesn't list and installs it. */
   addCustomApp: (app: CustomApp, latest: Release | undefined, art?: GameArt) => Entry;
   /** Adds a program on this computer, or makes a folder in the apps folder to fill; this device only. */
@@ -4736,6 +4736,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
             setCatalog((c) => ({ ...c, [entry.id]: withNewer(c[entry.id], entry) }));
             setLibrary((l) => joined(l, entry));
             setInstalls((i) => withMoved(i, id, entry.id, record));
+            setSwitched((m) => ({ ...m, [id]: entry.id }));
           },
         });
         await settleMove(id, entry);
@@ -4756,7 +4757,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
         );
       return "moved";
     },
-    appNow: (id) => switched[id] ?? (library.some((i) => i.id === id) ? id : listedNow(id, settings.movedApps, installs)),
+    switched,
     addCustomApp(app, latest, art) {
       const entry = addCustom(app, latest, art);
       track("app_added", { kind: "repository", host: app.provider });

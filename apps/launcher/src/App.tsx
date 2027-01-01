@@ -2717,9 +2717,9 @@ function AppPage({
   /** Opens Settings directly to Saves / Sync folder. */
   onOpenSyncSettings?: () => void;
 }) {
-  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, appNow, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup } = useLauncher();
+  const { client, config, library, installs, jobs, catalog, cachedArt, checkPortFiles, remove, confirmUninstall, askRename, askName, managing, askManage, consoleNames, setUpdates, declineUpdate, haveUpdate, get, switched, switchToCatalog, locateInstall, askPlace, appMoves, settings, play, manifestGames, loadManifestGames, pinPackGame, hidePackGame, setUpCopy, prepareOptions, runKeptSetup } = useLauncher();
   // An app the player added and switched to the catalog's shows the catalog's; a replaced one, the one it moved to.
-  const id = appNow(opened.id);
+  const id = switched[opened.id] ?? opened.id;
   const item = library.find((i) => i.id === id);
   // The player's own name and artwork, live as they change them.
   const entry = withOverrides(catalog[id] ?? opened, item?.overrides, cachedArt);
