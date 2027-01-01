@@ -574,8 +574,8 @@ for (const [width, height] of [[1440, 1000], [1280, 800], [960, 600], [760, 500]
         await s2.until(async () => (await rowNow(p))[0] === "test-port");
         await act();
         await menu.waitFor();
-        // The mouse's press leaves the focus where it was, as in the other layouts: into the menu for the keys below.
-        if (way === "its menu button, clicked") await menu.locator("[data-item]").first().focus();
+        // The mouse's press leaves the focus where it was: the first arrow takes it into the menu (the test below).
+        if (way === "its menu button, clicked") await p.keyboard.press("ArrowDown");
         await s2.until(async () => (await focusIs(a)) === "Play");
         assert.deepEqual(await rows(menu), ["Play", "Update to v1.0.0", "Skip this update", "---", "App page", "Open folder", "Manage", "---", "Add to playlist", "Tags", "Select"], way);
         assert.deepEqual(await showsMenu(p), { opacity: 1, whole: true, top: true, scale: 1 }, way);
@@ -615,6 +615,58 @@ for (const [width, height] of [[1440, 1000], [1280, 800], [960, 600], [760, 500]
         await s2.until(onCard);
         await p.mouse.move(0, 0);
       }
+      assert.deepEqual(s2.errors, []);
+    } finally {
+      await s2.close();
+    }
+  });
+}
+
+for (const way of ["Down", "Right", "Left", "Up"]) {
+  test(`in the Simple layout, with a card's menu opened by a click on its button, ${way} first goes into the menu, and the row stays`, async () => {
+    const options = withUpdate({ layout: "row" });
+    options.state.library = [...installed.library, ...Array.from({ length: 12 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: i + 1 }))];
+    const s2 = await openApp({ ...options, prepare: (api) => api.addApps(12) });
+    try {
+      const { page: p, app: a } = s2;
+      await p.locator(".bottom-row .library-tile").nth(3).waitFor();
+      await p.locator(".tile-update, .tile-icon-update").first().waitFor({ state: "attached" });
+      await reach.install(a);
+      const card = testPort(p);
+      const button = card.locator(".card-menu .menu-button");
+      const menu = p.locator(".card-menu-panel > .game-menu");
+      const keys = (k) => p.keyboard.press(`Arrow${k}`);
+      const clicked = async () => {
+        // As the mouse moving does (spatial.ts), its buttons back after the keys: Playwright's moves say they went nowhere.
+        await p.evaluate(() => document.documentElement.removeAttribute("data-navigating"));
+        await card.hover({ position: { x: 40, y: 40 } });
+        await button.click();
+        await menu.waitFor();
+      };
+      // The focus on the button, where Windows' webview leaves it after a click, and where WebKit does, on no button.
+      for (const onButton of [true, false]) {
+        for (const [by, press] of [["the keys", keys], ["a controller", (k) => reach.press(a, `DPad${k}`)]]) {
+          const what = `${way} by ${by}, the focus ${onButton ? "" : "not "}on the button`;
+          await clicked();
+          if (onButton) await button.evaluate((el) => el.focus());
+          const before = await rowNow(p);
+          await press(way);
+          assert.equal(await menu.count(), 1, `${what}: the menu is still open`);
+          assert.equal(await focusIs(a), "Play", what);
+          assert.deepEqual(await rowNow(p), before, `${what}: the row is as it was`);
+          // From there, the menu's as ever.
+          await press("Down");
+          assert.equal(await focusIs(a), "Update to v1.0.0", what);
+          await p.keyboard.press("Escape");
+          await menu.waitFor({ state: "detached" });
+          await s2.until(() => p.evaluate(() => document.activeElement?.closest("article")?.dataset.slug === "test-port"));
+        }
+      }
+      // No tooltip of the card's over its menu, the mouse still on the card as the keys go through it.
+      await clicked();
+      await keys(way);
+      await pause(700);
+      assert.equal(await p.locator(".fluent-tooltip").evaluate((el) => el.style.visibility), "hidden", "no tooltip over the menu");
       assert.deepEqual(s2.errors, []);
     } finally {
       await s2.close();

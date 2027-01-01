@@ -253,6 +253,8 @@ export function startTooltips() {
     // Never render a tooltip from an element sitting behind an open modal dialog.
     const openModal = document.querySelector(".overlay, [role='dialog']");
     if (openModal && !el.closest(".overlay, [role='dialog']")) return;
+    // Nor a Single row card's (its page, its buttons) over its menu, open beside or on top of it.
+    if (el.closest(".group-row.bottom-row") && document.querySelector(".card-menu-panel")) return;
     // Over TV mode (.tv-root) the dialogs' layer, which the desktop's prompts are in too, has a zoom of its own, which
     // WebKit leaves out of where they are: the tooltip covered the button.
     if (el.closest(".tv-picker-layer") && document.querySelector(".tv-root")) return;
