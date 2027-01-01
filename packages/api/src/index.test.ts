@@ -439,3 +439,43 @@ describe("ratingVerdict", () => {
     expect(ratingVerdict({ recommended: 2, reportIssues: 2, reportBroken: 0 })).toBe("major");
   });
 });
+
+describe("the project of an app that left the catalog", () => {
+  const removedFrom = async (project: unknown) => {
+    const body = { error: { code: "NOT_FOUND", message: "App not found" }, removed: { id: "a", project } };
+    const client = createClient("https://api.test", { fetch: (async () => jsonResponse(body, 404)) as typeof globalThis.fetch });
+    const error = await client.app("a").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 404, message: "App not found" });
+    return (error as ApiError).removed;
+  };
+
+  it.each([
+    { provider: "github", repository: "owner/re.po_1-x" },
+    { provider: "gitlab", repository: "group/sub/project" },
+    { provider: "gitea", host: "codeberg.org", repository: "owner/repo" },
+    { provider: "gitea", host: "git.example.dev", repository: "owner/repo" },
+  ])("is given for $provider at $host/$repository", async (project) => {
+    expect(await removedFrom(project)).toEqual({ id: "a", project });
+  });
+
+  const wrong: [string, object][] = [
+    ["a GitHub project on another host", { provider: "github", host: "evil.example", repository: "o/r" }],
+    ["a GitLab project on another host", { provider: "gitlab", host: "evil.example", repository: "o/r" }],
+    ["an unknown provider", { provider: "sourcehut", repository: "o/r" }],
+    ["a provider the catalog doesn't link to", { provider: "feed", host: "git.example.dev", repository: "o/r" }],
+    ["a provider named like an object's own property", { provider: "constructor", repository: "o/r" }],
+    ["a Gitea project with no host", { provider: "gitea", repository: "o/r" }],
+    ["GitHub's host under another provider", { provider: "gitea", host: "github.com", repository: "o/r" }],
+    ...["evil.example/x", "user@evil.example", "git.example.dev:8443", "https://git.example.dev", "git.example.dev#", "git.example.dev?a", "git example.dev", "127.0.0.1", "localhost", "-a.example.dev", "git..dev", "git.example.dev\n", ""].map(
+      (host): [string, object] => [`the host ${JSON.stringify(host)}`, { provider: "gitea", host, repository: "o/r" }],
+    ),
+    ...["", "o", "/o/r", "o/r/", "o//r", "../r", "o/..", "o/.", "o/r?x=1", "o/r#x", "o/r\\x", "o/%2e%2e", "o/r x", "@evil.example/o/r", "https://evil.example/r", "o/r\n"].map(
+      (repository): [string, object] => [`the path ${JSON.stringify(repository)}`, { provider: "github", repository }],
+    ),
+    ["a page of a GitHub repository", { provider: "github", repository: "o/r/releases" }],
+    ["a page of a GitLab project", { provider: "gitlab", repository: "g/p/releases" }],
+  ];
+  it.each(wrong)("is left out for %s", async (_, project) => {
+    expect(await removedFrom(project)).toBeUndefined();
+  });
+});

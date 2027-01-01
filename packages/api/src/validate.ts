@@ -4,6 +4,7 @@
  * instead of letting `undefined` propagate deep into UI or sync state.
  */
 import { ApiError, type RemovedApp } from "./errors";
+import { hostOf, parseRepository, providerForHost } from "./providers/registry";
 import type { DeveloperProfile, Facets, GameDetail, Page, PortSetupFile, Readme, SharedList } from "./index";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -14,14 +15,35 @@ function invalid(label: string): never {
   throw new ApiError(502, `Unexpected catalog response (${label})`);
 }
 
+/** A public website's name: no scheme, port, path, account or IP address. */
+const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/i;
+/** "owner/name", or a GitLab project in its groups; no "." or "..", which lead elsewhere. */
+const REPOSITORY = /^(?!(?:.*\/)?\.+(?:\/|$))[\w.-]+(?:\/[\w.-]+)+$/;
+
+/**
+ * A removed app's project, when it's one the catalog can have (the site's repositoryHosts.ts): on GitHub or GitLab
+ * themselves, or on the named host of a Forgejo or Gitea site. It becomes a link labelled with its provider, so one
+ * that's off in any way is no project at all.
+ */
+function removedProject(data: unknown): RemovedApp["project"] | undefined {
+  if (!isRecord(data)) return undefined;
+  const { provider, host, repository } = data;
+  if (typeof repository !== "string" || !REPOSITORY.test(repository)) return undefined;
+  let project: RemovedApp["project"];
+  if (provider === "gitea") {
+    if (typeof host !== "string" || !HOST.test(host) || (providerForHost(host)?.id ?? provider) !== provider) return undefined;
+    project = { provider, host, repository };
+  } else if ((provider === "github" || provider === "gitlab") && host === undefined) project = { provider, repository };
+  else return undefined;
+  // Whole as the launcher reads an address: the project itself, not a page of it.
+  return parseRepository(`https://${hostOf(project)}/${repository}`, provider)?.repository === repository ? project : undefined;
+}
+
 /** `removed` in an app's 404: undefined when it isn't there, or isn't whole. */
 export function removedApp(data: unknown): RemovedApp | undefined {
-  if (!isRecord(data) || !isRecord(data.removed)) return undefined;
-  const { id, project } = data.removed;
-  if (typeof id !== "string" || !isRecord(project)) return undefined;
-  const { provider, host, repository } = project;
-  if (typeof provider !== "string" || typeof repository !== "string" || (host !== undefined && typeof host !== "string")) return undefined;
-  return { id, project: { provider, ...(host ? { host } : {}), repository } };
+  if (!isRecord(data) || !isRecord(data.removed) || typeof data.removed.id !== "string") return undefined;
+  const project = removedProject(data.removed.project);
+  return project && { id: data.removed.id, project };
 }
 
 export function expectPage<T>(data: unknown, label: string): Page<T> {
