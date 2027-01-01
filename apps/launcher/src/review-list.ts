@@ -124,9 +124,10 @@ export function useReviewList(client: Client, entry: Entry, asked: ReviewQuery, 
       // After the player's own change the site's copies can be a minute behind, so those aren't kept for the next visit.
       (round ? ask() : answer(memory, ask)).then(
         (page) => {
-          if (!live) return;
           const ignored = ignoredVerdict(target, page);
+          // Even once the player has left: kept, it would pass for this verdict's list on the next visit.
           if (ignored) forgetKey(memory);
+          if (!live) return;
           setState((s) => ({ ...s, before: undefined, lists: withPage(s.lists, target, page), noVerdict: s.noVerdict || ignored }));
         },
         (error: unknown) => {
@@ -176,10 +177,13 @@ export function useReviewList(client: Client, entry: Entry, asked: ReviewQuery, 
     setMore("loading");
     try {
       const page = await client.reviews(slug, next, FIRST_REVIEWS, optionsOf(query));
+      const ignored = ignoredVerdict(query, page);
+      // The first page was of every verdict too, then, though all of it happened to match.
+      if (ignored) forgetKey(appKey.reviews(slug, query.verdict, query.sort));
       if (turn.current !== mine) return false;
       mine.busy = false;
       setMore(null);
-      setState((s) => ({ ...s, lists: withPage(s.lists, query, page, true), noVerdict: s.noVerdict || ignoredVerdict(query, page) }));
+      setState((s) => ({ ...s, lists: withPage(s.lists, query, page, true), noVerdict: s.noVerdict || ignored }));
       return true;
     } catch (error) {
       if (turn.current !== mine) return false;

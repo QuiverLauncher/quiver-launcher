@@ -141,6 +141,30 @@ describe("useReviewList", () => {
     expect(keptAnswer(appKey.reviews("dusklight", "minor"))).toBeUndefined();
   });
 
+  it("keeps no page of every verdict as one verdict's, when the player left before it came or only a later page shows it", async () => {
+    const s = site(DUSKLIGHT, { old: true });
+    const leave = () => act(() => root?.unmount());
+    s.control.hold = true;
+    await open(s.client, entryOf(DUSKLIGHT), { verdict: "broken" });
+    leave();
+    await act(async () => s.held[0]());
+    expect(keptAnswer(appKey.reviews("dusklight", "broken"))).toBeUndefined();
+
+    // The first ten all run great, so only the third page tells; the player stays for it, then leaves before it.
+    for (const stays of [true, false]) {
+      s.control.hold = false;
+      const { now } = await open(s.client, entryOf(DUSKLIGHT), { verdict: "runs" });
+      await act(async () => void (await now.list.loadMore()));
+      expect(keptAnswer(appKey.reviews("dusklight", "runs"))).toBeDefined();
+      s.control.hold = true;
+      act(() => void now.list.loadMore());
+      if (!stays) leave();
+      await act(async () => s.held.at(-1)!());
+      expect(keptAnswer(appKey.reviews("dusklight", "runs"))).toBeUndefined();
+      if (stays) leave();
+    }
+  });
+
   it("asks only for the verdict rested on, with `wait`", async () => {
     vi.useFakeTimers();
     const s = site(DUSKLIGHT);
