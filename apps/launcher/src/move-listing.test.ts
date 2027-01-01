@@ -119,13 +119,14 @@ it("puts the new app where the old one was in the player's playlists, never in o
 it("moves every setting kept by app, and remembers where the old one went", () => {
   const settings = {
     hidden: ["a"], shareSetupHidden: ["a"], linuxBuildHidden: ["a", "b"], setupPillsHidden: ["a"], easySetupOff: ["a"], pioneerApps: ["a"], pioneerOffApps: ["x"],
-    pillsDismissed: ["a/rom", "ab/rom"], gamePorts: { g: "a" }, packGames: { a: ["1"], b: ["2"] }, hiddenPackGames: { a: ["3"] }, cache: { on: true, apps: [{ id: "a", slug: "a-slug" }] }, tv: { pinned: ["x", "a"] }, movedApps: { z: "a" },
+    pillsDismissed: ["a/rom", "ab/rom"], gamePorts: { g: "a" }, packGames: { a: ["1"], b: ["2"] }, hiddenPackGames: { a: ["3"] }, hiddenTags: { everywhere: ["x"], apps: { a: ["slow"], b: ["new"] } }, cache: { on: true, apps: [{ id: "a", slug: "a-slug" }] }, tv: { pinned: ["x", "a"] }, movedApps: { z: "a" },
   } as unknown as Settings;
   const moved = movedSettings(settings, "a", to);
   expect(moved).toMatchObject({
     hidden: ["b"], shareSetupHidden: ["b"], linuxBuildHidden: ["b"], setupPillsHidden: ["b"], easySetupOff: ["b"], pioneerApps: ["b"], pioneerOffApps: ["x"],
-    pillsDismissed: ["b/rom", "ab/rom"], gamePorts: { g: "b" }, packGames: { b: ["2", "1"] }, hiddenPackGames: { b: ["3"] }, cache: { on: true, apps: [{ id: "b", slug: "b-slug" }] }, tv: { pinned: ["x", "b"] }, movedApps: { z: "b", a: "b" },
+    pillsDismissed: ["b/rom", "ab/rom"], gamePorts: { g: "b" }, packGames: { b: ["2", "1"] }, hiddenPackGames: { b: ["3"] }, hiddenTags: { everywhere: ["x"], apps: { b: ["new", "slow"] } }, cache: { on: true, apps: [{ id: "b", slug: "b-slug" }] }, tv: { pinned: ["x", "b"] }, movedApps: { z: "b", a: "b" },
   });
+  expect(moved.hiddenTags?.apps).not.toHaveProperty("a");
   // Done again after a crash, nothing changes.
   expect(movedSettings(moved, "a", to)).toEqual(moved);
 });

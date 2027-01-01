@@ -109,10 +109,14 @@ export function movedSettings(settings: Settings, id: string, to: Pick<Entry, "i
   if (settings.pillsDismissed?.some((k) => k.startsWith(`${id}/`)))
     next.pillsDismissed = [...new Set(settings.pillsDismissed.map((k) => (k.startsWith(`${id}/`) ? `${to.id}${k.slice(id.length)}` : k)))];
   if (settings.gamePorts) next.gamePorts = Object.fromEntries(Object.entries(settings.gamePorts).map(([game, port]) => [game, port === id ? to.id : port]));
-  for (const key of ["packGames", "hiddenPackGames"] as const) {
-    const { [id]: games, ...rest } = settings[key] ?? {};
-    if (games) next[key] = { ...rest, [to.id]: [...new Set([...(rest[to.id] ?? []), ...games])] };
-  }
+  // Lists kept under each app's id.
+  const rekeyed = (lists: Record<string, string[]> | undefined) => {
+    const { [id]: list, ...rest } = lists ?? {};
+    return list && { ...rest, [to.id]: [...new Set([...(rest[to.id] ?? []), ...list])] };
+  };
+  for (const key of ["packGames", "hiddenPackGames"] as const) next[key] = rekeyed(settings[key]) ?? settings[key];
+  const tags = rekeyed(settings.hiddenTags?.apps);
+  if (tags) next.hiddenTags = { ...settings.hiddenTags, apps: tags };
   const kept = settings.cache?.apps;
   if (kept?.some((a) => a.id === id)) next.cache = { ...settings.cache, apps: [...kept.filter((a) => a.id !== id && a.id !== to.id), { id: to.id, slug: to.slug }] };
   if (settings.tv?.pinned?.includes(id)) next.tv = { ...settings.tv, pinned: swapped(settings.tv.pinned, id, to.id) };
