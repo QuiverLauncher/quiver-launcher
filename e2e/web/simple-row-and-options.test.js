@@ -140,6 +140,94 @@ test("Simple layout grows the first card however late its details come, and leav
   }
 });
 
+// More cards than a wide window's row shows, Continue playing's banner and the "1 update available." notice both showing (the install is older than the release).
+const crowded = { library: [...library, ...Array.from({ length: 12 }, (_, i) => ({ id: `entry_app-${i + 1}`, slug: `app-${i + 1}`, addedAt: now - 9000 - i }))], installs: { "entry_test-port": { ...installs["entry_test-port"], version: "0.1.0" } }, settings: { library: { layout: "row" } } };
+const CARDS = ".group-row.bottom-row .library-grid > .entry-card";
+/** The page's scroll, and where its second card is against what shows of the page. */
+const rowPage = (page) =>
+  page.evaluate((cards) => {
+    const view = document.querySelector(".shell > main");
+    const box = view.getBoundingClientRect();
+    const card = document.querySelectorAll(cards)[1].getBoundingClientRect();
+    return { top: view.scrollTop, whole: card.top >= box.top && card.bottom <= box.bottom, slid: document.querySelector(".bottom-row .library-grid").scrollLeft };
+  }, CARDS);
+const openCrowded = async (width, height) => {
+  const s = await openApp({ width, height, state: crowded, prepare: (api) => api.addApps(12) });
+  await s.page.locator(CARDS).nth(1).waitFor();
+  await s.page.getByText("1 update available.").first().waitFor();
+  await s.page.locator(".banner-slides, .continue").first().waitFor();
+  return s;
+};
+
+for (const [width, height] of [[960, 600], [760, 500], [1280, 800]]) {
+  test(`Simple layout at ${width}x${height}, a banner and a notice over the cards: the page scrolls to them`, async () => {
+    const s = await openCrowded(width, height);
+    const { page } = s;
+    try {
+      const whole = async () => (await rowPage(page)).whole;
+      const toTop = async () => {
+        await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 0));
+        await s.until(async () => !(await whole()));
+      };
+      await s.until(async () => !(await whole()));
+
+      // The wheel, over the cards: down to them, and there it stays.
+      await page.mouse.move(width / 2, height - 20);
+      await page.mouse.wheel(0, 600);
+      await s.until(whole);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      assert.ok(await whole(), "the page stays where the wheel left it");
+
+      // Its scrollbar, dragged.
+      await toTop();
+      const bar = await page.locator(".page-scrollbar").boundingBox();
+      await page.mouse.move(bar.x + bar.width / 2, bar.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(bar.x + bar.width / 2, height, { steps: 4 });
+      await page.mouse.up();
+      await s.until(whole);
+
+      // The keys: the card they go to in full view.
+      await toTop();
+      await page.locator(CARDS).first().locator(".card-open").focus();
+      await page.keyboard.press("ArrowRight");
+      await s.until(whole);
+
+      // A controller: still in view as its hints come at the foot of the page, and Down brings it back.
+      await s.emit("pads", ["Xbox Controller"]);
+      await page.locator(".pad-hints").waitFor();
+      await s.until(whole);
+      await toTop();
+      await s.tap("DPadDown");
+      await s.until(whole);
+
+      // A window it all fits in again: back at the top.
+      await page.setViewportSize({ width: 1280, height: 1000 });
+      await s.until(async () => (await rowPage(page)).top === 0 && (await whole()));
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+}
+
+test("Simple layout in a window it all fits: the page doesn't scroll, and the wheel slides the row", async () => {
+  const s = await openCrowded(1280, 1000);
+  const { page } = s;
+  try {
+    await s.until(async () => (await rowPage(page)).whole);
+    await page.mouse.move(640, 900);
+    await page.mouse.wheel(0, 600);
+    await s.until(async () => (await rowPage(page)).slid > 0);
+    assert.equal((await rowPage(page)).top, 0, "the wheel leaves the page where it is");
+    await page.evaluate(() => (document.querySelector(".shell > main").scrollTop = 20));
+    await s.until(async () => (await rowPage(page)).top === 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Group options: left-click toggles Console grouping with its word in the search bar, right-click opens options for single row groups, backgrounds and shadows", async () => {
   const s = await openApp({ state: { library, installs } });
   const { page } = s;

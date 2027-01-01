@@ -614,8 +614,11 @@ export function move(direction: Direction) {
   }
   if (moveTvSettings(direction, current, all)) return;
   // Down from the Single row layout's cards: nothing, which sit at the window's foot with nothing under them (a step's
-  // scroll there moved the page down and back).
-  if (direction === "down" && current.closest(".group-row.bottom-row")) return;
+  // scroll there moved the page down and back). Where the page scrolls (a short window), the card back in full view.
+  if (direction === "down" && current.closest(".group-row.bottom-row")) {
+    if (getComputedStyle(pageArea()).overflowY !== "hidden") reveal(current.closest<HTMLElement>(".entry-card, .library-split") ?? current);
+    return;
+  }
   // From the button of a panel it has open (library.tsx's Popover, put at the
   // page's end, outside the sidebar the button is in): into the panel, when
   // it's that way. Anywhere else, the panel closes as the focus leaves it.
