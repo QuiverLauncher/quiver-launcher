@@ -810,6 +810,10 @@ msgid "{hiddenByPlatform, plural, one {No files for this computer (# file for an
 msgstr ""
 
 #: ../../apps/launcher/src/detail.tsx
+msgid "{hiddenByPlatform, plural, one {No files for this device (# file for another platform hidden by Platform only).} other {No files for this device (# files for other platforms hidden by Platform only).}}"
+msgstr "{hiddenByPlatform, plural, one {Нет файлов для этого устройства (# файл для другой платформы скрыт фильтром «Platform only»).} few {Нет файлов для этого устройства (# файла для других платформ скрыто фильтром «Platform only»).} many {Нет файлов для этого устройства (# файлов для других платформ скрыто фильтром «Platform only»).} other {Нет файлов для этого устройства (# файла для других платформ скрыто фильтром «Platform only»).}}"
+
+#: ../../apps/launcher/src/detail.tsx
 msgid "{hiddenCatalogCount} hidden"
 msgstr ""
 
@@ -1036,6 +1040,7 @@ msgid "{name} {version} has more than one file for your computer."
 msgstr "У {name} {version} несколько файлов для вашего компьютера."
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "{name} {version} has more than one file for your device."
 msgstr "У {name} {version} несколько файлов для вашего устройства."
 
@@ -7251,6 +7256,10 @@ msgstr ""
 msgid "Install recommended download for this computer"
 msgstr ""
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "Install recommended download for this device"
+msgstr "Установить рекомендуемую загрузку для этого устройства"
+
 #: ../../apps/launcher/src/tv/views/TvMods.tsx
 msgid "Install required mods too?"
 msgstr ""
@@ -9625,6 +9634,7 @@ msgid "None of {name} {version}'s files are marked for your computer. If you kno
 msgstr "Ни один из файлов {name} {version} не помечен для вашего компьютера. Если знаете, какой из них на нём работает, выберите его."
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "None of {name} {version}'s files are marked for your device. If you know which one runs on it, pick it."
 msgstr "Ни один из файлов {name} {version} не помечен для вашего устройства. Если знаете, какой из них на нём работает, выберите его."
 
@@ -9634,6 +9644,7 @@ msgid "None of {name} {version}'s offered files are marked for your computer. Pi
 msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/updates/AssetPicker.tsx
 msgid "None of {name} {version}'s offered files are marked for your device. Pick a file below to install."
 msgstr ""
 
@@ -13255,6 +13266,10 @@ msgstr ""
 msgid "Show only download files that run on this computer"
 msgstr ""
 
+#: ../ui/src/releases.tsx
+msgid "Show only download files that run on this device"
+msgstr "Показывать только файлы, которые работают на этом устройстве"
+
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Show only the main game settings"
 msgstr ""
@@ -14798,6 +14813,10 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "These files aren't offered by Quiver and may not run on your computer. Installing one asks you to confirm first."
 msgstr ""
+
+#: ../../apps/launcher/src/detail.tsx
+msgid "These files aren't offered by Quiver and may not run on your device. Installing one asks you to confirm first."
+msgstr "Quiver не предлагает эти файлы, и они могут не работать на вашем устройстве. Перед установкой нужно будет подтвердить выбор."
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "These go after the executable. To put the executable somewhere else, write %command% there. NAME=value at the start sets an environment variable."

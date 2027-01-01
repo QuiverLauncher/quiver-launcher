@@ -724,6 +724,8 @@ function ReleaseCard({
   /** Opens this release's full notes in a wide modal dialog for comfortable reading. */
   onExpandNotes?: () => void;
 }) {
+  // A phone or tablet is a device, not a computer.
+  const device = useLauncher().config.os === "android";
   const { state, scan, withdrawn, version } = release;
   const keepForPlatform = matchesPlatform ?? runsHere;
   const visibleAssets = state === "blocked" ? [] : platformOnly ? release.assets.filter(keepForPlatform) : release.assets;
@@ -1007,10 +1009,15 @@ function ReleaseCard({
               {hiddenByPlatform > 0 && (
                 <p className="muted m-0 text-xs text-muted">
                   {files === 0
-                    ? plural(hiddenByPlatform, {
-                        one: "No files for this computer (# file for another platform hidden by Platform only).",
-                        other: "No files for this computer (# files for other platforms hidden by Platform only).",
-                      })
+                    ? device
+                      ? plural(hiddenByPlatform, {
+                          one: "No files for this device (# file for another platform hidden by Platform only).",
+                          other: "No files for this device (# files for other platforms hidden by Platform only).",
+                        })
+                      : plural(hiddenByPlatform, {
+                          one: "No files for this computer (# file for another platform hidden by Platform only).",
+                          other: "No files for this computer (# files for other platforms hidden by Platform only).",
+                        })
                     : plural(hiddenByPlatform, {
                         one: "# file for another platform hidden by Platform only.",
                         other: "# files for other platforms hidden by Platform only.",
@@ -1039,7 +1046,11 @@ function ReleaseCard({
                   {unofferedOpen && (
                     <>
                       <p className="muted release-unoffered-note m-0 text-xs leading-normal text-muted">
-                        <Trans>These files aren&apos;t offered by Quiver and may not run on your computer. Installing one asks you to confirm first.</Trans>
+                        {device ? (
+                          <Trans>These files aren&apos;t offered by Quiver and may not run on your device. Installing one asks you to confirm first.</Trans>
+                        ) : (
+                          <Trans>These files aren&apos;t offered by Quiver and may not run on your computer. Installing one asks you to confirm first.</Trans>
+                        )}
                       </p>
                       <div className="download-list -mx-2 flex flex-col gap-0.5">
                         {otherAssets.map((a) => {
@@ -1648,6 +1659,7 @@ export function ReleasesTab({
           onAlwaysShowInstalledToggle={() => updateFilters((f) => ({ ...f, alwaysShowInstalled: !f.alwaysShowInstalled }))}
           showPlatformOnlyToggle={hasMultiplePlatforms}
           platformOnly={filters.platformOnly}
+          myOs={config.os}
           onPlatformOnlyToggle={() => updateFilters((f) => ({ ...f, platformOnly: !f.platformOnly }))}
           onMakeGlobal={makeGlobal}
           madeGlobal={madeGlobal}
@@ -2919,7 +2931,9 @@ export function Versions({
           const recFile = recommended.length === 1 ? recommended[0].filename : undefined;
           const installTitle = recFile
             ? t`Install recommended download (${recFile})`
-            : t`Install recommended download for this computer`;
+            : config.os === "android"
+              ? t`Install recommended download for this device`
+              : t`Install recommended download for this computer`;
           const isBlocked = !custom && state === "blocked";
           // One row each: the badge as its icon (its word for screen readers and on hover), the version with when under it, its buttons, and why.
           return (

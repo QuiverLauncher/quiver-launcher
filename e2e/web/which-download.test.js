@@ -557,6 +557,38 @@ test("the Releases tab installs another system's file the player picks, saying i
   }
 });
 
+test("on Android, the Releases tab and its file choice say device, not computer", async () => {
+  const release = ONLY_OTHERS({ assets: files(["Port-win.zip", "windows"]), otherAssets: unticked(["Port-server-linux.zip", "linux"]) });
+  const s = await openApp({
+    state: { library: [{ id: ID, slug: "test-port", addedAt: 1 }] },
+    config: { os: "android", arch: "arm64" },
+    prepare: (api) => (
+      api.setReleases("test-port", [release, ONLY_OTHERS({ id: "release_0.9.0", version: "0.9.0", releasedAt: 1, assets: files(["Port.apk", "android"]) })]),
+      api.setEntry("test-port", { supportedOS: ["android", "windows"] })
+    ),
+  });
+  try {
+    const card = await onReleases(s, "1.0.0");
+    await card.getByRole("button", { name: /Show 1 file Quiver doesn't offer/ }).click();
+    await card.getByText("These files aren't offered by Quiver and may not run on your device. Installing one asks you to confirm first.").waitFor();
+    await card.locator(".download.unoffered").getByText("Not marked for this device").waitFor();
+    await card.getByRole("button", { name: "Choose file…" }).click();
+    const dialog = s.page.locator(".choose");
+    await dialog.getByText("offered files are marked for your device. Pick a file below to install.").waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /computer/);
+    if (process.env.SHOT_DIR) await s.page.screenshot({ path: `${process.env.SHOT_DIR}/android-choose-file.png` });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await s.page.getByRole("button", { name: /^Filters/ }).first().click();
+    const only = s.page.getByRole("button", { name: "Platform only" });
+    assert.equal(await only.getAttribute("title"), "Show only download files that run on this device");
+    await only.click();
+    await card.getByText("No files for this device (1 file for another platform hidden by Platform only).").waitFor();
+    assert.doesNotMatch(await card.innerText(), /computer/);
+  } finally {
+    await s.close();
+  }
+});
+
 test("Choose a file anyway… lists other systems' files, and installs only the one the player picks", async () => {
   const s = await openApp({
     state: { library: [], settings: { platforms: ["windows", "linux"] } },
