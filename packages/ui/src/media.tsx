@@ -386,7 +386,8 @@ export function MediaTheater({
       </figure>
 
       {videos.length > 1 && (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4" role="listbox" aria-label={t`Choose video`}>
+        // content-start: macOS 14's WebKit otherwise stretches the rows to a height it takes from the window.
+        <div className="grid grid-cols-2 content-start gap-2.5 sm:grid-cols-3 md:grid-cols-4" role="listbox" aria-label={t`Choose video`}>
           {videos.map((v, i) => {
             const isCurrent = i === selected;
             const kindLabel = i18n._(MEDIA_KIND_LABELS[v.kind]);
