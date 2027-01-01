@@ -3639,9 +3639,11 @@ function AppPage({
           {/* Zone 2: Clean identity & action stage sitting on solid page background — buttons anchored left under title for fast controller reach; Review + Features aligned right with App Details */}
           {(() => {
             const hasRightCol = Boolean(site || features.length > 0 || (install && foldersOn(config.os) && !(job && !("error" in job))));
+            // content-start: macOS 14's WebKit otherwise stretches the rows to a height it takes from the window, as the
+            // box art's height is a percentage, and draws the header over the tabs and what's under them.
             return (
               <div
-                className={`app-hero grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-4 gap-y-3 @min-[640px]/hero:gap-x-6 @min-[640px]/hero:gap-y-3.5 ${
+                className={`app-hero grid grid-cols-[auto_minmax(0,1fr)] content-start items-end gap-x-4 gap-y-3 @min-[640px]/hero:gap-x-6 @min-[640px]/hero:gap-y-3.5 ${
                   hasRightCol ? "@min-[1040px]/hero:grid-cols-[auto_minmax(0,1fr)_300px]" : "@min-[1040px]/hero:grid-cols-[auto_minmax(0,1fr)]"
                 }`}
               >
