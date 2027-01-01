@@ -87,7 +87,7 @@ export type TagFilter = "all" | "shown" | "hidden";
 export type TagSort = "name" | "apps";
 
 /**
- * The catalog's tags the manager lists: those whose name (as shown, `label`) has what's searched for, in what the filter
+ * The catalog's tags the manager lists: those whose name (as shown, `label`) or tag, hyphens or not, has what's searched for, in what the filter
  * keeps, in the order picked. By name, they keep the order they came in.
  */
 export function listedTags<T extends { tag: string; apps: number }>(
@@ -98,7 +98,7 @@ export function listedTags<T extends { tag: string; apps: number }>(
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const listed = tags.filter(({ tag }) => {
     if (filter !== "all" && hiddenEverywhere(h, tag) !== (filter === "hidden")) return false;
-    const name = `${label(tag)} ${tag}`.toLowerCase();
+    const name = `${label(tag)} ${tag} ${tagKey(tag)}`.toLowerCase();
     return words.every((w) => name.includes(w) || name.includes(tagKey(w)));
   });
   return sort === "apps" ? listed.sort((a, b) => b.apps - a.apps) : listed;

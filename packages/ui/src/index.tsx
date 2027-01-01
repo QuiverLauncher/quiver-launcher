@@ -258,17 +258,17 @@ const SPECIAL: Record<string, string> = {
 };
 const SMALL = new Set(["a", "an", "and", "in", "of", "on", "the", "to", "vs"]);
 
-/** "harbour masters" → "Harbour Masters", "n64" → "N64". Leaves already-cased tags alone. */
+/** "harbour masters" → "Harbour Masters", "n64" → "N64", "DECOMP" → "Source port". Other words with capitals of their own keep them. */
 export function tagLabel(tag: string) {
-  if (tag !== tag.toLowerCase()) return tag;
   // Typed out, it reads as decomp's label does, not "Source Port".
-  if (tag === "source port" || tag === "source-port") return "Source port";
+  if (sameKey(tag) === "source port") return "Source port";
+  const cased = tag !== tag.toLowerCase();
   return tag
     .split(" ")
     .map((part, i) =>
-      Object.hasOwn(SPECIAL, part)
-        ? SPECIAL[part]
-        : i > 0 && SMALL.has(part)
+      Object.hasOwn(SPECIAL, part.toLowerCase())
+        ? SPECIAL[part.toLowerCase()]
+        : cased || (i > 0 && SMALL.has(part))
           ? part
           : part.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("-"),
     )
@@ -285,7 +285,7 @@ const tagKeys = new Map<string, string>();
  */
 export function tagKey(tag: string) {
   let key = tagKeys.get(tag);
-  if (key === undefined) tagKeys.set(tag, (key = sameKey(tagLabel(tag.trim().toLowerCase()))));
+  if (key === undefined) tagKeys.set(tag, (key = sameKey(tagLabel(sameKey(tag)))));
   return key;
 }
 
@@ -296,7 +296,7 @@ export function tagKey(tag: string) {
 export function uniqueTags(tags: readonly string[], label?: (tag: string) => string): string[] {
   const seen = new Set<string>();
   return tags.filter((tag) => {
-    const key = label ? sameKey(label(tag.trim().toLowerCase())) : tagKey(tag);
+    const key = tagKey(label ? label(tag.trim().toLowerCase()) : tag);
     return key !== "" && !seen.has(key) && Boolean(seen.add(key));
   });
 }

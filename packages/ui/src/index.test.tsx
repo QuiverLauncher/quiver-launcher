@@ -43,6 +43,10 @@ describe("uniqueTags", () => {
     expect(tagKey("Source_Port")).toBe(tagKey("decomp"));
     expect(tagKey("recomp")).not.toBe(tagKey("decomp"));
   });
+  it("has one key for a word spelled two ways, with hyphens or without", () => {
+    expect(tagKey("initiald")).toBe(tagKey("Initial D"));
+    expect(tagKey("pokemon-red")).toBe(tagKey("pokemon red"));
+  });
   it("goes by the row's own names when it has them", () => {
     const label = (tag: string) => (tag === "gcn" || tag === "gamecube" ? "GameCube" : tag);
     expect(uniqueTags(["gcn", "zelda", "gamecube"], label)).toEqual(["gcn", "zelda"]);
@@ -59,6 +63,8 @@ describe("tagLabel", () => {
     expect(tagLabel("decompilation")).toBe("Source port");
     expect(tagLabel("source-port")).toBe("Source port");
     expect(tagLabel("source port")).toBe("Source port");
+    expect(uniqueTags(["DECOMP", "decompilation"]).map(tagLabel)).toEqual(["Source port"]);
+    expect(tagLabel("Source-Port")).toBe("Source port");
   });
   it("keeps short joining words lowercase except at the start", () => {
     expect(tagLabel("plants vs zombies")).toBe("Plants vs Zombies");
@@ -74,6 +80,7 @@ describe("tagLabel", () => {
   });
   it("leaves tags that already have casing alone", () => {
     expect(tagLabel("GoldenEye")).toBe("GoldenEye");
+    expect(tagLabel("GoldenEye and POKEMON")).toBe("GoldenEye and Pokémon");
   });
   it("treats tags named like built-in properties as plain words", () => {
     expect(tagLabel("constructor")).toBe("Constructor");

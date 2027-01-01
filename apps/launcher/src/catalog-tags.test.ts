@@ -78,6 +78,16 @@ test("tags that read the same are one: counted once for each app, hidden and sho
 });
 
 describe("listedTags", () => {
+  const find = (own: string[], search: string) => listedTags(catalogTagCounts([{ tags: own }]), undefined, { search, label: tagLabel }).map((x) => tagLabel(x.tag));
+
+  test("finds a tag by the name it shows, whatever the case of the one kept", () => {
+    expect(find(["DECOMP", "decompilation"], "source port")).toEqual(["Source port"]);
+  });
+
+  test("finds a tag by any way to write it, whichever the list kept", () => {
+    for (const search of ["mod_manager", "mod manager", "mod-manager"]) expect(find(["mod-manager", "mod_manager"], search)).toEqual(["Mod-Manager"]);
+  });
+
   const tags = [
     { tag: "007", apps: 2 },
     { tag: "ace combat", apps: 3 },
