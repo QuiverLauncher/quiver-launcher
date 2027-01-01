@@ -24,7 +24,7 @@ import { isLocal, isOwn } from "./custom";
 import { cacheOf, isSelected, withSelected } from "./cache";
 import { requestCache } from "./cache-signal";
 import { toggleHidden } from "./browse-hidden";
-import { tagLabel } from "@quiverlauncher/ui";
+import { tagLabel, uniqueTags } from "@quiverlauncher/ui";
 import { hiddenOnApp, hideOnApp, hideableTags } from "./catalog-tags";
 import { native, type ShortcutRequest } from "./native";
 import { track } from "./telemetry";
@@ -657,7 +657,7 @@ function MenuItems({ entry, onOpen, close, escape }: { entry: LibraryEntry; onOp
   const allTags = [...tags, ...library.flatMap((i) => i.overrides?.tags ?? [])].filter((tag, i, all) => all.findIndex((x) => x.toLowerCase() === tag.toLowerCase()) === i);
   const toggleTag = (tag: string) => setTags(entry.id, hasTag(tag) ? tags.filter((x) => x.toLowerCase() !== tag.toLowerCase()) : withTag(tags, tag));
   // The catalog's tags on it, to untick: all but a console's, and those hidden on every app (Settings shows them).
-  const theirTags = hideableTags(catalog[entry.id], settings.hiddenTags, consoleNames);
+  const theirTags = uniqueTags(hideableTags(catalog[entry.id], settings.hiddenTags, consoleNames));
   const toggleTheirs = (tag: string) => setSettings((s) => ({ ...s, hiddenTags: hideOnApp(s.hiddenTags, entry.id, tag, !hiddenOnApp(s.hiddenTags, entry.id, tag)) }));
   const addTag = () => {
     const next = withTag(tags, newTag);

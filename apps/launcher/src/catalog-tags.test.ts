@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { tagLabel } from "@quiverlauncher/ui";
 import { catalogTagCounts, hiddenEverywhere, hideAllEverywhere, hideEverywhere, hideNewTags, hideOnApp, hideableTags, listedTags, shownTags } from "./catalog-tags";
 
 const isConsole = (tag: string) => tag === "n64";
@@ -62,6 +63,18 @@ test("the catalog's tags with how many apps have each, hidden ones no app has am
     { tag: "recomp", apps: 2 },
     { tag: "zelda", apps: 1 },
   ]);
+});
+
+test("tags that read the same are one: counted once for each app, hidden and shown together", () => {
+  const apps = [{ tags: ["decomp", "zelda", "decompilation"] }, { tags: ["decompilation"] }, { tags: ["source-port"] }];
+  expect(catalogTagCounts(apps)).toEqual([
+    { tag: "decomp", apps: 3 },
+    { tag: "zelda", apps: 1 },
+  ]);
+  const hidden = hideOnApp({}, "a", "decomp", true);
+  expect(shownTags(hidden, "a", ["decomp", "zelda", "decompilation"])).toEqual(["zelda"]);
+  expect(hideOnApp(hidden, "a", "Decompilation", false).apps).toEqual({});
+  expect(listedTags(catalogTagCounts(apps), undefined, { search: "decompilation", label: tagLabel }).map((x) => x.tag)).toEqual(["decomp"]);
 });
 
 describe("listedTags", () => {

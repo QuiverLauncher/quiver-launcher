@@ -261,6 +261,8 @@ const SMALL = new Set(["a", "an", "and", "in", "of", "on", "the", "to", "vs"]);
 /** "harbour masters" → "Harbour Masters", "n64" → "N64". Leaves already-cased tags alone. */
 export function tagLabel(tag: string) {
   if (tag !== tag.toLowerCase()) return tag;
+  // Typed out, it reads as decomp's label does, not "Source Port".
+  if (tag === "source port" || tag === "source-port") return "Source port";
   return tag
     .split(" ")
     .map((part, i) =>
@@ -271,6 +273,38 @@ export function tagLabel(tag: string) {
           : part.split("-").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("-"),
     )
     .join(" ");
+}
+
+const sameKey = (label: string) => label.trim().toLowerCase().replace(/[-_\s]+/g, " ");
+// Worked out once for each tag: a filter asks for every tag of every app.
+const tagKeys = new Map<string, string>();
+
+/**
+ * What tags that read the same have in common, whatever their case, hyphens or alias: "decomp", "decompilation" and
+ * "Source-Port" share one key. The catalog stores a tag's short and long forms, so compare tags by this, not as written.
+ */
+export function tagKey(tag: string) {
+  let key = tagKeys.get(tag);
+  if (key === undefined) tagKeys.set(tag, (key = sameKey(tagLabel(tag.trim().toLowerCase()))));
+  return key;
+}
+
+/**
+ * Tags to show in a row, each label once, the first tag with it kept. Cut a row short after this, not before. Pass
+ * `label` when the row names some tags its own way, such as by console.
+ */
+export function uniqueTags(tags: readonly string[], label?: (tag: string) => string): string[] {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const key = label ? sameKey(label(tag.trim().toLowerCase())) : tagKey(tag);
+    return key !== "" && !seen.has(key) && Boolean(seen.add(key));
+  });
+}
+
+/** A card's first two tags, by name. */
+function cardKinds(tags: readonly string[], consoleName?: (tag: string) => string | undefined) {
+  const label = (tag: string) => consoleName?.(tag) ?? tagLabel(tag);
+  return uniqueTags(tags, label).slice(0, 2).map(label);
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -772,7 +806,7 @@ export function boxSubtitle(entry: CardEntry, consoleName?: (tag: string) => str
     entry.games.length > 2
       ? plural(entry.games.length, { one: "# game", other: "# games" })
       : entry.games.map((g) => g.title).join(", ");
-  const kinds = entry.tags.slice(0, 2).map((tag) => consoleName?.(tag) ?? tagLabel(tag));
+  const kinds = cardKinds(entry.tags, consoleName);
   return (games ? [games, system] : kinds).filter(Boolean).join(" · ");
 }
 
@@ -826,7 +860,7 @@ export function EntryCardContent({
   const [cut, setCut] = useState(false);
   // A heading isn't phrasing content, so it can't sit in a span.
   const Body = Title === "span" ? "span" : "div";
-  const kinds = entry.tags.slice(0, 2).map((tag) => consoleName?.(tag) ?? tagLabel(tag));
+  const kinds = cardKinds(entry.tags, consoleName);
   const shelf = status !== undefined;
   const shows = (detail: CardDetail) => (details ? details.includes(detail) : look === "wide" || detail !== "new");
   const icon = shows("icon") ? ownIcon(entry) : undefined;

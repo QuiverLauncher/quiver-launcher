@@ -168,3 +168,42 @@ test("tags the catalog adds later are hidden when the player asked, until they s
     await later.close();
   }
 });
+
+test("tags that read the same are one on the card, in its menu, in the filter and in the tags window", async () => {
+  // Dusklight's own in the catalog: each of its tags' short and long forms.
+  const lists = { "test-port": ["decomp", "decompilation", "zelda", "n64"], "tampered-port": ["decompilation", "snes"] };
+  const own = await openApp({ state, prepare: (api) => Object.entries(lists).forEach(([slug, list]) => api.setEntry(slug, { tags: list })) });
+  try {
+    page = own.page;
+    await page.locator("article[data-slug='test-port'] .tile-kinds").waitFor();
+    assert.equal(await kinds("test-port"), "SOURCE PORT · ZELDA");
+    // The filter has it once, and finds the app with only the long form too.
+    await page.getByRole("button", { name: "Filters" }).first().click();
+    const filter = page.getByRole("combobox", { name: "Tag", exact: true });
+    assert.equal(await filter.locator("option", { hasText: "Source port" }).count(), 1);
+    await filter.selectOption({ label: "Source port" });
+    assert.equal(await page.locator("article[data-slug='tampered-port']").count(), 1);
+    assert.equal(await page.locator("article[data-slug='test-port']").count(), 1);
+    await page.getByRole("button", { name: "Remove filter Source port" }).click();
+    // The app's menu has it once.
+    await page.locator("article[data-slug='test-port']").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Tags", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "Tags" });
+    await menu.getByText("From the catalog").waitFor();
+    assert.deepEqual(await menu.getByRole("menuitemcheckbox").allInnerTexts(), ["Source port", "Zelda"]);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await openSettings();
+    await openTags();
+    assert.deepEqual(await listed(), ["Source port", "Zelda"]);
+    assert.match(await tagWindow().locator("li", { hasText: "Source port" }).innerText(), /2 apps/);
+    await tagBox("Source port").uncheck();
+    await page.keyboard.press("Escape");
+    await toLibrary();
+    await own.until(async () => (await kinds("test-port")) === "ZELDA");
+    assert.equal(await kinds("tampered-port"), "");
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});

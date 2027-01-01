@@ -4,6 +4,7 @@
  * and pick out what still has to be saved to it. Installs are kept apart and
  * never touched here.
  */
+import { tagKey } from "@quiverlauncher/ui";
 import { canonicalGenres, type Entry, type Genre, type ReleaseFormat, type Verdict } from "@quiverlauncher/api";
 import { fromKey, isCustom } from "./custom";
 import { forPlatforms, type Platform } from "./platforms";
@@ -318,12 +319,12 @@ export const hasFilters = (c: Filters) =>
  * goes by them (forPlatforms): one whose platforms aren't known matches.
  */
 export function matches(c: Filters, app: AppFacts, makers: Record<string, string> = {}) {
-  const tags = new Set(app.tags.map((t) => t.toLowerCase()));
+  const tags = new Set(c.tags.length ? app.tags.map(tagKey) : []);
   const names = (app.names ?? []).join(" ").toLowerCase();
   const consoleOk = (want: string) => (want.startsWith("maker:") ? app.consoles.some((id) => makers[id] === want.slice(6)) : app.consoles.includes(want));
   const appGenres = c.genres?.length ? canonicalGenres(app.genres) : undefined;
   return (
-    (!c.tags.length || c.tags.some((t) => tags.has(t.toLowerCase()))) &&
+    (!c.tags.length || c.tags.some((t) => tags.has(tagKey(t)))) &&
     (!c.consoles.length || c.consoles.some(consoleOk)) &&
     (!c.installed || (c.installed === "yes") === app.installed) &&
     (!c.managed || (c.managed === "manual") === Boolean(app.manual)) &&

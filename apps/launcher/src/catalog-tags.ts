@@ -4,8 +4,9 @@
  * playlists that follow a tag); the catalog still has it, and showing it again brings it back. A tag that names a
  * console is never hidden: an app's console is read from it.
  */
+import { tagKey, uniqueTags } from "@quiverlauncher/ui";
 
-/** Kept in this computer's settings. Tags are matched whatever their case. */
+/** Kept in this computer's settings. Tags that read the same (`tagKey`) are one: hiding "decomp" hides "decompilation". */
 export type HiddenTags = {
   /** Hidden on every app. */
   everywhere?: string[];
@@ -17,8 +18,8 @@ export type HiddenTags = {
   apps?: Record<string, string[]>;
 };
 
-const has = (list: readonly string[] | undefined, tag: string) => Boolean(list?.some((t) => t.toLowerCase() === tag.toLowerCase()));
-const without = (list: readonly string[] | undefined, tag: string) => (list ?? []).filter((t) => t.toLowerCase() !== tag.toLowerCase());
+const has = (list: readonly string[] | undefined, tag: string) => Boolean(list?.some((t) => tagKey(t) === tagKey(tag)));
+const without = (list: readonly string[] | undefined, tag: string) => (list ?? []).filter((t) => tagKey(t) !== tagKey(tag));
 const withOne = (list: readonly string[] | undefined, tag: string) => (has(list, tag) ? [...(list ?? [])] : [...(list ?? []), tag]);
 
 /** Whether a tag is hidden on every app. */
@@ -57,7 +58,7 @@ export const hideAllEverywhere = (h: HiddenTags = {}, tags: readonly string[], h
  */
 export function hideNewTags(h: HiddenTags = {}, on: boolean, known: readonly string[]): HiddenTags {
   if (!on) return { ...h, hideNew: undefined, shown: undefined };
-  return { ...h, hideNew: true, shown: known.filter((tag, i) => !has(h.everywhere, tag) && known.findIndex((k) => k.toLowerCase() === tag.toLowerCase()) === i) };
+  return { ...h, hideNew: true, shown: known.filter((tag, i) => !has(h.everywhere, tag) && known.findIndex((k) => tagKey(k) === tagKey(tag)) === i) };
 }
 
 /** Hides a tag on one app, or shows it there again. */
@@ -67,16 +68,16 @@ export function hideOnApp(h: HiddenTags = {}, id: string, tag: string, hide: boo
   return { ...h, apps: list.length ? { ...others, [id]: list } : others };
 }
 
-/** The catalog's tags on these apps a player can hide, each once as first written, with how many apps have it; by name. */
+/** The catalog's tags on these apps a player can hide, each name once, with its tag as first written and how many apps have it; by name. */
 export function catalogTagCounts(apps: readonly { tags: readonly string[] }[], isConsole: (tag: string) => boolean = () => false, also: readonly string[] = []): { tag: string; apps: number }[] {
   const counts = new Map<string, { tag: string; apps: number }>();
   for (const app of apps)
-    for (const tag of new Set(app.tags)) {
+    for (const tag of uniqueTags(app.tags)) {
       if (isConsole(tag)) continue;
-      const had = counts.get(tag.toLowerCase());
-      counts.set(tag.toLowerCase(), { tag: had?.tag ?? tag, apps: (had?.apps ?? 0) + 1 });
+      const had = counts.get(tagKey(tag));
+      counts.set(tagKey(tag), { tag: had?.tag ?? tag, apps: (had?.apps ?? 0) + 1 });
     }
-  for (const tag of also) if (!isConsole(tag) && !counts.has(tag.toLowerCase())) counts.set(tag.toLowerCase(), { tag, apps: 0 });
+  for (const tag of also) if (!isConsole(tag) && !counts.has(tagKey(tag))) counts.set(tagKey(tag), { tag, apps: 0 });
   return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag, undefined, { sensitivity: "base" }));
 }
 
@@ -98,7 +99,7 @@ export function listedTags<T extends { tag: string; apps: number }>(
   const listed = tags.filter(({ tag }) => {
     if (filter !== "all" && hiddenEverywhere(h, tag) !== (filter === "hidden")) return false;
     const name = `${label(tag)} ${tag}`.toLowerCase();
-    return words.every((w) => name.includes(w));
+    return words.every((w) => name.includes(w) || name.includes(tagKey(w)));
   });
   return sort === "apps" ? listed.sort((a, b) => b.apps - a.apps) : listed;
 }

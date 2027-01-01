@@ -15,7 +15,7 @@ import { Plural, Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
 import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
-import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel } from "@quiverlauncher/ui";
+import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel, uniqueTags } from "@quiverlauncher/ui";
 import { GENRE_LABELS, genreLabel } from "@quiverlauncher/ui/game";
 import { getTogether, hasUpdate, updateFor, updatesWithSetup, useLauncher, versionKnown, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
@@ -2576,7 +2576,9 @@ function FilterFields({
   const { consoles, consoleNames } = useLauncher();
   const here = new Set(entries.flatMap((e) => e.consoles ?? []));
   const present = consoles.filter((c) => here.has(c.id) || value.consoles?.includes(c.id));
-  const tags = [...new Set([...entries.flatMap((e) => e.tags), ...ownTags, ...(value.tag ? [value.tag] : [])])].sort();
+  // One choice for each name, which finds the apps under any of its tags (matches). The one picked goes first, so the
+  // choice is the tag as it was saved.
+  const tags = uniqueTags([...(value.tag ? [value.tag] : []), ...entries.flatMap((e) => e.tags), ...ownTags]).sort();
   /** What a filter's empty choice says: in full in a dialog, short on a pill. */
   const none = (full: string, short: string) => (pills ? short : full);
   const pill = (key: OneFilter, select: ReactNode) => {
