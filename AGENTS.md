@@ -52,3 +52,15 @@ pnpm e2e:phone
 - **Portable relative paths (`apps/launcher/src-tauri/src/portable_paths.rs`)**: Auto-relativize on save (`"."` / `"./..."`) ONLY for paths inside the portable root folder so moving a portable Quiver folder never breaks external same-drive files (e.g. Music or OneDrive). Keep read-time support for hand-edited `".."`, `"../..."`, and Windows `"/..."` paths.
 - **Strings & i18n**: Wrap user-facing UI strings in Lingui macros (`t`, `Trans`, `plural`) and run `pnpm --filter @quiverlauncher/i18n extract` (verified by `pnpm i18n:check`).
 - **Don't relax budgets or contract tests**: Fix the root cause instead of raising budgets in `e2e/perf.test.js` or bypassing `src/ipc-contract.test.ts` / `src/css-performance.test.ts`.
+
+## Paginated Filtering & Cost Guardrails
+
+- **No client-only filtering over partial pages**: Never ship client-only filtering or sorting over a partial paginated list (`status !== "Exhausted"`). Back it with an indexed backend API query wired through `@quiverlauncher/api`. Only device-local filters (such as matching local OS/hardware) may stay client-only, and they must be clearly labeled as filtering loaded items.
+- **Mandatory zero-cost client fast path**: When the unfiltered list is already `Exhausted` (for example, <= 10 items already loaded), filter and sort locally with zero extra API calls.
+- **Convex and Cloudflare cost rules** (for `@quiverlauncher/api` consumers and backend pairs):
+  - Require compound Convex indexes (no unindexed `.filter()` scans).
+  - Keep R2 CDN and Workers KV strictly for unfiltered page 1.
+  - Canonicalize filtered query params in `worker/apiCache.ts` for Cloudflare free edge cache (`s-maxage=60` to `300`, $0 KV writes) without expanding the 30-URL `ROWS_PER_FLUSH` purge batch.
+  - Check `historyCache` trigger exclusions before any schema backfill.
+  - Debounce rapid UI stepping and ignore stale/out-of-order responses.
+- **Mandatory Playwright E2E test pattern**: Seed more than one page of items with the only matching item on page 2+, and assert that selecting the filter shows it immediately without clicking "Load more".
