@@ -209,6 +209,40 @@ test("an app linked to more than 3 games shows 3 inline and opens the rest from 
   }
 });
 
+test("the app's header stays above its tabs, at every width, even where WebKit makes its grid taller than what's in it", async () => {
+  const own = await openApp({
+    state: installed,
+    prepare: (api) => api.setEntry("test-port", { recommended: 1, reportIssues: 2, reportMinor: 1, reportBroken: 1, tags: ["widescreen", "controller support"] }),
+  });
+  try {
+    await own.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    await own.page.locator(".feedback-box").waitFor();
+    for (const width of [1720, 1280, 800, 420]) {
+      await own.page.setViewportSize({ width, height: 860 });
+      // macOS 14's WebKit lays the rows out in a taller grid than the one it then draws. The WebKit here doesn't, so
+      // the second time the grid is made taller by hand, with the page under it left where it was.
+      for (const taller of [0, 484]) {
+        const at = await own.page.evaluate((taller) => {
+          const header = document.querySelector(".app-hero");
+          header.style.height = header.style.marginBottom = "";
+          if (taller) {
+            header.style.height = `${header.offsetHeight + taller}px`;
+            header.style.marginBottom = `${-taller}px`;
+          }
+          return {
+            header: Math.max(...[...header.children].map((part) => part.getBoundingClientRect().bottom)),
+            tabs: document.querySelector('.app-page [role="tablist"]').getBoundingClientRect().top,
+          };
+        }, taller);
+        assert.ok(at.header <= at.tabs, `at ${width}${taller ? ", taller" : ""}: the header ends at ${at.header}, the tabs start at ${at.tabs}`);
+      }
+    }
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
 test("a broken hero banner image unmounts cleanly instead of showing a broken image icon", async () => {
   const own = await openApp({
     state: {
