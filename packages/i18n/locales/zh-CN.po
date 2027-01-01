@@ -4687,6 +4687,7 @@ msgid "Couldn't load releases"
 msgstr ""
 
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Couldn't load reviews right now"
 msgstr ""
 
@@ -8532,7 +8533,7 @@ msgstr "仅正式版本"
 msgid "Major issues"
 msgstr "严重问题"
 
-#. placeholder {0}: issuesCount - (entry.reportMinor ?? 0)
+#. placeholder {0}: counts.major
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Major issues ({0})"
 msgstr ""
@@ -8726,7 +8727,7 @@ msgstr "最小化"
 msgid "Minor issues"
 msgstr "小问题"
 
-#. placeholder {0}: entry.reportMinor ?? 0
+#. placeholder {0}: counts.minor
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Minor issues ({0})"
 msgstr ""
@@ -9659,6 +9660,10 @@ msgstr "暂无反馈"
 msgid "No reviews from other players yet"
 msgstr ""
 
+#: ../../apps/launcher/src/feedback.tsx
+msgid "No reviews match this filter."
+msgstr ""
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "No settings match “{typed}”."
 msgstr "没有与“{typed}”匹配的设置。"
@@ -10213,6 +10218,10 @@ msgstr "仅显示隐藏的应用"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Only show installed games on All and console tabs; X there changes it too"
+msgstr ""
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Only the reviews loaded so far are filtered."
 msgstr ""
 
 #. placeholder {0}: s.needs[0]
@@ -15368,6 +15377,7 @@ msgstr "受信任的创作者"
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Try again"
 msgstr "重试"

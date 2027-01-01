@@ -4686,6 +4686,7 @@ msgid "Couldn't load releases"
 msgstr "Couldn't load releases"
 
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Couldn't load reviews right now"
 msgstr "Couldn't load reviews right now"
 
@@ -8531,7 +8532,7 @@ msgstr "Main releases only"
 msgid "Major issues"
 msgstr "Major issues"
 
-#. placeholder {0}: issuesCount - (entry.reportMinor ?? 0)
+#. placeholder {0}: counts.major
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Major issues ({0})"
 msgstr "Major issues ({0})"
@@ -8725,7 +8726,7 @@ msgstr "Minimize"
 msgid "Minor issues"
 msgstr "Minor issues"
 
-#. placeholder {0}: entry.reportMinor ?? 0
+#. placeholder {0}: counts.minor
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 msgid "Minor issues ({0})"
 msgstr "Minor issues ({0})"
@@ -9658,6 +9659,10 @@ msgstr "No reports yet"
 msgid "No reviews from other players yet"
 msgstr "No reviews from other players yet"
 
+#: ../../apps/launcher/src/feedback.tsx
+msgid "No reviews match this filter."
+msgstr "No reviews match this filter."
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "No settings match “{typed}”."
 msgstr "No settings match “{typed}”."
@@ -10213,6 +10218,10 @@ msgstr "Only hidden apps"
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Only show installed games on All and console tabs; X there changes it too"
 msgstr "Only show installed games on All and console tabs; X there changes it too"
+
+#: ../../apps/launcher/src/feedback.tsx
+msgid "Only the reviews loaded so far are filtered."
+msgstr "Only the reviews loaded so far are filtered."
 
 #. placeholder {0}: s.needs[0]
 #. placeholder {1}: s.needs[1]
@@ -15367,6 +15376,7 @@ msgstr "Trusted creator"
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/game.tsx
 #: ../../apps/launcher/src/port-prepare.tsx
+#: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
 #: ../../apps/launcher/src/update.tsx
 msgid "Try again"
 msgstr "Try again"

@@ -3,15 +3,15 @@
  * Shows the compatibility summary ("Runs well %", breakdown pills), lets Left/Right filter by tier,
  * and renders scrollable player reports with OS, tested version, verdict badge, and developer replies.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, MessageSquareText, TriangleAlert, XCircle } from "lucide-react";
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
-import { ApiError, tierOf, type Entry, type Feedback, type FeedbackTier, type Page } from "@quiverlauncher/api";
+import { tierOf, type Entry, type FeedbackTier } from "@quiverlauncher/api";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { useLauncher } from "../../store";
-import { answer, appKey, forgetKey, keptAnswer } from "../../app-memory";
+import { reportCounts, useReviewList } from "../../review-list";
 import { reportCount } from "../../catalog";
 import { runsWellShare } from "../../ways-to-play";
 import { versionLabel } from "../../versions";
@@ -20,6 +20,10 @@ import { LAYER, type ButtonHint } from "../input/router";
 
 type Filter = "all" | FeedbackTier;
 const FILTERS: Filter[] = ["all", "runs", "minor", "major", "broken"];
+const MORE_BUTTON =
+  "rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer";
+/** How long a filter is rested on before its reports are asked for, so stepping past one asks for nothing. */
+const FILTER_REST = 170;
 
 function tierBadge(tier: FeedbackTier) {
   if (tier === "runs") {
@@ -69,74 +73,19 @@ export function TvDetailsFeedback({
 }) {
   const { client } = useLauncher();
   const total = reportCount(entry);
-  const rawKept = entry.slug ? keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug)) : undefined;
-  const kept = rawKept && (rawKept.items.length > 0 || total === 0) ? rawKept : undefined;
-  const [reviews, setReviews] = useState<Feedback[] | undefined>(() => kept?.items);
-  const [notFound, setNotFound] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(() => (kept && !kept.isDone ? kept.nextCursor : null));
-  const [loadingMore, setLoadingMore] = useState(false);
+  const counts = reportCounts(entry);
   const [filterIdx, setFilterIdx] = useState(0);
   const filterRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const filter = FILTERS[filterIdx];
+  const { items: shown, hasMore, failed, loadingMore, moreFailed, loadMore, retry } = useReviewList(client, entry, { verdict: filter, sort: "newest" }, FILTER_REST);
+  const notFound = Boolean(failed?.gone);
+  const canRetry = Boolean(failed && !failed.gone);
 
   useEffect(() => {
     setFilterIdx(0);
     filterRef.current = 0;
-    if (!entry.slug) {
-      setReviews([]);
-      setNextCursor(null);
-      return;
-    }
-    const cached = keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug));
-    const staleEmpty = cached && cached.items.length === 0 && total > 0;
-    if (staleEmpty) forgetKey(appKey.reviews(entry.slug));
-    if (cached && !staleEmpty) {
-      setReviews(cached.items);
-      setNextCursor(cached.isDone ? null : cached.nextCursor);
-    } else {
-      setReviews(undefined);
-      setNextCursor(null);
-    }
-    let live = true;
-    setNotFound(false);
-    const req = staleEmpty
-      ? client.reviews(entry.slug, null, 10)
-      : answer(appKey.reviews(entry.slug), () => client.reviews(entry.slug, null, 10));
-    void req.then(
-      (page) => {
-        if (!live) return;
-        setNotFound(false);
-        setReviews(page.items);
-        setNextCursor(page.isDone ? null : page.nextCursor);
-      },
-      (err: unknown) => {
-        if (!live) return;
-        if (err instanceof ApiError && err.status === 404) setNotFound(true);
-        setReviews([]);
-      },
-    );
-    return () => void (live = false);
-  }, [client, entry.slug, total]);
-
-  const loadMore = () => {
-    if (!nextCursor || loadingMore || !entry.slug) return;
-    setLoadingMore(true);
-    void client.reviews(entry.slug, nextCursor, 10).then(
-      (page) => {
-        setReviews((prev) => [...(prev ?? []), ...page.items]);
-        setNextCursor(page.isDone ? null : page.nextCursor);
-        setLoadingMore(false);
-      },
-      () => setLoadingMore(false),
-    );
-  };
-
-  const filter = FILTERS[filterIdx];
-  const shown = useMemo(() => {
-    const list = reviews ?? [];
-    if (filter === "all") return list;
-    return list.filter((r) => tierOf(r) === filter);
-  }, [reviews, filter]);
+  }, [entry.slug]);
 
   const stepFilter = (by: number) => {
     const next = Math.max(0, Math.min(FILTERS.length - 1, filterRef.current + by));
@@ -173,14 +122,15 @@ export function TvDetailsFeedback({
           if ((scrollRef.current?.scrollTop ?? 0) <= 4 && onTopUp) onTopUp();
           else scrollRef.current?.scrollBy({ top: -180, behavior: "smooth" });
         }
-        else if (action === "accept" && nextCursor) loadMore();
+        else if (action === "accept" && canRetry) retry();
+        else if (action === "accept" && hasMore) void loadMore();
         else if (action === "secondary") onOptions();
         else if (action === "menu") onMenu?.();
         else if (action === "back" || action === "details") onBack();
       }),
       hints: (): ButtonHint[] => [
         { action: "right", label: t`Filter` },
-        ...(nextCursor ? [{ action: "accept" as const, label: t`Load more` }] : []),
+        ...(canRetry ? [{ action: "accept" as const, label: t`Try again` }] : hasMore ? [{ action: "accept" as const, label: t`Load more` }] : []),
         { action: "secondary", label: t`Options` },
         { action: "back", label: t({ message: "Back", comment: "Controller hint: what Back does, closing or going back" }) },
       ],
@@ -190,15 +140,14 @@ export function TvDetailsFeedback({
   );
 
   const share = runsWellShare(entry);
-  const runsCount = entry.recommended ?? 0;
-  const issuesCount = entry.reportIssues ?? 0;
-  const brokenCount = entry.reportBroken ?? 0;
+  const runsCount = counts.runs;
+  const brokenCount = counts.broken;
 
   const filterLabels: Record<Filter, string> = {
     all: t`All (${total})`,
     runs: t`Runs great (${runsCount})`,
-    minor: t`Minor issues (${entry.reportMinor ?? 0})`,
-    major: t`Major issues (${issuesCount - (entry.reportMinor ?? 0)})`,
+    minor: t`Minor issues (${counts.minor})`,
+    major: t`Major issues (${counts.major})`,
     broken: t`Doesn't run (${brokenCount})`,
   };
 
@@ -256,7 +205,19 @@ export function TvDetailsFeedback({
         ref={scrollRef}
         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1 [scrollbar-width:thin]"
       >
-        {reviews === undefined ? (
+        {failed ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0d1420aa] py-12 text-center text-muted">
+            <MessageSquareText className="size-6 text-accent/70" aria-hidden="true" />
+            <p className="m-0 text-sm">
+              {notFound ? t`This app is no longer listed on Quiver, so its reviews aren't available.` : t`Couldn't load reviews right now`}
+            </p>
+            {canRetry && (
+              <button type="button" className={MORE_BUTTON} onClick={retry}>
+                {t`Try again`}
+              </button>
+            )}
+          </div>
+        ) : shown === undefined ? (
           <div className="flex items-center justify-center gap-2.5 py-10 text-muted" role="status">
             <Loader2 className="size-5 animate-spin text-accent" aria-hidden="true" />
             <Trans>Loading player feedback…</Trans>
@@ -265,13 +226,7 @@ export function TvDetailsFeedback({
           <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0d1420aa] py-12 text-center text-muted">
             <MessageSquareText className="size-6 text-accent/70" aria-hidden="true" />
             <p className="m-0 text-sm">
-              {notFound
-                ? t`This app is no longer listed on Quiver, so its reviews aren't available.`
-                : filter === "all"
-                  ? t`No player reports for this app yet.`
-                  : nextCursor
-                    ? t`No loaded reports match yet.`
-                    : t`No reports match this filter.`}
+              {hasMore ? t`No loaded reports match yet.` : filter === "all" ? t`No player reports for this app yet.` : t`No reports match this filter.`}
             </p>
           </div>
         ) : (
@@ -313,14 +268,14 @@ export function TvDetailsFeedback({
             })}
           </>
         )}
-        {reviews !== undefined && !notFound && nextCursor && (
-          <button
-            type="button"
-            className="self-center rounded-full border border-white/15 bg-white/8 px-5 py-2 font-[inherit] text-sm font-semibold text-white hover:bg-white/14 [.tv-root.tv-pointer_&]:cursor-pointer"
-            disabled={loadingMore}
-            onClick={loadMore}
-          >
-            {loadingMore ? t`Loading…` : t`Load more reports`}
+        {moreFailed && (
+          <p className="m-0 text-center text-sm text-muted" role="status">
+            {t`Couldn't load reviews right now`}
+          </p>
+        )}
+        {hasMore && (
+          <button type="button" className={`self-center ${MORE_BUTTON}`} disabled={loadingMore} onClick={() => void loadMore()}>
+            {loadingMore ? t`Loading…` : moreFailed ? t`Try again` : t`Load more reports`}
           </button>
         )}
       </div>

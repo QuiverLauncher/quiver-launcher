@@ -9,7 +9,7 @@ import { msg, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import { ApiError, tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Page, type Release } from "@quiverlauncher/api";
+import { tierOf, type Entry, type Feedback, type FeedbackSpecs, type FeedbackTier, type Release } from "@quiverlauncher/api";
 import { OS_NAMES, PlatformIcons, Score, fullDate } from "@quiverlauncher/ui";
 import {
   FeedbackFilterBar,
@@ -29,7 +29,8 @@ import { providerName, type Source } from "./detail";
 import { NOTE_LIMIT, NOT_SURE, clearDraft, missing, readDraft, saveDraft } from "./reviewDraft";
 import { moveFocus } from "./spatial";
 import { pcSpecs } from "./specs";
-import { FIRST_REVIEWS, answer, appKey, forgetKey, keptAnswer } from "./app-memory";
+import { appKey, forgetKey } from "./app-memory";
+import { reportCounts, useReviewList } from "./review-list";
 import { bare, versionLabel } from "./versions";
 
 export { ResultBadge, SpecsLine };
@@ -517,71 +518,21 @@ export function FeedbackTab({
     }
   }, [entry.slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const issues = entry.reportIssues ?? 0;
-  const minor = entry.reportMinor ?? 0;
-  const counts: Record<Result, number> = { runs: entry.recommended ?? 0, minor, major: issues - minor, broken: entry.reportBroken ?? 0 };
+  const counts = reportCounts(entry);
   const totalReports = counts.runs + issues + counts.broken;
-  // The first page, when it was asked ahead (app-memory.ts's prefetchReviews), drawn as the tab opens.
-  // If a cached empty page disagrees with a non-zero report count, treat it as stale and re-fetch.
-  const rawKept = keptAnswer<Page<Feedback>>(appKey.reviews(entry.slug));
-  const kept = rawKept && (rawKept.items.length > 0 || totalReports === 0) ? rawKept : undefined;
-  const [list, setList] = useState<Feedback[] | undefined>(() => kept?.items);
-  const [next, setNext] = useState<string | null>(() => (kept && !kept.isDone ? kept.nextCursor : null));
-  const [loadError, setLoadError] = useState(false);
-  const [notFound, setNotFound] = useState(false);
-  const [round, setRound] = useState(0);
+  const { items: list, hasMore, known, failed, loadingMore, moreFailed, loadMore, refresh, retry } = useReviewList(client, entry, { verdict: tierFilter, sort: sortOrder });
   const [pageIndex, setPageIndex] = useState(0);
-  const [loadingMore, setLoadingMore] = useState(false);
   const twoCol = useTwoColumnReviews();
   // The form, with the answer picked to open it, if any; `asked` counts the presses that asked for it (an answer in the
   // box at the page's top, a button here), each taking the focus to its answer.
   // `platform` is "" for feedback on another platform than those they've said how it ran on.
   const [form, setForm] = useState<{ picked?: Result; platform?: ""; asked: number } | null>(null);
   const ask = (picked?: Result, platform?: "") => setForm((f) => ({ picked, platform, asked: (f?.asked ?? 0) + 1 }));
-  function load(cursor: string | null): Promise<Page<Feedback> | null> {
-    // Ten at a time: the first page is the one address the site keeps for
-    // every launcher, so it rarely reaches the site's database.
-    // The first page shared with one asked ahead; after a change (`round`), or if a cached empty
-    // page disagrees with a non-zero report count, asked anew.
-    if (cursor) setLoadingMore(true);
-    else {
-      setLoadError(false);
-      setNotFound(false);
-    }
-    const staleEmpty = !cursor && !round && rawKept && rawKept.items.length === 0 && totalReports > 0;
-    if (staleEmpty) forgetKey(appKey.reviews(entry.slug));
-    const asked =
-      cursor || round || staleEmpty
-        ? client.reviews(entry.slug, cursor, FIRST_REVIEWS)
-        : answer(appKey.reviews(entry.slug), () => client.reviews(entry.slug, null, FIRST_REVIEWS));
-    return asked.then(
-      (page) => {
-        setLoadError(false);
-        setNotFound(false);
-        setList((l) => (cursor ? [...(l ?? []), ...page.items] : page.items));
-        setNext(page.isDone ? null : page.nextCursor);
-        if (cursor) setLoadingMore(false);
-        return page;
-      },
-      (err: unknown) => {
-        if (!cursor) {
-          if (err instanceof ApiError && err.status === 404) setNotFound(true);
-          else setLoadError(true);
-        }
-        setList((l) => l ?? []);
-        if (cursor) setLoadingMore(false);
-        return null;
-      },
-    );
-  }
-  const isRemoved = removedFromCatalog || notFound;
+  const isRemoved = removedFromCatalog || Boolean(failed?.gone);
+  // Back to page 1 whenever the app, a filter or the sort order changes.
   useEffect(() => {
     setPageIndex(0);
-    void load(null);
-  }, [client, entry.slug, round]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Reset back to page 1 whenever filters or sort order change.
-  useEffect(() => {
-    setPageIndex(0);
-  }, [tierFilter, myOsOnly, myVersionOnly, writtenOnly, repliedOnly, similarPcOnly, hideFixed, sortOrder]);
+  }, [entry.slug, tierFilter, myOsOnly, myVersionOnly, writtenOnly, repliedOnly, similarPcOnly, hideFixed, sortOrder]);
   // Asked for before signing in, or from elsewhere on the page: the form opens once signed in.
   useEffect(() => {
     if (!user || !intent) return;
@@ -592,8 +543,8 @@ export function FeedbackTab({
   useEffect(() => {
     if (user && readDraft(user.id, entry.id)) setForm((f) => f ?? { asked: 0 });
   }, [user?.id, entry.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mergedList = mergeLiveOwnReviews(list, user ? mine : undefined);
-  const empty = mergedList !== undefined && mergedList.length === 0 && !next;
+  const mergedList = mergeLiveOwnReviews(list ?? (failed ? [] : undefined), user ? mine : undefined);
+  const empty = mergedList !== undefined && mergedList.length === 0 && !hasMore;
   const myDevices = devicesOf(mySpecs);
   const myGpu = gpuFamily(mySpecs?.gpu);
   const matchesSimilarPc = (review: Feedback) => {
@@ -615,6 +566,8 @@ export function FeedbackTab({
   const activeReviews = ordered(mergedList?.filter((r) => !ownIds.has(r.id) && !r.fixed && matchesFilter(r)) ?? []);
   const fixedReviews = hideFixed ? [] : ordered(mergedList?.filter((r) => !ownIds.has(r.id) && r.fixed && matchesFilter(r)) ?? []);
   const hasAnyFixed = Boolean(mergedList?.some((r) => r.fixed));
+  /** The player's own, listed under My review instead. */
+  const ownMatches = Boolean(mergedList?.some((r) => ownIds.has(r.id) && matchesFilter(r)));
   const hasAnyExtraFilter = myOsOnly || myVersionOnly || writtenOnly || repliedOnly || similarPcOnly || hideFixed;
   const hasAnyFilter = tierFilter !== "all" || hasAnyExtraFilter;
   const activeFilterCount =
@@ -624,8 +577,10 @@ export function FeedbackTab({
     (repliedOnly ? 1 : 0) +
     (similarPcOnly ? 1 : 0) +
     (hideFixed ? 1 : 0);
-  const showSmartFilters = Boolean((mergedList && mergedList.length >= 2) || hasAnyExtraFilter);
-  const hasReplies = Boolean(mergedList?.some((r) => r.replies?.length));
+  // By the app's reports rather than those listed, so they stay while a result is asked for and when it has one review.
+  const showSmartFilters = totalReports >= 2 || hasAnyFilter || sortOrder === "oldest";
+  const hasReplies = repliedOnly || known.some((r) => r.replies?.length);
+  const offerHideFixed = hideFixed || hasAnyFixed || known.some((r) => r.fixed);
   const resetFilters = () => {
     setTierFilter("all");
     setMyOsOnly(false);
@@ -659,8 +614,8 @@ export function FeedbackTab({
   const knownTotal = !hasAnyFilter && !hasAnyFixed ? Math.max(activeReviews.length, totalReports) : activeReviews.length;
   const totalPages = Math.max(1, Math.ceil(knownTotal / REVIEWS_PAGE_SIZE));
   const canPrev = safePage > 0;
-  const canNext = pageStart + REVIEWS_PAGE_SIZE < activeReviews.length || Boolean(next);
-  const showPagination = activeReviews.length > REVIEWS_PAGE_SIZE || Boolean(next);
+  const canNext = pageStart + REVIEWS_PAGE_SIZE < activeReviews.length || hasMore;
+  const showPagination = activeReviews.length > REVIEWS_PAGE_SIZE || hasMore;
 
   const goPrev = () => {
     if (!canPrev) return;
@@ -671,9 +626,7 @@ export function FeedbackTab({
     if (loadingMore || !canNext) return;
     const nextStart = (safePage + 1) * REVIEWS_PAGE_SIZE;
     // If we don't have a full next page buffered yet and the server has more, fetch before flipping.
-    if (activeReviews.length < nextStart + REVIEWS_PAGE_SIZE && next) {
-      await load(next);
-    }
+    if (activeReviews.length < nextStart + REVIEWS_PAGE_SIZE && hasMore && !(await loadMore())) return;
     setPageIndex(safePage + 1);
   };
 
@@ -707,9 +660,10 @@ export function FeedbackTab({
   const handleSaved = (saved: { previous: Feedback | undefined; nextTier: Result; nextBody: string }) => {
     setForm(null);
     cache([withReviewRatingDelta(entry, saved.previous, saved.nextTier, saved.nextBody)]);
-    forgetKey(appKey.detail(entry.slug), appKey.reviews(entry.slug));
+    forgetKey(appKey.detail(entry.slug));
     onSaved();
-    setRound((r) => r + 1);
+    setPageIndex(0);
+    refresh();
   };
 
   return (
@@ -735,7 +689,7 @@ export function FeedbackTab({
           />
         )}
         <div ref={reviewList} role="region" aria-label={t`Reviews`} className="min-w-0 scroll-mt-4 rounded-xl border border-line bg-panel p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex min-h-7 flex-wrap items-center justify-between gap-2">
           <h2 className="m-0 inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
             <Smile size={14} aria-hidden="true" />
             <span>
@@ -750,7 +704,7 @@ export function FeedbackTab({
           <div className="flex flex-wrap items-center gap-2.5">
             {pageReviews.length > 0 && (
               <span className="text-[11px] tabular-nums text-muted">
-                {next && hasAnyFilter
+                {hasMore && hasAnyFilter
                   ? t`Showing ${pageStart + 1}–${pageStart + pageReviews.length} of ${activeReviews.length}+`
                   : t`Showing ${pageStart + 1}–${pageStart + pageReviews.length} of ${knownTotal}`}
               </span>
@@ -768,7 +722,7 @@ export function FeedbackTab({
                   <ChevronLeft size={14} aria-hidden="true" />
                 </button>
                 <span className="min-w-[42px] text-center text-[11px] font-medium tabular-nums text-muted">
-                  {next && hasAnyFilter ? `${safePage + 1}` : `${safePage + 1} / ${totalPages}`}
+                  {hasMore && hasAnyFilter ? `${safePage + 1}` : `${safePage + 1} / ${totalPages}`}
                 </span>
                 <button
                   type="button"
@@ -813,7 +767,7 @@ export function FeedbackTab({
               onRepliedToggle={() => setRepliedOnly((v) => !v)}
               similarPcOnly={similarPcOnly}
               onSimilarPcToggle={mySpecs ? () => setSimilarPcOnly((v) => !v) : undefined}
-              hasFixed={hasAnyFixed}
+              hasFixed={offerHideFixed}
               hideFixed={hideFixed}
               onHideFixedToggle={() => setHideFixed((v) => !v)}
               globalFilters={globalFilters}
@@ -821,6 +775,11 @@ export function FeedbackTab({
               hasAnyFilter={hasAnyFilter}
               onReset={resetFilters}
             />
+            {hasAnyExtraFilter && hasMore && (
+              <p className="m-0 mt-2 text-xs text-muted">
+                <Trans>Only the reviews loaded so far are filtered.</Trans>
+              </p>
+            )}
           </div>
         )}
 
@@ -832,27 +791,7 @@ export function FeedbackTab({
           <>
             {pageReviews.length > 0 ? (
               renderReviewsLayout(pageReviews)
-            ) : hasAnyFilter && fixedReviews.length === 0 ? (
-              <div className="rounded-xl border border-line bg-bg/50 p-5 text-center text-sm text-muted">
-                <p className="m-0">
-                  <Trans>No loaded reviews match these filters yet.</Trans>
-                </p>
-                <div className="mt-2.5 flex items-center justify-center gap-3">
-                  <button type="button" className="text-button py-2 text-xs text-link hover:underline" onClick={resetFilters}>
-                    <Trans>Reset filters</Trans>
-                  </button>
-                  {next && (
-                    <button type="button" className="text-button py-2 text-xs text-link hover:underline" onClick={() => void load(next)}>
-                      <Trans>Load more reviews</Trans>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : fixedReviews.length > 0 ? (
-              <p className="m-0 text-xs text-muted">
-                <Trans>Every review so far has been marked fixed in a newer update.</Trans>
-              </p>
-            ) : isRemoved && empty ? (
+            ) : isRemoved && !hasMore ? (
               <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
                 <p className="m-0 font-medium text-strong">
                   <Trans>Reviews aren&apos;t available</Trans>
@@ -861,7 +800,7 @@ export function FeedbackTab({
                   <Trans>This app is no longer listed on Quiver.</Trans>
                 </p>
               </div>
-            ) : loadError && empty ? (
+            ) : failed ? (
               <div className="rounded-xl border border-line bg-bg/40 px-5 py-7 text-center text-sm text-muted">
                 <p className="m-0 font-medium text-strong">
                   <Trans>Couldn't load reviews right now</Trans>
@@ -869,15 +808,45 @@ export function FeedbackTab({
                 <button
                   type="button"
                   className="text-button mt-2 py-1.5 text-xs text-link hover:underline"
-                  onClick={() => {
-                    forgetKey(appKey.reviews(entry.slug));
-                    setList(undefined);
-                    setRound((r) => r + 1);
-                  }}
+                  onClick={retry}
                 >
                   <Trans>Try again</Trans>
                 </button>
               </div>
+            ) : hasAnyFilter ? (
+              // Reviews marked fixed that match are listed below.
+              fixedReviews.length === 0 && (
+                <div className="rounded-xl border border-line bg-bg/50 p-5 text-center text-sm text-muted">
+                  <p className="m-0">
+                    {ownMatches ? (
+                      <Trans>Your review is pinned under My review.</Trans>
+                    ) : hasMore || hasAnyExtraFilter ? (
+                      <Trans>No loaded reviews match these filters yet.</Trans>
+                    ) : (
+                      <Trans>No reviews match this filter.</Trans>
+                    )}
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-center gap-3">
+                    <button type="button" className="text-button py-2 text-xs text-link hover:underline" onClick={resetFilters}>
+                      <Trans>Reset filters</Trans>
+                    </button>
+                    {hasMore && (
+                      <button
+                        type="button"
+                        className="text-button py-2 text-xs text-link hover:underline disabled:opacity-50"
+                        disabled={loadingMore}
+                        onClick={() => void loadMore()}
+                      >
+                        <Trans>Load more reviews</Trans>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            ) : fixedReviews.length > 0 ? (
+              <p className="m-0 text-xs text-muted">
+                <Trans>Every review so far has been marked fixed in a newer update.</Trans>
+              </p>
             ) : empty ? (
               <div className="rounded-xl border border-line bg-bg/40 px-5 py-8 text-center text-sm text-muted">
                 <p className="m-0 font-medium text-strong">
@@ -904,6 +873,14 @@ export function FeedbackTab({
                 {renderReviewsLayout(fixedReviews)}
               </details>
             )}
+            {moreFailed && (
+              <p className="m-0 mt-4 flex items-center justify-center gap-3 text-xs text-muted" role="status">
+                <Trans>Couldn't load reviews right now</Trans>
+                <button type="button" className="text-button py-1.5 text-xs text-link hover:underline" onClick={() => void loadMore()}>
+                  <Trans>Try again</Trans>
+                </button>
+              </p>
+            )}
           </>
         )}
         </div>
@@ -914,7 +891,7 @@ export function FeedbackTab({
         <HowItRunsCard
           runs={counts.runs}
           issues={issues}
-          minor={minor}
+          minor={counts.minor}
           broken={counts.broken}
           heading={t({ message: "Overall health", comment: "Heading over the app health summary card on the Reviews tab" })}
           verdictBadge
