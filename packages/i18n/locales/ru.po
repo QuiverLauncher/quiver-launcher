@@ -8110,10 +8110,6 @@ msgstr ""
 msgid "Library look"
 msgstr ""
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Library navigation"
-msgstr ""
-
 #. Title at the top of the library page's right-click menu
 #: ../../apps/launcher/src/library.tsx
 msgid "Library options"
@@ -9289,12 +9285,13 @@ msgstr "Самая новая сразу"
 
 #. A library group on one row: the big arrow at its right end, sliding it on
 #. The setup's next step
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/group-row.tsx
 #: ../../apps/launcher/src/setup.tsx
 msgid "Next"
 msgstr "Далее"
 
-#. placeholder {0}: librarySiblings.next.projectName
+#. placeholder {0}: step.name
 #: ../../apps/launcher/src/App.tsx
 msgid "Next app: {0}"
 msgstr ""
@@ -10938,11 +10935,16 @@ msgid "Preview"
 msgstr "Предпросмотр"
 
 #. A library group on one row: the big arrow at its left end, sliding it back
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/group-row.tsx
 msgid "Previous"
 msgstr ""
 
-#. placeholder {0}: librarySiblings.prev.projectName
+#: ../../apps/launcher/src/App.tsx
+msgid "Previous and next app"
+msgstr ""
+
+#. placeholder {0}: step.name
 #: ../../apps/launcher/src/App.tsx
 msgid "Previous app: {0}"
 msgstr ""

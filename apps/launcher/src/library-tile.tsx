@@ -28,7 +28,8 @@ import { CopyStatus, Popover } from "./library";
 import { CardMenu } from "./card-menu";
 import { gameVersionLabel } from "./game";
 import { openGamePage, useGameApps } from "./ways-to-play";
-import type { Stack } from "./group";
+import { isStack, type Stack } from "./group";
+import type { AppStep } from "./app-list";
 import type { LibraryEntry } from "./packs";
 import { useTicked } from "./library-ticking";
 import type { CardImage, CardSize, LibraryDetail, NameOrder } from "./view";
@@ -720,6 +721,24 @@ type GameTileProps = Omit<TileProps, "entry" | "nameOrder" | "inLibrary"> & {
 const COPY_RANK: Copy[] = ["failed", "busy", "withdrawn", "update", "ready", "missing"];
 
 /**
+ * `ready`: the port Play starts, the first installed, the one played last before any other (group.ts). `chosen`: of
+ * several ports, the one the player chose for its Play, else that one (as before there was a choice); with neither, its
+ * button is Choose….
+ */
+function portsOf({ game, ports }: Stack, { installs, jobs, catalog, settings }: Pick<ReturnType<typeof useLauncher>, "installs" | "jobs" | "catalog" | "settings">) {
+  const ready = ports.find((p) => installs[p.id] && copyFor(catalog[p.id] ?? p, installs[p.id], jobs[p.id]) !== "withdrawn");
+  return { ready, chosen: ports.length > 1 ? (ports.find((p) => p.id === settings.gamePorts?.[game.id]) ?? ready) : undefined };
+}
+
+/** A library card as its app page's Previous and Next have it (app-list.ts): the page a click on it opens, and its large name. */
+export function cardStep(card: LibraryEntry | Stack, nameOrder: NameOrder, launcher: Parameters<typeof portsOf>[1]): AppStep {
+  if (!isStack(card)) return { entry: card.packParent ?? card, name: namesOf(card, nameOrder)[0] };
+  const { ready, chosen } = portsOf(card, launcher);
+  const port = chosen ?? ready ?? card.ports[0];
+  return { entry: port.packParent ?? port, name: card.game.title };
+}
+
+/**
  * A game's card. It's drawn again only as one of its ports, or what this computer has of one, changes; a download's
  * progress and the list's lines follow the launcher by themselves (App.tsx's Action, CopyStatus).
  */
@@ -729,8 +748,7 @@ export function GameTile(props: GameTileProps) {
   const copies = ports.map((p) => copyFor(catalog[p.id] ?? p, installs[p.id], jobs[p.id]));
   const copy = COPY_RANK.find((c) => copies.includes(c)) ?? "missing";
   const gettable = ports.some((p) => canGet(p, config.os));
-  // The port Play starts: the first installed, the one played last before any other (group.ts).
-  const ready = ports.find((p, i) => installs[p.id] && copies[i] !== "withdrawn");
+  const { ready, chosen } = portsOf(props.stack, { installs, jobs, catalog, settings });
   // The port whose download, or failure, the card shows, as an app's own card does.
   const busy = ports.find((_, i) => copies[i] === "busy" || copies[i] === "failed");
   const state = ports.map((p, i) => `${p.id} ${copies[i]} ${installs[p.id]?.lastPlayed ?? ""} ${installs[p.id]?.version ?? ""} ${props.inLibrary(p.id)}`).join("|");
@@ -743,9 +761,6 @@ export function GameTile(props: GameTileProps) {
   const mine = ports.filter((p) => props.inLibrary(p.id)).map((p) => p.id);
   const { ticking, ticked } = useTicked(mine);
   const hidden = mine.length > 0 && mine.every((id) => settings.hidden?.includes(id));
-  // Of several ports, the one the player chose for its Play, else the one installed and played last (as before there
-  // was a choice); with neither, its button is Choose….
-  const chosen = ports.length > 1 ? (ports.find((p) => p.id === settings.gamePorts?.[props.stack.game.id]) ?? ready) : undefined;
   const chosenReady = Boolean(chosen && installs[chosen.id] && copies[ports.indexOf(chosen)] !== "withdrawn");
   return <Game {...props} folders={foldersOn(config.os)} chosen={chosen} chosenReady={chosenReady} tick={mine.join(" ")} ticking={ticking && mine.length > 0} ticked={ticked} hidden={hidden} copy={copy} gettable={gettable} ready={ready} busy={busy} installed={installed} version={version} update={update} state={state} consoleNames={consoleNames} />;
 }

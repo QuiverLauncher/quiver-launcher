@@ -90,6 +90,7 @@ const showsSetup = (settings: { launched?: boolean; setupDone?: boolean }) => !s
 import { BrowseMenu, fileName, menuArrows } from "./card-menu";
 import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, sortGames, toggleHidden, waysOf, type HiddenView } from "./browse-hidden";
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
+import { appSteps, listAt, stepBy, type AppList } from "./app-list";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
@@ -105,7 +106,8 @@ type Tab = "library" | "browse";
 /** Where an app's page opens: its Releases, with a version's notes open (Downloads' See changelog), its Player feedback, or its Discussions (a discussion's app name). */
 export type PageAt = { releases: string } | { feedback: true } | { readme: true } | { discussions: true };
 type View =
-  | { kind: "app"; entry: Entry; at?: PageAt; navFocus?: "prev" | "next" }
+  // `list`: the list it was opened from, for its Previous and Next arrows (app-list.ts).
+  | { kind: "app"; entry: Entry; at?: PageAt; list?: AppList; navFocus?: "prev" | "next" }
   | { kind: "game"; game: GameLink }
   | { kind: "downloads" }
   | { kind: "settings"; section?: "general" | "look" | "copies" | "cloud" | "app-updates" | "updates" | "controllers"; anchor?: "v3" | "top-bar" | "library-look" | "library-cards" }
@@ -192,10 +194,10 @@ export function App() {
     },
     [push],
   );
-  const openApp = useCallback((entry: Entry, at?: PageAt) => open({ kind: "app", entry, at }), [open]);
-  const replaceTopApp = useCallback((entry: Entry, navFocus?: "prev" | "next") => {
+  const openApp = useCallback((entry: Entry, at?: PageAt, list?: AppList) => open({ kind: "app", entry, at, list }), [open]);
+  const stepTopApp = useCallback((list: AppList, navFocus: "prev" | "next") => {
     ahead.current = [];
-    setStack((s) => (s.length ? [...s.slice(0, -1), { kind: "app", entry, navFocus }] : [{ kind: "app", entry, navFocus }]));
+    setStack((s) => [...s.slice(0, -1), { kind: "app", entry: list.steps[list.at].entry, list, navFocus }]);
     pageArea().scrollTo({ top: 0 });
   }, []);
   const openGame = useCallback((game: GameLink) => open({ kind: "game", game }), [open]);
@@ -999,7 +1001,8 @@ export function App() {
                       toDiscover={!stack[i - 1] && tab === "browse" && !query}
                       onClose={goBack}
                       onHidden={!stack[i - 1] && tab === "browse" ? goBack : undefined}
-                      onReplaceApp={!stack[i - 1] && tab === "library" ? replaceTopApp : undefined}
+                      list={stack[i - 1] ? undefined : view.list}
+                      onStep={stepTopApp}
                       onOpenGame={openGame}
                       onOpenApp={openApp}
                       onSignIn={() => setSigningIn(true)}
@@ -1213,7 +1216,7 @@ function BrowsePage({
   genreJump,
   moves,
 }: {
-  onOpen: (e: Entry, at?: PageAt) => void;
+  onOpen: (e: Entry, at?: PageAt, list?: AppList) => void;
   onOpenGame: (game: GameLink) => void;
   search: string;
   onSearch: (search: string) => void;
@@ -1611,7 +1614,7 @@ function BrowsePage({
   // search or a filter has it; its pill goes back to the front page.
   const [sorted, setSorted] = useState(kept?.sorted ?? false);
   // The front page's own, the same from one drawing to the next, so it isn't drawn again with the grid (Discover).
-  const shelfAction = useCallback((entry: Entry) => <BrowseAction entry={entry} onOpen={onOpen} />, [onOpen]);
+  const shelfAction = useCallback((entry: Entry, open: (e: Entry, at?: PageAt) => void) => <BrowseAction entry={entry} onOpen={open} />, []);
   const seeAllNow = useRef<(to: SeeAll) => void>(() => {});
   seeAllNow.current = (to) => {
     choose({ ...filters, ...to });
@@ -1692,6 +1695,11 @@ function BrowsePage({
       : [];
   const all = matching.filter(runs);
   const entries = browseShown(all, { owned, showOwned, hidden, view: hiddenView });
+  // A card of the grid's page goes through the grid as it is when it's pressed: the same function each time, so the cards aren't drawn again.
+  const gridNow = useRef<(entry: Entry, at?: PageAt) => void>(() => {});
+  gridNow.current = (entry, at) =>
+    onOpen(entry, at, listAt(appSteps(entries), entries.findIndex((e) => e.id === entry.id), entry, !only && !pages.at(-1)?.isDone));
+  const openInGrid = useCallback((entry: Entry, at?: PageAt) => gridNow.current(entry, at), []);
   const hiddenGames = !gamesMode || !only ? [] : gamesOfHidden((hiddenApps ?? []).filter((e) => hidden.has(e.id) && runs(e)), (e) => hiddenMatches(e, query, filters, makers));
   const listedGames = !gamesMode ? [] : !only ? gamePages.flatMap((p) => p.items) : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
   const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
@@ -2153,7 +2161,7 @@ function BrowsePage({
                 key={entry.id}
                 entry={entry}
                 busy={Boolean(jobs[entry.id])}
-                onOpen={onOpen}
+                onOpen={openInGrid}
                 badge={hidden.has(entry.id) ? t`Hidden` : inLibrary.has(entry.id) ? t`In library` : undefined}
               />
             ))}
@@ -2651,7 +2659,8 @@ function AppPage({
   navFocus,
   onClose,
   onHidden,
-  onReplaceApp,
+  list,
+  onStep,
   onOpenGame,
   onOpenApp,
   onSignIn,
@@ -2666,13 +2675,15 @@ function AppPage({
   toDiscover?: boolean;
   /** Opened at its Releases, with that version's notes open, at its feedback, or at its README, rather than at the top of its Overview. */
   at?: PageAt;
-  /** Preserves keyboard/controller focus on the Previous or Next library arrow across sibling transitions. */
+  /** Preserves keyboard/controller focus on the Previous or Next arrow from one app to the next. */
   navFocus?: "prev" | "next";
   onClose?: () => void;
   /** Opened from Discover, which leaves hidden apps out: hiding it from Discover goes back there. */
   onHidden?: () => void;
-  /** Replaces the current app in-place (Previous / Next in library without growing Back history). */
-  onReplaceApp?: (entry: Entry, navFocus?: "prev" | "next") => void;
+  /** The list it was opened from, which Previous and Next go through; none opened from anywhere else (a link, another page). */
+  list?: AppList;
+  /** Shows the list's app before or after in this one's place (Previous / Next, without growing Back history). */
+  onStep?: (list: AppList, navFocus: "prev" | "next") => void;
   onOpenGame: (game: GameLink) => void;
   /** Opens another app's page, from More like this. */
   onOpenApp: (entry: Entry, at?: PageAt) => void;
@@ -2889,25 +2900,9 @@ function AppPage({
     setIntent(next);
     if (!user) onSignIn();
   };
-  // Previous / Next library sibling navigation when opened from Library (#550).
-  const librarySiblings = useMemo(() => {
-    if (!onReplaceApp || !toLibrary) return null;
-    const hidden = new Set(settings.hidden ?? []);
-    const ordered = library
-      .filter((i) => !hidden.has(i.id))
-      .map((i) => {
-        const base = catalog[i.id];
-        return base ? withOverrides(base, i.overrides, cachedArt) : null;
-      })
-      .filter((e): e is Entry => Boolean(e))
-      .sort((a, b) => a.projectName.localeCompare(b.projectName, i18n.locale));
-    const idx = ordered.findIndex((e) => e.id === entry.id);
-    if (idx < 0 || ordered.length < 2) return null;
-    return {
-      prev: ordered[(idx - 1 + ordered.length) % ordered.length],
-      next: ordered[(idx + 1) % ordered.length],
-    };
-  }, [onReplaceApp, toLibrary, library, catalog, cachedArt, settings.hidden, entry.id]);
+  // Previous / Next through the list it was opened from (#550, #935), less the player's own apps removed since.
+  const gone = (e: Entry) => isOwn(e.id) && !library.some((i) => i.id === e.id);
+  const steps = list && onStep && { prev: stepBy(list, -1, gone), next: stepBy(list, 1, gone) };
   const features = useMemo(() => portFeatures(entry), [entry]);
   const developer = detail?.entry.developer ?? entry.developer;
   const said = entry.recommended + entry.reportIssues + entry.reportBroken;
@@ -3512,6 +3507,30 @@ function AppPage({
       )}
     </div>
   );
+  const stepButton = (way: "prev" | "next") => {
+    const to = steps?.[way];
+    const step = to?.steps[to.at];
+    const Icon = way === "prev" ? ChevronLeft : ChevronRight;
+    const label = !step ? (way === "prev" ? t`Previous` : t`Next`) : way === "prev" ? t`Previous app: ${step.name}` : t`Next app: ${step.name}`;
+    // At the end of what has come of a longer list, the focus goes on the way back instead.
+    const focused = navFocus && (steps?.[navFocus] ? navFocus === way : navFocus !== way);
+    return (
+      <button
+        type="button"
+        data-library-nav={way}
+        data-autofocus={focused ? "" : undefined}
+        className={`inline-flex h-6 w-6 items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+          hero ? "text-white/85 hover:bg-white/15 hover:text-white" : "text-text-2 hover:bg-field-hover hover:text-strong"
+        }`}
+        aria-label={label}
+        title={step?.name}
+        disabled={!to}
+        onClick={() => to && onStep?.(to, way)}
+      >
+        <Icon size={14} aria-hidden="true" />
+      </button>
+    );
+  };
   return (
     <section ref={page} className="app-page" aria-label={entry.projectName}>
       <div className="app-hero-split @container/hero relative z-[2] isolate bg-bg">
@@ -3560,41 +3579,17 @@ function AppPage({
                 <span>{back}</span>
               </button>
             )}
-            {librarySiblings && onReplaceApp && (
+            {steps && (steps.prev || steps.next) && (
               <div
                 className={`inline-flex items-center overflow-hidden rounded-lg border ${
                   hero ? "border-white/20 bg-white/10" : "border-line-strong/80 bg-panel/75"
                 }`}
                 role="group"
-                aria-label={t`Library navigation`}
+                aria-label={t`Previous and next app`}
               >
-                <button
-                  type="button"
-                  data-library-nav="prev"
-                  data-autofocus={navFocus === "prev" ? "" : undefined}
-                  className={`inline-flex h-6 w-6 items-center justify-center transition-colors ${
-                    hero ? "text-white/85 hover:bg-white/15 hover:text-white" : "text-text-2 hover:bg-field-hover hover:text-strong"
-                  }`}
-                  aria-label={t`Previous app: ${librarySiblings.prev.projectName}`}
-                  title={librarySiblings.prev.projectName}
-                  onClick={() => onReplaceApp(librarySiblings.prev, "prev")}
-                >
-                  <ChevronLeft size={14} aria-hidden="true" />
-                </button>
+                {stepButton("prev")}
                 <span className={`h-3.5 w-px ${hero ? "bg-white/20" : "bg-line-strong/70"}`} aria-hidden="true" />
-                <button
-                  type="button"
-                  data-library-nav="next"
-                  data-autofocus={navFocus === "next" ? "" : undefined}
-                  className={`inline-flex h-6 w-6 items-center justify-center transition-colors ${
-                    hero ? "text-white/85 hover:bg-white/15 hover:text-white" : "text-text-2 hover:bg-field-hover hover:text-strong"
-                  }`}
-                  aria-label={t`Next app: ${librarySiblings.next.projectName}`}
-                  title={librarySiblings.next.projectName}
-                  onClick={() => onReplaceApp(librarySiblings.next, "next")}
-                >
-                  <ChevronRight size={14} aria-hidden="true" />
-                </button>
+                {stepButton("next")}
               </div>
             )}
           </div>

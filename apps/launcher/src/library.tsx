@@ -50,7 +50,9 @@ import { libraryEntryKey, projectLibraryEntries, withGameArtwork, type LibraryEn
 import { GROUP_COLORS, gridGroupBy, groupColor, isStack, sections, shortName, stacks, type Stack } from "./group";
 import { FiltersPanel, SidebarLayout, SidebarList } from "./library-sidebar";
 import { byWhen } from "./sidebar";
-import { GameTile, LibraryTile } from "./library-tile";
+import { GameTile, LibraryTile, cardStep } from "./library-tile";
+import { listAt, type AppList } from "./app-list";
+import type { PageAt } from "./App";
 import { useFittingPlaceholder } from "./fitting-placeholder";
 import { closesOutside } from "./overlay";
 import { bottomInset, boxZoom, safeAreaInsets, windowBox, zoom } from "./zoom";
@@ -149,7 +151,7 @@ export function LibraryPage({
   page,
   selectedApp,
 }: {
-  onOpen: (e: Entry) => void;
+  onOpen: (e: Entry, at?: PageAt, list?: AppList) => void;
   onBrowse: () => void;
   /** Adds an app the catalog doesn't have. */
   onAdd: () => void;
@@ -187,7 +189,16 @@ export function LibraryPage({
   const latest = useRef({ action, onOpen });
   latest.current = { action, onOpen };
   const cardAction = useCallback((entry: Entry) => latest.current.action(entry), []);
-  const cardOpen = useCallback((entry: Entry) => latest.current.onOpen(entry), []);
+  // Each card's own, the same each time: what it opens goes with the cards it's among then, and its place there, for
+  // the page's Previous and Next (app-list.ts).
+  const listFrom = useRef<(section: string, key: string, entry: Entry) => AppList | undefined>(() => undefined);
+  const openers = useRef(new Map<string, (entry: Entry) => void>());
+  const openFrom = (section: string, key: string) => {
+    const id = JSON.stringify([section, key]);
+    const made = openers.current.get(id) ?? ((entry: Entry) => latest.current.onOpen(entry, undefined, listFrom.current(section, key, entry)));
+    openers.current.set(id, made);
+    return made;
+  };
   // Sections folded away while the library is open: those named, or (`all`) every one but those named, sections
   // that show later included. Grouped another way, the library starts with every section folded, so the player opens
   // the one they want rather than scrolling past the rest.
@@ -1323,10 +1334,30 @@ export function LibraryPage({
   const byLetter = !shelvesBy && (order === "name" || order === "game");
   const letterFor = (e: Entry) => letterOf(order === "game" ? (e.games[0]?.title ?? e.projectName) : e.projectName);
   const letters = byLetter ? jumpLetters(items, order).map((l) => l.letter) : [];
-  const card = (entry: LibraryEntry | Stack) =>
+  const cardKey = (entry: LibraryEntry | Stack) => (isStack(entry) ? `game:${entry.game.id}` : libraryEntryKey(entry));
+  const cardsOf = (entries: LibraryEntry[]) => (view.byGame ? stacks(entries, sortFacts) : entries);
+  // The cards an app's page is opened from, for its Previous and Next: its section's, all of them (the grid draws a
+  // long one a part at a time).
+  const listIn = (cards: readonly (LibraryEntry | Stack)[], at: number, entry: Entry) =>
+    listAt(cards.map((c) => cardStep(c, view.nameOrder, { installs, jobs, catalog, settings })), at, entry);
+  const cardsIn = (section: string) => (section === LOOSE ? loose : cardsOf(shelvesBy ? (shelves.find(([name]) => name === section)?.[1] ?? []) : items));
+  listFrom.current = (section, key, entry) => {
+    const cards = cardsIn(section);
+    return listIn(cards, cards.findIndex((c) => cardKey(c) === key), entry);
+  };
+  // A banner's app: where it is in the library under it, if it shows there.
+  const openBanner = (entry: Entry) => {
+    for (const section of shelvesBy ? shelves.map(([name]) => name) : [""]) {
+      const cards = cardsIn(section);
+      const at = cards.findIndex((c) => (isStack(c) ? c.ports : [c]).some((e) => e.id === entry.id));
+      if (at >= 0) return onOpen(entry, undefined, listIn(cards, at, entry));
+    }
+    onOpen(entry);
+  };
+  const card = (entry: LibraryEntry | Stack, section: string) =>
     isStack(entry) ? (
       <GameTile
-        key={`game:${entry.game.id}`}
+        key={cardKey(entry)}
         stack={entry}
         nameOrder={view.nameOrder}
         letter={byLetter ? letterOf(entry.game.title) : undefined}
@@ -1338,11 +1369,11 @@ export function LibraryPage({
         details={view.details}
         inLibrary={hasInLibrary}
         action={cardAction}
-        onOpen={cardOpen}
+        onOpen={openFrom(section, cardKey(entry))}
       />
     ) : (
       <LibraryTile
-        key={libraryEntryKey(entry)}
+        key={cardKey(entry)}
         entry={entry}
         letter={byLetter ? letterFor(entry) : undefined}
         image={view.image}
@@ -1354,7 +1385,7 @@ export function LibraryPage({
         details={view.details}
         inLibrary={inLibrary.has(entry.id)}
         action={cardAction}
-        onOpen={cardOpen}
+        onOpen={openFrom(section, cardKey(entry))}
       />
     );
   // The player's view: the cards' picture and size, names or not. A sidebar that doesn't fit is a grid.
@@ -1382,8 +1413,8 @@ export function LibraryPage({
       fold(name);
     }, 180);
   };
-  const grid = (entries: LibraryEntry[], limit?: number) => {
-    const all = view.byGame ? stacks(entries, sortFacts) : entries;
+  const grid = (entries: LibraryEntry[], limit?: number, section = "") => {
+    const all = cardsOf(entries);
     const cards = limit === undefined ? all : all.slice(0, limit);
     return (
       <div className={gridClass} style={gridStyle} data-jump={byLetter ? "letters" : "pages"} ref={byLetter ? letterGrid : undefined}>
@@ -1391,9 +1422,9 @@ export function LibraryPage({
           ? cards.flatMap((entry, i) => {
               const letter = letterOfCard(entry);
               const starts = i > 0 && letter !== letterOfCard(cards[i - 1]);
-              return starts ? [<div key={`row:${letter}:${i}`} className="letter-row-break col-span-full h-0" aria-hidden="true" />, card(entry)] : [card(entry)];
+              return starts ? [<div key={`row:${letter}:${i}`} className="letter-row-break col-span-full h-0" aria-hidden="true" />, card(entry, section)] : [card(entry, section)];
             })
-          : cards.map(card)}
+          : cards.map((entry) => card(entry, section))}
       </div>
     );
   };
@@ -1435,7 +1466,7 @@ export function LibraryPage({
   const body = (
     <>
       <PlaylistsTip panel={panel} fits={fits && !sidebar} onPanel={() => setView({ playlists: "side" })} />
-        {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {banners.length > 0 && view.bannerPlace === "top" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={openBanner} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
         {/* Sticky search bar (View options): the bar and its filters in a box that stays at the top as the library scrolls. */}
         {stickyWrap(
         <>
@@ -1708,7 +1739,7 @@ export function LibraryPage({
         </>,
         )}
         {/* Banners: Middle, under the search and its filters, over the library, as Browse has its featured apps. */}
-        {banners.length > 0 && view.bannerPlace === "middle" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={onOpen} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
+        {banners.length > 0 && view.bannerPlace === "middle" && <BannerSlides banners={banners} tall={view.tallBanner} wheelSlides={view.bannerScroll === "slides"} onOpen={openBanner} action={action} onMenu={(x, y) => bannerMenu.current?.(x, y)} />}
         {notes}
         {/* Empty but for other platforms' apps: the way to them under it. */}
         {nothing && (
@@ -1835,7 +1866,7 @@ export function LibraryPage({
                     <Pin size={16} fill={isPinned(name) ? "currentColor" : "none"} aria-hidden="true" />
                   </button>
                 </h2>
-                {!isFolded && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical}>{grid(entries)}</GroupRow> : grid(entries))}
+                {!isFolded && (view.groupRow && view.layout !== "sidebar" ? <GroupRow wheelCards={forLayout(settings, view.layout).rowWheelCards} wheelOff={forLayout(settings, view.layout).rowWheelVertical}>{grid(entries, undefined, name)}</GroupRow> : grid(entries, undefined, name))}
               </section>
               );
             })
@@ -1875,7 +1906,7 @@ export function LibraryPage({
                   inLibrary={false}
                   onAdd={add}
                   action={cardAction}
-                  onOpen={cardOpen}
+                  onOpen={openFrom(LOOSE, cardKey(entry))}
                 />
               ))}
             </div>
