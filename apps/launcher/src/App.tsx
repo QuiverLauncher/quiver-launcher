@@ -2247,8 +2247,9 @@ function ShowMore({ onMore, untilScrolled }: { onMore: () => void; untilScrolled
     // was on the screen, and a stick scrolling down stopped at it each time till it came. Two screens ahead: at a held
     // stick's fastest, most of a second for the next page to come and be drawn.
     const seen = new IntersectionObserver(
-      ([at]) => {
-        near = at.isIntersecting;
+      // The newest: a jump to the list's end can bring "not near" and "near" in one call, oldest first.
+      (entries) => {
+        near = entries.at(-1)!.isIntersecting;
         ask();
       },
       { root: area, rootMargin: "0px 0px 200% 0px" },

@@ -59,6 +59,48 @@ test("the next page is asked for before Show more is on the screen", async () =>
   assert.equal(nextPages(), asked + 1);
 });
 
+/**
+ * A fast jump to the end (the End key, the scrollbar dragged down) can have the browser tell Show more's observer that
+ * it was far and that it's near in one call, oldest first. Here each "near" comes so, rather than when timing has it.
+ */
+for (const { view, path } of [
+  { view: "Apps", path: "catalog:list" },
+  { view: "Games", path: "catalog:listGames" },
+])
+  test(`${view}: the list goes on after a jump to its end, told at once that Show more was far and is near`, async () => {
+    await page.evaluate(() => {
+      const Observer = window.IntersectionObserver;
+      window.IntersectionObserver = class extends Observer {
+        constructor(tell, options) {
+          super((entries, observer) => {
+            const { target, isIntersecting } = entries.at(-1);
+            tell(target.classList.contains("more") && isIntersecting ? [{ target, isIntersecting: false }, ...entries] : entries, observer);
+          }, options);
+        }
+      };
+    });
+    const pagesAsked = () => s.api.catalogQueries().filter((q) => q.path === path && q.args.paginationOpts.cursor).length;
+    const cards = () => page.locator(".shell > main article").count();
+    const jump = () => page.evaluate(() => document.querySelector(".shell > main").scrollTo({ top: 1e9 }));
+    // The other view and back, so its Show more is drawn with the observer above.
+    await page.getByRole("button", { name: "Games", exact: true }).click();
+    await page.locator(".more button").waitFor();
+    if (view === "Apps") {
+      await page.getByRole("button", { name: "Apps", exact: true }).click();
+      await page.locator(".discover").waitFor();
+      await page.locator(".more button").waitFor();
+    }
+    for (let jumped = 1; jumped <= 2; jumped++) {
+      const asked = pagesAsked();
+      const had = await cards();
+      await jump();
+      await s.until(() => pagesAsked() > asked, 5000).catch(() => assert.fail(`the list stopped at jump ${jumped}, with Show more on the screen`));
+      // Its cards in, so the next jump is to the new end.
+      await s.until(async () => (await cards()) > had);
+      await page.locator(".more button").waitFor();
+    }
+  });
+
 test("asking for the next page doesn't hold the stick's scrolling up", async () => {
   // A page past the first, so what the stick scrolls over as it asks is the catalog's cards, as it is from then on, not
   // still the front page's shelves above the first page's 24.
