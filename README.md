@@ -76,6 +76,15 @@ anywhere else isn't made by us.
 | **Steam Deck** | `…_amd64.AppImage` or `…_x86_64.flatpak` | In Desktop Mode, mark the AppImage executable, or install the Flatpak from Konsole as for Linux. Then add Quiver to Steam to start it from Game Mode. |
 | **Android** | `…_arm64.apk` | Open it on your phone and allow installing from this source when asked. Android 7 or newer. |
 
+**Use [Homebrew](https://brew.sh)?** On macOS and Linux, you can install Quiver with one command instead:
+
+```sh
+brew install --cask quiver
+```
+
+Homebrew downloads the same files from Releases: the universal app on macOS (Apple silicon and Intel), and the AppImage
+on Linux (amd64 and arm64).
+
 **Installed the Flatpak with Discover or another software center, and it can't update itself?** Run
 `flatpak install --user --bundle` once with the newest release's file. Quiver updates itself from then on.
 
