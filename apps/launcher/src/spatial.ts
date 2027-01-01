@@ -366,10 +366,43 @@ const topBar = () => document.querySelector<HTMLElement>(".topbar");
 /** What scrolls the page: main, under the top bar (app.css), the window itself not scrolling. */
 export const pageArea = () => document.querySelector<HTMLElement>(".shell > main") ?? document.documentElement;
 
+/**
+ * The row a control sits in, for Up and Down from a control above or below it: the nearest wrapper of it (not one
+ * holding `current`) that spans the same columns as `from` and is no taller than a line or two of controls. A list
+ * item's buttons sit at its right end, but the item is as wide as the list: Down from a toggle over the list is that
+ * item's, whatever column its buttons are in.
+ */
+function rowAcross(el: HTMLElement, current: HTMLElement, from: DOMRect) {
+  const own = el.getBoundingClientRect();
+  let wrap = el.parentElement;
+  for (let i = 0; wrap && i < 3 && !wrap.contains(current); i++, wrap = wrap.parentElement) {
+    const r = wrap.getBoundingClientRect();
+    if (r.height > Math.max(96, own.height * 2.5)) return false;
+    // Over most of the column's width, not just touching it.
+    if (Math.min(r.right, from.right) - Math.max(r.left, from.left) >= from.width / 2) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `el` is in the title row of what holds `lower`, of the two controls a step up or down goes between: in a
+ * section with it that `upper` isn't in. A shelf's See all is over the shelf's cards, so a step from one shelf's cards
+ * to the next's keeps its column. A list between the two is in neither's section, or in one with both.
+ */
+function titles(el: HTMLElement, lower: HTMLElement, upper: HTMLElement) {
+  let section = el.parentElement;
+  while (section && !section.contains(lower) && !section.contains(upper)) section = section.parentElement;
+  return !!section && !section.contains(upper);
+}
+
 /** The control in that direction from `current`, of `among`. */
 function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[], from = current.getBoundingClientRect()) {
   let best: HTMLElement | undefined;
   let bestScore = Infinity;
+  let bestAlong = Infinity;
+  const vertical = direction === "up" || direction === "down";
+  // Beside the column but maybe in a row that spans it (a list item's buttons): kept to try for, if nearer than the best.
+  const beside: { el: HTMLElement; r: DOMRect; along: number; across: number }[] = [];
   for (const el of among) {
     if (el === current) continue;
     const r = el.getBoundingClientRect();
@@ -381,12 +414,24 @@ function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[],
       direction === "up" || direction === "down"
         ? Math.max(0, r.left - from.right, from.left - r.right)
         : Math.max(0, r.top - from.bottom, from.top - r.bottom);
+    if (vertical && across > 0 && along >= 0) beside.push({ el, r, along, across });
     // Prefer what's straight ahead over what's merely close.
     const score = Math.max(0, along) + across * 2;
     // Within a few pixels (a hovered card is lifted) the earlier one wins.
-    if (score < bestScore - 8) [best, bestScore] = [el, score];
+    if (score < bestScore - 8) [best, bestScore, bestAlong] = [el, score, Math.max(0, along)];
   }
-  return best;
+  if (!best) return;
+  // Up and Down go row by row: a row whose only controls are off to the side is the next one, not something further
+  // along straight ahead that skips every row of it. Only when it's clearly nearer (a grid's next row, which has a
+  // control straight ahead, is as near as its other cards), and not the title row of where the step goes, or comes from.
+  const [lower, upper] = direction === "down" ? [best, current] : [current, best];
+  const rows = beside.filter(({ el, along }) => along < bestAlong - 8 && rowAcross(el, current, from) && !titles(el, lower, upper));
+  if (!rows.length) return best;
+  // Of the nearest row's buttons, the closest sideways, whatever their heights: the best itself, if it's in that row.
+  const next = rows.reduce((a, b) => (b.along < a.along ? b : a)).r;
+  const level = (r: DOMRect) => r.bottom > next.top && r.top < next.bottom;
+  if (level(best.getBoundingClientRect())) return best;
+  return rows.filter(({ r }) => level(r)).reduce((a, b) => (b.across < a.across ? b : a)).el;
 }
 
 /**
