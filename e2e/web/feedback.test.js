@@ -117,8 +117,13 @@ test("on a Steam Deck's desktop, where the d-pad comes as the arrow keys, they m
     await page.evaluate(() => new Promise((r) => setTimeout(r)));
     await note.fill(LINES);
     for (const [key, caret] of [["ArrowLeft", 4], ["ArrowRight", 6], ["ArrowUp", 1], ["ArrowDown", 9]]) assert.deepEqual(await arrow(page, note, 5, key), { stayed: true, caret }, key);
-    // The end, and the middle of the first line and of the last. Nothing is left of the note to go to (input.test.js has Left).
-    for (const [key, at] of [["ArrowRight", LINES.length], ["ArrowUp", 1], ["ArrowDown", 9]]) assert.equal((await arrow(page, note, at, key)).stayed, false, `${key} from ${at}`);
+    for (const [key, at] of [["ArrowUp", 1], ["ArrowDown", 9]]) assert.equal((await arrow(page, note, at, key)).stayed, false, `${key} from ${at}`);
+    // Whether anything is beside the note to go to depends on the fonts: that Quiver takes the key to move with, rather than the note.
+    await note.evaluate((el) => el.addEventListener("keydown", (e) => (el.dataset.taken = String(e.defaultPrevented))));
+    for (const [key, at, taken] of [["ArrowLeft", 0, "true"], ["ArrowRight", LINES.length, "true"], ["ArrowLeft", 5, "false"], ["ArrowRight", 5, "false"]]) {
+      await arrow(page, note, at, key);
+      assert.equal(await note.getAttribute("data-taken"), taken, `${key} from ${at}`);
+    }
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
