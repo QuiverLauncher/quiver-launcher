@@ -366,10 +366,32 @@ const topBar = () => document.querySelector<HTMLElement>(".topbar");
 /** What scrolls the page: main, under the top bar (app.css), the window itself not scrolling. */
 export const pageArea = () => document.querySelector<HTMLElement>(".shell > main") ?? document.documentElement;
 
+/**
+ * The row a control sits in, for Up and Down from a control above or below it: the nearest wrapper of it (not one
+ * holding `current`) that spans the same columns as `from` and is no taller than a line or two of controls. A list
+ * item's buttons sit at its right end, but the item is as wide as the list: Down from a toggle over the list is that
+ * item's, whatever column its buttons are in.
+ */
+function rowAcross(el: HTMLElement, current: HTMLElement, from: DOMRect) {
+  const own = el.getBoundingClientRect();
+  let wrap = el.parentElement;
+  for (let i = 0; wrap && i < 3 && !wrap.contains(current); i++, wrap = wrap.parentElement) {
+    const r = wrap.getBoundingClientRect();
+    if (r.height > Math.max(96, own.height * 2.5)) return false;
+    // Over most of the column's width, not just touching it.
+    if (Math.min(r.right, from.right) - Math.max(r.left, from.left) >= from.width / 2) return true;
+  }
+  return false;
+}
+
 /** The control in that direction from `current`, of `among`. */
 function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[], from = current.getBoundingClientRect()) {
   let best: HTMLElement | undefined;
   let bestScore = Infinity;
+  let bestAlong = Infinity;
+  const vertical = direction === "up" || direction === "down";
+  // Beside the column but in a row that spans it (a list item's buttons): kept to try for, if nearer than the best.
+  const rows: [HTMLElement, number][] = [];
   for (const el of among) {
     if (el === current) continue;
     const r = el.getBoundingClientRect();
@@ -381,10 +403,18 @@ function ahead(direction: Direction, current: HTMLElement, among: HTMLElement[],
       direction === "up" || direction === "down"
         ? Math.max(0, r.left - from.right, from.left - r.right)
         : Math.max(0, r.top - from.bottom, from.top - r.bottom);
+    if (vertical && across > 0 && along >= 0) rows.push([el, along]);
     // Prefer what's straight ahead over what's merely close.
     const score = Math.max(0, along) + across * 2;
     // Within a few pixels (a hovered card is lifted) the earlier one wins.
-    if (score < bestScore - 8) [best, bestScore] = [el, score];
+    if (score < bestScore - 8) [best, bestScore, bestAlong] = [el, score, Math.max(0, along)];
+  }
+  // Up and Down go row by row: a row whose only controls are off to the side is the next one, not something further
+  // along straight ahead that skips every row of it. Only when it's clearly nearer (a grid's next row, which has a
+  // control straight ahead, is as near as its other cards).
+  let near = bestAlong - 8;
+  for (const [el, along] of rows) {
+    if (Math.max(0, along) < near && rowAcross(el, current, from)) [best, near] = [el, Math.max(0, along)];
   }
   return best;
 }
