@@ -18,7 +18,7 @@ import { ArrowRight, Check, ChevronDown, CloudDownload, Info, Download, EyeOff, 
 import { plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { Entry } from "@quiverlauncher/api";
-import { AiChip, Artwork, OS_ICONS, PlatformIcons, ReleaseAge, Score, ScrollingText, TitleIcon, boxSubtitle, cardSources, coverOf, ownIcon, tagLabel } from "@quiverlauncher/ui";
+import { AiChip, Artwork, OS_ICONS, PlatformIcons, ReleaseAge, Score, ScrollingText, TitleIcon, boxSubtitle, cardSources, coverOf, ownIcon, tagLabel, uniqueTags } from "@quiverlauncher/ui";
 import { canGet, earlyGet, hasUpdate, notOfferedYet, pulledVerified, stillWaiting, updateFor, useLauncher, useLauncherNow, versionKnown, type CatalogEntry, type Install, type Job } from "./store";
 import { bare, versionLabel, wayOffLabel } from "./versions";
 import { OverMenu, VersionsDialog, foldersOn } from "./detail";
@@ -123,8 +123,8 @@ const TAG_DETAILS: readonly LibraryDetail[] = ["kinds", "ai", "platforms"];
  */
 function TileTags({ entry, ports, details, consoleNames }: { entry?: Entry; ports?: readonly Entry[]; details: readonly LibraryDetail[]; consoleNames: Record<string, string> }) {
   if (!details.some((d) => TAG_DETAILS.includes(d))) return null;
-  const own = (e: Entry) => e.tags.filter((tag) => !Object.hasOwn(consoleNames, tag));
-  const kinds = !details.includes("kinds") ? [] : ports ? [...new Set(ports.flatMap((p) => own(p).slice(0, 1)))].slice(0, 3).map(tagLabel) : entry ? own(entry).slice(0, 2).map(tagLabel) : [];
+  const own = (e: Entry) => uniqueTags(e.tags.filter((tag) => !Object.hasOwn(consoleNames, tag)));
+  const kinds = !details.includes("kinds") ? [] : ports ? uniqueTags(ports.flatMap((p) => own(p).slice(0, 1))).slice(0, 3).map(tagLabel) : entry ? own(entry).slice(0, 2).map(tagLabel) : [];
   const os = !details.includes("platforms")
     ? []
     : ports

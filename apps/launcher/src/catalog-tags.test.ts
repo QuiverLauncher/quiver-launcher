@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { tagLabel } from "@quiverlauncher/ui";
 import { catalogTagCounts, hiddenEverywhere, hideAllEverywhere, hideEverywhere, hideNewTags, hideOnApp, hideableTags, listedTags, shownTags } from "./catalog-tags";
 
 const isConsole = (tag: string) => tag === "n64";
@@ -64,7 +65,29 @@ test("the catalog's tags with how many apps have each, hidden ones no app has am
   ]);
 });
 
+test("tags that read the same are one: counted once for each app, hidden and shown together", () => {
+  const apps = [{ tags: ["decomp", "zelda", "decompilation"] }, { tags: ["decompilation"] }, { tags: ["source-port"] }];
+  expect(catalogTagCounts(apps)).toEqual([
+    { tag: "decomp", apps: 3 },
+    { tag: "zelda", apps: 1 },
+  ]);
+  const hidden = hideOnApp({}, "a", "decomp", true);
+  expect(shownTags(hidden, "a", ["decomp", "zelda", "decompilation"])).toEqual(["zelda"]);
+  expect(hideOnApp(hidden, "a", "Decompilation", false).apps).toEqual({});
+  expect(listedTags(catalogTagCounts(apps), undefined, { search: "decompilation", label: tagLabel }).map((x) => x.tag)).toEqual(["decomp"]);
+});
+
 describe("listedTags", () => {
+  const find = (own: string[], search: string) => listedTags(catalogTagCounts([{ tags: own }]), undefined, { search, label: tagLabel }).map((x) => tagLabel(x.tag));
+
+  test("finds a tag by the name it shows, whatever the case of the one kept", () => {
+    expect(find(["DECOMP", "decompilation"], "source port")).toEqual(["Source port"]);
+  });
+
+  test("finds a tag by any way to write it, whichever the list kept", () => {
+    for (const search of ["mod_manager", "mod manager", "mod-manager"]) expect(find(["mod-manager", "mod_manager"], search)).toEqual(["Mod-Manager"]);
+  });
+
   const tags = [
     { tag: "007", apps: 2 },
     { tag: "ace combat", apps: 3 },

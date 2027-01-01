@@ -40,6 +40,13 @@ test("collections: this device's join the account, the account's win unless chan
   expect(result.map((c) => [c.key, c.name, c.pending ?? false])).toEqual([["guest", "Fav", true], ["edited", "Mine", true], ["new", "Fav", false]]);
 });
 
+test("a playlist's tag finds the apps under any tag of the same name", () => {
+  const app = { consoles: [], installed: false };
+  for (const tag of ["decomp", "Decompilation", "source-port"])
+    for (const tags of [["decomp"], ["decompilation"], ["source port"]]) expect(inCollection({ tags: [tag], consoles: [] }, { ...app, tags })).toBe(true);
+  expect(inCollection({ tags: ["decomp"], consoles: [] }, { ...app, tags: ["recomp"] })).toBe(false);
+});
+
 test("a collection matches every part it sets", () => {
   const app = { tags: ["Fav", "port"], consoles: ["n64"], installed: true };
   expect(inCollection({ tags: ["fav"], consoles: [] }, app)).toBe(true);

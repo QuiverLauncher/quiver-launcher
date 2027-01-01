@@ -11,7 +11,7 @@ import { msg, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { MessageDescriptor } from "@lingui/core";
 import { ApiError, providerFor, type Asset, type Checking, type Client, type DeveloperProfile, type Detail, type Entry, type HistoryRelease, type Os, type Page, type Readme as ReadmeText, type Release, type RemovedApp, type ReleaseScan, type RepoStats, type RepositoryInfo, type RepositoryRef, type Withdrawn } from "@quiverlauncher/api";
-import { OS_NAMES, ReleaseBadge, alertTitles, badgeState, fullDate, platformList, tagLabel } from "@quiverlauncher/ui";
+import { OS_NAMES, ReleaseBadge, alertTitles, badgeState, fullDate, platformList, tagLabel, uniqueTags } from "@quiverlauncher/ui";
 import { AiUseCompactRow, AiUseEvidencePanel } from "@quiverlauncher/ui/ai-use";
 import { AppDetailsCard } from "@quiverlauncher/ui/app-details";
 import { ReleaseFilterBar, ReleaseRunGroup, ReleaseTimelineItem, buildReleaseTimeline, groupReleaseRuns, releaseKindOf, type ReleaseKind } from "@quiverlauncher/ui/releases";
@@ -3156,34 +3156,14 @@ const VISIBLE_CATALOG_TAGS_CAP = 6;
  * - Playlists: shows ONLY active playlists this app belongs to, with a searchable "+ Add to playlist" popover
  *   (and inline "+ New playlist…" creation) so having 20+ playlists stays crisp and tidy.
  * - Your tags: compact accented chips + inline "+ Add a tag…" input with quick autocomplete suggestions.
- * - From the catalog: deduplicated by display label, quieter muted style, capped at 6 visible with "Show all"
+ * - From the catalog: one chip for each name, quieter muted style, capped at 6 visible with "Show all"
  *   and one-click "Restore hidden" when any are hidden.
  */
 export function Tags({ id }: { id: string }) {
   const { library, collections, saveCollection, setTags, catalog, settings, setSettings, consoleNames } = useLauncher();
   const tags = library.find((i) => i.id === id)?.overrides?.tags ?? [];
-  const rawTheirs = hideableTags(catalog[id], settings.hiddenTags, consoleNames);
-  // Deduplicate catalog tags case-insensitively and across hyphen/space variants (e.g. "source-port" vs "Source port"),
-  // keeping all raw variants grouped so hiding/restoring affects every duplicate at once.
-  const theirs = useMemo(() => {
-    const groups: { key: string; label: string; rawTags: string[] }[] = [];
-    const byKey = new Map<string, number>();
-    for (const raw of rawTheirs) {
-      const label = tagLabel(raw).trim();
-      const key = label.toLowerCase().replace(/[-_\s]+/g, " ");
-      if (!key) continue;
-      const existingIdx = byKey.get(key);
-      if (existingIdx !== undefined) {
-        const group = groups[existingIdx];
-        if (!group.rawTags.includes(raw)) group.rawTags.push(raw);
-        if (group.label.includes("-") && !label.includes("-")) group.label = label;
-        continue;
-      }
-      byKey.set(key, groups.length);
-      groups.push({ key, label, rawTags: [raw] });
-    }
-    return groups;
-  }, [rawTheirs]);
+  // Each name once. Hiding or showing one does so for every tag under that name (catalog-tags.ts).
+  const theirs = uniqueTags(hideableTags(catalog[id], settings.hiddenTags, consoleNames));
 
   const ownPlaylists = useMemo(() => collections.filter((c) => !c.follows), [collections]);
   const memberPlaylists = useMemo(
@@ -3240,10 +3220,7 @@ export function Tags({ id }: { id: string }) {
     return matches;
   }, [library, tags, tagInput]);
 
-  const hiddenCatalogCount = useMemo(
-    () => theirs.filter((group) => group.rawTags.every((tag) => hiddenOnApp(settings.hiddenTags, id, tag))).length,
-    [theirs, settings.hiddenTags, id],
-  );
+  const hiddenCatalogCount = theirs.filter((tag) => hiddenOnApp(settings.hiddenTags, id, tag)).length;
 
   const visibleUserTags = showAllUserTags ? tags : tags.slice(0, VISIBLE_USER_TAGS_CAP);
   const hiddenUserTagCount = tags.length - visibleUserTags.length;
@@ -3488,11 +3465,7 @@ export function Tags({ id }: { id: string }) {
                   onClick={() =>
                     setSettings((s) => {
                       let next = s.hiddenTags;
-                      for (const group of theirs) {
-                        for (const tag of group.rawTags) {
-                          if (hiddenOnApp(next, id, tag)) next = hideOnApp(next, id, tag, false);
-                        }
-                      }
+                      for (const tag of theirs) if (hiddenOnApp(next, id, tag)) next = hideOnApp(next, id, tag, false);
                       return { ...s, hiddenTags: next };
                     })
                   }
@@ -3513,13 +3486,13 @@ export function Tags({ id }: { id: string }) {
             </div>
           </div>
           <div className="chips flex flex-wrap items-center gap-1.5">
-            {visibleCatalogTags.map((group) => {
-              const off = group.rawTags.every((tag) => hiddenOnApp(settings.hiddenTags, id, tag));
-              const name = group.label;
+            {visibleCatalogTags.map((tag) => {
+              const off = hiddenOnApp(settings.hiddenTags, id, tag);
+              const name = tagLabel(tag);
               return (
                 <button
                   type="button"
-                  key={group.key}
+                  key={tag}
                   className={
                     off
                       ? "chip inline-flex h-6 items-center gap-1 rounded-md border border-dashed border-line bg-transparent px-2 text-[11px] text-muted line-through transition-colors hover:border-accent hover:text-strong hover:no-underline"
@@ -3527,13 +3500,7 @@ export function Tags({ id }: { id: string }) {
                   }
                   aria-pressed={!off}
                   aria-label={off ? t`Show the catalog's tag ${name} on this app` : t`Hide the catalog's tag ${name} on this app`}
-                  onClick={() =>
-                    setSettings((s) => {
-                      let next = s.hiddenTags;
-                      for (const tag of group.rawTags) next = hideOnApp(next, id, tag, !off);
-                      return { ...s, hiddenTags: next };
-                    })
-                  }
+                  onClick={() => setSettings((s) => ({ ...s, hiddenTags: hideOnApp(s.hiddenTags, id, tag, !off) }))}
                 >
                   <span>{name}</span>
                   {!off && <X size={10} className="opacity-55" aria-hidden="true" />}

@@ -22,13 +22,36 @@ import {
   isStale,
   platformList,
   relativeTime,
+  tagKey,
   tagLabel,
+  uniqueTags,
   type CardEntry,
 } from "./index";
 
 afterEach(cleanup);
 
 const DAY = 24 * 60 * 60 * 1000;
+
+describe("uniqueTags", () => {
+  it("keeps one of the tags that share a label, the first, in the order they came", () => {
+    expect(uniqueTags(["decomp", "gcn", "zelda", "gamecube", "decompilation"])).toEqual(["decomp", "gcn", "zelda", "gamecube"]);
+    expect(uniqueTags(["zelda", "source-port", "decomp"])).toEqual(["zelda", "source-port"]);
+    expect(uniqueTags(["Source port", "decompilation", "zelda"])).toEqual(["Source port", "zelda"]);
+  });
+  it("takes no notice of case, hyphens or blanks", () => {
+    expect(uniqueTags(["DECOMP", "Decompilation", "Mod-Manager", "mod manager", " "])).toEqual(["DECOMP", "Mod-Manager"]);
+    expect(tagKey("Source_Port")).toBe(tagKey("decomp"));
+    expect(tagKey("recomp")).not.toBe(tagKey("decomp"));
+  });
+  it("has one key for a word spelled two ways, with hyphens or without", () => {
+    expect(tagKey("initiald")).toBe(tagKey("Initial D"));
+    expect(tagKey("pokemon-red")).toBe(tagKey("pokemon red"));
+  });
+  it("goes by the row's own names when it has them", () => {
+    const label = (tag: string) => (tag === "gcn" || tag === "gamecube" ? "GameCube" : tag);
+    expect(uniqueTags(["gcn", "zelda", "gamecube"], label)).toEqual(["gcn", "zelda"]);
+  });
+});
 
 describe("tagLabel", () => {
   it("title-cases plain tags", () => {
@@ -38,6 +61,10 @@ describe("tagLabel", () => {
   it("calls a decomp the source port a player installs", () => {
     expect(tagLabel("decomp")).toBe("Source port");
     expect(tagLabel("decompilation")).toBe("Source port");
+    expect(tagLabel("source-port")).toBe("Source port");
+    expect(tagLabel("source port")).toBe("Source port");
+    expect(uniqueTags(["DECOMP", "decompilation"]).map(tagLabel)).toEqual(["Source port"]);
+    expect(tagLabel("Source-Port")).toBe("Source port");
   });
   it("keeps short joining words lowercase except at the start", () => {
     expect(tagLabel("plants vs zombies")).toBe("Plants vs Zombies");
@@ -53,6 +80,7 @@ describe("tagLabel", () => {
   });
   it("leaves tags that already have casing alone", () => {
     expect(tagLabel("GoldenEye")).toBe("GoldenEye");
+    expect(tagLabel("GoldenEye and POKEMON")).toBe("GoldenEye and Pokémon");
   });
   it("treats tags named like built-in properties as plain words", () => {
     expect(tagLabel("constructor")).toBe("Constructor");
@@ -374,6 +402,12 @@ describe("EntryCard", () => {
 });
 
 describe("EntryCardContent", () => {
+  it.each(["box", "wide"] as const)("names each of its first two kinds once on a %s card", (look) => {
+    const app = { ...entry, games: [], tags: ["decomp", "decompilation", "n64", "nintendo 64", "zelda"] };
+    const { container } = render(<EntryCardContent entry={app} look={look} consoleName={(tag) => (/64$/.test(tag) ? "Nintendo 64" : undefined)} details={["kinds"]} />);
+    expect(container.querySelector(".card-kind")?.textContent).toBe("Source port · Nintendo 64");
+  });
+
   it("takes a heading, cover and console names from the page it's on", () => {
     const { container } = render(
       <a className="entry-card" href="/apps/test-port">
