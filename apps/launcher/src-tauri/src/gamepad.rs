@@ -25,7 +25,8 @@ pub struct Pads(Mutex<Vec<String>>, Mutex<Option<Labels>>);
 /// ("xbox", "playstation", "nintendo", "steam" or "other") and the labels on
 /// the face buttons, by place ("A", "Cross"…). Sent as "pad-labels" when the
 /// controller used last changes.
-#[derive(serde::Serialize, Clone, PartialEq)]
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(target_os = "android", allow(dead_code))]
 pub struct Labels {
     kind: &'static str,
@@ -35,6 +36,9 @@ pub struct Labels {
     north: &'static str,
     /// Its presses come as Steam's desktop layout's keys, not to Quiver itself (a Steam Deck's own controls in its desktop).
     desktop: bool,
+    /// A Steam Deck's own controls come as those keys, whichever controller these labels are of: with another one
+    /// connected they still do.
+    deck_keys: bool,
 }
 
 #[tauri::command]
@@ -193,7 +197,7 @@ mod sdl {
                 *pads = names.clone();
                 let _ = app.emit("pads", names);
             }
-            let now = active.map(|id| labels(open[&id])).or_else(|| deck.then(steam_desktop));
+            let now = shown_labels(active.map(|id| labels(open[&id])), deck);
             let mut shown = state.1.lock().unwrap_or_else(|e| e.into_inner());
             if *shown != now {
                 *shown = now.clone();
@@ -476,12 +480,19 @@ mod sdl {
             west: face(SDL_GAMEPAD_BUTTON_WEST, "X"),
             north: face(SDL_GAMEPAD_BUTTON_NORTH, "Y"),
             desktop: false,
+            deck_keys: false,
         }
+    }
+
+    /// The labels the UI shows: the controller's used last, else a Steam Deck's own. `deck`: its own controls come as
+    /// Steam's desktop layout's keys, which the UI is told with either.
+    fn shown_labels(active: Option<Labels>, deck: bool) -> Option<Labels> {
+        active.map(|labels| Labels { deck_keys: deck, ..labels }).or_else(|| deck.then(steam_desktop))
     }
 
     /// A Steam Deck's own controls, as Steam's desktop layout has them.
     fn steam_desktop() -> Labels {
-        Labels { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true }
+        Labels { kind: "steam", south: "A", east: "B", west: "X", north: "Y", desktop: true, deck_keys: true }
     }
 
     /// This is a Steam Deck (or another of Valve's handhelds), whose controls are part of it.
@@ -598,6 +609,17 @@ mod sdl {
             assert_eq!(axis(SDL_GAMEPAD_AXIS_LEFTX, i16::MAX), vec![("LeftStickLeft", false), ("LeftStickRight", true)]);
             assert_eq!(axis(SDL_GAMEPAD_AXIS_RIGHTY, 100), vec![("RightStickUp", false), ("RightStickDown", false)]);
             assert_eq!(axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, i16::MAX), vec![("RightTrigger2", true)]);
+        }
+
+        #[test]
+        fn says_a_decks_controls_come_as_keys_with_another_controller_connected_too() {
+            let xbox = || Labels { kind: "xbox", south: "A", east: "B", west: "X", north: "Y", desktop: false, deck_keys: false };
+            assert_eq!(shown_labels(None, true), Some(steam_desktop()));
+            assert_eq!(shown_labels(Some(xbox()), true), Some(Labels { deck_keys: true, ..xbox() }), "the hints stay the other controller's");
+            assert_eq!(shown_labels(Some(xbox()), false), Some(xbox()), "not a Deck, or started by Steam");
+            assert_eq!(shown_labels(None, false), None);
+            // As native.ts's PadLabels names it.
+            assert_eq!(serde_json::to_value(steam_desktop()).unwrap()["deckKeys"], true);
         }
 
         #[test]

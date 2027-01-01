@@ -1933,7 +1933,7 @@ export function moveFocus(el: HTMLElement) {
 /** How long before a held control repeats the page must be free to hear that it was let go, in ms. */
 const RELEASE_ROOM = 50;
 const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta"]);
-/** A Steam Deck's own controls come as Steam's desktop layout's keys: its A Enter, B Escape, Y Space. */
+/** A Steam Deck's own controls come as Steam's desktop layout's keys: its A Enter, B Escape, Y Space. So they do with another controller connected, whose labels the hints show. */
 let steamDesktop = false;
 
 export function startSpatialNavigation() {
@@ -2061,8 +2061,8 @@ export function startSpatialNavigation() {
   });
 
   // Whether a Steam Deck's controls come as Steam's desktop layout's keys (gamepad.rs): listening before asking, as pad-hints.tsx does.
-  const off = native.onControllerLabels((labels) => (steamDesktop = Boolean(labels?.desktop)));
-  void off.then(() => native.controllerLabels()).then((labels) => (steamDesktop = Boolean(labels?.desktop)));
+  const off = native.onControllerLabels((labels) => (steamDesktop = Boolean(labels?.deckKeys)));
+  void off.then(() => native.controllerLabels()).then((labels) => (steamDesktop = Boolean(labels?.deckKeys)));
 
   // Controllers come from the Rust side ("pad" events): act on press, repeat directions while held.
   const repeats = new Map<string, ReturnType<typeof setTimeout>>();
