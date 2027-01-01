@@ -1532,6 +1532,14 @@ function atEnd(field: HTMLInputElement | HTMLTextAreaElement, action: Action) {
   return (action === "left" && start === 0) || (action === "right" && start === value.length);
 }
 
+/** The caret on a multi-line field's first line, for Up, or its last, for Down: nothing further to move to in it. */
+function leavesLines(field: HTMLInputElement | HTMLTextAreaElement, action: Action) {
+  if (!(field instanceof HTMLTextAreaElement)) return action === "up" || action === "down";
+  const { selectionStart: start, selectionEnd: end, value } = field;
+  if (start !== end) return false;
+  return (action === "up" && !value.slice(0, start).includes("\n")) || (action === "down" && !value.slice(start).includes("\n"));
+}
+
 let editing: Element | null = null;
 /** How much of the window Steam's keyboard covers, from its bottom: 360 of a Steam Deck's 800 pixels. */
 const STEAM_KEYBOARD = "45vh";
@@ -1989,10 +1997,13 @@ export function startSpatialNavigation() {
       // The sidebar's edge, reached with Tab, takes Left and Right to resize; Up and Down still leave it.
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target instanceof Element && e.target.matches(".sidebar-edge")) return;
       const typing = takesText(e.target);
-      // Text fields keep their keys; up and down still leave them, and left and right do from the text's start
-      // and end (a Steam Deck's d-pad comes as the arrow keys in its desktop).
-      const out = typing && atEnd(e.target, action);
-      if (typing && !out && action !== "up" && action !== "down" && !(action === "back" && e.key === "Escape")) return;
+      // Text fields keep their keys, so the caret moves while editing. A keyboard's arrows never leave a multi-line
+      // field (Tab and Escape do), and keep left and right in a single line; up and down leave that one, as it has no
+      // lines to move between. A Steam Deck's d-pad comes as the arrow keys in its desktop and has no other way out, so
+      // there the arrows leave at the text's start and end, and a multi-line field's at its first and last line.
+      const out = typing && (steamDesktop ? atEnd(e.target, action) || leavesLines(e.target, action) : false);
+      const stays = typing && (e.target instanceof HTMLTextAreaElement || (action !== "up" && action !== "down"));
+      if (typing && !out && (stays || (action !== "up" && action !== "down")) && !(action === "back" && e.key === "Escape")) return;
       // Enter on a control and Escape already do this themselves (but Enter on one out of sight brings it back first).
       // Not Enter on a tickbox or a choice, which only Space ticks: Confirm clicks it, as a controller's A does (a Steam
       // Deck's A is Enter in its desktop).
