@@ -240,6 +240,8 @@ export type EditionInfo = {
   console: string;
   hasArgs: boolean;
   inputs: string[];
+  /** Those of `inputs` the game does without. */
+  optionalInputs?: string[];
   saves: string[];
 };
 /** One playable game declared in `recomplauncher.json`'s `games[]`. */
@@ -249,6 +251,8 @@ export type ResolvedGame = {
   console: string | null;
   hasArgs: boolean;
   inputs: string[];
+  /** Those of `inputs` the game does without. */
+  optionalInputs?: string[];
   saves: string[];
   editions: EditionInfo[];
 };

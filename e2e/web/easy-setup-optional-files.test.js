@@ -17,11 +17,11 @@ const DISC = input("disc1", "Disc 1");
 const SOUNDTRACK = input("soundtrack", "High quality soundtrack, MP3", { optional: true, extensions: ["mp3"] });
 const linked = ({ id, label, optional, extensions }) => ({ id, label, portInput: id, extensions, accepted: [], ...(optional ? { required: false } : {}) });
 
-/** Test Port's page, its setup file asking for `missing`, with `catalog` as the catalog's setup files. */
-async function open(missing, catalog = []) {
+/** Test Port's page, its setup file asking for `missing`, with `catalog` as the catalog's setup files, or for a `pack`, its state and games. */
+async function open(missing, catalog = [], pack) {
   const own = await openApp({
-    state: { ...installed, portSetup: ["test-port"], portMissing: { "test-port": missing } },
-    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: catalog } }),
+    state: { ...installed, portSetup: ["test-port"], portMissing: { "test-port": missing }, ...pack?.state },
+    prepare: (api) => api.setEntry("test-port", { launcher: { folderName: "test-port", setupFiles: catalog }, ...(pack ? { projectName: "Test Pack", games: pack.games } : {}) }),
   });
   const { page } = own;
   await page.evaluate(() => {
@@ -37,7 +37,7 @@ async function open(missing, catalog = []) {
   });
   await page.locator('article[data-slug="test-port"]').first().hover();
   await page.locator('article[data-slug="test-port"] .card-open').first().click();
-  await page.locator(".own-copy-chip").first().waitFor();
+  await page.locator(pack ? ".included-games" : ".own-copy-chip").first().waitFor();
   return {
     own,
     page,
@@ -168,6 +168,106 @@ test("an optional file the port's setup step refuses can be skipped, and the gam
     assert.deepEqual(await passed(), [["disc1", "/home/player/games/disc1.adf"]]);
     assert.deepEqual(await saved(), ["port-disc1"]);
     assert.equal(await page.locator(".own-copy-chip.needed").count(), 0);
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
+test("a game of a pack stays ready, and its skipped file stays offered, when the page is opened again", async () => {
+  // A large pack with no setup step, as Rust answers for it: the files are asked for by game alone.
+  const names = ["red", "blue", "yellow", "gold"];
+  const title = (id) => `Pokemon ${id[0].toUpperCase()}${id.slice(1)}`;
+  const inputsOf = (id) => (id === "gold" ? ["gold", "music"] : [id]);
+  const rom = (id) => input(id, `${title(id)} ROM`, { extensions: ["gbc"] });
+  const music = input("music", "Music", { optional: true, extensions: ["mp3"] });
+  const { own, page, launched, saved, chip } = await open([], [], {
+    games: names.map((id) => ({ id: `pk-${id}`, slug: `pk-${id}`, title: title(id), portGameId: id })),
+    state: {
+      settings: { library: { byGame: true } },
+      portManifestGames: {
+        "test-port": {
+          kind: "pack",
+          games: names.map((id) => ({ id, name: title(id), console: "gbc", hasArgs: true, inputs: inputsOf(id), optionalInputs: id === "gold" ? ["music"] : [], saves: [], editions: [] })),
+        },
+      },
+      portGameMissing: Object.fromEntries(names.map((id) => [`test-port::${id}`, id === "gold" ? [rom(id), music] : [rom(id)]])),
+    },
+  });
+  const dialog = page.getByRole("dialog", { name: "Set up your copy for Test Pack" });
+  const choose = dialog.getByRole("button", { name: "Choose a file…" });
+  const card = (id) => page.locator(".included-game-card", { hasText: title(id) });
+  const cards = page.locator(".library-grid article");
+  const checks = () => page.evaluate(() => window.__calls.filter((c) => c.cmd === "port_prepare_missing").length);
+  const goldReady = async () => {
+    await card("gold").getByText("Ready", { exact: true }).waitFor();
+    await card("gold").getByRole("button", { name: "Play", exact: true }).waitFor();
+    // More than two fold into one chip.
+    const folded = page.locator(".own-copy-chip[aria-expanded=false]");
+    if (await folded.count()) await folded.click();
+    assert.match(await chip("Music").innerText(), /Optional/);
+  };
+  /** Back to the library, where the pack and its set up games have a card each, and the page opened and looked up again. */
+  const reopen = async (count) => {
+    await page.getByRole("button", { name: /^Library/ }).first().click();
+    await own.until(async () => (await cards.count()) === count);
+    const before = await checks();
+    await cards.filter({ hasText: "Test Pack" }).first().locator(".card-open").first().click();
+    await own.until(async () => (await checks()) > before);
+    await page.waitForTimeout(300); // What it found has been taken in.
+  };
+  try {
+    await card("gold").getByRole("button", { name: "Set up", exact: true }).click();
+    await choose.click();
+    await dialog.getByRole("heading", { name: "Music Optional" }).waitFor();
+    await dialog.getByRole("button", { name: "Skip", exact: true }).click();
+    await launched(1);
+    await goldReady();
+    await reopen(2);
+    await goldReady();
+    // Setting up another game leaves it be.
+    await card("red").getByRole("button", { name: "Set up", exact: true }).click();
+    await choose.click();
+    await launched(2);
+    await goldReady();
+    await reopen(3);
+    await goldReady();
+    // And it can be added from there.
+    await chip("Music").click();
+    await choose.click();
+    await dialog.getByRole("heading", { name: "Ready to play" }).waitFor();
+    assert.deepEqual((await saved()).sort(), ["port-gold", "port-music", "port-red"]);
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
+test("a file skipped isn't offered again when another needed one turns up in the same setup", async () => {
+  const DLC = input("dlc", "Bonus chapter", { optional: true });
+  const { own, page, dialog, launched, passed } = await open([DISC, DLC]);
+  try {
+    // The update is asked for only once the game is chosen, as an input named in a format's `requires` is.
+    await page.evaluate((all) => {
+      const { invoke } = window.__TAURI_INTERNALS__;
+      window.__TAURI_INTERNALS__.invoke = (cmd, args) => {
+        if (cmd !== "port_prepare_missing") return invoke(cmd, args);
+        const given = args.launch.copies.map((c) => c.portInput);
+        const left = all.filter((i) => !given.includes(i.id) && (i.id !== "update" || given.includes("disc1")));
+        // Takes a moment, as Rust does: answered at once, the dialog never closes in between and keeps what was skipped.
+        return new Promise((done) => setTimeout(() => done(left), 50));
+      };
+    }, [DISC, DLC, input("update", "Update 1.1")]);
+    const choose = dialog.getByRole("button", { name: "Choose a file…" });
+    await page.getByRole("button", { name: "Set up and play" }).first().click();
+    await choose.click();
+    await dialog.getByRole("heading", { name: "Bonus chapter Optional" }).waitFor();
+    await dialog.getByRole("button", { name: "Skip", exact: true }).click();
+    await dialog.getByRole("heading", { name: "Your copy: Update 1.1" }).waitFor();
+    await choose.click();
+    await launched(1);
+    await dialog.waitFor({ state: "detached" });
+    assert.deepEqual((await passed()).map(([id]) => id).sort(), ["disc1", "update"]);
     assert.deepEqual(own.errors, []);
   } finally {
     await own.close();

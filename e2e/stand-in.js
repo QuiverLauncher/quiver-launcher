@@ -403,6 +403,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
             attached.add(g.id);
           }
         }
+        const optionalInputs = (g) => (g.inputs ?? []).filter((id) => m.inputs?.some((i) => i?.id === id && i.optional === true));
         const resolved = [];
         for (const g of m.games) {
           if (!g?.id || !g?.name || attached.has(g.id)) continue;
@@ -413,6 +414,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
             console: g.console ?? null,
             hasArgs: Array.isArray(g.args) && g.args.length > 0,
             inputs: Array.isArray(g.inputs) ? g.inputs : [],
+            optionalInputs: optionalInputs(g),
             saves: Array.isArray(g.saves) ? g.saves : [],
             editions: eds
               ? [g, ...eds].map((e) => ({
@@ -421,6 +423,7 @@ export function standInForRust({ api, state = {}, config: more = {}, maximized =
                   console: e.console,
                   hasArgs: Array.isArray(e.args) && e.args.length > 0,
                   inputs: Array.isArray(e.inputs) ? e.inputs : [],
+                  optionalInputs: optionalInputs(e),
                   saves: Array.isArray(e.saves) ? e.saves : [],
                 }))
               : [],

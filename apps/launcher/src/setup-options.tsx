@@ -47,7 +47,7 @@ function SetupOptions({ asking, asked, entry }: { asking: SetUpCopyRequest; aske
   const startGame = (withoutSetup: boolean) => {
     setUpCopy(null);
     const pack = asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined;
-    void play(asking.id, undefined, withoutSetup, asking.shortcut, undefined, pack);
+    void play(asking.id, undefined, withoutSetup, asking.shortcut, undefined, pack, asking.skipped);
   };
   // Started from here once the store has the answers, so Play sees them.
   useEffect(() => {

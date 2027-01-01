@@ -35,6 +35,8 @@ export type SubGameTarget = {
   hasDirectArgs: boolean;
   editions: EditionInfo[];
   inputs: string[];
+  /** Those of `inputs` the game does without. */
+  optionalInputs?: string[];
   saves: string[];
 };
 
@@ -111,6 +113,7 @@ export function resolvePackGames(
         hasDirectArgs: activeEdition ? activeEdition.hasArgs : mg.hasArgs,
         editions: mg.editions,
         inputs: activeEdition ? activeEdition.inputs : mg.inputs,
+        optionalInputs: (activeEdition ?? mg).optionalInputs,
         saves: activeEdition ? activeEdition.saves : mg.saves,
       };
     });
@@ -149,14 +152,14 @@ export function resolvePackGames(
 }
 
 /** Whether a sub-game has been set up (all of its declared inputs are present in `install.copies`, but for optional ones not given). */
-export function isSubGameReady(entry: Entry, install: Pick<Install, "copies" | "portFiles"> | undefined, target: SubGameTarget): boolean {
+export function isSubGameReady(entry: Pick<Entry, "launcher">, install: Pick<Install, "copies" | "portFiles"> | undefined, target: Pick<SubGameTarget, "inputs" | "optionalInputs">): boolean {
   if (!install?.copies || target.inputs.length === 0) return false;
   const allFiles = [...(entry.launcher?.setupFiles ?? []), ...(install.portFiles ?? [])];
   let given = 0;
   const complete = target.inputs.every((inputId) => {
     const file = allFiles.find((f) => f.portInput === inputId || f.id === inputId || f.id === `port-${inputId}`);
     const copy = file ? install.copies?.[file.id] : install.copies?.[inputId] ?? install.copies?.[`port-${inputId}`];
-    if (!copy) return file?.required === false;
+    if (!copy) return Boolean(target.optionalInputs?.includes(inputId));
     given++;
     return copy.wrong === undefined;
   });

@@ -183,14 +183,16 @@ export function OwnCopyPrompt() {
     : allFiles;
   // Those set up or skipped since the dialog opened: out of the queue, and counted in "2 of 4".
   const [handled, setHandled] = useState<string[]>([]);
+  // Those skipped, kept for the next dialog if Play has more to ask for.
+  const [skipped, setSkipped] = useState<string[]>([]);
   // From a chip, the one asked for, then the game's other copies not set up yet (a collection's games, a game's
   // discs), as they were when it opened: a copy changed from its chip is the only one asked for.
   const [after, setAfter] = useState<string[] | null>(null);
   const others = asking?.fileId && !install?.copies?.[asking.fileId] ? files.filter((f) => f.id !== asking.fileId && !install?.copies?.[f.id]).map((f) => f.id) : [];
   const chain = asking?.fileId ? [asking.fileId, ...(after ?? others)] : [];
   // Then the optional ones, which the game starts without: not those whose chip the player hid, nor again after the
-  // setup step refused a file.
-  const offered = asking?.play && !asking.neededOnly ? files.filter((f) => copyOffered(f, install) && !settings.pillsDismissed?.includes(`${asking.id}/${f.id}`)) : [];
+  // setup step refused a file, nor one skipped since Play was pressed, in an earlier dialog of the same setup.
+  const offered = asking?.play && !asking.neededOnly ? files.filter((f) => copyOffered(f, install) && !asking.skipped?.includes(f.id) && !settings.pillsDismissed?.includes(`${asking.id}/${f.id}`)) : [];
   // The ones asked for, or each the game still needs in turn: the first left, as each set up drops out.
   const queue = (
     asking?.fileId ? chain.map((id) => files.find((f) => f.id === id)).filter((f): f is SetupFile => !!f) : [...files.filter((f) => copyNeeded(f, install)), ...offered]
@@ -214,6 +216,7 @@ export function OwnCopyPrompt() {
 
   useEffect(() => {
     setHandled([]);
+    setSkipped(asking?.skipped ?? []);
     setPlaced([]);
     setAfter(asking ? others : null);
     setDone(null);
@@ -230,7 +233,7 @@ export function OwnCopyPrompt() {
     setLaunching(false);
     setUpCopy(null);
     const pack = asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined;
-    void play(asking.id, undefined, false, asking.shortcut, undefined, pack);
+    void play(asking.id, undefined, false, asking.shortcut, undefined, pack, skipped);
   }, [launching, install?.copies]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
@@ -448,6 +451,7 @@ export function OwnCopyPrompt() {
   // Play asked, and otherwise what was set up is ready. Play's own queue has Play without it for one the game needs.
   const skip = () => {
     dropUnpacked();
+    setSkipped((s) => [...s, file.id]);
     // One the setup step refused is let go, so Play doesn't wait for it.
     if (optional && copy?.wrong !== undefined) setCopy(entry.id, file.id, undefined);
     const last = placed[placed.length - 1];
@@ -554,6 +558,7 @@ export function OwnCopyPrompt() {
                       asking.shortcut,
                       undefined,
                       asking.portGameId || asking.gameId ? { portGameId: asking.portGameId, gameId: asking.gameId } : undefined,
+                      skipped,
                     )
                   )}
                 >
