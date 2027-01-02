@@ -57,7 +57,7 @@ pnpm e2e:phone
 
 - **No client-only filtering over partial pages**: Never ship client-only filtering or sorting over a partial paginated list (`status !== "Exhausted"`). Back it with an indexed backend API query wired through `@quiverlauncher/api`. Only device-local filters (such as matching local OS/hardware) may stay client-only, and they must be clearly labeled as filtering loaded items.
 - **Mandatory zero-cost client fast path**: When the unfiltered list is already `Exhausted` (for example, <= 10 items already loaded), filter and sort locally with zero extra API calls. Only on facts every loaded row has: `narrowsWhole` in `packages/api/src/catalog-filters.ts` decides, and never for a processor (`archs`), which rows don't say.
-- **One definition per catalog filter**: values, query parameters and matching live in `packages/api/src/catalog-filters.ts`, names, chips and the More filters panel in `packages/ui/src/catalog-filters.tsx`. Add a filter there, then to Discover (`App.tsx`), TV mode (`tv/views/Discover.tsx`) and `e2e/mock-api.js`.
+- **One definition per catalog filter**: values, query parameters and matching live in `packages/api/src/catalog-filters.ts`, names, tabs, chips, the More filters panel and the phone's sheet in `packages/ui/src/catalog-filters.tsx`. Project types and kinds are never sent together: set them with `withCategory`. Add a filter there, then to Discover (`App.tsx`), TV mode (`tv/views/Discover.tsx`) and `e2e/mock-api.js`.
 - **Convex and Cloudflare cost rules** (for `@quiverlauncher/api` consumers and backend pairs):
   - Require compound Convex indexes (no unindexed `.filter()` scans).
   - Keep R2 CDN and Workers KV strictly for unfiltered page 1.

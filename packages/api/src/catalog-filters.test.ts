@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHS, compareEntries, createClient, matchesFilters, narrowsWhole, portKind, runsOnTarget, targetsOf, withKind, withProjectTypes,
-  type AppQuery, type CatalogFilters, type Entry, type GameCatalogQuery,
+  ARCHS, CATEGORIES, SUBTYPES, categoryOf, compareEntries, createClient, groupsByGame, matchesFilters, narrowsWhole, portKind, runsOnTarget, targetsOf, withCategory,
+  type AppQuery, type CatalogFilters, type Category, type Entry, type GameCatalogQuery, type Subtype,
 } from "./index";
 
 const entry = (id: string, more: Partial<Entry> = {}) =>
@@ -61,11 +61,32 @@ describe("kinds of port", () => {
     expect(portKind(entry("a"))).toBe("recreation");
     expect(portKind(entry("a", { projectType: "tool", tags: ["recomp"] }))).toBeUndefined();
   });
-  it("and project types take each other's place", () => {
-    expect(withKind({ projectTypes: ["port", "tool"] }, "recomp")).toEqual({ kinds: ["recomp"], projectTypes: undefined });
-    expect(withKind({ projectTypes: ["tool"] }, undefined)).toEqual({ projectTypes: ["tool"], kinds: undefined });
-    expect(withProjectTypes({ kinds: ["recomp"] }, ["port"])).toEqual({ projectTypes: ["port"], kinds: undefined });
-    expect(withProjectTypes({ kinds: ["recomp"] }, [])).toEqual({ kinds: ["recomp"], projectTypes: undefined });
+});
+
+describe("the catalog's tabs", () => {
+  const sent = async (category: Category, subtype?: Subtype) => {
+    const p = new URL(await asked((c) => c.apps({ ...withCategory({ projectTypes: ["tool"], kinds: ["recomp"] }, category, subtype), platforms: ["linux"], limit: 24, sort: "added" })), "https://x.test").searchParams;
+    return { types: p.get("projectTypes") ?? p.get("projectType"), kinds: p.get("kinds") };
+  };
+  it("ask for project types or a kind of port, never both", async () => {
+    expect(await sent("all")).toEqual({ types: null, kinds: null });
+    expect(await sent("games")).toEqual({ types: "port,game", kinds: null });
+    expect(await sent("emulators")).toEqual({ types: "emulator", kinds: null });
+    expect(await sent("tools")).toEqual({ types: "tool", kinds: null });
+    for (const kind of ["recomp", "sourcePort", "recreation"] as const) expect(await sent("games", kind)).toEqual({ types: null, kinds: kind });
+    expect(await sent("games", "original")).toEqual({ types: "game", kinds: null });
+  });
+  it("are read back from the filters, and a mix is none of them", () => {
+    for (const category of CATEGORIES) expect(categoryOf(withCategory({}, category))).toEqual({ category });
+    for (const subtype of SUBTYPES) expect(categoryOf(withCategory({}, "games", subtype))).toEqual({ category: "games", subtype });
+    expect(categoryOf({ projectTypes: ["game", "port"] })).toEqual({ category: "games" });
+    for (const projectTypes of [["port"], ["port", "tool"], ["emulator", "tool"]] as AppQuery["projectTypes"][]) expect(categoryOf({ projectTypes })).toBeUndefined();
+    expect(categoryOf({ projectTypes: ["tool"], kinds: ["recomp"] })).toBeUndefined();
+  });
+  it("group by game only where every app can be of one", () => {
+    expect(CATEGORIES.filter((c) => groupsByGame(withCategory({}, c)))).toEqual(["all", "games"]);
+    expect(groupsByGame(withCategory({}, "games", "recomp"))).toBe(true);
+    expect(groupsByGame({ projectTypes: ["port", "tool"] })).toBe(false);
   });
 });
 
@@ -94,6 +115,11 @@ describe("filtering a whole list here", () => {
     expect(can({ consoles: ["n64"] }, { consoles: ["snes"] })).toBe(false);
     expect(can({ consoles: ["n64"] }, {})).toBe(false);
     expect(can({ projectTypes: ["tool"] }, { kinds: ["recomp"] })).toBe(false);
+  });
+  it("is for a subtype of Games, but not for the rest of them from it", () => {
+    const [games, recomps, original] = [withCategory({}, "games"), withCategory({}, "games", "recomp"), withCategory({}, "games", "original")];
+    expect([can(games, recomps), can(games, original), can({}, games)]).toEqual([true, true, true]);
+    expect([can(recomps, games), can(recomps, original), can(games, {}), can(games, withCategory({}, "tools"))]).toEqual([false, false, false, false]);
   });
   it("isn't for a processor, or a fact some app lacks", () => {
     expect(can({}, { archs: ["arm64"] })).toBe(false);

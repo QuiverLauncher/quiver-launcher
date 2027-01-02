@@ -22,7 +22,10 @@ const shows = (s, slugs) =>
   s.until(async () => JSON.stringify(await grid(s)) === JSON.stringify(slugs)).catch(async () => assert.deepEqual(await grid(s), slugs));
 const lists = (s, resource = "apps") => s.api.apiRequests().map((r) => new URL(r, "http://x")).filter((u) => u.pathname === `/api/v1/${resource}`);
 const removeFilter = (s, label) => s.page.getByRole("button", { name: `Remove filter ${label}`, exact: true });
-const kind = (s) => s.page.getByRole("group", { name: "Catalog filters" }).getByLabel("Kind", { exact: true });
+const tab = (s, name) => s.page.getByRole("group", { name: "Category" }).getByRole("button", { name, exact: true });
+const subtype = (s, name) => s.page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name, exact: true });
+const byGame = (s) => s.page.getByRole("button", { name: "Group by game" });
+const types = (url) => ({ types: url.searchParams.get("projectTypes") ?? url.searchParams.get("projectType"), kinds: url.searchParams.get("kinds") });
 const pickMore = async (s, group, name) => {
   const choices = s.page.getByRole("group", { name: group, exact: true });
   if (!(await choices.isVisible())) await s.page.getByRole("button", { name: /^More filters/ }).click();
@@ -35,35 +38,84 @@ const discover = async (options) => {
   return s;
 };
 
-test("Source ports finds a decomp and a decompilation past the first page, each with one Source port pill, and never asks by tag or with a project type", async () => {
+test("Recomps and Source ports each find what's past the first page, with one Source port pill, and never ask by tag or with a project type", async () => {
   const s = await discover({
     prepare: catalog(50, [{ tags: ["decomp"] }, { tags: ["decompilation"] }, { tags: ["recomp"] }]),
   });
   try {
-    await pickMore(s, "Project type", "Port");
-    await removeFilter(s, "Port").waitFor();
-    await kind(s).selectOption({ label: "Source ports" });
+    assert.equal(await s.page.getByRole("group", { name: "Kind of game" }).count(), 0, "only under Games");
+    await tab(s, "Games").click();
+    await s.until(() => types(lists(s).at(-1)).types === "port,game");
+    await subtype(s, "Source ports").click();
     await shows(s, ["app-51", "app-52"]);
-    // A project type beside a kind would bring every port back: the kind takes its place.
-    const asked = lists(s).at(-1).searchParams;
-    assert.deepEqual([asked.get("kinds"), asked.get("projectType"), asked.get("tag")], ["sourcePort", null, null]);
-    assert.equal(await removeFilter(s, "Port").count(), 0);
+    assert.deepEqual([types(lists(s).at(-1)), lists(s).at(-1).searchParams.get("tag")], [{ types: null, kinds: "sourcePort" }, null]);
     for (const slug of ["app-51", "app-52"]) {
       const text = await s.page.locator(`main article[data-slug="${slug}"]`).innerText();
       assert.equal(text.match(/source port/gi)?.length, 1, text);
       assert.doesNotMatch(text, /decomp/i);
     }
-    await kind(s).selectOption({ label: "Recomps" });
+    await subtype(s, "Recomps").click();
     await shows(s, ["app-53"]);
-    // The same in the Games view.
-    await s.page.getByRole("button", { name: "Games", exact: true }).click();
-    await s.until(() => lists(s, "games-catalog").some((u) => u.searchParams.get("kinds") === "recomp" && !u.searchParams.has("projectType")));
-    await s.page.getByRole("button", { name: "Apps", exact: true }).click();
+    assert.deepEqual(types(lists(s).at(-1)), { types: null, kinds: "recomp" });
+    // The same grouped by game.
+    await byGame(s).click();
+    await s.until(() => lists(s, "games-catalog").some((u) => JSON.stringify(types(u)) === '{"types":null,"kinds":"recomp"}'));
+    await byGame(s).click();
+    // Another tab leaves the subtype behind, and All is the front page again.
+    await tab(s, "All").click();
+    await s.page.locator(".discover").waitFor();
+    await tab(s, "Games").click();
+    assert.equal(await subtype(s, "All").getAttribute("aria-pressed"), "true");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Emulators leaves the games for its apps, past the first page too, in an order they have; Clear all goes back to All", async () => {
+  const s = await discover({ prepare: catalog(50, [{ projectType: "emulator", tags: [] }, { projectType: "tool", tags: [] }]) });
+  try {
+    await tab(s, "Games").click();
+    await byGame(s).click();
+    await s.page.locator("[data-game-card]").first().waitFor();
+    await s.page.getByLabel("Sort", { exact: true }).selectOption("ways");
+    await tab(s, "Emulators").click();
+    await shows(s, ["app-51"]);
+    assert.deepEqual(types(lists(s).at(-1)), { types: "emulator", kinds: null });
+    assert.equal(await byGame(s).count(), 0);
+    assert.equal(await s.page.locator("[data-game-card]").count(), 0);
+    assert.equal(await s.page.getByLabel("Sort", { exact: true }).inputValue(), "added");
+    await tab(s, "Tools").click();
+    await shows(s, ["app-52"]);
+    await pickMore(s, "Setup", "Easy setup only");
     await s.page.getByRole("button", { name: "Clear all" }).click();
     await s.page.locator(".discover").waitFor();
-    assert.equal(await kind(s).inputValue(), "");
+    assert.equal(await tab(s, "All").getAttribute("aria-pressed"), "true");
+    assert.equal(await byGame(s).getAttribute("aria-pressed"), "false");
     assert.equal(await s.page.getByRole("group", { name: "Active filters" }).count(), 0);
-    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("types saved on the account that no tab has show as one chip, with no tab picked, and a tab takes their place", async () => {
+  const s = await discover({ prepare: catalog(50, [{ projectType: "emulator", tags: [] }, { projectType: "tool", tags: [] }]) });
+  try {
+    const made = await fetch(`${s.api.account}/signin`, { method: "POST", body: JSON.stringify({ username: "saver", password: "a password for the test", create: true }) });
+    assert.ok(made.ok);
+    s.api.setCatalogDefaults("saver", { projectTypes: ["tool", "emulator"] });
+    await s.page.locator(".account button").click();
+    const dialog = s.page.getByRole("dialog");
+    await dialog.locator('input[autocomplete="username"]').fill("saver");
+    await dialog.locator('input[autocomplete="current-password"]').fill("a password for the test");
+    await dialog.locator("button.primary").click();
+    await removeFilter(s, "Type: Tool, Emulator").waitFor();
+    await shows(s, ["app-51", "app-52"]);
+    assert.equal(await s.page.getByRole("group", { name: "Category" }).locator('[aria-pressed="true"]').count(), 0);
+    assert.equal(await byGame(s).count(), 0);
+    await tab(s, "Tools").click();
+    await shows(s, ["app-52"]);
+    assert.equal(await s.page.getByRole("group", { name: "Active filters" }).count(), 0);
   } finally {
     await s.close();
   }
@@ -133,9 +185,10 @@ test("a site that can't filter by processor isn't asked to, and a whole list is 
     await s.page.getByRole("group", { name: "Download format" }).waitFor();
     assert.equal(await s.page.getByRole("group", { name: "Runs on" }).count(), 0);
     const before = lists(s).length;
-    await kind(s).selectOption({ label: "Source ports" });
+    await tab(s, "Games").click();
+    await subtype(s, "Source ports").click();
     await shows(s, ["tampered-port"]);
-    await kind(s).selectOption({ label: "Recreations" });
+    await subtype(s, "Recreations").click();
     await shows(s, ["test-port", "test-remake"]);
     await pickMore(s, "Player reports", "Doesn't run");
     await shows(s, ["test-remake"]);
@@ -146,7 +199,7 @@ test("a site that can't filter by processor isn't asked to, and a whole list is 
   }
 });
 
-for (const [view, resource] of [["Apps", "apps"], ["Games", "games-catalog"]])
+for (const [view, resource] of [["Apps", "apps"], ["Grouped by game", "games-catalog"]])
   test(`${view}: a filter picked mid-scroll starts its list from the top, ticks close together are one question, and a slow earlier answer never replaces a newer one`, async () => {
     const s = await discover({
       prepare: (api) => {
@@ -156,31 +209,29 @@ for (const [view, resource] of [["Apps", "apps"], ["Games", "games-catalog"]])
       },
     });
     try {
-      if (view === "Games") await s.page.getByRole("button", { name: "Games", exact: true }).click();
-      const shown = () => s.page.locator(view === "Games" ? "[data-game-card]" : "main .discover ~ div article[data-slug]").count();
+      await tab(s, "Games").click();
+      if (view !== "Apps") await byGame(s).click();
+      const shown = () => s.page.locator(view === "Apps" ? "main article[data-slug]" : "[data-game-card]").count();
       await s.until(async () => (await shown()) >= 20);
       const top = () => s.page.evaluate(() => document.querySelector(".shell > main").scrollTop);
       await s.page.evaluate(() => document.querySelector(".shell > main").scrollTo(0, 1400));
       await s.until(async () => (await top()) > 1000);
       const late = s.api.holdBack(({ path, args }) => /list/i.test(path) && args.kinds?.[0] === "recomp");
-      await kind(s).selectOption({ label: "Recomps" });
+      await subtype(s, "Recomps").click();
       await s.until(async () => (await top()) < 300);
       await s.until(() => lists(s, resource).some((u) => u.searchParams.get("kinds") === "recomp"));
-      await kind(s).selectOption({ label: "Source ports" });
-      const only = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `main article[data-slug="${slug}"]`);
+      await subtype(s, "Source ports").click();
+      const only = (slug) => s.page.locator(view === "Apps" ? `main article[data-slug="${slug}"]` : `[data-game-card="${slug}"]`);
       await only("app-62").waitFor();
       late();
       await s.page.waitForTimeout(500);
       assert.equal(await only("app-61").count(), 0, "the slow answer isn't drawn");
       assert.equal(await only("app-62").count(), 1);
-      // Three ticks in a row: the list is asked for once, for where they end.
+      // Several presses in a row: the list is asked for once, for where they end.
       const before = lists(s, resource).length;
       await s.page.evaluate(() => {
-        const select = document.querySelector('#browse-filters select');
-        for (const value of ["recomp", "recreation", "", "recomp"]) {
-          select.value = value;
-          select.dispatchEvent(new Event("change", { bubbles: true }));
-        }
+        const pills = [...document.querySelectorAll(".subtype-pills button")];
+        for (const name of ["Recomps", "Recreations", "All", "Recomps"]) pills.find((p) => p.textContent === name).click();
       });
       await only("app-61").waitFor();
       assert.equal(lists(s, resource).length, before + 1);
@@ -235,7 +286,7 @@ test("TV: Handhelds asks the catalog for them, more than it takes at once too, a
   }
 });
 
-test("TV: Kind and Architecture open lists of their own, B goes back one, and Clear all filters takes everything off", async () => {
+test("TV: Category and Architecture open lists of their own, B goes back one, and Clear all filters takes everything off", async () => {
   const s = await tv({
     prepare: (api) => {
       catalog(50, [{ tags: ["decomp"] }, { tags: ["decomp"] }])(api);
@@ -245,7 +296,7 @@ test("TV: Kind and Architecture open lists of their own, B goes back one, and Cl
   });
   try {
     await s.tap("West");
-    await pickRow(s, "Kind");
+    await pickRow(s, "Category");
     await pickRow(s, "Source ports");
     await s.tap("East");
     await s.until(async () => (await row(s)) === "Sort");

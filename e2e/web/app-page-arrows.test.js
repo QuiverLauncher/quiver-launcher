@@ -261,7 +261,7 @@ test("a game's card with its opened app hidden: its other app is the step", asyn
   }
 });
 
-const gamesView = async (page) => page.getByRole("button", { name: "Games", exact: true }).click();
+const gamesView = async (page) => page.getByRole("button", { name: "Group by game" }).click();
 
 test("Discover's Games view: through the cards that open an app, past those that open a game's page", async () => {
   const s = await open({}, { library: [], prepare: (api) => api.addApps(4) });

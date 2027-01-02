@@ -11,13 +11,13 @@ import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
 import { ArrowRightLeft, Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, ArrowLeft, ArrowUp, Save, Camera, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Upload, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
-import { ApiError, MAX_SYSTEMS, compareEntries, matchesFilters, narrowsWhole, withKind, type AppQuery, type Asset, type CatalogFilters, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page, type PortKind, type Sort } from "@quiverlauncher/api";
+import { ApiError, MAX_SYSTEMS, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, withCategory, type AppQuery, type Asset, type CatalogFilters, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page, type Sort } from "@quiverlauncher/api";
 import { plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, staticAvatarUrl, warmImage } from "@quiverlauncher/ui";
-import { ActiveFilterChips, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, activeFilters, moreFilterGroups, portKindOptions } from "@quiverlauncher/ui/catalog-filters";
-import { CatalogViewToggle, GameCard, type CatalogView } from "@quiverlauncher/ui/game";
+import { ActiveFilterChips, CategoryTabs, FilterSheet, FiltersButton, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, SubtypePills, activeFilters, moreFilterGroups, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
+import { GameCard, type CatalogView } from "@quiverlauncher/ui/game";
 import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/included-games";
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
 import { useGameArts } from "./game-art";
@@ -1309,6 +1309,9 @@ function BrowsePage({
   const [developerName, setDeveloperName] = useState(jump ? jump.developer?.name : kept?.developerName);
   const [catalogView, setCatalogViewState] = useState<CatalogView>(() => (jump ? jumpView(jump) : (kept?.view ?? "apps")));
   const gamesMode = catalogView === "games";
+  // The tab and Games' subtype; none for a mix of types no tab has, as an account can have saved.
+  const type = categoryOf(filters);
+  const groupable = groupsByGame(filters);
   const [gameSort, setGameSort] = useState<GameCatalogSort>(() => kept?.gameSort ?? filters.sort ?? "added");
   const lastJump = useRef<number | null>(jump?.seq ?? null);
   useEffect(() => {
@@ -1326,6 +1329,8 @@ function BrowsePage({
     if (nextView === catalogView) return;
     picked.current = true;
     setCatalogViewState(nextView);
+    // The other list's own problem isn't this one's.
+    setError(null);
     if (nextView === "games" && gameSort !== "ways") setGameSort(filters.sort ?? "added");
   };
   // The grid as Browse last showed it for this search and these filters, a moment ago (browse-memory.ts): shown at
@@ -1345,6 +1350,11 @@ function BrowsePage({
   const choose = (next: BrowseFilters) => {
     picked.current = true;
     setFilters(next);
+    // Emulators and tools aren't listed by game: back to the apps, and to an order they have.
+    if (gamesMode && !groupsByGame(next)) {
+      setCatalogView("apps");
+      if (gameSort === "ways") setGameSort(next.sort ?? "added");
+    }
     // Another list: from its top.
     if (pageArea().scrollTop > 0) pageArea().scrollTo({ top: 0 });
   };
@@ -1394,6 +1404,9 @@ function BrowsePage({
   // The later pages asked for since this list's first, each once: a page that came is drawn between frames, and the
   // Show more still on the screen meanwhile, seen again as cards push it down, asked for it a second time.
   const askedPages = useRef(new Set<string>());
+  // The list on the screen, for one whose answer fails after the player went to the other: it's asked for again on the way back.
+  const viewNow = useRef(catalogView);
+  viewNow.current = catalogView;
   const askedGamePages = useRef(new Set<string>());
 
   // The platforms to ask the catalog for: "here" as catalogOs has it, which on Linux is every one (its apps and
@@ -1519,9 +1532,10 @@ function BrowsePage({
         if (controller.signal.aborted || request !== latest.current) return;
         // Show more asks for it again.
         if (cursor) askedPages.current.delete(cursor);
+        else asked.current = null;
         // Another search's list, gone from the screen now, doesn't come back while this one is tried again.
         setPagesFor((listed) => (listed === key ? listed : null));
-        setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
+        if (viewNow.current === "apps") setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setLoading(false);
         setRefreshing(false);
       });
@@ -1594,9 +1608,10 @@ function BrowsePage({
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (controller.signal.aborted || request !== latestGames.current) return;
         if (cursor) askedGamePages.current.delete(cursor);
+        else askedGames.current = null;
         // As the apps' list: another search's notes don't come back while this one is tried again.
         setGamePagesFor((listed) => (listed === key ? listed : null));
-        setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
+        if (viewNow.current === "games") setError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
         setGamesLoading(false);
         setRefreshing(false);
       });
@@ -1653,7 +1668,7 @@ function BrowsePage({
     // As on the website, the last search's games go as soon as the search changes.
     setGames([]);
     setGamesFor(null);
-    if (gamesMode || query.trim().length < 2) return setGamesFor(query);
+    if (gamesMode || !groupable || query.trim().length < 2) return setGamesFor(query);
     const kept = keptGames(query);
     if (kept) return void (setGames(kept), setGamesFor(query));
     let live = true;
@@ -1664,7 +1679,7 @@ function BrowsePage({
     return () => {
       live = false;
     };
-  }, [gamesMode, query, client]);
+  }, [gamesMode, groupable, query, client]);
   /**
    * The app whose page a game card opens: when the game has only one matching app under the active filters, those that
    * hide apps included. None for a game with more, whose card opens the Game page comparing every way to play.
@@ -1720,11 +1735,16 @@ function BrowsePage({
   const stickySentinel = useRef<HTMLDivElement>(null);
   // Room for the filters' bar on one line.
   const wide = useWiderThan(stickySentinel, 820);
+  // Room for the tools beside the search, and the tabs under it.
+  const roomy = useWiderThan(stickySentinel, 1101);
+  // A phone: the filters are in a sheet.
+  const phone = !useWiderThan(stickySentinel, 640);
+  const filtersButton = useRef<HTMLButtonElement>(null);
   // Only what this computer runs: the platforms' default.
   const here = filters.platforms?.length === 1 && filters.platforms[0] === "here";
   // How many filters differ from the defaults: any platforms but what this computer runs count.
-  const inPanel = [filters.archs?.length, filters.formats?.length, filters.setup, filters.projectTypes?.length, filters.ai, filters.verdicts?.length].filter(Boolean).length;
-  const filtering = inPanel + [filters.consoles?.length, filters.genres?.length, filters.kinds?.length, filters.developer, !here].filter(Boolean).length;
+  const inPanel = [filters.archs?.length, filters.formats?.length, filters.setup, filters.ai, filters.verdicts?.length].filter(Boolean).length;
+  const filtering = inPanel + [filters.consoles?.length, filters.genres?.length, type?.category !== "all", filters.developer, !here].filter(Boolean).length;
   // An order the player picked (the sort, or a shelf's See all): the whole list in it, in place of the front page, as a
   // search or a filter has it; its pill goes back to the front page.
   const [sorted, setSorted] = useState(kept?.sorted ?? false);
@@ -1784,8 +1804,8 @@ function BrowsePage({
   // card in both lists lost a click already pressed on it.
   const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatch(e)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
       pagesFor === gridKey(filters, pagesSearch)
-      ? // Whatever the site or the cache sent, the kinds picked are the only kinds shown.
-        pages.flatMap((p) => p.items).filter((e) => !filters.projectTypes?.length || filters.projectTypes.includes(e.projectType))
+      ? // Whatever the site or the cache sent, the types picked are the only ones shown.
+        pages.flatMap((p) => p.items).filter((e) => matchesFilters(e, { projectTypes: filters.projectTypes, kinds: filters.kinds }))
       : [];
   const all = matching.filter(runs);
   const entries = browseShown(all, { owned, showOwned, hidden, view: hiddenView });
@@ -1899,7 +1919,7 @@ function BrowsePage({
   const chips = [
     ...(sorted && !searching ? [{ id: "sort", label: sortName(filters.sort), onRemove: () => (setSorted(false), choose({ ...filters, sort: fromSaved(saved).sort })) }] : []),
     ...platformChips,
-    ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform] }).map(({ id, label, without }) => ({
+    ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform], type: phone ? "subtype" : undefined }).map(({ id, label, without }) => ({
       id,
       label,
       onRemove: () => choose(without),
@@ -1907,35 +1927,47 @@ function BrowsePage({
     ...(showOwned ? [{ id: "owned", label: t`Apps in your library shown`, onRemove: () => setShowOwned(false) }] : []),
     ...(hiddenView !== "hide" ? [{ id: "hidden", label: hiddenOn, onRemove: () => setHiddenView("hide") }] : []),
   ];
-  const kind = filters.kinds?.[0];
+  const clearAll = filtering > 0 ? () => choose({ platforms: ["here"], sort: filters.sort }) : undefined;
+  const tabs = <CategoryTabs value={type?.category} onChange={(category) => choose(withCategory(filters, category))} touch={phone} />;
+  const subtypes = type?.category === "games" && <SubtypePills value={type.subtype} onChange={(subtype) => choose(withCategory(filters, "games", subtype))} touch={phone} className={phone ? "mb-3" : roomy ? "" : "mb-3 justify-center"} />;
+  const grouping = groupable && <GroupByGameToggle on={gamesMode} onChange={(on) => setCatalogView(on ? "games" : "apps")} touch={phone} className={roomy ? "ml-auto" : ""} />;
+  // What it runs ("here"): on Linux, Linux's apps and Windows' (through Proton), as the library shows them. None ticked is every platform.
+  const platformOptions: MultiOption[] = [
+    { value: "here", label: hereLabel },
+    ...Object.keys(OS_NAMES)
+      .filter((id) => id !== config.os || config.os === "linux")
+      .map((id) => ({ value: id, label: osChoice(id as Os) })),
+  ];
+  const systemName = t({ message: "System", comment: "Filter by the console or system an app is for" });
+  const genreName = t({ message: "Genre", comment: "Catalog filter for game genre" });
+  const moreGroups = moreFilterGroups(filters, choose, { archs: catalogArchs });
+  // A phone's sheet: what the main bar and More filters have on a computer, in one list.
+  const sheetGroups = (): FilterGroup[] => [
+    { id: "platforms", label: t`Platform`, options: platformOptions, picked: filters.platforms ?? [], onChange: (platforms) => choose({ ...filters, platforms: platforms as BrowseFilters["platforms"] }) },
+    { id: "consoles", label: systemName, options: consoleOptions(consoles, consoleNames), picked: filters.consoles ?? [], max: MAX_SYSTEMS, short: 8, onChange: (picked) => choose({ ...filters, consoles: picked.length ? picked : undefined }) },
+    { id: "genres", label: genreName, options: genreOptions(), picked: filters.genres ?? [], short: 8, onChange: (picked) => choose({ ...filters, genres: picked.length ? (picked as Genre[]) : undefined }) },
+    ...moreGroups,
+    { id: "library", label: t`Apps in your library`, options: [{ value: "show", label: t`Show apps in your library` }], picked: showOwned ? ["show"] : [], one: true, onChange: ([show]) => setShowOwned(Boolean(show)) },
+    ...(hidden.size
+      ? [
+          {
+            id: "hidden",
+            label: t`Hidden apps`,
+            options: [{ value: "show", label: t`Show hidden apps` }, { value: "only", label: t`Only hidden apps` }],
+            picked: [hiddenView],
+            one: true,
+            onChange: ([view]: string[]) => setHiddenView((view as HiddenView | undefined) ?? "hide"),
+          },
+        ]
+      : []),
+  ];
   // The filters looked for most, always there; the rest are in More filters. Held at the top with the search, but on a narrow window, where they take several lines.
   const filterRow = (
     <div id="browse-filters" className="filter-bar mb-5 flex flex-wrap items-center justify-center gap-2" role="group" aria-label={t`Catalog filters`}>
-      {/* What it runs ("here"): on Linux, Linux's apps and Windows' (through Proton), as the library shows them. None ticked is every platform. */}
-      {list(
-        "platforms",
-        t`Platform`,
-        here ? hereLabel : (platformsOn ?? t`All platforms`),
-        here ? undefined : (platformsOn ?? t`All platforms`),
-        [
-          { value: "here", label: hereLabel },
-          ...Object.keys(OS_NAMES)
-            .filter((id) => id !== config.os || config.os === "linux")
-            .map((id) => ({ value: id, label: osChoice(id as Os) })),
-        ],
-        { none: ["here"] },
-      )}
-      {list("consoles", t({ message: "System", comment: "Filter by the console or system an app is for" }), consolesOn ?? t`Any system`, consolesOn, consoleOptions(consoles, consoleNames), { max: MAX_SYSTEMS })}
-      {list("genres", t({ message: "Genre", comment: "Catalog filter for game genre" }), genresOn ?? t`Any genre`, genresOn, genreOptions(), { collapseAll: true })}
-      <FilterPill on={kind && portKindOptions().find((k) => k.value === kind)?.label}>
-        <select aria-label={t({ message: "Kind", comment: "Catalog filter for the kind of port: recomps, source ports or recreations" })} value={kind ?? ""} onChange={(e) => choose(withKind(filters, (e.target.value || undefined) as PortKind | undefined))}>
-          {portKindOptions().map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </FilterPill>
+      {!wide && grouping}
+      {list("platforms", t`Platform`, here ? hereLabel : (platformsOn ?? t`All platforms`), here ? undefined : (platformsOn ?? t`All platforms`), platformOptions, { none: ["here"] })}
+      {list("consoles", systemName, consolesOn ?? t`Any system`, consolesOn, consoleOptions(consoles, consoleNames), { max: MAX_SYSTEMS })}
+      {list("genres", genreName, genresOn ?? t`Any genre`, genresOn, genreOptions(), { collapseAll: true })}
       <MoreFiltersButton
         open={filtersOpen}
         count={moreCount}
@@ -1948,6 +1980,94 @@ function BrowsePage({
       />
     </div>
   );
+  const sheetCount = moreCount + [filters.consoles?.length, filters.genres?.length, !here].filter(Boolean).length;
+  const tools = (
+    <div className="browse-tools page-tools flex items-center gap-2">
+      {/* How Browse's cards look, as the library's View menu sets its own; Settings has the same. */}
+      <button
+        className="tool icon-only refresh inline-flex size-9 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong in-[.tv-mode]:size-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
+        aria-label={t`Refresh`}
+        title={t`Refresh`}
+        aria-busy={only ? waiting : refreshing}
+        onClick={refresh}
+      >
+        <RefreshCw size={16} className={(only ? waiting : refreshing) ? "spinning animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" />
+      </button>
+      <Popover
+        label={t`View options`}
+        icon={<Palette size={17} />}
+        role="group"
+        className="tool icon-only inline-flex size-9 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong in-[.tv-mode]:size-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover in-[.tv-mode]:aria-expanded:bg-field-hover"
+        panel="view-panel"
+        align="end"
+      >
+        {() => (
+          <>
+            <BrowseCardOptions />
+            {/* Which of the front page's rows show, and in what order (discover-rows.ts). */}
+            <div className="view-choice discover-rows-choice grid gap-2 border-t border-line pt-3">
+              <span className="view-label text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+                <Trans comment="Heading in Discover's View menu, over the list where the player hides and reorders Discover's rows">Customise rows</Trans>
+              </span>
+              <DiscoverRowOptions />
+            </div>
+          </>
+        )}
+      </Popover>
+      {/* New apps come to the catalog through the website's form; adding one to the library is the library's. */}
+      <button
+        className="tool submit-app inline-flex h-9 items-center gap-[7px] rounded-lg border border-transparent px-3 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong @max-[440px]/browse-bar:w-9 @max-[440px]/browse-bar:justify-center @max-[440px]/browse-bar:p-0 in-[.tv-mode]:h-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:px-[18px] in-[.tv-mode]:text-sm in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
+        aria-label={t`Submit an app`}
+        title={t`Suggest an app for the catalog, on quiverlauncher.com`}
+        onClick={() => void native.openUrl(`${SITE}/submit`)}
+      >
+        <PackagePlus size={15} aria-hidden="true" /> <span className="@max-[440px]/browse-bar:hidden"><Trans>Submit an app</Trans></span>
+      </button>
+    </div>
+  );
+  // Beside the search, on its right; under it on a phone.
+  const sortMenu = (
+    <span className="page-tools search-sort inline-flex h-[42px] items-center">
+      <span className="quiet-select relative inline-flex h-full items-center">
+        <ArrowUpDown size={15} className="quiet-select-icon pointer-events-none absolute left-2.5 text-muted max-[600px]:hidden" aria-hidden="true" />
+        <select
+          className="h-full cursor-pointer appearance-none rounded-lg border-0 bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5"
+          aria-label={t({ message: "Sort", comment: "The order the catalog's apps are listed in" })}
+          value={searching ? "" : gamesMode ? gameSort : (filters.sort ?? "added")}
+          disabled={searching}
+          onChange={(e) => {
+            const nextSort = e.target.value as GameCatalogSort;
+            if (gamesMode) {
+              picked.current = true;
+              setGameSort(nextSort);
+              if (nextSort !== "ways") choose({ ...filters, sort: nextSort });
+            } else {
+              setSorted(true);
+              choose({ ...filters, sort: nextSort as Sort });
+            }
+          }}
+        >
+          {searching && <option value="">{t`Most relevant`}</option>}
+          <option value="added">{t`Recently added`}</option>
+          <option value="updated">{t`Recently updated`}</option>
+          <option value="rating">{t`Top rated`}</option>
+          <option value="name">{t`Name A–Z`}</option>
+          {gamesMode && <option value="ways">{t`Most ways to play`}</option>}
+        </select>
+        <ChevronDown size={14} className="pointer-events-none absolute right-2 text-muted" aria-hidden="true" />
+      </span>
+    </span>
+  );
+  const chipRow = (chips.length > 0 || only) && (
+    <div className={`flex items-center gap-2 ${phone ? "mt-1" : "mb-5 flex-wrap justify-center"}`}>
+      <ActiveFilterChips chips={chips} onClearAll={clearAll} touch={phone} className={phone ? "min-w-0 flex-1" : "justify-center"} />
+      {only && hidden.size > 0 && (
+        <button type="button" className="text-button shrink-0 rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => setSettings({ ...settings, browseHidden: undefined })}>
+          <Plural value={hidden.size} one="Unhide # app" other="Unhide all # apps" />
+        </button>
+      )}
+    </div>
+  );
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
     <BrowseTickArea shown={entries.map((e) => e.id)} selectable={outdated ? [] : undefined}>
@@ -1957,63 +2077,17 @@ function BrowsePage({
       {/* Its backing once it's stuck at the top, fading out under it, as the library's. */}
       <div ref={stickyShade} className="sticky-shade pointer-events-none absolute -inset-x-[var(--gutter)] -top-[60px] bottom-3 -z-10 bg-bg opacity-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']" aria-hidden="true" />
       <div className="browse-head @container/browse-bar">
-      <div className={`browse-bar ${wide ? "mb-3!" : "mb-4!"}`}>
-        <div className="col-start-1 row-start-1 flex items-center gap-2 justify-self-start @max-[640px]/browse-bar:row-start-3 @max-[640px]/browse-bar:w-full">
-          <span className="hidden text-xs font-medium whitespace-nowrap text-muted @[1220px]/browse-bar:inline">
-            <Trans comment="Label beside the Apps / Games toggle on Discover">Browse as</Trans>
-          </span>
-          <CatalogViewToggle
-            value={catalogView}
-            onChange={setCatalogView}
-            size="sm"
-            className="@max-[640px]/browse-bar:grid @max-[640px]/browse-bar:w-full @max-[640px]/browse-bar:grid-cols-2"
-          />
-        </div>
-        <div className="browse-tools page-tools flex items-center gap-2">
-          {/* How Browse's cards look, as the library's View menu sets its own; Settings has the same. */}
-          <button
-            className="tool icon-only refresh inline-flex size-9 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong in-[.tv-mode]:size-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
-            aria-label={t`Refresh`}
-            title={t`Refresh`}
-            aria-busy={only ? waiting : refreshing}
-            onClick={refresh}
-          >
-            <RefreshCw size={16} className={(only ? waiting : refreshing) ? "spinning animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" />
-          </button>
-          <Popover
-            label={t`View options`}
-            icon={<Palette size={17} />}
-            role="group"
-            className="tool icon-only inline-flex size-9 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong in-[.tv-mode]:size-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover in-[.tv-mode]:aria-expanded:bg-field-hover"
-            panel="view-panel"
-            align="end"
-          >
-            {() => (
-              <>
-                <BrowseCardOptions />
-                {/* Which of the front page's rows show, and in what order (discover-rows.ts). */}
-                <div className="view-choice discover-rows-choice grid gap-2 border-t border-line pt-3">
-                  <span className="view-label text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
-                    <Trans comment="Heading in Discover's View menu, over the list where the player hides and reorders Discover's rows">Customise rows</Trans>
-                  </span>
-                  <DiscoverRowOptions />
-                </div>
-              </>
-            )}
-          </Popover>
-          {/* New apps come to the catalog through the website's form; adding one to the library is the library's. */}
-          <button
-            className="tool submit-app inline-flex h-9 items-center gap-[7px] rounded-lg border border-transparent px-3 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong @max-[440px]/browse-bar:w-9 @max-[440px]/browse-bar:justify-center @max-[440px]/browse-bar:p-0 in-[.tv-mode]:h-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:px-[18px] in-[.tv-mode]:text-sm in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
-            aria-label={t`Submit an app`}
-            title={t`Suggest an app for the catalog, on quiverlauncher.com`}
-            onClick={() => void native.openUrl(`${SITE}/submit`)}
-          >
-            <PackagePlus size={15} aria-hidden="true" /> <span className="@max-[440px]/browse-bar:hidden"><Trans>Submit an app</Trans></span>
-          </button>
-        </div>
+      <div className={`browse-bar ${phone ? "mb-2!" : wide ? "mb-3!" : "mb-4!"}`}>
+        {!phone && !roomy && (
+          <div className="col-start-1 row-start-1 flex max-w-[calc(100%-240px)] flex-wrap items-center gap-2 justify-self-start">
+            {tabs}
+            {wide && grouping}
+          </div>
+        )}
+        {!phone && tools}
         {/* The search on a row of its own under the tools, centred and larger, as the library's. */}
         <div className="search-row flex items-center justify-center gap-2.5">
-          <label className="search browse-search flex h-[42px] w-[min(460px,100%)] min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-field pr-1.5 pl-3 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)] [&>svg]:shrink-0 [&>svg]:text-muted">
+          <label className={`search browse-search flex ${phone ? "h-11" : "h-[42px]"} w-[min(460px,100%)] min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-field pr-1.5 pl-3 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)] [&>svg]:shrink-0 [&>svg]:text-muted`}>
             <Search size={17} />
             <input
               ref={browseSearch.ref}
@@ -2034,48 +2108,43 @@ function BrowsePage({
               </button>
             )}
           </label>
-          {/* Sort beside the search, on its right. */}
-          <span className="page-tools search-sort inline-flex h-[42px] items-center">
-            <span className="quiet-select relative inline-flex h-full items-center">
-              <ArrowUpDown size={15} className="quiet-select-icon pointer-events-none absolute left-2.5 text-muted max-[600px]:hidden" aria-hidden="true" />
-              <select
-                className="h-full cursor-pointer appearance-none rounded-lg border-0 bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5"
-                aria-label={t({ message: "Sort", comment: "The order the catalog's apps are listed in" })}
-                value={searching ? "" : gamesMode ? gameSort : (filters.sort ?? "added")}
-                disabled={searching}
-                onChange={(e) => {
-                  const nextSort = e.target.value as GameCatalogSort;
-                  if (gamesMode) {
-                    picked.current = true;
-                    setGameSort(nextSort);
-                    if (nextSort !== "ways") choose({ ...filters, sort: nextSort });
-                  } else {
-                    setSorted(true);
-                    choose({ ...filters, sort: nextSort as Sort });
-                  }
-                }}
-              >
-                {searching && <option value="">{t`Most relevant`}</option>}
-                <option value="added">{t`Recently added`}</option>
-                <option value="updated">{t`Recently updated`}</option>
-                <option value="rating">{t`Top rated`}</option>
-                <option value="name">{t`Name A–Z`}</option>
-                {gamesMode && <option value="ways">{t`Most ways to play`}</option>}
-              </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-2 text-muted" aria-hidden="true" />
-            </span>
-          </span>
+          {phone ? <FiltersButton ref={filtersButton} open={filtersOpen} count={sheetCount} onClick={() => setFiltersOpen(true)} /> : sortMenu}
         </div>
       </div>
       </div>
+      {roomy && (
+        <div className="mb-3 flex items-center gap-3">
+          {tabs}
+          {subtypes}
+          {grouping}
+        </div>
+      )}
+      {wide && !roomy && subtypes}
       {wide && filterRow}
+      {phone && tabs}
+      {phone && chipRow}
+      {phone && <div className="h-3" />}
       </div>
-      {!wide && filterRow}
-      {filtersOpen && (
+      {phone && (
+        <>
+          {subtypes}
+          <div className="@container/browse-bar mb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {sortMenu}
+              {grouping}
+              {tools}
+            </div>
+          </div>
+        </>
+      )}
+      {phone && <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} onClearAll={clearAll} opener={filtersButton} groups={filtersOpen ? sheetGroups() : []} />}
+      {!wide && !phone && subtypes}
+      {!wide && !phone && filterRow}
+      {filtersOpen && !phone && (
         <MoreFiltersPanel
           id="browse-more-filters"
           className="mb-4"
-          groups={moreFilterGroups(filters, choose, { archs: catalogArchs })}
+          groups={moreGroups}
         >
           <FilterPill on={showOwned ? t`Apps in your library shown` : undefined}>
             <select aria-label={t`Apps in your library`} value={showOwned ? "show" : "hide"} onChange={(e) => setShowOwned(e.target.value === "show")}>
@@ -2094,16 +2163,7 @@ function BrowsePage({
           )}
         </MoreFiltersPanel>
       )}
-      {(chips.length > 0 || only) && (
-        <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
-          <ActiveFilterChips chips={chips} onClearAll={filtering > 0 ? () => choose({ platforms: ["here"], sort: filters.sort }) : undefined} className="justify-center" />
-          {only && hidden.size > 0 && (
-            <button type="button" className="text-button rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => setSettings({ ...settings, browseHidden: undefined })}>
-              <Plural value={hidden.size} one="Unhide # app" other="Unhide all # apps" />
-            </button>
-          )}
-        </div>
-      )}
+      {!phone && chipRow}
       {/* The front page, while the player isn't looking for something in particular or browsing by Game. */}
       {!gamesMode && !typed && !filtering && !sorted && !error && hiddenView === "hide" && (
         <Discover onOpen={onOpen} showOwned={showOwned} hidden={hidden} action={shelfAction} onSeeAll={seeAll} />
@@ -2147,7 +2207,7 @@ function BrowsePage({
               className="shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent-soft"
               onClick={() => setCatalogView("apps")}
             >
-              {typed ? <Trans>Search individual apps instead</Trans> : <Trans>Switch to Apps</Trans>}
+              {typed ? <Trans>Search individual apps instead</Trans> : <Trans>List every app instead</Trans>}
             </button>
           </div>
           <div className={looks.grid}>
@@ -2202,14 +2262,18 @@ function BrowsePage({
               <span>
                 <Trans>Searching apps for “{typed}”</Trans>
               </span>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline"
-                onClick={() => setCatalogView("games")}
-              >
-                <Trans>Search original games instead</Trans>
-              </button>
+              {groupable && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-accent hover:underline"
+                    onClick={() => setCatalogView("games")}
+                  >
+                    <Trans>Search original games instead</Trans>
+                  </button>
+                </>
+              )}
             </p>
           )}
           {games.length > 0 && (

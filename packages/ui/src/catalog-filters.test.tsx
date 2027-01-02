@@ -2,20 +2,34 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CatalogFilters } from "@quiverlauncher/api";
-import { ActiveFilterChips, MoreFiltersButton, MoreFiltersPanel, activeFilters, moreFilterGroups } from "./catalog-filters";
+import {
+  ActiveFilterChips, CategoryTabs, FilterSheet, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, SubtypePills, activeFilters, moreFilterGroups, typeName,
+  type FilterGroup,
+} from "./catalog-filters";
 
 afterEach(cleanup);
 const names = { system: (id: string) => ({ n64: "Nintendo 64", "maker:Sega": "All Sega" })[id] ?? id, developer: "Harbour Masters" };
 
 describe("activeFilters", () => {
   const all: CatalogFilters = {
-    consoles: ["n64", "maker:Sega"], genres: ["rpg"], kinds: ["sourcePort"], archs: ["arm64"], formats: ["flatpak"], setup: "easy", projectTypes: ["tool"], ai: "no-ai", verdicts: ["runs", "minor"], developer: "hm64",
+    consoles: ["n64", "maker:Sega"], genres: ["rpg"], archs: ["arm64"], formats: ["flatpak"], setup: "easy", ai: "no-ai", verdicts: ["runs", "minor"], developer: "hm64",
   };
   it("names every filter that's on", () => {
     expect(activeFilters(all, { ...names, platform: "Linux" }).map((f) => f.label)).toEqual([
-      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Source ports", "Linux ARM64", "Flatpak", "Easy setup", "Tool", "Hide any AI use", "Runs great", "Minor issues",
+      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Linux ARM64", "Flatpak", "Easy setup", "Hide any AI use", "Runs great", "Minor issues",
     ]);
     expect(activeFilters({ archs: ["arm64"] }, names)[0]!.label).toBe("ARM64");
+  });
+  it("names the type only where the tabs don't, and a mix no tab has always", () => {
+    const typed = (f: CatalogFilters, type?: "subtype" | "any") => activeFilters(f, { ...names, type }).map((x) => [x.label, x.without]);
+    const mix: CatalogFilters = { projectTypes: ["port", "tool"] };
+    expect(typed(mix)).toEqual([["Type: Port, Tool", { projectTypes: undefined, kinds: undefined }]]);
+    expect(typed({ projectTypes: ["port"] })[0]![0]).toBe("Type: Port");
+    expect(typed({ kinds: ["recomp"] })).toEqual([]);
+    expect(typed({ kinds: ["recomp"] }, "subtype")).toEqual([["Recomps", { projectTypes: ["port", "game"], kinds: undefined }]]);
+    expect(typed({ projectTypes: ["tool"] }, "subtype")).toEqual([]);
+    expect(typed({ projectTypes: ["tool"] }, "any")[0]![0]).toBe("Tools");
+    expect([typeName({}), typeName({ projectTypes: ["game"] }), typeName({ projectTypes: ["port", "game"] })]).toEqual([undefined, "Original games", "Games"]);
   });
   it("takes each off alone, and ends with none on", () => {
     let left = all;
@@ -37,7 +51,7 @@ describe("MoreFiltersPanel", () => {
   };
   it("has the processors first, and only those the site can filter by", () => {
     show({}, ["x64", "arm64"]);
-    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Setup", "Project type", "AI use", "Player reports"]);
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Setup", "AI use", "Player reports"]);
     expect(within(screen.getByRole("group", { name: "Runs on" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["x64", "ARM64"]);
     cleanup();
     show({});
@@ -52,11 +66,57 @@ describe("MoreFiltersPanel", () => {
     press("AI use", "Hide mostly AI-generated");
     expect(onChange.mock.lastCall![0].ai).toBe("no-generated");
   });
-  it("lets a project type take the place of a kind of port", () => {
-    const { onChange, press } = show({ kinds: ["recomp"] });
-    press("Project type", "Tool");
-    expect(onChange.mock.lastCall![0]).toMatchObject({ kinds: undefined, projectTypes: ["tool"] });
+  it("holds back a long list's rest, but not what's picked in it, and stops at the most it takes", () => {
+    const systems: FilterGroup = { id: "s", label: "System", options: ["a", "b", "c", "d"].map((value) => ({ value, label: value })), picked: ["d"], short: 2, max: 1, onChange: vi.fn() };
+    render(<MoreFiltersPanel id="more" groups={[systems]} />);
+    const choices = () => screen.getAllByRole("button").map((b) => b.textContent);
+    expect(choices()).toEqual(["a", "b", "d", "Show all 4"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 4" }));
+    expect(choices()).toEqual(["a", "b", "c", "d"]);
+    expect((screen.getByRole("button", { name: "a" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "d" }) as HTMLButtonElement).disabled).toBe(false);
   });
+});
+
+it("has the tabs, subtypes and grouping say what's picked", () => {
+  const [category, subtype, grouped] = [vi.fn(), vi.fn(), vi.fn()];
+  render(
+    <>
+      <CategoryTabs value={undefined} onChange={category} />
+      <SubtypePills value="sourcePort" onChange={subtype} />
+      <GroupByGameToggle on onChange={grouped} />
+    </>,
+  );
+  const tabs = within(screen.getByRole("group", { name: "Category" })).getAllByRole("button");
+  expect(tabs.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([["All", "false"], ["Games", "false"], ["Emulators", "false"], ["Tools", "false"]]);
+  fireEvent.click(tabs[2]!);
+  const subtypes = within(screen.getByRole("group", { name: "Kind of game" })).getAllByRole("button");
+  expect(subtypes.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent)).toEqual(["Source ports"]);
+  fireEvent.click(subtypes[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "Group by game", pressed: true }));
+  expect([category.mock.lastCall, subtype.mock.lastCall, grouped.mock.lastCall]).toEqual([["emulators"], [undefined], [false]]);
+});
+
+it("takes the sheet's own step back out of the history, however it closes", () => {
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const onClose = vi.fn();
+  const opener = { current: null };
+  const sheet = (open: boolean) => <FilterSheet open={open} onClose={onClose} opener={opener} groups={[]} />;
+  const { rerender } = render(sheet(false));
+  const steps = history.length;
+  rerender(sheet(true));
+  expect([history.length, document.documentElement.style.overflow]).toEqual([steps + 1, "hidden"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show results" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  rerender(sheet(false));
+  expect([back.mock.calls.length, document.documentElement.style.overflow]).toEqual([1, ""]);
+  // The phone's own back button has taken it already.
+  rerender(sheet(true));
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(onClose).toHaveBeenCalledTimes(2);
+  rerender(sheet(false));
+  expect(back).toHaveBeenCalledTimes(1);
+  back.mockRestore();
 });
 
 it("counts the panel's filters on its button, and removes a chip's or them all", () => {

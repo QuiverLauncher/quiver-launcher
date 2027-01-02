@@ -80,7 +80,7 @@ test("Discover filters by Genre and clicking a Game page genre chip jumps to fil
     });
 
     // Switch to Games view and open Test Port's Game page (has 2 apps), then click its Horror chip.
-    await page.getByRole("button", { name: "Games", exact: true }).click();
+    await page.getByRole("button", { name: "Group by game" }).click();
     await page.getByRole("button", { name: "Test Port (original)" }).click();
 
     const horrorChip = page.locator(".game-page").getByRole("button", { name: "Horror" });

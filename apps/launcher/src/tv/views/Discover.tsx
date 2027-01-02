@@ -10,8 +10,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
-import { ARCHS, GENRES, PORT_KINDS, compareEntries, matchesFilters, narrowsWhole, withKind, type Arch, type CatalogFilters, type Genre, type PortKind, type Sort } from "@quiverlauncher/api";
-import { ARCH_LABELS, PORT_KIND_LABELS, activeFilters } from "@quiverlauncher/ui/catalog-filters";
+import { ARCHS, CATEGORIES, GENRES, SUBTYPES, categoryOf, compareEntries, matchesFilters, narrowsWhole, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
+import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, typeName } from "@quiverlauncher/ui/catalog-filters";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
 import { useLauncher } from "../../store";
@@ -39,6 +39,10 @@ import { FRESH_FOR } from "../../browse-memory";
 import { discoverApps, matchesSearch, sortApps, type LibraryFilter } from "./lists";
 import { TV_DROPDOWN } from "./TvPrimitives";
 
+type TypePick = { category: Category; subtype?: Subtype };
+/** Every type to pick, in Browse's order: Games' subtypes under it. */
+const TYPES: TypePick[] = CATEGORIES.flatMap((category): TypePick[] => [{ category }, ...(category === "games" ? SUBTYPES.map((subtype) => ({ category, subtype })) : [])]);
+
 /** Kept by the shell: Discover comes back as it was left. */
 export type DiscoverState = {
   filter: LibraryFilter;
@@ -51,8 +55,9 @@ export type DiscoverState = {
   forms: ConsoleForm[];
   /** Canonical genres narrowed to; empty is any, and null the account's saved ones. */
   genres: Genre[] | null;
-  /** The kind of port, and the processors, narrowed to. */
-  kind: PortKind | null;
+  /** The catalog's tab, as Browse has them, and Games' subtype; null is the account's saved types. */
+  type: TypePick | null;
+  /** The processors narrowed to. */
   archs: Arch[];
   /** The developer whose apps these are, from a game's page. */
   developer: { key: string; name: string } | null;
@@ -64,7 +69,7 @@ export type DiscoverState = {
 };
 
 export const newDiscoverState = (): DiscoverState => ({
-  filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], genres: null, kind: null, archs: [], developer: null, cleared: false, consoleId: null, pages: new Map(),
+  filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], genres: null, type: null, archs: [], developer: null, cleared: false, consoleId: null, pages: new Map(),
 });
 
 /** The catalog's orders, and by release date, which Discover does itself (the catalog can't). */
@@ -127,7 +132,7 @@ type Props = {
 
 /**
  * Filter's list: the library (one of three, left / right), then makers and home consoles or handhelds, each ticked or
- * not with A, any number of them; Genre, Kind and Architecture open lists of their own, which B comes back from, and B
+ * not with A, any number of them; Category, Genre and Architecture open lists of their own, which B comes back from, and B
  * here closes it.
  */
 function FilterRows({ rows, onBack, hint }: { rows: Row[]; onBack: () => void; hint: string }) {
@@ -154,8 +159,8 @@ function ConsoleFilter({
   picked,
   forms,
   genres,
-  kind,
-  setKind,
+  typed,
+  setType,
   archs,
   offeredArchs,
   toggleArch,
@@ -179,8 +184,9 @@ function ConsoleFilter({
   picked: string[];
   forms: ConsoleForm[];
   genres: readonly Genre[];
-  kind: PortKind | null;
-  setKind: (kind: PortKind | null) => void;
+  /** The filters on, for the types they're of. */
+  typed: CatalogFilters;
+  setType: (type: TypePick) => void;
   archs: readonly Arch[];
   /** The processors the catalog can filter by; none leaves Architecture out. */
   offeredArchs: readonly Arch[];
@@ -198,12 +204,13 @@ function ConsoleFilter({
   onClose: () => void;
   left: number;
 }) {
-  const [picking, setPicking] = useState<"genres" | "kind" | "archs" | null>(null);
+  const [picking, setPicking] = useState<"genres" | "type" | "archs" | null>(null);
   const tick = (on: boolean) => (on ? "✓" : "");
   const genreSummary = genres.length ? genres.map((g) => i18n._(GENRE_LABELS[g])).join(", ") : t`Any genre`;
-  const kindName = t({ message: "Kind", comment: "Catalog filter for the kind of port: recomps, source ports or recreations" });
+  const categoryName = t({ message: "Category", comment: "Names the catalog's tabs: All, Games, Emulators, Tools" });
+  const on = categoryOf(typed);
+  const nameOf = (type: TypePick) => typeName(withCategory({}, type.category, type.subtype)) ?? i18n._(CATEGORY_LABELS.all);
   const archName = t({ message: "Architecture", comment: "Discover's Filter: the processors an app has downloads for" });
-  const allKinds = t({ message: "All kinds", comment: "Catalog filter for the kind of port: off" });
   const anyArch = t({ message: "Any architecture", comment: "Discover's Filter: no processor picked" });
   const lists: Record<NonNullable<typeof picking>, { title: string; rows: Row[] }> = {
     genres: {
@@ -213,12 +220,10 @@ function ConsoleFilter({
         ...GENRES.map((g): Row => ({ kind: "action", label: i18n._(GENRE_LABELS[g]), value: tick(genres.includes(g)), run: () => toggleGenre(g) })),
       ],
     },
-    kind: {
-      title: kindName,
-      rows: [
-        { kind: "action", label: allKinds, value: tick(!kind), run: () => setKind(null) },
-        ...PORT_KINDS.map((k): Row => ({ kind: "action", label: i18n._(PORT_KIND_LABELS[k]), value: tick(kind === k), run: () => setKind(k) })),
-      ],
+    type: {
+      title: categoryName,
+      // None ticked for a mix of types no tab has, as an account can have saved: picking one takes its place.
+      rows: TYPES.map((type): Row => ({ kind: "action", label: nameOf(type), value: tick(on?.category === type.category && on.subtype === type.subtype), run: () => setType(type) })),
     },
     archs: {
       title: archName,
@@ -245,11 +250,11 @@ function ConsoleFilter({
           value: filter,
           set: (value) => setFilter(value as LibraryFilter),
         },
+        { kind: "action", label: categoryName, value: typeName(typed) ?? i18n._(CATEGORY_LABELS.all), run: () => setPicking("type") },
         { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
         ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
         ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
         { kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") },
-        { kind: "action", label: kindName, value: kind ? i18n._(PORT_KIND_LABELS[kind]) : allKinds, run: () => setPicking("kind") },
         ...(offeredArchs.length || archs.length
           ? [{ kind: "action", label: archName, value: archs.length ? archs.map((a) => i18n._(ARCH_LABELS[a])).join(", ") : anyArch, run: () => setPicking("archs") } satisfies Row]
           : []),
@@ -284,7 +289,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const [makers, setMakers] = useState(state.makers);
   const [forms, setForms] = useState(state.forms);
   const [genres, setGenres] = useState(state.genres);
-  const [kind, setKind] = useState(state.kind);
+  const [type, setType] = useState(state.type);
   const [archs, setArchs] = useState(state.archs);
   const [developer, setDeveloper] = useState(state.developer);
   const [consoleId, setConsoleId] = useState(state.consoleId);
@@ -323,12 +328,12 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   /** Every filter but the consoles': the account's saved ones, with what's picked here over them. */
   const filters = useMemo(
     (): CatalogFilters => ({
-      ...withKind(narrowing, kind ?? undefined),
+      ...(type ? withCategory(narrowing, type.category, type.subtype) : narrowing),
       genres: onGenres.length ? [...onGenres] : undefined,
       archs: archs.length ? archs : undefined,
       developer: developer?.key,
     }),
-    [narrowing, kind, onGenres, archs, developer],
+    [narrowing, type, onGenres, archs, developer],
   );
   /** The same with the consoles: what the catalog's list is of. */
   const query = useMemo((): CatalogFilters => ({ ...filters, ...(onConsoles ? { consoles: [...onConsoles] } : {}) }), [filters, onConsoles]);
@@ -423,7 +428,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const onNames = [
     ...brands.filter((b) => makers.includes(b)).map(makerName),
     ...CONSOLE_FORMS.filter((f) => forms.includes(f)).map((f) => i18n._(FORM_NAMES[f])),
-    ...activeFilters(filters, { system: (id) => id, developer: developer?.name, platform: OS_NAMES[config.os] ?? config.os }).map((f) => f.label),
+    ...activeFilters(filters, { system: (id) => id, developer: developer?.name, platform: OS_NAMES[config.os] ?? config.os, type: "any" }).map((f) => f.label),
   ];
   /**
    * What Filter/Sort has picked, at the top right: the order, the library's choice, then the filters. More than fit
@@ -490,7 +495,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     setMakers(state.makers);
     setForms(state.forms);
     setGenres(state.genres);
-    setKind(state.kind);
+    setType(state.type);
     setArchs(state.archs);
     setDeveloper(null);
     showConsole(null);
@@ -570,7 +575,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const filterChipBase =
     "tv-filter flex-none border font-[inherit] text-[calc(var(--u)*13)] font-semibold transition-[background-color,box-shadow] duration-140 [.tv-root.tv-pointer_&]:cursor-pointer";
   // Marked for what's picked here: the account's saved filters are the usual ones.
-  const filterBtnChosen = narrowed || Boolean(genres?.length || kind || archs.length || developer) || filter !== "all" || sort !== usual;
+  const filterBtnChosen = narrowed || Boolean(genres?.length || (type && typeName(filters)) || archs.length || developer) || filter !== "all" || sort !== usual;
   const discoverGlyphBtn =
     "tv-discover-bumper inline-grid shrink-0 place-items-center border-0 bg-transparent p-0 text-inherit [.tv-root.tv-pointer_&]:cursor-pointer";
 
@@ -673,8 +678,8 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           picked={makers}
           forms={forms}
           genres={onGenres}
-          kind={kind}
-          setKind={(k) => setKind((state.kind = k))}
+          typed={filters}
+          setType={(to) => setType((state.type = to))}
           archs={archs}
           offeredArchs={catalogArchs}
           toggleArch={(a) => setArchs((state.archs = ARCHS.filter((x) => toggled(archs, a).includes(x))))}

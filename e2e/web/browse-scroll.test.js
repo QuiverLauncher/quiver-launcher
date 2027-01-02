@@ -83,10 +83,10 @@ for (const { view, path } of [
     const cards = () => page.locator(".shell > main article").count();
     const jump = () => page.evaluate(() => document.querySelector(".shell > main").scrollTo({ top: 1e9 }));
     // The other view and back, so its Show more is drawn with the observer above.
-    await page.getByRole("button", { name: "Games", exact: true }).click();
+    await page.getByRole("button", { name: "Group by game" }).click();
     await page.locator(".more button").waitFor();
     if (view === "Apps") {
-      await page.getByRole("button", { name: "Apps", exact: true }).click();
+      await page.getByRole("button", { name: "Group by game" }).click();
       await page.locator(".discover").waitFor();
       await page.locator(".more button").waitFor();
     }

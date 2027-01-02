@@ -23,7 +23,7 @@ async function openDiscover(library, hidden, prepare) {
 /** Its Games view. */
 async function openGames(library, hidden, prepare) {
   const s = await openDiscover(library, hidden, prepare);
-  await s.page.getByRole("button", { name: "Games", exact: true }).click();
+  await s.page.getByRole("button", { name: "Group by game" }).click();
   return s;
 }
 
@@ -321,7 +321,7 @@ for (const [what, { library, hidden, card, search, url, title }] of Object.entri
   test(`${what}, slow to come, doesn't open over another search or view`, async () => {
     const s = await openSlow();
     try {
-      await s.page.getByRole("button", { name: "Apps", exact: true }).click();
+      await s.page.getByRole("button", { name: "Group by game" }).click();
       s.lookup.release(true);
       await settle(s.page);
       assert.equal(await s.pages.count(), 0);
@@ -388,12 +388,12 @@ test("Only hidden apps neither ask for the catalog's pages nor mind them failing
     await s.sort.selectOption("ways");
     await settle(s.page);
     assert.equal((await cards(s)).length, 3);
-    await s.page.getByRole("button", { name: "Apps", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     await s.page.locator('article[data-slug="test-remake"]').waitFor();
     await s.sort.selectOption("name");
     await settle(s.page);
     assert.equal(await s.page.locator('article[data-slug="test-remake"]').count(), 1);
-    await s.page.getByRole("button", { name: "Games", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     await s.game("test-port").waitFor();
     assert.equal(asked, 0);
     // In the order picked meanwhile, which the whole list, here already, is put in without asking.
@@ -438,7 +438,7 @@ test("a game goes by its only app when that's all the site says of its apps", as
       const body = await response.json();
       await route.fulfill({ response, json: { ...body, items: body.items.map((g) => ({ ...g, appIds: undefined })) } });
     });
-    await s.page.getByRole("button", { name: "Games", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     // Two apps, and nothing to say which: shown.
     await s.page.locator('[data-game-card="test-port"][data-app-count="2"]').waitFor();
     assert.equal(await s.game("tampered-port").count(), 0);

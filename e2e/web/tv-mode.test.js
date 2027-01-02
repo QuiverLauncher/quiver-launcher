@@ -224,7 +224,7 @@ test("on Discover the shoulder buttons step through the consoles cleanly without
     await consoles().filter({ hasText: "N64" }).waitFor();
     await press(s2, "East");
     await s2.page.locator(".tv-dropdown").waitFor({ state: "detached" });
-    assert.equal(await picks.innerText(), "Recently added, Not installed, Nintendo, Home consoles, Handhelds");
+    assert.equal(await picks.innerText(), "Nintendo, Home consoles, Handhelds");
     assert.deepEqual(await consoles().allInnerTexts(), ["All consoles", "SNES", "N64"]);
   } finally {
     await s2.close();

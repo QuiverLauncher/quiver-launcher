@@ -1,17 +1,18 @@
 /**
- * The catalog's filters as Quiver Launcher and quiverlauncher.com show them: their names, the filters on as chips to
- * remove, and the "More filters" panel. Everything comes as props; what each filter can be, and how it's asked for, is
+ * The catalog's filters as Quiver Launcher and quiverlauncher.com show them: their names, the tabs and Games' subtypes,
+ * Group by game, the filters on as chips to remove, the "More filters" panel, and on a phone the sheet that has them
+ * all. Everything comes as props; what each filter can be, and how it's asked for, is
  * in @quiverlauncher/api (catalog-filters.ts).
  */
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import {
-  AI_FILTERS, ARCHS, PORT_KINDS, PROJECT_TYPES, RELEASE_FORMATS, VERDICTS, withProjectTypes,
-  type Arch, type CatalogFilters, type Genre, type PortKind, type ProjectType, type ReleaseFormat, type Verdict,
+  AI_FILTERS, ARCHS, CATEGORIES, RELEASE_FORMATS, SUBTYPES, VERDICTS, categoryOf, withCategory,
+  type Arch, type CatalogFilters, type Category, type Genre, type ProjectType, type ReleaseFormat, type Subtype, type Verdict,
 } from "@quiverlauncher/api";
-import { Check, SlidersHorizontal, X } from "lucide-react";
+import { Check, Gamepad2, SlidersHorizontal, X } from "lucide-react";
 import { genreLabel } from "./game";
 
 export const ARCH_LABELS: Record<Arch, MessageDescriptor> = {
@@ -20,10 +21,17 @@ export const ARCH_LABELS: Record<Arch, MessageDescriptor> = {
   arm64: msg({ message: "ARM64", comment: "Processor filter: 64-bit ARM processors" }),
   arm: msg({ message: "ARM (32-bit)", comment: "Processor filter: older 32-bit ARM processors" }),
 };
-export const PORT_KIND_LABELS: Record<PortKind, MessageDescriptor> = {
+export const CATEGORY_LABELS: Record<Category, MessageDescriptor> = {
+  all: msg({ message: "All", comment: "Catalog tab: every app, whatever its type" }),
+  games: msg({ message: "Games", comment: "Catalog tab: ports of games, and standalone games" }),
+  emulators: msg({ message: "Emulators", comment: "Catalog tab" }),
+  tools: msg({ message: "Tools", comment: "Catalog tab: apps such as mod managers and launchers" }),
+};
+export const SUBTYPE_LABELS: Record<Subtype, MessageDescriptor> = {
   recomp: msg({ message: "Recomps", comment: "Catalog filter: ports made by recompiling the original game" }),
   sourcePort: msg({ message: "Source ports", comment: "Catalog filter: ports made from a game's source code, decompilations too" }),
   recreation: msg({ message: "Recreations", comment: "Catalog filter: ports that remake the game in a new engine" }),
+  original: msg({ message: "Original", comment: "Catalog filter under Games: games of their own, which aren't ports of another" }),
 };
 export const PROJECT_TYPE_LABELS: Record<ProjectType, MessageDescriptor> = {
   port: msg({ message: "Port", comment: "Project type: a game ported to another platform" }),
@@ -66,7 +74,24 @@ export type FilterNames = {
   developer?: string;
   /** The one platform the list is for, which its processors are named with. */
   platform?: string;
+  /**
+   * Names the tab too, for where it isn't seen: only Games' subtype, or whichever it is. Left out, it's named only for
+   * a mix of types no tab has.
+   */
+  type?: "subtype" | "any";
 };
+
+/** The tab the filters are on in a few words; for a mix of types no tab has, the types. Nothing on All. */
+export function typeName(filters: Filters): string | undefined {
+  const on = categoryOf(filters);
+  if (on?.subtype === "original") return t({ message: "Original games", comment: "Catalog filter that's on: games of their own, which aren't ports of another" });
+  if (on) return on.category === "all" ? undefined : i18n._(on.subtype ? SUBTYPE_LABELS[on.subtype] : CATEGORY_LABELS[on.category]);
+  const types = [
+    ...(filters.projectTypes ?? []).map((type) => i18n._(PROJECT_TYPE_LABELS[type])),
+    ...(filters.kinds ?? []).map((kind) => i18n._(SUBTYPE_LABELS[kind])),
+  ].join(", ");
+  return t({ message: `Type: ${types}`, comment: "Catalog filter that's on: several project types at once, as in Type: Port, Tool" });
+}
 
 /** The filters a list has besides its platforms, which each app offers its own way. */
 type Filters = Omit<CatalogFilters, "platforms">;
@@ -76,7 +101,7 @@ export type ActiveFilter<F> = { id: string; label: string; without: F };
 
 /** Each filter that's on, one for each thing picked, in the order the controls have them. */
 export function activeFilters<F extends Filters>(filters: F, names: FilterNames): ActiveFilter<F>[] {
-  const each = <K extends "consoles" | "genres" | "kinds" | "archs" | "formats" | "projectTypes" | "verdicts">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
+  const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
     const picked = (filters[key] ?? []) as readonly string[];
     return picked.map((value) => {
       const left = picked.filter((v) => v !== value);
@@ -84,27 +109,22 @@ export function activeFilters<F extends Filters>(filters: F, names: FilterNames)
     });
   };
   const named = (labels: Record<string, MessageDescriptor>) => (value: string) => (labels[value] ? i18n._(labels[value]) : value);
+  const on = categoryOf(filters);
+  const typed = !on || names.type === "any" || (names.type === "subtype" && on.subtype) ? typeName(filters) : undefined;
   return [
+    ...(typed ? [{ id: "type", label: typed, without: withCategory(filters, on?.subtype ? "games" : "all") }] : []),
     ...(filters.developer
       ? [{ id: "developer", label: t({ message: `By ${names.developer ?? filters.developer}`, comment: "Filter chip: only this developer's apps" }), without: { ...filters, developer: undefined } }]
       : []),
     ...each("consoles", names.system),
     ...each("genres", (g) => genreLabel(g as Genre)),
-    ...each("kinds", named(PORT_KIND_LABELS)),
     ...each("archs", (a) => archLabel(a as Arch, names.platform)),
     ...each("formats", named(RELEASE_FORMAT_LABELS)),
     ...(filters.setup ? [{ id: "setup", label: t`Easy setup`, without: { ...filters, setup: undefined } }] : []),
-    ...each("projectTypes", named(PROJECT_TYPE_LABELS)),
     ...(filters.ai ? [{ id: "ai", label: i18n._(AI_LABELS[filters.ai]), without: { ...filters, ai: undefined } }] : []),
     ...each("verdicts", named(VERDICT_LABELS)),
   ];
 }
-
-/** The kinds of port to pick one of; the first is all of them. */
-export const portKindOptions = (): { value: PortKind | ""; label: string }[] => [
-  { value: "", label: t({ message: "All kinds", comment: "Catalog filter for the kind of port: off" }) },
-  ...PORT_KINDS.map((value) => ({ value, label: i18n._(PORT_KIND_LABELS[value]) })),
-];
 
 export type FilterGroup = {
   id: string;
@@ -115,12 +135,15 @@ export type FilterGroup = {
   picked: readonly string[];
   /** One choice at a time: picking another takes its place. */
   one?: boolean;
+  /** No more than this many at once. */
+  max?: number;
+  /** With more choices than this, the rest wait behind "Show all". */
+  short?: number;
   onChange: (picked: string[]) => void;
 };
 
 /**
- * The "More filters" panel's groups over `filters`: Runs on, Download format, Setup, Project type, AI use and Player
- * reports. `archs`: the processors the site can filter by (its facets' `architectures`); none leaves Runs on out.
+ * The "More filters" panel's groups over `filters`: Runs on, Download format, Setup, AI use and Player reports. `archs`: the processors the site can filter by (its facets' `architectures`); none leaves Runs on out.
  */
 export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next: F) => void, { archs = [] }: { archs?: readonly Arch[] } = {}): FilterGroup[] {
   const options = <T extends string>(values: readonly T[], labels: Record<T, MessageDescriptor>) => values.map((value) => ({ value, label: i18n._(labels[value]) }));
@@ -156,13 +179,6 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
       picked: filters.setup ? [filters.setup] : [],
       one: true,
       onChange: ([setup]) => onChange({ ...filters, setup: setup as F["setup"] }),
-    },
-    {
-      id: "projectTypes",
-      label: t`Project type`,
-      options: options(PROJECT_TYPES, PROJECT_TYPE_LABELS),
-      picked: filters.projectTypes ?? [],
-      onChange: (picked) => onChange(withProjectTypes(filters, picked.length < PROJECT_TYPES.length ? (picked as ProjectType[]) : undefined)),
     },
     {
       id: "ai",
@@ -202,39 +218,59 @@ export function MoreFiltersButton({ open, count, controls, onClick, className = 
   );
 }
 
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const pill = (on: boolean) => (on ? "border-accent bg-accent-soft text-strong" : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong");
+
+/** For a finger: 36px tall, with the 4px above and under it to press too. */
+const TALL = "relative h-9 px-3.5 before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']";
+
+/** One filter's choices, as pills. `touch`: large enough for a finger, in the sheet. */
+function FilterChoices({ group: { id, label, hint, options, picked, one, max, short, onChange }, touch }: { group: FilterGroup; touch?: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = all || !short || options.length <= short ? options : options.filter((o, i) => i < short || picked.includes(o.value));
+  const full = max !== undefined && picked.length >= max;
+  return (
+    <div role="group" aria-label={label} className="min-w-0" data-filter={id}>
+      <div className="mb-2 text-[13px] font-medium text-strong" aria-hidden="true">
+        {label}
+      </div>
+      <div className={`flex flex-wrap ${touch ? "gap-2" : "gap-1.5"}`}>
+        {shown.map(({ value, label: name }) => {
+          const on = picked.includes(value);
+          // In the options' order, whichever order they were picked in, so the same picks are the same list.
+          const next = one ? (on ? [] : [value]) : options.map((o) => o.value).filter((v) => (v === value ? !on : picked.includes(v)));
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={on}
+              disabled={full && !on}
+              onClick={() => onChange(next)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-left transition-colors disabled:cursor-default disabled:opacity-50 ${touch ? "min-h-11 min-w-11 justify-center px-4 py-1.5 text-sm" : "min-h-[30px] px-3 py-1 text-[13px]"} ${FOCUS} ${pill(on)}`}
+            >
+              {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
+              {name}
+            </button>
+          );
+        })}
+        {shown.length < options.length && (
+          <button type="button" className={`cursor-pointer rounded-full px-3 font-medium text-accent hover:bg-accent-soft ${touch ? "min-h-11 text-sm" : "min-h-[30px] text-[13px]"} ${FOCUS}`} onClick={() => setAll(true)}>
+            {t({ message: `Show all ${options.length}`, comment: "Under a filter's first few choices, such as systems: shows the rest" })}
+          </button>
+        )}
+      </div>
+      {hint && <p className="mt-2 mb-0 text-xs leading-normal text-muted">{hint}</p>}
+    </div>
+  );
+}
+
 /** Several filters in one panel, each a labelled group of choices. `children`: an app's own controls, after them. */
 export function MoreFiltersPanel({ id, groups, children, className = "" }: { id: string; groups: FilterGroup[]; children?: ReactNode; className?: string }) {
   return (
     <div id={id} role="region" aria-label={t`More filters`} className={`more-filters-panel rounded-xl border border-line bg-panel p-4 text-left ${className}`}>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-4">
-        {groups.map(({ id: group, label, hint, options, picked, one, onChange }) => (
-          <div key={group} role="group" aria-label={label} className="min-w-0" data-filter={group}>
-            <div className="mb-2 text-[13px] font-medium text-strong" aria-hidden="true">
-              {label}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {options.map(({ value, label: name }) => {
-                const on = picked.includes(value);
-                // In the options' order, whichever order they were picked in, so the same picks are the same list.
-                const next = one ? (on ? [] : [value]) : options.map((o) => o.value).filter((v) => (v === value ? !on : picked.includes(v)));
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => onChange(next)}
-                    className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                      on ? "border-accent bg-accent-soft text-strong" : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong"
-                    }`}
-                  >
-                    {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
-                    {name}
-                  </button>
-                );
-              })}
-            </div>
-            {hint && <p className="mt-2 mb-0 text-xs leading-normal text-muted">{hint}</p>}
-          </div>
+        {groups.map((group) => (
+          <FilterChoices key={group.id} group={group} />
         ))}
       </div>
       {children && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">{children}</div>}
@@ -242,17 +278,209 @@ export function MoreFiltersPanel({ id, groups, children, className = "" }: { id:
   );
 }
 
-/** The filters that are on, each with a button that takes it off, and one that takes them all off. Nothing with none on. */
-export function ActiveFilterChips({ chips, onClearAll, className = "" }: { chips: { id: string; label: string; onRemove: () => void }[]; onClearAll?: () => void; className?: string }) {
+/** Opens the sheet on a phone; `count` is how many filters are on. */
+export function FiltersButton({ open, count, onClick, ref, className = "" }: { open: boolean; count: number; onClick: () => void; ref?: Ref<HTMLButtonElement>; className?: string }) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={onClick}
+      className={`filters-button inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 text-sm whitespace-nowrap transition-colors ${FOCUS} ${pill(count > 0)}`.concat(className && ` ${className}`)}
+    >
+      <SlidersHorizontal size={15} aria-hidden="true" />
+      {count ? t({ message: `Filters (${count})`, comment: "Button on a phone that opens the catalog's filters, with how many are on" }) : t`Filters`}
+    </button>
+  );
+}
+
+/**
+ * Every filter in a sheet from the bottom of a phone's screen, over the page, which stays where it is. Closes with its
+ * button, a tap outside, Escape, or the phone's back button, and gives the focus back to `opener`. The groups scroll
+ * inside it; Clear all (left out with nothing on) and Show results stay under them.
+ */
+export function FilterSheet({
+  open,
+  onClose,
+  onClearAll,
+  opener,
+  groups,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onClearAll?: () => void;
+  opener: RefObject<HTMLElement | null>;
+  groups: FilterGroup[];
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    // Where there's no showModal (an old webview, a test's DOM) it still shows.
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    // Its name, not a control: that says what opened, and takes the on-screen keyboard away from the search.
+    heading.current?.focus();
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    // A step of its own in the history, for the phone's back button to take back instead of leaving the page.
+    let back = false;
+    history.pushState(history.state, "");
+    const popped = () => {
+      back = true;
+      close.current();
+    };
+    window.addEventListener("popstate", popped);
+    const from = opener.current;
+    return () => {
+      window.removeEventListener("popstate", popped);
+      if (!back) history.back();
+      root.style.overflow = overflow;
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+      from?.focus({ preventScroll: true });
+    };
+  }, [open, opener]);
+  // Tab goes round inside it, rather than out to the browser's own buttons.
+  const keepFocus = (e: KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key !== "Tab") return;
+    const stops = [...e.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), select:not(:disabled), input:not(:disabled), a[href]")];
+    const [first, last] = [stops[0], stops.at(-1)];
+    const at = document.activeElement;
+    if (e.shiftKey ? at !== first && at !== heading.current : at !== last) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first)?.focus();
+  };
+  return (
+    <dialog
+      ref={ref}
+      // Named as well as implied, for the launcher's own checks for an open dialog.
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="filter-sheet fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[85dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-t-2xl border border-b-0 border-line bg-panel p-0 text-left text-fg backdrop:bg-black/60 open:flex"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      // A tap outside lands on the dialog element itself.
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={keepFocus}
+    >
+      {open && (
+        <>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-1 pr-2 pl-4">
+            <h2 ref={heading} id={titleId} tabIndex={-1} className="m-0 text-base font-semibold text-strong outline-none">
+              {t`Filters`}
+            </h2>
+            <button type="button" aria-label={t`Close`} className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-field hover:text-strong ${FOCUS}`} onClick={onClose}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4">
+            <div className="grid gap-5">
+              {groups.map((group) => (
+                <FilterChoices key={group.id} group={group} touch />
+              ))}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2 border-t border-line px-4 pt-3 pb-[calc(12px+var(--safe-bottom,env(safe-area-inset-bottom,0px)))]">
+            {onClearAll && (
+              <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-line bg-field px-4 text-sm font-medium text-strong hover:border-line-strong ${FOCUS}`} onClick={onClearAll}>
+                {t`Clear all`}
+              </button>
+            )}
+            <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-accent bg-accent px-4 text-sm font-semibold text-on-accent ${FOCUS}`} onClick={onClose}>
+              {t({ message: "Show results", comment: "Button that closes the catalog's filters on a phone, to the list they leave" })}
+            </button>
+          </div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+/**
+ * All, Games, Emulators and Tools. `value` is undefined for a mix of types none of them has, and then none is picked.
+ * `touch`: across a phone's whole width, and as tall as a finger needs.
+ */
+export function CategoryTabs({ value, onChange, touch, className = "" }: { value: Category | undefined; onChange: (value: Category) => void; touch?: boolean; className?: string }) {
+  return (
+    <div
+      role="group"
+      aria-label={t({ message: "Category", comment: "Names the catalog's tabs: All, Games, Emulators, Tools" })}
+      className={`category-tabs flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-field [scrollbar-width:none] ${touch ? "w-full" : "h-9 w-max p-[3px]"} ${className}`}
+    >
+      {CATEGORIES.map((category) => (
+        <button
+          key={category}
+          type="button"
+          aria-pressed={value === category}
+          onClick={() => onChange(category)}
+          className={`flex-auto cursor-pointer rounded-[7px] border-0 bg-transparent text-[13px] font-medium whitespace-nowrap text-muted transition-colors hover:text-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-strong ${touch ? "min-h-11 px-2" : "px-3.5"}`}
+        >
+          {i18n._(CATEGORY_LABELS[category])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What Games is narrowed to, one at a time; undefined is all of them. */
+export function SubtypePills({ value, onChange, touch, className = "" }: { value: Subtype | undefined; onChange: (value: Subtype | undefined) => void; touch?: boolean; className?: string }) {
+  return (
+    <div role="group" aria-label={t({ message: "Kind of game", comment: "Names the choices under the Games tab: All, Recomps, Source ports, Recreations, Original" })} className={`subtype-pills flex flex-wrap items-center ${touch ? "gap-2" : "gap-1.5"} ${className}`}>
+      {[undefined, ...SUBTYPES].map((subtype) => (
+        <button
+          key={subtype ?? "all"}
+          type="button"
+          aria-pressed={value === subtype}
+          onClick={() => onChange(subtype)}
+          className={`cursor-pointer rounded-full border text-[13px] whitespace-nowrap transition-colors ${touch ? TALL : "h-[30px] px-3"} ${FOCUS} ${pill(value === subtype)}`}
+        >
+          {i18n._(subtype ? SUBTYPE_LABELS[subtype] : msg({ message: "All", comment: "Under the Games tab: every kind of game" }))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Lists the original games, each with its ways to play, instead of the apps. */
+export function GroupByGameToggle({ on, onChange, touch, className = "" }: { on: boolean; onChange: (on: boolean) => void; touch?: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={t`List the original games, each with all the ways to play it`}
+      onClick={() => onChange(!on)}
+      className={`group-by-game inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border text-[13px] whitespace-nowrap transition-colors ${touch ? TALL : "h-[30px] px-3"} ${FOCUS} ${pill(on)} ${className}`}
+    >
+      <Gamepad2 size={14} className={on ? "text-accent" : ""} aria-hidden="true" />
+      {t({ message: "Group by game", comment: "Toggle on the catalog: lists the original games instead of each app" })}
+    </button>
+  );
+}
+
+/**
+ * The filters that are on, each with a button that takes it off, and one that takes them all off. Nothing with none on.
+ * `touch`: on a phone, one line that scrolls sideways, its buttons large enough for a finger.
+ */
+export function ActiveFilterChips({ chips, onClearAll, touch, className = "" }: { chips: { id: string; label: string; onRemove: () => void }[]; onClearAll?: () => void; touch?: boolean; className?: string }) {
   if (!chips.length) return null;
   return (
-    <div role="group" aria-label={t`Active filters`} className={`active-filters flex flex-wrap items-center gap-2 ${className}`}>
+    <div role="group" aria-label={t`Active filters`} className={`active-filters flex items-center gap-2 ${touch ? "h-11 overflow-x-auto [scrollbar-width:none]" : "flex-wrap"} ${className}`}>
       {chips.map(({ id, label: on, onRemove }) => (
-        <span key={id} className="filter-chip inline-flex h-[30px] max-w-full items-center gap-0.5 rounded-full bg-accent-soft pl-3 text-[13px] text-strong">
+        <span key={id} className={`filter-chip inline-flex items-center gap-0.5 rounded-full bg-accent-soft pl-3 text-[13px] text-strong ${touch ? "h-9 shrink-0" : "h-[30px] max-w-full"}`}>
           <span className="truncate">{on}</span>
           <button
             type="button"
-            className="pill-clear mr-1 ml-0.5 grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-full text-text-2 transition-colors hover:bg-accent-soft hover:text-strong focus-visible:bg-accent-soft focus-visible:text-strong focus-visible:outline-2 focus-visible:outline-accent"
+            className={`pill-clear grid ${touch ? "-my-1 size-11" : "mr-1 ml-0.5 size-[22px]"} shrink-0 cursor-pointer place-items-center rounded-full text-text-2 transition-colors hover:bg-accent-soft hover:text-strong focus-visible:bg-accent-soft focus-visible:text-strong focus-visible:outline-2 focus-visible:outline-accent`}
             aria-label={t`Remove filter ${on}`}
             onClick={onRemove}
           >
@@ -261,7 +489,7 @@ export function ActiveFilterChips({ chips, onClearAll, className = "" }: { chips
         </span>
       ))}
       {onClearAll && (
-        <button type="button" className="cursor-pointer rounded-md px-2 py-1 text-[13px] font-medium whitespace-nowrap text-accent transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent" onClick={onClearAll}>
+        <button type="button" className={`cursor-pointer rounded-md px-2 py-1 text-[13px] font-medium whitespace-nowrap text-accent transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent ${touch ? "min-h-11 shrink-0" : ""}`} onClick={onClearAll}>
           {t`Clear all`}
         </button>
       )}

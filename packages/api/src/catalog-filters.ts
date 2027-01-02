@@ -48,15 +48,33 @@ export function setListFilter(params: URLSearchParams, filter: ListFilter, picke
   params.set(picked.length > 1 ? several : one, picked.join(","));
 }
 
+/** The catalog's tabs. */
+export const CATEGORIES = ["all", "games", "emulators", "tools"] as const;
+export type Category = (typeof CATEGORIES)[number];
+/** What Games is narrowed to, one at a time: a kind of port, or the games that aren't ports of another. */
+export const SUBTYPES = [...PORT_KINDS, "original"] as const;
+export type Subtype = (typeof SUBTYPES)[number];
+type TypeFilters = Pick<AppQuery, "kinds" | "projectTypes">;
+const CATEGORY_TYPES: Record<Category, ProjectType[] | undefined> = { all: undefined, games: ["port", "game"], emulators: ["emulator"], tools: ["tool"] };
+
 /**
- * The filters with this kind of port picked, or none. Project types go: the site adds the two together, so "Port"
- * beside a kind would list every port, and "Tool" would list tools among the recomps.
+ * The filters with this tab picked, and in Games a subtype. Either project types or a kind of port, never both: the
+ * site adds the two together, so "Port" beside a kind would list every port.
  */
-export const withKind = <F extends Pick<AppQuery, "kinds" | "projectTypes">>(filters: F, kind: PortKind | undefined): F =>
-  kind ? { ...filters, kinds: [kind], projectTypes: undefined } : { ...filters, kinds: undefined };
-/** The filters with these project types picked, which takes the place of a kind of port (withKind). */
-export const withProjectTypes = <F extends Pick<AppQuery, "kinds" | "projectTypes">>(filters: F, projectTypes: ProjectType[] | undefined): F =>
-  projectTypes?.length ? { ...filters, projectTypes, kinds: undefined } : { ...filters, projectTypes: undefined };
+export const withCategory = <F extends TypeFilters>(filters: F, category: Category, subtype?: Subtype): F => ({
+  ...filters,
+  projectTypes: category === "games" && subtype ? (subtype === "original" ? ["game"] : undefined) : CATEGORY_TYPES[category],
+  kinds: category === "games" && subtype && subtype !== "original" ? [subtype] : undefined,
+});
+/** The tab the filters are on, or undefined for a mix no tab has (ports and tools, say, as an account can have saved). */
+export function categoryOf({ kinds, projectTypes }: TypeFilters): { category: Category; subtype?: Subtype } | undefined {
+  if (kinds?.length) return kinds.length === 1 && !projectTypes?.length ? { category: "games", subtype: kinds[0] } : undefined;
+  if (sameSet(projectTypes, ["game"])) return { category: "games", subtype: "original" };
+  const category = CATEGORIES.find((c) => sameSet(projectTypes, CATEGORY_TYPES[c]));
+  return category && { category };
+}
+/** Whether the list can be grouped by game: emulators and tools are for no one game, and a mix has some of them. */
+export const groupsByGame = (filters: TypeFilters) => ["all", "games"].includes(categoryOf(filters)?.category ?? "");
 
 const KIND_TAGS: Record<PortKind, readonly string[]> = {
   recomp: ["recomp", "recompilation"],
@@ -143,9 +161,13 @@ const sameSet = (a: unknown, b: unknown) => {
   return JSON.stringify(list(a)) === JSON.stringify(list(b));
 };
 
+/** What project types and kinds of port let through together, a port as each of its kinds: so Recomps is part of Games. */
+const typesIn = ({ projectTypes, kinds }: TypeFilters) =>
+  new Set<string>([...(projectTypes?.length || kinds?.length ? (projectTypes ?? []) : PROJECT_TYPES), ...(kinds ?? [])].flatMap((type) => (type === "port" ? PORT_KINDS : [type])));
+
 /**
  * Whether the list for `to` can be made from the whole list for `from` without asking the site: every filter is as it
- * was, or is a new one on something all of `entries` say. Never for a processor, which an entry doesn't say, nor for a
+ * was, or is a new one on something all of `entries` say, or a type within the ones it had. Never for a processor, which an entry doesn't say, nor for a
  * fact some entry lacks (an older site's, say): those are asked for. `entries` must be all of `from`'s pages.
  */
 export function narrowsWhole(from: CatalogFilters, to: CatalogFilters, entries: readonly Entry[]): boolean {
@@ -154,11 +176,10 @@ export function narrowsWhole(from: CatalogFilters, to: CatalogFilters, entries: 
   const said = (fact: keyof Entry) => entries.every((e) => e[fact] !== undefined);
   // A processor goes with its platform, and a kind with the project types: each two are one filter.
   if (!same("archs") || (to.archs?.length && !same("platforms"))) return false;
-  const typesSame = same("projectTypes") && same("kinds");
-  const typesOpen = open("projectTypes") && open("kinds");
+  const [had, wanted] = [typesIn(from), typesIn(to)];
   return (
     (same("platforms") || open("platforms")) &&
-    (typesSame || typesOpen) &&
+    [...wanted].every((type) => had.has(type)) &&
     (same("consoles") || (open("consoles") && said("consoles"))) &&
     (same("genres") || (open("genres") && said("genres"))) &&
     (same("ai") || (open("ai") && said("aiLevel"))) &&

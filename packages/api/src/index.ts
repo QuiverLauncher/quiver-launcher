@@ -668,7 +668,7 @@ export type AppQuery = {
    * never finds an app with a Windows ARM64 file and a Linux x64 one. Files with no known processor don't count.
    */
   archs?: Arch[];
-  /** Ports of any of these kinds. Added to `projectTypes`, so nothing is narrowed beside "port" (withKind). */
+  /** Ports of any of these kinds. Added to `projectTypes`, so nothing is narrowed beside "port" (withCategory). */
   kinds?: PortKind[];
   /** A console id, or "maker:Nintendo" for every console a maker made. */
   console?: string;

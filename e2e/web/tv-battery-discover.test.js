@@ -379,7 +379,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await toDiscover(s);
     await s.until(async () => appsAsked(s).some((r) => r.includes("sort=added")));
     await openFilter(s);
-    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Kind", "Architecture"]);
+    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Category", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Architecture"]);
     assert.equal(await focusedRow(s), "Sort");
     // Under its button.
     const [drop, button] = await Promise.all([s.page.locator(".tv-dropdown").boundingBox(), s.page.locator(".tv-filter-button").boundingBox()]);
@@ -491,7 +491,7 @@ test("Filter/Sort's makers and console kinds: ticks, the consoles row narrowed, 
     const tick = (name) => s.page.locator(".tv-dropdown li", { hasText: name }).locator(".tv-settings-value").innerText();
     assert.equal((await tick("Every console")).trim(), "✓");
     // Down to Nintendo, A ticks it.
-    for (let i = 0; i < 3; i++) await press(s, "DPadDown");
+    for (let i = 0; i < 4; i++) await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Nintendo");
     await hintsSay(s, /Pick/);
     const before = appsAsked(s).length;
@@ -674,7 +674,7 @@ test("saved catalog defaults: the narrowing always goes with each question, the 
     const narrowed = (r) => /projectTypes=(port%2Ctool|port,tool)/.test(r) && r.includes("ai=no-generated");
     await s.until(() => appsAsked(s).some((r) => narrowed(r) && r.includes("sort=rating")));
     // The saved order is the usual one: Filter isn't marked for it, and the summary names it.
-    assert.equal(await picks(s), "Top rated, Port, Tool, Hide mostly AI-generated");
+    assert.equal(await picks(s), "Top rated, Not installed, Type: Port, Tool, Hide mostly AI-generated");
     assert.equal(await s.page.locator(".tv-filter-button.chosen").count(), 0);
     // The saved console: Browse starts on it; Discover doesn't (a design gap, noted, not asserted as a bug).
     const consoleUsed = appsAsked(s).some((r) => /[?&]console=snes/.test(r)) || (await chosen(s)) === "SNES";
@@ -749,7 +749,7 @@ test("release date sort: needs a console (or a maker), then sorts oldest or newe
     await s.page.getByText("Pick a console to sort by release date").waitFor();
     await s.page.locator(".tv-filter-button.chosen").waitFor();
     // A maker narrows to its consoles: enough to sort by. (The d-pad: a click would move the list's focus.)
-    for (let i = 0; i < 3; i++) await press(s, "DPadDown");
+    for (let i = 0; i < 4; i++) await press(s, "DPadDown");
     await s.until(async () => (await focusedRow(s)) === "Nintendo");
     await press(s, "South");
     await s.page.getByText("Pick a console to sort by release date").waitFor({ state: "detached" });
