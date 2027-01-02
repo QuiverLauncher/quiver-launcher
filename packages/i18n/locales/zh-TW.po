@@ -6351,6 +6351,10 @@ msgstr "遊戲"
 msgid "Games in your library can't be filtered by this yet"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Games in your library can't be sorted by stars yet"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Games the catalog doesn't place on a console are under Other. Pick their console here."
 msgstr "目錄未歸入任何主機的遊戲會放在「其他」中。可在這裡選擇它們的主機。"
@@ -14159,6 +14163,10 @@ msgstr "獨立遊戲"
 
 #: ../ui/src/app-details.tsx
 msgid "Stars"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
 msgstr ""
 
 #: ../ui/src/app-details.tsx

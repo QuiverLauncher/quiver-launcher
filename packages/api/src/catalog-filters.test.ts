@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHS, CATEGORIES, SUBTYPES, categoryOf, compareEntries, createClient, groupsByGame, matchesFilters, narrowsWhole, onEntries, portKind, runsOnTarget, targetsOf, withCategory,
-  type AppQuery, type CatalogFilters, type Category, type Entry, type GameCatalogQuery, type Subtype,
+  ARCHS, CATEGORIES, SUBTYPES, categoryOf, compareEntries, createClient, groupsByGame, matchesFilters, narrowsWhole, needsOffer, offeredOnly, onEntries, portKind, runsOnTarget, targetsOf, withCategory,
+  type AppQuery, type CatalogFilters, type CatalogOffers, type Category, type Entry, type GameCatalogQuery, type Subtype,
 } from "./index";
 
 const entry = (id: string, more: Partial<Entry> = {}) =>
@@ -20,6 +20,28 @@ async function asked(run: (client: ReturnType<typeof createClient>) => Promise<u
   await run(createClient(undefined, { fetch: fetch as typeof globalThis.fetch }));
   return urls[0]!;
 }
+
+describe("what the site offers", () => {
+  const offers = { architectures: ["x64", "arm64"], features: ["portable", "vr-only"], sorts: ["added", "stars"], vr: ["supported"] } as CatalogOffers;
+  const picked = { archs: ["arm64"], features: ["portable"], excludeFeatures: ["vr-only"], vr: "supported", sort: "stars", genres: ["rpg"] } as const satisfies AppQuery;
+
+  it("keeps what's offered, as the same object", () => {
+    expect(offeredOnly(picked, offers)).toBe(picked);
+    const usual: AppQuery = { platforms: ["linux"], sort: "rating", features: [] };
+    expect(offeredOnly(usual, {})).toBe(usual);
+  });
+
+  it("takes off only what isn't offered, each value by itself", () => {
+    expect(offeredOnly({ ...picked, features: ["portable", "save-states"], dualScreen: "supported" } as AppQuery, offers)).toEqual(picked);
+    expect(offeredOnly(picked as AppQuery, {})).toEqual({ genres: ["rpg"] });
+    expect(offeredOnly({ sort: "stars", vr: "supported" } as AppQuery, { sorts: ["added"] as never })).toEqual({});
+  });
+
+  it("knows a list that has to wait for the site's word", () => {
+    for (const filters of [{ archs: ["x64"] }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }, { sort: "stars" }] as AppQuery[]) expect(needsOffer(filters)).toBe(true);
+    expect(needsOffer({ platforms: ["linux"], kinds: ["recomp"], ai: "no-ai", sort: "name" } as AppQuery)).toBe(false);
+  });
+});
 
 describe("the catalog's filters in an address", () => {
   const apps = async (q: AppQuery) => asked((c) => c.apps(q));

@@ -168,6 +168,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   let oldCatalog = false;
   /** Whether it takes `vr=supported` and `dualScreen=supported` (setAnyOf). */
   let anyOf = true;
+  /** Whether its facets fail (setFacetsDown). */
+  let facetsDown = false;
   /** Catalog requests to answer late (holdBack). */
   const heldBack = [];
   /** Whether the site is one from before feedback could be asked for by verdict and order (setOldReviews). */
@@ -934,6 +936,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       catalogQueries.push({ path, args });
       const waiting = heldBack.findIndex((h) => h.matches({ path, args }));
       if (waiting >= 0) await heldBack.splice(waiting, 1)[0].until;
+      if (facetsDown && path === "catalog:facets") return send({ error: { code: "UNAVAILABLE", message: "Try again later" } }, 503);
       let value;
       try {
         validate(path, args);
@@ -1046,6 +1049,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     apiRequests: () => apiRequests,
     /** Whether the site takes vr=supported and dualScreen=supported, and says so; on unless a test says otherwise. */
     setAnyOf: (on) => (anyOf = on),
+    /** Makes the site's facets fail (503) until called with false, while its lists still answer. */
+    setFacetsDown: (down = true) => (facetsDown = down),
     /** Makes the site one that doesn't know processors or features: its facets don't list them, and it ignores them in a query. */
     setOldCatalog: (old = true) => (oldCatalog = old),
     /** Answers the next catalog request that `matches` ({ path, args }) only once the returned function is called. */

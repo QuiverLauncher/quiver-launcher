@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
-import { ARCHS, CATEGORIES, GENRES, SUBTYPES, asksSite, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, onEntries, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
+import { ARCHS, CATEGORIES, GENRES, SUBTYPES, asksSite, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, needsOffer, offeredOnly, onEntries, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
 import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, moreFilterGroups, typeName, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
@@ -321,7 +321,7 @@ function ConsoleFilter({
 
 export function Discover({ state, memory, active = true, onTopEdge, onPointerFocus, focused, onFocus, onGlobal, back, onDetails, onDownloads, consoleName, onGot, search: typed }: Props) {
   const { bridge, consoles, tap, touch, router } = useTv();
-  const { client, config, settings: launcherSettings, consoles: catalogConsoles, catalogOffers } = useLauncher();
+  const { client, config, settings: launcherSettings, consoles: catalogConsoles, catalogOffers, offersConfirmed, confirmOffers } = useLauncher();
   // Apps the player hid from Browse (browse-hidden.ts) stay out of Discover too.
   const hiddenIds = useMemo(() => new Set((launcherSettings.browseHidden ?? []).map((h) => h.id)), [launcherSettings.browseHidden]);
   const [filter, setFilter] = useState(state.filter);
@@ -331,13 +331,18 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const narrowing = useMemo(() => (cleared ? {} : savedNarrowing(saved)), [cleared, JSON.stringify(saved)]); // eslint-disable-line react-hooks/exhaustive-deps
   const usual: DiscoverSort = savedSort(saved) ?? "added";
   const [picked, setPicked] = useState<DiscoverSort | null>(state.sortPicked ? state.sort : null);
-  const sort = picked ?? usual;
+  // What's picked, less what the site has said it no longer offers, as Browse has it: never a list named for a filter
+  // the site would ignore.
+  const offered = useCallback(<F extends Parameters<typeof needsOffer>[0]>(f: F) => (offersConfirmed ? offeredOnly(f, catalogOffers) : f), [offersConfirmed, catalogOffers]);
+  const sort = offered({ sort: picked ?? usual }).sort ?? usual;
   const [makers, setMakers] = useState(state.makers);
   const [forms, setForms] = useState(state.forms);
   const [genres, setGenres] = useState(state.genres);
   const [type, setType] = useState(state.type);
-  const [archs, setArchs] = useState(state.archs);
-  const [able, setAble] = useState(state.able);
+  const [pickedArchs, setArchs] = useState(state.archs);
+  const archs = useMemo(() => offered({ archs: pickedArchs }).archs ?? [], [offered, pickedArchs]);
+  const [pickedAble, setAble] = useState(state.able);
+  const able = useMemo(() => pickedAble && offered(pickedAble), [offered, pickedAble]);
   const [developer, setDeveloper] = useState(state.developer);
   const [consoleId, setConsoleId] = useState(state.consoleId);
   const [zone, setZone] = useState<"consoles" | "grid">("grid");
@@ -393,11 +398,14 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
    */
   const byYear = byRelease(sort);
   const asked: Sort = byYear ? "name" : sort;
-  const key = `${JSON.stringify(query)}|${search || asked}`;
+  // A search and an order apart: "stars" can be either. A search has an order of its own.
+  const key = JSON.stringify([query, search ? { search } : { sort: asked }]);
   // Each a question of its own, where there are more consoles than the catalog takes at once (catalog-pages.ts).
   const questions = useMemo(() => (query.consoles ? systemQuestions(query.consoles, catalogConsoles) : [undefined]), [query, catalogConsoles]);
   /** By stars, more consoles than the catalog takes at once can't be put in one order here, as no app says its stars. */
   const tooMany = asked === "stars" && !search && questions.length > 1;
+  /** By stars only the catalog can list, so the library alone isn't in that order. */
+  const byStars = asked === "stars" && !search;
   const pickConsole = (byYear && onConsoles === null) || tooMany;
   if (!state.pages.has(key)) {
     if (state.pages.size >= 24) {
@@ -420,22 +428,29 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     p.loading = true;
     // Limit 24 matches packages/api's static R2 CDN shelf snapshot (v1/shelves/os-{os}-24.json) on initial loads.
     // Each answer goes to the question it's of (`p`), so a slow one never lands in another's list.
-    morePages(
-      p,
-      (question, cursor) => {
-        const systems = questions[question];
-        return bridge.discover({ ...query, ...(systems ? { consoles: systems } : {}), ...(search ? { search } : { sort: asked }), cursor, limit: 24 });
-      },
-      // By stars there's only one question (tooMany), in the order it came.
-      search || asked === "stars" ? null : asked,
-    )
+    let refused = false;
+    const more = () =>
+      morePages(
+        p,
+        (question, cursor) => {
+          const systems = questions[question];
+          return bridge.discover({ ...query, ...(systems ? { consoles: systems } : {}), ...(search ? { search } : { sort: asked }), cursor, limit: 24 });
+        },
+        // By stars there's only one question (tooMany), in the order it came.
+        search || asked === "stars" ? null : asked,
+      );
+    // By a filter or an order only some sites take: once the site has said it does. One it doesn't goes from `query`
+    // with that answer, so this list isn't asked for.
+    const asking = { ...query, sort: search ? undefined : asked };
+    (needsOffer(asking) ? confirmOffers().then((offers) => void (refused = offeredOnly(asking, offers) !== asking)) : Promise.resolve())
+      .then(() => (refused ? {} : more()))
       .then((next) => void Object.assign(p, next, { error: null, at: Date.now() }))
       .catch((e) => void (p.error = e instanceof Error ? e.message : String(e)))
       .finally(() => {
         p.loading = false;
         setLoaded((n) => n + 1);
       });
-  }, [bridge, query, questions, none, pickConsole, search, asked, key, state.pages]);
+  }, [bridge, query, questions, none, pickConsole, search, asked, key, state.pages, confirmOffers]);
 
   // A new list's first page, once the player has stopped on it.
   const settled = settledKey === key;
@@ -457,14 +472,18 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     [onConsoles, filters, config.os, files.targets, told, filter],
   );
 
-  const catalog = useMemo(() => page.entries.filter((e) => !hiddenIds.has(e.id)).map((e) => bridge.view(e)), [page.entries, bridge, hiddenIds]);
+  // A game hidden from Browse that's in the library is still one of its own: by stars, its place is the catalog's.
+  const catalog = useMemo(() => {
+    const own = new Set(byStars ? bridge.apps.map((a) => a.id) : []);
+    return page.entries.filter((e) => !hiddenIds.has(e.id) || own.has(e.id)).map((e) => bridge.view(e));
+  }, [page.entries, bridge, hiddenIds, byStars]);
   // Memoized: the grid reports the focused app up on every change of identity, so a new copy each render would loop.
   const listed = useMemo(
     () =>
-      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine).map((a) =>
+      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine, { order: byStars ? "catalog" : "library", whole: page.done }).map((a) =>
         kept.has(a.id) && isInstalled(a) ? { ...a, fresh: true } : a,
       ),
-    [bridge.apps, catalog, filter, matches, kept, keptMine, search],
+    [bridge.apps, catalog, filter, matches, kept, keptMine, search, byStars, page.done],
   );
 
   // Pages of games already in the library leave little to show: keep loading until there's a screenful. By release
@@ -477,7 +496,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const allThere = !byYear || pickConsole || filter === "inLibrary" || page.done;
   const years = useGameYears(client, listed.flatMap((a) => (a.entry.games[0]?.slug ? [a.entry.games[0].slug] : [])), byYear && !pickConsole && allThere);
   const sorting = byYear && !pickConsole && (!allThere || listed.some((a) => a.entry.games[0] && !(a.entry.games[0].slug in years)));
-  const apps = useMemo(() => (tooMany && filter !== "inLibrary" ? [] : !byYear ? listed : pickConsole || sorting ? [] : sortApps(listed, sort, years)), [tooMany, filter, byYear, pickConsole, sorting, listed, sort, years]);
+  const apps = useMemo(() => ((filter === "inLibrary" ? byStars : tooMany) ? [] : !byYear ? listed : pickConsole || sorting ? [] : sortApps(listed, sort, years)), [tooMany, byStars, filter, byYear, pickConsole, sorting, listed, sort, years]);
 
   /** The filters on, by name: what's picked here and the account's saved ones. */
   const onNames = [
@@ -626,6 +645,8 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           ? { title: t`Couldn't reach the catalog`, text: page.error }
           : filter === "inLibrary" && untold
             ? { title: t`Games in your library can't be filtered by this yet`, text: t`RetroAchievements, saves, Portable, VR and dual screen are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
+          : filter === "inLibrary" && byStars
+            ? { title: t`Games in your library can't be sorted by stars yet`, text: t`Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
           : filter === "inLibrary"
             ? { title: t`Everything in your library is installed`, text: t`Games you add but haven't installed show here.` }
             : search && !loading

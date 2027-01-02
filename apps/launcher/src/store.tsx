@@ -409,6 +409,10 @@ export type Launcher = {
   catalogTotal: number | undefined;
   /** What the site can filter and order its catalog by (from its facets); nothing from a site that can't, which would answer with every app. */
   catalogOffers: CatalogOffers;
+  /** Whether the site has said so since the launcher opened. Until then they're the ones it had last time: shown to pick from, but no list is asked for by them (confirmOffers). */
+  offersConfirmed: boolean;
+  /** What the site offers, from itself: asked for again if it couldn't answer before. */
+  confirmOffers: () => Promise<CatalogOffers>;
   /** An entry from the site (Browse's, or a game's ports) less the tags hidden here, as `catalog`'s are. */
   withShownTags: <E extends Pick<Entry, "id" | "tags">>(entry: E) => E;
   library: LibraryItem[];
@@ -2746,22 +2750,34 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const initialFacets = useMemo(readCachedFacets, []);
   const [consoles, setConsoles] = useState<Console[]>(initialFacets.consoles);
   const [catalogOffers, setCatalogOffers] = useState<CatalogOffers>(initialFacets.offers ?? {});
+  const [offersConfirmed, setOffersConfirmed] = useState(false);
   const [catalogTotal, setCatalogTotal] = useState<number | undefined>(initialFacets.total);
-  useEffect(
-    () =>
-      void client.facets().then(
-        (f) => {
-          setConsoles((prev) => (sameConsoles(prev, f.consoles) ? prev : f.consoles));
-          const nextTotal = typeof f.total === "number" && f.total > 0 ? f.total : undefined;
-          if (nextTotal !== undefined) setCatalogTotal((prev) => (prev === nextTotal ? prev : nextTotal));
-          const offers = offersOf(f);
-          setCatalogOffers((prev) => (sameValue(prev, offers) ? prev : offers));
-          writeCachedFacets(f.consoles, nextTotal, offers);
-        },
-        () => {},
-      ),
-    [client],
-  );
+  // The facets asked for, once for each client unless they fail.
+  const facetsAsked = useRef<{ client: Client; offers: Promise<CatalogOffers> } | null>(null);
+  const confirmOffers = useCallback(() => {
+    if (facetsAsked.current?.client === client) return facetsAsked.current.offers;
+    const offers = client.facets().then(
+      (f) => {
+        const now = offersOf(f);
+        // Another client's by now: its own answer has the say.
+        if (facetsAsked.current?.client !== client) return now;
+        setConsoles((prev) => (sameConsoles(prev, f.consoles) ? prev : f.consoles));
+        const nextTotal = typeof f.total === "number" && f.total > 0 ? f.total : undefined;
+        if (nextTotal !== undefined) setCatalogTotal((prev) => (prev === nextTotal ? prev : nextTotal));
+        setCatalogOffers((prev) => (sameValue(prev, now) ? prev : now));
+        setOffersConfirmed(true);
+        writeCachedFacets(f.consoles, nextTotal, now);
+        return now;
+      },
+      (error) => {
+        if (facetsAsked.current?.client === client) facetsAsked.current = null;
+        throw error;
+      },
+    );
+    facetsAsked.current = { client, offers };
+    return offers;
+  }, [client]);
+  useEffect(() => void confirmOffers().catch(() => {}), [confirmOffers]);
   const consoleNames = useMemo(() => Object.fromEntries(consoles.map((c) => [c.id, c.name])), [consoles]);
   const [allCollections, setCollections] = useState(saved.collections);
   const collections = useMemo(() => allCollections.filter((c) => !c.removed).sort((a, b) => a.order - b.order), [allCollections]);
@@ -4636,6 +4652,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     consoleNames,
     catalogTotal,
     catalogOffers,
+    offersConfirmed,
+    confirmOffers,
     withShownTags,
     collections,
     saveCollection: (c) => {

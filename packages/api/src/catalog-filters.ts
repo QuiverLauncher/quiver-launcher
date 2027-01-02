@@ -58,6 +58,30 @@ export const onEntries = <F extends CatalogFilters>(filters: F): F => ({ ...filt
 /** What the site can filter and order its catalog by, from its facets. What it doesn't name it would ignore or refuse, so it isn't offered. */
 export type CatalogOffers = Pick<Facets, "architectures" | "features" | "sorts" | "vr" | "dualScreen">;
 export const offersOf = ({ architectures, features, sorts, vr, dualScreen }: CatalogOffers): CatalogOffers => ({ architectures, features, sorts, vr, dualScreen });
+/** The filters and the order not every site takes. */
+type Offered = Pick<CatalogFilters, "archs" | AskedOnly> & { sort?: string };
+/**
+ * The filters and order less those the site doesn't offer, which it would ignore, listing every app, or refuse. The
+ * same object when it offers them all.
+ */
+export function offeredOnly<F extends Offered>(filters: F, offers: CatalogOffers): F {
+  const { archs, features, excludeFeatures, vr, dualScreen, sort } = filters;
+  const kept = <T extends string>(picked: readonly T[] | undefined, offered: readonly string[] | undefined) => {
+    const left = picked?.filter((value) => offered?.includes(value));
+    return left?.length === picked?.length ? picked : left?.length ? left : undefined;
+  };
+  const left = {
+    archs: kept(archs, offers.architectures),
+    features: kept(features, offers.features),
+    excludeFeatures: kept(excludeFeatures, offers.features),
+    vr: vr && offers.vr?.includes(vr) ? vr : undefined,
+    dualScreen: dualScreen && offers.dualScreen?.includes(dualScreen) ? dualScreen : undefined,
+    sort: sort === "stars" && !offers.sorts?.includes(sort) ? undefined : sort,
+  };
+  return (Object.keys(left) as (keyof typeof left)[]).every((key) => left[key] === filters[key] || !on(filters[key])) ? filters : { ...filters, ...left };
+}
+/** Whether the filters or order have one only some sites take: a list by them is asked for once the site has said it does (offeredOnly). */
+export const needsOffer = (filters: Offered) => offeredOnly(filters, {}) !== filters;
 
 /** Writes one of LIST_FILTERS into an address. */
 export function setListFilter(params: URLSearchParams, filter: ListFilter, picked: readonly string[] | undefined) {

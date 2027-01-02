@@ -6350,6 +6350,10 @@ msgstr "Games"
 msgid "Games in your library can't be filtered by this yet"
 msgstr "Games in your library can't be filtered by this yet"
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Games in your library can't be sorted by stars yet"
+msgstr "Games in your library can't be sorted by stars yet"
+
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Games the catalog doesn't place on a console are under Other. Pick their console here."
 msgstr "Games the catalog doesn't place on a console are under Other. Pick their console here."
@@ -14159,6 +14163,10 @@ msgstr "Standalone games"
 #: ../ui/src/app-details.tsx
 msgid "Stars"
 msgstr "Stars"
+
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
+msgstr "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
 
 #: ../ui/src/app-details.tsx
 msgid "Stars on Codeberg"

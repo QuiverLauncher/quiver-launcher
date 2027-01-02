@@ -37,6 +37,8 @@ export type LibraryFilter = "notInLibrary" | "inLibrary" | "all";
  * `library` is the library as TV mode shows it; `catalog` the catalog's pages
  * seen as apps, which it narrowed itself: they're a part of its list, so nothing is filtered out of them here.
  * `matches`: Discover's filters on a library game, all of which are at hand.
+ * `order` "catalog": an order only the catalog knows (stars). Each library game is then where the catalog lists it, and
+ * not shown before its page comes; one the catalog doesn't list comes last, once `whole` says every page is in.
  */
 export function discoverApps(
   library: readonly TvApp[],
@@ -45,6 +47,7 @@ export function discoverApps(
   matches: (app: TvApp) => boolean = () => true,
   kept: ReadonlySet<string> = new Set(),
   keptMine: ReadonlySet<string> = new Set(),
+  { order = "library", whole = false }: { order?: "library" | "catalog"; whole?: boolean } = {},
 ): TvApp[] {
   const ids = new Set(library.map((a) => a.id));
   // The library's: not in its tabs, or got here from among them. The catalog's: not in the library, or got here from it.
@@ -52,7 +55,11 @@ export function discoverApps(
   const theirs = catalog.filter((a) => !ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id)));
   if (filter === "inLibrary") return mine;
   if (filter === "notInLibrary") return theirs;
-  return [...mine, ...theirs];
+  if (order === "library") return [...mine, ...theirs];
+  const here = new Map([...theirs, ...mine].map((a) => [a.id, a]));
+  const listed = catalog.flatMap((a) => here.get(a.id) ?? []);
+  const places = new Set(listed.map((a) => a.id));
+  return [...listed, ...(whole ? mine.filter((a) => !places.has(a.id)) : [])];
 }
 
 export type DownloadRow = { kind: "updateAll"; apps: TvApp[] } | { kind: "app"; app: TvApp; status: "active" | "queued" | "failed" | "done" };
