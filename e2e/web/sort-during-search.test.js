@@ -238,6 +238,8 @@ const search = async (s, text) => {
   await s.page.keyboard.press("Enter");
   await s.page.locator(".tv-osk").waitFor({ state: "detached" });
   await s.page.locator(".tv-filter-summary .searched").waitFor();
+  // All of it asked for: a slow typist's first letters are a search too, which can find the same first app.
+  await s.until(() => searched(s, "apps", text).length > 0);
 };
 const openFilter = async (s) => (await s.tap("West"), await s.page.locator(".tv-dropdown").waitFor());
 const closeFilter = async (s) => (await s.tap("East"), await s.page.locator(".tv-dropdown").waitFor({ state: "detached" }));
