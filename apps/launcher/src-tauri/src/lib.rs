@@ -1516,8 +1516,9 @@ async fn saves_move_undo(data: State<'_, Data>, but: Vec<String>) -> Result<(), 
 async fn saves_restore_plan(data: State<'_, Data>, of: SavesOf, name: String) -> Result<Vec<saves::Shown>, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
     let state = saves::state(&store);
-    let (known, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (known, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let moved = saves::moves(&of.locations, os, &known);
+    let known = saves::trusted(&state, &known, from);
     saves::restore_plan(&store, &name, &roots, &saves::chosen_abs(&state), &saves::Trust { known: &known, confirmed: &[], names: &of.names, moved: &moved })
 }
 
@@ -1550,16 +1551,21 @@ fn saves_put_back(data: &Data, of: &SavesOf, name: &str, confirmed: &[String], a
         return Ok(None);
     }
     let moved = saves::moves(&of.locations, os, &known);
-    let trust = saves::Trust { known: &known, confirmed, names: &of.names, moved: &moved };
+    let trusted = saves::trusted(&state, &known, from);
+    let trust = saves::Trust { known: &trusted, confirmed, names: &of.names, moved: &moved };
     let abs = saves::chosen_abs(&state);
     saves_reach(&store, &state, &known)?;
     // Only the places the backup really has, whatever the window sent.
     let agreed: Vec<String> =
         saves::restore_plan(&store, name, &roots, &abs, &trust)?.into_iter().map(|p| p.template).filter(|t| confirmed.contains(t)).collect();
+    let restored = saves::places_of(&store, name);
     let put = saves::restore(&store, name, &roots, &abs, &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "restore", os }, &trust)?;
     saves_settle(&store, &state, &known)?;
+    let widened = saves::widen(&mut state, &known, &restored, &roots);
     if !agreed.is_empty() {
         state.found = saves::merge(&state.found, &agreed);
+    }
+    if widened || !agreed.is_empty() {
         saves::set_state(&store, &state)?;
     }
     Ok(Some(put))
@@ -1588,6 +1594,49 @@ fn a_folder_that_came_to_wait_is_only_restored_into_by_hand() {
     std::fs::write(&save, "here").unwrap();
     std::fs::write(dir.path().join("settings.json"), "{}").unwrap();
     assert_eq!(saves_put_back(&data, &of, &copy.name, &[], true), Ok(Some(1)), "the setting off: as ever");
+}
+
+#[cfg(test)]
+#[test]
+fn saves_put_back_from_before_a_folder_gave_way_stay_backed_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data(dir.path().into(), std::sync::Mutex::new(dir.path().join("Apps")));
+    let of: SavesOf = serde_json::from_value(serde_json::json!({ "id": "b", "folder": "Game" })).unwrap();
+    let app = dir.path().join("Apps/Game/data");
+    let write = |path: &str| {
+        std::fs::create_dir_all(app.join(path).parent().unwrap()).unwrap();
+        std::fs::write(app.join(path), path).unwrap();
+    };
+    let (roots, store, os) = saves_at(&data, &of).unwrap();
+    let wide = vec!["app/data".to_string()];
+    let narrow = saves::State { found: vec!["app/data/new/saves".into()], narrowed: wide.clone(), ..Default::default() };
+    let stamp = saves::Stamp { app: "b", version: None, reason: "played", os };
+    let tracked = || {
+        let state = saves::state(&store);
+        let now = saves::backup(&store, &state.found, &roots, &[], &stamp).unwrap();
+        (state.found, now.map(|b| b.files))
+    };
+    // The saves were elsewhere in the wide folder when it was backed up.
+    write("old/saves/a.sav");
+    let old = saves::backup(&store, &wide, &roots, &[], &stamp).unwrap().unwrap();
+    // The oldest there is, which makes way for the backup a restore makes first.
+    for n in 1..saves::KEEP {
+        write(&format!("old/saves/{n}.sav"));
+        saves::backup(&store, &wide, &roots, &[], &stamp).unwrap().unwrap();
+    }
+    std::fs::remove_dir_all(app.join("old")).unwrap();
+    write("new/saves/b.sav");
+    saves::set_state(&store, &narrow).unwrap();
+    assert_eq!(saves_put_back(&data, &of, &old.name, &[], true), Ok(Some(1)));
+    assert!(app.join("old/saves/a.sav").exists());
+    assert_eq!(tracked(), (wide.clone(), Some(1)), "the folder around them is a place again");
+    // One whose saves are all in the places now changes nothing.
+    std::fs::remove_dir_all(app.join("old")).unwrap();
+    write("new/saves/b.sav");
+    let same = saves::backup(&store, &wide, &roots, &[], &stamp).unwrap().unwrap();
+    saves::set_state(&store, &narrow).unwrap();
+    assert_eq!(saves_put_back(&data, &of, &same.name, &[], true), Ok(Some(1)));
+    assert_eq!(saves::state(&store), narrow);
 }
 
 /// Removes one of an app's backups.
@@ -1750,9 +1799,7 @@ async fn saves_played(data: State<'_, Data>, running: State<'_, Running>, watchi
     let mut state = saves::state(&store);
     let watch = watching.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&of.id);
     if let Some(watch) = watch {
-        let found = saves::merge(&state.found, &saves::watch_end(watch, &roots));
-        if found != state.found {
-            state.found = found;
+        if saves::learn(&mut state, watch, &roots) {
             saves::set_state(&store, &state)?;
         }
     }
@@ -2059,7 +2106,8 @@ async fn saves_folder_take(data: State<'_, Data>, of: SavesOf, folder: String, n
 #[tauri::command]
 async fn saves_to_report(data: State<'_, Data>, of: SavesOf) -> Result<SavesReport, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
-    let places = if saves::catalog_templates(&of.locations, os).is_empty() { saves::to_report(&saves::state(&store), &roots) } else { vec![] };
+    let places =
+        if saves::catalog_templates(&of.locations, os).is_empty() { saves::to_report(&saves::state(&store), &roots, &account_names(&roots)) } else { vec![] };
     Ok(SavesReport { os, places })
 }
 

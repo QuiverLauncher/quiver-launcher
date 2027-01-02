@@ -370,7 +370,7 @@ describe("InputRouter", () => {
 
   it("notifies onRelease listeners when an action is released", () => {
     const router = new InputRouter();
-    const released: InputAction[] = [];
+    const released: (InputAction | null)[] = [];
     const off = router.onRelease((a) => released.push(a));
     router.push(handler().h);
     router.dispatch(press("tabNext"));
