@@ -11,7 +11,7 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { cutOff, openPhone, sideways, squeezed, zoomable } from "./phone.js";
+import { cutOff, openPhone, sideways, squeezed, tapAreas, zoomable } from "./phone.js";
 
 const shots = join(import.meta.dirname, "phone-screenshots");
 
@@ -346,6 +346,14 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Games" }).tap();
     await page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name: "Recomps" }).tap();
     await until(shown, "app-51,app-52");
+    // Each filter control on the page is large enough for a finger, those on two lines too; not the page's own tools (Refresh, View options, Submit).
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.waitForTimeout(200);
+    const controls = await tapAreas(page, ".shell > main :has(> .browse-sticky) :is(button, select, input):not(article *, .tool, .announcement *)");
+    for (const name of ["Filters", "Games", "Remove filter Recomps", "Clear all", "All games", "Original", "Sort", "Group by game"]) assert.ok(controls.some((c) => c.name === name), `${name} isn't measured`);
+    // A point is rounded to a whole pixel, so 44 can read as a little less.
+    assert.deepEqual(controls.filter((c) => c.width < 43.5 || c.height < 43.5), [], "too small for a finger");
+    await page.evaluate(() => document.querySelector(".shell > main").scrollTo(0, 0));
     for (const width of [360, 390, 412]) {
       await page.setViewportSize({ width, height: 780 });
       await page.waitForTimeout(200);

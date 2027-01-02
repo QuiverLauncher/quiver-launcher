@@ -704,12 +704,12 @@ msgstr ""
 #. Catalog filter that's on: apps for at least this many players online
 #: ../ui/src/catalog-filters.tsx
 msgid "{count}+ players, online"
-msgstr ""
+msgstr "{count}명 이상, 온라인"
 
 #. Catalog filter that's on: apps for at least this many players on one device
 #: ../ui/src/catalog-filters.tsx
 msgid "{count}+ players, same device"
-msgstr ""
+msgstr "{count}명 이상, 같은 기기"
 
 #. A mod's newer version: v1.3 is out
 #: ../../apps/launcher/src/mods.tsx
@@ -1034,7 +1034,7 @@ msgstr "{total}개 중 {n}번째"
 #. Catalog filter: at least this many players
 #: ../ui/src/catalog-filters.tsx
 msgid "{n}+"
-msgstr ""
+msgstr "{n}+"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} (this computer)"
@@ -1253,7 +1253,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "{name}'s profile"
-msgstr ""
+msgstr "{name}의 프로필"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
@@ -1311,7 +1311,7 @@ msgstr "{placed, plural, other {직접 고른 폴더에 있는 앱 #개는 그�
 #. A platform and a processor together, as in Linux ARM64
 #: ../ui/src/catalog-filters.tsx
 msgid "{platform} {name}"
-msgstr ""
+msgstr "{platform} {name}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{playlistName} (copy)"
@@ -1888,7 +1888,7 @@ msgstr "{active} 활동"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "Active filters"
-msgstr ""
+msgstr "적용된 필터"
 
 #. Button that adds an app installed here to the library
 #. Button that adds an app to the library without installing it
@@ -2247,7 +2247,7 @@ msgstr ""
 #. Under the Games tab: every kind of game
 #: ../ui/src/catalog-filters.tsx
 msgid "All games"
-msgstr ""
+msgstr "모든 게임"
 
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 msgid "All library games"
@@ -2435,12 +2435,12 @@ msgstr "다른 Proton…"
 #. Discover's Filter: nothing picked under Graphics, Features, VR and dual screen, or Players
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any"
-msgstr ""
+msgstr "상관없음"
 
 #. Discover's Filter: no processor picked
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any architecture"
-msgstr ""
+msgstr "모든 아키텍처"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any format"
@@ -2450,11 +2450,11 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any genre"
-msgstr ""
+msgstr "모든 장르"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any reviews"
-msgstr ""
+msgstr "모든 리뷰"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any source"
@@ -2483,7 +2483,7 @@ msgstr ""
 #. Download format filter: Android .apk package
 #: ../ui/src/catalog-filters.tsx
 msgid "APK"
-msgstr ""
+msgstr "APK"
 
 #. Library card artwork source: show the app/port's own artwork
 #. Which name is the large one on a library card: the app's (the port's)
@@ -2550,7 +2550,7 @@ msgstr "모양 다크 모드 라이트 모드 색상 테마"
 #. Download format filter: Linux AppImage package
 #: ../ui/src/catalog-filters.tsx
 msgid "AppImage"
-msgstr ""
+msgstr "AppImage"
 
 #. Releases filters' Make global button after being pressed
 #: ../ui/src/releases.tsx
@@ -2563,7 +2563,6 @@ msgstr ""
 msgid "Apply to all {0} ports of {1}"
 msgstr ""
 
-#. Catalog view showing individual ports and apps
 #. Library view preset: organize library as individual apps/ports (app names and port artwork)
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
@@ -2571,7 +2570,6 @@ msgstr ""
 #: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
 #: ../../apps/launcher/src/view.ts
-#: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "앱"
 
@@ -2705,12 +2703,12 @@ msgstr ""
 #. Discover's Filter: the processors an app has downloads for
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Architecture"
-msgstr ""
+msgstr "아키텍처"
 
 #. Download format filter: compressed archive files
 #: ../ui/src/catalog-filters.tsx
 msgid "Archive (.zip, .7z, .tar)"
-msgstr ""
+msgstr "압축 파일 (.zip, .7z, .tar)"
 
 #. Download format: an archive Quiver unpacks into the app's folder
 #: ../../apps/launcher/src/app-files.tsx
@@ -2731,12 +2729,12 @@ msgstr ""
 #. Processor filter: older 32-bit ARM processors
 #: ../ui/src/catalog-filters.tsx
 msgid "ARM (32-bit)"
-msgstr ""
+msgstr "ARM(32비트)"
 
 #. Processor filter: 64-bit ARM processors
 #: ../ui/src/catalog-filters.tsx
 msgid "ARM64"
-msgstr ""
+msgstr "ARM64"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Artwork & title"
@@ -3233,16 +3231,6 @@ msgstr "게임을 가져오는 중…"
 msgid "Browse"
 msgstr "둘러보기"
 
-#. Toggle between Apps and Games in the catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search as"
-msgstr ""
-
-#. Tooltip on the Apps toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search individual ports, recompilations, remakes, and tools"
-msgstr ""
-
 #. Settings: short description under the SteamGridDB heading
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Browse custom artwork from SteamGridDB"
@@ -3254,11 +3242,6 @@ msgstr "{name} 폴더 찾아보기"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Browse the catalog, player reviews, and discussions on the web."
-msgstr ""
-
-#. Tooltip on the Games toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse the original games, then see all the ways to play each one"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -3352,7 +3335,7 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "By {0}"
-msgstr ""
+msgstr "제작: {0}"
 
 #. Who made a mod
 #: ../../apps/launcher/src/mods.tsx
@@ -3608,7 +3591,7 @@ msgstr "카탈로그 태그"
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Category"
-msgstr ""
+msgstr "카테고리"
 
 #. Heading of a README's caution callout, as on GitHub
 #: ../ui/src/index.tsx
@@ -4248,7 +4231,7 @@ msgstr "모두 지우기"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Clear all filters"
-msgstr ""
+msgstr "모든 필터 지우기"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Clear browser cache"
@@ -4477,7 +4460,7 @@ msgstr "클라우드 세이브 사용량"
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Co-op"
-msgstr ""
+msgstr "협동"
 
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/readme-chapters.tsx
@@ -5240,7 +5223,7 @@ msgstr "실행 실패"
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "DirectX"
-msgstr ""
+msgstr "DirectX"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "disc image"
@@ -5334,7 +5317,7 @@ msgstr ""
 #. Download format filter: macOS .dmg disk image
 #: ../ui/src/catalog-filters.tsx
 msgid "DMG"
-msgstr ""
+msgstr "DMG"
 
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
@@ -5555,7 +5538,7 @@ msgstr ""
 #. Catalog filter: devices with two screens, such as some handhelds
 #: ../ui/src/catalog-filters.tsx
 msgid "Dual screen"
-msgstr ""
+msgstr "듀얼 스크린"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "e.g. --fullscreen"
@@ -5781,7 +5764,7 @@ msgstr "근거"
 #. Download format filter: Windows .exe executable or installer
 #: ../ui/src/catalog-filters.tsx
 msgid "EXE"
-msgstr ""
+msgstr "EXE"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Executable"
@@ -5875,7 +5858,7 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Features"
-msgstr ""
+msgstr "기능"
 
 #. Heading over a port's features, as Widescreen or Controller support
 #: ../../apps/launcher/src/detail.tsx
@@ -5989,7 +5972,7 @@ msgstr "필터"
 #. Button on a phone that opens the catalog's filters, with how many are on
 #: ../ui/src/catalog-filters.tsx
 msgid "Filters ({count})"
-msgstr ""
+msgstr "필터({count})"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Filters on"
@@ -6059,7 +6042,7 @@ msgstr ""
 #. Download format filter: Linux Flatpak bundle
 #: ../ui/src/catalog-filters.tsx
 msgid "Flatpak"
-msgstr ""
+msgstr "Flatpak"
 
 #. Setting: the folder of the player's own that save backups are also kept in
 #: ../../apps/launcher/src/App.tsx
@@ -6358,7 +6341,6 @@ msgid "Gameplay video"
 msgstr ""
 
 #. Catalog tab: ports of games, and standalone games
-#. Catalog view grouping results by original game
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
@@ -6368,17 +6350,16 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 #: ../../apps/launcher/src/view.ts
 #: ../ui/src/catalog-filters.tsx
-#: ../ui/src/game.tsx
 msgid "Games"
 msgstr "게임"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Games in your library can't be filtered by this yet"
-msgstr ""
+msgstr "라이브러리에 있는 게임은 아직 이 필터로 거를 수 없어요"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Games in your library can't be sorted by stars yet"
-msgstr ""
+msgstr "라이브러리에 있는 게임은 아직 별 개수로 정렬할 수 없어요"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Games the catalog doesn't place on a console are under Other. Pick their console here."
@@ -6426,7 +6407,7 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Genre"
-msgstr ""
+msgstr "장르"
 
 #: ../ui/src/game.tsx
 msgid "Genres and play modes"
@@ -6569,11 +6550,11 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Graphics"
-msgstr ""
+msgstr "그래픽"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Graphics, RetroAchievements, saves, Portable, VR, dual screen and players are only known for the whole catalog. Under Games, pick Not installed or Not in library."
-msgstr ""
+msgstr "그래픽, RetroAchievements, 저장, 포터블, VR, 듀얼 스크린, 플레이어 정보는 전체 카탈로그에서만 알 수 있어요. 게임에서 설치 안 됨 또는 라이브러리에 없음을 선택하세요."
 
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
@@ -6730,7 +6711,7 @@ msgstr "숨긴 앱"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Hidden apps can't be filtered by graphics, RetroAchievements, saves, Portable, VR, dual screen or players yet. Take those filters off to see them."
-msgstr ""
+msgstr "숨긴 앱은 아직 그래픽, RetroAchievements, 저장, 포터블, VR, 듀얼 스크린, 플레이어로 필터링할 수 없어요. 숨긴 앱을 보려면 해당 필터를 해제하세요."
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -6805,7 +6786,7 @@ msgstr "닫은 공지 숨기기"
 #. Catalog filter: leaves out apps that can't be played without two screens
 #: ../ui/src/catalog-filters.tsx
 msgid "Hide dual screen only"
-msgstr ""
+msgstr "듀얼 스크린 전용 숨기기"
 
 #: ../ui/src/feedback.tsx
 msgid "Hide fixed"
@@ -6907,7 +6888,7 @@ msgstr ""
 #. Catalog filter: leaves out apps that can't be played without a VR headset
 #: ../ui/src/catalog-filters.tsx
 msgid "Hide VR only"
-msgstr ""
+msgstr "VR 전용 숨기기"
 
 #. Setting: in full screen, the Minimize and Close window buttons are hidden
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -8077,12 +8058,12 @@ msgstr "키 키보드 버튼 단축키 키 설정"
 #. Names the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
 #: ../ui/src/catalog-filters.tsx
 msgid "Kind of game"
-msgstr ""
+msgstr "게임 종류"
 
 #. Before the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
 #: ../ui/src/catalog-filters.tsx
 msgid "Kind:"
-msgstr ""
+msgstr "종류:"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Language"
@@ -8451,7 +8432,7 @@ msgstr "목록"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "List every app instead"
-msgstr ""
+msgstr "대신 모든 앱 보기"
 
 #. Tooltip on a library layout's button: after its icon
 #: ../../apps/launcher/src/tooltips.ts
@@ -8465,7 +8446,7 @@ msgstr ""
 
 #: ../ui/src/catalog-filters.tsx
 msgid "List the original games, each with all the ways to play it"
-msgstr ""
+msgstr "원본 게임을 각각의 모든 플레이 방법과 함께 표시해요"
 
 #. Library view option: how wide the List layout's list of names is
 #. Library view option: how wide the List layout's list of names is
@@ -8576,7 +8557,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Local multiplayer"
-msgstr ""
+msgstr "로컬 멀티플레이"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -8885,7 +8866,7 @@ msgstr "메뉴"
 #. Graphics filter: Apple's graphics API. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "Metal"
-msgstr ""
+msgstr "Metal"
 
 #. Library view option, Banners: under the search, over the library
 #. Library view option, Search bar place: in the middle
@@ -8940,7 +8921,7 @@ msgstr ""
 #. Catalog filter under Players, before Co-op and Split-screen
 #: ../ui/src/catalog-filters.tsx
 msgid "Modes"
-msgstr ""
+msgstr "플레이 방식"
 
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -8990,16 +8971,16 @@ msgstr ""
 #. placeholder {0}: developer.name
 #: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "More by {0}"
-msgstr ""
+msgstr "{0}의 다른 앱"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "More filters"
-msgstr ""
+msgstr "필터 더 보기"
 
 #. The More filters button, with how many of its filters are on
 #: ../ui/src/catalog-filters.tsx
 msgid "More filters, {count} on"
-msgstr ""
+msgstr "필터 더 보기, {count}개 적용됨"
 
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
@@ -9069,11 +9050,11 @@ msgstr "관련성 높은 순"
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Most starred"
-msgstr ""
+msgstr "별 많은 순"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Most ways to play"
-msgstr ""
+msgstr "플레이 방법 많은 순"
 
 #: ../ui/src/index.tsx
 msgid "Mostly AI"
@@ -9311,7 +9292,7 @@ msgstr "옮기는 중…"
 #. Download format filter: Windows .msi installer package
 #: ../ui/src/catalog-filters.tsx
 msgid "MSI"
-msgstr ""
+msgstr "MSI"
 
 #. Library view option under Combine same game: how multi-game packs appear
 #: ../../apps/launcher/src/library-view.tsx
@@ -10341,7 +10322,7 @@ msgstr "컨트롤러 연결 시 TV 모드 제안"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "Often taken from the original game, so a port can differ."
-msgstr ""
+msgstr "원본 게임의 정보인 경우가 많아 포트와 다를 수 있어요."
 
 #. Accept the usage data notice
 #: ../../apps/launcher/src/App.tsx
@@ -10420,7 +10401,7 @@ msgstr ""
 #. Catalog filter under Players: how many can play over the internet
 #: ../ui/src/catalog-filters.tsx
 msgid "Online"
-msgstr ""
+msgstr "온라인"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online co-op"
@@ -10430,7 +10411,7 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Online multiplayer"
-msgstr ""
+msgstr "온라인 멀티플레이"
 
 #. Tooltip in the library's View options on Names and Name lines, greyed out in the Simple layout
 #: ../../apps/launcher/src/library-view.tsx
@@ -10439,7 +10420,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Only by {developer}"
-msgstr ""
+msgstr "{developer}의 앱만"
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Only each file's name, size and hash are sent. The file never leaves your computer."
@@ -10621,7 +10602,7 @@ msgstr "TV 모드 열기"
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "OpenGL"
-msgstr ""
+msgstr "OpenGL"
 
 #: ../ui/src/membership.tsx
 msgid "Opening billing…"
@@ -10642,7 +10623,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Opens quiverlauncher.com in your browser"
-msgstr ""
+msgstr "브라우저에서 quiverlauncher.com을 열어요"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Opens the game's folder on the desktop"
@@ -10680,12 +10661,12 @@ msgstr ""
 #. Catalog filter under Games: games of their own, which aren't ports of another
 #: ../ui/src/catalog-filters.tsx
 msgid "Original"
-msgstr ""
+msgstr "오리지널"
 
 #. Catalog filter that's on: games of their own, which aren't ports of another
 #: ../ui/src/catalog-filters.tsx
 msgid "Original games"
-msgstr ""
+msgstr "오리지널 게임"
 
 #. A kind of video
 #. Library section for apps with no console, maker, game or developer
@@ -10860,7 +10841,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Pick fewer consoles to sort by stars"
-msgstr ""
+msgstr "별 개수로 정렬하려면 콘솔을 더 적게 선택하세요"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Pick how your library starts. You can fine-tune every detail anytime in Settings or the Library view menu."
@@ -11149,7 +11130,7 @@ msgstr ""
 #. Catalog filter: how many can play together, and how
 #: ../ui/src/catalog-filters.tsx
 msgid "Players"
-msgstr ""
+msgstr "플레이어"
 
 #. A shelf on the catalog's front page: the apps players rated best
 #: ../ui/src/discover.tsx
@@ -11241,7 +11222,7 @@ msgstr "포트"
 #. Catalog filter: apps that keep all their files in their own folder
 #: ../ui/src/catalog-filters.tsx
 msgid "Portable"
-msgstr ""
+msgstr "포터블"
 
 #. A shelf on Browse's front page: apps for handhelds (PSP, Vita, DS, 3DS, Game Boy)
 #: ../../apps/launcher/src/discover.tsx
@@ -11457,7 +11438,7 @@ msgstr "빠른 실행"
 #. Catalog filter: apps where the player can save at any moment
 #: ../ui/src/catalog-filters.tsx
 msgid "Quick save or save state"
-msgstr ""
+msgstr "빠른 저장 또는 상태 저장"
 
 #. Item in the launcher's menu in the Windows system tray: closes the launcher
 #: ../../apps/launcher/src/desktop-presence.ts
@@ -12011,12 +11992,12 @@ msgstr "최근 업데이트"
 #. Catalog filter: ports made by recompiling the original game
 #: ../ui/src/catalog-filters.tsx
 msgid "Recomps"
-msgstr ""
+msgstr "리컴파일"
 
 #. Catalog filter: ports that remake the game in a new engine
 #: ../ui/src/catalog-filters.tsx
 msgid "Recreations"
-msgstr ""
+msgstr "리크리에이션"
 
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
@@ -12561,7 +12542,7 @@ msgstr "복원했습니다."
 #. Catalog filter: apps that work with the RetroAchievements service. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "RetroAchievements"
-msgstr ""
+msgstr "RetroAchievements"
 
 #. Controller hint: tries a failed download again
 #: ../../apps/launcher/src/tv/views/tileActions.ts
@@ -12601,7 +12582,7 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Reviews"
-msgstr ""
+msgstr "리뷰"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Reviews aren't available"
@@ -12698,7 +12679,7 @@ msgstr ""
 #: ../ui/src/app-details.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Runs on"
-msgstr ""
+msgstr "실행 환경"
 
 #: ../ui/src/feedback.tsx
 msgid "Runs poorly, major issues"
@@ -12722,7 +12703,7 @@ msgstr "시스템 설정과 동일"
 #. Catalog filter under Players: how many can play on one computer, phone or console
 #: ../ui/src/catalog-filters.tsx
 msgid "Same device"
-msgstr ""
+msgstr "같은 기기"
 
 #. Game genre filter label
 #: ../ui/src/game.tsx
@@ -12998,7 +12979,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search individual apps instead"
-msgstr ""
+msgstr "대신 개별 앱 검색"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Search LaunchBox"
@@ -13015,11 +12996,11 @@ msgstr "모드 검색"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search original games instead"
-msgstr ""
+msgstr "대신 원본 게임 검색"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search original games…"
-msgstr ""
+msgstr "원본 게임 검색…"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Search results"
@@ -13135,7 +13116,7 @@ msgstr "다운로드 보기"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "See everything by {name} in Discover"
-msgstr ""
+msgstr "탐색에서 {name}의 모든 앱 보기"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "See it in the catalog"
@@ -13549,7 +13530,7 @@ msgstr ""
 #. placeholder {0}: options.length
 #: ../ui/src/catalog-filters.tsx
 msgid "Show all {0}"
-msgstr ""
+msgstr "{0}개 모두 보기"
 
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Show all {hidden} advanced settings"
@@ -13755,7 +13736,7 @@ msgstr "Quiver Launcher 3 폴더가 어디 있는지 알려 주면 앱과 함께
 #. Button that closes the catalog's filters on a phone, to the list they leave
 #: ../ui/src/catalog-filters.tsx
 msgid "Show results"
-msgstr ""
+msgstr "결과 보기"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Show setup chips beside Play"
@@ -14004,7 +13985,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Single-player"
-msgstr ""
+msgstr "싱글 플레이"
 
 #. TV mode setting: the launcher's interface size
 #: ../../apps/launcher/src/tv/views/Settings.tsx
@@ -14090,12 +14071,12 @@ msgstr ""
 #. Graphics filter: drawn by the processor, with no graphics card needed
 #: ../ui/src/catalog-filters.tsx
 msgid "Software"
-msgstr ""
+msgstr "소프트웨어"
 
 #. Catalog filter that's on: apps the processor can draw, with no graphics card needed
 #: ../ui/src/catalog-filters.tsx
 msgid "Software graphics"
-msgstr ""
+msgstr "소프트웨어 그래픽"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Some apps have their own launcher window for settings, controllers and mods."
@@ -14184,7 +14165,7 @@ msgstr "소스"
 #. Catalog filter: ports made from a game's source code, decompilations too
 #: ../ui/src/catalog-filters.tsx
 msgid "Source ports"
-msgstr ""
+msgstr "소스 포트"
 
 #. On-screen keyboard: the space bar, and the controller hint that types a space
 #. On-screen keyboard: the space bar, and the controller hint that types a space
@@ -14219,7 +14200,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Split-screen"
-msgstr ""
+msgstr "화면 분할"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Split-screen co-op"
@@ -14255,7 +14236,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
-msgstr ""
+msgstr "별 개수는 전체 카탈로그에서만 알 수 있어요. 게임에서 설치 안 됨 또는 라이브러리에 없음을 선택하세요."
 
 #: ../ui/src/app-details.tsx
 msgid "Stars on Codeberg"
@@ -14575,18 +14556,18 @@ msgstr "제안된 폴더"
 #. Catalog filter that's on: apps that can use two screens, or need them
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports dual screen"
-msgstr ""
+msgstr "듀얼 스크린 지원"
 
 #. After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it
 #. After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports it"
-msgstr ""
+msgstr "지원"
 
 #. Catalog filter that's on: apps that can be played with a VR or XR headset, or need one
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports VR / XR"
-msgstr ""
+msgstr "VR / XR 지원"
 
 #. Game genre filter label
 #: ../ui/src/game.tsx
@@ -15852,7 +15833,7 @@ msgstr "폴더의 전체 경로를 입력하거나 찾아보기…로 골라 주
 #. Catalog filter that's on: several project types at once, as in Type: Port, Tool
 #: ../ui/src/catalog-filters.tsx
 msgid "Type: {types}"
-msgstr ""
+msgstr "유형: {types}"
 
 #. Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks
 #: ../../apps/launcher/src/settings-heading.tsx
@@ -16628,17 +16609,17 @@ msgstr "볼륨"
 #. Catalog filter: virtual and mixed reality headsets
 #: ../ui/src/catalog-filters.tsx
 msgid "VR / XR"
-msgstr ""
+msgstr "VR / XR"
 
 #. Catalog filter: apps for a VR headset or for two screens
 #: ../ui/src/catalog-filters.tsx
 msgid "VR and dual screen"
-msgstr ""
+msgstr "VR 및 듀얼 스크린"
 
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "Vulkan"
-msgstr ""
+msgstr "Vulkan"
 
 #. Button: waits for the release to be verified instead of installing it now
 #. Button: waits for the release to be verified instead of installing it now
@@ -17136,16 +17117,16 @@ msgstr ""
 #. Processor filter: 64-bit Intel and AMD processors
 #: ../ui/src/catalog-filters.tsx
 msgid "x64"
-msgstr ""
+msgstr "x64"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "x64 is most PCs and Intel Macs. ARM64 is Apple silicon Macs, Windows on ARM, and most phones and Android handhelds."
-msgstr ""
+msgstr "x64는 대부분의 PC와 Intel Mac이에요. ARM64는 Apple Silicon Mac, ARM용 Windows, 대부분의 휴대폰과 Android 휴대용 게임기예요."
 
 #. Processor filter: older 32-bit Intel and AMD processors
 #: ../ui/src/catalog-filters.tsx
 msgid "x86 (32-bit)"
-msgstr ""
+msgstr "x86(32비트)"
 
 #: ../ui/src/membership.tsx
 msgid "Yearly"

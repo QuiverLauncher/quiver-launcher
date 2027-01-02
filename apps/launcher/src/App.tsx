@@ -2074,7 +2074,7 @@ function BrowsePage({
       <span className="quiet-select relative inline-flex h-full items-center">
         <ArrowUpDown size={15} className="quiet-select-icon pointer-events-none absolute left-2.5 text-muted max-[600px]:hidden" aria-hidden="true" />
         <select
-          className={`h-full cursor-pointer appearance-none rounded-lg ${phone ? "border-0" : "border border-line"} bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5`}
+          className={`cursor-pointer appearance-none rounded-lg ${phone ? "-my-px h-11 border-0" : "h-full border border-line"} bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5`}
           aria-label={t({ message: "Sort", comment: "The order the catalog's apps are listed in" })}
           value={searching ? "" : gamesMode ? gameSort : (filters.sort ?? "added")}
           disabled={searching}
@@ -2126,7 +2126,7 @@ function BrowsePage({
     <div className={`flex items-center gap-2 ${phone ? "mt-1" : "mb-5 flex-wrap"}`}>
       <ActiveFilterChips chips={chips} onClearAll={clearAll} touch={phone} className={phone ? "min-w-0 flex-1" : ""} />
       {only && hidden.size > 0 && (
-        <button type="button" className="text-button shrink-0 rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => setSettings({ ...settings, browseHidden: undefined })}>
+        <button type="button" className={`text-button shrink-0 rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft ${phone ? "min-h-11" : ""}`} onClick={() => setSettings({ ...settings, browseHidden: undefined })}>
           <Plural value={hidden.size} one="Unhide # app" other="Unhide all # apps" />
         </button>
       )}
@@ -2135,11 +2135,12 @@ function BrowsePage({
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
     <BrowseTickArea shown={entries.map((e) => e.id)} selectable={outdated ? [] : undefined}>
-      {/* The tabs, the search and the tools, then the filters, from one edge of the grid to the other (catalog-filters.tsx). */}
+      {/* The tabs, the search and the tools, then the filters, from one edge of the grid to the other (catalog-filters.tsx).
+          On a phone its gap below is a margin, outside it: inside, it covers the top of the pills' tap area. */}
       <div ref={stickySentinel} className="pointer-events-none -mt-4 h-0 w-full" aria-hidden="true" />
-      <div ref={stickyBox} className="browse-sticky sticky -top-7 z-[6] pt-4 [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto in-[.tv-mode]:relative in-[.tv-mode]:top-auto" data-sticky-bar="0">
+      <div ref={stickyBox} className={`browse-sticky sticky -top-7 z-[6] pt-4 ${phone ? "mb-3" : ""} [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto in-[.tv-mode]:relative in-[.tv-mode]:top-auto`} data-sticky-bar="0">
       {/* Its backing once it's stuck at the top, fading out under it, as the library's. */}
-      <div ref={stickyShade} className="sticky-shade pointer-events-none absolute -inset-x-[var(--gutter)] -top-[60px] bottom-3 -z-10 bg-bg opacity-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']" aria-hidden="true" />
+      <div ref={stickyShade} className={`sticky-shade pointer-events-none absolute -inset-x-[var(--gutter)] -top-[60px] ${phone ? "bottom-0" : "bottom-3"} -z-10 bg-bg opacity-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']`} aria-hidden="true" />
       <div className="browse-head @container/browse-bar">
         {phone ? (
           <div className="browse-bar search-row mb-2 flex items-center gap-2.5">
@@ -2166,7 +2167,6 @@ function BrowsePage({
       </div>
       {phone && tabs}
       {phone && chipRow}
-      {phone && <div className="h-3" />}
       </div>
       {phone && (
         <>

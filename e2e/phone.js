@@ -167,6 +167,32 @@ export function cutOff(page) {
   });
 }
 
+/**
+ * How large an area a finger can press of each control `selector` finds, in px: what's under each point out from its
+ * middle, so what a `::before` adds counts, and what a neighbour or a bar over it covers doesn't.
+ */
+export function tapAreas(page, selector) {
+  return page.locator(selector).evaluateAll((all) =>
+    all
+      .filter((el) => el.getBoundingClientRect().height > 0)
+      .map((el) => {
+        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const r = el.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        const on = (px, py) => {
+          const hit = document.elementFromPoint(px, py);
+          return Boolean(hit) && (el.contains(hit) || hit.closest("label")?.control === el);
+        };
+        const reach = (dx, dy) => {
+          let px = 0;
+          while (px < 500 && on(x + dx * (px + 0.1), y + dy * (px + 0.1))) px += 0.1;
+          return px;
+        };
+        return { name: el.getAttribute("aria-label") ?? el.textContent, width: reach(-1, 0) + reach(1, 0), height: reach(0, -1) + reach(0, 1) };
+      }),
+  );
+}
+
 /** Whether the player can pinch to zoom: the viewport tag lets them. */
 export function zoomable(page) {
   return page.evaluate(() => {
