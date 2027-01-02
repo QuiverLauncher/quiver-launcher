@@ -179,6 +179,57 @@ test("no offer with usage data off, nor when there's nothing to tell", async () 
   }
 });
 
+test("the values shown keep their spaces, on the desktop and in TV mode, and wrap in a narrow window", async () => {
+  const spaced = { ...body, places: ["app/Slot  Two", " app/ends with two  "], chosen: `documents/Harbor   Lights/${"long-name".repeat(15)}` };
+  for (const tv of [false, true]) {
+    const s = await open({ settings: ASK, correction: spaced, tv });
+    try {
+      await s.page.setViewportSize({ width: 760, height: 600 });
+      await s.question();
+      await s.page.getByText(/^Choose another folder/).click();
+      await s.page.getByText("Save folder set").waitFor();
+      assert.deepEqual(await s.shown(), values(spaced));
+      const over = await s.page.locator("dl").evaluate((dl) => dl.scrollWidth - dl.clientWidth);
+      const [line, long] = await Promise.all(["App", "Your folder"].map((label) => s.page.locator("dl > div", { has: s.page.getByText(label, { exact: true }) }).locator("dd").evaluate((dd) => dd.clientHeight)));
+      assert.ok(over <= 0 && long > line, `wraps inside: ${over} over, ${long} of ${line} high`);
+      // Each space takes up room on screen.
+      const width = (text) => s.page.locator("dd span").evaluateAll((all, text) => { const r = document.createRange(); r.selectNodeContents(all.find((el) => el.textContent === text)); return r.getBoundingClientRect().width / text.length; }, text);
+      const [one, two] = [await width("test-port"), await width("app/Slot  Two")];
+      assert.ok(Math.abs(one - two) < 0.2, `${one} and ${two} a character`);
+    } finally {
+      await s.close();
+    }
+  }
+});
+
+test("the keys stay in the question: Tab and Shift+Tab go round it, and closing gives the focus back", async () => {
+  const s = await open({ settings: ASK });
+  const at = () => s.page.evaluate(() => { const el = document.activeElement; return el.closest('[role="dialog"]') ? (el.type === "checkbox" ? "box" : el.innerText.trim()) : `outside: ${el.tagName}`; });
+  const press = async (key) => (await s.page.keyboard.press(key), at());
+  try {
+    await s.page.setViewportSize({ width: 760, height: 600 });
+    const before = s.page.locator("article[data-slug] .card-open").first();
+    await before.focus();
+    await s.question();
+    const all = ["Open folder", "Choose another folder", "Use this folder", "Not now"];
+    for (const name of [...all, all[0]]) assert.equal(await press("Tab"), name);
+    assert.equal(await press("Shift+Tab"), "Not now");
+    for (const name of ["Use this folder", "Choose another folder"]) assert.equal(await press("Shift+Tab"), name);
+    await s.page.keyboard.press("Enter");
+    await s.form.waitFor();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      const went = [await press(key), await press(key), await press(key)];
+      assert.ok(went[0] !== went[1] && went[0] === went[2] && went.every((name) => ["box", "Done"].includes(name)), `${key}: ${went}`);
+    }
+    await s.form.getByRole("button", { name: "Done" }).focus();
+    await s.page.keyboard.press("Enter");
+    await s.dialog.waitFor({ state: "detached" });
+    await s.until(() => before.evaluate((el) => el === document.activeElement));
+  } finally {
+    await s.close();
+  }
+});
+
 test("TV mode with a controller: from the question and from the Saves drawer", async () => {
   const s = await open({ settings: ASK, tv: true });
   const focused = () => s.page.locator(".tv-save-correction .focused").innerText();

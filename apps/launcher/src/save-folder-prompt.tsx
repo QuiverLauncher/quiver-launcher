@@ -25,7 +25,7 @@ export function SaveFolderPrompt() {
   const { name, info, of, chosen } = asked;
   if (chosen)
     return (
-      <Dialog label={t`Save folder set`} onClose={chosen.close}>
+      <Dialog label={t`Save folder set`} onClose={chosen.close} keepsTab>
         <div className="save-folder-ask flex flex-col gap-3 px-6 pt-5 pb-6">
           <h2 className={DIALOG_TITLE_CLASS}>
             <Save size={18} aria-hidden="true" />
@@ -46,7 +46,7 @@ export function SaveFolderPrompt() {
   };
   const said = error ?? unopened;
   return (
-    <Dialog label={title} onClose={notNow}>
+    <Dialog label={title} onClose={notNow} keepsTab>
       <div className="save-folder-ask flex flex-col gap-3 px-6 pt-5 pb-6">
         <h2 className={DIALOG_TITLE_CLASS}>
           <Save size={18} aria-hidden="true" />

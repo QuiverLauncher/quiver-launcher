@@ -23,7 +23,7 @@ export function SaveCorrectionForm({ correction, close, buttonClass }: { correct
                 <dt className="text-muted">{label}</dt>
                 <dd className="m-0 flex flex-col font-mono text-fg select-text [overflow-wrap:anywhere]">
                   {values.map((value, i) => (
-                    <span key={i}>{value}</span>
+                    <span key={i} className="whitespace-break-spaces">{value}</span>
                   ))}
                 </dd>
               </div>

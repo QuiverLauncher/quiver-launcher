@@ -60,7 +60,7 @@ export function SaveCorrection({ correction, path, close }: { correction: Correc
                     <dt className="text-muted">{label}</dt>
                     <dd className="m-0 flex flex-col font-mono text-strong [overflow-wrap:anywhere]">
                       {values.map((value, i) => (
-                        <span key={i}>{value}</span>
+                        <span key={i} className="whitespace-break-spaces">{value}</span>
                       ))}
                     </dd>
                   </div>

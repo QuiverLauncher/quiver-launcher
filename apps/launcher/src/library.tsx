@@ -3301,6 +3301,8 @@ export const DialogPortalContext = createContext<HTMLElement | null | undefined>
 /**
  * A dialog: closes on Escape or outside. With `over`, opened from a floating panel (Popover) that stays open under it:
  * shown over the panel, which leaves its clicks, focus and Escape to it; closed, the focus goes back to what had it.
+ * With `keepsTab`, Tab goes round its own controls and never to what's behind it, and the focus goes back the same way:
+ * for one with nothing of its own drawn outside it (a menu, a picker).
  */
 export function Dialog({
   label,
@@ -3308,6 +3310,7 @@ export function Dialog({
   className,
   onClose,
   over,
+  keepsTab,
   children,
 }: {
   label: string;
@@ -3315,8 +3318,10 @@ export function Dialog({
   className?: string;
   onClose: () => void;
   over?: boolean;
+  keepsTab?: boolean;
   children: ReactNode;
 }) {
+  const box = useRef<HTMLElement>(null);
   const portalHost = useContext(DialogPortalContext);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -3324,14 +3329,28 @@ export function Dialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   useEffect(() => {
-    if (!over) return;
+    if (!keepsTab) return;
+    const onTab = (e: KeyboardEvent) => {
+      // One opened over it has the keys.
+      if (e.key !== "Tab" || [...document.querySelectorAll('[role="dialog"]')].at(-1) !== box.current) return;
+      e.preventDefault();
+      const all = [...box.current!.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href]")].filter((el) => !el.matches(":disabled") && el.getClientRects().length);
+      // From outside it (the page behind, or a control that went): the first, or the last going back.
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      all.at(e.shiftKey ? Math.max(at, 0) - 1 : (at + 1) % all.length)?.focus();
+    };
+    window.addEventListener("keydown", onTab);
+    return () => window.removeEventListener("keydown", onTab);
+  }, [keepsTab]);
+  useEffect(() => {
+    if (!over && !keepsTab) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
       // Unless something else took it as it closed (a download started from it, which closes the panel).
       const now = document.activeElement;
       if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
     };
-  }, [over]);
+  }, [over, keepsTab]);
   const scrolls = !className?.includes("overflow-hidden");
   const content = (
     <div
@@ -3340,6 +3359,7 @@ export function Dialog({
       {...closesOutside(onClose)}
     >
       <section
+        ref={box}
         className={`detail choose relative max-h-full min-w-0 max-w-full ${DIALOG_WIDTH[size]} ${scrolls ? "overflow-auto" : "flex flex-col overflow-hidden"} overscroll-contain rounded-xl border border-line bg-raised text-sm leading-normal text-fg shadow-[var(--shadow-dialog)] [overflow-wrap:anywhere]${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-label={label}
