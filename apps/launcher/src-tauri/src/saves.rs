@@ -2303,7 +2303,8 @@ pub fn watch_end(watch: Watch, roots: &Roots, found: &[String]) -> Seen {
         }
     }
     for list in [&mut named, &mut other, &mut wide] {
-        list.retain(|place| valid_template(place));
+        // A name with a `*` in it (Linux and macOS allow one) would read as a pattern.
+        list.retain(|place| valid_template(place) && !place.contains('*'));
     }
     Seen { places: outermost(&named, &other), wide: outermost(&[], &wide) }
 }
