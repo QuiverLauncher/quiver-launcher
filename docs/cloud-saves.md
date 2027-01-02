@@ -54,6 +54,45 @@ player can still restore any copy from the Saves tab.
 The check never holds an app back for long: when the account can't be reached within a few seconds, the app starts
 with the saves on the computer.
 
+## A `*` for a folder in the catalog
+
+A catalog location can name every folder in one with a `*`: `app/profiles/*/saves` is each profile's saves, and
+`app/profiles/*/modpacks/*/saves` each of its mod packs'. The rules are in `valid_template` (`saves.rs`), and the same
+on the website (`savePathError` and `sensitiveSaveError` in `convex/saveLocations.ts`):
+
+- The `*` is the folder's whole name, with at most two in a location, and never the last part. A `*` within the last
+  part (`saves/*.sav`) is a pattern for files, as before.
+- What's before it must be a folder that could be a location itself: not `data/*`, nor one every app shares
+  (`documents/My Games/*`). Staff name the app's own folder first. None for a folder picked on Android.
+
+On the computer (`expand`, `current`):
+
+- **Each folder is a place of its own.** A backup names it in full (`app/profiles/default/saves`) and never holds the
+  `*`, so a launcher from before this can restore it, and a backup naming a `*` is refused.
+- **Every rule for a place holds for what it stands for.** Links aren't followed from the first `*` on, in a backup or
+  a restore. Before it, the app's own folder may be a link (the app's folder itself, or the first folder that's its own
+  in the system's, like `.config/game`), and so may what's above it: players move a whole one to another disk. A link
+  below that is followed only while it leads to somewhere in that folder (`stays_in_own_folder`). Folders for keys are left out. The size and file limits of one place count for all its folders together.
+- **At most 16 places fit in a backup.** With more, no backup is made and the Saves tab says the folder is too big:
+  a profile is never left out unsaid.
+- **A restore touches only the folders the backup names.** A profile made since, or only on this computer, stays as it
+  is. So a profile deleted on one computer comes back from another that still has it.
+- **Two folders that differ only in capitals** (`Anna` and `anna`) are never mixed. Where the disk takes them for one, a
+  backup with both isn't restored, nor one with `Anna` where `anna` is. The disk is asked, not the system.
+- **The folders' names count in the checksum** the account and the sync folder know the saves by (`Manifest::id`), so a
+  renamed profile is a change. The names are kept in the manifest (`key`) beside the location's number, which is the
+  same on every system. A folder with no saves isn't a place, and changes nothing. Apps with no such location keep the
+  checksum they had.
+- **A backup from before the location had a `*`** keeps its own checksum. While the saves are the same files in the same
+  folders, they go by it (`current_known`), so nothing is sent again or asked about until they change.
+- **On another system** each name goes where that system's location has its `*` (`moves`), when both have as many.
+- **Confirming the location confirms all its folders**, also ones made later.
+
+Launchers up to 4.4 leave such a location out. When it's all an app has for a system, they use what they found
+themselves. When there are others, they use only those.
+They can restore a backup made with one, but not take it from the account ("couldn't be downloaded whole", and the saves
+stay as they are) or see it in the sync folder, as they know backups only by the checksum without names.
+
 ## Which folder Quiver finds
 
 For an app with no places in the catalog and none the player chose, Quiver looks at what the app wrote while it ran

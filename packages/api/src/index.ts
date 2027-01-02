@@ -52,7 +52,10 @@ export type InstallSettings = {
  */
 export type SaveLocation = {
   root: "app" | "data" | "config" | "localData" | "documents" | "home" | "storage" | "picked";
-  /** A folder, a file, or files matching one `*` in the last part ("saves/*.sav"). */
+  /**
+   * A folder, a file, or files matching one `*` in the last part ("saves/*.sav"). A `*` for a whole folder above it is
+   * every folder there (each profile's "saves" in "profiles"), two at most; launchers up to 4.4 leave such a location out.
+   */
   path: string;
   /** The systems it applies to; Windows, Linux and macOS when missing. */
   os?: ("windows" | "linux" | "macos" | "android")[];

@@ -22,7 +22,7 @@ const ROOM: usize = 3;
 /// Whether each of `used` is among `places`, or in a folder that is.
 fn covered(used: &[String], places: &[String]) -> bool {
     let inside = |a: &str, b: &str| !b.contains('*') && a.to_lowercase().starts_with(&format!("{}/", b.to_lowercase()));
-    used.iter().all(|a| places.iter().any(|b| saves::same(a, b) || inside(a, b)))
+    used.iter().all(|a| places.iter().any(|b| saves::same(a, b) || inside(a, b) || saves::fits(b, a)))
 }
 
 /// What the new listing (`to`) remembers of the saves, whose game is now the old one's (`from`). `used`: the places the
@@ -738,6 +738,17 @@ mod tests {
         stage(&w, &places()).unwrap();
         finish(&w.old, &w.new, true).unwrap();
         assert!(saves::state(&w.new).chosen.is_empty());
+    }
+
+    #[test]
+    fn a_place_with_a_star_for_a_folder_covers_each_of_them() {
+        let of = |all: &[&str]| all.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+        let listed = of(&["app/profiles/*/saves"]);
+        assert!(covered(&of(&["app/profiles/default/saves", "app/profiles/two/saves"]), &listed) && covered(&listed, &listed));
+        assert!(!covered(&of(&["app/profiles/default"]), &listed) && !covered(&listed, &of(&["app/profiles/default/saves"])));
+        // The new listing names one profile's folder: every other goes on being backed up.
+        let state = carried(State::default(), State::default(), &listed, &of(&["app/profiles/default/saves"]));
+        assert!(state.chosen.contains(&listed[0]) && state.chosen_by_move);
     }
 
     #[test]

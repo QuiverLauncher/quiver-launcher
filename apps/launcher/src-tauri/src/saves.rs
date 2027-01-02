@@ -596,9 +596,38 @@ fn refused(root: &str, path: &str) -> Option<Refused> {
     None
 }
 
-/// Whether a template is one of the roots and a plain path under it: no `..`, no drive, one `*` at most and only in
-/// the last part, and not a folder that holds keys or other programs' data. `app` alone is the app's whole folder,
-/// which only the player can choose.
+/// Folders one place can name with a `*`: each profile's, and in it each mod pack's.
+const MAX_WILD: usize = 2;
+
+/// Whether a template names a folder with a `*` (`app/profiles/*/saves`): as many places as there are folders there
+/// (`expand`). One in the last part is a pattern for files, in one place.
+pub fn is_wild(template: &str) -> bool {
+    !template.starts_with("abs:") && template.rsplit_once('/').is_some_and(|(folders, _)| folders.contains('*'))
+}
+
+/// Whether the folders above a place's last part have no `*`, or only ones that stay with the app: each is a folder's
+/// whole name, `MAX_WILD` at most, and in a folder that could be a place itself. One anywhere else (`data/*`,
+/// `documents/My Games/*`) would take in every app's folder. None in a folder picked on Android, where what Quiver copies
+/// in and out is worked out by folder (`picked_paths`).
+fn wild_folders(root: &str, folders: &[&str]) -> bool {
+    let wild: Vec<usize> = (0..folders.len()).filter(|n| folders[*n].contains('*')).collect();
+    let within = |n: usize| {
+        let shared = || root != "app" && SHARED.contains(&folders[n - 1].to_lowercase().as_str());
+        folders[n] == "*" && n > 0 && refused(root, &folders[..n].join("/")).is_none() && !shared()
+    };
+    wild.is_empty() || (root != "picked" && wild.len() <= MAX_WILD && wild.into_iter().all(within))
+}
+
+/// Whether the website takes how a path starts and ends: no `~`, which reads as the home folder, and no space of any
+/// kind. Only asked of one with a `*` for a folder, which nobody but staff writes: a folder the launcher found or the
+/// player chose can be called so.
+fn staffs_writing(path: &str) -> bool {
+    !path.starts_with('~') && path.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}') == path
+}
+
+/// Whether a template is one of the roots and a plain path under it: no `..`, no drive, a `*` only for whole folders
+/// (`wild_folders`) and once in the last part, and not a folder that holds keys or other programs' data. `app` alone is
+/// the app's whole folder, which only the player can choose. The website has the same rules (convex/saveLocations.ts).
 pub fn valid_template(template: &str) -> bool {
     let (root, path) = template.split_once('/').unwrap_or((template, ""));
     if !ROOTS.contains(&root) {
@@ -612,7 +641,8 @@ pub fn valid_template(template: &str) -> bool {
     refused(root, path).is_none()
         && path.len() <= 200
         && parts.iter().all(|p| valid_part(p) && !short_name(p))
-        && parts[..parts.len() - 1].iter().all(|p| !p.contains('*'))
+        && wild_folders(root, &parts[..parts.len() - 1])
+        && (!is_wild(template) || staffs_writing(path))
         && last.matches('*').count() <= 1
         && last != "*"
 }
@@ -652,6 +682,10 @@ pub fn resolve(template: &str, roots: &Roots, abs: &[String]) -> Result<Place, S
     if !valid_template(template) {
         return Err(format!("{template} isn't a place Quiver keeps saves in."));
     }
+    // Never one place, nor one a backup can name: files only go where `expand` or the backup named a folder in full.
+    if is_wild(template) {
+        return Err(format!("{template} is more than one folder."));
+    }
     let (root, path) = template.split_once('/').unwrap_or((template, ""));
     let mut base = roots.of(root).ok_or_else(|| format!("Quiver doesn't know where {root} is for this app on this computer."))?;
     let mut pattern = None;
@@ -663,6 +697,140 @@ pub fn resolve(template: &str, roots: &Roots, abs: &[String]) -> Result<Place, S
         }
     }
     Ok(Place { base, pattern })
+}
+
+/// How many folders under a root lead to the app's own one there: none in its own folder, else the first that isn't one
+/// every app keeps its folder in (`.config/game`, `My Games/Game`).
+fn own_folder(root: &str, parts: &[&str]) -> usize {
+    if root == "app" {
+        return 0;
+    }
+    let lower: Vec<String> = parts.iter().map(|p| p.to_lowercase()).collect();
+    let under = |prefix: &&&[&str]| prefix.len() <= lower.len() && prefix.iter().zip(&lower).all(|(a, b)| a == b);
+    let shared = APP_DATA_IN_HOME.iter().filter(|_| root == "home").find(under).map_or(0, |prefix| prefix.len());
+    shared + lower[shared..].iter().take_while(|p| SHARED.contains(&p.as_str())).count() + 1
+}
+
+/// Whether the folders before the first `*` stay in the app's own folder. That folder itself may be a link, as players
+/// move a whole one to another disk, and so may what's above it. A link below it counts only while it leads to
+/// somewhere in there.
+fn stays_in_own_folder(root: &str, parts: &[&str], roots: &Roots) -> bool {
+    let Some(base) = roots.of(root) else { return false };
+    let first = parts.iter().position(|part| *part == "*").unwrap_or(parts.len());
+    let at = |n: usize| parts[..n].iter().fold(base.clone(), |p, part| p.join(part));
+    let is_link = |path: &Path| fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink());
+    let own = own_folder(root, parts).min(first);
+    // Nor to keys, wherever it is.
+    if (1..=own).any(|n| is_link(&at(n))) && fs::canonicalize(at(own)).is_ok_and(|real| never_anywhere(&real)) {
+        return false;
+    }
+    (own + 1..=first).map(at).filter(|path| is_link(path)).all(|path| {
+        let real = fs::canonicalize(&path).ok().zip(fs::canonicalize(at(own)).ok());
+        real.is_some_and(|(to, own)| to.strip_prefix(&own).is_ok_and(|rest| !never_anywhere(rest)))
+    })
+}
+
+/// The places a template with a `*` for a folder stands for on this computer, by name, each held to every rule for a
+/// place. No link is followed from the first `*` on: it would lead out of the app's folder, or to another profile's.
+/// Before it, `stays_in_own_folder` says.
+fn expand(template: &str, roots: &Roots) -> Result<Vec<String>, TooBig> {
+    let Some((root, path)) = template.split_once('/').filter(|_| valid_template(template)) else { return Ok(vec![]) };
+    let parts: Vec<&str> = path.split('/').collect();
+    if !stays_in_own_folder(root, &parts, roots) {
+        return Ok(vec![]);
+    }
+    let (mut at, mut looked, mut wild) = (vec![], 0usize, false);
+    at.extend(roots.of(root).map(|base| (root.to_string(), base)));
+    for (n, part) in parts.iter().enumerate() {
+        let last = n + 1 == parts.len();
+        let mut next = vec![];
+        for (name, dir) in at {
+            if *part == "*" {
+                for entry in fs::read_dir(&dir).into_iter().flatten().flatten() {
+                    looked += 1;
+                    if looked > MAX_WALK {
+                        return Err(TooBig);
+                    }
+                    let folder = entry.file_name().to_string_lossy().into_owned();
+                    if valid_part(&folder) && !folder.contains('*') && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                        next.push((format!("{name}/{folder}"), entry.path()));
+                    }
+                }
+            } else if last && part.contains('*') {
+                next.push((format!("{name}/{part}"), dir));
+            } else {
+                let path = dir.join(part);
+                let there = || fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_dir() || (last && meta.is_file()));
+                if !wild || there() {
+                    next.push((format!("{name}/{part}"), path));
+                }
+            }
+        }
+        wild |= *part == "*";
+        at = next;
+    }
+    let mut out: Vec<String> = at.into_iter().map(|(name, _)| name).filter(|name| valid_template(name)).collect();
+    out.sort();
+    Ok(out)
+}
+
+/// Whether a place is one of those a template with a `*` for a folder stands for, or is in one.
+pub fn fits(wild: &str, place: &str) -> bool {
+    if !is_wild(wild) || !valid_template(place) {
+        return false;
+    }
+    let (of, parts): (Vec<&str>, Vec<&str>) = (wild.split('/').collect(), place.split('/').collect());
+    let (last, folders) = of.split_last().unwrap_or((&"", &[]));
+    let alike = |of: &[&str]| of.iter().zip(&parts).all(|(a, b)| *a == "*" || same(a, b));
+    if last.contains('*') {
+        return parts.len() == of.len() && alike(folders) && parts[folders.len()].eq_ignore_ascii_case(last);
+    }
+    parts.len() >= of.len() && alike(&of)
+}
+
+/// Whether a link leads to somewhere else on the way to a place that `fits` a template, by the same rule as `expand`.
+fn through_a_link(wild: &str, place: &str, roots: &Roots) -> bool {
+    let Some((root, path)) = place.split_once('/') else { return false };
+    let Some(mut at) = roots.of(root) else { return false };
+    let of: Vec<&str> = wild.split('/').skip(1).collect();
+    let first = of.iter().position(|part| *part == "*").unwrap_or(0);
+    !stays_in_own_folder(root, &of, roots)
+        || path.split('/').enumerate().any(|(n, part)| {
+            at.push(part);
+            n >= first && fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink())
+        })
+}
+
+/// Whether a name isn't in a folder while the disk says it is, as it takes one in other letter case for it.
+fn there_in_other_case(folder: &Path, name: &str) -> bool {
+    if fs::symlink_metadata(folder.join(name)).is_err() {
+        return false;
+    }
+    let names: Vec<String> = fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    !names.iter().any(|n| n == name) && names.iter().any(|n| fold(n) == fold(name))
+}
+
+/// Whether a place that `fits` a template would go in a folder that's here under another name for one of its `*`s: a
+/// profile `a` where the backup has `A`, on a disk that takes them for one.
+fn in_anothers_folder(wild: &str, place: &str, roots: &Roots) -> bool {
+    let Some(mut at) = place.split_once('/').and_then(|(root, _)| roots.of(root)) else { return false };
+    wild.split('/').zip(place.split('/')).skip(1).any(|(of, part)| {
+        let other = of == "*" && there_in_other_case(&at, part);
+        at.push(part);
+        other
+    })
+}
+
+/// Whether the disk a path is on takes two names that differ only in letter case for one folder, seen on the nearest
+/// folder above it that's there.
+fn folds_case(path: &Path) -> bool {
+    let swapped = |name: &str| name.chars().map(|c| if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }).collect::<String>();
+    any_case()
+        || path.ancestors().filter(|p| p.exists()).find_map(|p| {
+            let name = p.file_name()?.to_str()?;
+            let other = swapped(name);
+            (other != name).then(|| p.parent().is_some_and(|above| there_in_other_case(above, &other)))
+        }) == Some(true)
 }
 
 /// Whether two names that differ only in letter case are one folder here: on Windows, as elsewhere in Quiver. Not on
@@ -715,6 +883,17 @@ fn has(places: &[String], place: &str) -> bool {
     places.iter().any(|p| same(p, place))
 }
 
+/// Whether a place is one of these, or in the folders one of them stands for.
+fn holds(places: &[String], place: &str) -> bool {
+    has(places, place) || places.iter().any(|p| fits(p, place))
+}
+
+/// Whether the places a backup is of are these: of one with a `*` for a folder it names those that held saves.
+fn are_of(of: &[String], places: &[String]) -> bool {
+    let all = || of.iter().all(|t| holds(places, t)) && places.iter().all(|p| is_wild(p) || has(of, p));
+    same_key(&places_key(of), &places_key(places)) || (places.iter().any(|p| is_wild(p)) && all())
+}
+
 /// Each place once, as it was first written.
 fn distinct<'a>(places: impl IntoIterator<Item = &'a String>) -> Vec<String> {
     let mut out: Vec<String> = vec![];
@@ -755,7 +934,8 @@ fn never_anywhere(path: &Path) -> bool {
 
 /// This computer's folder as a template: under the app's folder or the deepest root that holds it, else `abs:`.
 /// A root itself (all of Documents, the home folder) is refused: it's never just one app's saves. Outside the roots a
-/// folder is taken unless it's in one of `NEVER_ANYWHERE`, by its path or by where that leads.
+/// folder is taken unless it's in one of `NEVER_ANYWHERE`, by its path or by where that leads. One with a `*` in its own
+/// name, as Linux and macOS allow, is kept as `abs:`, where it isn't read as a pattern.
 pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
     if !path.is_absolute() || roots.app.as_os_str().is_empty() {
         return Err("Choose a folder on this computer.".into());
@@ -771,7 +951,7 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
         if refused("app", &parts.join("/")).is_some() {
             return Err(PRIVATE.into());
         }
-        return if valid_template(&template) { Ok(template) } else { Ok(format!("abs:{}", path.display())) };
+        return if valid_template(&template) && !template.contains('*') { Ok(template) } else { Ok(format!("abs:{}", path.display())) };
     }
     let mut best: Option<(usize, String)> = None;
     let mut why: Option<Refused> = None;
@@ -788,7 +968,7 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
             if why != Some(Refused::Private) {
                 why = Some(refusal);
             }
-        } else if valid_template(&template) && best.as_ref().is_none_or(|(d, _)| depth > *d) {
+        } else if valid_template(&template) && !template.contains('*') && best.as_ref().is_none_or(|(d, _)| depth > *d) {
             best = Some((depth, template));
         }
     }
@@ -970,6 +1150,42 @@ pub fn set_hash(files: &[FileInfo]) -> String {
 pub struct PlaceInfo {
     pub template: String,
     pub kind: Kind,
+    /// Which of the app's locations it's one of, and the names its `*`s stand for (`key_of`), when one of them has a `*`
+    /// for a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+}
+
+/// What tells a place from the others of an app whose locations (`of`) have a `*` for a folder: the location's number
+/// and the folders' names, `0:Anna`. The same on every system, where the paths differ. None for an app with no such
+/// location, whose places are told apart by their order alone, as ever.
+fn key_of(of: &[String], place: &str) -> Option<String> {
+    if !of.iter().any(|t| is_wild(t)) {
+        return None;
+    }
+    if let Some(n) = of.iter().position(|t| same(t, place)) {
+        return Some(n.to_string());
+    }
+    let parts = |t: &str| t.split('/').map(String::from).collect::<Vec<_>>();
+    let wild = of.iter().enumerate().find(|(_, t)| fits(t, place) && parts(t).len() == parts(place).len());
+    Some(wild.map_or(format!("={place}"), |(n, t)| {
+        let names: Vec<String> = parts(t).iter().zip(parts(place)).filter(|(a, _)| *a == "*").map(|(_, name)| name).collect();
+        format!("{n}:{}", names.join("/"))
+    }))
+}
+
+/// What a set of saves is known by, here, to the account and to the sync folder: the checksum of its files (`set_hash`),
+/// and where places have a key, of which folder each is in too. A profile renamed is then another set.
+fn id_of(places: &[PlaceInfo], files: &[FileInfo]) -> String {
+    if places.iter().all(|p| p.key.is_none()) {
+        return set_hash(files);
+    }
+    let key = |n: usize| places.get(n).and_then(|p| p.key.as_deref()).unwrap_or_default();
+    let mut lines: Vec<String> = files.iter().map(|f| format!("{}\0{}\0{}\n", key(f.place), f.path, f.sha256)).collect();
+    lines.sort();
+    let mut sha = Sha256::new();
+    lines.iter().for_each(|l| sha.update(l));
+    hex::encode(sha.finalize())
 }
 
 /// What `quiver-save.json` in a backup says.
@@ -989,10 +1205,32 @@ pub struct Manifest {
     pub os: String,
     pub places: Vec<PlaceInfo>,
     pub files: Vec<FileInfo>,
+    /// `set_hash` of the files, which every launcher checks. What the saves are known by is `Manifest::id`.
     pub hash: String,
     /// Android: the picked folder its "picked" places were in, as Android names it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree: Option<String>,
+}
+
+impl Manifest {
+    /// What its saves are known by (`id_of`).
+    pub fn id(&self) -> String {
+        if self.places.iter().all(|p| p.key.is_none()) {
+            return self.hash.clone();
+        }
+        id_of(&self.places, &self.files)
+    }
+
+    /// Whether it's from before the app's locations had a `*` for a folder, and of the very same files in the very same
+    /// folders as these: they go by its checksum then, so the account isn't sent them again.
+    fn is_older_of(&self, places: &[PlaceInfo], files: &[FileInfo]) -> bool {
+        let all = |places: &[PlaceInfo], files: &[FileInfo]| {
+            let of =
+                |f: &FileInfo| places.get(f.place).map(|p| (if any_case() { fold(&p.template) } else { p.template.clone() }, f.path.clone(), f.sha256.clone()));
+            files.iter().map(of).collect::<HashSet<_>>()
+        };
+        self.places.iter().all(|p| p.key.is_none()) && places.iter().any(|p| p.key.is_some()) && all(&self.places, &self.files) == all(places, files)
+    }
 }
 
 /// A backup, as the Saves tab lists it.
@@ -1020,20 +1258,8 @@ pub struct Backup {
 
 impl Backup {
     fn new(name: String, size: u64, m: Manifest) -> Backup {
-        let of = places_with_files(&m);
-        Backup {
-            name,
-            at: m.at,
-            size,
-            files: m.files.len(),
-            version: m.version,
-            reason: m.reason,
-            device: m.device,
-            os: m.os,
-            hash: m.hash,
-            unconfirmed: false,
-            of,
-        }
+        let (of, hash) = (places_with_files(&m), m.id());
+        Backup { name, at: m.at, size, files: m.files.len(), version: m.version, reason: m.reason, device: m.device, os: m.os, hash, unconfirmed: false, of }
     }
 }
 
@@ -1048,6 +1274,9 @@ fn places_with_files(manifest: &Manifest) -> Vec<String> {
 fn hash_once(store: &Path, backup: &Backup) -> String {
     let twice = any_case() && distinct(&backup.of).len() < backup.of.len();
     let Some(manifest) = twice.then(|| read_manifest(&store.join(&backup.name))).flatten() else { return backup.hash.clone() };
+    if manifest.places.iter().any(|p| p.key.is_some()) {
+        return backup.hash.clone();
+    }
     let all: Vec<String> = manifest.places.into_iter().map(|p| p.template).collect();
     let once = distinct(&all);
     let files = manifest.files.into_iter().filter_map(|f| {
@@ -1129,20 +1358,57 @@ pub fn list(store: &Path) -> Vec<Backup> {
     out
 }
 
-/// The saves as they are now: the places, their files and each file's checksum.
-fn current(templates: &[String], roots: &Roots, abs: &[String], kinds: Option<&[Kind]>) -> Result<(Vec<PlaceInfo>, Vec<Found>, Vec<FileInfo>), String> {
-    let (mut places, mut found) = (vec![], vec![]);
+/// The saves as they are now: the places, their files and each file's checksum. One with a `*` for a folder becomes the
+/// places it stands for that hold saves, so a backup names each profile's folder in full, and a profile with none yet
+/// doesn't make the same saves look like others on another computer. Together they're held to one place's limits, and
+/// with the rest to what a backup can hold: more is refused rather than left out. `of`: the app's locations, which the
+/// places are keyed by (`key_of`).
+fn current_of(
+    of: &[String],
+    templates: &[String],
+    roots: &Roots,
+    abs: &[String],
+    kinds: Option<&[Kind]>,
+) -> Result<(Vec<PlaceInfo>, Vec<Found>, Vec<FileInfo>), String> {
+    let (mut places, mut found): (Vec<PlaceInfo>, Vec<Found>) = (vec![], vec![]);
     for (index, template) in templates.iter().enumerate() {
+        if is_wild(template) {
+            let (mut files, mut bytes) = (0, 0);
+            for one in expand(template, roots).map_err(|_| TOO_BIG.to_string())? {
+                // A folder listed by itself too, or in another that's backed up, goes in once.
+                let listed = templates.iter().filter(|t| !is_wild(t)).chain(places.iter().map(|p| &p.template));
+                if listed.into_iter().any(|t| same(t, &one) || (!t.contains('*') && in_folder(&one, t))) {
+                    continue;
+                }
+                let Ok(place) = resolve(&one, roots, abs) else { continue };
+                let kind = kind_of(&place);
+                let there = files_in(&place, kind, places.len()).map_err(|_| TOO_BIG.to_string())?;
+                if there.is_empty() {
+                    continue;
+                }
+                files += there.len();
+                bytes += there.iter().map(|f| f.size).sum::<u64>();
+                places.push(PlaceInfo { key: key_of(of, &one), template: one, kind });
+                found.extend(there);
+                if files > MAX_FILES || bytes > MAX_PLACE {
+                    return Err(TOO_BIG.into());
+                }
+            }
+            continue;
+        }
         // One that can't be worked out here (a Wine prefix that isn't made yet) has nothing in it yet.
         let (kind, files) = match resolve(template, roots, abs) {
             Ok(place) => {
                 let kind = kinds.and_then(|k| k.get(index).copied()).unwrap_or_else(|| kind_of(&place));
-                (kind, files_in(&place, kind, index).map_err(|_| TOO_BIG.to_string())?)
+                (kind, files_in(&place, kind, places.len()).map_err(|_| TOO_BIG.to_string())?)
             }
             Err(_) => (Kind::Folder, vec![]),
         };
-        places.push(PlaceInfo { template: template.clone(), kind });
+        places.push(PlaceInfo { key: key_of(of, template), template: template.clone(), kind });
         found.extend(files);
+    }
+    if places.len() > MAX_PLACES && templates.iter().any(|t| is_wild(t)) {
+        return Err(TOO_BIG.into());
     }
     let mut infos = Vec::with_capacity(found.len());
     for f in &found {
@@ -1150,6 +1416,16 @@ fn current(templates: &[String], roots: &Roots, abs: &[String], kinds: Option<&[
         infos.push(FileInfo { place: f.place, path: f.path.clone(), size: f.size, sha256 });
     }
     Ok((places, found, infos))
+}
+
+fn current(templates: &[String], roots: &Roots, abs: &[String], kinds: Option<&[Kind]>) -> Result<(Vec<PlaceInfo>, Vec<Found>, Vec<FileInfo>), String> {
+    current_of(templates, templates, roots, abs, kinds)
+}
+
+/// Whether a place is in another one's folder.
+fn in_folder(place: &str, folder: &str) -> bool {
+    let (place, folder): (Vec<&str>, Vec<&str>) = (place.split('/').collect(), folder.split('/').collect());
+    place.len() > folder.len() && folder.iter().zip(&place).all(|(a, b)| same(a, b))
 }
 
 fn write_zip(target: &Path, manifest: &Manifest, found: &[Found]) -> io::Result<()> {
@@ -1166,17 +1442,19 @@ fn write_zip(target: &Path, manifest: &Manifest, found: &[Found]) -> io::Result<
 
 /// Backs up the saves as they are now. `None` when there are none, or nothing changed since the newest backup.
 pub fn backup(store: &Path, templates: &[String], roots: &Roots, abs: &[String], stamp: &Stamp) -> Result<Option<Backup>, String> {
-    backup_as(store, templates, roots, abs, stamp, None, false)
+    backup_as(store, templates, templates, roots, abs, stamp, None, false)
 }
 
 /// The same. With Quiver asking before using a folder (`asks`), the same files in other places are backed up again: the
 /// newest backup, of a folder the player didn't confirm, is never sent (`sendable`), and these would have none that is.
 pub fn backup_asking(store: &Path, templates: &[String], roots: &Roots, abs: &[String], stamp: &Stamp, asks: bool) -> Result<Option<Backup>, String> {
-    backup_as(store, templates, roots, abs, stamp, None, asks)
+    backup_as(store, templates, templates, roots, abs, stamp, None, asks)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn backup_as(
     store: &Path,
+    of_app: &[String],
     templates: &[String],
     roots: &Roots,
     abs: &[String],
@@ -1185,7 +1463,7 @@ fn backup_as(
     by_place: bool,
 ) -> Result<Option<Backup>, String> {
     let key = places_key(templates);
-    let (places, found, files) = match current(templates, roots, abs, kinds) {
+    let (places, found, files) = match current_of(of_app, templates, roots, abs, kinds) {
         Err(e) if e == TOO_BIG => {
             let mut state = state(store);
             if !state.too_big.as_deref().is_some_and(|k| same_key(k, &key)) {
@@ -1204,10 +1482,14 @@ fn backup_as(
     if files.is_empty() {
         return Ok(None);
     }
-    let hash = set_hash(&files);
+    let (hash, id) = (set_hash(&files), id_of(&places, &files));
     let before = list(store);
-    let of: Vec<String> = templates.iter().enumerate().filter(|(index, _)| files.iter().any(|f| f.place == *index)).map(|(_, t)| t.clone()).collect();
-    if before.first().is_some_and(|b| hash_once(store, b) == hash && (!by_place || same_key(&places_key(&b.of), &places_key(&of)))) {
+    let of: Vec<String> = places.iter().enumerate().filter(|(index, _)| files.iter().any(|f| f.place == *index)).map(|(_, p)| p.template.clone()).collect();
+    let unchanged = |b: &Backup| {
+        let older = || places.iter().any(|p| p.key.is_some()) && read_manifest(&store.join(&b.name)).is_some_and(|m| m.is_older_of(&places, &files));
+        hash_once(store, b) == id || older()
+    };
+    if before.first().is_some_and(|b| unchanged(b) && (!by_place || same_key(&places_key(&b.of), &places_key(&of)))) {
         return Ok(None);
     }
     fs::create_dir_all(store).map_err(|_| FAILED.to_string())?;
@@ -1245,13 +1527,32 @@ fn backup_as(
 
 /// The checksum of the saves as they are now, as a backup of them would carry it. `None` when there are none.
 pub fn current_hash(templates: &[String], roots: &Roots, abs: &[String]) -> Result<Option<String>, String> {
-    let (_, _, files) = current(templates, roots, abs, None)?;
-    Ok((!files.is_empty()).then(|| set_hash(&files)))
+    let (places, _, files) = current(templates, roots, abs, None)?;
+    Ok((!files.is_empty()).then(|| id_of(&places, &files)))
+}
+
+/// The same, as the backup there is of them has it, which the account and the sync folder know them by: `known_hash`, or
+/// for one from before a location had a `*`, its own (`Manifest::is_older_of`).
+pub fn current_known(store: &Path, templates: &[String], roots: &Roots, abs: &[String]) -> Result<Option<String>, String> {
+    let (places, _, files) = current(templates, roots, abs, None)?;
+    if files.is_empty() {
+        return Ok(None);
+    }
+    let id = id_of(&places, &files);
+    if places.iter().all(|p| p.key.is_none()) {
+        return Ok(known_hash(store, Some(id)));
+    }
+    let backups = list(store);
+    if backups.iter().any(|b| b.hash == id) {
+        return Ok(Some(id));
+    }
+    let older = backups.into_iter().find(|b| read_manifest(&store.join(&b.name)).is_some_and(|m| m.is_older_of(&places, &files)));
+    Ok(Some(older.map_or(id, |b| b.hash)))
 }
 
 /// The checksum of the saves as they are now (`hash`), as the backup there is of them has it: the account and the sync
 /// folder know them by that one, also when it holds a folder twice (`hash_once`).
-pub fn known_hash(store: &Path, hash: Option<String>) -> Option<String> {
+fn known_hash(store: &Path, hash: Option<String>) -> Option<String> {
     let hash = hash?;
     let backups = if any_case() { list(store) } else { vec![] };
     if backups.iter().any(|b| b.hash == hash) {
@@ -1271,7 +1572,7 @@ pub const BAD_COPY: &str = "That copy couldn't be downloaded whole. Your saves a
 /// Takes a backup downloaded from the account in among this computer's, where Restore can put it back. It must be the
 /// copy that was asked for: a backup whose files add up to `hash`. One that's here already isn't kept twice.
 pub fn adopt(store: &Path, downloaded: &Path, hash: &str) -> Result<Backup, String> {
-    let manifest = read_manifest(downloaded).filter(|m| m.hash == hash && set_hash(&m.files) == hash && sized_like_saves(m));
+    let manifest = read_manifest(downloaded).filter(|m| m.id() == hash && set_hash(&m.files) == m.hash && sized_like_saves(m));
     let Some(manifest) = manifest else {
         let _ = fs::remove_file(downloaded);
         return Err(BAD_COPY.into());
@@ -1353,6 +1654,31 @@ pub struct Move {
     pub to: String,
 }
 
+impl Move {
+    /// This system's place for one a backup names. For `*` folders, the same profile's: each name goes where the `*` for
+    /// it is, and what comes of it is held to every rule for a place.
+    fn of(&self, place: &str) -> Option<String> {
+        if !is_wild(&self.from) {
+            return (self.from == place).then(|| self.to.clone());
+        }
+        let (from, parts): (Vec<&str>, Vec<&str>) = (self.from.split('/').collect(), place.split('/').collect());
+        if is_wild(place) || from.len() != parts.len() || !from.iter().zip(&parts).all(|(a, b)| *a == "*" || a == b) {
+            return None;
+        }
+        let mut names = from.iter().zip(&parts).filter(|(a, _)| **a == "*").map(|(_, b)| *b);
+        let to = self.to.split('/').map(|part| if part == "*" { names.next() } else { Some(part) }).collect::<Option<Vec<_>>>()?.join("/");
+        (valid_template(&to) && !is_wild(&to)).then_some(to)
+    }
+}
+
+/// How many folders a template names with a `*`, and whether its last part is a pattern: two places hold the same saves
+/// only when both are alike in this.
+fn stars(template: &str) -> (usize, bool) {
+    let mut parts: Vec<&str> = template.split('/').collect();
+    let last = parts.pop().unwrap_or_default();
+    (parts.iter().filter(|p| p.contains('*')).count(), last.contains('*'))
+}
+
 const SYSTEMS: [&str; 4] = ["windows", "linux", "macos", "android"];
 
 /// Where a backup made on another system goes on this one. The catalog lists an app's places a system at a time, in
@@ -1370,11 +1696,7 @@ pub fn moves(locations: &[Location], os: &str, known: &[String]) -> Vec<Move> {
         .flat_map(|other| {
             let there = catalog_templates(locations, other);
             let pairs = if there.len() == here.len() { there.into_iter().zip(here.clone()).collect() } else { vec![] };
-            pairs.into_iter().filter(|(from, to)| from != to && from.contains('*') == to.contains('*')).map(|(from, to)| Move {
-                os: other.to_string(),
-                from,
-                to,
-            })
+            pairs.into_iter().filter(|(from, to)| from != to && stars(from) == stars(to)).map(|(from, to)| Move { os: other.to_string(), from, to })
         })
         .collect()
 }
@@ -1382,8 +1704,9 @@ pub fn moves(locations: &[Location], os: &str, known: &[String]) -> Vec<Move> {
 /// A backup as it's put back here: its places from another system's catalog list read as this system's (`Move`).
 fn here(mut manifest: Manifest, trust: &Trust) -> Manifest {
     for place in &mut manifest.places {
-        if let Some(m) = trust.moved.iter().find(|m| m.os == manifest.os && m.from == place.template && (place.kind == Kind::Pattern) == m.to.contains('*')) {
-            place.template = m.to.clone();
+        let to = trust.moved.iter().filter(|m| m.os == manifest.os && (place.kind == Kind::Pattern) == stars(&m.to).1).find_map(|m| m.of(&place.template));
+        if let Some(to) = to {
+            place.template = to;
         }
     }
     // The picked folder it named only matters while something still goes there.
@@ -1434,6 +1757,16 @@ fn unknown_places(manifest: &Manifest, roots: &Roots, abs: &[String], trust: &Tr
                 WRONG_PLACE.to_string()
             }
         })?;
+        if let Some(wild) = trust.known.iter().find(|k| fits(k, &info.template)).filter(|_| !known.iter().any(|k| covers(k, &place))) {
+            // Where a backup of it wouldn't have looked either (`expand`).
+            if through_a_link(wild, &info.template, roots) {
+                return Err(WRONG_PLACE.into());
+            }
+            if in_anothers_folder(wild, &info.template, roots) {
+                return Err(MIXED.into());
+            }
+            continue;
+        }
         if known.iter().any(|k| covers(k, &place)) || out.iter().any(|(t, _)| same(t, &info.template)) {
             continue;
         }
@@ -1443,6 +1776,17 @@ fn unknown_places(manifest: &Manifest, roots: &Roots, abs: &[String], trust: &Tr
         out.push((info.template.clone(), place));
     }
     Ok(out)
+}
+
+pub const MIXED: &str =
+    "This backup has a folder, like a profile's, whose name differs from another one only in capital letters. This computer takes them for one folder, so restoring it would mix their saves.";
+
+/// Whether two of a backup's places would be one folder here while holding other saves: two profiles called "Anna" and
+/// "anna" on Linux. The same folder listed twice, as released versions could, has the same files in both.
+fn mixes(manifest: &Manifest) -> bool {
+    let files = |index: usize| manifest.files.iter().filter(|f| f.place == index).map(|f| (fold(&f.path), &f.sha256)).collect::<HashSet<_>>();
+    let places: Vec<String> = manifest.places.iter().map(|p| fold(&p.template)).collect();
+    (0..places.len()).any(|b| (0..b).any(|a| places[a] == places[b] && manifest.places[a] != manifest.places[b] && files(a) != files(b)))
 }
 
 /// The folders a restore of this backup would write to that this computer doesn't keep the app's saves in yet, for
@@ -1483,7 +1827,8 @@ fn put(from: &Path, to: &Path) -> io::Result<()> {
 /// how many files it put back.
 ///
 /// Files only go to places `trust` allows: the ones this computer knows for the app, and the backup's others the
-/// player agreed to. A backup naming any other place isn't restored at all.
+/// player agreed to. A backup naming any other place isn't restored at all. Of a place with a `*` for a folder only the
+/// folders the backup names are touched: a profile it doesn't have stays as it is.
 pub fn restore(store: &Path, name: &str, roots: &Roots, abs: &[String], stamp: &Stamp, trust: &Trust) -> Result<usize, String> {
     let zip_file = backup_file(store, name)?;
     let manifest = here(read_manifest(&zip_file).ok_or(DAMAGED)?, trust);
@@ -1496,6 +1841,9 @@ pub fn restore(store: &Path, name: &str, roots: &Roots, abs: &[String], stamp: &
         return Err(NOT_AGREED.into());
     }
     let places = manifest.places.iter().map(|p| resolve(&p.template, roots, abs)).collect::<Result<Vec<_>, _>>()?;
+    if mixes(&manifest) && places.iter().any(|place| folds_case(&place.base)) {
+        return Err(MIXED.into());
+    }
     // Everything out and checked before anything of the player's is touched.
     let temp = store.join(".restore");
     let _ = fs::remove_dir_all(&temp);
@@ -1509,7 +1857,7 @@ pub fn restore(store: &Path, name: &str, roots: &Roots, abs: &[String], stamp: &
                 kinds.push(place.kind);
             }
         }
-        backup_as(store, &templates, roots, abs, &Stamp { reason: "restore", ..*stamp }, Some(&kinds), false)?;
+        backup_as(store, trust.known, &templates, roots, abs, &Stamp { reason: "restore", ..*stamp }, Some(&kinds), false)?;
         for (index, (place, info)) in places.iter().zip(&manifest.places).enumerate() {
             let keep: HashSet<String> = files.iter().filter(|f| f.0.place == index).map(|f| f.0.path.to_lowercase()).collect();
             for there in files_in(place, info.kind, index).map_err(|_| TOO_BIG.to_string())? {
@@ -1806,7 +2154,7 @@ pub fn looks(store: &Path, state: &State, templates: &[String]) -> Option<Look> 
     let newest = list(store).into_iter().find(|b| b.reason != "restore")?;
     let manifest = read_manifest(&store.join(&newest.name))?;
     let of: Vec<String> = manifest.places.iter().map(|p| p.template.clone()).collect();
-    if !same_key(&places_key(&of), &key) {
+    if !are_of(&of, templates) {
         return None;
     }
     look(&manifest.files)
@@ -1875,13 +2223,13 @@ pub const UNCONFIRMED: &str = "Confirm this app's save folder on its Saves tab f
 /// Marks the backups that have files of a folder the player hasn't confirmed: made while the places wait, or of others.
 pub fn mark(on: bool, waiting: bool, places: &[String], backups: &mut [Backup]) {
     for b in backups {
-        b.unconfirmed = on && (waiting || !b.of.iter().all(|t| has(places, t)));
+        b.unconfirmed = on && (waiting || !b.of.iter().all(|t| holds(places, t)));
     }
 }
 
 /// Refuses to send a backup `mark` marks, whatever the window asked for.
 pub fn sendable(on: bool, waiting: bool, places: &[String], file: &Path) -> Result<(), String> {
-    let of_others = || read_manifest(file).is_none_or(|m| !places_with_files(&m).iter().all(|t| has(places, t)));
+    let of_others = || read_manifest(file).is_none_or(|m| !places_with_files(&m).iter().all(|t| holds(places, t)));
     if on && (waiting || of_others()) {
         return Err(UNCONFIRMED.into());
     }
@@ -1993,7 +2341,7 @@ pub fn correction(
     let real = fs::canonicalize(path).ok();
     let chosen_now =
         |place: &Place| under(path, &place.base).is_some_and(|rest| rest.is_empty()) || (real.is_some() && fs::canonicalize(&place.base).ok() == real);
-    if has(&now, template) || now.iter().filter_map(|t| resolve(t, roots, &[]).ok()).any(|place| chosen_now(&place)) {
+    if holds(&now, template) || now.iter().filter_map(|t| resolve(t, roots, &[]).ok()).any(|place| chosen_now(&place)) {
         return None;
     }
     let places: Vec<String> = match from {
@@ -2178,7 +2526,7 @@ fn candidates(roots: &Roots, names: &[String]) -> Vec<(String, PathBuf)> {
                 continue;
             }
             let template = [root].iter().chain(sub).map(|s| s.to_string()).chain([name]).collect::<Vec<_>>().join("/");
-            if valid_template(&template) && seen.insert(entry.path()) {
+            if valid_template(&template) && !template.contains('*') && seen.insert(entry.path()) {
                 out.push((template, entry.path()));
             }
         }
@@ -2366,7 +2714,7 @@ pub fn widen(state: &mut State, places: &[String], restored: &[String], roots: &
         let Ok(place) = resolve(wide, roots, &[]) else { continue };
         let held = |file: &Found| {
             let name = format!("{wide}/{}", file.path);
-            places.iter().any(|p| same(p, &name) || inside(&name, p).is_some())
+            holds(places, &name) || places.iter().any(|p| inside(&name, p).is_some())
         };
         if files_in(&place, Kind::Folder, 0).is_ok_and(|files| files.iter().all(held)) {
             continue;
@@ -2426,6 +2774,12 @@ pub fn shown(templates: &[String], roots: &Roots, abs: &[String]) -> Vec<Shown> 
     templates
         .iter()
         .map(|template| match resolve(template, roots, abs) {
+            // One place to the player, and to their answer about it, however many folders it stands for.
+            _ if is_wild(template) => {
+                let path = template.split_once('/').and_then(|(root, path)| Some(path.split('/').fold(roots.of(root)?, |p, part| p.join(part))));
+                let exists = expand(template, roots).is_ok_and(|all| !all.is_empty());
+                Shown { template: template.clone(), path: path.unwrap_or_default().to_string_lossy().into(), exists }
+            }
             Ok(place) => {
                 let path = place.pattern.as_ref().map_or(place.base.clone(), |p| place.base.join(p));
                 Shown { template: template.clone(), path: path.to_string_lossy().into(), exists: place.base.exists() }
@@ -2433,6 +2787,15 @@ pub fn shown(templates: &[String], roots: &Roots, abs: &[String]) -> Vec<Shown> 
             Err(_) => Shown { template: template.clone(), path: String::new(), exists: false },
         })
         .collect()
+}
+
+/// The folder to open for one of an app's places: for one with a `*` for a folder, the one all of them are in.
+pub fn folder_to_open(template: &str, roots: &Roots, abs: &[String]) -> Result<PathBuf, String> {
+    if !is_wild(template) {
+        return Ok(folder_of(&resolve(template, roots, abs)?));
+    }
+    let above: Vec<&str> = template.split('/').take_while(|part| *part != "*").collect();
+    resolve(&above.join("/"), roots, abs).map(|place| place.base)
 }
 
 /// The folder to open for a place: itself, or the one a file or pattern is in.
@@ -2658,6 +3021,405 @@ mod tests {
         }
     }
 
+    /// The website's test has the same two lists (convex/saveLocations.test.ts): a place one takes, the other does.
+    #[test]
+    fn a_star_for_a_folder_is_taken_only_inside_the_apps_own() {
+        for good in [
+            "app/profiles/*/saves",
+            "app/data/profiles/*/modpacks/*/saves",
+            "app/profiles/*/saves/*.sav",
+            "app/profiles/*/save.dat",
+            "data/Game/profiles/*/saves",
+            "home/.config/game/*/saves",
+            "home/Saved Games/Game/*/saves",
+            "documents/My Games/Game/*/saves",
+            "storage/Game/*/saves",
+        ] {
+            assert!(valid_template(good) && is_wild(good), "{good}");
+        }
+        for bad in [
+            "app/*/saves",
+            "app/profiles/*",
+            "app/profiles/p*/saves",
+            "app/profiles/**/saves",
+            "app/a/*/b/*/c/*/saves",
+            "app/~Game/*/saves",
+            "app/\u{a0}Game/*/saves",
+            "app/profiles/*/../saves",
+            "app/profiles/*/.ssh",
+            "data/*/saves",
+            "localData/*/saves",
+            "documents/*/saves",
+            "documents/My Games/*/saves",
+            "home/*/saves",
+            "home/Documents/*/saves",
+            "home/Documents/My Games/*/saves",
+            "home/Saved Games/*/saves",
+            "home/.config/*/saves",
+            "home/AppData/Local/*/saves",
+            "home/Library/Application Support/*/saves",
+            "data/Mozilla/*/saves",
+            "storage/*/saves",
+            "storage/Android/*/saves",
+            "storage/Documents/*/saves",
+            "picked/profiles/*/saves",
+        ] {
+            assert!(!valid_template(bad), "{bad}");
+        }
+        // A plain place may start so: a folder the launcher found or the player chose.
+        assert!(valid_template("app/~Game/saves"));
+        for plain in ["app/saves", "app/saves/*.sav", "app", "abs:/home/a*b/saves"] {
+            assert!(!is_wild(plain), "{plain}");
+        }
+    }
+
+    const PROFILES: &str = "app/profiles/*/saves";
+    const PACKS: &str = "app/profiles/*/modpacks/*/saves";
+
+    #[test]
+    fn each_profiles_saves_go_back_in_its_own_folder_and_no_other_is_touched() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string(), PACKS.to_string()];
+        let at = |path: &str| roots.app.join("profiles").join(path);
+        let read = |path: &str| fs::read_to_string(at(path)).unwrap_or_default();
+        write(&at("default/saves/slot1.sav"), "default 1");
+        write(&at("two/saves/slot1.sav"), "two 1");
+        write(&at("two/modpacks/hard/saves/slot1.sav"), "two hard 1");
+        write(&at("two/settings.json"), "not in a saves folder");
+        fs::create_dir_all(at("empty/saves")).unwrap();
+        let first = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        // The backup names each folder in full, which is what a released launcher can read too.
+        assert_eq!(first.of, ["app/profiles/default/saves", "app/profiles/two/saves", "app/profiles/two/modpacks/hard/saves"]);
+        assert!(backup(&store, &listed, &roots, &[], &STAMP).unwrap().is_none(), "nothing changed");
+
+        write(&at("default/saves/slot1.sav"), "default 2");
+        write(&at("default/saves/slot2.sav"), "default, new");
+        write(&at("two/saves/slot1.sav"), "two 2");
+        write(&at("two/modpacks/hard/saves/slot1.sav"), "two hard 2");
+        // Made after the backup, one of them with the same file names.
+        write(&at("three/saves/slot1.sav"), "three 1");
+        write(&at("default/modpacks/hard/saves/slot1.sav"), "default hard 1");
+        assert!(restore_plan(&store, &first.name, &roots, &[], &knowing(&listed)).unwrap().is_empty());
+        assert_eq!(restore(&store, &first.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap(), 3);
+        assert_eq!(
+            [read("default/saves/slot1.sav"), read("two/saves/slot1.sav"), read("two/modpacks/hard/saves/slot1.sav")],
+            ["default 1", "two 1", "two hard 1"]
+        );
+        assert!(!at("default/saves/slot2.sav").exists());
+        assert_eq!([read("three/saves/slot1.sav"), read("default/modpacks/hard/saves/slot1.sav")], ["three 1", "default hard 1"]);
+        assert_eq!(read("two/settings.json"), "not in a saves folder");
+        // The saves that were there were backed up first, and go back the same way.
+        let undo = list(&store)[0].clone();
+        restore(&store, &undo.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap();
+        assert_eq!([read("default/saves/slot2.sav"), read("two/saves/slot1.sav"), read("three/saves/slot1.sav")], ["default, new", "two 2", "three 1"]);
+
+        // On a computer with no profiles yet, each is made.
+        let (_dir, other, _) = world();
+        restore(&store, &first.name, &other, &[], &STAMP, &knowing(&listed)).unwrap();
+        assert_eq!(fs::read_to_string(other.app.join("profiles/two/modpacks/hard/saves/slot1.sav")).unwrap(), "two hard 1");
+        // And they're the same saves there, also beside a profile with none.
+        fs::create_dir_all(other.app.join("profiles/another/saves")).unwrap();
+        assert_eq!(current_hash(&listed, &other, &[]).unwrap(), Some(first.hash));
+    }
+
+    #[test]
+    fn backups_from_before_a_place_had_a_star_still_go_back() {
+        let (_dir, roots, store) = world();
+        write(&roots.app.join("profiles/default/saves/slot1.sav"), "one");
+        let before = vec!["app/profiles/default/saves".to_string()];
+        let old = backup(&store, &before, &roots, &[], &STAMP).unwrap().unwrap();
+        let listed = vec![PROFILES.to_string()];
+        // The account and the sync folder know these saves by the old backup's checksum: they aren't sent again, nor asked
+        // about, until they change. Another folder with the same files isn't taken for them.
+        assert_eq!(current_known(&store, &listed, &roots, &[]).unwrap(), Some(old.hash.clone()));
+        assert!(backup(&store, &listed, &roots, &[], &STAMP).unwrap().is_none());
+        fs::rename(roots.app.join("profiles/default"), roots.app.join("profiles/other")).unwrap();
+        assert_ne!(current_known(&store, &listed, &roots, &[]).unwrap(), Some(old.hash.clone()));
+        fs::rename(roots.app.join("profiles/other"), roots.app.join("profiles/default")).unwrap();
+        assert!(restore_plan(&store, &old.name, &roots, &[], &knowing(&listed)).unwrap().is_empty());
+        // The other way round, the folder that isn't listed is the player's to agree to, as for any other.
+        write(&roots.app.join("profiles/two/saves/slot1.sav"), "two");
+        let new = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        let plan = restore_plan(&store, &new.name, &roots, &[], &knowing(&before)).unwrap();
+        assert_eq!(plan.into_iter().map(|p| p.template).collect::<Vec<_>>(), ["app/profiles/two/saves"]);
+        // A folder listed by itself beside the star is backed up once.
+        let both = vec![PROFILES.to_string(), before[0].clone()];
+        assert_eq!(current(&both, &roots, &[], None).unwrap().2.len(), 2);
+    }
+
+    #[test]
+    fn a_star_for_a_folder_is_held_to_one_places_limits_and_a_backups() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string()];
+        let slot = |n: usize| roots.app.join(format!("profiles/p{n}/saves/slot1.sav"));
+        (0..MAX_PLACES).for_each(|n| write(&slot(n), &n.to_string()));
+        let full = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(restore(&store, &full.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap(), MAX_PLACES);
+        // One more couldn't be restored. It's said, not left out.
+        write(&slot(MAX_PLACES), "one more");
+        assert_eq!(backup(&store, &listed, &roots, &[], &STAMP).unwrap_err(), TOO_BIG);
+        assert!(state(&store).too_big.is_some());
+        fs::remove_dir_all(roots.app.join("profiles")).unwrap();
+        // Files are counted over all the folders together.
+        for n in 0..MAX_FILES / 2 + 1 {
+            write(&roots.app.join(format!("profiles/a/saves/{n}")), "");
+            write(&roots.app.join(format!("profiles/b/saves/{n}")), "");
+        }
+        assert_eq!(current_hash(&listed, &roots, &[]).unwrap_err(), TOO_BIG);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_star_for_a_folder_never_follows_a_link_nor_a_private_folder() {
+        use std::os::unix::fs::symlink;
+        let (dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string(), "app/keys/*/id".to_string()];
+        let profiles = roots.app.join("profiles");
+        write(&dir.path().join("elsewhere/saves/private.dat"), "the player's own");
+        write(&profiles.join("default/saves/slot1.sav"), "one");
+        symlink(dir.path().join("elsewhere"), profiles.join("linked")).unwrap();
+        fs::create_dir_all(profiles.join("inner")).unwrap();
+        symlink(dir.path().join("elsewhere/saves"), profiles.join("inner/saves")).unwrap();
+        write(&roots.app.join("keys/.ssh/id"), "a key");
+        // Names that would read as another folder on some system, or as a pattern.
+        write(&profiles.join("dot./saves/a.sav"), "x");
+        write(&profiles.join("st*r/saves/a.sav"), "x");
+        let made = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(made.of, ["app/profiles/default/saves"]);
+
+        // A backup of a real folder isn't put through a link that has its name here, whatever the player would say.
+        let (_dir, other, _) = world();
+        write(&other.app.join("profiles/linked/saves/slot1.sav"), "theirs");
+        let theirs = backup(&store, &listed, &other, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(restore_plan(&store, &theirs.name, &roots, &[], &knowing(&listed)).unwrap_err(), WRONG_PLACE);
+        assert_eq!(restore(&store, &theirs.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap_err(), WRONG_PLACE);
+        assert_eq!(fs::read_to_string(dir.path().join("elsewhere/saves/private.dat")).unwrap(), "the player's own");
+        assert!(!dir.path().join("elsewhere/saves/slot1.sav").exists());
+        // A folder the player chose with a star in its name is that folder, not a pattern.
+        let chosen = templatize(&profiles.join("st*r/saves"), &roots).unwrap();
+        assert!(chosen.starts_with("abs:"));
+        assert_eq!(current(std::slice::from_ref(&chosen), &roots, std::slice::from_ref(&chosen), None).unwrap().2.len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_above_a_star_is_only_followed_to_the_apps_own_folder() {
+        use std::os::unix::fs::symlink;
+        let (dir, roots, store) = world();
+        let out = dir.path().join("elsewhere");
+        write(&out.join("default/saves/private.dat"), "someone else's");
+        // The folder of profiles is a link that leads out of the app's folder.
+        symlink(&out, roots.app.join("profiles")).unwrap();
+        let listed = vec![PROFILES.to_string()];
+        assert_eq!(current(&listed, &roots, &[], None).unwrap().2, []);
+        assert!(!shown(&listed, &roots, &[])[0].exists);
+        let (_dir, other, _) = world();
+        write(&other.app.join("profiles/default/saves/slot1.sav"), "theirs");
+        let theirs = backup(&store, &listed, &other, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(restore(&store, &theirs.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap_err(), WRONG_PLACE);
+        assert!(!out.join("default/saves/slot1.sav").exists() && out.join("default/saves/private.dat").exists());
+
+        // The app's whole folder, or its folder in the system's, may be a link, and so may one that stays inside it.
+        let moved = dir.path().join("big disk");
+        fs::create_dir_all(moved.join("Game/real")).unwrap();
+        fs::create_dir_all(moved.join("Config")).unwrap();
+        symlink(moved.join("Game"), dir.path().join("apps/Linked")).unwrap();
+        symlink("real", moved.join("Game/profiles")).unwrap();
+        symlink(moved.join("Config"), roots.home.clone().unwrap().join(".config")).unwrap();
+        fs::create_dir_all(moved.join("Own")).unwrap();
+        symlink(moved.join("Own"), moved.join("Config/game")).unwrap();
+        let linked = Roots { app: dir.path().join("apps/Linked"), ..roots.clone() };
+        let listed = vec![PROFILES.to_string(), "home/.config/game/users/*/saves".to_string()];
+        write(&linked.app.join("profiles/default/saves/slot1.sav"), "one");
+        write(&moved.join("Own/users/me/saves/slot1.sav"), "two");
+        let made = backup(&store, &listed, &linked, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(made.files, 2);
+        write(&linked.app.join("profiles/default/saves/slot1.sav"), "changed");
+        assert_eq!(restore(&store, &made.name, &linked, &[], &STAMP, &knowing(&listed)).unwrap(), 2);
+        assert_eq!(fs::read_to_string(moved.join("Game/real/default/saves/slot1.sav")).unwrap(), "one");
+    }
+
+    #[test]
+    fn a_profile_isnt_put_in_one_here_that_differs_only_in_capitals() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string()];
+        let (_dir, other, _) = world();
+        write(&other.app.join("profiles/A/saves/slot1.sav"), "theirs");
+        let theirs = backup(&store, &listed, &other, &[], &STAMP).unwrap().unwrap();
+        let here = roots.app.join("profiles/a/saves/slot1.sav");
+        write(&here, "here");
+        let restored = restore(&store, &theirs.name, &roots, &[], &STAMP, &knowing(&listed));
+        assert_eq!(fs::read_to_string(&here).unwrap(), "here");
+        // By how this disk takes it, whichever system it is.
+        if roots.app.join("profiles/A").exists() && fs::read_dir(roots.app.join("profiles")).unwrap().count() == 1 {
+            assert_eq!(restored.unwrap_err(), MIXED);
+        } else {
+            assert_eq!(restored.unwrap(), 1);
+            assert_eq!(fs::read_to_string(roots.app.join("profiles/A/saves/slot1.sav")).unwrap(), "theirs");
+        }
+        // The same name goes back as ever.
+        let mine = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        write(&here, "later");
+        restore(&store, &mine.name, &roots, &[], &STAMP, &knowing(&listed)).unwrap();
+        assert_eq!(fs::read_to_string(&here).unwrap(), "here");
+    }
+
+    #[test]
+    fn a_renamed_profile_is_a_change_here_and_for_the_account_and_sync_folder() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string()];
+        write(&roots.app.join("profiles/A/saves/slot1.sav"), "one");
+        let a = backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        fs::rename(roots.app.join("profiles/A"), roots.app.join("profiles/B")).unwrap();
+        assert_ne!(current_hash(&listed, &roots, &[]).unwrap().unwrap(), a.hash);
+        let b = backup(&store, &listed, &roots, &[], &STAMP).unwrap().expect("a renamed profile is a change");
+        assert_ne!(a.hash, b.hash);
+        // The sync folder keeps both, and each is taken in and read as itself.
+        let sync = tempfile::tempdir().unwrap();
+        for made in [&a, &b] {
+            assert_eq!(crate::sync_folder::put(sync.path(), "game", "Game", &store.join(&made.name)).unwrap().hash, made.hash);
+        }
+        let seen = crate::sync_folder::list(sync.path(), "game", true);
+        assert_eq!(seen.iter().map(|c| &c.hash).collect::<Vec<_>>(), [&b.hash, &a.hash]);
+        let (_dir, other, store) = world();
+        let taken = crate::sync_folder::take(sync.path(), "game", &seen[1].name, &store).unwrap();
+        restore(&store, &taken.name, &other, &[], &STAMP, &knowing(&listed)).unwrap();
+        assert!(other.app.join("profiles/A/saves/slot1.sav").exists() && !other.app.join("profiles/B").exists());
+        assert_eq!(current_hash(&listed, &other, &[]).unwrap(), Some(a.hash));
+    }
+
+    #[test]
+    fn a_backup_cant_name_a_star_for_a_folder_itself() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string()];
+        write(&roots.app.join("profiles/default/saves/slot1.sav"), "one");
+        let (_, found, files) = current(&listed, &roots, &[], None).unwrap();
+        fs::create_dir_all(&store).unwrap();
+        let manifest = Manifest {
+            v: 1,
+            app: "game".into(),
+            at: 1,
+            version: None,
+            reason: "manual".into(),
+            device: String::new(),
+            os: "linux".into(),
+            places: vec![PlaceInfo { template: PROFILES.into(), kind: Kind::Folder, key: None }],
+            hash: set_hash(&files),
+            files,
+            tree: None,
+        };
+        write_zip(&store.join("1.zip"), &manifest, &found).unwrap();
+        assert!(restore(&store, "1.zip", &roots, &[], &STAMP, &knowing(&listed)).is_err());
+        assert!(resolve(PROFILES, &roots, &[]).is_err());
+    }
+
+    #[test]
+    fn the_players_yes_to_a_star_covers_every_folder_it_stands_for() {
+        let (_dir, roots, store) = world();
+        let listed = vec![PROFILES.to_string(), PACKS.to_string()];
+        write(&roots.app.join("profiles/default/saves/slot1.sav"), "one");
+        let made = backup_asking(&store, &listed, &roots, &[], &STAMP, true).unwrap().unwrap();
+        let file = store.join(&made.name);
+        // One place to the player, as it's listed, which is what their answer is about.
+        let shown = shown(&listed, &roots, &[]);
+        assert_eq!(shown.iter().map(|p| (p.template.as_str(), p.exists)).collect::<Vec<_>>(), [(PROFILES, true), (PACKS, false)]);
+        assert_eq!(Path::new(&shown[0].path), roots.app.join("profiles").join("*").join("saves"));
+        assert_eq!(folder_to_open(PROFILES, &roots, &[]).unwrap(), roots.app.join("profiles"));
+        let mut state = State::default();
+        assert!(waits(true, &state, &listed, "catalog") && sendable(true, true, &listed, &file).is_err());
+        assert!(confirm(&mut state, &listed, &listed) && !waits(true, &state, &listed, "catalog"));
+        assert!(sendable(true, false, &listed, &file).is_ok());
+        let mut backups = list(&store);
+        mark(true, false, &listed, &mut backups);
+        assert!(!backups[0].unconfirmed);
+        // Not of a folder it doesn't stand for.
+        assert!(sendable(true, false, &["app/other/*/saves".to_string()], &file).is_err());
+        // How the newest backup looks is still known, and choosing one of the folders isn't a correction.
+        write(&roots.app.join("profiles/two/saves/big.sav"), &"x".repeat(BIG as usize + 1));
+        backup(&store, &listed, &roots, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(looks(&store, &state, &listed).unwrap().reasons, ["big"]);
+        let locations = [Location { root: "app".into(), path: "profiles/*/saves".into(), os: None }];
+        let pick = |template: &str| {
+            let path = roots.app.join(template.strip_prefix("app/").unwrap());
+            correction(&State::default(), &locations, "linux", &roots, (&path, template), &[])
+        };
+        assert!(pick("app/profiles/default/saves").is_none());
+        assert_eq!(pick("app/profiles/default").unwrap().places, [PROFILES]);
+    }
+
+    #[test]
+    fn a_profiles_saves_go_to_the_same_profile_on_another_system() {
+        let at = |root: &str, path: &str, os: &str| Location { root: root.into(), path: path.into(), os: Some(vec![os.into()]) };
+        let locations = [
+            at("data", "Studio/Game/*/packs/*/saves", "windows"),
+            at("data", "Studio/Game/common", "windows"),
+            at("config", "game/users/*/packs/*/saves", "linux"),
+            at("config", "game/common", "linux"),
+        ];
+        let known = catalog_templates(&locations, "linux");
+        let moved = moves(&locations, "linux", &known);
+        let of = |place: &str| moved.iter().find_map(|m| m.of(place));
+        assert_eq!(of("data/Studio/Game/Anna/packs/hard/saves").unwrap(), "config/game/users/Anna/packs/hard/saves");
+        assert_eq!(of("data/Studio/Game/common").unwrap(), "config/game/common");
+        for other in
+            ["data/Studio/Game/Anna/saves", "data/Studio/Game/../packs/x/saves", "data/Studio/Game/.ssh/packs/x/saves", "data/Studio/Game/*/packs/*/saves"]
+        {
+            assert!(of(other).is_none(), "{other}");
+        }
+        // Not where one system's place names more folders than the other's.
+        let uneven = [at("data", "Game/*/saves", "windows"), at("config", "game/saves", "linux")];
+        assert!(moves(&uneven, "linux", &catalog_templates(&uneven, "linux")).is_empty());
+
+        // The whole way: made on Windows, put back on Linux.
+        let ((_a, windows, store), (_b, linux, _)) = (world(), world());
+        write(&windows.data.clone().unwrap().join("Studio/Game/Anna/packs/hard/saves/1.sav"), "Anna's");
+        write(&windows.data.clone().unwrap().join("Studio/Game/Ben/packs/hard/saves/1.sav"), "Ben's");
+        let made = backup(&store, &catalog_templates(&locations, "windows"), &windows, &[], &Stamp { os: "windows", ..STAMP }).unwrap().unwrap();
+        let trust = Trust { known: &known, moved: &moved, ..Default::default() };
+        assert!(restore_plan(&store, &made.name, &linux, &[], &trust).unwrap().is_empty());
+        restore(&store, &made.name, &linux, &[], &STAMP, &trust).unwrap();
+        for (who, text) in [("Anna", "Anna's"), ("Ben", "Ben's")] {
+            assert_eq!(fs::read_to_string(linux.config.clone().unwrap().join(format!("game/users/{who}/packs/hard/saves/1.sav"))).unwrap(), text);
+        }
+        // The same saves to the account, whatever the paths are, and so is the backup a restore makes first.
+        assert_eq!(current_hash(&known, &linux, &[]).unwrap(), Some(made.hash.clone()));
+        write(&linux.config.clone().unwrap().join("game/users/Ben/packs/hard/saves/1.sav"), "Ben, later");
+        let later = current_hash(&known, &linux, &[]).unwrap();
+        restore(&store, &made.name, &linux, &[], &STAMP, &trust).unwrap();
+        assert_eq!(Some(list(&store)[0].hash.clone()), later);
+    }
+
+    #[test]
+    fn profiles_that_differ_only_in_capitals_are_never_mixed() {
+        let file = |place: usize, sha: &str| FileInfo { place, path: "slot1.sav".into(), size: 1, sha256: sha.into() };
+        let of = |places: [&str; 2], files: Vec<FileInfo>| Manifest {
+            v: 1,
+            app: "game".into(),
+            at: 1,
+            version: None,
+            reason: "manual".into(),
+            device: String::new(),
+            os: "linux".into(),
+            places: places.map(|p| PlaceInfo { template: p.into(), kind: Kind::Folder, key: None }).into(),
+            hash: set_hash(&files),
+            files,
+            tree: None,
+        };
+        let (two, listed) = (["app/profiles/Anna/saves", "app/profiles/anna/saves"], vec![PROFILES.to_string()]);
+        assert!(mixes(&of(two, vec![file(0, "a"), file(1, "b")])));
+        // The same folder listed twice by a released version, and two that are two everywhere.
+        assert!(!mixes(&of(two, vec![file(0, "a"), file(1, "a")])));
+        assert!(!mixes(&of(["app/profiles/Anna/saves", "app/profiles/Ben/saves"], vec![file(0, "a"), file(1, "b")])));
+        // A restore refuses it before anything is touched.
+        let (_dir, roots, store) = world();
+        fs::create_dir_all(&store).unwrap();
+        write(&roots.app.join("profiles/Anna/saves/slot1.sav"), "here");
+        write_zip(&store.join("1.zip"), &of(two, vec![file(0, "a"), file(1, "b")]), &[]).unwrap();
+        let refused = comparing(true, || restore(&store, "1.zip", &roots, &[], &STAMP, &knowing(&listed)));
+        assert_eq!(refused.unwrap_err(), MIXED);
+        assert_eq!(fs::read_to_string(roots.app.join("profiles/Anna/saves/slot1.sav")).unwrap(), "here");
+    }
+
     #[test]
     fn resolves_templates_and_only_chosen_absolute_folders() {
         let (dir, roots, _) = world();
@@ -2774,7 +3536,7 @@ mod tests {
         assert_eq!((first.reason.as_str(), first.version.as_deref()), ("manual", Some("1.0")));
         let manifest = read_manifest(&store.join(&first.name)).unwrap();
         assert_eq!(manifest.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["deep/slot2.sav", "slot1.sav"]);
-        assert_eq!(manifest.places, [PlaceInfo { template: "app/saves".into(), kind: Kind::Folder }]);
+        assert_eq!(manifest.places, [PlaceInfo { template: "app/saves".into(), kind: Kind::Folder, key: None }]);
         // Nothing changed: no second backup. A program changing isn't a change.
         write(&saves.join("game.exe"), "another program");
         assert!(backup(&store, &places, &roots, &[], &STAMP).unwrap().is_none());
@@ -2921,7 +3683,7 @@ mod tests {
             reason: "manual".into(),
             device: "pc".into(),
             os: "linux".into(),
-            places: places.iter().map(|(t, kind)| PlaceInfo { template: t.to_string(), kind: *kind }).collect(),
+            places: places.iter().map(|(t, kind)| PlaceInfo { template: t.to_string(), kind: *kind, key: None }).collect(),
             hash: set_hash(&files),
             tree: None,
             files,
@@ -3109,7 +3871,7 @@ mod tests {
         heavy.files = (0..5).map(|n| FileInfo { place: 0, path: format!("{n}.sav"), size: MAX_FILE, sha256: "0".repeat(64) }).collect();
         heavy.hash = set_hash(&heavy.files);
         let mut spread = manifest_of(&[("app/saves", Kind::Folder)], &[(0, "slot.sav", "x")]);
-        spread.places = (0..=MAX_PLACES).map(|n| PlaceInfo { template: format!("app/saves{n}"), kind: Kind::Folder }).collect();
+        spread.places = (0..=MAX_PLACES).map(|n| PlaceInfo { template: format!("app/saves{n}"), kind: Kind::Folder, key: None }).collect();
         for (n, manifest) in [many, heavy, spread].iter().enumerate() {
             let name = forged(&store, manifest, &[("0/slot.sav", "x")]);
             assert!(restore(&store, &name, &roots, &[], &STAMP, &knowing(&known)).is_err(), "case {n}");
@@ -3577,6 +4339,27 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_folder_comes_back_only_for_a_save_no_star_covers() {
+        let (_dir, roots, _) = world();
+        let of = |all: &[&str]| all.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+        let listed = of(&["app/profiles/*/saves"]);
+        for wide in ["app/profiles", "app/profiles/default"] {
+            // Its folder gave way, then the catalog listed each profile's, then it moved to a new listing.
+            let before = State { chosen: listed.clone(), chosen_by_move: true, narrowed: of(&[wide]), ..Default::default() };
+            let mut state = before.clone();
+            let _ = fs::remove_dir_all(roots.app.join("profiles"));
+            write(&roots.app.join("profiles/default/saves/a.sav"), "a");
+            assert!(!widen(&mut state, &listed, &of(&[wide]), &roots), "{wide}");
+            assert_eq!(state, before);
+            // A save beside them is in no place now.
+            write(&roots.app.join("profiles/default/old.sav"), "old");
+            assert!(widen(&mut state, &listed, &of(&[wide]), &roots));
+            let (_, _, files) = current(&state.chosen, &roots, &[], None).unwrap();
+            assert_eq!(files.len(), 2, "each once: {files:?}");
+        }
+    }
+
+    #[test]
     fn a_profile_name_too_long_for_a_place_keeps_the_folder_around_it() {
         let (_dir, roots, store) = world();
         let long = "p".repeat(190);
@@ -3717,7 +4500,7 @@ mod tests {
                 version: None,
                 reason: "manual".into(),
                 tree: None,
-                places: vec![PlaceInfo { template: "app/saves".into(), kind: Kind::Folder }],
+                places: vec![PlaceInfo { template: "app/saves".into(), kind: Kind::Folder, key: None }],
                 files,
                 hash,
             }
