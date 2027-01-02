@@ -35,10 +35,12 @@ describe("what the site offers", () => {
     expect(offeredOnly({ ...picked, features: ["portable", "save-states"], dualScreen: "supported" } as AppQuery, offers)).toEqual(picked);
     expect(offeredOnly(picked as AppQuery, {})).toEqual({ genres: ["rpg"] });
     expect(offeredOnly({ sort: "stars", vr: "supported" } as AppQuery, { sorts: ["added"] as never })).toEqual({});
+    const players = { gpuApis: ["vulkan", "metal"], localPlayers: 4, onlinePlayers: 8, mpModes: ["local", "coop"] } as AppQuery;
+    expect(offeredOnly(players, { gpuApis: ["metal"], localPlayerBuckets: [2, 3], onlinePlayerBuckets: [8], mpModes: ["coop"] })).toEqual({ gpuApis: ["metal"], onlinePlayers: 8, mpModes: ["coop"] });
   });
 
   it("knows a list that has to wait for the site's word", () => {
-    for (const filters of [{ archs: ["x64"] }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }, { sort: "stars" }] as AppQuery[]) expect(needsOffer(filters)).toBe(true);
+    for (const filters of [{ archs: ["x64"] }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }, { gpuApis: ["metal"] }, { localPlayers: 2 }, { onlinePlayers: 16 }, { mpModes: ["local"] }, { sort: "stars" }] as AppQuery[]) expect(needsOffer(filters)).toBe(true);
     expect(needsOffer({ platforms: ["linux"], kinds: ["recomp"], ai: "no-ai", sort: "name" } as AppQuery)).toBe(false);
   });
 });
@@ -63,11 +65,20 @@ describe("the catalog's filters in an address", () => {
     }
   });
 
+  it("sends graphics and ways to play in one order, one of them as the site names one, and the players as a number", async () => {
+    for (const ask of [apps, games]) {
+      const sent = async (q: AppQuery) => Object.fromEntries([...new URL(await ask({ limit: 24, sort: "added", ...q } as AppQuery & GameCatalogQuery)).searchParams].filter(([name]) => !["limit", "sort"].includes(name)));
+      expect(await sent({ gpuApis: ["metal", "vulkan"], mpModes: ["coop", "local"], localPlayers: 4, onlinePlayers: 16 })).toEqual({ gpuApis: "vulkan,metal", mpModes: "local,coop", localPlayers: "4", onlinePlayers: "16" });
+      expect(await sent({ gpuApis: ["directx"], mpModes: ["online"] })).toEqual({ gpuApi: "directx", mpMode: "online" });
+      expect(await sent({ gpuApis: [], mpModes: [] })).toEqual({});
+    }
+  });
+
   it("never lets the CDN's unfiltered page answer a filtered question", async () => {
     for (const ask of [apps, games]) {
       expect(await ask({ limit: 24, sort: "added" })).toMatch(/cdn\..*shelves/);
       expect(await ask({ limit: 24, sort: "stars" })).toMatch(/cdn\..*shelves\/(games-)?stars-24\.json/);
-      for (const filter of [{ archs: ["arm64"] }, { kinds: ["recomp"] }, { developer: "me" }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }] as AppQuery[]) expect(await ask({ limit: 24, sort: "added", ...filter } as AppQuery & GameCatalogQuery)).toMatch(/\/api\/v1\//);
+      for (const filter of [{ archs: ["arm64"] }, { kinds: ["recomp"] }, { developer: "me" }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }, { gpuApis: ["vulkan"] }, { localPlayers: 2 }, { onlinePlayers: 2 }, { mpModes: ["coop"] }] as AppQuery[]) expect(await ask({ limit: 24, sort: "added", ...filter } as AppQuery & GameCatalogQuery)).toMatch(/\/api\/v1\//);
     }
   });
 });
@@ -79,6 +90,7 @@ describe("the facets", () => {
     expect(await facets({ architectures: ["riscv", "arm64", "x64"], portKinds: ["recomp", "other"] })).toMatchObject({ architectures: ["x64", "arm64"], portKinds: ["recomp"] });
     const more = { features: ["portable", "retroachievements"], sorts: ["name", "stars"], vr: ["supported"], dualScreen: ["supported"] };
     expect(await facets({ ...more, features: [...more.features, "gpu"] })).toMatchObject({ ...more, features: ["retroachievements", "portable"], sorts: ["stars", "name"] });
+    expect(await facets({ gpuApis: ["glide", "metal", "vulkan"], localPlayerBuckets: [8, 2, 5], onlinePlayerBuckets: [32], mpModes: ["coop"] })).toMatchObject({ gpuApis: ["vulkan", "metal"], localPlayerBuckets: [2, 8], onlinePlayerBuckets: [], mpModes: ["coop"] });
     expect(await facets({})).toEqual({ total: 1, consoles: [] });
   });
 });
@@ -172,7 +184,7 @@ describe("filtering a whole list here", () => {
     expect(can({}, { archs: ["arm64"] })).toBe(false);
     expect(can({ archs: ["arm64"] }, { archs: ["arm64"], platforms: ["linux"] })).toBe(false);
     expect(can({ archs: ["arm64"] }, { archs: ["arm64"], kinds: ["recomp"] })).toBe(true);
-    for (const asked of [{ features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }] as CatalogFilters[]) {
+    for (const asked of [{ features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }, { gpuApis: ["vulkan"] }, { localPlayers: 2 }, { onlinePlayers: 4 }, { mpModes: ["local"] }] as CatalogFilters[]) {
       expect([can({}, asked), can(asked, {}), can(asked, { ...asked, kinds: ["recomp"] })]).toEqual([false, false, true]);
       expect(list.filter((e) => matchesFilters(e, asked))).toEqual([]);
       expect(list.filter((e) => matchesFilters(e, onEntries(asked)))).toEqual(list);

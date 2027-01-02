@@ -223,7 +223,7 @@ test("on a computer every row starts at one left edge and ends at one right edge
       assert.equal(controls.length, 21);
       assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), [], `${width} px, scrolled ${(await layout()).scrolled}: ${JSON.stringify(controls)}`);
     }
-    assert.deepEqual(await s.page.locator(".more-filters-panel [data-filter]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Features", "VR and dual screen", "Reviews", "AI use", "Library"]);
+    assert.deepEqual(await s.page.locator(".more-filters-panel [data-filter]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Graphics", "Features", "VR and dual screen", "Players", "Reviews", "AI use", "Library"]);
   } finally {
     await s.close();
   }
@@ -298,7 +298,7 @@ test("Supports VR finds an app that needs it as well as one that only can, Hide 
     await shows(s, ["app-61", "app-62"]);
     onePage(s, (p) => p.get("dualScreen") === "supported" && !p.has("vr"));
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
-    await s.page.getByText(/Hidden apps can't be filtered by RetroAchievements/).waitFor();
+    await s.page.getByText(/Hidden apps can't be filtered by graphics, RetroAchievements/).waitFor();
     assert.deepEqual(await grid(s), []);
     await removeFilter(s, "Supports dual screen").click();
     await shows(s, ["app-1"]);
@@ -398,6 +398,111 @@ test("the order, its chip and what's asked for agree in Apps and grouped by game
   }
 });
 
+/** Past the first page: what these can draw with and how many can play, and before them 50 apps that say neither. */
+const together = (last = {}) =>
+  catalog(50, [
+    { gpuApis: ["vulkan"] },
+    // Played together, with no known number.
+    { gpuApis: ["directx", "software"], mpModes: ["single", "local", "split-screen"] },
+    { gpuApis: ["vulkan", "opengl"], localPlayersMax: 4, onlinePlayersMax: 8, mpModes: ["local", "online", "coop"], tags: ["recomp"], ...last },
+    { gpuApis: ["metal"], localPlayersMax: 2, onlinePlayersMax: 2, mpModes: ["local", "online"] },
+    { gpuApis: ["vulkan"], localPlayersMax: 8, mpModes: ["local", "coop"], tags: ["recomp"] },
+  ]);
+
+test("Graphics finds apps that draw with any of those picked, past the first page, and never one that doesn't say", async () => {
+  const s = await discover({ prepare: together() });
+  try {
+    await pickMore(s, "Graphics", "Vulkan");
+    await shows(s, ["app-51", "app-53", "app-55"]);
+    onePage(s, (p) => p.get("gpuApi") === "vulkan");
+    await pickMore(s, "Graphics", "Software");
+    await shows(s, ["app-51", "app-52", "app-53", "app-55"]);
+    onePage(s, (p) => p.get("gpuApis") === "vulkan,software");
+    await removeFilter(s, "Software graphics").waitFor();
+    // Several are one filter; each chip takes off its own.
+    await s.page.getByRole("button", { name: "More filters, 1 on" }).waitFor();
+    await removeFilter(s, "Vulkan").click();
+    await shows(s, ["app-52"]);
+    await s.page.getByRole("button", { name: "Clear all" }).click();
+    await s.page.locator(".discover").waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Players: one choice for the same device and one online, with Co-op, past the first page, and an app with no known number only under Supports it", async () => {
+  const s = await discover({ prepare: together() });
+  const on = (line) => s.page.getByRole("group", { name: line, exact: true }).locator('[aria-pressed="true"]').allInnerTexts();
+  try {
+    await pickMore(s, "Same device", "Supports it");
+    await shows(s, ["app-52", "app-53", "app-54", "app-55"]);
+    onePage(s, (p) => p.get("mpMode") === "local");
+    await removeFilter(s, "Local multiplayer").waitFor();
+    // A number takes its place, and its chip's.
+    await pickMore(s, "Same device", "4+");
+    await shows(s, ["app-53", "app-55"]);
+    onePage(s, (p) => p.get("localPlayers") === "4" && !p.has("mpMode"));
+    assert.deepEqual(await on("Same device"), ["4+"]);
+    assert.equal(await removeFilter(s, "Local multiplayer").count(), 0);
+    await removeFilter(s, "4+ players, same device").click();
+    await pickMore(s, "Online", "Supports it");
+    await shows(s, ["app-53", "app-54"]);
+    await pickMore(s, "Modes", "Co-op");
+    await shows(s, ["app-53"]);
+    onePage(s, (p) => p.get("mpModes") === "online,coop");
+    await s.page.getByRole("button", { name: "More filters, 2 on" }).waitFor();
+    await pickMore(s, "Online", "8+");
+    await removeFilter(s, "8+ players, online").waitFor();
+    await shows(s, ["app-53"]);
+    onePage(s, (p) => p.get("onlinePlayers") === "8" && p.get("mpMode") === "coop");
+    await pickMore(s, "Online", "16+");
+    await s.page.getByText("Nothing matches that search and those filters.").waitFor();
+    await s.page.getByText("Often taken from the original game, so a port can differ.").waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Graphics, Players, a kind and a processor together find the one app, past the first page, in Apps and grouped by game", async () => {
+  const s = await discover({
+    config: { os: "linux", arch: "arm64" },
+    prepare: (api) => {
+      together({ games: [{ id: "game_together", slug: "together", title: "Together" }] })(api);
+      for (const n of [51, 52, 53, 54, 55]) api.setReleases(`app-${n}`, files(n === 55 ? "linux:x64" : "linux:arm64"));
+    },
+  });
+  const all = (p) => p.get("gpuApi") === "vulkan" && p.get("localPlayers") === "4" && p.get("mpMode") === "coop" && p.get("kinds") === "recomp" && p.get("arch") === "arm64";
+  try {
+    await tab(s, "Games").click();
+    await subtype(s, "Recomps").click();
+    await pickMore(s, "Graphics", "Vulkan");
+    await pickMore(s, "Same device", "4+");
+    await pickMore(s, "Modes", "Co-op");
+    await shows(s, ["app-53", "app-55"]);
+    await pickMore(s, "Runs on", "ARM64");
+    await shows(s, ["app-53"]);
+    onePage(s, all);
+    await byGame(s).click();
+    await s.until(async () => (await gameGrid(s)).join() === "together");
+    assert.deepEqual(lists(s, "games-catalog").filter((u) => all(u.searchParams)).map((u) => u.searchParams.get("cursor")), [null]);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a site that can't be asked for graphics or players offers neither", async () => {
+  const s = await discover({ prepare: (api) => (api.setGraphicsAndPlayers(false), catalog(50, [{}])(api)) });
+  try {
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
+    await s.page.getByRole("group", { name: "VR and dual screen" }).waitFor();
+    assert.equal(await s.page.getByRole("group", { name: /^(Graphics|Players|Same device|Online)$/ }).count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
 /** What the site offered when the launcher was last open, kept since (store.tsx's FACETS_CACHE_KEY). */
 const offeredBefore = (page) =>
   page.addInitScript(() =>
@@ -405,13 +510,13 @@ const offeredBefore = (page) =>
       "quiver.facetsCache",
       JSON.stringify({
         consoles: [{ id: "n64", name: "Nintendo 64", brand: "Nintendo" }],
-        offers: { architectures: ["x64", "x86", "arm64", "arm"], features: ["retroachievements", "portable", "save-states", "vr-only", "vr-support"], sorts: ["added", "updated", "rating", "stars", "name"], vr: ["supported"], dualScreen: ["supported"] },
+        offers: { architectures: ["x64", "x86", "arm64", "arm"], features: ["retroachievements", "portable", "save-states", "vr-only", "vr-support"], sorts: ["added", "updated", "rating", "stars", "name"], vr: ["supported"], dualScreen: ["supported"], gpuApis: ["vulkan", "directx"], localPlayerBuckets: [2, 4], onlinePlayerBuckets: [2], mpModes: ["local", "online", "coop"] },
       }),
     ),
   );
 const isFacets = ({ path }) => path === "catalog:facets";
 /** Whether a list was asked for with a filter or order only newer sites have. */
-const newer = (u) => ["features", "excludeFeatures", "vr", "dualScreen", "arch", "archs"].some((name) => u.searchParams.has(name)) || u.searchParams.get("sort") === "stars";
+const newer = (u) => ["features", "excludeFeatures", "vr", "dualScreen", "arch", "archs", "gpuApi", "gpuApis", "localPlayers", "onlinePlayers", "mpMode", "mpModes"].some((name) => u.searchParams.has(name)) || u.searchParams.get("sort") === "stars";
 
 test("a filter the site no longer offers goes with its chip in one request, and what it still offers stays", async () => {
   let answer;
@@ -435,14 +540,14 @@ test("a filter the site no longer offers goes with its chip in one request, and 
     await shows(s, ["app-51", "app-52"]);
     await removeFilter(s, "Portable").waitFor();
     assert.deepEqual(lists(s).slice(before).map((u) => [u.searchParams.get("features"), u.searchParams.get("vr")]), [["portable", null]]);
-    assert.equal(await s.page.getByRole("button", { name: "Supports it" }).count(), 0);
+    assert.equal(await s.page.getByRole("group", { name: "VR and dual screen" }).getByRole("button", { name: "Supports it" }).count(), 0);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
   }
 });
 
-test("a site that stopped taking features, processors and Most starred has them all taken off, grouped by game too", async () => {
+test("a site that stopped taking features, processors, graphics, players and Most starred has them all taken off, grouped by game too", async () => {
   let answer;
   const s = await discover({
     beforeLoad: offeredBefore,
@@ -457,6 +562,10 @@ test("a site that stopped taking features, processors and Most starred has them 
     await pickMore(s, "Features", "Portable");
     await pickMore(s, "VR / XR", "Hide VR only");
     await pickMore(s, "Runs on", "ARM64");
+    await pickMore(s, "Graphics", "Vulkan");
+    await pickMore(s, "Same device", "4+");
+    await pickMore(s, "Online", "Supports it");
+    await removeFilter(s, "4+ players, same device").waitFor();
     await s.page.keyboard.press("Escape");
     await byGame(s).click();
     await sort.selectOption({ label: "Most starred" });
@@ -469,6 +578,7 @@ test("a site that stopped taking features, processors and Most starred has them 
     const asked = [...lists(s), ...lists(s, "games-catalog")];
     assert.deepEqual(asked.filter(newer).map((u) => u.search), []);
     assert.equal(lists(s, "games-catalog").length, 1);
+    assert.equal(await s.page.getByRole("group", { name: /^(Graphics|Players)$/ }).count(), 0);
   } finally {
     await s.close();
   }
@@ -748,7 +858,7 @@ const tiles = (s) => s.page.evaluate(() => [...document.querySelectorAll(".tv-di
 const tilesAre = (s, names) => s.until(async () => JSON.stringify(await tiles(s)) === JSON.stringify(names)).catch(async () => assert.deepEqual(await tiles(s), names));
 const row = (s) => s.page.locator(".tv-dropdown li.focused").first().innerText().then((text) => text.split("\n")[0]);
 /** Filter's rows that open a list of their own, called what the row is. */
-const LISTS = ["Category", "Genre", "Architecture", "Features", "VR and dual screen"];
+const LISTS = ["Category", "Genre", "Architecture", "Graphics", "Features", "VR and dual screen", "Players"];
 /** Down the list to the row called `name`, and A on it. */
 const pickRow = async (s, name) => {
   for (let i = 0, was; i < 30 && (was = await row(s)) !== name; i++) {
@@ -892,6 +1002,49 @@ test("TV: Features and VR have Browse's choices in lists of their own, and Most 
   }
 });
 
+test("TV: Graphics and Players have lists of their own, with one number at a time, and the summary names them", async () => {
+  const s = await tv({ prepare: together() });
+  const back = async () => {
+    await s.tap("East");
+    await s.until(async () => (await row(s)) === "Sort");
+  };
+  const ticked = () => s.page.locator(".tv-dropdown li").allInnerTexts().then((all) => all.filter((text) => text.includes("✓")).map((text) => text.split("\n")[0]));
+  try {
+    await s.tap("West");
+    await pickRow(s, "Graphics");
+    await pickRow(s, "Vulkan");
+    await tilesAre(s, ["App 51", "App 53", "App 55"]);
+    onePage(s, (p) => p.get("gpuApi") === "vulkan");
+    await back();
+    await pickRow(s, "Players");
+    await s.page.locator(".tv-dropdown").getByText("Often taken from the original game, so a port can differ.").waitFor();
+    await s.tap("South");
+    await s.until(async () => (await ticked()).join() === "Local multiplayer");
+    await pickRow(s, "4+ players, same device");
+    await s.until(async () => (await ticked()).join() === "4+ players, same device");
+    await tilesAre(s, ["App 53", "App 55"]);
+    await pickRow(s, "Online multiplayer");
+    await tilesAre(s, ["App 53"]);
+    onePage(s, (p) => p.get("gpuApi") === "vulkan" && p.get("localPlayers") === "4" && p.get("mpMode") === "online");
+    await pickRow(s, "Co-op");
+    await s.until(async () => /Vulkan, 4\+ players, same device, Online multiplayer, Co-op$/.test(await summary(s)));
+    // On a Steam Deck's screen every name shown is whole; the rest are a number.
+    const pills = s.page.locator(".tv-filter-summary span");
+    const whole = async () => assert.deepEqual(await pills.evaluateAll((all) => all.filter((p) => p.scrollWidth > p.clientWidth).map((p) => p.innerText)), [], (await pills.allInnerTexts()).join(" | "));
+    await whole();
+    await back();
+    await pickRow(s, "Graphics");
+    await pickRow(s, "Metal");
+    await s.until(async () => (await pills.allInnerTexts()).join() === "Vulkan,Metal,4+ players, same device,+2");
+    await whole();
+    await back();
+    await pickRow(s, "Clear all filters");
+    await s.until(async () => !/Vulkan|players|Co-op/.test(await summary(s)));
+  } finally {
+    await s.close();
+  }
+});
+
 test("TV: a search for a word that names an order is asked for, with an order picked", async () => {
   const s = await tv({ prepare: catalog(50, [{ stars: 9 }, { name: "Fox stars", projectName: "Fox stars" }]) });
   try {
@@ -978,7 +1131,7 @@ test("TV: a filter the site no longer offers goes from what's picked, and the li
 });
 
 test("TV: a list whose every filter the site stops offering, while it's open, goes back to Filter with its pick taken off", async () => {
-  for (const [name, pick] of [["VR and dual screen", "Supports VR / XR"], ["Architecture", "ARM64"]]) {
+  for (const [name, pick] of [["VR and dual screen", "Supports VR / XR"], ["Architecture", "ARM64"], ["Graphics", "Vulkan"], ["Players", "Local multiplayer"]]) {
     let answer;
     const s = await tv({
       beforeLoad: offeredBefore,

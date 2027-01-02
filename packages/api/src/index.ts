@@ -18,7 +18,7 @@ export type Os = "windows" | "linux" | "macos" | "android" | "ios" | "unknown";
 export type Architecture = "x64" | "x86" | "arm64" | "arm" | "universal" | "unknown";
 export type ProjectType = "port" | "tool" | "emulator" | "game";
 export * from "./catalog-filters";
-import { asksSite, setFeatureFilters, setListFilter, type Arch, type Feature, type PortKind, type ReleaseFormat, type SORTS, type Verdict } from "./catalog-filters";
+import { asksSite, setFeatureFilters, setListFilter, type Arch, type Feature, type GpuApi, type LocalPlayers, type MpMode, type OnlinePlayers, type PortKind, type ReleaseFormat, type SORTS, type Verdict } from "./catalog-filters";
 export { GENRES, canonicalGenre, canonicalGenres, genreBits, primaryGenre, type Genre } from "./genres";
 export { BLOCKED_WEBSITE_HOSTS, cleanWebsiteUrl, isBlockedWebsiteUrl } from "./website-policy";
 import type { Genre } from "./genres";
@@ -678,6 +678,14 @@ export type AppQuery = {
   vr?: "supported";
   /** The same for a second screen. */
   dualScreen?: "supported";
+  /** Apps that can draw with any of these; an app nobody has labelled has none. */
+  gpuApis?: GpuApi[];
+  /** Apps for at least this many players on the same device; one whose number isn't known is left out. Often the original game's. */
+  localPlayers?: LocalPlayers;
+  /** The same online. */
+  onlinePlayers?: OnlinePlayers;
+  /** Apps that have every one of these ways to play. More have "local" and "online" than a known number of players. */
+  mpModes?: MpMode[];
   /** A console id, or "maker:Nintendo" for every console a maker made. */
   console?: string;
   /** Apps for any of these consoles (ids, or "maker:Nintendo"); replaces `console`. The site takes at most MAX_SYSTEMS. */
@@ -727,6 +735,11 @@ export type Facets = {
   /** Whether the site takes `vr=supported` and `dualScreen=supported`. */
   vr?: "supported"[];
   dualScreen?: "supported"[];
+  /** The graphics, the least numbers of players and the ways to play the site can filter by; missing from one that can't. */
+  gpuApis?: GpuApi[];
+  localPlayerBuckets?: LocalPlayers[];
+  onlinePlayerBuckets?: OnlinePlayers[];
+  mpModes?: MpMode[];
 };
 
 /** A README in Markdown, and what its relative images and links resolve against. */

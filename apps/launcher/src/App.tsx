@@ -1864,7 +1864,7 @@ function BrowsePage({
   // Nothing here says what a hidden app can do, and the site can't be asked about those alone: no list, and why.
   const untold = only && asksSite(filters);
   const nothing = untold ? (
-    <Trans>Hidden apps can't be filtered by RetroAchievements, saves, Portable, VR or dual screen yet. Take those filters off to see them.</Trans>
+    <Trans>Hidden apps can't be filtered by graphics, RetroAchievements, saves, Portable, VR, dual screen or players yet. Take those filters off to see them.</Trans>
   ) : (
     <Trans>Nothing matches that search and those filters.</Trans>
   );

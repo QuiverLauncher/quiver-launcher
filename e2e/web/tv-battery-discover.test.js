@@ -379,7 +379,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await toDiscover(s);
     await s.until(async () => appsAsked(s).some((r) => r.includes("sort=added")));
     await openFilter(s);
-    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Category", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Architecture", "Features", "VR and dual screen"]);
+    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Category", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Architecture", "Graphics", "Features", "VR and dual screen", "Players"]);
     assert.equal(await focusedRow(s), "Sort");
     // Under its button.
     const [drop, button] = await Promise.all([s.page.locator(".tv-dropdown").boundingBox(), s.page.locator(".tv-filter-button").boundingBox()]);
@@ -408,14 +408,14 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await s.until(async () => (await picks(s)).startsWith("Release date, newest first"));
     await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Recently added"));
-    // Up on the first row stops at Sort (menus never loop); Down at the bottom stops at VR and dual screen.
+    // Up on the first row stops at Sort (menus never loop); Down at the bottom stops at Players.
     await press(s, "DPadUp");
     await new Promise((r) => setTimeout(r, 150));
     assert.equal(await focusedRow(s), "Sort");
-    await downTo(s, "VR and dual screen");
+    await downTo(s, "Players");
     await press(s, "DPadDown");
     await new Promise((r) => setTimeout(r, 150));
-    assert.equal(await focusedRow(s), "VR and dual screen");
+    assert.equal(await focusedRow(s), "Players");
     // While it's open, LB/RB don't change the console underneath.
     await press(s, "RightTrigger");
     await new Promise((r) => setTimeout(r, 200));
@@ -562,7 +562,7 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
       assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `${width}x${height}: across in the window (${box.x}–${box.x + box.width})`);
       assert.ok(box.y + box.height <= height + 1, `${width}x${height}: its bottom in the window (${box.y + box.height})`);
       // Its last row reachable: scrolled to once focused, a moment after it's drawn so.
-      await downTo(s, "VR and dual screen");
+      await downTo(s, "Players");
       assert.equal(await s.page.locator(".tv-dropdown li").last().evaluate((li) => li.classList.contains("focused")), true, "the last row");
       const bottom = async () => s.page.locator(".tv-dropdown li.focused").boundingBox().then((row) => row.y + row.height);
       await s.until(async () => (await bottom()) <= Math.min(height, box.y + box.height) + 1).catch(async () => assert.fail(`${width}x${height}: the focused last row shows (${await bottom()}; list was ${last.y + last.height})`));
@@ -676,7 +676,7 @@ test("saved catalog defaults: the narrowing always goes with each question, the 
     const narrowed = (r) => /projectTypes=(port%2Ctool|port,tool)/.test(r) && r.includes("ai=no-generated");
     await s.until(() => appsAsked(s).some((r) => narrowed(r) && r.includes("sort=rating")));
     // The saved order is the usual one: Filter isn't marked for it, and the summary names it.
-    assert.equal(await picks(s), "Top rated, Not installed, Type: Port, Tool, Hide mostly AI-generated");
+    assert.equal(await picks(s), "Top rated, Not installed, Type: Port, Tool, +1");
     assert.equal(await s.page.locator(".tv-filter-button.chosen").count(), 0);
     // The saved console: Browse starts on it; Discover doesn't (a design gap, noted, not asserted as a bug).
     const consoleUsed = appsAsked(s).some((r) => /[?&]console=snes/.test(r)) || (await chosen(s)) === "SNES";

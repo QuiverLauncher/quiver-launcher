@@ -14,14 +14,16 @@ describe("activeFilters", () => {
   const all: CatalogFilters = {
     consoles: ["n64", "maker:Sega"], genres: ["rpg"], archs: ["arm64"], formats: ["flatpak"], setup: "easy", ai: "no-ai", verdicts: ["runs", "minor"], developer: "hm64",
     features: ["retroachievements", "portable"], vr: "supported", dualScreen: "supported", excludeFeatures: ["vr-only", "dual-screen-only"],
+    gpuApis: ["vulkan", "software"], localPlayers: 4, onlinePlayers: 16, mpModes: ["local", "online", "coop", "split-screen"],
   };
   it("names every filter that's on", () => {
     expect(activeFilters(all, { ...names, platform: "Linux" }).map((f) => f.label)).toEqual([
-      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Linux ARM64", "Flatpak", "Easy setup",
-      "RetroAchievements", "Portable", "Supports VR / XR", "Supports dual screen", "Hide VR only", "Hide dual screen only", "Hide any AI use", "Runs great", "Minor issues",
+      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Linux ARM64", "Flatpak", "Vulkan", "Software graphics", "Easy setup",
+      "RetroAchievements", "Portable", "Supports VR / XR", "Supports dual screen", "Hide VR only", "Hide dual screen only",
+      "4+ players, same device", "16+ players, online", "Local multiplayer", "Online multiplayer", "Co-op", "Split-screen", "Hide any AI use", "Runs great", "Minor issues",
     ]);
-    // Everything but the developer, console and genre, which are out of the panel; the two verdicts are one filter.
-    expect(panelFiltersOn(all)).toBe(11);
+    // Everything but the developer, console and genre, which are out of the panel; the two verdicts are one filter, as are the two graphics.
+    expect(panelFiltersOn(all)).toBe(18);
     expect(activeFilters({ archs: ["arm64"] }, names)[0]!.label).toBe("ARM64");
   });
   it("names each of Games' subtypes, the tab only where it isn't seen, and a mix no tab has always", () => {
@@ -93,6 +95,20 @@ describe("MoreFiltersPanel", () => {
     expect(onChange.mock.lastCall![0]).toMatchObject({ setup: "easy", features: ["retroachievements", "portable"] });
     press("Features", "Easy setup");
     expect(onChange.mock.lastCall![0]).toMatchObject({ setup: undefined, features: ["portable"] });
+  });
+  it("has the graphics, and the players with one choice a line, only where the site can answer", () => {
+    const offers: CatalogOffers = { gpuApis: ["vulkan", "metal"], localPlayerBuckets: [2, 4], onlinePlayerBuckets: [2], mpModes: ["single", "local", "online", "coop"] };
+    const buttons = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.textContent);
+    const { onChange, press } = show({ gpuApis: ["metal"], localPlayers: 2, mpModes: ["online", "coop"] }, ["x64"], offers);
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Graphics", "Features", "Players", "Same device", "Online", "Modes", "Reviews", "AI use"]);
+    expect([buttons("Graphics"), buttons("Same device"), buttons("Online"), buttons("Modes")]).toEqual([["Vulkan", "Metal"], ["Supports it", "2+", "4+"], ["Supports it", "2+"], ["Co-op"]]);
+    const after = (group: string, name: string) => (press(group, name), onChange.mock.lastCall![0]);
+    expect(after("Graphics", "Vulkan").gpuApis).toEqual(["vulkan", "metal"]);
+    expect(after("Same device", "4+")).toMatchObject({ localPlayers: 4, onlinePlayers: undefined, mpModes: ["online", "coop"] });
+    expect(after("Same device", "2+").localPlayers).toBeUndefined();
+    expect(after("Same device", "Supports it")).toMatchObject({ localPlayers: undefined, mpModes: ["local", "online", "coop"] });
+    expect(after("Online", "2+")).toMatchObject({ localPlayers: 2, onlinePlayers: 2, mpModes: ["coop"] });
+    expect(after("Modes", "Co-op")).toMatchObject({ localPlayers: 2, mpModes: ["online"] });
   });
   it("holds back a long list's rest, but not what's picked in it, and stops at the most it takes", () => {
     const systems: FilterGroup = { id: "s", label: "System", options: ["a", "b", "c", "d"].map((value) => ({ value, label: value })), picked: ["d"], short: 2, max: 1, onChange: vi.fn() };

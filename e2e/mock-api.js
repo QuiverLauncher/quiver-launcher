@@ -168,6 +168,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   let oldCatalog = false;
   /** Whether it takes `vr=supported` and `dualScreen=supported` (setAnyOf). */
   let anyOf = true;
+  /** Whether it can be asked for graphics and players (setGraphicsAndPlayers). */
+  let together = true;
   /** Whether its facets fail (setFacetsDown). */
   let facetsDown = false;
   /** Catalog requests to answer late (holdBack). */
@@ -263,8 +265,13 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const ARCHS = ["x64", "x86", "arm64", "arm"];
   const KINDS = ["recomp", "sourcePort", "recreation"];
   const FEATURES = ["retroachievements", "save-states", "portable", "vr-only", "vr-support", "dual-screen-only", "dual-screen-support"];
+  const GPU_APIS = ["vulkan", "directx", "opengl", "metal", "software"];
+  const MP_MODES = ["single", "local", "online", "coop", "split-screen"];
+  /** At least this many players, as an address has them. */
+  const LOCAL_PLAYERS = ["2", "3", "4", "8"];
+  const ONLINE_PLAYERS = ["2", "4", "8", "16"];
   /** The filters that take a list, and what may be in each: as the site, anything else is refused (INVALID_FILTER). */
-  const LISTS = { projectTypes: ["port", "tool", "emulator", "game"], platforms: OS, verdicts: VERDICTS, formats: FORMATS, genres: GENRES, archs: ARCHS, kinds: KINDS, features: FEATURES, excludeFeatures: FEATURES };
+  const LISTS = { projectTypes: ["port", "tool", "emulator", "game"], platforms: OS, verdicts: VERDICTS, formats: FORMATS, genres: GENRES, archs: ARCHS, kinds: KINDS, features: FEATURES, excludeFeatures: FEATURES, gpuApis: GPU_APIS, mpModes: MP_MODES };
   /** A port's kind, by the site's rule (convex/portKinds.ts): either form of a tag, then the name. */
   const kindOf = (e) => {
     if (e.projectType !== "port") return undefined;
@@ -285,7 +292,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   /** The site's filters but the consoles', genres' and search's, which apps and games match each their own way. */
   const passes = (e, a) => {
     const many = (several, one) => (a[several]?.length ? a[several] : a[one] ? [a[one]] : []);
-    const [oses, archs, types, verdicts, formats] = [many("platforms", "os"), many("archs", "arch"), many("projectTypes", "projectType"), many("verdicts", "verdict"), many("formats", "format")];
+    const [oses, archs, types, verdicts, formats, apis, modes] = [many("platforms", "os"), many("archs", "arch"), many("projectTypes", "projectType"), many("verdicts", "verdict"), many("formats", "format"), many("gpuApis", "gpuApi"), many("mpModes", "mpMode")];
     const developer = e.developer?.key ?? "quiver-tester";
     return (
       (archs.length
@@ -301,7 +308,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       (a.features ?? []).every((f) => e.features?.includes(f)) &&
       !(a.excludeFeatures ?? []).some((f) => e.features?.includes(f)) &&
       (!a.vr || Boolean(e.features?.some((f) => f.startsWith("vr-")))) &&
-      (!a.dualScreen || Boolean(e.features?.some((f) => f.startsWith("dual-screen-"))))
+      (!a.dualScreen || Boolean(e.features?.some((f) => f.startsWith("dual-screen-")))) &&
+      // Any of the graphics, every way to play, and at least so many players; an app that doesn't say is out.
+      (!apis.length || apis.some((api) => e.gpuApis?.includes(api))) &&
+      modes.every((mode) => e.mpModes?.includes(mode)) &&
+      (e.localPlayersMax ?? 0) >= Number(a.localPlayers ?? 0) &&
+      (e.onlinePlayersMax ?? 0) >= Number(a.onlinePlayers ?? 0)
     );
   };
   const verdictOf = (e) => {
@@ -320,12 +332,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     "catalog:list": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], gpuApi: GPU_APIS, gpuApis: "array", localPlayers: LOCAL_PLAYERS, onlinePlayers: ONLINE_PLAYERS, mpMode: MP_MODES, mpModes: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:listGames": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], gpuApi: GPU_APIS, gpuApis: "array", localPlayers: LOCAL_PLAYERS, onlinePlayers: ONLINE_PLAYERS, mpMode: MP_MODES, mpModes: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:detail": { slug: "string!" },
     "catalog:readme": { slug: "string!" },
@@ -521,7 +533,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         );
       return page(all.sort((a, b) => b.releasedAt - a.releasedAt), paginationOpts);
     },
-    "catalog:facets": () => ({ total: entries.length, consoles, ...(oldCatalog ? {} : { architectures: ARCHS, portKinds: KINDS, features: FEATURES, sorts: ["added", "updated", "rating", "stars", "name"], ...(anyOf ? { vr: ["supported"], dualScreen: ["supported"] } : {}) }) }),
+    "catalog:facets": () => ({ total: entries.length, consoles, ...(oldCatalog ? {} : { architectures: ARCHS, portKinds: KINDS, features: FEATURES, sorts: ["added", "updated", "rating", "stars", "name"], ...(anyOf ? { vr: ["supported"], dualScreen: ["supported"] } : {}), ...(together ? { gpuApis: GPU_APIS, localPlayerBuckets: LOCAL_PLAYERS.map(Number), onlinePlayerBuckets: ONLINE_PLAYERS.map(Number), mpModes: MP_MODES } : {}) }) }),
     "catalog:matchingGames": ({ search }) => {
       const text = search.trim();
       if (text.length < 2) return [];
@@ -901,8 +913,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const given = (...names) => Object.fromEntries(names.flatMap((n) => (p.get(n) ? [[n, p.get(n)]] : [])));
       // The catalog's filters, for its apps and its games. One from before processors ignores them, and answers with every app.
       const listing = {
-        ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre", "developer", ...(oldCatalog ? [] : ["arch", "vr", "dualScreen"])),
-        ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres", "kinds", "hideDevelopers", ...(oldCatalog ? [] : ["archs", "features", "excludeFeatures"])].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))),
+        ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre", "developer", ...(oldCatalog ? [] : ["arch", "vr", "dualScreen"]), ...(oldCatalog || !together ? [] : ["gpuApi", "localPlayers", "onlinePlayers", "mpMode"])),
+        ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres", "kinds", "hideDevelopers", ...(oldCatalog ? [] : ["archs", "features", "excludeFeatures"]), ...(oldCatalog || !together ? [] : ["gpuApis", "mpModes"])].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))),
       };
       const route =
         resource === "apps" && !slug
@@ -984,7 +996,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       ...(gameIcon ? { artworkFromGame: true } : {}),
     };
   };
-  const withVersion = ({ features: _features, stars: _stars, ...e }) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
+  const withVersion = ({ features: _features, stars: _stars, gpuApis: _gpuApis, mpModes: _mpModes, localPlayersMax: _local, onlinePlayersMax: _online, ...e }) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
   publishMod({ name: "Mod_Core", version: "1.0.0", description: "What other mods need.", files: { "ModCore.nrm": "core" } });
@@ -1049,6 +1061,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     apiRequests: () => apiRequests,
     /** Whether the site takes vr=supported and dualScreen=supported, and says so; on unless a test says otherwise. */
     setAnyOf: (on) => (anyOf = on),
+    /** Whether the site can be asked for graphics and players, and says so; without, it ignores them in a query. */
+    setGraphicsAndPlayers: (on) => (together = on),
     /** Makes the site's facets fail (503) until called with false, while its lists still answer. */
     setFacetsDown: (down = true) => (facetsDown = down),
     /** Makes the site one that doesn't know processors or features: its facets don't list them, and it ignores them in a query. */

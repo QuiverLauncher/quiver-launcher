@@ -11,7 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
 import { ARCHS, CATEGORIES, GENRES, SUBTYPES, asksSite, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, needsOffer, offeredOnly, onEntries, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
-import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, moreFilterGroups, typeName, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
+import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, moreFilterGroups, pressed, typeName, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
 import { useLauncher } from "../../store";
@@ -39,8 +39,10 @@ import { FRESH_FOR } from "../../browse-memory";
 import { discoverApps, matchesSearch, sortApps, type LibraryFilter } from "./lists";
 import { TV_DROPDOWN } from "./TvPrimitives";
 
-/** What an app can do: Easy setup, its features, and VR and a second screen, as Browse's More filters has them. */
-type Able = Pick<CatalogFilters, "setup" | "features" | "excludeFeatures" | "vr" | "dualScreen">;
+/** What an app can do: its graphics, Easy setup, its features, VR and a second screen, and its players, as Browse's More filters has them. */
+type Able = Pick<CatalogFilters, "setup" | "features" | "excludeFeatures" | "vr" | "dualScreen" | "gpuApis" | "localPlayers" | "onlinePlayers" | "mpModes">;
+/** Those of Browse's groups, each a list of its own. */
+const ABLE_GROUPS = ["graphics", "features", "screens", "players"];
 type TypePick = { category: Category; subtypes?: readonly Subtype[] };
 /** Every type to pick, in Browse's order: Games' subtypes under it, any of them together. */
 const TYPES = CATEGORIES.flatMap((category): { category: Category; subtype?: Subtype }[] => [{ category }, ...(category === "games" ? SUBTYPES.map((subtype) => ({ category, subtype })) : [])]);
@@ -90,6 +92,9 @@ export const clearedDiscover = ({ sort, sortPicked, pages }: DiscoverState): Dis
 const STEP_PAUSE = 250;
 /** How many things the summary can name before their names are cut off on a 1280 pixel screen, such as a Steam Deck's. */
 const NAMED = 4;
+/** And how many letters they can have together, each pill's own room counted as some: long ones, such as "4+ players, same device", leave room for fewer. */
+const LETTERS = 74;
+const PILL = 5;
 
 const LIBRARY_FILTERS: { id: LibraryFilter; label: MessageDescriptor }[] = [
   // First, and where Discover starts: a game uninstalled and kept in the library is to be found here, as one never got is.
@@ -144,7 +149,7 @@ type Props = {
 
 /**
  * Filter's list: the library (one of three, left / right), then makers and home consoles or handhelds, each ticked or
- * not with A, any number of them; Category, Genre, Architecture, Features, and VR and dual screen open lists of their own, which B comes back from, and B
+ * not with A, any number of them; Category, Genre, Architecture, Graphics, Features, VR and dual screen, and Players open lists of their own, which B comes back from, and B
  * here closes it.
  */
 function FilterRows({ rows, onBack, hint }: { rows: Row[]; onBack: () => void; hint: string }) {
@@ -240,17 +245,18 @@ function ConsoleFilter({
   const archName = t({ message: "Architecture", comment: "Discover's Filter: the processors an app has downloads for" });
   const anyArch = t({ message: "Any architecture", comment: "Discover's Filter: no processor picked" });
   // Only those there's a row for: one can go while it's open, once the site says it no longer offers any of it.
-  const lists: Partial<Record<string, { title: string; rows: Row[] }>> = {
+  const lists: Partial<Record<string, { title: string; about?: string; rows: Row[] }>> = {
     ...Object.fromEntries(
-      able.map(({ id, label, options, picked, onChange }) => [
-        id,
+      able.map((group) => [
+        group.id,
         {
-          title: label,
-          rows: options.map(({ value, label: short, name = short }): Row => ({
+          title: group.label,
+          about: group.hint,
+          rows: group.options.map(({ value, label: short, name = short }): Row => ({
             kind: "action",
             label: name,
-            value: tick(picked.includes(value)),
-            run: () => onChange(options.map((o) => o.value).filter((v) => (v === value) !== picked.includes(v))),
+            value: tick(group.picked.includes(value)),
+            run: () => group.onChange(pressed(group, value)),
           })),
         },
       ]),
@@ -306,7 +312,7 @@ function ConsoleFilter({
           : []),
         ...able.map(({ id, label, options, picked }): Row => {
           const names = options.flatMap((o) => (picked.includes(o.value) ? [o.name ?? o.label] : []));
-          return { kind: "action", label, value: names.join(", ") || t({ message: "Any", comment: "Discover's Filter: nothing picked under Features, or under VR and dual screen" }), run: () => setPicking(id) };
+          return { kind: "action", label, value: names.join(", ") || t({ message: "Any", comment: "Discover's Filter: nothing picked under Graphics, Features, VR and dual screen, or Players" }), run: () => setPicking(id) };
         }),
         ...(developer ? [{ kind: "action", label: t`Only by ${developer}`, value: tick(true), run: clearDeveloper } satisfies Row] : []),
         ...(clearAll ? [{ kind: "action", label: t`Clear all filters`, run: clearAll } satisfies Row] : []),
@@ -317,6 +323,7 @@ function ConsoleFilter({
     <>
       <div className="fixed inset-0 z-19" onClick={onClose} aria-hidden="true" />
       <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={open ? open.title : filterName()} style={{ left }}>
+        {open?.about && <p className="m-0 w-0 min-w-full px-4 pt-1.5 pb-2.5 text-[calc(var(--u)*12.5)] leading-snug text-muted">{open.about}</p>}
         <FilterRows key={open ? picking : "main"} rows={rows} onBack={backAction} hint={hint} />
       </div>
     </>
@@ -516,8 +523,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const fromLibrary = i18n._(LIBRARY_FILTERS.find((f) => f.id === filter)!.label);
   const tight = onNames.length + 2 > NAMED;
   const first = [...(tight && sort === "added" && usual === "added" ? [] : [order]), ...(tight && filter === "all" ? [] : [fromLibrary])];
-  const named = first.length + onNames.length > NAMED ? NAMED - first.length : onNames.length;
-  const picks = [...first, ...onNames.slice(0, named), ...(onNames.length > named ? [`+${onNames.length - named}`] : [])];
+  const naming = (count: number) => [...first, ...onNames.slice(0, count), ...(onNames.length > count ? [`+${onNames.length - count}`] : [])];
+  let named = first.length + onNames.length > NAMED ? NAMED - first.length : onNames.length;
+  while (named > 1 && naming(named).reduce((sum, name) => sum + name.length + PILL, 0) > LETTERS) named--;
+  const picks = naming(named);
   const consoleChips = useMemo(() => [{ id: null, label: t`All consoles` }, ...shown.map((c) => ({ id: c.id as string | null, label: c.short }))], [shown]);
   /** Held LB / RB glides this preview highlight across console chips without intermediate grid reloads until released. */
   const { scrubbed: scrubConsoleId, scrubbing: scrubConsoleRef, scrubTo: setScrubConsole } = useScrub<string | null>(router, (id) => showConsole(id));
@@ -648,7 +657,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
         : page.error && filter !== "inLibrary"
           ? { title: t`Couldn't reach the catalog`, text: page.error }
           : filter === "inLibrary" && untold
-            ? { title: t`Games in your library can't be filtered by this yet`, text: t`RetroAchievements, saves, Portable, VR and dual screen are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
+            ? { title: t`Games in your library can't be filtered by this yet`, text: t`Graphics, RetroAchievements, saves, Portable, VR, dual screen and players are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
           : filter === "inLibrary" && byStars
             ? { title: t`Games in your library can't be sorted by stars yet`, text: t`Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
           : filter === "inLibrary"
@@ -773,7 +782,12 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           offeredArchs={catalogOffers.architectures ?? []}
           toggleArch={(a) => setArchs((state.archs = ARCHS.filter((x) => toggled(archs, a).includes(x))))}
           clearArchs={() => setArchs((state.archs = []))}
-          able={moreFilterGroups(filters, ({ setup, features, excludeFeatures, vr, dualScreen }) => setAble((state.able = { setup, features, excludeFeatures, vr, dualScreen })), catalogOffers).filter((g) => g.id === "features" || g.id === "screens")}
+          able={moreFilterGroups(
+            filters,
+            ({ setup, features, excludeFeatures, vr, dualScreen, gpuApis, localPlayers, onlinePlayers, mpModes }) =>
+              setAble((state.able = { setup, features, excludeFeatures, vr, dualScreen, gpuApis, localPlayers, onlinePlayers, mpModes })),
+            catalogOffers,
+          ).filter((g) => ABLE_GROUPS.includes(g.id))}
           offersStars={Boolean(catalogOffers.sorts?.includes("stars"))}
           developer={developer?.name}
           clearDeveloper={() => setDeveloper((state.developer = null))}
