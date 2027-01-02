@@ -1516,8 +1516,9 @@ async fn saves_move_undo(data: State<'_, Data>, but: Vec<String>) -> Result<(), 
 async fn saves_restore_plan(data: State<'_, Data>, of: SavesOf, name: String) -> Result<Vec<saves::Shown>, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
     let state = saves::state(&store);
-    let (known, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (known, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let moved = saves::moves(&of.locations, os, &known);
+    let known = saves::trusted(&state, &known, from);
     saves::restore_plan(&store, &name, &roots, &saves::chosen_abs(&state), &saves::Trust { known: &known, confirmed: &[], names: &of.names, moved: &moved })
 }
 
@@ -1550,7 +1551,8 @@ fn saves_put_back(data: &Data, of: &SavesOf, name: &str, confirmed: &[String], a
         return Ok(None);
     }
     let moved = saves::moves(&of.locations, os, &known);
-    let trust = saves::Trust { known: &known, confirmed, names: &of.names, moved: &moved };
+    let trusted = saves::trusted(&state, &known, from);
+    let trust = saves::Trust { known: &trusted, confirmed, names: &of.names, moved: &moved };
     let abs = saves::chosen_abs(&state);
     saves_reach(&store, &state, &known)?;
     // Only the places the backup really has, whatever the window sent.
@@ -1750,9 +1752,7 @@ async fn saves_played(data: State<'_, Data>, running: State<'_, Running>, watchi
     let mut state = saves::state(&store);
     let watch = watching.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&of.id);
     if let Some(watch) = watch {
-        let found = saves::merge(&state.found, &saves::watch_end(watch, &roots));
-        if found != state.found {
-            state.found = found;
+        if saves::learn(&mut state, watch, &roots) {
             saves::set_state(&store, &state)?;
         }
     }
@@ -2059,7 +2059,8 @@ async fn saves_folder_take(data: State<'_, Data>, of: SavesOf, folder: String, n
 #[tauri::command]
 async fn saves_to_report(data: State<'_, Data>, of: SavesOf) -> Result<SavesReport, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
-    let places = if saves::catalog_templates(&of.locations, os).is_empty() { saves::to_report(&saves::state(&store), &roots) } else { vec![] };
+    let places =
+        if saves::catalog_templates(&of.locations, os).is_empty() { saves::to_report(&saves::state(&store), &roots, &account_names(&roots)) } else { vec![] };
     Ok(SavesReport { os, places })
 }
 

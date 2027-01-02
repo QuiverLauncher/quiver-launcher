@@ -28,7 +28,18 @@ fn covered(used: &[String], places: &[String]) -> bool {
 /// What the new listing (`to`) remembers of the saves, whose game is now the old one's (`from`). `used`: the places the
 /// old one's backups were of. `catalog`: the ones listed for the new one.
 fn carried(from: State, to: State, used: &[String], catalog: &[String]) -> State {
+    // Backups from before a wider folder gave way to the ones in it (`saves::learn`) count as of those.
+    let now = |place: &String| -> Vec<String> {
+        let instead: Vec<String> = from.found.iter().filter(|f| covered(std::slice::from_ref(*f), std::slice::from_ref(place))).cloned().collect();
+        if from.narrowed.contains(place) && !instead.is_empty() {
+            instead
+        } else {
+            vec![place.clone()]
+        }
+    };
+    let used = &used.iter().flat_map(now).collect::<Vec<_>>();
     let mut state = State {
+        narrowed: [from.narrowed.clone(), to.narrowed].concat(),
         chosen: from.chosen,
         found: saves::merge(&from.found, &to.found),
         reported: to.reported,
@@ -727,5 +738,19 @@ mod tests {
         stage(&w, &places()).unwrap();
         finish(&w.old, &w.new, true).unwrap();
         assert!(saves::state(&w.new).chosen.is_empty());
+    }
+
+    #[test]
+    fn a_folder_that_gave_way_to_the_one_in_it_isnt_brought_back_by_a_move() {
+        let of = |all: &[&str]| all.iter().map(|p| p.to_string()).collect::<Vec<_>>();
+        let from = State { found: of(&["app/data/saves", "app/data/settings.json"]), narrowed: of(&["app/data"]), ..Default::default() };
+        let used = of(&["app/data", "app/data/saves"]);
+        let state = carried(from.clone(), State::default(), &used, &[]);
+        assert_eq!((state.found, state.narrowed), (from.found.clone(), from.narrowed.clone()));
+        assert!(state.chosen.is_empty());
+        // Listed elsewhere for the new one: what's in the old backups goes on being backed up, in the narrower places.
+        let state = carried(from.clone(), State::default(), &used, &of(&["app/other"]));
+        assert_eq!(state.chosen, of(&["app/data/saves", "app/data/settings.json", "app/other"]));
+        assert_eq!(saves::trusted(&state, &state.chosen, "you").last().unwrap(), "app/data");
     }
 }

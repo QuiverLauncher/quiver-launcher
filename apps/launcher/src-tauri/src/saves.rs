@@ -1581,6 +1581,10 @@ pub struct State {
     /// Places the launcher saw the app write saves to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub found: Vec<String>,
+    /// Places it remembered before it saw the folder inside them that's named for saves (`learn`). Their backups still go
+    /// back without asking (`trusted`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub narrowed: Vec<String>,
     /// The found places the catalog was told about already (`to_report`), so each is sent once.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reported: Vec<String>,
@@ -1825,6 +1829,13 @@ pub fn places(state: &State, catalog: &[String]) -> (Vec<String>, &'static str) 
     (vec![], "none")
 }
 
+/// The places a restore may write to without asking: the ones in use, and where Quiver found them itself, the wider ones
+/// it used before (`State::narrowed`), which this computer's and the account's older backups are of.
+pub fn trusted(state: &State, places: &[String], from: &str) -> Vec<String> {
+    let wider: &[String] = if from == "found" || state.chosen_by_move { &state.narrowed } else { &[] };
+    distinct(places.iter().chain(wider))
+}
+
 /// A set of places as one string, in any order: the catalog listing the same ones another way round is no change.
 pub fn places_set(templates: &[String]) -> String {
     let mut all = templates.to_vec();
@@ -1907,8 +1918,9 @@ const MAX_REPORT: usize = 8;
 
 /// The found places worth telling the catalog about, so it can list them for every player: folders that are there,
 /// not sent before. Never a folder the player chose, a lone file or a pattern (a file's name can be a player's own),
-/// and nothing once the player chose a folder: what the launcher found wasn't right then.
-pub fn to_report(state: &State, roots: &Roots) -> Vec<String> {
+/// and nothing once the player chose a folder: what the launcher found wasn't right then. Nor one whose path could name
+/// the player (`names_player`) or has a profile's name in it, which they may have made up: nobody is shown a report first.
+pub fn to_report(state: &State, roots: &Roots, accounts: &[String]) -> Vec<String> {
     if !state.chosen.is_empty() {
         return vec![];
     }
@@ -1916,6 +1928,7 @@ pub fn to_report(state: &State, roots: &Roots) -> Vec<String> {
         .found
         .iter()
         .filter(|template| !has(&state.reported, template) && !template.starts_with("abs:"))
+        .filter(|template| !names_player(template, accounts) && !names_profile(template))
         .filter(|template| resolve(template, roots, &[]).is_ok_and(|place| place.pattern.is_none() && place.base.is_dir()))
         .take(MAX_REPORT)
         .cloned()
@@ -1954,6 +1967,14 @@ fn names_player(path: &str, accounts: &[String]) -> bool {
     let unseen = |c: char| matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}');
     let parts: Vec<String> = path.split('/').map(str::to_lowercase).collect();
     path.split('/').any(personal) || path.chars().any(unseen) || parts.windows(2).any(|pair| pair[0] == "drive_c" && pair[1] == "users")
+}
+
+/// Whether a path goes through one player's folder in a folder of them (`profiles/Anna/saves`). "default" is the app's
+/// own name for one.
+fn names_profile(path: &str) -> bool {
+    let parts: Vec<String> = path.split('/').map(plain).collect();
+    let of_players = |name: &str| ["profile", "profiles", "user", "users", "account", "accounts", "player", "players"].contains(&name);
+    parts.windows(2).any(|pair| of_players(&pair[0]) && pair[1] != "default" && !save_dir(&pair[1]))
 }
 
 /// What the player can tell the catalog as they choose the folder at `path`, a `template` here. Read before the choice
@@ -2072,6 +2093,63 @@ fn small_folder(dir: &Path) -> bool {
     !holds_programs(dir)
 }
 
+/// What a folder that holds an app's saves and nothing else is called, as `plain` reads it. Not "saved": Unreal Engine
+/// games keep settings, logs and crashes in theirs, beside `SaveGames`.
+const SAVE_DIRS: [&str; 14] = [
+    "save",
+    "saves",
+    "savegame",
+    "savegames",
+    "savedgame",
+    "savedgames",
+    "savedata",
+    "saveddata",
+    "savefile",
+    "savefiles",
+    "savestate",
+    "savestates",
+    "gamesave",
+    "gamesaves",
+];
+
+/// Whether a folder is clearly named for saves.
+fn save_dir(name: &str) -> bool {
+    SAVE_DIRS.contains(&plain(name).as_str())
+}
+
+/// How many folders down from `dir` the first one named for saves is on the way to a file (`parts`), when it could be a
+/// place: no programs in it, and no more than a backup takes. `known` remembers the answers.
+fn save_folder(dir: &Path, parts: &[String], known: &mut HashMap<PathBuf, bool>) -> Option<usize> {
+    (1..parts.len()).filter(|n| save_dir(&parts[n - 1])).find(|n| {
+        let path = parts[..*n].iter().fold(dir.to_path_buf(), |p, part| p.join(part));
+        *known.entry(path.clone()).or_insert_with(|| walk(&path, 0).is_ok() && !holds_programs(&path))
+    })
+}
+
+/// Each folder named for saves among these files of `dir`, a place called `template`. Every profile's, whoever played.
+fn save_folders(template: &str, dir: &Path, files: &[Found], known: &mut HashMap<PathBuf, bool>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for file in files {
+        let parts: Vec<String> = file.path.split('/').map(String::from).collect();
+        if let Some(n) = save_folder(dir, &parts, known) {
+            out.push(format!("{template}/{}", parts[..n].join("/")));
+        }
+    }
+    distinct(&out)
+}
+
+/// The part of a place inside another one, or none when it isn't in there or is that place.
+fn inside<'a>(place: &'a str, folder: &str) -> Option<&'a str> {
+    let (place_parts, folder_parts): (Vec<&str>, Vec<&str>) = (place.split('/').collect(), folder.split('/').collect());
+    let within = place_parts.len() > folder_parts.len() && place_parts.iter().zip(&folder_parts).all(|(a, b)| same(a, b));
+    within.then(|| &place[place_parts[..folder_parts.len()].join("/").len() + 1..])
+}
+
+/// Whether a place is in a folder named for saves, or is one, somewhere below `folder`.
+fn saves_inside(place: &str, folder: &str) -> bool {
+    inside(place, folder).is_some_and(|rest| rest.split('/').any(save_dir))
+}
+
 /// Letters and digits only, lowercase: "Zelda 64: Recompiled" and "Zelda64Recompiled" are the same name.
 fn plain(name: &str) -> String {
     name.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
@@ -2162,11 +2240,23 @@ pub fn watch_start(roots: &Roots, names: &[String]) -> Watch {
     Watch { names, before }
 }
 
-/// After it closed: the places where it wrote something that could be a save, as templates. In the app's own folder,
-/// the smallest thing that holds them: a small folder with no programs in it, else the file itself.
-pub fn watch_end(watch: Watch, roots: &Roots) -> Vec<String> {
-    let mut out: Vec<String> = vec![];
-    let mut small: HashMap<PathBuf, bool> = HashMap::new();
+/// Where an app wrote something that could be a save.
+pub struct Seen {
+    /// The places, folders named for saves first.
+    pub places: Vec<String>,
+    /// The same by size alone: fewer and wider, for when `places` are more than are kept.
+    wide: Vec<String>,
+}
+
+/// After it closed: the places where it wrote something that could be a save, as templates.
+///
+/// The smallest thing that holds them: a small folder with no programs in it, else the file itself. When that folder has
+/// one named for saves further down, which the app wrote to now or before (`found`), it's that one instead, and every
+/// other one named so beside it (another profile's). Whatever else the app wrote there is a place of its own, never the
+/// folder around them all.
+pub fn watch_end(watch: Watch, roots: &Roots, found: &[String]) -> Seen {
+    let (mut named, mut other, mut wide): (Vec<String>, Vec<String>, Vec<String>) = (vec![], vec![], vec![]);
+    let (mut small, mut for_saves): (HashMap<PathBuf, bool>, HashMap<PathBuf, bool>) = (HashMap::new(), HashMap::new());
     for (template, dir) in candidates(roots, &watch.names) {
         let mut after = HashMap::new();
         snapshot(&dir, &mut after);
@@ -2175,34 +2265,109 @@ pub fn watch_end(watch: Watch, roots: &Roots) -> Vec<String> {
         if changed.is_empty() {
             continue;
         }
-        if template != "app" && small_data_folder(&dir) {
-            out.push(template);
-            continue;
-        }
-        let check_small = |path: &Path| if template == "app" { small_folder(path) } else { small_data_folder(path) };
+        let at = |parts: &[String]| parts.iter().fold(dir.clone(), |p, part| p.join(part));
+        let called = |parts: &[String]| [&template].into_iter().chain(parts).cloned().collect::<Vec<_>>().join("/");
+        let whole = template != "app" && small_data_folder(&dir);
+        let mut is_small =
+            |path: PathBuf| *small.entry(path.clone()).or_insert_with(|| if template == "app" { small_folder(&path) } else { small_data_folder(&path) });
+        // The files written in each folder small enough to be a place, by that folder.
+        let mut within: std::collections::BTreeMap<Vec<String>, Vec<Vec<String>>> = Default::default();
         for file in changed {
             let Ok(rel) = file.strip_prefix(&dir) else { continue };
             let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
-            // The highest folder under `dir` that is small enough to be only saves.
-            let folder = (1..parts.len()).find(|n| {
-                let path = parts[..*n].iter().fold(dir.clone(), |p, part| p.join(part));
-                *small.entry(path.clone()).or_insert_with(|| check_small(&path))
-            });
-            let place = format!("{template}/{}", parts[..folder.unwrap_or(parts.len())].join("/"));
-            if valid_template(&place) {
-                out.push(place);
+            // The highest folder that is small enough to be only saves.
+            let folder = if whole { Some(0) } else { (1..parts.len()).find(|n| is_small(at(&parts[..*n]))) };
+            wide.push(called(&parts[..folder.unwrap_or(parts.len())]));
+            match (folder, save_folder(&dir, &parts, &mut for_saves)) {
+                (Some(n), saves) if saves.is_none_or(|s| s > n) => within.entry(parts[..n].to_vec()).or_default().push(parts),
+                (_, Some(s)) => named.push(called(&parts[..s])),
+                _ => other.push(called(&parts)),
+            }
+        }
+        for (folder, files) in within {
+            let place = called(&folder);
+            let mut apart: Vec<String> = found.iter().filter(|f| saves_inside(f, &place)).cloned().collect();
+            let wrote = files.iter().any(|parts| save_folder(&dir, parts, &mut for_saves).is_some());
+            if !wrote && apart.is_empty() {
+                other.push(place);
+                continue;
+            }
+            let there = save_folders(&place, &at(&folder), &walk(&at(&folder), 0).unwrap_or_default(), &mut for_saves);
+            apart.extend(there.iter().cloned());
+            named.extend(there);
+            for parts in files.iter().filter(|parts| save_folder(&dir, parts, &mut for_saves).is_none()) {
+                let holds_saves = |folder: &str| apart.iter().any(|a| same(a, folder) || inside(a, folder).is_some());
+                let n = (folder.len() + 1..parts.len()).find(|n| !holds_saves(&called(&parts[..*n])) && is_small(at(&parts[..*n])));
+                other.push(called(&parts[..n.unwrap_or(parts.len())]));
             }
         }
     }
-    merge(&[], &out)
+    for list in [&mut named, &mut other, &mut wide] {
+        list.retain(|place| valid_template(place));
+    }
+    Seen { places: outermost(&named, &other), wide: outermost(&[], &wide) }
+}
+
+/// Remembers where an app saved (`watch_end`). False when it was all known.
+///
+/// A wider folder remembered from before gives way to the one named for saves in it once the app writes there, but never
+/// at the cost of a file that was being backed up: each one left in the wider folder becomes a place of its own, and when
+/// those are too many it stays as it is. It also stays when the player said yes to it.
+pub fn learn(state: &mut State, watch: Watch, roots: &Roots) -> bool {
+    let seen = watch_end(watch, roots, &state.found);
+    let (mut found, mut narrowed) = (state.found.clone(), state.narrowed.clone());
+    for wide in &state.found {
+        let Some(instead) = narrower(state, wide, &seen.places, roots) else { continue };
+        let others: Vec<String> = found.iter().filter(|f| *f != wide).cloned().collect();
+        let all = outermost(&others, &instead);
+        if outermost(&all, &seen.places).len() <= MAX_FOUND {
+            found = all;
+            narrowed = distinct(narrowed.iter().chain([wide]));
+        }
+    }
+    let all = outermost(&found, &seen.places);
+    // More than are kept: the wider folders hold them all.
+    if all.len() > MAX_FOUND {
+        (found, narrowed) = (merge(&state.found, &seen.wide), state.narrowed.clone());
+    } else {
+        found = all;
+    }
+    let learned = found != state.found;
+    (state.found, state.narrowed) = (found, narrowed);
+    learned
+}
+
+/// What takes a remembered folder's place now the app wrote in one named for saves inside it (`seen`): those, every other
+/// one named so in there, and each file left. None when the folder stays.
+fn narrower(state: &State, wide: &str, seen: &[String], roots: &Roots) -> Option<Vec<String>> {
+    let agreed = |answer: &Option<String>| answer.as_deref().is_some_and(|key| key.split('\n').any(|place| same(place, wide)));
+    if agreed(&state.confirmed) || agreed(&state.fine) || wide.split('/').any(save_dir) || !seen.iter().any(|s| saves_inside(s, wide)) {
+        return None;
+    }
+    let place = resolve(wide, roots, &[]).ok().filter(|place| place.pattern.is_none())?;
+    let mut out: Vec<String> = seen.iter().filter(|s| inside(s, wide).is_some()).cloned().collect();
+    // One too big to back up has no file in a backup to lose.
+    let Ok(files) = files_in(&place, Kind::Folder, 0) else { return Some(out) };
+    out.extend(save_folders(wide, &place.base, &files, &mut HashMap::new()));
+    for file in &files {
+        let name = format!("{wide}/{}", file.path);
+        if !out.iter().any(|o| same(o, &name) || inside(&name, o).is_some()) {
+            out.push(name);
+        }
+    }
+    out.iter().all(|place| valid_template(place) && !place.contains('*')).then_some(out)
 }
 
 /// The places known already with the newly found ones: each once, none inside another, `MAX_FOUND` at most.
 pub fn merge(known: &[String], found: &[String]) -> Vec<String> {
+    outermost(known, found).into_iter().take(MAX_FOUND).collect()
+}
+
+/// The same, however many.
+fn outermost(known: &[String], found: &[String]) -> Vec<String> {
     let all = distinct(known.iter().chain(found));
     let inside = |a: &str, b: &str| a != b && a.to_lowercase().starts_with(&format!("{}/", b.to_lowercase()));
-    let kept: Vec<String> = all.iter().filter(|a| !all.iter().any(|b| inside(a, b))).cloned().collect();
-    kept.into_iter().take(MAX_FOUND).collect()
+    all.iter().filter(|a| !all.iter().any(|b| inside(a, b))).cloned().collect()
 }
 
 /// A place as the Saves tab shows it.
@@ -3210,12 +3375,12 @@ mod tests {
         let found: Vec<String> = ["app/saves", "app/eeprom.bin", "data/Game", "config/Gone", "abs:/somewhere/else"].map(String::from).into();
         let mut state = State { found, ..Default::default() };
         // Folders that are there: not the lone file, the folder that's gone, or one outside every root.
-        assert_eq!(to_report(&state, &roots), ["app/saves", "data/Game"]);
+        assert_eq!(to_report(&state, &roots, &[]), ["app/saves", "data/Game"]);
         state.reported = vec!["app/saves".into()];
-        assert_eq!(to_report(&state, &roots), ["data/Game"]);
+        assert_eq!(to_report(&state, &roots, &[]), ["data/Game"]);
         // The player chose a folder: what was found wasn't right.
         state.chosen = vec!["app/other".into()];
-        assert!(to_report(&state, &roots).is_empty());
+        assert!(to_report(&state, &roots, &[]).is_empty());
     }
 
     #[test]
@@ -3241,9 +3406,9 @@ mod tests {
         write(&dir.path().join("config/Zelda64Recompiled/saves/file1.bin"), "save");
         write(&dir.path().join("local/Another Game/save.sav"), "someone else played");
         write(&dir.path().join("home/notes.txt"), "the player's own");
-        let mut found = watch_end(watch, &roots);
+        let mut found = watch_end(watch, &roots, &[]).places;
         found.sort();
-        assert_eq!(found, ["app/runtime/save.dat", "app/saves", "app/settings.ini", "config/Zelda64Recompiled"]);
+        assert_eq!(found, ["app/runtime/save.dat", "app/saves", "app/settings.ini", "config/Zelda64Recompiled/saves"]);
     }
 
     #[test]
@@ -3260,9 +3425,133 @@ mod tests {
         write(&dir.path().join("local/HeavyPort/saves/slot1.sav"), "new");
         write(&dir.path().join("config/SmallPort/slot1.sav"), "new");
 
-        let mut found = watch_end(watch, &roots);
+        let mut found = watch_end(watch, &roots, &[]).places;
         found.sort();
         assert_eq!(found, ["config/SmallPort", "localData/HeavyPort/saves"]);
+    }
+
+    #[test]
+    fn suggests_the_folder_named_for_saves_not_the_one_above_it() {
+        let (dir, roots, _) = world();
+        // Longshot (issue 960): a small `data` folder holds its settings and, further down, each profile's saves.
+        write(&roots.app.join("game.exe"), "program");
+        write(&roots.app.join("Longshot/data/settings.json"), "{}");
+        let watch = watch_start(&roots, &["Longshot".into(), "Zelda 64: Recompiled".into()]);
+        write(&roots.app.join("Longshot/data/profiles/default/saves/slot1.sav"), "save");
+        write(&dir.path().join("config/Zelda64Recompiled/saves/file1.bin"), "save");
+        let mut found = watch_end(watch, &roots, &[]).places;
+        found.sort();
+        assert_eq!(found, ["app/Longshot/data/profiles/default/saves", "config/Zelda64Recompiled/saves"]);
+    }
+
+    #[test]
+    fn what_else_an_app_writes_beside_its_saves_folder_is_still_found() {
+        let (_dir, roots, _) = world();
+        let data = roots.app.join("data");
+        write(&data.join("profiles/two/saves/slot1.sav"), "the other profile's, from before");
+        let played = |found: &[String], files: &[&str]| {
+            let watch = watch_start(&roots, &["Game".into()]);
+            files.iter().for_each(|f| write(&data.join(f), &format!("{f} {}", fs::read_to_string(data.join(f)).unwrap_or_default())));
+            watch_end(watch, &roots, found).places
+        };
+        let places = played(&[], &["profiles/default/saves/slot1.sav", "settings.json", "progress/world1/a.dat", "profiles/default/stats.dat"]);
+        assert_eq!(
+            places,
+            [
+                "app/data/profiles/default/saves",
+                "app/data/profiles/two/saves",
+                "app/data/profiles/default/stats.dat",
+                "app/data/progress",
+                "app/data/settings.json"
+            ]
+        );
+        // A session that only writes settings doesn't bring the whole folder back.
+        assert_eq!(merge(&places, &played(&places, &["settings.json"])), places);
+        // Nothing named for saves was written yet: the small folder is the place, as ever.
+        assert_eq!(played(&[], &["settings.json"]), ["app/data"]);
+    }
+
+    #[test]
+    fn a_folder_is_only_named_for_saves_when_its_name_says_so() {
+        for name in ["save", "Saves", "SaveGames", "Saved Games", "save_data", "SAVE-FILES", "savestates"] {
+            assert!(save_dir(name), "{name}");
+        }
+        for name in ["Saved", "autosave_thumbs", "savior", "data", "profiles", "screensaver"] {
+            assert!(!save_dir(name), "{name}");
+        }
+        // One with a program in it, or that's the app's own tools, isn't a place for saves whatever its name.
+        let (_dir, roots, _) = world();
+        write(&roots.app.join("saves/editor/edit.exe"), "program");
+        let watch = watch_start(&roots, &["Game".into()]);
+        write(&roots.app.join("saves/slot1.sav"), "one");
+        assert_eq!(watch_end(watch, &roots, &[]).places, ["app/saves/slot1.sav"]);
+    }
+
+    #[test]
+    fn a_wide_folder_known_from_before_gives_way_without_losing_a_file() {
+        let (_dir, roots, store) = world();
+        let data = roots.app.join("data");
+        write(&data.join("profiles/default/saves/slot1.sav"), "one");
+        write(&data.join("profiles/two/saves/slot1.sav"), "two");
+        write(&data.join("progress.dat"), "written once, long ago");
+        let wide = vec!["app/data".to_string()];
+        let known = State { found: wide.clone(), ..Default::default() };
+        let old = backup(&store, &wide, &roots, &[], &STAMP).unwrap().unwrap();
+        let play = |state: &mut State, text: &str| {
+            let watch = watch_start(&roots, &["Game".into()]);
+            write(&data.join("profiles/default/saves/slot1.sav"), text);
+            learn(state, watch, &roots)
+        };
+        let mut state = known.clone();
+        assert!(play(&mut state, "one, later"));
+        assert_eq!(state.found, ["app/data/profiles/default/saves", "app/data/profiles/two/saves", "app/data/progress.dat"]);
+        assert_eq!(state.narrowed, wide);
+        // Every file the wide folder's backup had is in the next one.
+        let new = backup(&store, &state.found, &roots, &[], &STAMP).unwrap().unwrap();
+        assert_eq!(new.files, old.files);
+        // The old backup still goes back without a question, and the places stay as they are now.
+        let (places, from) = places(&state, &[]);
+        let trust = trusted(&state, &places, from);
+        assert!(restore_plan(&store, &old.name, &roots, &[], &knowing(&trust)).unwrap().is_empty());
+        restore(&store, &old.name, &roots, &[], &STAMP, &knowing(&trust)).unwrap();
+        assert_eq!(fs::read_to_string(data.join("profiles/default/saves/slot1.sav")).unwrap(), "one");
+        assert!(!play(&mut state, "one, again"), "nothing new to remember");
+
+        // The player's yes to the wide folder holds, either way they gave it.
+        for state in [State { confirmed: Some("app/data".into()), ..known.clone() }, State { fine: Some("app/data".into()), ..known.clone() }] {
+            let mut after = state.clone();
+            assert!(!play(&mut after, &format!("{:?}", state.fine)));
+            assert_eq!(after, state);
+        }
+        // So does one they chose, which isn't a found one at all.
+        let mut chosen = State { chosen: wide.clone(), ..known.clone() };
+        play(&mut chosen, "chosen");
+        assert_eq!(super::places(&chosen, &[]), (wide.clone(), "you"));
+        // More files left than places are kept: dropping one would lose it, so the wide folder stays.
+        (0..MAX_FOUND).for_each(|n| write(&data.join(format!("world{n}.dat")), "a world"));
+        let mut many = known.clone();
+        assert!(!play(&mut many, "with many worlds"));
+        assert_eq!(many, known);
+    }
+
+    #[test]
+    fn a_session_that_writes_too_many_places_keeps_the_folder_around_them() {
+        let (_dir, roots, _) = world();
+        let watch = watch_start(&roots, &["Game".into()]);
+        write(&roots.app.join("data/saves/slot1.sav"), "one");
+        (0..MAX_FOUND).for_each(|n| write(&roots.app.join(format!("data/world{n}.dat")), "a world"));
+        let mut state = State::default();
+        assert!(learn(&mut state, watch, &roots));
+        assert_eq!(state.found, ["app/data"]);
+    }
+
+    #[test]
+    fn a_found_folder_with_a_players_name_in_it_isnt_reported() {
+        let (_dir, roots, _) = world();
+        let found: Vec<String> = ["app/profiles/default/saves", "app/profiles/Anna/saves", "app/tom/saves", "app/profiles/saves"].map(String::from).into();
+        found.iter().for_each(|f| fs::create_dir_all(roots.app.join(f.strip_prefix("app/").unwrap())).unwrap());
+        let state = State { found, ..Default::default() };
+        assert_eq!(to_report(&state, &roots, &["Tom".into()]), ["app/profiles/default/saves", "app/profiles/saves"]);
     }
 
     #[test]
@@ -3270,7 +3559,7 @@ mod tests {
         let (_dir, roots, _) = world();
         write(&roots.app.join("saves/old.sav"), "old");
         let watch = watch_start(&roots, &["Game".into()]);
-        assert!(watch_end(watch, &roots).is_empty());
+        assert!(watch_end(watch, &roots, &[]).places.is_empty());
     }
 
     #[test]
@@ -3459,12 +3748,12 @@ mod tests {
         let (_dir, roots, _) = world();
         fs::create_dir_all(roots.app.join("saves")).unwrap();
         let mut state = State { found: strings(&["app/saves"]), ..Default::default() };
-        let before = to_report(&state, &roots);
+        let before = to_report(&state, &roots, &[]);
         let found = state.found.clone();
         assert!(confirm(&mut state, &found, &found));
-        assert_eq!(to_report(&state, &roots), before);
+        assert_eq!(to_report(&state, &roots, &[]), before);
         choose(&mut state, Some("app/mine".into()), true);
-        assert!(to_report(&state, &roots).is_empty(), "a chosen folder is told to nobody");
+        assert!(to_report(&state, &roots, &[]).is_empty(), "a chosen folder is told to nobody");
     }
 
     #[test]
