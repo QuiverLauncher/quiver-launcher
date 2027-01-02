@@ -54,6 +54,36 @@ player can still restore any copy from the Saves tab.
 The check never holds an app back for long: when the account can't be reached within a few seconds, the app starts
 with the saves on the computer.
 
+## A `*` for a folder in the catalog
+
+A catalog location can name every folder in one with a `*`: `app/profiles/*/saves` is each profile's saves, and
+`app/profiles/*/modpacks/*/saves` each of its mod packs'. The rules are in `valid_template` (`saves.rs`), and the same
+on the website (`savePathError` and `sensitiveSaveError` in `convex/saveLocations.ts`):
+
+- The `*` is the folder's whole name, with at most two in a location, and never the last part. A `*` within the last
+  part (`saves/*.sav`) is a pattern for files, as before.
+- What's before it must be a folder that could be a location itself: not `data/*`, nor one every app shares
+  (`documents/My Games/*`). Staff name the app's own folder first. None for a folder picked on Android.
+
+On the computer (`expand`, `current`):
+
+- **Each folder is a place of its own.** A backup names it in full (`app/profiles/default/saves`) and never holds the
+  `*`, so a launcher from before this can restore it, and a backup naming a `*` is refused.
+- **Every rule for a place holds for what it stands for.** Links aren't followed from the first `*` on, in a backup or
+  a restore. Folders for keys are left out. The size and file limits of one place count for all its folders together.
+- **At most 16 places fit in a backup.** With more, no backup is made and the Saves tab says the folder is too big:
+  a profile is never left out unsaid.
+- **A restore touches only the folders the backup names.** A profile made since, or only on this computer, stays as it
+  is. So a profile deleted on one computer comes back from another that still has it.
+- **Two folders that differ only in capitals** (`Anna` and `anna`, from Linux) aren't restored where the disk takes them
+  for one: Windows, macOS and Android.
+- **A folder with no saves isn't a place**, so the same saves have the same checksum whatever empty profiles there are.
+- **On another system** each name goes where that system's location has its `*` (`moves`), when both have as many.
+- **Confirming the location confirms all its folders**, also ones made later.
+
+Launchers up to 4.4 leave such a location out. When it's all an app has for a system, they use what they found
+themselves. When there are others, they use only those.
+
 ## Confirming the save folder
 
 "Ask me before using a save folder" (Settings, Apps, Saves; off by default, computers only) holds an app's backups on

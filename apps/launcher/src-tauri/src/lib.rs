@@ -1722,7 +1722,7 @@ async fn saves_open(data: State<'_, Data>, of: SavesOf, template: String) -> Res
     if !places.contains(&template) {
         return Err("That isn't one of this app's save places.".into());
     }
-    let folder = saves::folder_of(&saves::resolve(&template, &roots, &saves::chosen_abs(&state))?);
+    let folder = saves::folder_to_open(&template, &roots, &saves::chosen_abs(&state))?;
     if !folder.is_dir() {
         return Err("This folder isn't there yet. It's made when the app first saves.".into());
     }
