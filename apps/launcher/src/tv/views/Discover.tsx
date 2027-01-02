@@ -351,7 +351,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     }
     // A whole list that came a moment ago, and says all these filters take, has this one's games: nothing to ask for.
     const makerOf = Object.fromEntries(catalogConsoles.map((c) => [c.id, c.brand]));
-    const whole = [...state.pages.values()].find((p) => p.done && p.search === search && Date.now() - p.at < FRESH_FOR && narrowsWhole(p.filters, query, p.entries));
+    const whole = none ? undefined : [...state.pages.values()].find((p) => p.done && p.search === search && Date.now() - p.at < FRESH_FOR && narrowsWhole(p.filters, query, p.entries));
     const entries = whole?.entries.filter((e) => matchesFilters(e, { ...query, archs: undefined }, { makers: makerOf }));
     if (entries && !search && whole?.sort !== asked) entries.sort((a, b) => compareEntries(asked, a, b));
     state.pages.set(key, { ...noPages(questions.length), ...(entries ? { entries, done: true } : {}), filters: query, search, sort: asked, at: whole?.at ?? 0, loading: false, error: null });

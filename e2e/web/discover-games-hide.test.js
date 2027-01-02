@@ -232,11 +232,12 @@ for (const view of ["Games", "Apps"]) {
 
   test(`${view}: a new filter takes the last list's notes away at once`, async () => {
     const s = await openBoth();
-    const filtered = /\/api\/v1\/(apps|games-catalog)\?.*projectType=/;
+    // A processor: always asked for, as the apps here don't say theirs.
+    const filtered = /\/api\/v1\/(apps|games-catalog)\?.*arch=/;
     const answers = await hold(s.page, filtered);
     try {
       await s.page.getByRole("button", { name: /^More filters/ }).click();
-      await s.page.getByRole("group", { name: "Project type" }).getByRole("button", { name: "Port" }).click();
+      await s.page.getByRole("group", { name: "Runs on" }).getByRole("button", { name: "x64" }).click();
       await s.until(() => answers.asked() > 0);
       await s.page.locator(".more .spinner").waitFor();
       assert.equal(await s.note.count(), 0);
@@ -395,11 +396,12 @@ test("Only hidden apps neither ask for the catalog's pages nor mind them failing
     await s.page.getByRole("button", { name: "Games", exact: true }).click();
     await s.game("test-port").waitFor();
     assert.equal(asked, 0);
-    // In the order picked meanwhile.
+    // In the order picked meanwhile, which the whole list, here already, is put in without asking.
     await s.page.unroute(catalog);
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("show");
     await s.game("app-2").waitFor();
-    assert.equal(await s.sort.inputValue(), s.api.catalogQueries().filter((q) => q.path === "catalog:listGames").at(-1).args.sort);
+    assert.equal(await s.sort.inputValue(), "ways");
+    assert.equal((await cards(s))[0], "test-port", "the one game with two ways to play");
   } finally {
     await s.close();
   }

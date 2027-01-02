@@ -64,30 +64,24 @@ test("Player reports and Download format filters query /api/v1/apps directly and
     ["broken", "runs"],
   );
 
-  // Combine with a single Download format ("Flatpak") -> only Tampered Port matches.
+  // Combine with a single Download format ("Flatpak") -> only Tampered Port matches. The site's list of the two verdicts
+  // is whole and says its apps' formats, so it's narrowed here, with nothing asked.
+  const listsBefore = appRequests().length;
   await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "Flatpak" }).click();
 
   await s.until(async () => {
     const slugs = await shownSlugs();
     return slugs.length === 1 && slugs[0] === "tampered-port";
   });
-  assert.equal(appRequests().at(-1)?.searchParams.get("format"), "flatpak");
 
-  // Add AppImage -> plural `formats` returns Test Port + Tampered Port.
+  // Add AppImage -> Test Port + Tampered Port.
   await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "AppImage" }).click();
 
   await s.until(async () => {
     const slugs = await shownSlugs();
     return slugs.length === 2 && slugs.includes("test-port") && slugs.includes("tampered-port");
   });
-  assert.deepEqual(
-    appRequests()
-      .at(-1)
-      ?.searchParams.get("formats")
-      ?.split(",")
-      .sort(),
-    ["appimage", "flatpak"],
-  );
+  assert.equal(appRequests().length, listsBefore, "nothing asked for a part of a whole list");
 
   // Zero N+1 per-app /releases fetches happened during format filtering!
   assert.equal(releaseRequests().length, releasesBefore);

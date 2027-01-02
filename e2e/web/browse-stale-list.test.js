@@ -9,7 +9,7 @@ import { openApp, stop } from "./app.js";
 let s, page;
 
 before(async () => {
-  s = await openApp({ prepare: (api) => api.addApps(60, (i) => ({ projectType: i % 2 ? "tool" : "port" })) });
+  s = await openApp({ prepare: (api) => api.addApps(60, (i) => ({ projectType: i % 2 ? "tool" : "port", ...(i < 6 ? {} : { name: `Filler ${i}` }) })) });
   ({ page } = s);
 });
 
