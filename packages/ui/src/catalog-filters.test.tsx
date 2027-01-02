@@ -51,7 +51,7 @@ describe("MoreFiltersPanel", () => {
   };
   it("has the processors first, and only those the site can filter by", () => {
     show({}, ["x64", "arm64"]);
-    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Setup", "AI use", "Player reports"]);
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Setup", "Reviews", "AI use"]);
     expect(within(screen.getByRole("group", { name: "Runs on" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["x64", "ARM64"]);
     cleanup();
     show({});

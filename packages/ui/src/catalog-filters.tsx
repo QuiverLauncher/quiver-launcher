@@ -1,7 +1,7 @@
 /**
  * The catalog's filters as Quiver Launcher and quiverlauncher.com show them: their names, the tabs and Games' subtypes,
- * Group by game, the filters on as chips to remove, the "More filters" panel, and on a phone the sheet that has them
- * all. Everything comes as props; what each filter can be, and how it's asked for, is
+ * Group by game, the filters on as chips to remove, the "More filters" panel, the rows they're in on a computer, and on
+ * a phone the sheet that has them all. Everything comes as props; what each filter can be, and how it's asked for, is
  * in @quiverlauncher/api (catalog-filters.ts).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
@@ -99,7 +99,7 @@ type Filters = Omit<CatalogFilters, "platforms">;
 /** One filter that's on, and the filters with it taken off. */
 export type ActiveFilter<F> = { id: string; label: string; without: F };
 
-/** Each filter that's on, one for each thing picked, in the order the controls have them. */
+/** Each filter that's on, one for each thing picked, in the same order wherever they're named. */
 export function activeFilters<F extends Filters>(filters: F, names: FilterNames): ActiveFilter<F>[] {
   const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
     const picked = (filters[key] ?? []) as readonly string[];
@@ -143,7 +143,7 @@ export type FilterGroup = {
 };
 
 /**
- * The "More filters" panel's groups over `filters`: Runs on, Download format, Setup, AI use and Player reports. `archs`: the processors the site can filter by (its facets' `architectures`); none leaves Runs on out.
+ * The "More filters" panel's groups over `filters`: Runs on, Download format, Setup, Reviews and AI use. `archs`: the processors the site can filter by (its facets' `architectures`); none leaves Runs on out.
  */
 export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next: F) => void, { archs = [] }: { archs?: readonly Arch[] } = {}): FilterGroup[] {
   const options = <T extends string>(values: readonly T[], labels: Record<T, MessageDescriptor>) => values.map((value) => ({ value, label: i18n._(labels[value]) }));
@@ -181,19 +181,19 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
       onChange: ([setup]) => onChange({ ...filters, setup: setup as F["setup"] }),
     },
     {
+      id: "verdicts",
+      label: t({ message: "Reviews", comment: "Catalog filter for what players say about an app" }),
+      options: options(VERDICTS, VERDICT_LABELS),
+      picked: filters.verdicts ?? [],
+      onChange: set("verdicts", VERDICTS.length),
+    },
+    {
       id: "ai",
       label: t`AI use`,
       options: options(AI_FILTERS, AI_LABELS),
       picked: filters.ai ? [filters.ai] : [],
       one: true,
       onChange: ([ai]) => onChange({ ...filters, ai: ai as F["ai"] }),
-    },
-    {
-      id: "verdicts",
-      label: t({ message: "Player reports", comment: "Catalog filter for what players say about an app" }),
-      options: options(VERDICTS, VERDICT_LABELS),
-      picked: filters.verdicts ?? [],
-      onChange: set("verdicts", VERDICTS.length),
     },
   ];
 }
@@ -224,16 +224,25 @@ const pill = (on: boolean) => (on ? "border-accent bg-accent-soft text-strong" :
 /** For a finger: 36px tall, with the 4px above and under it to press too. */
 const TALL = "relative h-9 px-3.5 before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']";
 
+/** One of the panel's cells: a filter under its name. */
+function FilterCell({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="min-w-0" data-filter={id}>
+      <div className="mb-2 text-[13px] font-medium text-strong" aria-hidden="true">
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** One filter's choices, as pills. `touch`: large enough for a finger, in the sheet. */
 function FilterChoices({ group: { id, label, hint, options, picked, one, max, short, onChange }, touch }: { group: FilterGroup; touch?: boolean }) {
   const [all, setAll] = useState(false);
   const shown = all || !short || options.length <= short ? options : options.filter((o, i) => i < short || picked.includes(o.value));
   const full = max !== undefined && picked.length >= max;
   return (
-    <div role="group" aria-label={label} className="min-w-0" data-filter={id}>
-      <div className="mb-2 text-[13px] font-medium text-strong" aria-hidden="true">
-        {label}
-      </div>
+    <FilterCell id={id} label={label}>
       <div className={`flex flex-wrap ${touch ? "gap-2" : "gap-1.5"}`}>
         {shown.map(({ value, label: name }) => {
           const on = picked.includes(value);
@@ -260,20 +269,27 @@ function FilterChoices({ group: { id, label, hint, options, picked, one, max, sh
         )}
       </div>
       {hint && <p className="mt-2 mb-0 text-xs leading-normal text-muted">{hint}</p>}
-    </div>
+    </FilterCell>
   );
 }
 
-/** Several filters in one panel, each a labelled group of choices. `children`: an app's own controls, after them. */
-export function MoreFiltersPanel({ id, groups, children, className = "" }: { id: string; groups: FilterGroup[]; children?: ReactNode; className?: string }) {
+/**
+ * Several filters in one panel, each a labelled group of choices, in three columns, or fewer where it's narrow.
+ * `library`: an app's own controls for what's in the player's library, in a cell of their own after them.
+ */
+export function MoreFiltersPanel({ id, groups, library, className = "" }: { id: string; groups: FilterGroup[]; library?: ReactNode; className?: string }) {
   return (
-    <div id={id} role="region" aria-label={t`More filters`} className={`more-filters-panel rounded-xl border border-line bg-panel p-4 text-left ${className}`}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-6 gap-y-4">
+    <div id={id} role="region" aria-label={t`More filters`} className={`more-filters-panel @container rounded-xl border border-line bg-panel p-4 text-left ${className}`}>
+      <div className="grid grid-cols-1 gap-x-8 gap-y-5 @min-[520px]:grid-cols-[repeat(2,minmax(0,1fr))] @min-[840px]:grid-cols-[repeat(3,minmax(0,1fr))]">
         {groups.map((group) => (
           <FilterChoices key={group.id} group={group} />
         ))}
+        {library && (
+          <FilterCell id="library" label={t`Library`}>
+            <div className="flex flex-wrap items-center gap-1.5">{library}</div>
+          </FilterCell>
+        )}
       </div>
-      {children && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">{children}</div>}
     </div>
   );
 }
@@ -413,7 +429,7 @@ export function CategoryTabs({ value, onChange, touch, className = "" }: { value
     <div
       role="group"
       aria-label={t({ message: "Category", comment: "Names the catalog's tabs: All, Games, Emulators, Tools" })}
-      className={`category-tabs flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-field [scrollbar-width:none] ${touch ? "w-full" : "h-9 w-max p-[3px]"} ${className}`}
+      className={`category-tabs flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-field [scrollbar-width:none] ${touch ? "w-full" : "h-[42px] w-max p-[3px]"} ${className}`}
     >
       {CATEGORIES.map((category) => (
         <button
@@ -430,21 +446,52 @@ export function CategoryTabs({ value, onChange, touch, className = "" }: { value
   );
 }
 
-/** What Games is narrowed to, one at a time; undefined is all of them. */
+/** What Games is narrowed to, one at a time; undefined is all of them. A quiet strip after "Kind:", or with `touch`, pills. */
 export function SubtypePills({ value, onChange, touch, className = "" }: { value: Subtype | undefined; onChange: (value: Subtype | undefined) => void; touch?: boolean; className?: string }) {
   return (
-    <div role="group" aria-label={t({ message: "Kind of game", comment: "Names the choices under the Games tab: All, Recomps, Source ports, Recreations, Original" })} className={`subtype-pills flex flex-wrap items-center ${touch ? "gap-2" : "gap-1.5"} ${className}`}>
+    <div role="group" aria-label={t({ message: "Kind of game", comment: "Names the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original" })} className={`subtype-pills flex flex-wrap items-center ${touch ? "gap-2" : "gap-1"} ${className}`}>
+      {!touch && (
+        <span className="mr-1.5 text-[13px] text-muted" aria-hidden="true">
+          {t({ message: "Kind:", comment: "Before the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original" })}
+        </span>
+      )}
       {[undefined, ...SUBTYPES].map((subtype) => (
         <button
           key={subtype ?? "all"}
           type="button"
           aria-pressed={value === subtype}
           onClick={() => onChange(subtype)}
-          className={`cursor-pointer rounded-full border text-[13px] whitespace-nowrap transition-colors ${touch ? TALL : "h-[30px] px-3"} ${FOCUS} ${pill(value === subtype)}`}
+          className={`cursor-pointer rounded-full border text-[13px] whitespace-nowrap transition-colors ${FOCUS} ${touch ? `${TALL} ${pill(value === subtype)}` : `h-7 border-transparent px-2.5 ${value === subtype ? "bg-accent-soft font-medium text-strong" : "bg-transparent text-muted hover:bg-field hover:text-strong"}`}`}
         >
-          {i18n._(subtype ? SUBTYPE_LABELS[subtype] : msg({ message: "All", comment: "Under the Games tab: every kind of game" }))}
+          {i18n._(subtype ? SUBTYPE_LABELS[subtype] : msg({ message: "All games", comment: "Under the Games tab: every kind of game" }))}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The catalog's first row on a computer: the tabs at its left edge, the search in all the room between, and the sort and
+ * the page's buttons at its right edge. Where that doesn't fit, the tools go under it, from the one edge to the other
+ * (the sort, their first, on the left), and then the search too; the order is the same, for Tab and a controller.
+ */
+export function CatalogTopRow({ tabs, search, tools, className = "" }: { tabs: ReactNode; search: ReactNode; tools: ReactNode; className?: string }) {
+  return (
+    <div className={`catalog-top-row flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`}>
+      {tabs}
+      {/* It takes the room before the tools do, which grow only on a line of their own. */}
+      <div className="min-w-[min(240px,100%)] shrink grow-[9999] basis-60">{search}</div>
+      <div className="catalog-tools flex max-w-full grow items-center gap-1 *:first:mr-auto">{tools}</div>
+    </div>
+  );
+}
+
+/** The second row: the filters used most and More filters from the left edge, and `end` (Group by game) at the right one, on the last line where they take several. */
+export function CatalogFilterRow({ id, children, end, className = "" }: { id?: string; children: ReactNode; end?: ReactNode; className?: string }) {
+  return (
+    <div id={id} role="group" aria-label={t`Catalog filters`} className={`filter-bar flex flex-wrap items-center gap-2 ${className}`}>
+      {children}
+      {end && <div className="ml-auto flex">{end}</div>}
     </div>
   );
 }

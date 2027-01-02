@@ -66,7 +66,7 @@ test("Recomps and Source ports each find what's past the first page, with one So
     await tab(s, "All").click();
     await s.page.locator(".discover").waitFor();
     await tab(s, "Games").click();
-    assert.equal(await subtype(s, "All").getAttribute("aria-pressed"), "true");
+    assert.equal(await subtype(s, "All games").getAttribute("aria-pressed"), "true");
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
@@ -94,6 +94,44 @@ test("Emulators leaves the games for its apps, past the first page too, in an or
     assert.equal(await tab(s, "All").getAttribute("aria-pressed"), "true");
     assert.equal(await byGame(s).getAttribute("aria-pressed"), "false");
     assert.equal(await s.page.getByRole("group", { name: "Active filters" }).count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test("on a computer every row starts at one left edge and ends at one right edge, the grid's, and Tab goes through them as they show", async () => {
+  const s = await discover({ prepare: catalog(50, [{ tags: ["recomp"] }]) });
+  try {
+    await tab(s, "Games").click();
+    await subtype(s, "All games").click();
+    await pickMore(s, "AI use", "Hide any AI use");
+    await removeFilter(s, "Hide any AI use").waitFor();
+    await s.page.locator("main article[data-slug]").first().waitFor();
+    for (const [width, columns] of [[1280, 3], [760, 2]]) {
+      await s.page.setViewportSize({ width, height: 900 });
+      const layout = () =>
+        s.page.evaluate(() => {
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const main = document.querySelector(".shell > main");
+          const grid = document.querySelector("main article[data-slug]")?.parentElement.getBoundingClientRect();
+          if (!grid) return "no apps";
+          const off = (edge, selectors) => Object.fromEntries(selectors.map((q) => [q, Math.round(box(q)[edge] - grid[edge])]).filter(([, by]) => by));
+          return {
+            left: off("left", [".category-tabs", ".filter-bar", ".filter-bar > *", ".subtype-pills", ".subtype-pills > *", ".active-filters", ".more-filters-panel"]),
+            right: off("right", [".catalog-tools", ".submit-app", ".group-by-game", ".more-filters-panel"]),
+            columns: getComputedStyle(document.querySelector(".more-filters-panel > div")).gridTemplateColumns.split(" ").length,
+            sideways: main.scrollWidth - main.clientWidth,
+          };
+        });
+      const want = { left: {}, right: {}, columns, sideways: 0 };
+      await s.until(async () => JSON.stringify(await layout()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await layout(), want, `${width} px`));
+      // In the page's order, each control is further along its line than the one before, or on a line under it.
+      const controls = await s.page.locator(["button", "input", "select"].map((el) => `:is(.catalog-top-row, .filter-bar, .subtype-pills, .active-filters) ${el}`).join()).evaluateAll((all) =>
+        all.map((el) => [el.getBoundingClientRect(), el.getAttribute("aria-label") ?? el.textContent]).map(([r, name]) => ({ name, left: r.left, top: r.top, bottom: r.bottom })));
+      assert.equal(controls.length, 21);
+      assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), []);
+    }
+    assert.deepEqual(await s.page.locator(".more-filters-panel [role=group]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Setup", "Reviews", "AI use", "Library"]);
   } finally {
     await s.close();
   }
@@ -193,7 +231,7 @@ test("a site that can't filter by processor isn't asked to, and a whole list is 
     await shows(s, ["tampered-port"]);
     await subtype(s, "Recreations").click();
     await shows(s, ["test-port", "test-remake"]);
-    await pickMore(s, "Player reports", "Doesn't run");
+    await pickMore(s, "Reviews", "Doesn't run");
     await shows(s, ["test-remake"]);
     await s.page.waitForTimeout(500);
     assert.equal(lists(s).length, before);
@@ -236,7 +274,7 @@ for (const [view, resource] of [["Apps", "apps"], ["Grouped by game", "games-cat
       const before = lists(s, resource).length;
       await s.page.evaluate(() => {
         const pills = [...document.querySelectorAll(".subtype-pills button")];
-        for (const name of ["Recomps", "Recreations", "All", "Recomps"]) pills.find((p) => p.textContent === name).click();
+        for (const name of ["Recomps", "Recreations", "All games", "Recomps"]) pills.find((p) => p.textContent === name).click();
       });
       await only("app-61").waitFor();
       assert.equal(lists(s, resource).length, before + 1);

@@ -1,5 +1,5 @@
 /**
- * Browse's server-side Player reports (verdict/verdicts) and Download format
+ * Browse's server-side Reviews (verdict/verdicts) and Download format
  * (format/formats) filters: sends the server-side query params directly to
  * /api/v1/apps and renders matching cards without extra per-app /releases calls.
  */
@@ -35,7 +35,7 @@ const releaseRequests = () =>
 const shownSlugs = () =>
   page.locator("article[data-slug]").evaluateAll((all) => all.map((a) => a.dataset.slug));
 
-test("Player reports and Download format filters query /api/v1/apps directly and compose cleanly", async () => {
+test("Reviews and Download format filters query /api/v1/apps directly and compose cleanly", async () => {
   await page.getByRole("button", { name: "Discover" }).first().click();
   await s.until(async () => (await page.locator("article[data-slug]").count()) > 0);
   const releasesBefore = releaseRequests().length;

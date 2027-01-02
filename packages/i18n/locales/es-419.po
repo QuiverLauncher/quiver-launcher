@@ -2182,7 +2182,6 @@ msgstr "Asistido por IA"
 #. Shows mods from every site
 #. Shows videos of every kind
 #. The library's platform menu while it shows every platform's apps
-#. Under the Games tab: every kind of game
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
@@ -2228,6 +2227,11 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "All files"
+msgstr ""
+
+#. Under the Games tab: every kind of game
+#: ../ui/src/catalog-filters.tsx
+msgid "All games"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Shell.tsx
@@ -2429,7 +2433,7 @@ msgid "Any genre"
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
-msgid "Any player reports"
+msgid "Any reviews"
 msgstr ""
 
 #: ../../apps/launcher/src/library.tsx
@@ -3571,7 +3575,7 @@ msgstr "cursor"
 msgid "carousel"
 msgstr "carrusel"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Catalog filters"
 msgstr "Filtros del catálogo"
 
@@ -8009,9 +8013,14 @@ msgstr ""
 msgid "keys keyboard buttons shortcuts remap"
 msgstr "teclas teclado botones atajos asignar"
 
-#. Names the choices under the Games tab: All, Recomps, Source ports, Recreations, Original
+#. Names the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
 #: ../ui/src/catalog-filters.tsx
 msgid "Kind of game"
+msgstr ""
+
+#. Before the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
+#: ../ui/src/catalog-filters.tsx
+msgid "Kind:"
 msgstr ""
 
 #: ../../apps/launcher/src/settings-page.tsx
@@ -8243,6 +8252,7 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 #: ../../apps/launcher/src/tv/views/TabStrip.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Library"
 msgstr "Biblioteca"
 
@@ -11035,14 +11045,6 @@ msgstr ""
 msgid "Player feedback"
 msgstr ""
 
-#. Catalog filter for what players say about an app
-#. Catalog filter for what players say about an app
-#. Catalog filter for what players say about an app
-#: ../../apps/launcher/src/library.tsx
-#: ../ui/src/catalog-filters.tsx
-msgid "Player reports"
-msgstr ""
-
 #. A shelf on the catalog's front page: the apps players rated best
 #: ../ui/src/discover.tsx
 msgid "Players say it runs well"
@@ -12468,10 +12470,15 @@ msgstr ""
 msgid "Review video"
 msgstr ""
 
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
+#. Catalog filter for what players say about an app
 #. Heading over the player reviews list
 #. Tab of an app's page: player compatibility reviews
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/feedback.tsx
+#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Reviews"
 msgstr ""
 

@@ -1,5 +1,5 @@
 /**
- * Library's local Player reports (verdicts) and Download format (formats)
+ * Library's local Reviews (verdicts) and Download format (formats)
  * filters and Smart Playlists: filters cached entries in memory with zero
  * network calls and saves cleanly into playlists.
  */
@@ -18,7 +18,7 @@ const state = {
   collections: [],
 };
 
-test("Library filters locally by Download format and Player reports and saves into a Smart Playlist", async () => {
+test("Library filters locally by Download format and Reviews and saves into a Smart Playlist", async () => {
   const s = await openApp({ state });
   const { page } = s;
   try {
@@ -55,7 +55,7 @@ test("Library filters locally by Download format and Player reports and saves in
       return slugs.length === 1 && slugs[0] === "tampered-port";
     });
 
-    // Back to All -> clear any active filters -> test Player reports: Doesn't run -> only Test Remake.
+    // Back to All -> clear any active filters -> test Reviews: Doesn't run -> only Test Remake.
     const showSelect = page.locator('select[aria-label="Show"]');
     if (await showSelect.count()) {
       await showSelect.selectOption("all");
@@ -66,7 +66,7 @@ test("Library filters locally by Download format and Player reports and saves in
     if (await clearAll.count()) await clearAll.click();
     await s.until(async () => (await shownSlugs()).length === 3);
 
-    const reportsBtn = page.getByRole("button", { name: /^Player reports/ });
+    const reportsBtn = page.getByRole("button", { name: /^Reviews/ });
     if (!(await reportsBtn.count())) await page.getByRole("button", { name: "Filters", exact: true }).click();
     await reportsBtn.click();
     await page.getByRole("menuitemcheckbox", { name: "Doesn't run" }).click();

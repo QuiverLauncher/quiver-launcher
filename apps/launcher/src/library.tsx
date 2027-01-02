@@ -2581,7 +2581,7 @@ function FilterFields({
       {list("consoles", t({ message: "System", comment: "Filter by the console or system an app is for" }), none(t`All systems`, t`System`), consoleOptions(present, consoleNames))}
       {list("genres", t({ message: "Genre", comment: "Filter by game genre" }), none(t`Any genre`, t({ message: "Genre", comment: "Filter by game genre" })), genreOptions())}
       {list("projectTypes", t`Project type`, none(t`All project types`, t`Project type`), projectTypeOptions())}
-      {list("verdicts", t({ message: "Player reports", comment: "Catalog filter for what players say about an app" }), none(t`Any player reports`, t({ message: "Player reports", comment: "Catalog filter for what players say about an app" })), verdictOptions())}
+      {list("verdicts", t({ message: "Reviews", comment: "Catalog filter for what players say about an app" }), none(t`Any reviews`, t({ message: "Reviews", comment: "Catalog filter for what players say about an app" })), verdictOptions())}
       {list("formats", t({ message: "Download format", comment: "Catalog filter for the file formats an app's releases provide" }), none(t`Any format`, t({ message: "Download format", comment: "Catalog filter for the file formats an app's releases provide" })), releaseFormatOptions())}
       {pill(
         "ai",

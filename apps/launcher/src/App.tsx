@@ -16,7 +16,7 @@ import { plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, staticAvatarUrl, warmImage } from "@quiverlauncher/ui";
-import { ActiveFilterChips, CategoryTabs, FilterSheet, FiltersButton, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, SubtypePills, activeFilters, moreFilterGroups, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
+import { ActiveFilterChips, CatalogFilterRow, CatalogTopRow, CategoryTabs, FilterSheet, FiltersButton, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, SubtypePills, activeFilters, moreFilterGroups, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
 import { GameCard, type CatalogView } from "@quiverlauncher/ui/game";
 import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/included-games";
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
@@ -1735,8 +1735,6 @@ function BrowsePage({
   const stickySentinel = useRef<HTMLDivElement>(null);
   // Room for the filters' bar on one line.
   const wide = useWiderThan(stickySentinel, 820);
-  // Room for the tools beside the search, and the tabs under it.
-  const roomy = useWiderThan(stickySentinel, 1101);
   // A phone: the filters are in a sheet.
   const phone = !useWiderThan(stickySentinel, 640);
   const filtersButton = useRef<HTMLButtonElement>(null);
@@ -1929,8 +1927,8 @@ function BrowsePage({
   ];
   const clearAll = filtering > 0 ? () => choose({ platforms: ["here"], sort: filters.sort }) : undefined;
   const tabs = <CategoryTabs value={type?.category} onChange={(category) => choose(withCategory(filters, category))} touch={phone} />;
-  const subtypes = type?.category === "games" && <SubtypePills value={type.subtype} onChange={(subtype) => choose(withCategory(filters, "games", subtype))} touch={phone} className={phone ? "mb-3" : roomy ? "" : "mb-3 justify-center"} />;
-  const grouping = groupable && <GroupByGameToggle on={gamesMode} onChange={(on) => setCatalogView(on ? "games" : "apps")} touch={phone} className={roomy ? "ml-auto" : ""} />;
+  const subtypes = type?.category === "games" && <SubtypePills value={type.subtype} onChange={(subtype) => choose(withCategory(filters, "games", subtype))} touch={phone} className={phone ? "mb-3" : ""} />;
+  const grouping = groupable && <GroupByGameToggle on={gamesMode} onChange={(on) => setCatalogView(on ? "games" : "apps")} touch={phone} />;
   // What it runs ("here"): on Linux, Linux's apps and Windows' (through Proton), as the library shows them. None ticked is every platform.
   const platformOptions: MultiOption[] = [
     { value: "here", label: hereLabel },
@@ -1963,8 +1961,7 @@ function BrowsePage({
   ];
   // The filters looked for most, always there; the rest are in More filters. Held at the top with the search, but on a narrow window, where they take several lines.
   const filterRow = (
-    <div id="browse-filters" className="filter-bar mb-5 flex flex-wrap items-center justify-center gap-2" role="group" aria-label={t`Catalog filters`}>
-      {!wide && grouping}
+    <CatalogFilterRow id="browse-filters" end={grouping}>
       {list("platforms", t`Platform`, here ? hereLabel : (platformsOn ?? t`All platforms`), here ? undefined : (platformsOn ?? t`All platforms`), platformOptions, { none: ["here"] })}
       {list("consoles", systemName, consolesOn ?? t`Any system`, consolesOn, consoleOptions(consoles, consoleNames), { max: MAX_SYSTEMS })}
       {list("genres", genreName, genresOn ?? t`Any genre`, genresOn, genreOptions(), { collapseAll: true })}
@@ -1978,11 +1975,11 @@ function BrowsePage({
           if (!filtersOpen) pageArea().scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
         }}
       />
-    </div>
+    </CatalogFilterRow>
   );
   const sheetCount = moreCount + [filters.consoles?.length, filters.genres?.length, !here].filter(Boolean).length;
   const tools = (
-    <div className="browse-tools page-tools flex items-center gap-2">
+    <div className={`browse-tools page-tools flex items-center ${phone ? "gap-2" : "gap-1"}`}>
       {/* How Browse's cards look, as the library's View menu sets its own; Settings has the same. */}
       <button
         className="tool icon-only refresh inline-flex size-9 items-center justify-center rounded-lg border border-transparent p-0 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong aria-expanded:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] aria-expanded:text-strong in-[.tv-mode]:size-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
@@ -2016,7 +2013,7 @@ function BrowsePage({
       </Popover>
       {/* New apps come to the catalog through the website's form; adding one to the library is the library's. */}
       <button
-        className="tool submit-app inline-flex h-9 items-center gap-[7px] rounded-lg border border-transparent px-3 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong @max-[440px]/browse-bar:w-9 @max-[440px]/browse-bar:justify-center @max-[440px]/browse-bar:p-0 in-[.tv-mode]:h-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:px-[18px] in-[.tv-mode]:text-sm in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover"
+        className={`tool submit-app inline-flex h-9 items-center gap-[7px] rounded-lg border ${phone ? "border-transparent" : "border-line"} px-3 text-[13px] font-semibold whitespace-nowrap text-text-2 transition-[border-color,background-color] duration-150 hover:bg-field hover:text-strong @max-[440px]/browse-bar:w-9 @max-[440px]/browse-bar:justify-center @max-[440px]/browse-bar:p-0 in-[.tv-mode]:h-[46px] in-[.tv-mode]:rounded-xl in-[.tv-mode]:border-line-strong in-[.tv-mode]:bg-field in-[.tv-mode]:px-[18px] in-[.tv-mode]:text-sm in-[.tv-mode]:text-strong in-[.tv-mode]:hover:bg-field-hover`}
         aria-label={t`Submit an app`}
         title={t`Suggest an app for the catalog, on quiverlauncher.com`}
         onClick={() => void native.openUrl(`${SITE}/submit`)}
@@ -2025,13 +2022,13 @@ function BrowsePage({
       </button>
     </div>
   );
-  // Beside the search, on its right; under it on a phone.
+  // First of the tools, after the search; under it on a phone.
   const sortMenu = (
-    <span className="page-tools search-sort inline-flex h-[42px] items-center">
+    <span className={`page-tools search-sort inline-flex ${phone ? "h-[42px]" : "h-9"} items-center`}>
       <span className="quiet-select relative inline-flex h-full items-center">
         <ArrowUpDown size={15} className="quiet-select-icon pointer-events-none absolute left-2.5 text-muted max-[600px]:hidden" aria-hidden="true" />
         <select
-          className="h-full cursor-pointer appearance-none rounded-lg border-0 bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5"
+          className={`h-full cursor-pointer appearance-none rounded-lg ${phone ? "border-0" : "border border-line"} bg-transparent py-0 pr-7 pl-8 text-[13px] font-medium text-text-2 transition-colors [field-sizing:content] hover:bg-panel hover:text-strong focus-visible:bg-panel focus-visible:text-strong disabled:cursor-default disabled:bg-transparent disabled:text-muted max-[600px]:pl-2.5`}
           aria-label={t({ message: "Sort", comment: "The order the catalog's apps are listed in" })}
           value={searching ? "" : gamesMode ? gameSort : (filters.sort ?? "added")}
           disabled={searching}
@@ -2058,9 +2055,32 @@ function BrowsePage({
       </span>
     </span>
   );
+  const searchBox = (
+    <label className={`search browse-search flex ${phone ? "h-11" : "h-[42px]"} w-full min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-field pr-1.5 pl-3 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)] [&>svg]:shrink-0 [&>svg]:text-muted`}>
+      <Search size={17} />
+      <input
+        ref={browseSearch.ref}
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
+        aria-label={t`Search the catalog`}
+        placeholder={gamesMode ? t`Search original games…` : browseSearch.placeholder}
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+      />
+      {search && (
+        <button
+          type="button"
+          className="search-clear grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field-hover hover:text-strong"
+          aria-label={t`Clear search`}
+          onClick={() => onSearch("")}
+        >
+          <X size={14} />
+        </button>
+      )}
+    </label>
+  );
   const chipRow = (chips.length > 0 || only) && (
-    <div className={`flex items-center gap-2 ${phone ? "mt-1" : "mb-5 flex-wrap justify-center"}`}>
-      <ActiveFilterChips chips={chips} onClearAll={clearAll} touch={phone} className={phone ? "min-w-0 flex-1" : "justify-center"} />
+    <div className={`flex items-center gap-2 ${phone ? "mt-1" : "mb-5 flex-wrap"}`}>
+      <ActiveFilterChips chips={chips} onClearAll={clearAll} touch={phone} className={phone ? "min-w-0 flex-1" : ""} />
       {only && hidden.size > 0 && (
         <button type="button" className="text-button shrink-0 rounded-md px-2 py-1 text-[13px] font-medium text-accent transition-colors hover:bg-accent-soft" onClick={() => setSettings({ ...settings, browseHidden: undefined })}>
           <Plural value={hidden.size} one="Unhide # app" other="Unhide all # apps" />
@@ -2071,56 +2091,35 @@ function BrowsePage({
   return (
     // Its cards selected several at once, to add, install, put on a playlist or hide together (browse-ticking.tsx).
     <BrowseTickArea shown={entries.map((e) => e.id)} selectable={outdated ? [] : undefined}>
-      {/* The search in the row's middle, as large as the library's; sort, Filters and Submit an app at its end. */}
+      {/* The tabs, the search and the tools, then the filters, from one edge of the grid to the other (catalog-filters.tsx). */}
       <div ref={stickySentinel} className="pointer-events-none -mt-4 h-0 w-full" aria-hidden="true" />
       <div ref={stickyBox} className="browse-sticky sticky -top-7 z-[6] pt-4 [@media(max-height:520px)]:relative [@media(max-height:520px)]:top-auto in-[.tv-mode]:relative in-[.tv-mode]:top-auto" data-sticky-bar="0">
       {/* Its backing once it's stuck at the top, fading out under it, as the library's. */}
       <div ref={stickyShade} className="sticky-shade pointer-events-none absolute -inset-x-[var(--gutter)] -top-[60px] bottom-3 -z-10 bg-bg opacity-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-gradient-to-b after:from-bg after:to-transparent after:content-['']" aria-hidden="true" />
       <div className="browse-head @container/browse-bar">
-      <div className={`browse-bar ${phone ? "mb-2!" : wide ? "mb-3!" : "mb-4!"}`}>
-        {!phone && !roomy && (
-          <div className="col-start-1 row-start-1 flex max-w-[calc(100%-240px)] flex-wrap items-center gap-2 justify-self-start">
-            {tabs}
-            {wide && grouping}
+        {phone ? (
+          <div className="browse-bar search-row mb-2 flex items-center gap-2.5">
+            {searchBox}
+            <FiltersButton ref={filtersButton} open={filtersOpen} count={sheetCount} onClick={() => setFiltersOpen(true)} />
+          </div>
+        ) : (
+          <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${wide ? "pb-5" : "pb-3"}`}>
+            <CatalogTopRow
+              className="browse-bar"
+              tabs={tabs}
+              search={<div className="search-row flex">{searchBox}</div>}
+              tools={
+                <>
+                  {sortMenu}
+                  {tools}
+                </>
+              }
+            />
+            {wide && filterRow}
+            {wide && subtypes}
           </div>
         )}
-        {!phone && tools}
-        {/* The search on a row of its own under the tools, centred and larger, as the library's. */}
-        <div className="search-row flex items-center justify-center gap-2.5">
-          <label className={`search browse-search flex ${phone ? "h-11" : "h-[42px]"} w-[min(460px,100%)] min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-field pr-1.5 pl-3 text-fg transition-[border-color,box-shadow] focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--accent-soft)] [&>svg]:shrink-0 [&>svg]:text-muted`}>
-            <Search size={17} />
-            <input
-              ref={browseSearch.ref}
-              className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted"
-              aria-label={t`Search the catalog`}
-              placeholder={gamesMode ? t`Search original games…` : browseSearch.placeholder}
-              value={search}
-              onChange={(e) => onSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                className="search-clear grid size-6 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field-hover hover:text-strong"
-                aria-label={t`Clear search`}
-                onClick={() => onSearch("")}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </label>
-          {phone ? <FiltersButton ref={filtersButton} open={filtersOpen} count={sheetCount} onClick={() => setFiltersOpen(true)} /> : sortMenu}
-        </div>
       </div>
-      </div>
-      {roomy && (
-        <div className="mb-3 flex items-center gap-3">
-          {tabs}
-          {subtypes}
-          {grouping}
-        </div>
-      )}
-      {wide && !roomy && subtypes}
-      {wide && filterRow}
       {phone && tabs}
       {phone && chipRow}
       {phone && <div className="h-3" />}
@@ -2138,32 +2137,40 @@ function BrowsePage({
         </>
       )}
       {phone && <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} onClearAll={clearAll} opener={filtersButton} groups={filtersOpen ? sheetGroups() : []} />}
-      {!wide && !phone && subtypes}
-      {!wide && !phone && filterRow}
+      {/* Where the filters take more than a line, they scroll away with the page. */}
+      {!wide && !phone && (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pb-5">
+          {filterRow}
+          {subtypes}
+        </div>
+      )}
+      {!phone && chipRow}
       {filtersOpen && !phone && (
         <MoreFiltersPanel
           id="browse-more-filters"
-          className="mb-4"
+          className="mb-5"
           groups={moreGroups}
-        >
-          <FilterPill on={showOwned ? t`Apps in your library shown` : undefined}>
-            <select aria-label={t`Apps in your library`} value={showOwned ? "show" : "hide"} onChange={(e) => setShowOwned(e.target.value === "show")}>
-              <option value="hide">{t`Hide apps in your library`}</option>
-              <option value="show">{t`Show apps in your library`}</option>
-            </select>
-          </FilterPill>
-          {hidden.size > 0 && (
-            <FilterPill on={hiddenView === "hide" ? undefined : hiddenOn}>
-              <select aria-label={t`Hidden apps`} value={hiddenView} onChange={(e) => setHiddenView(e.target.value as HiddenView)}>
-                <option value="hide">{t`Hide hidden apps`}</option>
-                <option value="show">{t`Show hidden apps`}</option>
-                <option value="only">{t`Only hidden apps`}</option>
-              </select>
-            </FilterPill>
-          )}
-        </MoreFiltersPanel>
+          library={
+            <>
+              <FilterPill on={showOwned ? t`Apps in your library shown` : undefined}>
+                <select aria-label={t`Apps in your library`} value={showOwned ? "show" : "hide"} onChange={(e) => setShowOwned(e.target.value === "show")}>
+                  <option value="hide">{t`Hide apps in your library`}</option>
+                  <option value="show">{t`Show apps in your library`}</option>
+                </select>
+              </FilterPill>
+              {hidden.size > 0 && (
+                <FilterPill on={hiddenView === "hide" ? undefined : hiddenOn}>
+                  <select aria-label={t`Hidden apps`} value={hiddenView} onChange={(e) => setHiddenView(e.target.value as HiddenView)}>
+                    <option value="hide">{t`Hide hidden apps`}</option>
+                    <option value="show">{t`Show hidden apps`}</option>
+                    <option value="only">{t`Only hidden apps`}</option>
+                  </select>
+                </FilterPill>
+              )}
+            </>
+          }
+        />
       )}
-      {!phone && chipRow}
       {/* The front page, while the player isn't looking for something in particular or browsing by Game. */}
       {!gamesMode && !typed && !filtering && !sorted && !error && hiddenView === "hide" && (
         <Discover onOpen={onOpen} showOwned={showOwned} hidden={hidden} action={shelfAction} onSeeAll={seeAll} />
