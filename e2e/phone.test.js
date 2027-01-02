@@ -324,7 +324,7 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     prepare: (api) => {
       api.addApps(50, () => ({ consoles: ["n64"], tags: ["recreation"], games: [] }));
       api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [] }));
-      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [], aiLevel: "generated", features: ["vr-only"], stars: 5 }));
+      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [], aiLevel: "generated", features: ["vr-only"], stars: 5, gpuApis: ["vulkan"], localPlayersMax: 4, mpModes: ["local", "coop"] }));
     },
   });
   try {
@@ -416,6 +416,20 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     await sheet.getByRole("group", { name: "VR / XR" }).getByRole("button", { name: "Hide VR only" }).tap();
     await until(shown, "app-51");
     assert.equal(await opener.textContent(), "Filters (2)");
+    await sheet.getByRole("group", { name: "VR / XR" }).getByRole("button", { name: "Hide VR only" }).tap();
+    await sheet.getByRole("group", { name: "Graphics" }).getByRole("button", { name: "Vulkan" }).tap();
+    await until(shown, "app-52");
+    await sheet.getByRole("group", { name: "Same device" }).getByRole("button", { name: "4+" }).tap();
+    await sheet.getByRole("group", { name: "Modes" }).getByRole("button", { name: "Co-op" }).tap();
+    await until(() => opener.textContent(), "Filters (4)");
+    for (const width of [360, 390, 412]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.waitForTimeout(200);
+      await fits(`Players picked at ${width} px`);
+      const small = await sheet.locator("button").evaluateAll((all) => all.filter((b) => ((r) => r.width < 44 || r.height < 44)(b.getBoundingClientRect())).map((b) => b.textContent));
+      assert.deepEqual(small, [], "too small for a finger");
+    }
+    await until(shown, "app-52");
     await sheet.getByRole("button", { name: "Clear all" }).tap();
     await sheet.getByRole("button", { name: "Show results" }).tap();
     assert.equal(await opener.textContent(), "Filters");

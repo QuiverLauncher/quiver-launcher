@@ -3,7 +3,7 @@
  * Rejects malformed or proxy/captive-portal payloads at the API seam with a typed ApiError
  * instead of letting `undefined` propagate deep into UI or sync state.
  */
-import { ARCHS, FEATURES, PORT_KINDS, SORTS } from "./catalog-filters";
+import { ARCHS, FEATURES, GPU_APIS, LOCAL_PLAYERS, MP_MODES, ONLINE_PLAYERS, PORT_KINDS, SORTS } from "./catalog-filters";
 import { ApiError, type RemovedApp } from "./errors";
 import { hostOf, parseRepository, providerForHost } from "./providers/registry";
 import type { DeveloperProfile, Facets, GameDetail, Page, PortSetupFile, Readme, SharedList } from "./index";
@@ -95,12 +95,13 @@ export function expectItems<T>(data: unknown, label: string): T[] {
 
 export function expectFacets(data: unknown): Facets {
   if (!isRecord(data) || typeof data.total !== "number" || !Array.isArray(data.consoles)) invalid("facets");
-  const { architectures, portKinds, features, sorts, vr, dualScreen, ...rest } = data;
+  const { architectures, portKinds, features, sorts, vr, dualScreen, gpuApis, localPlayerBuckets, onlinePlayerBuckets, mpModes, ...rest } = data;
   // Only the ones known here: an older site says neither, and a newer one may say more.
-  const known = <T extends string>(all: readonly T[], said: unknown) => (Array.isArray(said) ? all.filter((v) => said.includes(v)) : undefined);
+  const known = <T extends string | number>(all: readonly T[], said: unknown) => (Array.isArray(said) ? all.filter((v) => said.includes(v)) : undefined);
   const said = {
     architectures: known(ARCHS, architectures), portKinds: known(PORT_KINDS, portKinds), features: known(FEATURES, features), sorts: known(SORTS, sorts),
     vr: known(["supported"], vr), dualScreen: known(["supported"], dualScreen),
+    gpuApis: known(GPU_APIS, gpuApis), localPlayerBuckets: known(LOCAL_PLAYERS, localPlayerBuckets), onlinePlayerBuckets: known(ONLINE_PLAYERS, onlinePlayerBuckets), mpModes: known(MP_MODES, mpModes),
   };
   return { ...rest, ...Object.fromEntries(Object.entries(said).filter(([, values]) => values)) } as Facets;
 }

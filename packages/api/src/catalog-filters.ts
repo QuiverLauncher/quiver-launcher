@@ -22,6 +22,17 @@ export const PROJECT_TYPES = ["port", "tool", "emulator", "game"] as const satis
 /** What an app can do, which the catalog filters by (quiverlauncher.com convex/catalogFlags.ts). An app that needs VR has "vr-only", and never "vr-support" too; the same for a second screen. */
 export const FEATURES = ["retroachievements", "save-states", "portable", "vr-only", "vr-support", "dual-screen-only", "dual-screen-support"] as const;
 export type Feature = (typeof FEATURES)[number];
+/** The graphics an app can draw with, which the catalog filters by (quiverlauncher.com convex/gpuApis.ts). */
+export const GPU_APIS = ["vulkan", "directx", "opengl", "metal", "software"] as const;
+export type GpuApi = (typeof GPU_APIS)[number];
+/** The ways to play together, and alone (quiverlauncher.com convex/multiplayer.ts). An app can have one and no known number of players. */
+export const MP_MODES = ["single", "local", "online", "coop", "split-screen"] as const;
+export type MpMode = (typeof MP_MODES)[number];
+/** At least this many players, on the same device and online: the only numbers the site takes. */
+export const LOCAL_PLAYERS = [2, 3, 4, 8] as const;
+export type LocalPlayers = (typeof LOCAL_PLAYERS)[number];
+export const ONLINE_PLAYERS = [2, 4, 8, 16] as const;
+export type OnlinePlayers = (typeof ONLINE_PLAYERS)[number];
 /** The catalog's orders. The grouped games have "ways" too. */
 export const SORTS = ["added", "updated", "rating", "stars", "name"] as const;
 export const AI_FILTERS = ["no-generated", "no-ai"] as const;
@@ -29,7 +40,7 @@ export const AI_FILTERS = ["no-generated", "no-ai"] as const;
 export const MAX_SYSTEMS = 8;
 
 /**
- * The filters that take several values, any of which an app may match: what each is called in the API's address with
+ * The filters that take several values, any of which an app may match (but every one of `mpModes`): what each is called in the API's address with
  * several picked, and with one (the older parameter, which shares its cached answers).
  */
 export const LIST_FILTERS = {
@@ -40,6 +51,8 @@ export const LIST_FILTERS = {
   genres: { several: "genres", one: "genre", values: GENRES },
   archs: { several: "archs", one: "arch", values: ARCHS },
   kinds: { several: "kinds", one: "kinds", values: PORT_KINDS },
+  gpuApis: { several: "gpuApis", one: "gpuApi", values: GPU_APIS },
+  mpModes: { several: "mpModes", one: "mpMode", values: MP_MODES },
 } as const;
 export type ListFilter = keyof typeof LIST_FILTERS;
 
@@ -47,17 +60,19 @@ export type ListFilter = keyof typeof LIST_FILTERS;
 export type CatalogFilters = Pick<AppQuery, "platforms" | "archs" | "kinds" | "projectTypes" | "consoles" | "genres" | "ai" | "setup" | "verdicts" | "formats" | "developer" | AskedOnly>;
 
 /** The filters on facts an entry doesn't say: only the site can answer them. */
-const ASKED_ONLY = ["features", "excludeFeatures", "vr", "dualScreen"] as const satisfies readonly (keyof AppQuery)[];
+const ASKED_ONLY = ["features", "excludeFeatures", "vr", "dualScreen", "gpuApis", "localPlayers", "onlinePlayers", "mpModes"] as const satisfies readonly (keyof AppQuery)[];
 type AskedOnly = (typeof ASKED_ONLY)[number];
-const on = (value: string | readonly string[] | undefined) => Boolean(value?.length);
+const on = (value: string | number | readonly string[] | undefined) => (typeof value === "number" ? true : Boolean(value?.length));
 /** Whether the filters have one on a fact an entry doesn't say, so that no list here can be filtered by them. A processor is apart: an app's files say it (targetsOf). */
 export const asksSite = (filters: Pick<CatalogFilters, AskedOnly>) => ASKED_ONLY.some((key) => on(filters[key]));
 /** The filters an entry says enough for: what's left to check in a list the site has already narrowed by the rest. */
-export const onEntries = <F extends CatalogFilters>(filters: F): F => ({ ...filters, archs: undefined, features: undefined, excludeFeatures: undefined, vr: undefined, dualScreen: undefined });
+export const onEntries = <F extends CatalogFilters>(filters: F): F => ({ ...filters, archs: undefined, ...Object.fromEntries(ASKED_ONLY.map((key) => [key, undefined])) });
 
 /** What the site can filter and order its catalog by, from its facets. What it doesn't name it would ignore or refuse, so it isn't offered. */
-export type CatalogOffers = Pick<Facets, "architectures" | "features" | "sorts" | "vr" | "dualScreen">;
-export const offersOf = ({ architectures, features, sorts, vr, dualScreen }: CatalogOffers): CatalogOffers => ({ architectures, features, sorts, vr, dualScreen });
+export type CatalogOffers = Pick<Facets, "architectures" | "features" | "sorts" | "vr" | "dualScreen" | "gpuApis" | "localPlayerBuckets" | "onlinePlayerBuckets" | "mpModes">;
+export const offersOf = ({ architectures, features, sorts, vr, dualScreen, gpuApis, localPlayerBuckets, onlinePlayerBuckets, mpModes }: CatalogOffers): CatalogOffers => ({
+  architectures, features, sorts, vr, dualScreen, gpuApis, localPlayerBuckets, onlinePlayerBuckets, mpModes,
+});
 /** The filters and the order not every site takes. */
 type Offered = Pick<CatalogFilters, "archs" | AskedOnly> & { sort?: string };
 /**
@@ -65,7 +80,7 @@ type Offered = Pick<CatalogFilters, "archs" | AskedOnly> & { sort?: string };
  * same object when it offers them all.
  */
 export function offeredOnly<F extends Offered>(filters: F, offers: CatalogOffers): F {
-  const { archs, features, excludeFeatures, vr, dualScreen, sort } = filters;
+  const { archs, features, excludeFeatures, vr, dualScreen, gpuApis, localPlayers, onlinePlayers, mpModes, sort } = filters;
   const kept = <T extends string>(picked: readonly T[] | undefined, offered: readonly string[] | undefined) => {
     const left = picked?.filter((value) => offered?.includes(value));
     return left?.length === picked?.length ? picked : left?.length ? left : undefined;
@@ -76,6 +91,10 @@ export function offeredOnly<F extends Offered>(filters: F, offers: CatalogOffers
     excludeFeatures: kept(excludeFeatures, offers.features),
     vr: vr && offers.vr?.includes(vr) ? vr : undefined,
     dualScreen: dualScreen && offers.dualScreen?.includes(dualScreen) ? dualScreen : undefined,
+    gpuApis: kept(gpuApis, offers.gpuApis),
+    localPlayers: localPlayers && offers.localPlayerBuckets?.includes(localPlayers) ? localPlayers : undefined,
+    onlinePlayers: onlinePlayers && offers.onlinePlayerBuckets?.includes(onlinePlayers) ? onlinePlayers : undefined,
+    mpModes: kept(mpModes, offers.mpModes),
     sort: sort === "stars" && !offers.sorts?.includes(sort) ? undefined : sort,
   };
   return (Object.keys(left) as (keyof typeof left)[]).every((key) => left[key] === filters[key] || !on(filters[key])) ? filters : { ...filters, ...left };
@@ -90,12 +109,19 @@ export function setListFilter(params: URLSearchParams, filter: ListFilter, picke
   params.set(picked.length > 1 ? several : one, picked.join(","));
 }
 
-/** Writes the filters on what an app can do into an address, in one order whichever they were picked in. Every one of `features` is needed, and none of `excludeFeatures`. */
-export function setFeatureFilters(params: URLSearchParams, { features, excludeFeatures, vr, dualScreen }: Pick<AppQuery, AskedOnly>) {
+/**
+ * Writes the filters only the site can answer into an address, in one order whichever they were picked in. Every one of
+ * `features` and `mpModes` is needed, none of `excludeFeatures`, and any of `gpuApis`.
+ */
+export function setFeatureFilters(params: URLSearchParams, { features, excludeFeatures, vr, dualScreen, gpuApis, localPlayers, onlinePlayers, mpModes }: Pick<AppQuery, AskedOnly>) {
   for (const [name, picked] of [["features", features], ["excludeFeatures", excludeFeatures]] as const)
     if (picked?.length) params.set(name, FEATURES.filter((f) => picked.includes(f)).join(","));
   if (vr) params.set("vr", vr);
   if (dualScreen) params.set("dualScreen", dualScreen);
+  setListFilter(params, "gpuApis", GPU_APIS.filter((api) => gpuApis?.includes(api)));
+  if (localPlayers) params.set("localPlayers", String(localPlayers));
+  if (onlinePlayers) params.set("onlinePlayers", String(onlinePlayers));
+  setListFilter(params, "mpModes", MP_MODES.filter((mode) => mpModes?.includes(mode)));
 }
 
 /** The catalog's tabs. */

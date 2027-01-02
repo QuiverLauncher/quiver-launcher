@@ -9,8 +9,8 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import {
-  AI_FILTERS, ARCHS, CATEGORIES, RELEASE_FORMATS, SUBTYPES, VERDICTS, categoryOf, withCategory,
-  type Arch, type CatalogFilters, type CatalogOffers, type Category, type Feature, type Genre, type ProjectType, type ReleaseFormat, type Subtype, type Verdict,
+  AI_FILTERS, ARCHS, CATEGORIES, GPU_APIS, LOCAL_PLAYERS, MP_MODES, ONLINE_PLAYERS, RELEASE_FORMATS, SUBTYPES, VERDICTS, categoryOf, withCategory,
+  type Arch, type CatalogFilters, type CatalogOffers, type Category, type Feature, type Genre, type GpuApi, type MpMode, type ProjectType, type ReleaseFormat, type Subtype, type Verdict,
 } from "@quiverlauncher/api";
 import { Check, Gamepad2, SlidersHorizontal, X } from "lucide-react";
 import { genreLabel } from "./game";
@@ -77,6 +77,28 @@ export const SUPPORT_LABELS: Record<"vr" | "dualScreen", MessageDescriptor> = {
   vr: msg({ message: "Supports VR / XR", comment: "Catalog filter that's on: apps that can be played with a VR or XR headset, or need one" }),
   dualScreen: msg({ message: "Supports dual screen", comment: "Catalog filter that's on: apps that can use two screens, or need them" }),
 };
+export const GPU_API_LABELS: Record<GpuApi, MessageDescriptor> = {
+  vulkan: msg({ message: "Vulkan", comment: "Graphics filter. A name, not translated" }),
+  directx: msg({ message: "DirectX", comment: "Graphics filter. A name, not translated" }),
+  opengl: msg({ message: "OpenGL", comment: "Graphics filter. A name, not translated" }),
+  metal: msg({ message: "Metal", comment: "Graphics filter: Apple's graphics API. A name, not translated" }),
+  software: msg({ message: "Software", comment: "Graphics filter: drawn by the processor, with no graphics card needed" }),
+};
+/** A graphics API by itself, away from the word Graphics. */
+const gpuApiName = (api: GpuApi) =>
+  api === "software" ? t({ message: "Software graphics", comment: "Catalog filter that's on: apps the processor can draw, with no graphics card needed" }) : i18n._(GPU_API_LABELS[api]);
+/** The ways to play together, as quiverlauncher.com names them. */
+export const MP_MODE_LABELS: Record<MpMode, MessageDescriptor> = {
+  single: msg({ message: "Single-player", comment: "Multiplayer mode label" }),
+  local: msg({ message: "Local multiplayer", comment: "Multiplayer mode label" }),
+  online: msg({ message: "Online multiplayer", comment: "Multiplayer mode label" }),
+  coop: msg({ message: "Co-op", comment: "Multiplayer mode label" }),
+  "split-screen": msg({ message: "Split-screen", comment: "Multiplayer mode label" }),
+};
+const PLAYERS_LABELS = {
+  localPlayers: (count: number) => t({ message: `${count}+ players, same device`, comment: "Catalog filter that's on: apps for at least this many players on one device" }),
+  onlinePlayers: (count: number) => t({ message: `${count}+ players, online`, comment: "Catalog filter that's on: apps for at least this many players online" }),
+};
 
 /** A processor's name, after its platform's when the list is for that one: "Linux ARM64". */
 export const archLabel = (arch: Arch, platform?: string) => {
@@ -120,7 +142,7 @@ export type ActiveFilter<F> = { id: string; label: string; without: F };
 
 /** Each filter that's on, one for each thing picked, in the same order wherever they're named. */
 export function activeFilters<F extends Filters>(filters: F, names: FilterNames): ActiveFilter<F>[] {
-  const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts" | "features" | "excludeFeatures">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
+  const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts" | "features" | "excludeFeatures" | "gpuApis" | "mpModes">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
     const picked = (filters[key] ?? []) as readonly string[];
     return picked.map((value) => {
       const left = picked.filter((v) => v !== value);
@@ -141,26 +163,32 @@ export function activeFilters<F extends Filters>(filters: F, names: FilterNames)
     ...each("genres", (g) => genreLabel(g as Genre)),
     ...each("archs", (a) => archLabel(a as Arch, names.platform)),
     ...each("formats", named(RELEASE_FORMAT_LABELS)),
+    ...each("gpuApis", (api) => gpuApiName(api as GpuApi)),
     ...(filters.setup ? [{ id: "setup", label: t`Easy setup`, without: { ...filters, setup: undefined } }] : []),
     ...each("features", named(ABILITY_LABELS)),
     ...(["vr", "dualScreen"] as const).flatMap((key) => (filters[key] ? [{ id: key, label: i18n._(SUPPORT_LABELS[key]), without: { ...filters, [key]: undefined } }] : [])),
     ...each("excludeFeatures", named(NEED_LABELS)),
+    ...(["localPlayers", "onlinePlayers"] as const).flatMap((key) => (filters[key] ? [{ id: key, label: PLAYERS_LABELS[key](filters[key]), without: { ...filters, [key]: undefined } }] : [])),
+    ...each("mpModes", named(MP_MODE_LABELS)),
     ...(filters.ai ? [{ id: "ai", label: i18n._(AI_LABELS[filters.ai]), without: { ...filters, ai: undefined } }] : []),
     ...each("verdicts", named(VERDICT_LABELS)),
   ];
 }
 
-/** How many of the "More filters" panel's filters are on. Each feature is one of its own, as an app must pass them all. */
+/** How many of the "More filters" panel's filters are on. Each feature and way to play is one of its own, as an app must pass them all. */
 export const panelFiltersOn = (f: Filters) =>
-  [f.archs?.length, f.formats?.length, f.setup, f.ai, f.verdicts?.length, f.vr, f.dualScreen, ...(f.features ?? []), ...(f.excludeFeatures ?? [])].filter(Boolean).length;
+  [f.archs?.length, f.formats?.length, f.setup, f.ai, f.verdicts?.length, f.vr, f.dualScreen, f.gpuApis?.length, f.localPlayers, f.onlinePlayers, ...(f.mpModes ?? []), ...(f.features ?? []), ...(f.excludeFeatures ?? [])].filter(Boolean).length;
 
 export type FilterGroup = {
   id: string;
   label: string;
   /** Under its choices, what they mean. */
   hint?: string;
-  /** `line`: the one of the group's lines it's on, by name; `name`: what it's called away from that line. */
-  options: { value: string; label: string; line?: string; name?: string }[];
+  /**
+   * `line`: the one of the group's lines it's on, by name; `name`: what it's called away from that line. `one`: one
+   * choice at a time on its line, as `FilterGroup.one` is for a whole group.
+   */
+  options: { value: string; label: string; line?: string; name?: string; one?: boolean }[];
   picked: readonly string[];
   /** One choice at a time: picking another takes its place. */
   one?: boolean;
@@ -171,8 +199,16 @@ export type FilterGroup = {
   onChange: (picked: string[]) => void;
 };
 
+/** What's picked in a group after `value` is pressed: in the options' order, whichever order they were picked in, so the same picks are the same list. */
+export function pressed({ options, picked, one }: Pick<FilterGroup, "options" | "picked" | "one">, value: string): string[] {
+  const option = options.find((o) => o.value === value);
+  const on = picked.includes(value);
+  const gives = (o: FilterGroup["options"][number]) => one || (o.one && option?.one && o.line === option.line);
+  return options.filter((o) => (o.value === value ? !on : picked.includes(o.value) && !gives(o))).map((o) => o.value);
+}
+
 /**
- * The "More filters" panel's groups over `filters`: Runs on, Download format, Features, VR and dual screen, Reviews and AI use.
+ * The "More filters" panel's groups over `filters`: Runs on, Download format, Graphics, Features, VR and dual screen, Players, Reviews and AI use.
  * `offers`: what the site can filter by, from its facets; a choice it can't answer isn't there, nor a group with none.
  */
 export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next: F) => void, offers: CatalogOffers = {}): FilterGroup[] {
@@ -189,9 +225,22 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
     { key: "dualScreen", need: "dual-screen-only", line: t({ message: "Dual screen", comment: "Catalog filter: devices with two screens, such as some handhelds" }) },
   ] as const;
   const onScreens = screens.flatMap(({ key, need, line }) => [
-    ...(supports(key) ? [{ value: key, label: t({ message: "Supports it", comment: "After VR / XR or Dual screen: apps that can use it, or need it" }), line, name: i18n._(SUPPORT_LABELS[key]) }] : []),
+    ...(supports(key) ? [{ value: key, label: t({ message: "Supports it", comment: "After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it" }), line, name: i18n._(SUPPORT_LABELS[key]) }] : []),
     ...(has(need) ? [{ value: need, label: i18n._(NEED_LABELS[need]), line }] : []),
   ]);
+  const apis = GPU_APIS.filter((api) => offers.gpuApis?.includes(api) || filters.gpuApis?.includes(api));
+  const mode = (value: MpMode) => offers.mpModes?.includes(value) || filters.mpModes?.includes(value);
+  // A line each for the same device and online: whether it can at all, as more apps say so than have a known number, or at least how many.
+  const counted = ({ key, counts, offered, line }: { key: "localPlayers" | "onlinePlayers"; counts: readonly number[]; offered: readonly number[] | undefined; line: string }, any: "local" | "online"): FilterGroup["options"] => [
+    ...(mode(any) ? [{ value: any, label: t({ message: "Supports it", comment: "After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it" }), line, name: i18n._(MP_MODE_LABELS[any]), one: true }] : []),
+    ...counts.filter((n) => offered?.includes(n) || filters[key] === n).map((n) => ({ value: `${key}:${n}`, label: t({ message: `${n}+`, comment: "Catalog filter: at least this many players" }), line, name: PLAYERS_LABELS[key](n), one: true })),
+  ];
+  const modesLine = t({ message: "Modes", comment: "Catalog filter under Players, before Co-op and Split-screen" });
+  const onPlayers: FilterGroup["options"] = [
+    ...counted({ key: "localPlayers", counts: LOCAL_PLAYERS, offered: offers.localPlayerBuckets, line: t({ message: "Same device", comment: "Catalog filter under Players: how many can play on one computer, phone or console" }) }, "local"),
+    ...counted({ key: "onlinePlayers", counts: ONLINE_PLAYERS, offered: offers.onlinePlayerBuckets, line: t({ message: "Online", comment: "Catalog filter under Players: how many can play over the internet" }) }, "online"),
+    ...(["coop", "split-screen"] as const).filter(mode).map((value) => ({ value, label: i18n._(MP_MODE_LABELS[value]), line: modesLine })),
+  ];
   const some = <T,>(values: T[]) => (values.length ? values : undefined);
   return [
     ...(offered.length
@@ -213,6 +262,17 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
       picked: filters.formats ?? [],
       onChange: set("formats", RELEASE_FORMATS.length),
     },
+    ...(apis.length
+      ? [
+          {
+            id: "graphics",
+            label: t({ message: "Graphics", comment: "Catalog filter: what an app can draw with, such as Vulkan or OpenGL" }),
+            options: apis.map((value) => ({ value, label: i18n._(GPU_API_LABELS[value]), name: gpuApiName(value) })),
+            picked: filters.gpuApis ?? [],
+            onChange: (picked: string[]) => onChange({ ...filters, gpuApis: some(GPU_APIS.filter((api) => picked.includes(api))) }),
+          },
+        ]
+      : []),
     {
       id: "features",
       label: t({ message: "Features", comment: "Catalog filter: what an app can do. An app must have every one picked" }),
@@ -234,6 +294,24 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
                 vr: picked.includes("vr") ? "supported" : undefined,
                 dualScreen: picked.includes("dualScreen") ? "supported" : undefined,
                 excludeFeatures: some(NEEDS.filter((f) => picked.includes(f))),
+              }),
+          },
+        ]
+      : []),
+    ...(onPlayers.length
+      ? [
+          {
+            id: "players",
+            label: t({ message: "Players", comment: "Catalog filter: how many can play together, and how" }),
+            hint: t`Often taken from the original game, so a port can differ.`,
+            options: onPlayers,
+            picked: [...(["localPlayers", "onlinePlayers"] as const).flatMap((key) => (filters[key] ? [`${key}:${filters[key]}`] : [])), ...(filters.mpModes ?? [])],
+            onChange: (picked: string[]) =>
+              onChange({
+                ...filters,
+                localPlayers: LOCAL_PLAYERS.find((n) => picked.includes(`localPlayers:${n}`)),
+                onlinePlayers: ONLINE_PLAYERS.find((n) => picked.includes(`onlinePlayers:${n}`)),
+                mpModes: some(MP_MODES.filter((m) => picked.includes(m))),
               }),
           },
         ]
@@ -295,26 +373,29 @@ function FilterCell({ id, label, children }: { id: string; label: string; childr
 }
 
 /** One filter's choices, as pills, on lines of their own where they have them. `touch`: large enough for a finger, in the sheet. */
-function FilterChoices({ group: { id, label, hint, options, picked, one, max, short, onChange }, touch }: { group: FilterGroup; touch?: boolean }) {
+function FilterChoices({ group, touch }: { group: FilterGroup; touch?: boolean }) {
+  const { id, label, hint, options, picked, max, short, onChange } = group;
   const [all, setAll] = useState(false);
   const shown = all || !short || options.length <= short ? options : options.filter((o, i) => i < short || picked.includes(o.value));
   const full = max !== undefined && picked.length >= max;
   const lines = [...new Set(options.flatMap((o) => o.line ?? []))];
   const gap = touch ? "gap-2" : "gap-1.5";
-  const choice = ({ value, label: name }: FilterGroup["options"][number]) => {
+  const choice = ({ value, label: name, one: inLine }: FilterGroup["options"][number]) => {
     const on = picked.includes(value);
-    // In the options' order, whichever order they were picked in, so the same picks are the same list.
-    const next = one ? (on ? [] : [value]) : options.map((o) => o.value).filter((v) => (v === value ? !on : picked.includes(v)));
+    // One choice of a line, as in Players, stays as wide when it's picked, and a number takes less room than a word: so
+    // they fit beside the line's name, and the panel doesn't grow under the pointer. The border says what's picked.
+    const steady = inLine && !touch;
+    const room = steady && name.length < 4 ? "min-w-[34px] justify-center px-2" : "px-3";
     return (
       <button
         key={value}
         type="button"
         aria-pressed={on}
         disabled={full && !on}
-        onClick={() => onChange(next)}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-left transition-colors disabled:cursor-default disabled:opacity-50 ${touch ? "min-h-11 min-w-11 justify-center px-4 py-1.5 text-sm" : "min-h-[30px] px-3 py-1 text-[13px]"} ${FOCUS} ${pill(on)}`}
+        onClick={() => onChange(pressed(group, value))}
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-left transition-colors disabled:cursor-default disabled:opacity-50 ${touch ? "min-h-11 min-w-11 justify-center px-4 py-1.5 text-sm" : `min-h-[30px] py-1 text-[13px] ${room}`} ${FOCUS} ${pill(on)}${steady && on ? " [text-shadow:0_0_0.6px_currentColor]" : ""}`}
       >
-        {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
+        {on && !steady && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
         {name}
       </button>
     );
