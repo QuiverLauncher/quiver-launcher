@@ -1,6 +1,6 @@
 /**
  * Holding LB / RB along the library's tabs or Discover's consoles: a highlight moves with each repeat, and letting go
- * opens the one it's on.
+ * opens the one it's on. When the release won't be heard (another window in front), the highlight goes and nothing opens.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { InputRouter } from "../input/router";
@@ -28,11 +28,11 @@ export function useScrub<T>(router: InputRouter, open: (id: T) => void) {
   useEffect(
     () =>
       router.onRelease((action) => {
-        if ((action !== "tabPrev" && action !== "tabNext") || scrubbing.current === undefined) return;
+        if ((action !== null && action !== "tabPrev" && action !== "tabNext") || scrubbing.current === undefined) return;
         const id = drawn.current;
         scrubTo(undefined);
         // Nothing drawn yet: the press's own step stands.
-        if (id !== undefined) latestOpen.current(id);
+        if (action !== null && id !== undefined) latestOpen.current(id);
       }),
     [router, scrubTo],
   );

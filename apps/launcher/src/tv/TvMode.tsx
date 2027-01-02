@@ -89,7 +89,7 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     if (spatialActive && !pointerRef.current) document.documentElement.setAttribute("data-navigating", "");
     suspendSpatialNavigation(!spatialActive);
     gate.reset();
-    router.cancelHold();
+    router.letGo();
   }, [picking, filePicking, spatialOverlay, gate, router]);
 
   // Keys and controllers only reach the window in front: take it.
@@ -265,12 +265,12 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     });
 
     // Behind another window, or off the screen, a held button's release can go elsewhere: its hold must not run on and
-    // confirm by itself. The player holds it again.
-    const offClose = gate.onClose(() => router.cancelHold());
+    // confirm by itself, nor a tab highlighted with RB held stay so. The player holds it again.
+    const offClose = gate.onClose(() => router.letGo());
     const onHidden = () => {
       if (!document.hidden) return;
       gate.reset();
-      router.cancelHold();
+      router.letGo();
     };
     document.addEventListener("visibilitychange", onHidden);
 

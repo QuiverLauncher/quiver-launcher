@@ -1,7 +1,7 @@
 /**
  * TV mode: a hold that confirms something (cancelling a download, uninstalling, a save backup, a mod) ends when its
  * window goes behind another or off the screen, where the button's release can go elsewhere. Held again back in front,
- * it confirms. The page's clock stands still but for what each test moves it on, so nothing depends on the machine.
+ * it confirms. A tab or console highlighted with RB held goes back too. The page's clock stands still but for what each test moves it on, so nothing depends on the machine.
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -144,6 +144,91 @@ for (const [what, { input = "a key", os = "windows", leave = front, how = "goes 
       await down(s, hold);
       await page.clock.runFor(PAST);
       await s.until(async () => (await did()) === 1);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+/** RB held along the library's tabs or Discover's consoles, until the highlight (a repeat's, not yet opened) shows. */
+const ROWS = {
+  "the library's tabs": { marked: '.tv-tab[data-scrubbing="true"]', chosen: ".tv-tab.selected", open: async () => {} },
+  "Discover's consoles": {
+    marked: '.tv-filter[data-scrubbing="true"]',
+    chosen: ".tv-filter.chosen:not(.tv-filter-button)",
+    async open(s) {
+      await s.tap("RightTrigger2");
+      await s.page.locator(".tv-discover .tv-tile.focused").waitFor();
+    },
+  },
+};
+/** A game starting: TV mode stops listening, with the window still in front. */
+const game = (s, _os, on) => s.emit(on ? "app-closed" : "app-started", { id: "entry_test-port", seconds: 5 });
+/** The file browser opening over TV mode, which gives it the controls, and B closing it. */
+const browser = async (s, _os, on) => {
+  if (!on) {
+    await s.emit("pick", { id: 1, folder: true, title: "Choose a folder", dir: null, extensions: [] });
+    await s.page.clock.runFor(20);
+    await s.page.locator(".tv-file-browser").waitFor();
+    return;
+  }
+  await s.pad("East", true);
+  await s.pad("East", false);
+  await s.page.clock.runFor(20);
+  await s.page.locator(".tv-file-browser").waitFor({ state: "detached" });
+};
+
+for (const [row, leave, how] of [
+  ["the library's tabs", shown, "the window is hidden"],
+  ["the library's tabs", front, "the window goes behind another"],
+  ["the library's tabs", game, "a game starts"],
+  ["the library's tabs", browser, "the file browser opens"],
+  ["Discover's consoles", shown, "the window is hidden"],
+])
+  test(`${row}: no highlight is left when ${how} with RB held, and the next press works`, async () => {
+    const { marked, chosen, open } = ROWS[row];
+    const consoles = ["nes", "snes", "n64", "gcn", "wii", "ps1", "ps2"];
+    const ids = consoles.map((_, i) => `entry_app-${i + 1}`);
+    const s = await openApp({
+      state: {
+        library: ids.map((id, i) => ({ id, slug: `app-${i + 1}`, addedAt: 1000 - i })),
+        installs: Object.fromEntries(ids.map((id, i) => [id, { version: "1.0.0", folder: `app-${i + 1}`, executables: [], installedAt: 1000 - i }])),
+        settings: { tvMode: "on", tv: { style: "big" } },
+      },
+      config: { os: "windows", arch: "x64" },
+      prepare(api) {
+        api.addApps(consoles.length, (i) => ({ consoles: [consoles[i]] }));
+        api.setConsoles(consoles.map((id) => ({ id, name: `${id.toUpperCase()} Console`, brand: "Nintendo" })));
+      },
+      ready: ".tv-tab.selected",
+      now: Date.now(),
+    });
+    try {
+      const { page } = s;
+      await s.until(async () => (await page.locator(".tv-tabs .tv-tab").count()) >= consoles.length + 2);
+      await open(s);
+      await page.locator(chosen).waitFor();
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      const now = () => page.locator(chosen).innerText();
+
+      await s.pad("RightTrigger", true);
+      await page.clock.runFor(PART);
+      await page.locator(marked).waitFor();
+      await leave(s, "windows", false);
+      await page.clock.runFor(20);
+      await s.pad("RightTrigger", false);
+      await page.clock.runFor(PART);
+      await leave(s, "windows", true);
+      await page.clock.runFor(PART);
+      await page.locator(marked).waitFor({ state: "detached" });
+
+      // A tap moves one on from what's open.
+      const was = await now();
+      await s.pad("RightTrigger", true);
+      await s.pad("RightTrigger", false);
+      await page.clock.runFor(PART);
+      await s.until(async () => (await now()) !== was);
+      assert.equal(await page.locator(marked).count(), 0);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.close();
