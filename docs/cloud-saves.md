@@ -54,6 +54,28 @@ player can still restore any copy from the Saves tab.
 The check never holds an app back for long: when the account can't be reached within a few seconds, the app starts
 with the saves on the computer.
 
+## Which folder Quiver finds
+
+For an app with no places in the catalog and none the player chose, Quiver looks at what the app wrote while it ran
+(`watch_end` in `saves.rs`).
+
+- **A folder named for saves wins.** When a written file is in a folder called `saves`, `SaveGames`, `save_data` or the
+  like (`SAVE_DIRS`), that folder is the place, inside the app's folder and in the system's folders alike. Folders
+  named so for other profiles beside it are places too.
+- **Otherwise it's by size:** the highest folder over the file that's small and has no programs in it, or the file.
+- **What else was written** next to a folder named for saves is found as a place of its own, a folder or a file, and
+  never as the folder around them all. When that makes more than 8 places, the folder around them is used instead.
+
+An app Quiver already remembers a wider folder for changes over the next time it writes to the folder named for saves
+(`learn`). Every save file the wider folder was backing up stays backed up, as a place of its own if need be, and the
+wider folder stays when that would take more than 8 places. It also stays when the player confirmed it or said "These
+are my saves", or when a path in it is too long to be a place. Older backups of it still go back without a question
+(`narrowed` in `state.json`, `trusted`). When one puts saves back that none of the places hold, the wider folder is a
+place again (`widen`), until the app next saves.
+
+With usage data on, found folders are reported once each. One with a profile's name in its path
+(`profiles/Anna/saves`), or the name of the player's account on the computer, is left out.
+
 ## Confirming the save folder
 
 "Ask me before using a save folder" (Settings, Apps, Saves; off by default, computers only) holds an app's backups on
