@@ -1951,7 +1951,7 @@ function BrowsePage({
   const chips = [
     // The order of the list shown: the games' own has nothing to say of the apps.
     ...(!searching && (sorted || (gamesMode && byWays))
-      ? [{ id: "sort", label: sortName(gamesMode ? gameSort : filters.sort), onRemove: () => (setSortPicked(undefined), setByWays(false), choose({ ...filters, sort: usualSort })) }]
+      ? [{ id: "sort", label: sortName(gamesMode ? gameSort : filters.sort), onRemove: () => (setSortPicked(undefined), gamesMode && setByWays(false), choose({ ...filters, sort: usualSort })) }]
       : []),
     ...platformChips,
     ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform] }).map(({ id, label, without }) => ({
@@ -2080,7 +2080,8 @@ function BrowsePage({
           disabled={searching}
           onChange={(e) => {
             const nextSort = e.target.value as GameCatalogSort;
-            setByWays(nextSort === "ways");
+            // An order picked in Apps leaves the games in the one only they have.
+            if (gamesMode) setByWays(nextSort === "ways");
             if (nextSort === "ways") return choose(filters);
             setSortPicked(nextSort);
             choose({ ...filters, sort: nextSort });

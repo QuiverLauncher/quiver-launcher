@@ -561,10 +561,11 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
       const last = await s.page.locator(".tv-dropdown li").last().boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `${width}x${height}: across in the window (${box.x}–${box.x + box.width})`);
       assert.ok(box.y + box.height <= height + 1, `${width}x${height}: its bottom in the window (${box.y + box.height})`);
-      // Its last row reachable: scrolled to when focused.
-      await downTo(s, "Architecture");
-      const after = await s.page.locator(".tv-dropdown li.focused").boundingBox();
-      assert.ok(after.y + after.height <= Math.min(height, box.y + box.height) + 1, `${width}x${height}: the focused last row shows (${after.y + after.height}; list was ${last.y + last.height})`);
+      // Its last row reachable: scrolled to once focused, a moment after it's drawn so.
+      await downTo(s, "VR and dual screen");
+      assert.equal(await s.page.locator(".tv-dropdown li").last().evaluate((li) => li.classList.contains("focused")), true, "the last row");
+      const bottom = async () => s.page.locator(".tv-dropdown li.focused").boundingBox().then((row) => row.y + row.height);
+      await s.until(async () => (await bottom()) <= Math.min(height, box.y + box.height) + 1).catch(async () => assert.fail(`${width}x${height}: the focused last row shows (${await bottom()}; list was ${last.y + last.height})`));
       // Not under the hint bar.
       const bar = await s.page.locator(".tv-hints").boundingBox();
       if (bar) assert.ok(box.y + box.height <= bar.y + 1, `${width}x${height}: the list stays above the hint bar (${box.y + box.height} vs ${bar.y})`);

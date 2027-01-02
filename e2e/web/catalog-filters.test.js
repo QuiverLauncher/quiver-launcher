@@ -385,6 +385,13 @@ test("the order, its chip and what's asked for agree in Apps and grouped by game
     await agrees("Most ways to play", "ways", "games-catalog");
     await removeFilter(s, "Most ways to play").click();
     await agrees(null, "added", "games-catalog");
+    // An order picked in Apps is theirs: the games keep the one only they have.
+    await sort.selectOption({ label: "Most ways to play" });
+    await byGame(s).click();
+    await sort.selectOption({ label: "Top rated" });
+    await agrees("Top rated", "rating", "apps");
+    await byGame(s).click();
+    await agrees("Most ways to play", "ways", "games-catalog");
     assert.deepEqual(s.errors, []);
   } finally {
     await s.close();
