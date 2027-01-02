@@ -980,6 +980,8 @@ test("TV: Features and VR have Browse's choices in lists of their own, and Most 
     await pickRow(s, "Features");
     await pickRow(s, "Quick save or save state");
     await pickRow(s, "Portable");
+    // The first pick alone finds the same two: the list asked for with both, not that one still on the screen.
+    await s.until(() => lists(s).some((u) => u.searchParams.get("features") === "save-states,portable"));
     await tilesAre(s, ["App 52", "App 53"]);
     onePage(s, (p) => p.get("features") === "save-states,portable");
     await back();

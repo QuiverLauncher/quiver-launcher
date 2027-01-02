@@ -9062,6 +9062,7 @@ msgid "Most popular"
 msgstr "Most popular"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Most relevant"
 msgstr "Most relevant"
 

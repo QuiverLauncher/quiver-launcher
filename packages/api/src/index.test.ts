@@ -260,6 +260,30 @@ describe("@quiverlauncher/api client", () => {
     expect(await asked("a", "c2", 10, { verdict: "broken", sort: "oldest" })).toEqual([`${site}?limit=10&cursor=c2&verdict=broken&sort=oldest`]);
   });
 
+  it("never sends sort=relevance, with a search or without, and sends every other order with one", async () => {
+    const calls: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => (calls.push(String(input)), jsonResponse({ items: [], nextCursor: null, isDone: true }))) as unknown as typeof fetch;
+    const client = createClient(DEFAULT_API, { fetch: fetchMock });
+    const asked = async (ask: () => Promise<unknown>) => {
+      calls.length = 0;
+      await ask();
+      return calls;
+    };
+    for (const search of ["zelda", "  zelda ", "", "   ", undefined])
+      for (const limit of [20, 24, 48])
+        for (const list of [client.apps, client.gamesCatalog]) {
+          const calls = await asked(() => list({ search, sort: "relevance", limit }));
+          expect(calls).not.toEqual([]);
+          expect(calls.join()).not.toContain("relevance");
+          for (const call of calls.filter((c) => c.startsWith(DEFAULT_API))) expect(new URL(call).searchParams.get("search")).toBe(search?.trim() || null);
+        }
+    for (const sort of ["rating", "stars", "updated", "added", "name"] as const) {
+      expect(await asked(() => client.apps({ search: "zelda", sort, limit: 24 }))).toEqual([`${DEFAULT_API}/apps?limit=24&search=zelda&sort=${sort}`]);
+      expect(await asked(() => client.gamesCatalog({ search: "zelda", sort, limit: 24 }))).toEqual([`${DEFAULT_API}/games-catalog?limit=24&search=zelda&sort=${sort}`]);
+    }
+    expect(await asked(() => client.gamesCatalog({ search: "zelda", sort: "ways", cursor: "games.24", limit: 24 }))).toEqual([`${DEFAULT_API}/games-catalog?limit=24&search=zelda&sort=ways&cursor=games.24`]);
+  });
+
   it("takes a shelf file only for the sort it was made with: no sort is the site's name order", async () => {
     const calls: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
