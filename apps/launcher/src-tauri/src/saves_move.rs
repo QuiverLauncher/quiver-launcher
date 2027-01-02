@@ -22,7 +22,7 @@ const ROOM: usize = 3;
 /// Whether each of `used` is among `places`, or in a folder that is.
 fn covered(used: &[String], places: &[String]) -> bool {
     let inside = |a: &str, b: &str| !b.contains('*') && a.to_lowercase().starts_with(&format!("{}/", b.to_lowercase()));
-    used.iter().all(|a| places.iter().any(|b| a == b || inside(a, b)))
+    used.iter().all(|a| places.iter().any(|b| saves::same(a, b) || inside(a, b)))
 }
 
 /// What the new listing (`to`) remembers of the saves, whose game is now the old one's (`from`). `used`: the places the
@@ -349,6 +349,13 @@ mod tests {
     }
     fn undo_all(w: &World) {
         undo(w.old.parent().unwrap(), &[]).unwrap();
+    }
+
+    #[test]
+    fn a_folder_in_another_letter_case_is_covered_on_windows() {
+        let of = |place: &str| vec![place.to_string()];
+        assert!(saves::comparing(true, || covered(&of("app/Saves"), &of("app/saves"))));
+        assert!(!saves::comparing(false, || covered(&of("app/Saves"), &of("app/saves"))));
     }
 
     #[test]

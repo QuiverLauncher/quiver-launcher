@@ -1795,7 +1795,7 @@ async fn saves_cloud(data: State<'_, Data>, of: SavesOf) -> Result<SavesCloud, S
     let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     saves_reach(&store, &state, &places)?;
-    let hash = saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?;
+    let hash = saves::known_hash(&store, saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?);
     let waiting = saves::waits(ask_save_folders(&data), &state, &places, from);
     let hold = waiting || saves::paused(&store, &state, &places, from);
     Ok(SavesCloud { hash, synced: state.synced, off: state.cloud_off, hold, waiting, os, anywhere: state.anywhere })
@@ -1979,7 +1979,7 @@ async fn saves_folder_state(data: State<'_, Data>, of: SavesOf, folder: String) 
     let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let waiting = saves::waits(ask_save_folders(&data), &state, &places, from);
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
-    let hash = saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?;
+    let hash = saves::known_hash(&store, saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?);
     let anywhere = state.anywhere;
     let synced = state.folder_synced.filter(|s| s.folder == folder).map(|s| s.hash);
     let at = Path::new(&folder);
@@ -2090,7 +2090,7 @@ async fn saves_warning(data: State<'_, Data>, of: SavesOf) -> Result<Option<Save
         _ => return Ok(None),
     };
     let key = saves::places_key(&places);
-    let fine = state.fine.as_deref() == Some(key.as_str());
+    let fine = saves::is_fine(&state, &places);
     // Asked about what the newest backup shows, without the player's word.
     state.fine = None;
     let Some(look) = saves::looks(&store, &state, &places) else { return Ok(None) };

@@ -78,6 +78,9 @@ Which apps wait is worked out in one place (`waits` in `saves.rs`) from the sett
 - **Only the player's click on this computer confirms.** A downloaded copy, the catalog or a link never does. What was
   confirmed is kept in `state.json` (`confirmed`) as the set of places, apart from `chosen`, so catalog updates still
   apply. When the set changes, the app waits again.
+- **Letter case** doesn't make another place on Windows (`same` in `saves.rs`), whatever the language: a folder renamed
+  or listed with other capitals isn't asked about or backed up twice. Places keep the spelling they were written with.
+  On Linux, also for a Windows app in Wine, and on macOS, whose disk can tell them apart, they stay two places.
 - **"Not now"** is remembered for that set of places (`not_now`). It's asked again only when the set changes or a folder
   is found.
 - **Confirming isn't "These are my saves".** When the files don't look like saves, uploads by themselves stay paused

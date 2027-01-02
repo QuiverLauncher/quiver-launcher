@@ -644,7 +644,7 @@ pub struct Place {
 /// `abs`: the folders the player chose outside every root, the only absolute paths followed.
 pub fn resolve(template: &str, roots: &Roots, abs: &[String]) -> Result<Place, String> {
     if let Some(path) = template.strip_prefix("abs:") {
-        if !abs.iter().any(|a| a == template) || !Path::new(path).is_absolute() {
+        if !has(abs, template) || !Path::new(path).is_absolute() {
             return Err("This backup's saves were in a folder Quiver doesn't know on this computer.".into());
         }
         return Ok(Place { base: PathBuf::from(path), pattern: None });
@@ -665,6 +665,86 @@ pub fn resolve(template: &str, roots: &Roots, abs: &[String]) -> Result<Place, S
     Ok(Place { base, pattern })
 }
 
+/// Whether two names that differ only in letter case are one folder here: on Windows, as elsewhere in Quiver. Not on
+/// Linux, also for a Windows app in Wine, and not on a Mac, whose disk can tell them apart: asking once more there is
+/// better than taking two folders for one.
+#[cfg(not(test))]
+fn any_case() -> bool {
+    cfg!(windows)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What `any_case` says in this test, so each system's rule is tested on all of them.
+    static ANY_CASE: std::cell::Cell<bool> = const { std::cell::Cell::new(cfg!(windows)) };
+}
+#[cfg(test)]
+fn any_case() -> bool {
+    ANY_CASE.get()
+}
+
+/// Runs part of a test by Windows's rule for letter case, or by every other system's.
+#[cfg(test)]
+pub(crate) fn comparing<T>(as_windows: bool, run: impl FnOnce() -> T) -> T {
+    let before = ANY_CASE.replace(as_windows);
+    let out = run();
+    ANY_CASE.set(before);
+    out
+}
+
+/// A name or path for comparing without letter case, never for keeping: each letter's capital, as Windows compares
+/// names. Only where the letter is that capital's small one (and the Greek final sigma), so `ß` isn't "SS" nor `ı` "I".
+fn fold(text: &str) -> String {
+    fn one(mut of: impl Iterator<Item = char>) -> Option<char> {
+        of.next().filter(|_| of.next().is_none())
+    }
+    text.chars()
+        .map(|c| match one(c.to_uppercase()) {
+            Some(capital) if c < '\u{10000}' && (c == 'ς' || one(capital.to_lowercase()) == Some(c)) => capital,
+            _ => c,
+        })
+        .collect()
+}
+
+/// Whether two places, or two names, are the same one on this computer.
+pub fn same(a: &str, b: &str) -> bool {
+    a == b || (any_case() && fold(a) == fold(b))
+}
+
+fn has(places: &[String], place: &str) -> bool {
+    places.iter().any(|p| same(p, place))
+}
+
+/// Each place once, as it was first written.
+fn distinct<'a>(places: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for place in places {
+        if !has(&out, place) {
+            out.push(place.clone());
+        }
+    }
+    out
+}
+
+/// Whether two `places_key`s are of the same places.
+pub fn same_key(a: &str, b: &str) -> bool {
+    let set = |key: &str| key.split('\n').map(fold).collect::<std::collections::BTreeSet<_>>();
+    a == b || (any_case() && set(a) == set(b))
+}
+
+/// The folders from `base` down to `path`, or none when it isn't in there.
+fn under(path: &Path, base: &Path) -> Option<Vec<String>> {
+    let mut parts = path.components();
+    for of in base.components() {
+        let part = parts.next()?;
+        let alike = || part.as_os_str().to_str().zip(of.as_os_str().to_str()).is_some_and(|(a, b)| same(a, b));
+        if part != of && !alike() {
+            return None;
+        }
+    }
+    Some(parts.map(|c| c.as_os_str().to_string_lossy().into_owned()).collect())
+}
+
 /// Whether any folder of a path is one of `NEVER_ANYWHERE`, as Windows reads its name: without dots or spaces at the end.
 fn never_anywhere(path: &Path) -> bool {
     path.components().any(|part| match part {
@@ -680,8 +760,13 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
     if !path.is_absolute() || roots.app.as_os_str().is_empty() {
         return Err("Choose a folder on this computer.".into());
     }
-    let rel = |base: &Path| path.strip_prefix(base).ok().map(|r| r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>());
-    if let Some(parts) = rel(&roots.app) {
+    let private = || never_anywhere(path) || fs::canonicalize(path).is_ok_and(|real| never_anywhere(&real));
+    let all = ["localData", "data", "config", "documents", "home"];
+    // In a root only without letter case: still refused by where it leads, like a folder outside them.
+    if any_case() && !["app"].iter().chain(&all).filter_map(|root| roots.of(root)).any(|base| path.starts_with(base)) && private() {
+        return Err(PRIVATE.into());
+    }
+    if let Some(parts) = under(path, &roots.app) {
         let template = if parts.is_empty() { "app".to_string() } else { format!("app/{}", parts.join("/")) };
         if refused("app", &parts.join("/")).is_some() {
             return Err(PRIVATE.into());
@@ -690,9 +775,9 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
     }
     let mut best: Option<(usize, String)> = None;
     let mut why: Option<Refused> = None;
-    for root in ["localData", "data", "config", "documents", "home"] {
+    for root in all {
         let Some(base) = roots.of(root) else { continue };
-        let Some(parts) = rel(&base) else { continue };
+        let Some(parts) = under(path, &base) else { continue };
         if parts.is_empty() {
             return Err(SHARED_FOLDER.into());
         }
@@ -711,7 +796,7 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
         (Some((_, template)), _) => Ok(template),
         (None, Some(Refused::Private)) => Err(PRIVATE.into()),
         (None, Some(Refused::Shared)) => Err(SHARED_FOLDER.into()),
-        (None, None) if never_anywhere(path) || fs::canonicalize(path).is_ok_and(|real| never_anywhere(&real)) => Err(PRIVATE.into()),
+        (None, None) if private() => Err(PRIVATE.into()),
         (None, None) => Ok(format!("abs:{}", path.display())),
     }
 }
@@ -958,6 +1043,20 @@ fn places_with_files(manifest: &Manifest) -> Vec<String> {
     manifest.places.iter().enumerate().filter(|(index, _)| has(*index)).map(|(_, p)| p.template.clone()).collect()
 }
 
+/// A backup's checksum with each folder counted once: one made before places were compared without letter case can
+/// hold the same folder twice.
+fn hash_once(store: &Path, backup: &Backup) -> String {
+    let twice = any_case() && distinct(&backup.of).len() < backup.of.len();
+    let Some(manifest) = twice.then(|| read_manifest(&store.join(&backup.name))).flatten() else { return backup.hash.clone() };
+    let all: Vec<String> = manifest.places.into_iter().map(|p| p.template).collect();
+    let once = distinct(&all);
+    let files = manifest.files.into_iter().filter_map(|f| {
+        let place = once.iter().position(|p| all.get(f.place) == Some(p))?;
+        Some(FileInfo { place, ..f })
+    });
+    set_hash(&files.collect::<Vec<_>>())
+}
+
 /// What a backup is stamped with.
 pub struct Stamp<'a> {
     pub app: &'a str,
@@ -1089,7 +1188,7 @@ fn backup_as(
     let (places, found, files) = match current(templates, roots, abs, kinds) {
         Err(e) if e == TOO_BIG => {
             let mut state = state(store);
-            if state.too_big.as_deref() != Some(key.as_str()) {
+            if !state.too_big.as_deref().is_some_and(|k| same_key(k, &key)) {
                 state.too_big = Some(key);
                 let _ = set_state(store, &state);
             }
@@ -1097,7 +1196,7 @@ fn backup_as(
         }
         other => other?,
     };
-    if state(store).too_big.as_deref() == Some(key.as_str()) {
+    if state(store).too_big.is_some_and(|k| same_key(&k, &key)) {
         let mut state = state(store);
         state.too_big = None;
         let _ = set_state(store, &state);
@@ -1107,8 +1206,8 @@ fn backup_as(
     }
     let hash = set_hash(&files);
     let before = list(store);
-    let of: Vec<&String> = templates.iter().enumerate().filter(|(index, _)| files.iter().any(|f| f.place == *index)).map(|(_, t)| t).collect();
-    if before.first().is_some_and(|b| b.hash == hash && (!by_place || b.of.iter().eq(of))) {
+    let of: Vec<String> = templates.iter().enumerate().filter(|(index, _)| files.iter().any(|f| f.place == *index)).map(|(_, t)| t.clone()).collect();
+    if before.first().is_some_and(|b| hash_once(store, b) == hash && (!by_place || same_key(&places_key(&b.of), &places_key(&of)))) {
         return Ok(None);
     }
     fs::create_dir_all(store).map_err(|_| FAILED.to_string())?;
@@ -1148,6 +1247,17 @@ fn backup_as(
 pub fn current_hash(templates: &[String], roots: &Roots, abs: &[String]) -> Result<Option<String>, String> {
     let (_, _, files) = current(templates, roots, abs, None)?;
     Ok((!files.is_empty()).then(|| set_hash(&files)))
+}
+
+/// The checksum of the saves as they are now (`hash`), as the backup there is of them has it: the account and the sync
+/// folder know them by that one, also when it holds a folder twice (`hash_once`).
+pub fn known_hash(store: &Path, hash: Option<String>) -> Option<String> {
+    let hash = hash?;
+    let backups = if any_case() { list(store) } else { vec![] };
+    if backups.iter().any(|b| b.hash == hash) {
+        return Some(hash);
+    }
+    Some(backups.into_iter().find(|b| hash_once(store, b) == hash).map_or(hash, |b| b.hash))
 }
 
 /// A backup's file, to send to the account.
@@ -1251,7 +1361,7 @@ const SYSTEMS: [&str; 4] = ["windows", "linux", "macos", "android"];
 /// places this device keeps the app's saves in (`known`): a player who chose their own folder gets no guesses.
 pub fn moves(locations: &[Location], os: &str, known: &[String]) -> Vec<Move> {
     let here = catalog_templates(locations, os);
-    if here.is_empty() || !here.iter().all(|t| known.contains(t)) {
+    if here.is_empty() || !here.iter().all(|t| has(known, t)) {
         return vec![];
     }
     SYSTEMS
@@ -1290,8 +1400,10 @@ const NOT_AGREED: &str = "This backup's saves go in a folder Quiver hasn't used 
 /// Whether a known place covers another: the same one, or a folder that holds it.
 fn covers(known: &Place, place: &Place) -> bool {
     match &known.pattern {
-        None => place.base.starts_with(&known.base),
-        Some(pattern) => place.base == known.base && place.pattern.as_ref().is_some_and(|p| p.eq_ignore_ascii_case(pattern)),
+        None => under(&place.base, &known.base).is_some(),
+        Some(pattern) => {
+            under(&place.base, &known.base).is_some_and(|rest| rest.is_empty()) && place.pattern.as_ref().is_some_and(|p| p.eq_ignore_ascii_case(pattern))
+        }
     }
 }
 
@@ -1312,7 +1424,7 @@ fn offerable(template: &str, names: &[String]) -> bool {
 /// A backup's places that aren't among the ones this computer knows for the app, each resolved here.
 fn unknown_places(manifest: &Manifest, roots: &Roots, abs: &[String], trust: &Trust) -> Result<Vec<(String, Place)>, String> {
     let known: Vec<Place> = trust.known.iter().filter_map(|t| resolve(t, roots, abs).ok()).collect();
-    let mut out = vec![];
+    let mut out: Vec<(String, Place)> = vec![];
     for info in &manifest.places {
         // A place that's refused by name is said the same way as any other the app doesn't save in.
         let place = resolve(&info.template, roots, abs).map_err(|e| {
@@ -1322,7 +1434,7 @@ fn unknown_places(manifest: &Manifest, roots: &Roots, abs: &[String], trust: &Tr
                 WRONG_PLACE.to_string()
             }
         })?;
-        if known.iter().any(|k| covers(k, &place)) {
+        if known.iter().any(|k| covers(k, &place)) || out.iter().any(|(t, _)| same(t, &info.template)) {
             continue;
         }
         if !offerable(&info.template, trust.names) {
@@ -1390,8 +1502,13 @@ pub fn restore(store: &Path, name: &str, roots: &Roots, abs: &[String], stamp: &
     fs::create_dir_all(&temp).map_err(|e| format!("Couldn't restore this backup: {e}"))?;
     let unpacked = unpack(&zip_file, &manifest, &places, &temp);
     let done = unpacked.and_then(|files| {
-        let templates: Vec<String> = manifest.places.iter().map(|p| p.template.clone()).collect();
-        let kinds: Vec<Kind> = manifest.places.iter().map(|p| p.kind).collect();
+        let (mut templates, mut kinds): (Vec<String>, Vec<Kind>) = (vec![], vec![]);
+        for place in &manifest.places {
+            if !has(&templates, &place.template) {
+                templates.push(place.template.clone());
+                kinds.push(place.kind);
+            }
+        }
         backup_as(store, &templates, roots, abs, &Stamp { reason: "restore", ..*stamp }, Some(&kinds), false)?;
         for (index, (place, info)) in places.iter().zip(&manifest.places).enumerate() {
             let keep: HashSet<String> = files.iter().filter(|f| f.0.place == index).map(|f| f.0.path.to_lowercase()).collect();
@@ -1667,20 +1784,25 @@ pub fn look(files: &[FileInfo]) -> Option<Look> {
     Some(Look { reasons, bytes, files: files.len(), kinds })
 }
 
+/// Whether the player said these places hold their saves.
+pub fn is_fine(state: &State, places: &[String]) -> bool {
+    state.fine.as_deref().is_some_and(|key| same_key(key, &places_key(places)))
+}
+
 /// How the app's saves look: refused as too big, or the signs in its newest backup when that was of these places.
 /// None when they look like saves, or the player said these places hold their saves.
 pub fn looks(store: &Path, state: &State, templates: &[String]) -> Option<Look> {
     let key = places_key(templates);
-    if templates.is_empty() || state.fine.as_deref() == Some(key.as_str()) {
+    if templates.is_empty() || is_fine(state, templates) {
         return None;
     }
-    if state.too_big.as_deref() == Some(key.as_str()) {
+    if state.too_big.as_deref().is_some_and(|k| same_key(k, &key)) {
         return Some(Look { reasons: vec!["tooBig"], bytes: 0, files: 0, kinds: vec![] });
     }
     let newest = list(store).into_iter().find(|b| b.reason != "restore")?;
     let manifest = read_manifest(&store.join(&newest.name))?;
-    let of: Vec<&str> = manifest.places.iter().map(|p| p.template.as_str()).collect();
-    if of != templates.iter().map(String::as_str).collect::<Vec<_>>() {
+    let of: Vec<String> = manifest.places.iter().map(|p| p.template.clone()).collect();
+    if !same_key(&places_key(&of), &key) {
         return None;
     }
     look(&manifest.files)
@@ -1692,13 +1814,13 @@ pub fn places(state: &State, catalog: &[String]) -> (Vec<String>, &'static str) 
     // places are in that same folder, and only those pair with the app's places on other systems (`moves`).
     let whole_pick = state.chosen.len() == 1 && state.chosen[0] == "picked" && catalog.iter().any(|t| t.starts_with("picked/"));
     if !state.chosen.is_empty() && !whole_pick {
-        return (state.chosen.clone(), "you");
+        return (distinct(&state.chosen), "you");
     }
     if !catalog.is_empty() {
-        return (catalog.to_vec(), "catalog");
+        return (distinct(catalog), "catalog");
     }
     if !state.found.is_empty() {
-        return (state.found.clone(), "found");
+        return (distinct(&state.found), "found");
     }
     (vec![], "none")
 }
@@ -1711,24 +1833,29 @@ pub fn places_set(templates: &[String]) -> String {
     places_key(&all)
 }
 
+/// Whether an answer kept as a `places_set` was about these places.
+fn about(answer: &Option<String>, places: &[String]) -> bool {
+    answer.as_deref().is_some_and(|key| same_key(key, &places_set(places)))
+}
+
 /// Whether the app's places wait for the player to confirm them: with "Ask me before using a save folder" (`on`), the
 /// ones the catalog or Quiver named and the player hasn't said yes to. Nothing is sent to the account or the sync
 /// folder from them, and nothing from there is put in them before play.
 pub fn waits(on: bool, state: &State, places: &[String], from: &str) -> bool {
-    on && !places.is_empty() && (from != "you" || state.chosen_by_move) && state.confirmed.as_deref() != Some(places_set(places).as_str())
+    on && !places.is_empty() && (from != "you" || state.chosen_by_move) && !about(&state.confirmed, places)
 }
 
 /// Whether to ask the player about them after the app closes: while they wait, or when there are none, unless the
 /// player answered "Not now" to this very set.
 pub fn asks(on: bool, state: &State, places: &[String], from: &str) -> bool {
-    on && (places.is_empty() || waits(on, state, places, from)) && state.not_now.as_deref() != Some(places_set(places).as_str())
+    on && (places.is_empty() || waits(on, state, places, from)) && !about(&state.not_now, places)
 }
 
 /// Whether automatic cloud uploads are paused until the player says "These are my saves", or picks another folder: the
 /// places look like more than saves, and Quiver found them, or they were confirmed or chosen through the question.
 /// Confirming a folder isn't saying that.
 pub fn paused(store: &Path, state: &State, places: &[String], from: &str) -> bool {
-    let asked = state.confirmed.as_deref() == Some(places_set(places).as_str()) || (from == "you" && state.chosen_asked);
+    let asked = about(&state.confirmed, places) || (from == "you" && state.chosen_asked);
     (from == "found" || asked) && looks(store, state, places).is_some()
 }
 
@@ -1737,13 +1864,13 @@ pub const UNCONFIRMED: &str = "Confirm this app's save folder on its Saves tab f
 /// Marks the backups that have files of a folder the player hasn't confirmed: made while the places wait, or of others.
 pub fn mark(on: bool, waiting: bool, places: &[String], backups: &mut [Backup]) {
     for b in backups {
-        b.unconfirmed = on && (waiting || !b.of.iter().all(|t| places.contains(t)));
+        b.unconfirmed = on && (waiting || !b.of.iter().all(|t| has(places, t)));
     }
 }
 
 /// Refuses to send a backup `mark` marks, whatever the window asked for.
 pub fn sendable(on: bool, waiting: bool, places: &[String], file: &Path) -> Result<(), String> {
-    let of_others = || read_manifest(file).is_none_or(|m| !places_with_files(&m).iter().all(|t| places.contains(t)));
+    let of_others = || read_manifest(file).is_none_or(|m| !places_with_files(&m).iter().all(|t| has(places, t)));
     if on && (waiting || of_others()) {
         return Err(UNCONFIRMED.into());
     }
@@ -1753,7 +1880,7 @@ pub fn sendable(on: bool, waiting: bool, places: &[String], file: &Path) -> Resu
 /// The player's yes to these places, as they were shown them. False, and nothing is kept, when they aren't the places
 /// any more: what wasn't shown isn't confirmed.
 pub fn confirm(state: &mut State, places: &[String], shown: &[String]) -> bool {
-    if places.is_empty() || places_set(places) != places_set(shown) {
+    if places.is_empty() || !same_key(&places_set(places), &places_set(shown)) {
         return false;
     }
     state.confirmed = Some(places_set(places));
@@ -1788,7 +1915,7 @@ pub fn to_report(state: &State, roots: &Roots) -> Vec<String> {
     state
         .found
         .iter()
-        .filter(|template| !state.reported.contains(template) && !template.starts_with("abs:"))
+        .filter(|template| !has(&state.reported, template) && !template.starts_with("abs:"))
         .filter(|template| resolve(template, roots, &[]).is_ok_and(|place| place.pattern.is_none() && place.base.is_dir()))
         .take(MAX_REPORT)
         .cloned()
@@ -2000,12 +2127,7 @@ pub fn watch_end(watch: Watch, roots: &Roots) -> Vec<String> {
 
 /// The places known already with the newly found ones: each once, none inside another, `MAX_FOUND` at most.
 pub fn merge(known: &[String], found: &[String]) -> Vec<String> {
-    let mut all: Vec<String> = vec![];
-    for place in known.iter().chain(found) {
-        if !all.contains(place) {
-            all.push(place.clone());
-        }
-    }
+    let all = distinct(known.iter().chain(found));
     let inside = |a: &str, b: &str| a != b && a.to_lowercase().starts_with(&format!("{}/", b.to_lowercase()));
     let kept: Vec<String> = all.iter().filter(|a| !all.iter().any(|b| inside(a, b))).cloned().collect();
     kept.into_iter().take(MAX_FOUND).collect()
@@ -3320,5 +3442,165 @@ mod tests {
         assert!(backups.iter().all(|b| b.unconfirmed));
         mark(false, false, &right, &mut backups);
         assert!(backups.iter().all(|b| !b.unconfirmed));
+    }
+
+    /// The same folder by two spellings, on a disk that tells them apart too.
+    fn both(roots: &Roots, text: &str) -> Vec<String> {
+        let twice = strings(&["app/Saves", "app/saves"]);
+        twice.iter().for_each(|t| write(&resolve(t, roots, &[]).unwrap().base.join("a.sav"), text));
+        twice
+    }
+
+    #[test]
+    fn names_are_compared_without_letter_case_only_on_windows() {
+        for (a, b) in
+            [("app/Saves", "APP/saves"), ("app/Élan Ñandú", "app/éLAN ñANDÚ"), ("app/Αποθηκεύσεις", "app/ΑΠΟΘΗΚΕΎΣΕΙΣ"), ("app/Сохранения", "app/СОХРАНЕНИЯ")]
+        {
+            assert!(comparing(true, || same(a, b)), "{a} {b}");
+            // Linux and macOS.
+            assert!(!comparing(false, || same(a, b)), "{a} {b}");
+        }
+        // Other folders on Windows too: another accent, the same accent written as two characters, or letters whose
+        // capital is another letter's or two letters.
+        for (a, b) in
+            [("app/Elan", "app/Élan"), ("app/É", "app/E\u{301}"), ("app/Straße", "app/STRASSE"), ("app/ı", "app/I"), ("app/ſ", "app/S"), ("app/a", "app/a/b")]
+        {
+            assert!(!comparing(true, || same(a, b)), "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn a_found_folder_renamed_by_case_stays_one_place() {
+        for (known, renamed) in [("app/Saves", "app/SAVES"), ("data/Élan", "data/éLAN"), ("data/Αποθήκες", "data/ΑΠΟΘΉΚΕΣ")] {
+            let (known, renamed) = (strings(&[known]), strings(&[renamed]));
+            comparing(true, || {
+                let mut state = State { found: known.clone(), ..Default::default() };
+                assert!(confirm(&mut state, &known, &renamed), "shown by either spelling");
+                state.found = merge(&state.found, &renamed);
+                assert_eq!(state.found, known, "as it was first written");
+                let (now, from) = places(&state, &[]);
+                assert!(!waits(true, &state, &now, from) && !asks(true, &state, &now, from));
+            });
+            assert_eq!(comparing(false, || merge(&known, &renamed)).len(), 2);
+        }
+        comparing(true, || assert_eq!(merge(&strings(&["app/Saves"]), &strings(&["app/saves2", "app/SAVES/slot1"])), ["app/Saves", "app/saves2"]));
+    }
+
+    #[test]
+    fn an_answer_holds_when_the_catalog_changes_only_letter_case() {
+        let (old, new) = (strings(&["app/QSC962Reef/saves", "data/Été"]), strings(&["data/éTÉ", "app/qsc962reef/Saves"]));
+        let mut yes = State { fine: Some(places_key(&old)), too_big: Some(places_key(&old)), ..Default::default() };
+        assert!(confirm(&mut yes, &old, &old));
+        let mut no = State::default();
+        not_now(&mut no, &old);
+        assert_eq!(no.not_now.as_deref(), Some("app/QSC962Reef/saves\ndata/Été"), "kept as written");
+        comparing(true, || {
+            assert_eq!(places(&yes, &new).0, new, "the catalog's spelling is used");
+            assert!(!waits(true, &yes, &new, "catalog") && is_fine(&yes, &new));
+            assert!(waits(true, &no, &new, "catalog") && !asks(true, &no, &new, "catalog"));
+            let more = strings(&["data/éTÉ", "app/qsc962reef/Saves", "app/other"]);
+            assert!(waits(true, &yes, &more, "catalog") && asks(true, &no, &more, "catalog") && !is_fine(&yes, &more));
+        });
+        comparing(false, || assert!(waits(true, &yes, &new, "catalog") && asks(true, &no, &new, "catalog") && !is_fine(&yes, &new)));
+    }
+
+    #[test]
+    fn a_backup_is_of_the_same_folder_in_any_case_only_on_windows() {
+        let (_dir, roots, store) = world();
+        let old = strings(&["app/Saves"]);
+        let new = strings(&["app/saves"]);
+        both(&roots, "progress");
+        backup(&store, &old, &roots, &[], &STAMP).unwrap().unwrap();
+        let file = store.join(&list(&store)[0].name);
+        comparing(true, || {
+            assert!(sendable(true, false, &new, &file).is_ok());
+            assert!(sendable(true, false, &strings(&["app/save"]), &file).is_err());
+            assert!(backup_asking(&store, &new, &roots, &[], &STAMP, true).unwrap().is_none(), "nothing changed");
+        });
+        comparing(false, || {
+            assert!(sendable(true, false, &new, &file).is_err());
+            assert!(backup_asking(&store, &new, &roots, &[], &STAMP, true).unwrap().is_some());
+        });
+    }
+
+    #[test]
+    fn a_folder_listed_twice_by_a_released_version_is_used_once() {
+        let (_dir, roots, store) = world();
+        let twice = both(&roots, "progress");
+        // What a released version kept: the folder found twice, backed up twice, and the player's word about both.
+        let made = comparing(false, || backup(&store, &twice, &roots, &[], &STAMP)).unwrap().unwrap();
+        assert_eq!(made.files, 2);
+        let state = State { found: twice.clone(), fine: Some(places_key(&twice)), synced: Some(made.hash.clone()), ..Default::default() };
+        comparing(true, || {
+            let (now, _) = places(&state, &[]);
+            assert_eq!(now, ["app/Saves"]);
+            assert!(is_fine(&state, &now));
+            // The same saves: still what the account has, and no backup more.
+            assert_eq!(known_hash(&store, current_hash(&now, &roots, &[]).unwrap()), state.synced);
+            assert!(backup(&store, &now, &roots, &[], &STAMP).unwrap().is_none());
+            both(&roots, "later");
+            let later = backup(&store, &now, &roots, &[], &STAMP).unwrap().unwrap();
+            assert_eq!((later.files, known_hash(&store, Some(later.hash.clone()))), (1, Some(later.hash.clone())));
+            both(&roots, "latest");
+            // The old one still goes back, and what it replaces is backed up once.
+            let trust = knowing(&now);
+            assert!(restore_plan(&store, &made.name, &roots, &[], &trust).unwrap().is_empty());
+            assert_eq!(restore(&store, &made.name, &roots, &[], &STAMP, &trust).unwrap(), 2);
+            assert_eq!(fs::read_to_string(roots.app.join("Saves/a.sav")).unwrap(), "progress");
+            assert_eq!(list(&store)[0].files, 1);
+            // On a computer that doesn't know the folder, it's offered once.
+            let other = strings(&["data/Game"]);
+            let asked = restore_plan(&store, &made.name, &roots, &[], &knowing(&other)).unwrap();
+            assert_eq!(asked.iter().map(|p| p.template.as_str()).collect::<Vec<_>>(), ["app/Saves"]);
+            let agreed = strings(&["app/Saves"]);
+            let trust = Trust { known: &other, confirmed: &agreed, ..Default::default() };
+            assert_eq!(restore(&store, &made.name, &roots, &[], &STAMP, &trust).unwrap(), 2);
+        });
+        // Elsewhere they're two folders, as ever.
+        comparing(false, || {
+            assert_eq!(places(&state, &[]).0, twice);
+            assert_eq!(restore_plan(&store, &made.name, &roots, &[], &knowing(&strings(&["app/Saves"]))).unwrap().len(), 1);
+        });
+    }
+
+    #[test]
+    fn a_private_folder_is_refused_in_any_case_on_windows() {
+        let (dir, _, _) = world();
+        let user = dir.path().join("Users/Zoé");
+        let roots = Roots::windows_user(dir.path().join("Apps/Game"), &user);
+        let refused = ["AppData/Local/Google/Chrome", "AppData/Local", "AppData", ".aws", ".ssh/keys", "Documents", ""];
+        let lower = |path: PathBuf| dir.path().join(path.strip_prefix(dir.path()).unwrap().to_string_lossy().to_lowercase());
+        comparing(true, || {
+            for path in refused {
+                let path = user.join(path);
+                assert!(templatize(&path, &roots).is_err(), "{path:?}");
+                assert!(templatize(&lower(path.clone()), &roots).is_err(), "{path:?}");
+            }
+            assert!(templatize(&lower(roots.app.join("x/.ssh")), &roots).is_err());
+            // An ordinary folder is the same place by either spelling of the way there, and keeps its own.
+            for base in [user.join("AppData/Local"), lower(user.join("AppData/Local"))] {
+                assert_eq!(templatize(&base.join("Reef/Saves"), &roots).unwrap(), "localData/Reef/Saves");
+            }
+            assert_eq!(templatize(&lower(roots.app.clone()).join("Saves"), &roots).unwrap(), "app/Saves");
+            let beside = dir.path().join("users/zoé2/Saves");
+            assert_eq!(templatize(&beside, &roots).unwrap(), format!("abs:{}", beside.display()));
+        });
+        // Elsewhere a folder spelled otherwise is another folder.
+        let other = lower(user.join("AppData/Local/Reef"));
+        assert_eq!(comparing(false, || templatize(&other, &roots)).unwrap(), format!("abs:{}", other.display()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_private_folder_is_still_refused_in_another_case() {
+        let (dir, _, _) = world();
+        let roots = Roots { home: Some(dir.path().join("Users/Me")), app: dir.path().join("Apps/Game"), ..Default::default() };
+        fs::create_dir_all(dir.path().join("else/.ssh")).unwrap();
+        fs::create_dir_all(dir.path().join("users/me")).unwrap();
+        let link = dir.path().join("users/me/link");
+        std::os::unix::fs::symlink(dir.path().join("else/.ssh"), &link).unwrap();
+        for windows in [true, false] {
+            assert!(comparing(windows, || templatize(&link, &roots)).is_err());
+        }
     }
 }
