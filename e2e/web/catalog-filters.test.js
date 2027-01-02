@@ -747,6 +747,8 @@ const tv = async (options) => {
 const tiles = (s) => s.page.evaluate(() => [...document.querySelectorAll(".tv-discover .tv-tile")].sort((a, b) => a.dataset.index - b.dataset.index).map((t) => t.getAttribute("aria-label")));
 const tilesAre = (s, names) => s.until(async () => JSON.stringify(await tiles(s)) === JSON.stringify(names)).catch(async () => assert.deepEqual(await tiles(s), names));
 const row = (s) => s.page.locator(".tv-dropdown li.focused").first().innerText().then((text) => text.split("\n")[0]);
+/** Filter's rows that open a list of their own, called what the row is. */
+const LISTS = ["Category", "Genre", "Architecture", "Features", "VR and dual screen"];
 /** Down the list to the row called `name`, and A on it. */
 const pickRow = async (s, name) => {
   for (let i = 0, was; i < 30 && (was = await row(s)) !== name; i++) {
@@ -756,6 +758,8 @@ const pickRow = async (s, name) => {
   }
   assert.equal(await row(s), name);
   await s.tap("South");
+  // Its list is there before the next row is read: read from the list before it, the first press down goes past the first row.
+  if (LISTS.includes(name)) await s.page.getByRole("dialog", { name, exact: true }).waitFor();
 };
 const summary = (s) => s.page.locator(".tv-filter-summary").getAttribute("aria-label");
 
@@ -970,6 +974,39 @@ test("TV: a filter the site no longer offers goes from what's picked, and the li
     assert.deepEqual(lists(s).filter(newer).map((u) => [u.searchParams.get("features"), u.searchParams.get("vr")]), [["portable", null]]);
   } finally {
     await s.close();
+  }
+});
+
+test("TV: a list whose every filter the site stops offering, while it's open, goes back to Filter with its pick taken off", async () => {
+  for (const [name, pick] of [["VR and dual screen", "Supports VR / XR"], ["Architecture", "ARM64"]]) {
+    let answer;
+    const s = await tv({
+      beforeLoad: offeredBefore,
+      prepare: (api) => {
+        catalog(50, [])(api);
+        api.setOldCatalog();
+        answer = api.holdBack(isFacets);
+      },
+    });
+    try {
+      await s.tap("West");
+      await pickRow(s, name);
+      await pickRow(s, pick);
+      await s.until(async () => (await summary(s)).includes(pick));
+      answer();
+      await s.page.getByRole("dialog", { name: "Filter/Sort", exact: true }).waitFor({ timeout: 10000 });
+      assert.equal(await row(s), "Sort");
+      assert.ok(!(await summary(s)).includes(pick), await summary(s));
+      assert.equal(await s.page.locator(".tv-dropdown").getByText(name, { exact: true }).count(), 0, "nothing opens it again");
+      // The buttons work the list shown, and B closes it.
+      await s.tap("DPadDown");
+      await s.until(async () => (await row(s)) === "Games");
+      await s.tap("East");
+      await s.page.locator(".tv-dropdown").waitFor({ state: "detached" });
+      assert.deepEqual(lists(s).filter(newer), []);
+    } finally {
+      await s.close();
+    }
   }
 });
 

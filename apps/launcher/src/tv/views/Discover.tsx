@@ -239,7 +239,8 @@ function ConsoleFilter({
   };
   const archName = t({ message: "Architecture", comment: "Discover's Filter: the processors an app has downloads for" });
   const anyArch = t({ message: "Any architecture", comment: "Discover's Filter: no processor picked" });
-  const lists: Record<string, { title: string; rows: Row[] }> = {
+  // Only those there's a row for: one can go while it's open, once the site says it no longer offers any of it.
+  const lists: Partial<Record<string, { title: string; rows: Row[] }>> = {
     ...Object.fromEntries(
       able.map(({ id, label, options, picked, onChange }) => [
         id,
@@ -254,28 +255,32 @@ function ConsoleFilter({
         },
       ]),
     ),
-    genres: {
+    // Emulators and tools have none. One saved on the account beside them is in the summary, and Clear all filters takes it off.
+    genres: groupsByGame(typed) ? {
       title: t`Genre`,
       rows: [
         { kind: "action", label: t`Any genre`, value: tick(!genres.length), run: clearGenres },
         ...GENRES.map((g): Row => ({ kind: "action", label: i18n._(GENRE_LABELS[g]), value: tick(genres.includes(g)), run: () => toggleGenre(g) })),
       ],
-    },
+    } : undefined,
     type: {
       title: categoryName,
       // None ticked for a mix of types no tab has, as an account can have saved: picking one takes its place.
       rows: TYPES.map(typeRow),
     },
-    archs: {
+    archs: offeredArchs.length || archs.length ? {
       title: archName,
       rows: [
         { kind: "action", label: anyArch, value: tick(!archs.length), run: clearArchs },
         ...offeredArchs.map((a): Row => ({ kind: "action", label: i18n._(ARCH_LABELS[a]), value: tick(archs.includes(a)), run: () => toggleArch(a) })),
       ],
-    },
+    } : undefined,
   };
-  const rows: Row[] = picking
-    ? lists[picking].rows
+  const open = picking ? lists[picking] : undefined;
+  // Back on Filter's own list, as B goes, and there to stay should the site offer it again.
+  if (picking && !open) setPicking(null);
+  const rows: Row[] = open
+    ? open.rows
     : [
         {
           kind: "choice",
@@ -295,9 +300,8 @@ function ConsoleFilter({
         { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
         ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
         ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
-        // Emulators and tools have none. One saved on the account beside them is in the summary, and Clear all filters takes it off.
-        ...(groupsByGame(typed) ? [{ kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") } satisfies Row] : []),
-        ...(offeredArchs.length || archs.length
+        ...(lists.genres ? [{ kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") } satisfies Row] : []),
+        ...(lists.archs
           ? [{ kind: "action", label: archName, value: archs.length ? archs.map((a) => i18n._(ARCH_LABELS[a])).join(", ") : anyArch, run: () => setPicking("archs") } satisfies Row]
           : []),
         ...able.map(({ id, label, options, picked }): Row => {
@@ -307,13 +311,13 @@ function ConsoleFilter({
         ...(developer ? [{ kind: "action", label: t`Only by ${developer}`, value: tick(true), run: clearDeveloper } satisfies Row] : []),
         ...(clearAll ? [{ kind: "action", label: t`Clear all filters`, run: clearAll } satisfies Row] : []),
       ];
-  const backAction = picking ? () => setPicking(null) : onClose;
+  const backAction = open ? () => setPicking(null) : onClose;
   const hint = t({ message: "Pick", comment: "Controller hint in Discover's Filter list: ticks or unticks the focused filter" });
   return (
     <>
       <div className="fixed inset-0 z-19" onClick={onClose} aria-hidden="true" />
-      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={picking ? lists[picking].title : filterName()} style={{ left }}>
-        <FilterRows key={picking ?? "main"} rows={rows} onBack={backAction} hint={hint} />
+      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={open ? open.title : filterName()} style={{ left }}>
+        <FilterRows key={open ? picking : "main"} rows={rows} onBack={backAction} hint={hint} />
       </div>
     </>
   );
