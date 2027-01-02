@@ -1138,6 +1138,10 @@ impl Running {
     fn has(&self, id: &str) -> bool {
         self.0.lock().unwrap_or_else(|e| e.into_inner()).contains_key(id)
     }
+
+    fn any(&self) -> bool {
+        !self.0.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
 }
 
 /// An app, as the window names it for its saves (saves.rs).
@@ -1178,6 +1182,12 @@ struct SavesInfo {
     anywhere: bool,
     /// Signs that the places hold more than saves (saves::looks), for the tab to ask about.
     look: Option<saves::Look>,
+    /// The places wait for the player to confirm them (saves::waits): nothing is sent from them until then.
+    waiting: bool,
+    /// The app closed, and the player is to be asked about its folder (saves::asks).
+    ask: bool,
+    /// Automatic cloud uploads are paused until the player says "These are my saves" (saves::paused).
+    paused: bool,
     /// Android only: what stands between Quiver and the app's saves.
     #[serde(skip_serializing_if = "Option::is_none")]
     device: Option<SavesDevice>,
@@ -1227,6 +1237,25 @@ fn wine_user(data: &Data, of: &SavesOf) -> Option<PathBuf> {
 /// The folder of an app's save backups.
 fn saves_store(data: &Data, id: &str) -> PathBuf {
     data.0.join("saves").join(saves::store_name(id))
+}
+
+/// Whether the player turned on "Ask me before using a save folder" (Settings, Apps, Saves): only on a computer. Read
+/// from settings.json each time, so every way saves are sent or put in place goes by the same answer.
+fn ask_save_folders(data: &Data) -> bool {
+    OS != "android"
+        && state_file(data, "settings")
+            .ok()
+            .and_then(|file| std::fs::read(file).ok())
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|settings| settings["askSaveFolder"] == true)
+}
+
+/// Refuses to send one of an app's backups anywhere while its folder isn't confirmed (saves::sendable).
+fn saves_sendable(data: &Data, of: &SavesOf, file: &Path) -> Result<(), String> {
+    let (_, store, os) = saves_at(data, of)?;
+    let (on, state) = (ask_save_folders(data), saves::state(&store));
+    let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    saves::sendable(on, saves::waits(on, &state, &places, from), &places, file)
 }
 
 /// Where an app's save roots are on this computer, its backups, and the system its saves are for.
@@ -1317,6 +1346,10 @@ fn saves_shown(data: &Data, of: &SavesOf) -> Result<SavesInfo, String> {
     let state = saves::state(&store);
     let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let look = saves::looks(&store, &state, &places);
+    let on = ask_save_folders(data);
+    let waiting = saves::waits(on, &state, &places, from);
+    let mut backups = saves::list(&store);
+    saves::mark(on, waiting, &places, &mut backups);
     #[cfg(target_os = "android")]
     let device = {
         let held = state.tree.as_ref().filter(|tree| android::tree_held(&tree.uri));
@@ -1331,11 +1364,14 @@ fn saves_shown(data: &Data, of: &SavesOf) -> Result<SavesInfo, String> {
     Ok(SavesInfo {
         places: saves::shown(&places, &roots, &saves::chosen_abs(&state)),
         from,
-        backups: saves::list(&store),
+        backups,
         keep: saves::keeps(&state),
         cloud_off: state.cloud_off,
         anywhere: state.anywhere,
         look,
+        waiting,
+        ask: state.ask && saves::asks(on, &state, &places, from),
+        paused: saves::paused(&store, &state, &places, from),
         device,
     })
 }
@@ -1351,6 +1387,35 @@ fn the_saves_tab_is_told_how_many_backups_the_app_keeps() {
     // One that took over another listing's backups keeps more (saves_move.rs).
     saves::set_state(&saves_store(&data, "new"), &saves::State { keep: 23, ..Default::default() }).unwrap();
     assert_eq!(shown(), 23);
+}
+
+#[cfg(test)]
+#[test]
+fn an_unconfirmed_folders_backup_is_refused_wherever_its_sent() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data(dir.path().into(), std::sync::Mutex::new(dir.path().join("Apps")));
+    let of: SavesOf = serde_json::from_value(serde_json::json!({ "id": "a", "folder": "Game", "locations": [{ "root": "app", "path": "saves" }] })).unwrap();
+    let setting = |on: bool| std::fs::write(dir.path().join("settings.json"), serde_json::json!({ "askSaveFolder": on }).to_string()).unwrap();
+    std::fs::create_dir_all(dir.path().join("Apps/Game/saves")).unwrap();
+    std::fs::write(dir.path().join("Apps/Game/saves/a.sav"), "1").unwrap();
+    let (roots, store, os) = saves_at(&data, &of).unwrap();
+    let places = vec!["app/saves".to_string()];
+    let made = saves::backup(&store, &places, &roots, &[], &saves::Stamp { app: "a", version: None, reason: "played", os }).unwrap().unwrap();
+    let file = saves::file_of(&store, &made.name).unwrap();
+    let answer = || {
+        let info = saves_shown(&data, &of).unwrap();
+        (info.waiting, info.backups[0].unconfirmed, saves_sendable(&data, &of, &file).is_err())
+    };
+    assert_eq!(answer(), (false, false, false), "the setting off: as ever");
+    setting(true);
+    assert_eq!(answer(), (true, true, true));
+    setting(false);
+    assert_eq!(answer(), (false, false, false), "turned off, nothing waits");
+    setting(true);
+    let mut state = saves::state(&store);
+    assert!(saves::confirm(&mut state, &places, &places));
+    saves::set_state(&store, &state).unwrap();
+    assert_eq!(answer(), (false, false, false));
 }
 
 /// Where an app's saves are and its backups, for its Saves tab.
@@ -1371,14 +1436,16 @@ async fn saves_backup(data: State<'_, Data>, running: State<'_, Running>, of: Sa
     }
     let (roots, store, os) = saves_at(&data, &of)?;
     let state = saves::state(&store);
-    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let on = ask_save_folders(&data);
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     saves_reach(&store, &state, &places)?;
-    let made =
-        saves::backup(&store, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: &reason, os })?;
+    let stamp = saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: &reason, os };
+    let mut made = saves::backup_asking(&store, &places, &roots, &saves::chosen_abs(&state), &stamp, on)?;
     if made.is_none() && reason == "manual" && saves::shown(&places, &roots, &saves::chosen_abs(&state)).iter().all(|p| !p.exists) {
         return Err(saves::NO_SAVES.into());
     }
+    saves::mark(on, saves::waits(on, &state, &places, from), &places, made.as_mut_slice());
     Ok(made)
 }
 
@@ -1444,31 +1511,71 @@ async fn saves_restore_plan(data: State<'_, Data>, of: SavesOf, name: String) ->
 
 /// Puts a backup back, after backing up what's there. Resolves to how many files it put back. Its files only go to
 /// the places this computer keeps the app's saves in, and to those of `saves_restore_plan` the player agreed to
-/// (`confirmed`), which are remembered as places the app saves in.
+/// (`confirmed`), which are remembered as places the app saves in. `auto`: the player didn't ask for it (before Play),
+/// so it's null, and nothing changes, while the app's folder waits for their OK.
 #[tauri::command]
-async fn saves_restore(data: State<'_, Data>, running: State<'_, Running>, of: SavesOf, name: String, confirmed: Option<Vec<String>>) -> Result<usize, String> {
+async fn saves_restore(
+    data: State<'_, Data>,
+    running: State<'_, Running>,
+    of: SavesOf,
+    name: String,
+    confirmed: Option<Vec<String>>,
+    auto: Option<bool>,
+) -> Result<Option<usize>, String> {
     if running.has(&of.id) {
         return Err(CLOSE_FIRST.into());
     }
-    let (roots, store, os) = saves_at(&data, &of)?;
-    let mut state = saves::state(&store);
-    let (known, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
-    let confirmed = confirmed.unwrap_or_default();
-    let moved = saves::moves(&of.locations, os, &known);
-    let trust = saves::Trust { known: &known, confirmed: &confirmed, names: &of.names, moved: &moved };
-    let abs = saves::chosen_abs(&state);
+    saves_put_back(&data, &of, &name, &confirmed.unwrap_or_default(), auto == Some(true))
+}
+
+fn saves_put_back(data: &Data, of: &SavesOf, name: &str, confirmed: &[String], auto: bool) -> Result<Option<usize>, String> {
+    let (roots, store, os) = saves_at(data, of)?;
+    // Before the state is read: what's put in place goes by the places and the player's answers as they are now.
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = saves::state(&store);
+    let (known, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    if auto && saves::waits(ask_save_folders(data), &state, &known, from) {
+        return Ok(None);
+    }
+    let moved = saves::moves(&of.locations, os, &known);
+    let trust = saves::Trust { known: &known, confirmed, names: &of.names, moved: &moved };
+    let abs = saves::chosen_abs(&state);
     saves_reach(&store, &state, &known)?;
     // Only the places the backup really has, whatever the window sent.
     let agreed: Vec<String> =
-        saves::restore_plan(&store, &name, &roots, &abs, &trust)?.into_iter().map(|p| p.template).filter(|t| confirmed.contains(t)).collect();
-    let put = saves::restore(&store, &name, &roots, &abs, &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "restore", os }, &trust)?;
+        saves::restore_plan(&store, name, &roots, &abs, &trust)?.into_iter().map(|p| p.template).filter(|t| confirmed.contains(t)).collect();
+    let put = saves::restore(&store, name, &roots, &abs, &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "restore", os }, &trust)?;
     saves_settle(&store, &state, &known)?;
     if !agreed.is_empty() {
         state.found = saves::merge(&state.found, &agreed);
         saves::set_state(&store, &state)?;
     }
-    Ok(put)
+    Ok(Some(put))
+}
+
+#[cfg(test)]
+#[test]
+fn a_folder_that_came_to_wait_is_only_restored_into_by_hand() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data(dir.path().into(), std::sync::Mutex::new(dir.path().join("Apps")));
+    let of: SavesOf = serde_json::from_value(serde_json::json!({ "id": "b", "folder": "Game", "locations": [{ "root": "app", "path": "saves" }] })).unwrap();
+    let save = dir.path().join("Apps/Game/saves/a.sav");
+    std::fs::create_dir_all(save.parent().unwrap()).unwrap();
+    std::fs::write(&save, "copy").unwrap();
+    let (roots, store, os) = saves_at(&data, &of).unwrap();
+    let stamp = saves::Stamp { app: "b", version: None, reason: "played", os };
+    let copy = saves::backup(&store, &["app/saves".to_string()], &roots, &[], &stamp).unwrap().unwrap();
+    std::fs::write(&save, "here").unwrap();
+    let here = || std::fs::read_to_string(&save).unwrap();
+    // Turned on while the copy was on its way.
+    std::fs::write(dir.path().join("settings.json"), r#"{"askSaveFolder":true}"#).unwrap();
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], true), Ok(None));
+    assert_eq!((here().as_str(), saves::list(&store).len()), ("here", 1), "nothing put in place, nor backed up for it");
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], false), Ok(Some(1)));
+    assert_eq!(here(), "copy", "asked for by hand");
+    std::fs::write(&save, "here").unwrap();
+    std::fs::write(dir.path().join("settings.json"), "{}").unwrap();
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], true), Ok(Some(1)), "the setting off: as ever");
 }
 
 /// Removes one of an app's backups.
@@ -1479,9 +1586,11 @@ async fn saves_remove(data: State<'_, Data>, id: String, name: String) -> Result
 }
 
 /// The player's own answer to where an app saves (a folder they picked), or none to go back to what Quiver works out.
+/// Where Quiver asks before using a folder, one too big to back up is refused here, so the player can pick another.
 #[tauri::command]
 async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) -> Result<SavesInfo, String> {
     let (roots, store, _) = saves_at(&data, &of)?;
+    let busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let mut state = saves::state(&store);
     // Android: a folder is picked with `saves_pick`; this only takes the player's pick back.
     #[cfg(target_os = "android")]
@@ -1494,18 +1603,67 @@ async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) 
             let _ = std::fs::remove_dir_all(store.join(PICKED));
         }
     }
-    state.chosen = match path {
+    let on = ask_save_folders(&data);
+    let folder = match path {
         Some(path) => {
             let path = PathBuf::from(path);
             if !path.is_dir() {
                 return Err("That folder isn't there.".into());
             }
-            vec![saves::templatize(&path, &roots)?]
+            let folder = saves::templatize(&path, &roots)?;
+            if on {
+                let one = [folder.clone()];
+                saves::current_hash(&one, &roots, &one)?;
+            }
+            Some(folder)
         }
-        None => vec![],
+        None => None,
     };
+    saves::choose(&mut state, folder, on);
     saves::set_state(&store, &state)?;
+    drop(busy);
     saves_shown(&data, &of)
+}
+
+/// "Use this folder": the player confirms the places the window showed them (`shown`), and only those. What comes back
+/// still waits when the app's places changed meanwhile.
+#[tauri::command]
+async fn saves_confirm(data: State<'_, Data>, of: SavesOf, shown: Vec<String>) -> Result<SavesInfo, String> {
+    let (_, store, os) = saves_at(&data, &of)?;
+    {
+        let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+        let mut state = saves::state(&store);
+        let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+        if saves::confirm(&mut state, &places, &shown) {
+            saves::set_state(&store, &state)?;
+        }
+    }
+    saves_shown(&data, &of)
+}
+
+/// "Not now", to the places the window showed (none when Quiver found no folder): not asked about again.
+#[tauri::command]
+async fn saves_not_now(data: State<'_, Data>, of: SavesOf, shown: Vec<String>) -> Result<(), String> {
+    let (_, store, _) = saves_at(&data, &of)?;
+    let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = saves::state(&store);
+    saves::not_now(&mut state, &shown);
+    saves::set_state(&store, &state)
+}
+
+/// Which of these apps closed and still have their save folder to ask about. None while any app runs.
+#[tauri::command]
+async fn saves_to_ask(data: State<'_, Data>, running: State<'_, Running>, apps: Vec<SavesOf>) -> Result<Vec<String>, String> {
+    if !ask_save_folders(&data) || running.any() {
+        return Ok(vec![]);
+    }
+    let to_ask = |of: &SavesOf| {
+        let (_, store, os) = saves_at(&data, of).ok()?;
+        let state = saves::state(&store);
+        let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+        (state.ask && saves::asks(true, &state, &places, from)).then(|| of.id.clone())
+    };
+    Ok(apps.iter().filter_map(to_ask).collect())
 }
 
 /// Android: asks the player to let Quiver read the device's shared storage, for an app that keeps its saves there.
@@ -1582,12 +1740,22 @@ async fn saves_played(data: State<'_, Data>, running: State<'_, Running>, watchi
             saves::set_state(&store, &state)?;
         }
     }
-    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    // Kept on the disk, so it's asked the next time the player opens Quiver when a shortcut's closes before then.
+    let on = ask_save_folders(&data);
+    let ask = saves::asks(on, &state, &places, from);
+    if state.ask != ask {
+        state.ask = ask;
+        saves::set_state(&store, &state)?;
+    }
     // Android, before the player let Quiver reach its saves: there's nothing to back up yet, and nothing wrong.
     if cfg!(target_os = "android") && saves_reach(&store, &state, &places).is_err() {
         return Ok(None);
     }
-    saves::backup(&store, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "played", os })
+    let stamp = saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "played", os };
+    let mut made = saves::backup_asking(&store, &places, &roots, &saves::chosen_abs(&state), &stamp, on)?;
+    saves::mark(on, saves::waits(on, &state, &places, from), &places, made.as_mut_slice());
+    Ok(made)
 }
 
 /// What to tell the catalog about where an app saves.
@@ -1608,10 +1776,13 @@ struct SavesCloud {
     synced: Option<String>,
     /// The player switched cloud saves off for this app.
     off: bool,
-    /// True when the folder was guessed by watching the app and its newest backup looks like more than saves:
-    /// automatic cloud uploads wait until the player confirms the folder ("These are my saves") or picks another.
+    /// Automatic cloud uploads wait: the folder isn't confirmed (`waiting`), or it was found, or confirmed or chosen
+    /// through the question, and its newest backup looks like more than saves (saves::paused).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hold: bool,
+    /// The folder isn't confirmed (saves::waits): nothing is put in it from the account before play either.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    waiting: bool,
     os: &'static str,
     /// The player said this app's saves load on any system.
     anywhere: bool,
@@ -1624,9 +1795,10 @@ async fn saves_cloud(data: State<'_, Data>, of: SavesOf) -> Result<SavesCloud, S
     let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     saves_reach(&store, &state, &places)?;
-    let hash = saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?;
-    let hold = from == "found" && saves::looks(&store, &state, &places).is_some();
-    Ok(SavesCloud { hash, synced: state.synced, off: state.cloud_off, hold, os, anywhere: state.anywhere })
+    let hash = saves::known_hash(&store, saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?);
+    let waiting = saves::waits(ask_save_folders(&data), &state, &places, from);
+    let hold = waiting || saves::paused(&store, &state, &places, from);
+    Ok(SavesCloud { hash, synced: state.synced, off: state.cloud_off, hold, waiting, os, anywhere: state.anywhere })
 }
 
 /// Remembers that the saves with this checksum match the account's newest copy, or with none that nothing does.
@@ -1681,10 +1853,12 @@ fn cloud_client() -> Result<reqwest::Client, String> {
     crate::net::client_builder().user_agent("QuiverLauncher/4").connect_timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())
 }
 
-/// Sends one of an app's backups to the link the site signed for it, with the headers that link was signed with.
+/// Sends one of an app's backups to the link the site signed for it, with the headers that link was signed with. Never
+/// one of a folder the player hasn't confirmed.
 #[tauri::command]
-async fn saves_upload(data: State<'_, Data>, id: String, name: String, url: String, headers: std::collections::HashMap<String, String>) -> Result<(), String> {
-    let file = saves::file_of(&data.0.join("saves").join(saves::store_name(&id)), &name)?;
+async fn saves_upload(data: State<'_, Data>, of: SavesOf, name: String, url: String, headers: std::collections::HashMap<String, String>) -> Result<(), String> {
+    let file = saves::file_of(&saves_store(&data, &of.id), &name)?;
+    saves_sendable(&data, &of, &file)?;
     let body = tokio::fs::read(&file).await.map_err(|e| format!("Couldn't read that backup: {e}"))?;
     if body.len() as u64 > MAX_CLOUD_COPY {
         return Err("That backup is too big for cloud saves.".into());
@@ -1789,6 +1963,9 @@ struct SavesFolder {
     there: bool,
     /// False when it's there and what it has of the app can't be looked at.
     readable: bool,
+    /// The app's save folder isn't confirmed (saves::waits): nothing goes between the two.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    waiting: bool,
     /// The folder's backups of the app, newest first. The first arrived whole.
     copies: Vec<sync_folder::Kept>,
     /// The player said this app's saves load on any system.
@@ -1799,13 +1976,23 @@ struct SavesFolder {
 async fn saves_folder_state(data: State<'_, Data>, of: SavesOf, folder: String) -> Result<SavesFolder, String> {
     let (roots, store, os) = saves_at(&data, &of)?;
     let state = saves::state(&store);
-    let (places, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let (places, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    let waiting = saves::waits(ask_save_folders(&data), &state, &places, from);
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
-    let hash = saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?;
+    let hash = saves::known_hash(&store, saves::current_hash(&places, &roots, &saves::chosen_abs(&state))?);
     let anywhere = state.anywhere;
     let synced = state.folder_synced.filter(|s| s.folder == folder).map(|s| s.hash);
     let at = Path::new(&folder);
-    Ok(SavesFolder { hash, synced, os, there: at.is_dir(), readable: sync_folder::readable(at, &of.id), copies: sync_folder::list(at, &of.id, true), anywhere })
+    Ok(SavesFolder {
+        hash,
+        synced,
+        os,
+        there: at.is_dir(),
+        readable: sync_folder::readable(at, &of.id),
+        waiting,
+        copies: sync_folder::list(at, &of.id, true),
+        anywhere,
+    })
 }
 
 /// Remembers that the saves with this checksum match the newest backup in this sync folder, or with none that
@@ -1827,11 +2014,13 @@ async fn saves_folder_synced(data: State<'_, Data>, of: SavesOf, folder: String,
     folder_synced(&store, &folder, hash)
 }
 
-/// Keeps one of an app's backups in the sync folder too, as the newest there, and remembers the two match.
+/// Keeps one of an app's backups in the sync folder too, as the newest there, and remembers the two match. Never one of
+/// a folder the player hasn't confirmed.
 #[tauri::command]
 async fn saves_folder_put(data: State<'_, Data>, of: SavesOf, folder: String, name: String) -> Result<sync_folder::Kept, String> {
     let (_, store, _) = saves_at(&data, &of)?;
     let file = saves::file_of(&store, &name)?;
+    saves_sendable(&data, &of, &file)?;
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let label = of.names.first().map(String::as_str).unwrap_or_default();
     let kept = sync_folder::put(Path::new(&folder), &of.id, label, &file)?;
@@ -1901,7 +2090,7 @@ async fn saves_warning(data: State<'_, Data>, of: SavesOf) -> Result<Option<Save
         _ => return Ok(None),
     };
     let key = saves::places_key(&places);
-    let fine = state.fine.as_deref() == Some(key.as_str());
+    let fine = saves::is_fine(&state, &places);
     // Asked about what the newest backup shows, without the player's word.
     state.fine = None;
     let Some(look) = saves::looks(&store, &state, &places) else { return Ok(None) };
@@ -5143,6 +5332,9 @@ pub fn run() {
             saves_watch,
             saves_played,
             saves_to_report,
+            saves_confirm,
+            saves_not_now,
+            saves_to_ask,
             saves_reported,
             saves_fine,
             saves_warning,

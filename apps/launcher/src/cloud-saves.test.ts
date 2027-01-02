@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { acrossAndroid, beforePlay, decide, fetchCopy, fromNewer, lastSent, loadsAnywhere, onSent, restoreBackup, retries, RETRY_AFTER, sendBackup, sendCurrent, usable, type CloudApi, type CloudCopy, type CloudMine } from "./cloud-saves";
+import { acrossAndroid, beforePlay, decide, fetchCopy, fromNewer, lastSent, loadsAnywhere, onSent, restoreBackup, retries, RETRY_AFTER, sendBackup, sendConfirmed, sendCurrent, usable, type CloudApi, type CloudCopy, type CloudMine } from "./cloud-saves";
 import type { SaveBackup, SavePlace, SavesCloud, SavesOf } from "./native";
 
 const of: SavesOf = { id: "e1", folder: "Game", wine: false, locations: [], names: ["Game"] };
@@ -30,7 +30,7 @@ function world(start: { state: SavesCloud; copies?: CloudCopy[]; backups?: SaveB
     savesDownload: vi.fn(async (_of: SavesOf, _url: string, _size: number, hash: string) => backup(hash, { name: "9.zip" })),
     // The folders the downloaded copy names that this computer doesn't keep the app's saves in.
     savesRestorePlan: vi.fn(async (): Promise<SavePlace[]> => start.unknown ?? []),
-    savesRestore: vi.fn(async (_: SavesOf, name: string, _confirmed?: string[]) => (name === "9.zip" && (state.hash = (start.copies ?? [])[0]?.hash), 1)),
+    savesRestore: vi.fn(async (_: SavesOf, name: string, _confirmed?: string[], _auto?: boolean): Promise<number | null> => (name === "9.zip" && (state.hash = (start.copies ?? [])[0]?.hash), 1)),
     savesBackup: vi.fn(async () => null),
   };
   const ask = vi.fn(async (): Promise<"cloud" | "here" | null> => null);
@@ -106,7 +106,7 @@ it("sends a backup: asks for a link, uploads to it, confirms, and remembers they
   const { api, native } = world({ state: { hash: A, off: false, os: "windows" } });
   expect(await sendBackup(of, "e1", backup(A), { api, native })).toBe("sent");
   expect(api.begin).toHaveBeenCalledWith({ entryId: "e1", size: 2000, hash: A, os: "windows", device: "DESKTOP", files: 2, version: "1.0", reason: "played", madeAt: 1000 });
-  expect(native.savesUpload).toHaveBeenCalledWith("e1", "1.zip", "https://bucket/put", { "content-length": "2000" });
+  expect(native.savesUpload).toHaveBeenCalledWith(of, "1.zip", "https://bucket/put", { "content-length": "2000" });
   expect(api.finish).toHaveBeenCalledWith("new");
   expect(native.savesSynced).toHaveBeenCalledWith(of, A);
   expect(lastSent("e1")).toBe("sent");
@@ -174,7 +174,7 @@ it("puts the account's newer copy in place when the saves here haven't changed",
   expect(await beforePlay(of, entry, w.via)).toEqual({ go: true, fetched: copy(B) });
   expect(w.api.download).toHaveBeenCalledWith("copy-b");
   expect(w.native.savesDownload).toHaveBeenCalledWith(of, "https://bucket/get", 2000, B);
-  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", []);
+  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", [], true);
   expect(w.state).toMatchObject({ hash: B, synced: B });
   expect(w.changed).toHaveBeenCalledWith("e1");
   expect(w.ask).not.toHaveBeenCalled();
@@ -250,7 +250,7 @@ it("sends what's here when only this computer's saves changed", async () => {
   const w = world({ state: { hash: C, synced: A, off: false, os: "windows" }, copies: [copy(A)], backups: [backup(C, { name: "5.zip" }), backup(A)] });
   expect(await beforePlay(of, entry, w.via)).toEqual({ go: true });
   await settled();
-  expect(w.native.savesUpload).toHaveBeenCalledWith("e1", "5.zip", "https://bucket/put", expect.anything());
+  expect(w.native.savesUpload).toHaveBeenCalledWith(of, "5.zip", "https://bucket/put", expect.anything());
   expect(w.api.download).not.toHaveBeenCalled();
   // Only a backup of the saves as they are now is sent, never what a restore replaced.
   const stale = world({ state: { hash: C, synced: A, off: false, os: "windows" }, backups: [backup(B, { reason: "restore" })] });
@@ -277,7 +277,7 @@ it("asks when both changed, and does what the player picks", async () => {
   await settled();
   expect(here.native.savesRestore).not.toHaveBeenCalled();
   // This computer's saves go up and become the newest, so it isn't asked again.
-  expect(here.native.savesUpload).toHaveBeenCalledWith("e1", "5.zip", "https://bucket/put", expect.anything());
+  expect(here.native.savesUpload).toHaveBeenCalledWith(of, "5.zip", "https://bucket/put", expect.anything());
   expect(here.state).toMatchObject({ hash: C, synced: C });
 });
 
@@ -468,4 +468,45 @@ it("mutation-hardened cloud-saves guards: acrossAndroid empty/mismatched roots a
   // A held auto-found folder still downloads newer cloud copies before play (doesn't break syncing down).
   const heldFetch = world({ state: { os: "windows" as const, off: false, hold: true, hash: A, synced: A }, copies: [copy(B)] });
   expect(await beforePlay(of, entry, heldFetch.via)).toEqual({ go: true, fetched: copy(B) });
+});
+
+it("sends nothing from a folder the player hasn't confirmed, and puts nothing in it before play", async () => {
+  const state: SavesCloud = { hash: A, synced: A, off: false, hold: true, waiting: true, os: "windows" };
+  // The account has a newer copy, which a confirmed folder would be given.
+  const w = world({ state, copies: [copy(B)], backups: [backup(A, { unconfirmed: true })] });
+  expect(await beforePlay(of, entry, w.via)).toEqual({ go: true });
+  await settled();
+  expect(await sendCurrent(of, "e1", w.via)).toBeNull();
+  // However it's asked for, by hand too.
+  expect(await sendBackup(of, "e1", backup(A, { unconfirmed: true }), { ...w.via, manual: true })).toBe("off");
+  for (const call of [w.api.mine, w.api.begin, w.native.savesDownload, w.native.savesRestore, w.native.savesUpload, w.ask]) expect(call).not.toHaveBeenCalled();
+});
+
+it("puts nothing in a folder that came to wait for the player's OK while its copy was on its way", async () => {
+  const w = world({ state: { hash: A, synced: A, off: false, os: "windows" }, copies: [copy(B)], backups: [backup(A)] });
+  // saves_restore's answer for one nobody asked for.
+  w.native.savesRestore.mockImplementation(async (_of, _name, _confirmed, auto) => (auto ? null : 1));
+  expect(await beforePlay(of, entry, w.via)).toEqual({ go: true });
+  await settled();
+  // Not taken for seen, so it isn't sent over, and Play puts it in place once the folder is confirmed.
+  for (const call of [w.native.savesSynced, w.api.begin, w.ask]) expect(call).not.toHaveBeenCalled();
+  // The player's own choice still goes ahead.
+  const asked = world({ state: { hash: C, synced: A, off: false, os: "windows" }, copies: [copy(B)], backups: [backup(C)] });
+  asked.native.savesRestore.mockImplementation(async (_of, _name, _confirmed, auto) => (auto ? null : 1));
+  asked.ask.mockResolvedValue("cloud");
+  expect(await beforePlay(of, entry, asked.via)).toEqual({ go: true, fetched: copy(B) });
+});
+
+it("sends the saves once their folder is confirmed, but never over another computer's newer copy", async () => {
+  const state: SavesCloud = { hash: A, synced: null, off: false, os: "windows" };
+  const first = world({ state, backups: [backup(A)] });
+  expect(await sendConfirmed(of, entry, first.via)).toBe("sent");
+  expect(first.api.begin).toHaveBeenCalledTimes(1);
+  expect(await sendConfirmed(of, entry, first.via), "once").toBeNull();
+  const theirs = world({ state, copies: [copy(B)], backups: [backup(A)] });
+  expect(await sendConfirmed(of, entry, theirs.via)).toBeNull();
+  // Confirmed, and looking like more than saves: still held.
+  const held = world({ state: { ...state, hold: true }, backups: [backup(A)] });
+  expect(await sendConfirmed(of, entry, held.via)).toBeNull();
+  for (const w of [theirs, held]) expect(w.api.begin).not.toHaveBeenCalled();
 });

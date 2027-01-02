@@ -427,7 +427,8 @@ function GameCopiesPart({ shown }: { shown?: boolean }) {
  * kept in too; where saves are backed up (a computer). `shown`: opened for it (the full cloud's prompt), so scrolled to.
  */
 function CloudSavesPart({ shown }: { shown?: boolean }) {
-  const { config } = useLauncher();
+  const { config, settings, setSettings } = useLauncher();
+  const asks = Boolean(settings.askSaveFolder);
   if (!savesOn(config.os)) return null;
   return (
     <SubSection shown={shown} icon={<Save size={17} aria-hidden="true" />} title={t({ message: "Saves", comment: "Heading in Settings → Apps: where apps' save backups are also kept: with the player's account (Cloud saves), and a sync folder of their own" })}
@@ -438,7 +439,27 @@ function CloudSavesPart({ shown }: { shown?: boolean }) {
           : t({ message: "Besides this device, Quiver can keep your apps' save backups with your Quiver account, so you get them back after a reinstall or on another Android device.", comment: "Settings on Android: description under the Saves heading, while it's open" })
       }
     >
-      {/* Its places, each a group under its title, as Interface's: Cloud saves, Sync folder (not on Android), and the apps given settings of their own. */}
+      {/* Its places, each a group under its title, as Interface's: Save folders (not on Android), Cloud saves, Sync folder (not on Android), and the apps given settings of their own. */}
+      {savesOnComputer(config.os) && (
+        <>
+          <SettingsGroup icon={<Folder size={16} aria-hidden="true" />} title={<Trans comment="Heading in Settings: how Quiver uses the folders apps save in">Save folders</Trans>} />
+          <label className={settingsToggleClass(asks)}>
+            <input
+              type="checkbox"
+              className={SETTINGS_SWITCH_CLASS}
+              checked={asks}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setSettings((s) => ({ ...s, askSaveFolder: on || undefined }));
+              }}
+            />
+            <OptionText
+              name={<Trans>Ask me before using a save folder</Trans>}
+              description={<Trans>After you play, Quiver shows the folder it found and waits for your OK. Until then, backups stay on this computer.</Trans>}
+            />
+          </label>
+        </>
+      )}
       <SettingsGroup icon={<Cloud size={16} aria-hidden="true" />} title={<Trans>Cloud saves</Trans>} />
       <CloudSavesSettings />
       {savesOnComputer(config.os) && <SyncFolderSettings />}

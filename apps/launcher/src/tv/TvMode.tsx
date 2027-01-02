@@ -27,6 +27,7 @@ import { AssetPicker } from "./updates/AssetPicker";
 import { Notices } from "./views/Notices";
 import { RomDialogTv } from "./programs/RomDialog";
 import { ProgramPrompt } from "./programs/ProgramPrompt";
+import { SaveFolderPrompt } from "./programs/SaveFolderPrompt";
 
 /** Whose button pictures a controller gets: its own kind's, else the Xbox ones, which most controllers copy. */
 const familyOf = (kind: string | undefined): InputFamily =>
@@ -363,6 +364,7 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
         <AssetPicker />
         <RomDialogTv play={flow.play} />
         <ProgramPrompt />
+        <SaveFolderPrompt />
         <Notices />
         {debug && (
           <aside className="tv-debug pointer-events-none fixed bottom-16 left-3 z-50 flex max-w-1/2 flex-col gap-[calc(var(--u)*2)] rounded-lg border border-[#fbbf2466] bg-[#000000d0] px-3 py-2.5 font-mono text-xs leading-[1.4] text-[#fde68a]">

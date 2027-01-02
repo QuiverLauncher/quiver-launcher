@@ -2154,6 +2154,10 @@ msgstr "게임을 받은 후"
 msgid "After playing"
 msgstr "플레이 후"
 
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "After you play, Quiver shows the folder it found and waits for your OK. Until then, backups stay on this computer."
+msgstr "플레이한 뒤 Quiver가 찾은 폴더를 보여 주고 확인을 기다립니다. 그때까지 백업은 이 컴퓨터에 남습니다."
+
 #. Browse card detail: AI-assisted or Mostly AI
 #: ../../apps/launcher/src/browse-cards.ts
 msgid "AI label"
@@ -2767,6 +2771,10 @@ msgstr "매번 묻기"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Ask me again"
 msgstr ""
+
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Ask me before using a save folder"
+msgstr "세이브 폴더를 사용하기 전에 묻기"
 
 #. Under the Ask each time setting
 #: ../../apps/launcher/src/settings-page.tsx
@@ -3947,6 +3955,14 @@ msgstr "앱을 실행하는 AppImage나 다른 프로그램을 선택하세요."
 msgid "Choose an apps folder to add"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Choose another folder"
+msgstr "다른 폴더 선택"
+
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Choose another folder…"
+msgstr "다른 폴더 선택…"
+
 #: ../../apps/launcher/src/own.tsx
 msgid "Choose another program…"
 msgstr "다른 프로그램 선택…"
@@ -3994,12 +4010,14 @@ msgstr ""
 msgid "Choose file…"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Choose folder"
 msgstr "폴더 선택"
 
 #: ../../apps/launcher/src/launch-options.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 msgid "Choose folder…"
 msgstr "폴더 선택…"
 
@@ -4104,6 +4122,7 @@ msgstr ""
 msgid "Choose when it expires."
 msgstr "만료 시점을 선택하세요."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Choose where this app saves"
@@ -4179,6 +4198,7 @@ msgstr ""
 msgid "Choose…"
 msgstr "선택…"
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Chosen for this app."
 msgstr "이 앱에 선택된 폴더입니다."
@@ -4526,6 +4546,10 @@ msgstr "확인 / 선택"
 msgid "Confirm on {east}, Back on {south}."
 msgstr ""
 
+#: ../../apps/launcher/src/cloud-saves-page.tsx
+msgid "Confirm this app's save folder on its Saves tab first."
+msgstr "먼저 이 앱의 세이브 탭에서 세이브 폴더를 확인하세요."
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Connect your SteamGridDB API key"
 msgstr ""
@@ -4838,9 +4862,10 @@ msgstr "공유를 중지하지 못했어요. 다시 시도하세요."
 msgid "Couldn't upload your profile picture. Try again."
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/sync-folder-page.tsx
 msgid "Couldn't use that folder. Choose another."
-msgstr ""
+msgstr "해당 폴더를 사용할 수 없습니다. 다른 폴더를 선택하세요."
 
 #: ../../apps/launcher/src/store.tsx
 msgid "Couldn't write to your sync folder. Your backups are on this computer."
@@ -5994,6 +6019,11 @@ msgstr "폴더"
 msgid "Folder name"
 msgstr "폴더 이름"
 
+#. On a save backup's row: the player hasn't confirmed the folder it was made from, so it stays on this computer
+#: ../../apps/launcher/src/save-folder-ask.ts
+msgid "Folder not confirmed"
+msgstr "폴더 확인 안 됨"
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Folder not found — is its drive connected?"
 msgstr ""
@@ -6154,6 +6184,7 @@ msgstr ""
 msgid "From Quiver Launcher 3. Keep this folder until you move its apps."
 msgstr "Quiver Launcher 3에서 가져옴. 앱을 옮기기 전까지 이 폴더를 지우지 마세요."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "From Quiver's catalog."
 msgstr "Quiver 카탈로그에서 가져왔습니다."
@@ -7554,6 +7585,15 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 msgid "Is for"
 msgstr "대상 시스템"
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Is this where {name} saves?"
+msgstr "{name}의 저장 위치가 여기인가요?"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Is this where the app saves? Until you confirm, backups stay on this computer and aren't sent to your cloud saves or sync folder."
+msgstr "앱의 저장 위치가 여기인가요? 확인하기 전까지 백업은 이 컴퓨터에 남고 클라우드 세이브나 동기화 폴더로 보내지 않습니다."
 
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "It closed right after starting. This is what it said:"
@@ -9949,8 +9989,10 @@ msgstr "이 기기용으로 표시되지 않음"
 #: ../../apps/launcher/src/linux-build-ui.tsx
 #: ../../apps/launcher/src/old-library.tsx
 #: ../../apps/launcher/src/own-copy-settings.tsx
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 msgid "Not now"
 msgstr "나중에"
 
@@ -10013,6 +10055,7 @@ msgstr "모름"
 msgid "Not the file Quiver checked"
 msgstr "Quiver가 확인한 파일이 아님"
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Not there yet. It's made when the app first saves."
 msgstr "아직 없습니다. 앱이 처음 저장할 때 만들어집니다."
@@ -10092,6 +10135,10 @@ msgstr ""
 #: ../../apps/launcher/src/old-library.tsx
 msgid "Nothing is moved, copied or deleted, and your Quiver Launcher 3 folder stays as it is."
 msgstr "아무것도 옮기거나 복사하거나 지우지 않으며, Quiver Launcher 3 폴더는 그대로 남아요."
+
+#: ../../apps/launcher/src/saves-tab.tsx
+msgid "Nothing is sent here until you confirm this app's save folder above."
+msgstr "위에서 이 앱의 세이브 폴더를 확인하기 전까지 여기로 아무것도 보내지 않습니다."
 
 #: ../../apps/launcher/src/cache-page.tsx
 msgid "Nothing kept yet."
@@ -10350,6 +10397,7 @@ msgstr ""
 #: ../../apps/launcher/src/cache-page.tsx
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/library-tile.tsx
+#: ../../apps/launcher/src/save-folder-prompt.tsx
 #: ../../apps/launcher/src/saves-tab.tsx
 #: ../../apps/launcher/src/sync-folder-page.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
@@ -11371,6 +11419,14 @@ msgstr "Quiver에서 이 이미지를 표시할 수 없습니다. 파일이 이�
 msgid "Quiver couldn't tell what kind of forge {host} is. Choose its kind and try again."
 msgstr ""
 
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Quiver didn't find a save folder, so these saves aren't backed up yet."
+msgstr "Quiver가 세이브 폴더를 찾지 못해 이 세이브는 아직 백업되지 않았습니다."
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Quiver didn't find a save folder, so these saves aren't backed up yet. If you haven't saved in the game, you can do this later from its Saves tab."
+msgstr "Quiver가 세이브 폴더를 찾지 못해 이 세이브는 아직 백업되지 않았습니다. 게임에서 아직 저장하지 않았다면 나중에 세이브 탭에서 선택할 수 있습니다."
+
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Quiver didn't find one in your game folders."
 msgstr "Quiver가 게임 폴더에서 찾지 못했습니다."
@@ -11595,6 +11651,7 @@ msgstr ""
 msgid "Quiver remembers the one you pick."
 msgstr "Quiver가 선택한 항목을 기억해요."
 
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/saves-tab.tsx
 msgid "Quiver saw the app save here."
 msgstr "Quiver가 앱이 여기에 저장하는 것을 확인했습니다."
@@ -12548,6 +12605,11 @@ msgstr ""
 msgid "Save folder updated."
 msgstr ""
 
+#. Heading in Settings: how Quiver uses the folders apps save in
+#: ../../apps/launcher/src/settings-page.tsx
+msgid "Save folders"
+msgstr "세이브 폴더"
+
 #: ../../apps/launcher/src/customize-dialog.tsx
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Save key"
@@ -12921,6 +12983,7 @@ msgid "See which apps"
 msgstr "어떤 앱인지 보기"
 
 #. Controller hint in a TV mode drawer: picks the focused item
+#. Controller hint in a TV mode drawer: picks the focused item
 #. Controller hint on the TV mode top bar: opens the focused tab or icon
 #. Controller hint: what Confirm does on any other control
 #. Controller hint: what Confirm does on any other control
@@ -12929,6 +12992,7 @@ msgstr "어떤 앱인지 보기"
 #. TV mode controller hint in a dialog: confirms the focused button
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 #: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
 #: ../../apps/launcher/src/tv/views/TvDrawer.tsx
@@ -15021,8 +15085,9 @@ msgid "These apps update with their own setup programs: {names}. Quiver opens th
 msgstr "다음 앱은 자체 설치 프로그램으로 업데이트됩니다: {names}. Quiver가 하나씩 열어 주면 각각 그 안에서 업데이트를 마치세요."
 
 #: ../../apps/launcher/src/saves-tab.tsx
+#: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "These are my saves"
-msgstr ""
+msgstr "제 세이브가 맞습니다"
 
 #: ../../apps/launcher/src/port-settings.tsx
 msgid "These are the game's own settings, as its developer lists them. Changes go into its settings file straight away, and changes you make in the game show here once it closes."
@@ -15697,6 +15762,14 @@ msgstr "선택 해제"
 msgid "Untick a tag to hide it on every app on this computer. Tick it to show it again. To hide one on a single app, untick it in that app's Tags menu."
 msgstr "태그 체크를 해제하면 이 컴퓨터의 모든 앱에서 숨겨집니다. 다시 체크하면 다시 표시됩니다. 한 앱에서만 숨기려면 그 앱의 태그 메뉴에서 체크를 해제하세요."
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+msgid "Until you confirm, backups stay on this computer and aren't sent to your cloud saves or sync folder."
+msgstr "확인하기 전까지 백업은 이 컴퓨터에 남고 클라우드 세이브나 동기화 폴더로 보내지 않습니다."
+
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Until you confirm, backups stay on this computer."
+msgstr "확인하기 전까지 백업은 이 컴퓨터에 남습니다."
+
 #: ../../apps/launcher/src/detail.tsx
 msgid "Unverified · {hours}h"
 msgstr ""
@@ -16134,6 +16207,11 @@ msgstr ""
 msgid "Use these filters as the default for every app's Releases tab"
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-ask.ts
+msgid "Use these folders"
+msgstr "이 폴더들 사용"
+
+#: ../../apps/launcher/src/save-folder-ask.ts
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "Use this folder"
@@ -16342,6 +16420,11 @@ msgstr "다운로드가 끝날 때까지 기다린 다음 다시 시도하세요
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 msgid "Waiting for the download ahead"
 msgstr "앞선 다운로드 대기 중"
+
+#: ../../apps/launcher/src/saves-tab.tsx
+#: ../../apps/launcher/src/tv/views/TvSaves.tsx
+msgid "Waiting for you to confirm"
+msgstr "확인을 기다리는 중"
 
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
@@ -16587,6 +16670,11 @@ msgstr "앱 설치 위치"
 #: ../../apps/launcher/src/setup.tsx
 msgid "Where are your games?"
 msgstr "게임은 어디에 있나요?"
+
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+#: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
+msgid "Where does {name} save?"
+msgstr "{name}의 저장 위치는 어디인가요?"
 
 #. Tooltip in the library's View options: Show names
 #: ../../apps/launcher/src/library-view.tsx

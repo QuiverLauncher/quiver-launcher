@@ -13,7 +13,7 @@
  */
 import type { Entry } from "@quiverlauncher/api";
 import type { native, SaveBackup, SavesOf } from "./native";
-import { inLine, restoreBackup, type CloudCopy, type ConfirmPlaces, type Conflict, type Elsewhere } from "./cloud-saves";
+import { acrossAndroid, decide, inLine, loadsAnywhere, restoreBackup, usable, type CloudCopy, type ConfirmPlaces, type Conflict, type Elsewhere } from "./cloud-saves";
 
 type Native = Pick<typeof native, "savesFolderState" | "savesFolderSynced" | "savesFolderPut" | "savesFolderTake" | "savesInfo" | "savesRestorePlan" | "savesRestore" | "savesBackup">;
 
@@ -34,10 +34,17 @@ const asCopy = (backup: SaveBackup): CloudCopy => ({
 /** Puts the backup of the saves as they are now in the folder, when its newest isn't them. Null when there was nothing to put. */
 export async function putCurrent(of: SavesOf, folder: string, via: { native: Pick<Native, "savesFolderState" | "savesFolderPut" | "savesInfo"> }): Promise<SaveBackup | null> {
   const [state, info] = await Promise.all([via.native.savesFolderState(of, folder), via.native.savesInfo(of)]);
-  if (!state.there || !state.hash || state.copies[0]?.hash === state.hash) return null;
+  if (!state.there || state.waiting || !state.hash || state.copies[0]?.hash === state.hash) return null;
   // Only a backup of the saves as they are: an older one, or what a restore replaced, isn't where the player is.
   const backup = info?.backups.find((b) => b.hash === state.hash);
   return backup ? via.native.savesFolderPut(of, folder, backup.name) : null;
+}
+
+/** Puts the saves in the folder once the player confirmed or chose where they are, as `sendConfirmed` does for the account. */
+export async function putConfirmed(of: SavesOf, entry: Pick<Entry, "launcher">, folder: string, via: { native: Pick<Native, "savesFolderState" | "savesFolderPut" | "savesInfo"> }): Promise<SaveBackup | null> {
+  const state = await via.native.savesFolderState(of, folder);
+  const newest = usable(state.copies.map(asCopy), state.os, loadsAnywhere(entry, state.anywhere), (from) => acrossAndroid(entry, from, state.os));
+  return decide(state, newest) === "send" ? putCurrent(of, folder, via) : null;
 }
 
 /**
@@ -66,7 +73,7 @@ export function folderBeforePlay(
     from: "folder",
     async look() {
       const state = await via.native.savesFolderState(of, folder);
-      return state.there ? { ...state, copies: state.copies.map(asCopy) } : null;
+      return state.there && !state.waiting ? { ...state, copies: state.copies.map(asCopy) } : null;
     },
     take: (copy) => via.native.savesFolderTake(of, folder, copy.id),
     synced: (hash) => via.native.savesFolderSynced(of, folder, hash),
@@ -86,7 +93,7 @@ export async function seed(apps: SavesOf[], folder: string, via: { native: Pick<
     try {
       const state = await via.native.savesFolderState(of, folder);
       if (!state.there) return put;
-      if (state.copies.length || !state.hash) continue;
+      if (state.waiting || state.copies.length || !state.hash) continue;
       await via.native.savesBackup(of, "manual").catch(() => null);
       if (await putCurrent(of, folder, via)) put += 1;
     } catch {

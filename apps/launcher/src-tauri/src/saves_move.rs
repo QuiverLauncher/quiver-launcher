@@ -22,7 +22,7 @@ const ROOM: usize = 3;
 /// Whether each of `used` is among `places`, or in a folder that is.
 fn covered(used: &[String], places: &[String]) -> bool {
     let inside = |a: &str, b: &str| !b.contains('*') && a.to_lowercase().starts_with(&format!("{}/", b.to_lowercase()));
-    used.iter().all(|a| places.iter().any(|b| a == b || inside(a, b)))
+    used.iter().all(|a| places.iter().any(|b| saves::same(a, b) || inside(a, b)))
 }
 
 /// What the new listing (`to`) remembers of the saves, whose game is now the old one's (`from`). `used`: the places the
@@ -43,12 +43,19 @@ fn carried(from: State, to: State, used: &[String], catalog: &[String]) -> State
         too_big: from.too_big,
         tree: from.tree.or(to.tree),
         keep: to.keep.max(from.keep),
+        confirmed: from.confirmed,
+        not_now: from.not_now,
+        ask: from.ask,
+        chosen_asked: from.chosen_asked,
+        chosen_by_move: from.chosen_by_move,
     };
     // Every place the saves were backed up from goes on being backed up, whatever the new listing names.
     let (places, _) = saves::places(&state, catalog);
     if !covered(used, &places) {
         let both = saves::merge(used, &places);
         state.chosen = if covered(used, &both) { both } else { used.to_vec() };
+        // Kept by the move, not picked by the player: still to be confirmed where Quiver asks first.
+        state.chosen_by_move = true;
     }
     state
 }
@@ -342,6 +349,13 @@ mod tests {
     }
     fn undo_all(w: &World) {
         undo(w.old.parent().unwrap(), &[]).unwrap();
+    }
+
+    #[test]
+    fn a_folder_in_another_letter_case_is_covered_on_windows() {
+        let of = |place: &str| vec![place.to_string()];
+        assert!(saves::comparing(true, || covered(&of("app/Saves"), &of("app/saves"))));
+        assert!(!saves::comparing(false, || covered(&of("app/Saves"), &of("app/saves"))));
     }
 
     #[test]
@@ -705,6 +719,9 @@ mod tests {
         let state = saves::state(&w.new);
         assert_eq!(saves::places(&state, &other).0, ["app/saves", "app/other"]);
         assert!(state.synced.is_none() && state.anywhere && state.cloud_off);
+        // Kept by the move, not picked by the player: where Quiver asks first, it still does.
+        let (now, from) = saves::places(&state, &other);
+        assert!(saves::waits(true, &state, &now, from) && !saves::waits(false, &state, &now, from));
         // Listed for the new one too: the catalog's word goes on counting.
         let w = world();
         stage(&w, &places()).unwrap();
