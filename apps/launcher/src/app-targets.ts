@@ -7,8 +7,11 @@
 import { useEffect, useState } from "react";
 import { targetsOf, type Client, type Entry, type Release } from "@quiverlauncher/api";
 
-/** Releases to look through: enough that the newest one that isn't a pre-release is nearly always among them. */
-const LOOKED = 20;
+/**
+ * Releases to look through: all of them, as the site publishes at most this many of an app (its publishedReleases), so
+ * the newest main one is there behind any number of pre-releases. They're one file of the CDN's, however few are read.
+ */
+const LOOKED = 100;
 
 /** The pairs `releases` (newest first) run on now. */
 export function currentTargets(releases: readonly Pick<Release, "prerelease" | "assets">[]): Set<string> {

@@ -779,6 +779,39 @@ test("release date sort: needs a console (or a maker), then sorts oldest or newe
   }
 });
 
+test("release date sort: More by on a game's page and Clear all filters, which leave no console, go back to an order that needs none", async () => {
+  const developer = { key: "me", name: "Me" };
+  const s = await tv({ prepare: (api) => (morePages(api), api.setEntry("tampered-port", { developer })) });
+  const byRelease = async () => {
+    await openFilter(s);
+    for (let i = 0; i < 4; i++) await press(s, "DPadRight");
+    await s.until(async () => (await picks(s)).startsWith("Release date, oldest first"));
+    await closeFilter(s);
+    await s.page.locator(CHIPS, { hasText: "SNES" }).click();
+    await s.until(async () => (await tileNames(s)).includes("Tampered Port"));
+  };
+  const hint = s.page.getByText("Pick a console to sort by release date");
+  try {
+    await withYears(s.page);
+    await toDiscover(s);
+    await byRelease();
+    await s.page.locator('.tv-tile[aria-label="Tampered Port"]').click({ button: "right" });
+    await s.page.locator(".tv-details").getByRole("button", { name: "More by Me" }).click();
+    await s.until(async () => (await tileNames(s)).join() === "Tampered Port");
+    assert.equal(await picks(s), "Recently added, Not installed, By Me");
+    assert.equal(await hint.count(), 0);
+    assert.ok(appsAsked(s).some((r) => r.includes("developer=me") && r.includes("sort=added")));
+    await byRelease();
+    await openFilter(s);
+    await s.page.locator(".tv-dropdown li", { hasText: "Clear all filters" }).click();
+    await s.until(async () => (await picks(s)) === "Recently added, Not installed");
+    await s.until(async () => (await tileNames(s)).length > 3);
+    assert.equal(await hint.count(), 0);
+  } finally {
+    await s.close();
+  }
+});
+
 // ── The grid ─────────────────────────────────────────────────────────────────
 
 const columns = (s) => s.page.evaluate(() => {

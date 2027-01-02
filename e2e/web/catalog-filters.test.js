@@ -1,7 +1,6 @@
 /**
  * Discover's filters on the desktop and in TV mode, where what they find is past the catalog's first page: it shows at
- * once, with no Show more, as the site filters and not the launcher. Each list here has one match, on its second page
- * or later.
+ * once, with no Show more, as the site filters and not the launcher. No list here has a match on its first page.
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,6 +20,8 @@ const grid = (s) => s.page.locator("main article[data-slug]").evaluateAll((all) 
 const shows = (s, slugs) =>
   s.until(async () => JSON.stringify(await grid(s)) === JSON.stringify(slugs)).catch(async () => assert.deepEqual(await grid(s), slugs));
 const lists = (s, resource = "apps") => s.api.apiRequests().map((r) => new URL(r, "http://x")).filter((u) => u.pathname === `/api/v1/${resource}`);
+/** The list asked for with what `has` looks for was asked for once, from its start: nothing of it waited for Show more. */
+const onePage = (s, has) => assert.deepEqual(lists(s).filter((u) => has(u.searchParams)).map((u) => u.searchParams.get("cursor")), [null]);
 const removeFilter = (s, label) => s.page.getByRole("button", { name: `Remove filter ${label}`, exact: true });
 const tab = (s, name) => s.page.getByRole("group", { name: "Category" }).getByRole("button", { name, exact: true });
 const subtype = (s, name) => s.page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name, exact: true });
@@ -123,22 +124,25 @@ test("types saved on the account that no tab has show as one chip, with no tab p
 
 const HM = { key: "harbour-masters", name: "Harbour Masters" };
 
-test("a developer's name on an app's page opens everything of theirs, past the first page, with a chip to remove; their profile is a link of its own", async () => {
+test("a developer's name on an app's page opens what's theirs, past the first page, with a chip to remove; their profile is a link of its own", async () => {
   const s = await discover({
     prepare: (api) => {
       catalog(50, [{ developer: HM }])(api);
-      api.setEntry("test-port", { developer: HM });
-      api.setDetail("test-port", { developerBadges: { trusted: false, verified: true } });
+      api.setDetail("app-51", { developerBadges: { trusted: false, verified: true } });
     },
   });
   try {
-    await s.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    // Their one app, found by a search that finds others too: one app alone is the list opened from its page.
+    await s.page.getByLabel("Search the catalog").fill("App 5");
+    await s.until(async () => (await grid(s)).join() === "app-5,app-50,app-51");
+    await s.page.locator('main article[data-slug="app-51"] .card-open').click();
     const app = s.page.locator(".page-layer:not([hidden])");
     assert.match(await app.locator(".developer-profile").getAttribute("href"), /\/developers\/harbour-masters$/);
     await app.getByRole("button", { name: HM.name, exact: true }).click();
     await removeFilter(s, `By ${HM.name}`).waitFor();
-    await shows(s, ["test-port", "app-51"]);
-    assert.equal(lists(s).at(-1).searchParams.get("developer"), HM.key);
+    assert.equal(await s.page.getByLabel("Search the catalog").inputValue(), "");
+    await shows(s, ["app-51"]);
+    onePage(s, (p) => p.get("developer") === HM.key && !p.has("search"));
     // Kept while the player is elsewhere, its name too.
     await s.page.getByRole("button", { name: /^Library ?\d*$/ }).click();
     await s.page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
@@ -154,7 +158,6 @@ test("Linux and ARM64 finds the one app with a Linux ARM64 file, past the first 
     config: { os: "windows", arch: "x64" },
     prepare: (api) => {
       catalog(50, [{}, {}])(api);
-      api.setReleases("app-3", files("windows:arm64", "linux:x64"));
       api.setReleases("app-51", files("windows:arm64", "linux:x64"));
       api.setReleases("app-52", files("linux:arm64"));
     },
@@ -172,7 +175,7 @@ test("Linux and ARM64 finds the one app with a Linux ARM64 file, past the first 
     // Without the platform, every ARM64 app.
     await removeFilter(s, "Linux").click();
     await removeFilter(s, "Windows ARM64").waitFor();
-    await shows(s, ["app-3", "app-51"]);
+    await shows(s, ["app-51"]);
   } finally {
     await s.close();
   }
@@ -221,6 +224,8 @@ for (const [view, resource] of [["Apps", "apps"], ["Grouped by game", "games-cat
       await s.until(async () => (await top()) < 300);
       await s.until(() => lists(s, resource).some((u) => u.searchParams.get("kinds") === "recomp"));
       await subtype(s, "Source ports").click();
+      // The only card left, so it isn't the last list's.
+      await s.until(async () => (await shown()) === 1);
       const only = (slug) => s.page.locator(view === "Apps" ? `main article[data-slug="${slug}"]` : `[data-game-card="${slug}"]`);
       await only("app-62").waitFor();
       late();
@@ -264,20 +269,23 @@ const pickRow = async (s, name) => {
 };
 const summary = (s) => s.page.locator(".tv-filter-summary").getAttribute("aria-label");
 
-test("TV: Handhelds asks the catalog for them, more than it takes at once too, and finds the one on a later page", async () => {
+test("TV: Handhelds asks the catalog for them, more than it takes at once too, and finds the one app, on a later page", async () => {
   const maker = (brand, ids) => ids.map((id) => ({ id, name: id.toUpperCase(), brand }));
   const s = await tv({
     prepare: (api) => {
       // Nine handhelds, among their makers' home consoles: two questions.
       api.setConsoles([...maker("Nintendo", ["n64", "snes", "gb", "gbc", "gba", "vb", "nds", "3ds", "switch"]), ...maker("Sega", ["gg", "genesis"]), ...maker("PlayStation", ["psp", "ps1"])]);
-      catalog(50, [{ consoles: ["psp"] }, { consoles: ["gba"] }])(api);
+      catalog(50, [{ consoles: ["psp"] }])(api);
     },
   });
   try {
+    // With an app installed, the first page isn't a screenful, and Discover asks for the next by itself: that first, so
+    // everything asked from here on is for Handhelds.
+    await s.until(() => lists(s).some((u) => u.searchParams.has("cursor")));
     const before = lists(s).length;
     await s.tap("West");
     await pickRow(s, "Handhelds");
-    await tilesAre(s, ["App 52", "App 51"]).catch(() => tilesAre(s, ["App 51", "App 52"]));
+    await tilesAre(s, ["App 51"]);
     const asked = lists(s).slice(before).map((u) => (u.searchParams.get("consoles") ?? u.searchParams.get("console")).split(","));
     assert.deepEqual(asked.flat().sort(), ["3ds", "gb", "gba", "gbc", "gg", "nds", "psp", "switch", "vb"]);
     assert.ok(asked.length === 2 && asked.every((systems) => systems.length <= 8), JSON.stringify(asked));
@@ -324,11 +332,19 @@ test("TV: Category and Architecture open lists of their own, B goes back one, an
   }
 });
 
-test("TV: More by on a game's page opens its developer's games in Discover, the one past the first page too", async () => {
-  const s = await tv({ prepare: (api) => (catalog(50, [{ developer: HM }])(api), api.setEntry("tampered-port", { developer: HM })) });
+test("TV: More by on a game's page opens its developer's games in Discover, past the first page", async () => {
+  const s = await tv({ prepare: (api) => catalog(50, [{ developer: HM }])(api) });
   try {
     await s.page.locator(".tv-tile.focused").waitFor();
-    for (let i = 0; i < 6 && (await s.page.locator(".tv-tile.focused").getAttribute("aria-label")) !== "Tampered Port"; i++) {
+    // Their one app, found by a search that finds others too: one app alone is the list opened from its page.
+    await s.page.keyboard.press("/");
+    await s.page.locator(".tv-osk-field").waitFor();
+    await s.page.keyboard.type("App 5", { delay: 40 });
+    await s.until(async () => (await s.page.locator(".tv-osk-field").innerText()).includes("App 5"));
+    await s.page.keyboard.press("Enter");
+    await tilesAre(s, ["App 5", "App 50", "App 51"]);
+    await s.page.locator(".tv-tile.focused").waitFor();
+    for (let i = 0; i < 4 && (await s.page.locator(".tv-tile.focused").getAttribute("aria-label")) !== "App 51"; i++) {
       await s.tap("DPadRight");
       await s.page.waitForTimeout(100);
     }
@@ -340,7 +356,8 @@ test("TV: More by on a game's page opens its developer's games in Discover, the 
     for (let i = 0; i < at; i++) await s.tap("DPadRight");
     await s.tap("South");
     await details.waitFor({ state: "detached" });
-    await tilesAre(s, ["Tampered Port", "App 51"]);
+    await tilesAre(s, ["App 51"]);
+    onePage(s, (p) => p.get("developer") === HM.key && !p.has("search"));
     assert.match(await summary(s), new RegExp(`By ${HM.name}$`));
     await s.tap("West");
     await pickRow(s, `Only by ${HM.name}`);

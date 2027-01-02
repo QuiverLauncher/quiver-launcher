@@ -74,6 +74,13 @@ export const newDiscoverState = (): DiscoverState => ({
 
 /** The catalog's orders, and by release date, which Discover does itself (the catalog can't). */
 type DiscoverSort = Sort | "released" | "released-new";
+/** By release date: only for the consoles picked, as every game of theirs is loaded to be ordered. */
+const byRelease = (sort: DiscoverSort) => sort === "released" || sort === "released-new";
+
+/** Discover with every filter off, the account's saved ones too. The order stays, but for one that needs a console. */
+export const clearedDiscover = ({ sort, sortPicked, pages }: DiscoverState): DiscoverState => ({
+  ...newDiscoverState(), ...(byRelease(sort) ? {} : { sort, sortPicked }), pages, cleared: true,
+});
 
 /** How long Discover waits for the next press before it asks the catalog: a player stepping along the consoles asks for the one they stop on. */
 const STEP_PAUSE = 250;
@@ -343,7 +350,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
    * By release date: every game of the consoles picked is loaded and ordered here, as the catalog can't; not for the
    * whole catalog, which would mean looking up the year of every game in it.
    */
-  const byYear = sort === "released" || sort === "released-new";
+  const byYear = byRelease(sort);
   const pickConsole = byYear && onConsoles === null;
   const asked: Sort = byYear ? "name" : sort;
   const key = `${JSON.stringify(query)}|${search || asked}`;
@@ -487,10 +494,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     setForms((state.forms = nextForms));
     if (consoleId && !consolesMatching(known, nextMakers, nextForms).some((c) => c.id === consoleId)) showConsole(null);
   };
-  /** Every filter off, the account's saved ones too; the order stays. */
   const clearAll = () => {
-    Object.assign(state, { ...newDiscoverState(), sort: state.sort, sortPicked: state.sortPicked, pages: state.pages, cleared: true });
+    Object.assign(state, clearedDiscover(state));
     setCleared(true);
+    setPicked(state.sortPicked ? state.sort : null);
     setFilter(state.filter);
     setMakers(state.makers);
     setForms(state.forms);
