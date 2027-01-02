@@ -204,7 +204,8 @@ test("TV mode asks with the controller: down and up, A to use the folder, B for 
     await s.dialog.getByText(moved.places[0].path).waitFor();
     await s.tap("South");
     await s.until(async () => (await s.calls("saves_folder_put")).length === 1);
-    assert.equal(await s.dialog.count(), 0);
+    // It closes once the copy is in the folder.
+    await s.dialog.waitFor({ state: "detached" });
   } finally {
     await s.close();
   }
