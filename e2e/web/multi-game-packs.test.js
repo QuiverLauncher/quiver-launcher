@@ -179,6 +179,35 @@ test("App Page IncludedGamesGrid plays a sub-game with portGameId, pins it to Li
   }
 });
 
+test("the included games stay in their box, above what's under it, even where WebKit makes the box's grid taller than what's in it", async () => {
+  const own = await openApp({
+    state: { library: [{ id: "entry_test-remake", slug: "test-remake", addedAt: 1 }] },
+    prepare: (api) => api.setEntry("test-remake", { projectName: "G1R Deluxe", games: g1rGames }),
+  });
+  try {
+    await own.page.locator('article[data-slug="test-remake"] .card-open').first().click();
+    await own.page.locator(".included-game-card").first().waitFor();
+    for (const width of [1720, 1280, 760]) {
+      await own.page.setViewportSize({ width, height: 860 });
+      // macOS 14's WebKit lays the rows out in a taller grid than the one it then draws. The WebKit here doesn't, so
+      // the second time the grid is made taller by hand, and the games are still to end where the box did.
+      for (const taller of [0, 600]) {
+        const at = await own.page.evaluate((taller) => {
+          const box = document.querySelector(".included-games");
+          box.style.height = "";
+          const end = box.getBoundingClientRect().bottom;
+          if (taller) box.style.height = `${box.offsetHeight + taller}px`;
+          return { end, games: box.lastElementChild.getBoundingClientRect().bottom };
+        }, taller);
+        assert.ok(at.games <= at.end, `at ${width}${taller ? ", taller" : ""}: the games end at ${at.games}, their box at ${at.end}`);
+      }
+    }
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
 test("edition_of port prompts Which edition do you have and launches the chosen edition", async () => {
   const own = await openApp({
     state: {

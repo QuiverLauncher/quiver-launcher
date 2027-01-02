@@ -56,9 +56,10 @@ export function IncludedGamesGrid({
   const titleText = heading ?? plural(games.length, { one: "Includes # game", other: "Includes # games" });
   const descText = description ?? t`One download covers every game listed here.`;
 
+  // content-start: macOS 14's WebKit otherwise stretches the rows past the section, over what's under it.
   return (
     <section
-      className={`included-games grid gap-3.5 rounded-xl border border-line bg-panel p-4 sm:p-5 ${className}`.trim()}
+      className={`included-games grid content-start gap-3.5 rounded-xl border border-line bg-panel p-4 sm:p-5 ${className}`.trim()}
       aria-label={titleText}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

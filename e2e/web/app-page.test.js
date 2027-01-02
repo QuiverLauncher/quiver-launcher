@@ -243,6 +243,36 @@ test("the app's header stays above its tabs, at every width, even where WebKit m
   }
 });
 
+test("the media window's thumbnails keep their height, even where WebKit makes their grid taller than what's in it", async () => {
+  const own = await openApp({ state: installed });
+  try {
+    await own.page.locator('article[data-slug="test-port"] .card-open').first().click();
+    for (const width of [1720, 1280, 760]) {
+      await own.page.setViewportSize({ width, height: 860 });
+      await own.page.getByRole("button", { name: "Open full media gallery" }).click();
+      const list = own.page.getByRole("listbox", { name: "Choose video" });
+      await list.waitFor();
+      // As with the header above: macOS 14's WebKit stretches the row by itself, the WebKit here only once the grid
+      // is made taller by hand.
+      for (const taller of [0, 500]) {
+        const at = await list.evaluate((grid, taller) => {
+          if (taller) grid.style.height = `${grid.offsetHeight + taller}px`;
+          const tile = grid.querySelector("button");
+          const height = (part) => part.getBoundingClientRect().height;
+          // The picture and the lines under it, and the tile's two borders.
+          return { tile: height(tile), content: [...tile.children].reduce((sum, part) => sum + height(part), 2) };
+        }, taller);
+        assert.ok(Math.abs(at.tile - at.content) <= 1, `at ${width}${taller ? ", taller" : ""}: a thumbnail is ${at.tile} tall, what's in it ${at.content}`);
+      }
+      await own.page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+      await list.waitFor({ state: "detached" });
+    }
+    assert.deepEqual(own.errors, []);
+  } finally {
+    await own.close();
+  }
+});
+
 test("a broken hero banner image unmounts cleanly instead of showing a broken image icon", async () => {
   const own = await openApp({
     state: {
