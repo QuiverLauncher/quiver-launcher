@@ -10,7 +10,7 @@ import { msg, t } from "@lingui/core/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import {
   AI_FILTERS, ARCHS, CATEGORIES, RELEASE_FORMATS, SUBTYPES, VERDICTS, categoryOf, withCategory,
-  type Arch, type CatalogFilters, type Category, type Genre, type ProjectType, type ReleaseFormat, type Subtype, type Verdict,
+  type Arch, type CatalogFilters, type CatalogOffers, type Category, type Feature, type Genre, type ProjectType, type ReleaseFormat, type Subtype, type Verdict,
 } from "@quiverlauncher/api";
 import { Check, Gamepad2, SlidersHorizontal, X } from "lucide-react";
 import { genreLabel } from "./game";
@@ -60,6 +60,24 @@ export const AI_LABELS: Record<(typeof AI_FILTERS)[number], MessageDescriptor> =
   "no-ai": msg`Hide any AI use`,
 };
 
+/** The features picked by themselves, each of which an app must have. */
+const ABILITIES = ["retroachievements", "save-states", "portable"] as const satisfies readonly Feature[];
+/** What an app can need and a player may not have, so it can be left out. */
+const NEEDS = ["vr-only", "dual-screen-only"] as const satisfies readonly Feature[];
+export const ABILITY_LABELS: Record<(typeof ABILITIES)[number], MessageDescriptor> = {
+  retroachievements: msg({ message: "RetroAchievements", comment: "Catalog filter: apps that work with the RetroAchievements service. A name, not translated" }),
+  "save-states": msg({ message: "Quick save or save state", comment: "Catalog filter: apps where the player can save at any moment" }),
+  portable: msg({ message: "Portable", comment: "Catalog filter: apps that keep all their files in their own folder" }),
+};
+export const NEED_LABELS: Record<(typeof NEEDS)[number], MessageDescriptor> = {
+  "vr-only": msg({ message: "Hide VR only", comment: "Catalog filter: leaves out apps that can't be played without a VR headset" }),
+  "dual-screen-only": msg({ message: "Hide dual screen only", comment: "Catalog filter: leaves out apps that can't be played without two screens" }),
+};
+export const SUPPORT_LABELS: Record<"vr" | "dualScreen", MessageDescriptor> = {
+  vr: msg({ message: "Supports VR / XR", comment: "Catalog filter that's on: apps that can be played with a VR or XR headset, or need one" }),
+  dualScreen: msg({ message: "Supports dual screen", comment: "Catalog filter that's on: apps that can use two screens, or need them" }),
+};
+
 /** A processor's name, after its platform's when the list is for that one: "Linux ARM64". */
 export const archLabel = (arch: Arch, platform?: string) => {
   const name = i18n._(ARCH_LABELS[arch]);
@@ -102,7 +120,7 @@ export type ActiveFilter<F> = { id: string; label: string; without: F };
 
 /** Each filter that's on, one for each thing picked, in the same order wherever they're named. */
 export function activeFilters<F extends Filters>(filters: F, names: FilterNames): ActiveFilter<F>[] {
-  const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
+  const each = <K extends "consoles" | "genres" | "archs" | "formats" | "verdicts" | "features" | "excludeFeatures">(key: K, label: (value: string) => string): ActiveFilter<F>[] => {
     const picked = (filters[key] ?? []) as readonly string[];
     return picked.map((value) => {
       const left = picked.filter((v) => v !== value);
@@ -124,17 +142,25 @@ export function activeFilters<F extends Filters>(filters: F, names: FilterNames)
     ...each("archs", (a) => archLabel(a as Arch, names.platform)),
     ...each("formats", named(RELEASE_FORMAT_LABELS)),
     ...(filters.setup ? [{ id: "setup", label: t`Easy setup`, without: { ...filters, setup: undefined } }] : []),
+    ...each("features", named(ABILITY_LABELS)),
+    ...(["vr", "dualScreen"] as const).flatMap((key) => (filters[key] ? [{ id: key, label: i18n._(SUPPORT_LABELS[key]), without: { ...filters, [key]: undefined } }] : [])),
+    ...each("excludeFeatures", named(NEED_LABELS)),
     ...(filters.ai ? [{ id: "ai", label: i18n._(AI_LABELS[filters.ai]), without: { ...filters, ai: undefined } }] : []),
     ...each("verdicts", named(VERDICT_LABELS)),
   ];
 }
+
+/** How many of the "More filters" panel's filters are on. Each feature is one of its own, as an app must pass them all. */
+export const panelFiltersOn = (f: Filters) =>
+  [f.archs?.length, f.formats?.length, f.setup, f.ai, f.verdicts?.length, f.vr, f.dualScreen, ...(f.features ?? []), ...(f.excludeFeatures ?? [])].filter(Boolean).length;
 
 export type FilterGroup = {
   id: string;
   label: string;
   /** Under its choices, what they mean. */
   hint?: string;
-  options: { value: string; label: string }[];
+  /** `line`: the one of the group's lines it's on, by name; `name`: what it's called away from that line. */
+  options: { value: string; label: string; line?: string; name?: string }[];
   picked: readonly string[];
   /** One choice at a time: picking another takes its place. */
   one?: boolean;
@@ -146,14 +172,27 @@ export type FilterGroup = {
 };
 
 /**
- * The "More filters" panel's groups over `filters`: Runs on, Download format, Setup, Reviews and AI use. `archs`: the processors the site can filter by (its facets' `architectures`); none leaves Runs on out.
+ * The "More filters" panel's groups over `filters`: Runs on, Download format, Features, VR and dual screen, Reviews and AI use.
+ * `offers`: what the site can filter by, from its facets; a choice it can't answer isn't there, nor a group with none.
  */
-export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next: F) => void, { archs = [] }: { archs?: readonly Arch[] } = {}): FilterGroup[] {
+export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next: F) => void, offers: CatalogOffers = {}): FilterGroup[] {
   const options = <T extends string>(values: readonly T[], labels: Record<T, MessageDescriptor>) => values.map((value) => ({ value, label: i18n._(labels[value]) }));
   // Every choice picked is the same as none, but not for processors: apps whose files say none are out of them all.
   const set = (key: "archs" | "formats" | "verdicts", all: number) => (picked: string[]) =>
     onChange({ ...filters, [key]: picked.length && (key === "archs" || picked.length < all) ? picked : undefined });
-  const offered = ARCHS.filter((a) => archs.includes(a) || filters.archs?.includes(a));
+  const offered = ARCHS.filter((a) => offers.architectures?.includes(a) || filters.archs?.includes(a));
+  const has = (feature: Feature) => offers.features?.includes(feature) || filters.features?.includes(feature) || filters.excludeFeatures?.includes(feature);
+  const abilities = ABILITIES.filter(has);
+  const supports = (key: "vr" | "dualScreen") => offers[key]?.includes("supported") || filters[key];
+  const screens = [
+    { key: "vr", need: "vr-only", line: t({ message: "VR / XR", comment: "Catalog filter: virtual and mixed reality headsets" }) },
+    { key: "dualScreen", need: "dual-screen-only", line: t({ message: "Dual screen", comment: "Catalog filter: devices with two screens, such as some handhelds" }) },
+  ] as const;
+  const onScreens = screens.flatMap(({ key, need, line }) => [
+    ...(supports(key) ? [{ value: key, label: t({ message: "Supports it", comment: "After VR / XR or Dual screen: apps that can use it, or need it" }), line, name: i18n._(SUPPORT_LABELS[key]) }] : []),
+    ...(has(need) ? [{ value: need, label: i18n._(NEED_LABELS[need]), line }] : []),
+  ]);
+  const some = <T,>(values: T[]) => (values.length ? values : undefined);
   return [
     ...(offered.length
       ? [
@@ -175,14 +214,30 @@ export function moreFilterGroups<F extends Filters>(filters: F, onChange: (next:
       onChange: set("formats", RELEASE_FORMATS.length),
     },
     {
-      id: "setup",
-      label: t({ message: "Setup", comment: "Catalog filter: how much there is to do before an app runs" }),
+      id: "features",
+      label: t({ message: "Features", comment: "Catalog filter: what an app can do. An app must have every one picked" }),
       hint: t`Easy setup: Quiver Launcher finds your copy of the game and puts it where the app needs it.`,
-      options: [{ value: "easy", label: t`Easy setup only` }],
-      picked: filters.setup ? [filters.setup] : [],
-      one: true,
-      onChange: ([setup]) => onChange({ ...filters, setup: setup as F["setup"] }),
+      options: [{ value: "easy", label: t`Easy setup` }, ...options(abilities, ABILITY_LABELS)],
+      picked: [...(filters.setup ? ["easy"] : []), ...(filters.features ?? [])],
+      onChange: (picked) => onChange({ ...filters, setup: picked.includes("easy") ? "easy" : undefined, features: some(ABILITIES.filter((f) => picked.includes(f))) }),
     },
+    ...(onScreens.length
+      ? [
+          {
+            id: "screens",
+            label: t({ message: "VR and dual screen", comment: "Catalog filter: apps for a VR headset or for two screens" }),
+            options: onScreens,
+            picked: [...screens.flatMap(({ key }) => (filters[key] ? [key] : [])), ...(filters.excludeFeatures ?? [])],
+            onChange: (picked: string[]) =>
+              onChange({
+                ...filters,
+                vr: picked.includes("vr") ? "supported" : undefined,
+                dualScreen: picked.includes("dualScreen") ? "supported" : undefined,
+                excludeFeatures: some(NEEDS.filter((f) => picked.includes(f))),
+              }),
+          },
+        ]
+      : []),
     {
       id: "verdicts",
       label: t({ message: "Reviews", comment: "Catalog filter for what players say about an app" }),
@@ -239,38 +294,54 @@ function FilterCell({ id, label, children }: { id: string; label: string; childr
   );
 }
 
-/** One filter's choices, as pills. `touch`: large enough for a finger, in the sheet. */
+/** One filter's choices, as pills, on lines of their own where they have them. `touch`: large enough for a finger, in the sheet. */
 function FilterChoices({ group: { id, label, hint, options, picked, one, max, short, onChange }, touch }: { group: FilterGroup; touch?: boolean }) {
   const [all, setAll] = useState(false);
   const shown = all || !short || options.length <= short ? options : options.filter((o, i) => i < short || picked.includes(o.value));
   const full = max !== undefined && picked.length >= max;
+  const lines = [...new Set(options.flatMap((o) => o.line ?? []))];
+  const gap = touch ? "gap-2" : "gap-1.5";
+  const choice = ({ value, label: name }: FilterGroup["options"][number]) => {
+    const on = picked.includes(value);
+    // In the options' order, whichever order they were picked in, so the same picks are the same list.
+    const next = one ? (on ? [] : [value]) : options.map((o) => o.value).filter((v) => (v === value ? !on : picked.includes(v)));
+    return (
+      <button
+        key={value}
+        type="button"
+        aria-pressed={on}
+        disabled={full && !on}
+        onClick={() => onChange(next)}
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-left transition-colors disabled:cursor-default disabled:opacity-50 ${touch ? "min-h-11 min-w-11 justify-center px-4 py-1.5 text-sm" : "min-h-[30px] px-3 py-1 text-[13px]"} ${FOCUS} ${pill(on)}`}
+      >
+        {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
+        {name}
+      </button>
+    );
+  };
   return (
     <FilterCell id={id} label={label}>
-      <div className={`flex flex-wrap ${touch ? "gap-2" : "gap-1.5"}`}>
-        {shown.map(({ value, label: name }) => {
-          const on = picked.includes(value);
-          // In the options' order, whichever order they were picked in, so the same picks are the same list.
-          const next = one ? (on ? [] : [value]) : options.map((o) => o.value).filter((v) => (v === value ? !on : picked.includes(v)));
-          return (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={on}
-              disabled={full && !on}
-              onClick={() => onChange(next)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-left transition-colors disabled:cursor-default disabled:opacity-50 ${touch ? "min-h-11 min-w-11 justify-center px-4 py-1.5 text-sm" : "min-h-[30px] px-3 py-1 text-[13px]"} ${FOCUS} ${pill(on)}`}
-            >
-              {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
-              {name}
+      {lines.length ? (
+        <div className={`grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 ${touch ? "gap-y-3" : "gap-y-2"}`}>
+          {lines.map((line) => (
+            <div key={line} role="group" aria-label={line} className="col-span-2 grid grid-cols-subgrid items-baseline">
+              <span className={`text-text-2 ${touch ? "text-sm" : "text-[13px]"}`} aria-hidden="true">
+                {line}
+              </span>
+              <div className={`flex flex-wrap ${gap}`}>{shown.filter((o) => o.line === line).map(choice)}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={`flex flex-wrap ${gap}`}>
+          {shown.map(choice)}
+          {shown.length < options.length && (
+            <button type="button" className={`cursor-pointer rounded-full px-3 font-medium text-accent hover:bg-accent-soft ${touch ? "min-h-11 text-sm" : "min-h-[30px] text-[13px]"} ${FOCUS}`} onClick={() => setAll(true)}>
+              {t({ message: `Show all ${options.length}`, comment: "Under a filter's first few choices, such as systems: shows the rest" })}
             </button>
-          );
-        })}
-        {shown.length < options.length && (
-          <button type="button" className={`cursor-pointer rounded-full px-3 font-medium text-accent hover:bg-accent-soft ${touch ? "min-h-11 text-sm" : "min-h-[30px] text-[13px]"} ${FOCUS}`} onClick={() => setAll(true)}>
-            {t({ message: `Show all ${options.length}`, comment: "Under a filter's first few choices, such as systems: shows the rest" })}
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       {hint && <p className="mt-2 mb-0 text-xs leading-normal text-muted">{hint}</p>}
     </FilterCell>
   );

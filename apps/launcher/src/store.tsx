@@ -7,7 +7,7 @@
  */
 import { createContext, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { msg, plural, t } from "@lingui/core/macro";
-import { ARCHS, ApiError, createClient, createGithub, createGitlab, createProviders, githubAsset, githubProvider, githubRepository, parseRepository, toRef, type Arch, type Asset, type Client, type Console, type Entry, type Github, type Gitlab, type Os, type HistoryRelease, type Release, type SetupFile, type ReleaseScan, type ReleaseStatus, type UnverifiedRelease, type Verified, type Withdrawn, type Providers, type RepositoryRef } from "@quiverlauncher/api";
+import { ApiError, createClient, createGithub, createGitlab, createProviders, githubAsset, githubProvider, githubRepository, offersOf, parseRepository, toRef, type Asset, type CatalogOffers, type Client, type Console, type Entry, type Github, type Gitlab, type Os, type HistoryRelease, type Release, type SetupFile, type ReleaseScan, type ReleaseStatus, type UnverifiedRelease, type Verified, type Withdrawn, type Providers, type RepositoryRef } from "@quiverlauncher/api";
 import type { HiddenApp } from "./browse-hidden";
 import type { TvSettings } from "./tv/settings";
 import { programHints } from "./tv/programs/programs";
@@ -407,8 +407,12 @@ export type Launcher = {
   consoleNames: Record<string, string>;
   /** How many apps the catalog has, the number the website's Browse shows (from the facets read anyway); undefined until known. */
   catalogTotal: number | undefined;
-  /** The processors the site can filter its catalog by (from the facets); none from a site that can't, which would answer with every app. */
-  catalogArchs: Arch[];
+  /** What the site can filter and order its catalog by (from its facets); nothing from a site that can't, which would answer with every app. */
+  catalogOffers: CatalogOffers;
+  /** Whether the site has said so since the launcher opened. Until then they're the ones it had last time: shown to pick from, but no list is asked for by them (confirmOffers). */
+  offersConfirmed: boolean;
+  /** What the site offers, from itself: asked for again if it couldn't answer before. */
+  confirmOffers: () => Promise<CatalogOffers>;
   /** An entry from the site (Browse's, or a game's ports) less the tags hidden here, as `catalog`'s are. */
   withShownTags: <E extends Pick<Entry, "id" | "tags">>(entry: E) => E;
   library: LibraryItem[];
@@ -2512,24 +2516,24 @@ async function portFilesAsked(entry: Entry | undefined, saved: Install, setupFil
 }
 
 const FACETS_CACHE_KEY = "quiver.facetsCache";
-type CachedFacets = { consoles: Console[]; total?: number; archs?: Arch[] };
+type CachedFacets = { consoles: Console[]; total?: number; offers?: CatalogOffers };
 
 function readCachedFacets(): CachedFacets {
   try {
     const raw = localStorage.getItem(FACETS_CACHE_KEY);
     if (!raw) return { consoles: [] };
-    const parsed = JSON.parse(raw) as { consoles?: unknown; total?: unknown; archs?: unknown };
+    const parsed = JSON.parse(raw) as { consoles?: unknown; total?: unknown; offers?: unknown };
     const consoles = Array.isArray(parsed.consoles) ? (parsed.consoles as Console[]) : [];
     const total = typeof parsed.total === "number" && parsed.total > 0 ? parsed.total : undefined;
-    return { consoles, total, archs: Array.isArray(parsed.archs) ? ARCHS.filter((a) => (parsed.archs as unknown[]).includes(a)) : undefined };
+    return { consoles, total, offers: (parsed.offers ?? {}) as CatalogOffers };
   } catch {
     return { consoles: [] };
   }
 }
 
-function writeCachedFacets(consoles: Console[], total?: number, archs?: Arch[]) {
+function writeCachedFacets(consoles: Console[], total?: number, offers?: CatalogOffers) {
   try {
-    localStorage.setItem(FACETS_CACHE_KEY, JSON.stringify({ consoles, ...(total ? { total } : {}), ...(archs ? { archs } : {}) }));
+    localStorage.setItem(FACETS_CACHE_KEY, JSON.stringify({ consoles, ...(total ? { total } : {}), offers }));
   } catch {
     // Private/restricted storage.
   }
@@ -2745,22 +2749,35 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const releasesOf = (app: Pick<CustomApp, "provider" | "host" | "repository">) => providers.releases(app);
   const initialFacets = useMemo(readCachedFacets, []);
   const [consoles, setConsoles] = useState<Console[]>(initialFacets.consoles);
-  const [catalogArchs, setCatalogArchs] = useState<Arch[]>(initialFacets.archs ?? []);
+  const [catalogOffers, setCatalogOffers] = useState<CatalogOffers>(initialFacets.offers ?? {});
+  const [offersConfirmed, setOffersConfirmed] = useState(false);
   const [catalogTotal, setCatalogTotal] = useState<number | undefined>(initialFacets.total);
-  useEffect(
-    () =>
-      void client.facets().then(
-        (f) => {
-          setConsoles((prev) => (sameConsoles(prev, f.consoles) ? prev : f.consoles));
-          const nextTotal = typeof f.total === "number" && f.total > 0 ? f.total : undefined;
-          if (nextTotal !== undefined) setCatalogTotal((prev) => (prev === nextTotal ? prev : nextTotal));
-          setCatalogArchs((prev) => (prev.join() === (f.architectures ?? []).join() ? prev : (f.architectures ?? [])));
-          writeCachedFacets(f.consoles, nextTotal, f.architectures);
-        },
-        () => {},
-      ),
-    [client],
-  );
+  // The facets asked for, once for each client unless they fail.
+  const facetsAsked = useRef<{ client: Client; offers: Promise<CatalogOffers> } | null>(null);
+  const confirmOffers = useCallback(() => {
+    if (facetsAsked.current?.client === client) return facetsAsked.current.offers;
+    const offers = client.facets().then(
+      (f) => {
+        const now = offersOf(f);
+        // Another client's by now: its own answer has the say.
+        if (facetsAsked.current?.client !== client) return now;
+        setConsoles((prev) => (sameConsoles(prev, f.consoles) ? prev : f.consoles));
+        const nextTotal = typeof f.total === "number" && f.total > 0 ? f.total : undefined;
+        if (nextTotal !== undefined) setCatalogTotal((prev) => (prev === nextTotal ? prev : nextTotal));
+        setCatalogOffers((prev) => (sameValue(prev, now) ? prev : now));
+        setOffersConfirmed(true);
+        writeCachedFacets(f.consoles, nextTotal, now);
+        return now;
+      },
+      (error) => {
+        if (facetsAsked.current?.client === client) facetsAsked.current = null;
+        throw error;
+      },
+    );
+    facetsAsked.current = { client, offers };
+    return offers;
+  }, [client]);
+  useEffect(() => void confirmOffers().catch(() => {}), [confirmOffers]);
   const consoleNames = useMemo(() => Object.fromEntries(consoles.map((c) => [c.id, c.name])), [consoles]);
   const [allCollections, setCollections] = useState(saved.collections);
   const collections = useMemo(() => allCollections.filter((c) => !c.removed).sort((a, b) => a.order - b.order), [allCollections]);
@@ -4634,7 +4651,9 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     consoles,
     consoleNames,
     catalogTotal,
-    catalogArchs,
+    catalogOffers,
+    offersConfirmed,
+    confirmOffers,
     withShownTags,
     collections,
     saveCollection: (c) => {

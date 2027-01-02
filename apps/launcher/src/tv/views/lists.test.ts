@@ -54,6 +54,18 @@ describe("discoverApps", () => {
     for (const pages of [catalog, unlisted]) expect(discoverApps(got, pages, "all", undefined, kept, kept).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
   });
 
+  it("places the library's games where the catalog lists them in an order only it knows, and one it doesn't list last, once it's all there", () => {
+    const byStars = [app("new", "notInstalled"), app("installed", "installed"), app("mine", "notInstalled", { title: "As the library has it" }), app("last", "notInstalled")];
+    const all = (pages: TvApp[], whole: boolean) => discoverApps(library, pages, "all", undefined, undefined, undefined, { order: "catalog", whole });
+    expect(all(byStars.slice(0, 2), false).map((a) => a.id)).toEqual(["new"]);
+    expect(all(byStars, false).map((a) => a.id)).toEqual(["new", "mine", "last"]);
+    expect(all(byStars, true).map((a) => a.id)).toEqual(["new", "mine", "last", "ps"]);
+    expect(all(byStars, true)[1]).toBe(library[0]);
+    // One got during this visit stays where it was, from the library or not.
+    const got = [...library.map((a) => (a.id === "mine" ? { ...a, state: "downloading" as const } : a)), app("new", "downloading")];
+    expect(discoverApps(got, byStars, "all", undefined, new Set(["mine", "new"]), new Set(["mine"]), { order: "catalog" }).map((a) => a.id)).toEqual(["new", "mine", "last"]);
+  });
+
   it("narrows the library's games by the filters, and leaves the catalog's as it narrowed them", () => {
     const onPs = (a: TvApp) => a.consoles.includes("ps1");
     expect(discoverApps(library, catalog, "inLibrary", onPs).map((a) => a.id)).toEqual(["ps"]);

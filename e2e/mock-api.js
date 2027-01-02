@@ -166,6 +166,10 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const catalogQueries = [];
   /** Whether the site is one from before its catalog could be asked for a processor (setOldCatalog). */
   let oldCatalog = false;
+  /** Whether it takes `vr=supported` and `dualScreen=supported` (setAnyOf). */
+  let anyOf = true;
+  /** Whether its facets fail (setFacetsDown). */
+  let facetsDown = false;
   /** Catalog requests to answer late (holdBack). */
   const heldBack = [];
   /** Whether the site is one from before feedback could be asked for by verdict and order (setOldReviews). */
@@ -258,8 +262,9 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const gameGenresOf = (g) => [...new Set([...(g.genres ?? []), ...(g.themes ?? [])].map((v) => GENRE_MAP[v.toLowerCase()] ?? v.toLowerCase()).filter((v) => GENRES.includes(v)))];
   const ARCHS = ["x64", "x86", "arm64", "arm"];
   const KINDS = ["recomp", "sourcePort", "recreation"];
+  const FEATURES = ["retroachievements", "save-states", "portable", "vr-only", "vr-support", "dual-screen-only", "dual-screen-support"];
   /** The filters that take a list, and what may be in each: as the site, anything else is refused (INVALID_FILTER). */
-  const LISTS = { projectTypes: ["port", "tool", "emulator", "game"], platforms: OS, verdicts: VERDICTS, formats: FORMATS, genres: GENRES, archs: ARCHS, kinds: KINDS };
+  const LISTS = { projectTypes: ["port", "tool", "emulator", "game"], platforms: OS, verdicts: VERDICTS, formats: FORMATS, genres: GENRES, archs: ARCHS, kinds: KINDS, features: FEATURES, excludeFeatures: FEATURES };
   /** A port's kind, by the site's rule (convex/portKinds.ts): either form of a tag, then the name. */
   const kindOf = (e) => {
     if (e.projectType !== "port") return undefined;
@@ -291,7 +296,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       (!a.setup || Boolean(e.launcher?.setupFiles?.length)) &&
       (!verdicts.length || verdicts.includes(verdictOf(e))) &&
       (!formats.length || Boolean(e.releaseFormats?.some((f) => formats.includes(f)))) &&
-      (!a.developer || developer === a.developer)
+      (!a.developer || developer === a.developer) &&
+      // What an app can do: every one of `features`, none of `excludeFeatures`, and for VR or a second screen either of its two.
+      (a.features ?? []).every((f) => e.features?.includes(f)) &&
+      !(a.excludeFeatures ?? []).some((f) => e.features?.includes(f)) &&
+      (!a.vr || Boolean(e.features?.some((f) => f.startsWith("vr-")))) &&
+      (!a.dualScreen || Boolean(e.features?.some((f) => f.startsWith("dual-screen-"))))
     );
   };
   const verdictOf = (e) => {
@@ -309,13 +319,13 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const ARGS = {
     "catalog:list": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
-      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", developer: "string", hideDevelopers: "array",
+      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars"], ai: ["no-generated", "no-ai"], setup: ["easy"],
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], developer: "string", hideDevelopers: "array",
     },
     "catalog:listGames": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
-      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", developer: "string", hideDevelopers: "array",
+      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], developer: "string", hideDevelopers: "array",
     },
     "catalog:detail": { slug: "string!" },
     "catalog:readme": { slug: "string!" },
@@ -361,6 +371,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           (!wantedGenres.length || Boolean(e.genres?.some((g) => wantedGenres.includes(g)))) &&
           passes(e, a),
       );
+      if (a.sort === "stars") items.sort((x, y) => (y.stars ?? 0) - (x.stars ?? 0));
       return page(items.map(withVersion), a.paginationOpts);
     },
     "catalog:listGames": (a) => {
@@ -368,6 +379,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles?.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
       const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
+      const starred = new Map(entries.map((e) => [e.id, e.stars]));
       const matchingEntries = entries
         .filter(
           (e) =>
@@ -381,6 +393,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       // An added app's own game (addApps), which games() doesn't list.
       for (const e of matchingEntries)
         for (const g of e.games) allGames[g.slug] ??= { game: { ...g, originalSystems: e.consoles }, apps: [e.slug] };
+      const starsOf = (game) => Math.max(...matchingEntries.filter((e) => game.appIds.includes(e.id)).map((e) => starred.get(e.id) ?? 0));
       const grouped = [];
       for (const [slug, info] of Object.entries(allGames)) {
         if (info.malformed) continue;
@@ -419,6 +432,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         });
       }
       if (a.sort === "name") grouped.sort((x, y) => x.title.localeCompare(y.title));
+      else if (a.sort === "stars") grouped.sort((x, y) => starsOf(y) - starsOf(x));
       else if (a.sort === "ways") grouped.sort((x, y) => y.appCount - x.appCount || x.title.localeCompare(y.title));
       return page(grouped, a.paginationOpts);
     },
@@ -507,7 +521,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         );
       return page(all.sort((a, b) => b.releasedAt - a.releasedAt), paginationOpts);
     },
-    "catalog:facets": () => ({ total: entries.length, consoles, ...(oldCatalog ? {} : { architectures: ARCHS, portKinds: KINDS }) }),
+    "catalog:facets": () => ({ total: entries.length, consoles, ...(oldCatalog ? {} : { architectures: ARCHS, portKinds: KINDS, features: FEATURES, sorts: ["added", "updated", "rating", "stars", "name"], ...(anyOf ? { vr: ["supported"], dualScreen: ["supported"] } : {}) }) }),
     "catalog:matchingGames": ({ search }) => {
       const text = search.trim();
       if (text.length < 2) return [];
@@ -887,8 +901,8 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const given = (...names) => Object.fromEntries(names.flatMap((n) => (p.get(n) ? [[n, p.get(n)]] : [])));
       // The catalog's filters, for its apps and its games. One from before processors ignores them, and answers with every app.
       const listing = {
-        ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre", "developer", ...(oldCatalog ? [] : ["arch"])),
-        ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres", "kinds", "hideDevelopers", ...(oldCatalog ? [] : ["archs"])].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))),
+        ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre", "developer", ...(oldCatalog ? [] : ["arch", "vr", "dualScreen"])),
+        ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres", "kinds", "hideDevelopers", ...(oldCatalog ? [] : ["archs", "features", "excludeFeatures"])].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))),
       };
       const route =
         resource === "apps" && !slug
@@ -922,6 +936,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       catalogQueries.push({ path, args });
       const waiting = heldBack.findIndex((h) => h.matches({ path, args }));
       if (waiting >= 0) await heldBack.splice(waiting, 1)[0].until;
+      if (facetsDown && path === "catalog:facets") return send({ error: { code: "UNAVAILABLE", message: "Try again later" } }, 503);
       let value;
       try {
         validate(path, args);
@@ -969,7 +984,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       ...(gameIcon ? { artworkFromGame: true } : {}),
     };
   };
-  const withVersion = (e) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
+  const withVersion = ({ features: _features, stars: _stars, ...e }) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
   publishMod({ name: "Mod_Core", version: "1.0.0", description: "What other mods need.", files: { "ModCore.nrm": "core" } });
@@ -1032,7 +1047,11 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     catalogQueries: () => catalogQueries,
     /** Every catalog API request's path and query, oldest first, whether or not the site has that route. */
     apiRequests: () => apiRequests,
-    /** Makes the site one that doesn't know processors: its facets don't list them, and it ignores them in a query. */
+    /** Whether the site takes vr=supported and dualScreen=supported, and says so; on unless a test says otherwise. */
+    setAnyOf: (on) => (anyOf = on),
+    /** Makes the site's facets fail (503) until called with false, while its lists still answer. */
+    setFacetsDown: (down = true) => (facetsDown = down),
+    /** Makes the site one that doesn't know processors or features: its facets don't list them, and it ignores them in a query. */
     setOldCatalog: (old = true) => (oldCatalog = old),
     /** Answers the next catalog request that `matches` ({ path, args }) only once the returned function is called. */
     holdBack(matches) {

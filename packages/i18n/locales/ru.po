@@ -2417,6 +2417,11 @@ msgstr ""
 msgid "Another Proton…"
 msgstr "Другой Proton…"
 
+#. Discover's Filter: nothing picked under Features, or under VR and dual screen
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Any"
+msgstr ""
+
 #. Discover's Filter: no processor picked
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any architecture"
@@ -5522,6 +5527,11 @@ msgstr ""
 msgid "Drop a track onto another group on the left to move it."
 msgstr ""
 
+#. Catalog filter: devices with two screens, such as some handhelds
+#: ../ui/src/catalog-filters.tsx
+msgid "Dual screen"
+msgstr ""
+
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "e.g. --fullscreen"
 msgstr "например, --fullscreen"
@@ -5588,10 +5598,6 @@ msgstr "Простая настройка"
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Easy setup files"
 msgstr ""
-
-#: ../ui/src/catalog-filters.tsx
-msgid "Easy setup only"
-msgstr "Только простая настройка"
 
 #: ../ui/src/catalog-filters.tsx
 #: ../ui/src/index.tsx
@@ -5840,7 +5846,9 @@ msgstr "Рекомендуемые"
 msgid "Featured apps"
 msgstr ""
 
+#. Catalog filter: what an app can do. An app must have every one picked
 #: ../../apps/launcher/src/App.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Features"
 msgstr ""
 
@@ -6339,6 +6347,14 @@ msgstr ""
 msgid "Games"
 msgstr "Игры"
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Games in your library can't be filtered by this yet"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Games in your library can't be sorted by stars yet"
+msgstr ""
+
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Games the catalog doesn't place on a console are under Other. Pick their console here."
 msgstr "Игры, которым каталог не назначил консоль, находятся в «Другое». Выберите им консоль здесь."
@@ -6682,6 +6698,10 @@ msgid "Hidden apps"
 msgstr "Скрытые приложения"
 
 #: ../../apps/launcher/src/App.tsx
+msgid "Hidden apps can't be filtered by RetroAchievements, saves, Portable, VR or dual screen yet. Take those filters off to see them."
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Hidden apps only"
 msgstr "Только скрытые приложения"
@@ -6750,6 +6770,11 @@ msgstr "Скрыть приложения с любым использовани
 #: ../../apps/launcher/src/announcements-ui.tsx
 msgid "Hide dismissed"
 msgstr "Не показывать скрытые"
+
+#. Catalog filter: leaves out apps that can't be played without two screens
+#: ../ui/src/catalog-filters.tsx
+msgid "Hide dual screen only"
+msgstr ""
 
 #: ../ui/src/feedback.tsx
 msgid "Hide fixed"
@@ -6846,6 +6871,11 @@ msgstr "Скрыть эти"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Hide this game from Browse and Discover"
+msgstr ""
+
+#. Catalog filter: leaves out apps that can't be played without a VR headset
+#: ../ui/src/catalog-filters.tsx
+msgid "Hide VR only"
 msgstr ""
 
 #. Setting: in full screen, the Minimize and Close window buttons are hidden
@@ -8991,6 +9021,11 @@ msgid "Most relevant"
 msgstr "По релевантности"
 
 #: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Most starred"
+msgstr ""
+
+#: ../../apps/launcher/src/App.tsx
 msgid "Most ways to play"
 msgstr ""
 
@@ -10761,6 +10796,10 @@ msgstr ""
 msgid "Pick any executable file on this computer"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Pick fewer consoles to sort by stars"
+msgstr ""
+
 #: ../../apps/launcher/src/setup.tsx
 msgid "Pick how your library starts. You can fine-tune every detail anytime in Settings or the Library view menu."
 msgstr ""
@@ -11132,6 +11171,11 @@ msgstr ""
 msgid "Port"
 msgstr "Порт"
 
+#. Catalog filter: apps that keep all their files in their own folder
+#: ../ui/src/catalog-filters.tsx
+msgid "Portable"
+msgstr ""
+
 #. A shelf on Browse's front page: apps for handhelds (PSP, Vita, DS, 3DS, Game Boy)
 #: ../../apps/launcher/src/discover.tsx
 msgid "Portable systems"
@@ -11342,6 +11386,11 @@ msgstr ""
 #: ../../apps/launcher/src/spatial.ts
 msgid "Quick action"
 msgstr "Быстрое действие"
+
+#. Catalog filter: apps where the player can save at any moment
+#: ../ui/src/catalog-filters.tsx
+msgid "Quick save or save state"
+msgstr ""
 
 #. Item in the launcher's menu in the Windows system tray: closes the launcher
 #: ../../apps/launcher/src/desktop-presence.ts
@@ -12442,6 +12491,15 @@ msgstr ""
 msgid "Restored."
 msgstr "Восстановлено."
 
+#. Catalog filter: apps that work with the RetroAchievements service. A name, not translated
+#: ../ui/src/catalog-filters.tsx
+msgid "RetroAchievements"
+msgstr ""
+
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "RetroAchievements, saves, Portable, VR and dual screen are only known for the whole catalog. Under Games, pick Not installed or Not in library."
+msgstr ""
+
 #. Controller hint: tries a failed download again
 #: ../../apps/launcher/src/tv/views/tileActions.ts
 msgid "Retry"
@@ -13239,12 +13297,10 @@ msgstr ""
 msgid "Settings sections"
 msgstr "Разделы настроек"
 
-#. Catalog filter: how much there is to do before an app runs
 #. Collapsible section inside Manage → My installation
 #. Heading in Settings → Quiver App → Restore and Reset
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/settings-page.tsx
-#: ../ui/src/catalog-filters.tsx
 msgid "Setup"
 msgstr "Настройка"
 
@@ -14109,6 +14165,10 @@ msgstr "Самостоятельные игры"
 msgid "Stars"
 msgstr ""
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
+msgstr ""
+
 #: ../ui/src/app-details.tsx
 msgid "Stars on Codeberg"
 msgstr ""
@@ -14423,6 +14483,21 @@ msgstr "Источник предложения"
 #: ../../apps/launcher/src/save-correction.ts
 msgid "Suggested folder"
 msgstr "Предложенная папка"
+
+#. Catalog filter that's on: apps that can use two screens, or need them
+#: ../ui/src/catalog-filters.tsx
+msgid "Supports dual screen"
+msgstr ""
+
+#. After VR / XR or Dual screen: apps that can use it, or need it
+#: ../ui/src/catalog-filters.tsx
+msgid "Supports it"
+msgstr ""
+
+#. Catalog filter that's on: apps that can be played with a VR or XR headset, or need one
+#: ../ui/src/catalog-filters.tsx
+msgid "Supports VR / XR"
+msgstr ""
 
 #. Game genre filter label
 #: ../ui/src/game.tsx
@@ -16460,6 +16535,16 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Volume"
 msgstr "Громкость"
+
+#. Catalog filter: virtual and mixed reality headsets
+#: ../ui/src/catalog-filters.tsx
+msgid "VR / XR"
+msgstr ""
+
+#. Catalog filter: apps for a VR headset or for two screens
+#: ../ui/src/catalog-filters.tsx
+msgid "VR and dual screen"
+msgstr ""
 
 #. Button: waits for the release to be verified instead of installing it now
 #. Button: waits for the release to be verified instead of installing it now

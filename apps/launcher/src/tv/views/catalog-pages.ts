@@ -3,7 +3,7 @@
  * than that are several questions, each paged to its own end and put together in the order the catalog has for all of
  * them: no game is missing for being on a page nobody asked for, as when a page of everything was narrowed here. Pure.
  */
-import { MAX_SYSTEMS, compareEntries, type Console, type Entry, type Page, type Sort } from "@quiverlauncher/api";
+import { MAX_SYSTEMS, compareEntries, type Console, type Entry, type EntrySort, type Page } from "@quiverlauncher/api";
 
 /** The consoles `ids` as the catalog's filters, a maker's as one when they're all there; each list is one question. */
 export function systemQuestions(ids: readonly string[], consoles: readonly Pick<Console, "id" | "brand">[]): string[][] {
@@ -27,7 +27,7 @@ export const noPages = (questions: number): CatalogPages => ({ asked: Array.from
  * page still to come could go before. `sort` is the catalog's order, or null for a search's, by relevance, which the
  * catalog doesn't say: then the questions take turns.
  */
-export async function morePages(pages: CatalogPages, ask: (question: number, cursor: string | null) => Promise<Page<Entry>>, sort: Sort | null): Promise<CatalogPages> {
+export async function morePages(pages: CatalogPages, ask: (question: number, cursor: string | null) => Promise<Page<Entry>>, sort: EntrySort | null): Promise<CatalogPages> {
   const asked = pages.asked.map((a) => ({ ...a, next: [...a.next] }));
   const entries = [...pages.entries];
   const listed = new Set(entries.map((e) => e.id));

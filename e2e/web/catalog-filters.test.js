@@ -177,7 +177,7 @@ test("Emulators leaves the games for its apps, past the first page too, in an or
     assert.equal(await s.page.getByLabel("Sort", { exact: true }).inputValue(), "added");
     await tab(s, "Tools").click();
     await shows(s, ["app-52"]);
-    await pickMore(s, "Setup", "Easy setup only");
+    await pickMore(s, "Features", "Easy setup");
     await s.page.getByRole("button", { name: "Clear all" }).click();
     await s.page.locator(".discover").waitFor();
     assert.equal(await tab(s, "All").getAttribute("aria-pressed"), "true");
@@ -198,6 +198,8 @@ test("on a computer every row starts at one left edge and ends at one right edge
     await s.page.locator("main article[data-slug]").first().waitFor();
     for (const [width, columns] of [[1280, 3], [760, 2]]) {
       await s.page.setViewportSize({ width, height: 900 });
+      // From the top: scrolled, a narrow window's filters go under the search, which is held there.
+      await s.page.evaluate(() => document.querySelector(".shell > main").scrollTo(0, 0));
       const layout = () =>
         s.page.evaluate(() => {
           const box = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -210,19 +212,295 @@ test("on a computer every row starts at one left edge and ends at one right edge
             right: off("right", [".catalog-tools", ".submit-app", ".group-by-game", ".more-filters-panel"]),
             columns: getComputedStyle(document.querySelector(".more-filters-panel > div")).gridTemplateColumns.split(" ").length,
             sideways: main.scrollWidth - main.clientWidth,
+            scrolled: main.scrollTop,
           };
         });
-      const want = { left: {}, right: {}, columns, sideways: 0 };
+      const want = { left: {}, right: {}, columns, sideways: 0, scrolled: 0 };
       await s.until(async () => JSON.stringify(await layout()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await layout(), want, `${width} px`));
       // In the page's order, each control is further along its line than the one before, or on a line under it.
       const controls = await s.page.locator(["button", "input", "select"].map((el) => `:is(.catalog-top-row, .filter-bar, .subtype-pills, .active-filters) ${el}`).join()).evaluateAll((all) =>
         all.map((el) => [el.getBoundingClientRect(), el.getAttribute("aria-label") ?? el.textContent]).map(([r, name]) => ({ name, left: r.left, top: r.top, bottom: r.bottom })));
       assert.equal(controls.length, 21);
-      assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), []);
+      assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), [], `${width} px, scrolled ${(await layout()).scrolled}: ${JSON.stringify(controls)}`);
     }
-    assert.deepEqual(await s.page.locator(".more-filters-panel [role=group]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Setup", "Reviews", "AI use", "Library"]);
+    assert.deepEqual(await s.page.locator(".more-filters-panel [data-filter]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Features", "VR and dual screen", "Reviews", "AI use", "Library"]);
   } finally {
     await s.close();
+  }
+});
+
+test("RetroAchievements and Portable together find the one app that has both, past the first page, with a kind and a processor too", async () => {
+  const s = await discover({
+    config: { os: "linux", arch: "arm64" },
+    prepare: (api) => {
+      catalog(50, [
+        { features: ["portable"], tags: ["recomp"] },
+        { features: ["retroachievements"], tags: ["recomp"] },
+        { features: ["portable", "retroachievements"], tags: ["decomp"] },
+        { features: ["portable", "save-states", "retroachievements"], tags: ["recomp"] },
+      ])(api);
+      for (const n of [51, 52, 53, 54]) api.setReleases(`app-${n}`, files(n === 53 ? "linux:x64" : "linux:arm64"));
+    },
+  });
+  const features = (p) => p.get("features");
+  try {
+    await pickMore(s, "Features", "RetroAchievements");
+    await shows(s, ["app-52", "app-53", "app-54"]);
+    onePage(s, (p) => features(p) === "retroachievements");
+    await pickMore(s, "Features", "Portable");
+    await shows(s, ["app-53", "app-54"]);
+    onePage(s, (p) => features(p) === "retroachievements,portable");
+    await s.page.getByRole("button", { name: "More filters, 2 on" }).waitFor();
+    await pickMore(s, "Runs on", "ARM64");
+    await shows(s, ["app-54"]);
+    await tab(s, "Games").click();
+    await subtype(s, "Recomps").click();
+    await shows(s, ["app-54"]);
+    await byGame(s).click();
+    await s.until(() => lists(s, "games-catalog").some(({ searchParams: p }) => features(p) === "retroachievements,portable" && p.get("kinds") === "recomp" && p.get("arch") === "arm64"));
+    await byGame(s).click();
+    await removeFilter(s, "Portable").click();
+    await s.until(() => features(lists(s).at(-1).searchParams) === "retroachievements");
+    await s.page.getByRole("button", { name: "Clear all" }).click();
+    await s.page.locator(".discover").waitFor();
+    await s.page.getByRole("button", { name: "More filters", exact: true }).waitFor();
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Supports VR finds an app that needs it as well as one that only can, Hide VR only leaves out the first alone, and nothing here answers for hidden apps", async () => {
+  const s = await discover({
+    state: { library: [], settings: { browseHidden: [{ id: "entry_app-1", slug: "app-1", name: "App 1" }] } },
+    prepare: (api) => {
+      api.addApps(30, () => ({ consoles: ["n64"], features: ["vr-only"], games: [] }));
+      api.addApps(30, () => ({ consoles: ["n64"], games: [] }));
+      api.addApps(1, () => ({ consoles: ["n64"], features: ["dual-screen-only"], games: [] }));
+      api.addApps(1, () => ({ consoles: ["n64"], features: ["vr-support", "dual-screen-support"], games: [] }));
+    },
+  });
+  const line = (name) => s.page.getByRole("group", { name, exact: true });
+  try {
+    // A page full of the rest: those that need VR are 30 of the first 35 apps.
+    await pickMore(s, "VR / XR", "Hide VR only");
+    await s.until(async () => (await grid(s)).filter((slug) => /^app-(3[1-9]|4)/.test(slug)).length > 12);
+    assert.deepEqual((await grid(s)).filter((slug) => /^app-([1-9]|[12]\d|30)$/.test(slug)), []);
+    assert.equal(lists(s).at(-1).searchParams.get("excludeFeatures"), "vr-only");
+    await line("VR / XR").getByRole("button", { name: "Supports it" }).click();
+    await shows(s, ["app-62"]);
+    onePage(s, (p) => p.get("vr") === "supported" && p.get("excludeFeatures") === "vr-only");
+    await removeFilter(s, "Hide VR only").click();
+    await s.until(async () => (await grid(s)).includes("app-2"));
+    await line("Dual screen").getByRole("button", { name: "Supports it" }).click();
+    await shows(s, ["app-62"]);
+    await removeFilter(s, "Supports VR / XR").click();
+    await shows(s, ["app-61", "app-62"]);
+    onePage(s, (p) => p.get("dualScreen") === "supported" && !p.has("vr"));
+    await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
+    await s.page.getByText(/Hidden apps can't be filtered by RetroAchievements/).waitFor();
+    assert.deepEqual(await grid(s), []);
+    await removeFilter(s, "Supports dual screen").click();
+    await shows(s, ["app-1"]);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a site that can't be asked for either kind of VR support isn't offered it, and Hide VR only stands alone", async () => {
+  const s = await discover({ prepare: (api) => (api.setAnyOf(false), catalog(50, [{}])(api)) });
+  try {
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
+    const screens = s.page.getByRole("group", { name: "VR and dual screen" });
+    await screens.waitFor();
+    assert.deepEqual(await screens.getByRole("button").allInnerTexts(), ["Hide VR only", "Hide dual screen only"]);
+  } finally {
+    await s.close();
+  }
+});
+
+/** `count` games of one app each, `stars` of them by turn: as many pages of games as of apps. */
+const gamesOf = (stars) => (i) => ({ consoles: ["n64"], stars: stars[i], games: [{ id: `game_own-${i + 1}`, slug: `own-${i + 1}`, title: `Own Game ${i + 1}` }] });
+const gameGrid = (s) => s.page.locator("[data-game-card]").evaluateAll((all) => all.map((c) => c.dataset.gameCard));
+
+test("Most starred has the top app and the top game first, each from past the default first page", async () => {
+  // 50 games: the most starred is the last, with the next two before it and none of the rest starred.
+  const stars = Array.from({ length: 50 }, (_, i) => ({ 47: 70, 48: 5, 49: 9000 })[i] ?? 0);
+  const s = await discover({ prepare: (api) => api.addApps(50, gamesOf(stars)) });
+  const sort = s.page.getByLabel("Sort", { exact: true });
+  const top = ["own-50", "own-48", "own-49"];
+  try {
+    await tab(s, "Games").click();
+    await byGame(s).click();
+    await s.until(async () => (await gameGrid(s)).length >= 20);
+    const first = lists(s, "games-catalog");
+    assert.deepEqual(first.map((u) => u.searchParams.get("cursor")), [null], "one page of games");
+    assert.deepEqual((await gameGrid(s)).filter((slug) => top.includes(slug)), [], "none of the top games is on it");
+    await sort.selectOption({ label: "Most starred" });
+    await s.until(async () => (await gameGrid(s)).slice(0, 3).join() === top.join());
+    onePage({ api: { apiRequests: () => s.api.apiRequests().filter((r) => r.startsWith("/api/v1/games-catalog")).map((r) => r.replace("games-catalog", "apps")) } }, (p) => p.get("sort") === "stars");
+    await byGame(s).click();
+    await s.until(async () => (await grid(s)).slice(0, 3).join() === "app-50,app-48,app-49");
+    onePage(s, (p) => p.get("sort") === "stars");
+  } finally {
+    await s.close();
+  }
+});
+
+test("the order, its chip and what's asked for agree in Apps and grouped by game, whichever is picked first", async () => {
+  const s = await discover({ prepare: (api) => api.addApps(50, gamesOf([])) });
+  const sort = s.page.getByLabel("Sort", { exact: true });
+  const chips = () => s.page.getByRole("button", { name: /^Remove filter / }).evaluateAll((all) => all.map((b) => b.getAttribute("aria-label").slice("Remove filter ".length)));
+  /** The order picked, its chip (none for the usual order), and the last list asked for. */
+  const agrees = async (label, value, resource) => {
+    await s.until(async () => (await sort.inputValue()) === value && (lists(s, resource).at(-1)?.searchParams.get("sort") ?? "added") === value).catch(async () => assert.deepEqual([await sort.inputValue(), lists(s, resource).at(-1)?.search], [value, `${resource} by it`]));
+    assert.deepEqual((await chips()).filter((c) => c !== "Games"), label ? [label] : []);
+  };
+  try {
+    // Picked in Apps, then grouped, then taken off.
+    await sort.selectOption({ label: "Most starred" });
+    await agrees("Most starred", "stars", "apps");
+    await byGame(s).click();
+    await agrees("Most starred", "stars", "games-catalog");
+    await removeFilter(s, "Most starred").click();
+    await agrees(null, "added", "games-catalog");
+    // Grouped first, then picked, and taken off in Apps.
+    await sort.selectOption({ label: "Top rated" });
+    await agrees("Top rated", "rating", "games-catalog");
+    await sort.selectOption({ label: "Most starred" });
+    await agrees("Most starred", "stars", "games-catalog");
+    await byGame(s).click();
+    await agrees("Most starred", "stars", "apps");
+    await removeFilter(s, "Most starred").click();
+    await s.until(async () => (await sort.inputValue()) === "added");
+    assert.deepEqual(await chips(), []);
+    // The games' own order has a chip there, and leaves the apps in theirs.
+    await byGame(s).click();
+    await sort.selectOption({ label: "Most ways to play" });
+    await agrees("Most ways to play", "ways", "games-catalog");
+    await byGame(s).click();
+    await s.until(async () => (await sort.inputValue()) === "added");
+    assert.deepEqual(await chips(), []);
+    await byGame(s).click();
+    await agrees("Most ways to play", "ways", "games-catalog");
+    await removeFilter(s, "Most ways to play").click();
+    await agrees(null, "added", "games-catalog");
+    // An order picked in Apps is theirs: the games keep the one only they have.
+    await sort.selectOption({ label: "Most ways to play" });
+    await byGame(s).click();
+    await sort.selectOption({ label: "Top rated" });
+    await agrees("Top rated", "rating", "apps");
+    await byGame(s).click();
+    await agrees("Most ways to play", "ways", "games-catalog");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+/** What the site offered when the launcher was last open, kept since (store.tsx's FACETS_CACHE_KEY). */
+const offeredBefore = (page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      "quiver.facetsCache",
+      JSON.stringify({
+        consoles: [{ id: "n64", name: "Nintendo 64", brand: "Nintendo" }],
+        offers: { architectures: ["x64", "x86", "arm64", "arm"], features: ["retroachievements", "portable", "save-states", "vr-only", "vr-support"], sorts: ["added", "updated", "rating", "stars", "name"], vr: ["supported"], dualScreen: ["supported"] },
+      }),
+    ),
+  );
+const isFacets = ({ path }) => path === "catalog:facets";
+/** Whether a list was asked for with a filter or order only newer sites have. */
+const newer = (u) => ["features", "excludeFeatures", "vr", "dualScreen", "arch", "archs"].some((name) => u.searchParams.has(name)) || u.searchParams.get("sort") === "stars";
+
+test("a filter the site no longer offers goes with its chip in one request, and what it still offers stays", async () => {
+  let answer;
+  const s = await discover({
+    beforeLoad: offeredBefore,
+    prepare: (api) => {
+      catalog(50, [{ features: ["portable"] }, { features: ["portable", "vr-support"] }])(api);
+      api.setAnyOf(false);
+      answer = api.holdBack(isFacets);
+    },
+  });
+  try {
+    const before = lists(s).length;
+    await pickMore(s, "VR / XR", "Supports it");
+    await pickMore(s, "Features", "Portable");
+    await removeFilter(s, "Supports VR / XR").waitFor();
+    await s.page.waitForTimeout(600);
+    assert.deepEqual(lists(s).slice(before), [], "nothing is asked for till the site says what it takes");
+    answer();
+    await removeFilter(s, "Supports VR / XR").waitFor({ state: "detached" });
+    await shows(s, ["app-51", "app-52"]);
+    await removeFilter(s, "Portable").waitFor();
+    assert.deepEqual(lists(s).slice(before).map((u) => [u.searchParams.get("features"), u.searchParams.get("vr")]), [["portable", null]]);
+    assert.equal(await s.page.getByRole("button", { name: "Supports it" }).count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a site that stopped taking features, processors and Most starred has them all taken off, grouped by game too", async () => {
+  let answer;
+  const s = await discover({
+    beforeLoad: offeredBefore,
+    prepare: (api) => {
+      api.addApps(50, gamesOf([]));
+      api.setOldCatalog();
+      answer = api.holdBack(isFacets);
+    },
+  });
+  const sort = s.page.getByLabel("Sort", { exact: true });
+  try {
+    await pickMore(s, "Features", "Portable");
+    await pickMore(s, "VR / XR", "Hide VR only");
+    await pickMore(s, "Runs on", "ARM64");
+    await s.page.keyboard.press("Escape");
+    await byGame(s).click();
+    await sort.selectOption({ label: "Most starred" });
+    await removeFilter(s, "Most starred").waitFor();
+    answer();
+    await s.until(async () => (await s.page.getByRole("button", { name: /^Remove filter / }).count()) === 0);
+    await s.until(async () => (await gameGrid(s)).length >= 20);
+    assert.equal(await sort.inputValue(), "added");
+    assert.ok(!(await sort.locator("option").allInnerTexts()).includes("Most starred"));
+    const asked = [...lists(s), ...lists(s, "games-catalog")];
+    assert.deepEqual(asked.filter(newer).map((u) => u.search), []);
+    assert.equal(lists(s, "games-catalog").length, 1);
+  } finally {
+    await s.close();
+  }
+});
+
+test("while the site can't say what it offers, a filter that needs it shows the problem and no apps, and Try again finds its app or takes it off", async () => {
+  for (const takes of [true, false]) {
+    const s = await discover({
+      beforeLoad: offeredBefore,
+      prepare: (api) => (catalog(50, [{ features: ["vr-support"] }])(api), api.setAnyOf(takes), api.setFacetsDown()),
+    });
+    try {
+      // The usual list is there, and the filters offered last time.
+      await pickMore(s, "VR / XR", "Supports it");
+      const again = s.page.getByRole("button", { name: "Try again" });
+      await again.waitFor();
+      await removeFilter(s, "Supports VR / XR").waitFor();
+      assert.deepEqual(await grid(s), []);
+      assert.deepEqual(lists(s).filter(newer), []);
+      s.api.setFacetsDown(false);
+      await again.click();
+      if (takes) {
+        await shows(s, ["app-51"]);
+        onePage(s, (p) => p.get("vr") === "supported");
+      } else {
+        await removeFilter(s, "Supports VR / XR").waitFor({ state: "detached" });
+        await s.until(async () => (await grid(s)).length > 10);
+        assert.deepEqual(lists(s).filter(newer), []);
+      }
+    } finally {
+      await s.close();
+    }
   }
 });
 
@@ -469,6 +747,8 @@ const tv = async (options) => {
 const tiles = (s) => s.page.evaluate(() => [...document.querySelectorAll(".tv-discover .tv-tile")].sort((a, b) => a.dataset.index - b.dataset.index).map((t) => t.getAttribute("aria-label")));
 const tilesAre = (s, names) => s.until(async () => JSON.stringify(await tiles(s)) === JSON.stringify(names)).catch(async () => assert.deepEqual(await tiles(s), names));
 const row = (s) => s.page.locator(".tv-dropdown li.focused").first().innerText().then((text) => text.split("\n")[0]);
+/** Filter's rows that open a list of their own, called what the row is. */
+const LISTS = ["Category", "Genre", "Architecture", "Features", "VR and dual screen"];
 /** Down the list to the row called `name`, and A on it. */
 const pickRow = async (s, name) => {
   for (let i = 0, was; i < 30 && (was = await row(s)) !== name; i++) {
@@ -478,6 +758,8 @@ const pickRow = async (s, name) => {
   }
   assert.equal(await row(s), name);
   await s.tap("South");
+  // Its list is there before the next row is read: read from the list before it, the first press down goes past the first row.
+  if (LISTS.includes(name)) await s.page.getByRole("dialog", { name, exact: true }).waitFor();
 };
 const summary = (s) => s.page.locator(".tv-filter-summary").getAttribute("aria-label");
 
@@ -572,6 +854,159 @@ test("TV: Category takes several kinds of game, each named at the top, and Emula
     assert.ok(!(await names()).includes("Genre"), (await names()).join());
   } finally {
     await s.close();
+  }
+});
+
+test("TV: Features and VR have Browse's choices in lists of their own, and Most starred is the site's order", async () => {
+  const s = await tv({
+    prepare: catalog(50, [{ features: ["portable"] }, { features: ["portable", "save-states", "vr-only"], stars: 3 }, { features: ["portable", "save-states", "vr-support"], stars: 8 }]),
+  });
+  const back = async () => {
+    await s.tap("East");
+    await s.until(async () => (await row(s)) === "Sort");
+  };
+  try {
+    await s.tap("West");
+    await pickRow(s, "Features");
+    await pickRow(s, "Quick save or save state");
+    await pickRow(s, "Portable");
+    await tilesAre(s, ["App 52", "App 53"]);
+    onePage(s, (p) => p.get("features") === "save-states,portable");
+    await back();
+    for (const order of ["Recently updated", "Top rated", "Most starred"]) {
+      await s.tap("DPadRight");
+      await s.until(async () => (await summary(s)).includes(order));
+    }
+    await tilesAre(s, ["App 53", "App 52"]);
+    await pickRow(s, "VR and dual screen");
+    await pickRow(s, "Supports VR / XR");
+    await tilesAre(s, ["App 53", "App 52"]);
+    await pickRow(s, "Hide VR only");
+    await tilesAre(s, ["App 53"]);
+    onePage(s, (p) => p.get("vr") === "supported" && p.get("excludeFeatures") === "vr-only");
+    await back();
+    await pickRow(s, "Clear all filters");
+    await s.until(async () => !/Portable|VR/.test(await summary(s)));
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV: a search for a word that names an order is asked for, with an order picked", async () => {
+  const s = await tv({ prepare: catalog(50, [{ stars: 9 }, { name: "Fox stars", projectName: "Fox stars" }]) });
+  try {
+    await s.tap("West");
+    for (const order of ["Recently updated", "Top rated", "Most starred"]) {
+      await s.tap("DPadRight");
+      await s.until(async () => (await summary(s)).includes(order));
+    }
+    await s.tap("East");
+    await s.until(async () => (await tiles(s))[0] === "App 51");
+    await s.page.keyboard.press("/");
+    await s.page.locator(".tv-osk-field").waitFor();
+    await s.page.keyboard.type("stars", { delay: 40 });
+    await s.until(async () => (await s.page.locator(".tv-osk-field").innerText()).includes("stars"));
+    await s.page.keyboard.press("Enter");
+    await tilesAre(s, ["Fox stars"]);
+    onePage(s, (p) => p.get("search") === "stars");
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV: Most starred places the library's own games by the site's order, and In library says it can't", async () => {
+  const mine = (slug) => ({ id: `entry_${slug}`, slug, addedAt: 1 });
+  const s = await tv({
+    // Kept in the library, uninstalled: the second by stars, and one of no stars.
+    state: {
+      library: [...installed.library, mine("app-51"), mine("app-3")],
+      installs: installed.installs,
+      settings: { tvMode: "on", tv: { style: "big" } },
+    },
+    prepare: catalog(50, [{ stars: 500 }, { stars: 9000 }, { stars: 70 }]),
+  });
+  try {
+    await s.until(async () => (await tiles(s)).slice(0, 2).sort().join() === "App 3,App 51");
+    const before = s.api.apiRequests().length;
+    await s.tap("West");
+    for (const order of ["Recently updated", "Top rated", "Most starred"]) {
+      await s.tap("DPadRight");
+      await s.until(async () => (await summary(s)).includes(order));
+    }
+    await s.until(async () => (await tiles(s)).slice(0, 3).join() === "App 52,App 51,App 53").catch(async () => assert.deepEqual((await tiles(s)).slice(0, 3), ["App 52", "App 51", "App 53"]));
+    onePage(s, (p) => p.get("sort") === "stars" && !p.has("cursor"));
+    assert.deepEqual(s.api.apiRequests().slice(before).filter((r) => /\/apps\/app-(3|51)\b/.test(r)), [], "no request for each game");
+    await s.tap("DPadDown");
+    await s.tap("DPadLeft");
+    await s.until(async () => (await summary(s)).includes("In library"));
+    await s.page.getByText("Games in your library can't be sorted by stars yet").waitFor();
+    assert.deepEqual(await tiles(s), []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV: a filter the site no longer offers goes from what's picked, and the list is never asked for with it", async () => {
+  let answer;
+  const s = await tv({
+    beforeLoad: offeredBefore,
+    prepare: (api) => {
+      catalog(50, [{ features: ["portable"] }, { features: ["portable"] }])(api);
+      api.setAnyOf(false);
+      answer = api.holdBack(isFacets);
+    },
+  });
+  try {
+    await s.tap("West");
+    await pickRow(s, "VR and dual screen");
+    await pickRow(s, "Supports VR / XR");
+    await s.until(async () => /VR/.test(await summary(s)));
+    await s.tap("East");
+    await s.until(async () => (await row(s)) === "Sort");
+    await pickRow(s, "Features");
+    await pickRow(s, "Portable");
+    await s.page.waitForTimeout(600);
+    assert.deepEqual(lists(s).filter(newer), []);
+    answer();
+    await tilesAre(s, ["App 51", "App 52"]);
+    assert.match(await summary(s), /Portable$/);
+    assert.doesNotMatch(await summary(s), /VR/);
+    assert.deepEqual(lists(s).filter(newer).map((u) => [u.searchParams.get("features"), u.searchParams.get("vr")]), [["portable", null]]);
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV: a list whose every filter the site stops offering, while it's open, goes back to Filter with its pick taken off", async () => {
+  for (const [name, pick] of [["VR and dual screen", "Supports VR / XR"], ["Architecture", "ARM64"]]) {
+    let answer;
+    const s = await tv({
+      beforeLoad: offeredBefore,
+      prepare: (api) => {
+        catalog(50, [])(api);
+        api.setOldCatalog();
+        answer = api.holdBack(isFacets);
+      },
+    });
+    try {
+      await s.tap("West");
+      await pickRow(s, name);
+      await pickRow(s, pick);
+      await s.until(async () => (await summary(s)).includes(pick));
+      answer();
+      await s.page.getByRole("dialog", { name: "Filter/Sort", exact: true }).waitFor({ timeout: 10000 });
+      assert.equal(await row(s), "Sort");
+      assert.ok(!(await summary(s)).includes(pick), await summary(s));
+      assert.equal(await s.page.locator(".tv-dropdown").getByText(name, { exact: true }).count(), 0, "nothing opens it again");
+      // The buttons work the list shown, and B closes it.
+      await s.tap("DPadDown");
+      await s.until(async () => (await row(s)) === "Games");
+      await s.tap("East");
+      await s.page.locator(".tv-dropdown").waitFor({ state: "detached" });
+      assert.deepEqual(lists(s).filter(newer), []);
+    } finally {
+      await s.close();
+    }
   }
 });
 

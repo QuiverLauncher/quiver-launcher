@@ -324,7 +324,7 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     prepare: (api) => {
       api.addApps(50, () => ({ consoles: ["n64"], tags: ["recreation"], games: [] }));
       api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [] }));
-      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [], aiLevel: "generated" }));
+      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [], aiLevel: "generated", features: ["vr-only"], stars: 5 }));
     },
   });
   try {
@@ -408,11 +408,19 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     await sheet.getByRole("button", { name: "Show apps in your library" }).tap();
     await sheet.getByRole("button", { name: "Hide any AI use" }).tap();
     await until(shown, "app-51");
+    await sheet.getByRole("button", { name: "Show results" }).tap();
+    await page.getByLabel("Sort", { exact: true }).selectOption("stars");
+    await opener.tap();
+    await sheet.getByRole("button", { name: "Hide any AI use" }).tap();
+    await until(shown, "app-52,app-51");
+    await sheet.getByRole("group", { name: "VR / XR" }).getByRole("button", { name: "Hide VR only" }).tap();
+    await until(shown, "app-51");
     assert.equal(await opener.textContent(), "Filters (2)");
     await sheet.getByRole("button", { name: "Clear all" }).tap();
     await sheet.getByRole("button", { name: "Show results" }).tap();
-    await page.locator(".discover").waitFor();
     assert.equal(await opener.textContent(), "Filters");
+    await page.getByRole("button", { name: "Remove filter Most starred" }).tap();
+    await page.locator(".discover").waitFor();
     assert.equal(await page.getByRole("button", { name: "All", exact: true, pressed: true }).count(), 1);
     assert.equal(await page.getByRole("group", { name: "Active filters" }).count(), 0);
     assert.deepEqual(s.errors, []);

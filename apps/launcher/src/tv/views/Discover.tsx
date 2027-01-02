@@ -10,8 +10,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
-import { ARCHS, CATEGORIES, GENRES, SUBTYPES, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
-import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, typeName } from "@quiverlauncher/ui/catalog-filters";
+import { ARCHS, CATEGORIES, GENRES, SUBTYPES, asksSite, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, needsOffer, offeredOnly, onEntries, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
+import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, moreFilterGroups, typeName, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
 import { useLauncher } from "../../store";
@@ -39,6 +39,8 @@ import { FRESH_FOR } from "../../browse-memory";
 import { discoverApps, matchesSearch, sortApps, type LibraryFilter } from "./lists";
 import { TV_DROPDOWN } from "./TvPrimitives";
 
+/** What an app can do: Easy setup, its features, and VR and a second screen, as Browse's More filters has them. */
+type Able = Pick<CatalogFilters, "setup" | "features" | "excludeFeatures" | "vr" | "dualScreen">;
 type TypePick = { category: Category; subtypes?: readonly Subtype[] };
 /** Every type to pick, in Browse's order: Games' subtypes under it, any of them together. */
 const TYPES = CATEGORIES.flatMap((category): { category: Category; subtype?: Subtype }[] => [{ category }, ...(category === "games" ? SUBTYPES.map((subtype) => ({ category, subtype })) : [])]);
@@ -59,6 +61,8 @@ export type DiscoverState = {
   type: TypePick | null;
   /** The processors narrowed to. */
   archs: Arch[];
+  /** What the apps can do; null is the account's saved Easy setup, the only one of these it has. */
+  able: Able | null;
   /** The developer whose apps these are, from a game's page. */
   developer: { key: string; name: string } | null;
   /** Clear all filters was pressed: the account's saved ones are off too, till TV mode is left. */
@@ -69,7 +73,7 @@ export type DiscoverState = {
 };
 
 export const newDiscoverState = (): DiscoverState => ({
-  filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], genres: null, type: null, archs: [], developer: null, cleared: false, consoleId: null, pages: new Map(),
+  filter: "all", sort: "added", sortPicked: false, makers: [], forms: [], genres: null, type: null, archs: [], able: null, developer: null, cleared: false, consoleId: null, pages: new Map(),
 });
 
 /** The catalog's orders, and by release date, which Discover does itself (the catalog can't). */
@@ -104,6 +108,7 @@ const CATALOG_SORTS: { id: DiscoverSort; label: MessageDescriptor }[] = [
   { id: "added", label: msg`Recently added` },
   { id: "updated", label: msg`Recently updated` },
   { id: "rating", label: msg`Top rated` },
+  { id: "stars", label: msg`Most starred` },
   { id: "name", label: msg`Name A–Z` },
   { id: "released", label: msg({ message: "Release date, oldest first", comment: "Library sort: by the year the game an app plays first came out (not the app's own release)" }) },
   { id: "released-new", label: msg({ message: "Release date, newest first", comment: "Library sort: by the year the game an app plays first came out (not the app's own release)" }) },
@@ -139,7 +144,7 @@ type Props = {
 
 /**
  * Filter's list: the library (one of three, left / right), then makers and home consoles or handhelds, each ticked or
- * not with A, any number of them; Category, Genre and Architecture open lists of their own, which B comes back from, and B
+ * not with A, any number of them; Category, Genre, Architecture, Features, and VR and dual screen open lists of their own, which B comes back from, and B
  * here closes it.
  */
 function FilterRows({ rows, onBack, hint }: { rows: Row[]; onBack: () => void; hint: string }) {
@@ -172,6 +177,8 @@ function ConsoleFilter({
   offeredArchs,
   toggleArch,
   clearArchs,
+  able,
+  offersStars,
   developer,
   clearDeveloper,
   toggleMaker,
@@ -199,6 +206,10 @@ function ConsoleFilter({
   offeredArchs: readonly Arch[];
   toggleArch: (arch: Arch) => void;
   clearArchs: () => void;
+  /** Browse's groups of what an app can do, each a list of its own. */
+  able: readonly FilterGroup[];
+  /** Whether the catalog can be ordered by stars. */
+  offersStars: boolean;
   developer: string | undefined;
   clearDeveloper: () => void;
   toggleMaker: (brand: string) => void;
@@ -211,7 +222,7 @@ function ConsoleFilter({
   onClose: () => void;
   left: number;
 }) {
-  const [picking, setPicking] = useState<"genres" | "type" | "archs" | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
   const tick = (on: boolean) => (on ? "✓" : "");
   const genreSummary = genres.length ? genres.map((g) => i18n._(GENRE_LABELS[g])).join(", ") : t`Any genre`;
   const categoryName = t({ message: "Category", comment: "Names the catalog's tabs: All, Games, Emulators, Tools" });
@@ -228,34 +239,53 @@ function ConsoleFilter({
   };
   const archName = t({ message: "Architecture", comment: "Discover's Filter: the processors an app has downloads for" });
   const anyArch = t({ message: "Any architecture", comment: "Discover's Filter: no processor picked" });
-  const lists: Record<NonNullable<typeof picking>, { title: string; rows: Row[] }> = {
-    genres: {
+  // Only those there's a row for: one can go while it's open, once the site says it no longer offers any of it.
+  const lists: Partial<Record<string, { title: string; rows: Row[] }>> = {
+    ...Object.fromEntries(
+      able.map(({ id, label, options, picked, onChange }) => [
+        id,
+        {
+          title: label,
+          rows: options.map(({ value, label: short, name = short }): Row => ({
+            kind: "action",
+            label: name,
+            value: tick(picked.includes(value)),
+            run: () => onChange(options.map((o) => o.value).filter((v) => (v === value) !== picked.includes(v))),
+          })),
+        },
+      ]),
+    ),
+    // Emulators and tools have none. One saved on the account beside them is in the summary, and Clear all filters takes it off.
+    genres: groupsByGame(typed) ? {
       title: t`Genre`,
       rows: [
         { kind: "action", label: t`Any genre`, value: tick(!genres.length), run: clearGenres },
         ...GENRES.map((g): Row => ({ kind: "action", label: i18n._(GENRE_LABELS[g]), value: tick(genres.includes(g)), run: () => toggleGenre(g) })),
       ],
-    },
+    } : undefined,
     type: {
       title: categoryName,
       // None ticked for a mix of types no tab has, as an account can have saved: picking one takes its place.
       rows: TYPES.map(typeRow),
     },
-    archs: {
+    archs: offeredArchs.length || archs.length ? {
       title: archName,
       rows: [
         { kind: "action", label: anyArch, value: tick(!archs.length), run: clearArchs },
         ...offeredArchs.map((a): Row => ({ kind: "action", label: i18n._(ARCH_LABELS[a]), value: tick(archs.includes(a)), run: () => toggleArch(a) })),
       ],
-    },
+    } : undefined,
   };
-  const rows: Row[] = picking
-    ? lists[picking].rows
+  const open = picking ? lists[picking] : undefined;
+  // Back on Filter's own list, as B goes, and there to stay should the site offer it again.
+  if (picking && !open) setPicking(null);
+  const rows: Row[] = open
+    ? open.rows
     : [
         {
           kind: "choice",
           label: t({ message: "Sort", comment: "Label of the library's sort order" }),
-          options: CATALOG_SORTS.map((s) => ({ value: s.id, label: i18n._(s.label) })),
+          options: CATALOG_SORTS.filter((s) => s.id !== "stars" || offersStars || sort === "stars").map((s) => ({ value: s.id, label: i18n._(s.label) })),
           value: sort,
           set: (value) => setSort(value as DiscoverSort),
         },
@@ -270,21 +300,24 @@ function ConsoleFilter({
         { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
         ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
         ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
-        // Emulators and tools have none. One saved on the account beside them is in the summary, and Clear all filters takes it off.
-        ...(groupsByGame(typed) ? [{ kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") } satisfies Row] : []),
-        ...(offeredArchs.length || archs.length
+        ...(lists.genres ? [{ kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") } satisfies Row] : []),
+        ...(lists.archs
           ? [{ kind: "action", label: archName, value: archs.length ? archs.map((a) => i18n._(ARCH_LABELS[a])).join(", ") : anyArch, run: () => setPicking("archs") } satisfies Row]
           : []),
+        ...able.map(({ id, label, options, picked }): Row => {
+          const names = options.flatMap((o) => (picked.includes(o.value) ? [o.name ?? o.label] : []));
+          return { kind: "action", label, value: names.join(", ") || t({ message: "Any", comment: "Discover's Filter: nothing picked under Features, or under VR and dual screen" }), run: () => setPicking(id) };
+        }),
         ...(developer ? [{ kind: "action", label: t`Only by ${developer}`, value: tick(true), run: clearDeveloper } satisfies Row] : []),
         ...(clearAll ? [{ kind: "action", label: t`Clear all filters`, run: clearAll } satisfies Row] : []),
       ];
-  const backAction = picking ? () => setPicking(null) : onClose;
+  const backAction = open ? () => setPicking(null) : onClose;
   const hint = t({ message: "Pick", comment: "Controller hint in Discover's Filter list: ticks or unticks the focused filter" });
   return (
     <>
       <div className="fixed inset-0 z-19" onClick={onClose} aria-hidden="true" />
-      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={picking ? lists[picking].title : filterName()} style={{ left }}>
-        <FilterRows key={picking ?? "main"} rows={rows} onBack={backAction} hint={hint} />
+      <div className={`${TV_DROPDOWN} top-[calc(var(--u)*50)] max-h-[70vh] overflow-y-auto`} role="dialog" aria-label={open ? open.title : filterName()} style={{ left }}>
+        <FilterRows key={open ? picking : "main"} rows={rows} onBack={backAction} hint={hint} />
       </div>
     </>
   );
@@ -292,7 +325,7 @@ function ConsoleFilter({
 
 export function Discover({ state, memory, active = true, onTopEdge, onPointerFocus, focused, onFocus, onGlobal, back, onDetails, onDownloads, consoleName, onGot, search: typed }: Props) {
   const { bridge, consoles, tap, touch, router } = useTv();
-  const { client, config, settings: launcherSettings, consoles: catalogConsoles, catalogArchs } = useLauncher();
+  const { client, config, settings: launcherSettings, consoles: catalogConsoles, catalogOffers, offersConfirmed, confirmOffers } = useLauncher();
   // Apps the player hid from Browse (browse-hidden.ts) stay out of Discover too.
   const hiddenIds = useMemo(() => new Set((launcherSettings.browseHidden ?? []).map((h) => h.id)), [launcherSettings.browseHidden]);
   const [filter, setFilter] = useState(state.filter);
@@ -302,12 +335,18 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const narrowing = useMemo(() => (cleared ? {} : savedNarrowing(saved)), [cleared, JSON.stringify(saved)]); // eslint-disable-line react-hooks/exhaustive-deps
   const usual: DiscoverSort = savedSort(saved) ?? "added";
   const [picked, setPicked] = useState<DiscoverSort | null>(state.sortPicked ? state.sort : null);
-  const sort = picked ?? usual;
+  // What's picked, less what the site has said it no longer offers, as Browse has it: never a list named for a filter
+  // the site would ignore.
+  const offered = useCallback(<F extends Parameters<typeof needsOffer>[0]>(f: F) => (offersConfirmed ? offeredOnly(f, catalogOffers) : f), [offersConfirmed, catalogOffers]);
+  const sort = offered({ sort: picked ?? usual }).sort ?? usual;
   const [makers, setMakers] = useState(state.makers);
   const [forms, setForms] = useState(state.forms);
   const [genres, setGenres] = useState(state.genres);
   const [type, setType] = useState(state.type);
-  const [archs, setArchs] = useState(state.archs);
+  const [pickedArchs, setArchs] = useState(state.archs);
+  const archs = useMemo(() => offered({ archs: pickedArchs }).archs ?? [], [offered, pickedArchs]);
+  const [pickedAble, setAble] = useState(state.able);
+  const able = useMemo(() => pickedAble && offered(pickedAble), [offered, pickedAble]);
   const [developer, setDeveloper] = useState(state.developer);
   const [consoleId, setConsoleId] = useState(state.consoleId);
   const [zone, setZone] = useState<"consoles" | "grid">("grid");
@@ -348,9 +387,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
       ...(type ? withCategory(narrowing, type.category, type.subtypes) : narrowing),
       genres: onGenres.length ? [...onGenres] : undefined,
       archs: archs.length ? archs : undefined,
+      ...able,
       developer: developer?.key,
     }),
-    [narrowing, type, onGenres, archs, developer],
+    [narrowing, type, onGenres, archs, able, developer],
   );
   /** The same with the consoles: what the catalog's list is of. */
   const query = useMemo((): CatalogFilters => ({ ...filters, ...(onConsoles ? { consoles: [...onConsoles] } : {}) }), [filters, onConsoles]);
@@ -361,11 +401,16 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
    * whole catalog, which would mean looking up the year of every game in it.
    */
   const byYear = byRelease(sort);
-  const pickConsole = byYear && onConsoles === null;
   const asked: Sort = byYear ? "name" : sort;
-  const key = `${JSON.stringify(query)}|${search || asked}`;
+  // A search and an order apart: "stars" can be either. A search has an order of its own.
+  const key = JSON.stringify([query, search ? { search } : { sort: asked }]);
   // Each a question of its own, where there are more consoles than the catalog takes at once (catalog-pages.ts).
   const questions = useMemo(() => (query.consoles ? systemQuestions(query.consoles, catalogConsoles) : [undefined]), [query, catalogConsoles]);
+  /** By stars, more consoles than the catalog takes at once can't be put in one order here, as no app says its stars. */
+  const tooMany = asked === "stars" && !search && questions.length > 1;
+  /** By stars only the catalog can list, so the library alone isn't in that order. */
+  const byStars = asked === "stars" && !search;
+  const pickConsole = (byYear && onConsoles === null) || tooMany;
   if (!state.pages.has(key)) {
     if (state.pages.size >= 24) {
       const oldest = state.pages.keys().next().value;
@@ -373,9 +418,9 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     }
     // A whole list that came a moment ago, and says all these filters take, has this one's games: nothing to ask for.
     const makerOf = Object.fromEntries(catalogConsoles.map((c) => [c.id, c.brand]));
-    const whole = none ? undefined : [...state.pages.values()].find((p) => p.done && p.search === search && Date.now() - p.at < FRESH_FOR && narrowsWhole(p.filters, query, p.entries));
-    const entries = whole?.entries.filter((e) => matchesFilters(e, { ...query, archs: undefined }, { makers: makerOf }));
-    if (entries && !search && whole?.sort !== asked) entries.sort((a, b) => compareEntries(asked, a, b));
+    const whole = none ? undefined : [...state.pages.values()].find((p) => p.done && p.search === search && Date.now() - p.at < FRESH_FOR && (search || asked !== "stars" || p.sort === asked) && narrowsWhole(p.filters, query, p.entries));
+    const entries = whole?.entries.filter((e) => matchesFilters(e, onEntries(query), { makers: makerOf }));
+    if (entries && !search && whole?.sort !== asked && asked !== "stars") entries.sort((a, b) => compareEntries(asked, a, b));
     state.pages.set(key, { ...noPages(questions.length), ...(entries ? { entries, done: true } : {}), filters: query, search, sort: asked, at: whole?.at ?? 0, loading: false, error: null });
   }
   const page = state.pages.get(key)!;
@@ -387,21 +432,29 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     p.loading = true;
     // Limit 24 matches packages/api's static R2 CDN shelf snapshot (v1/shelves/os-{os}-24.json) on initial loads.
     // Each answer goes to the question it's of (`p`), so a slow one never lands in another's list.
-    morePages(
-      p,
-      (question, cursor) => {
-        const systems = questions[question];
-        return bridge.discover({ ...query, ...(systems ? { consoles: systems } : {}), ...(search ? { search } : { sort: asked }), cursor, limit: 24 });
-      },
-      search ? null : asked,
-    )
+    let refused = false;
+    const more = () =>
+      morePages(
+        p,
+        (question, cursor) => {
+          const systems = questions[question];
+          return bridge.discover({ ...query, ...(systems ? { consoles: systems } : {}), ...(search ? { search } : { sort: asked }), cursor, limit: 24 });
+        },
+        // By stars there's only one question (tooMany), in the order it came.
+        search || asked === "stars" ? null : asked,
+      );
+    // By a filter or an order only some sites take: once the site has said it does. One it doesn't goes from `query`
+    // with that answer, so this list isn't asked for.
+    const asking = { ...query, sort: search ? undefined : asked };
+    (needsOffer(asking) ? confirmOffers().then((offers) => void (refused = offeredOnly(asking, offers) !== asking)) : Promise.resolve())
+      .then(() => (refused ? {} : more()))
       .then((next) => void Object.assign(p, next, { error: null, at: Date.now() }))
       .catch((e) => void (p.error = e instanceof Error ? e.message : String(e)))
       .finally(() => {
         p.loading = false;
         setLoaded((n) => n + 1);
       });
-  }, [bridge, query, questions, none, pickConsole, search, asked, key, state.pages]);
+  }, [bridge, query, questions, none, pickConsole, search, asked, key, state.pages, confirmOffers]);
 
   // A new list's first page, once the player has stopped on it.
   const settled = settledKey === key;
@@ -412,21 +465,29 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   // The library's own games by the same filters. What a game's files are for isn't in its entry (app-targets.ts).
   const waiting = useMemo(() => bridge.apps.filter((a) => !inLibraryView(a) && a.slug).map((a) => a.entry), [bridge.apps]);
   const files = useAppTargets(client, waiting, archs.length > 0);
+  // Nor what it can do, which nothing here says: then it's one of those the catalog lists.
+  const untold = asksSite(filters);
+  const told = useMemo(() => (untold ? new Set(page.entries.map((e) => e.id)) : null), [untold, page.entries]);
   const matches = useCallback(
     (a: TvApp) =>
+      (!told || (filter !== "inLibrary" && told.has(a.id))) &&
       (!onConsoles || (a.basedOn !== undefined && onConsoles.has(a.basedOn)) || a.consoles.some((c) => onConsoles.has(c))) &&
-      matchesFilters(a.entry, { ...filters, platforms: filters.archs ? [config.os] : undefined }, { targets: files.targets[a.id] }),
-    [onConsoles, filters, config.os, files.targets],
+      matchesFilters(a.entry, { ...(told ? onEntries(filters) : filters), platforms: filters.archs ? [config.os] : undefined }, { targets: files.targets[a.id] }),
+    [onConsoles, filters, config.os, files.targets, told, filter],
   );
 
-  const catalog = useMemo(() => page.entries.filter((e) => !hiddenIds.has(e.id)).map((e) => bridge.view(e)), [page.entries, bridge, hiddenIds]);
+  // A game hidden from Browse that's in the library is still one of its own: by stars, its place is the catalog's.
+  const catalog = useMemo(() => {
+    const own = new Set(byStars ? bridge.apps.map((a) => a.id) : []);
+    return page.entries.filter((e) => !hiddenIds.has(e.id) || own.has(e.id)).map((e) => bridge.view(e));
+  }, [page.entries, bridge, hiddenIds, byStars]);
   // Memoized: the grid reports the focused app up on every change of identity, so a new copy each render would loop.
   const listed = useMemo(
     () =>
-      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine).map((a) =>
+      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine, { order: byStars ? "catalog" : "library", whole: page.done }).map((a) =>
         kept.has(a.id) && isInstalled(a) ? { ...a, fresh: true } : a,
       ),
-    [bridge.apps, catalog, filter, matches, kept, keptMine, search],
+    [bridge.apps, catalog, filter, matches, kept, keptMine, search, byStars, page.done],
   );
 
   // Pages of games already in the library leave little to show: keep loading until there's a screenful. By release
@@ -439,7 +500,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const allThere = !byYear || pickConsole || filter === "inLibrary" || page.done;
   const years = useGameYears(client, listed.flatMap((a) => (a.entry.games[0]?.slug ? [a.entry.games[0].slug] : [])), byYear && !pickConsole && allThere);
   const sorting = byYear && !pickConsole && (!allThere || listed.some((a) => a.entry.games[0] && !(a.entry.games[0].slug in years)));
-  const apps = useMemo(() => (!byYear ? listed : pickConsole || sorting ? [] : sortApps(listed, sort, years)), [byYear, pickConsole, sorting, listed, sort, years]);
+  const apps = useMemo(() => ((filter === "inLibrary" ? byStars : tooMany) ? [] : !byYear ? listed : pickConsole || sorting ? [] : sortApps(listed, sort, years)), [tooMany, byStars, filter, byYear, pickConsole, sorting, listed, sort, years]);
 
   /** The filters on, by name: what's picked here and the account's saved ones. */
   const onNames = [
@@ -514,6 +575,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     setGenres(state.genres);
     setType(state.type);
     setArchs(state.archs);
+    setAble(state.able);
     setDeveloper(null);
     showConsole(null);
   };
@@ -577,12 +639,18 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const view = `${filter}:${sort}:${JSON.stringify(query)}|${search}`;
   const emptyText = none
     ? { title: t`No consoles match this filter`, text: t`Change the filter, or choose Every console.` }
-    : pickConsole
+    : tooMany && filter !== "inLibrary"
+      ? { title: t`Pick fewer consoles to sort by stars`, text: t`LB / RB go through the consoles; Filter/Sort narrows them to makers or kinds.` }
+    : byYear && pickConsole
       ? { title: t`Pick a console to sort by release date`, text: t`LB / RB go through the consoles; Filter/Sort narrows them to makers or kinds.` }
       : sorting && !page.error
         ? { title: t`Sorting by release date…`, text: "" }
         : page.error && filter !== "inLibrary"
           ? { title: t`Couldn't reach the catalog`, text: page.error }
+          : filter === "inLibrary" && untold
+            ? { title: t`Games in your library can't be filtered by this yet`, text: t`RetroAchievements, saves, Portable, VR and dual screen are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
+          : filter === "inLibrary" && byStars
+            ? { title: t`Games in your library can't be sorted by stars yet`, text: t`Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library.` }
           : filter === "inLibrary"
             ? { title: t`Everything in your library is installed`, text: t`Games you add but haven't installed show here.` }
             : search && !loading
@@ -592,7 +660,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const filterChipBase =
     "tv-filter flex-none border font-[inherit] text-[calc(var(--u)*13)] font-semibold transition-[background-color,box-shadow] duration-140 [.tv-root.tv-pointer_&]:cursor-pointer";
   // Marked for what's picked here: the account's saved filters are the usual ones.
-  const filterBtnChosen = narrowed || Boolean(genres?.length || (type && typeName(filters)) || archs.length || developer) || filter !== "all" || sort !== usual;
+  const filterBtnChosen = narrowed || Boolean(genres?.length || (type && typeName(filters)) || archs.length || (able && activeFilters(able, { system: String }).length) || developer) || filter !== "all" || sort !== usual;
   const discoverGlyphBtn =
     "tv-discover-bumper inline-grid shrink-0 place-items-center border-0 bg-transparent p-0 text-inherit [.tv-root.tv-pointer_&]:cursor-pointer";
 
@@ -702,9 +770,11 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
             if (!groupsByGame(withCategory({}, to.category))) setGenres((state.genres = []));
           }}
           archs={archs}
-          offeredArchs={catalogArchs}
+          offeredArchs={catalogOffers.architectures ?? []}
           toggleArch={(a) => setArchs((state.archs = ARCHS.filter((x) => toggled(archs, a).includes(x))))}
           clearArchs={() => setArchs((state.archs = []))}
+          able={moreFilterGroups(filters, ({ setup, features, excludeFeatures, vr, dualScreen }) => setAble((state.able = { setup, features, excludeFeatures, vr, dualScreen })), catalogOffers).filter((g) => g.id === "features" || g.id === "screens")}
+          offersStars={Boolean(catalogOffers.sorts?.includes("stars"))}
           developer={developer?.name}
           clearDeveloper={() => setDeveloper((state.developer = null))}
           clearAll={onNames.length || consoleId || filter !== "all" ? clearAll : undefined}

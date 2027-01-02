@@ -379,7 +379,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await toDiscover(s);
     await s.until(async () => appsAsked(s).some((r) => r.includes("sort=added")));
     await openFilter(s);
-    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Category", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Architecture"]);
+    assert.deepEqual(await dropdownRows(s), ["Sort", "Games", "Category", "Every console", "Nintendo", "Home consoles", "Handhelds", "Genre", "Architecture", "Features", "VR and dual screen"]);
     assert.equal(await focusedRow(s), "Sort");
     // Under its button.
     const [drop, button] = await Promise.all([s.page.locator(".tv-dropdown").boundingBox(), s.page.locator(".tv-filter-button").boundingBox()]);
@@ -389,6 +389,7 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     const order = [
       ["Recently updated", "sort=updated"],
       ["Top rated", "sort=rating"],
+      ["Most starred", "sort=stars"],
       ["Name A–Z", "sort=name"],
       ["Release date, oldest first", null],
       ["Release date, newest first", null],
@@ -407,14 +408,14 @@ test("Filter/Sort: X opens it under its button; every sort in turn asks the cata
     await s.until(async () => (await picks(s)).startsWith("Release date, newest first"));
     await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Recently added"));
-    // Up on the first row stops at Sort (menus never loop); Down at the bottom stops at Architecture.
+    // Up on the first row stops at Sort (menus never loop); Down at the bottom stops at VR and dual screen.
     await press(s, "DPadUp");
     await new Promise((r) => setTimeout(r, 150));
     assert.equal(await focusedRow(s), "Sort");
-    await downTo(s, "Architecture");
+    await downTo(s, "VR and dual screen");
     await press(s, "DPadDown");
     await new Promise((r) => setTimeout(r, 150));
-    assert.equal(await focusedRow(s), "Architecture");
+    assert.equal(await focusedRow(s), "VR and dual screen");
     // While it's open, LB/RB don't change the console underneath.
     await press(s, "RightTrigger");
     await new Promise((r) => setTimeout(r, 200));
@@ -560,10 +561,11 @@ test("Filter/Sort's list fits in the window at small sizes", async () => {
       const last = await s.page.locator(".tv-dropdown li").last().boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width + 1, `${width}x${height}: across in the window (${box.x}–${box.x + box.width})`);
       assert.ok(box.y + box.height <= height + 1, `${width}x${height}: its bottom in the window (${box.y + box.height})`);
-      // Its last row reachable: scrolled to when focused.
-      await downTo(s, "Architecture");
-      const after = await s.page.locator(".tv-dropdown li.focused").boundingBox();
-      assert.ok(after.y + after.height <= Math.min(height, box.y + box.height) + 1, `${width}x${height}: the focused last row shows (${after.y + after.height}; list was ${last.y + last.height})`);
+      // Its last row reachable: scrolled to once focused, a moment after it's drawn so.
+      await downTo(s, "VR and dual screen");
+      assert.equal(await s.page.locator(".tv-dropdown li").last().evaluate((li) => li.classList.contains("focused")), true, "the last row");
+      const bottom = async () => s.page.locator(".tv-dropdown li.focused").boundingBox().then((row) => row.y + row.height);
+      await s.until(async () => (await bottom()) <= Math.min(height, box.y + box.height) + 1).catch(async () => assert.fail(`${width}x${height}: the focused last row shows (${await bottom()}; list was ${last.y + last.height})`));
       // Not under the hint bar.
       const bar = await s.page.locator(".tv-hints").boundingBox();
       if (bar) assert.ok(box.y + box.height <= bar.y + 1, `${width}x${height}: the list stays above the hint bar (${box.y + box.height} vs ${bar.y})`);
@@ -693,6 +695,8 @@ test("saved catalog defaults: the narrowing always goes with each question, the 
     await s.until(async () => (await picks(s)).startsWith("Top rated"));
     await s.until(async () => (await s.page.locator(".tv-filter-button.chosen").count()) === 0);
     await press(s, "DPadRight");
+    await s.until(async () => (await picks(s)).startsWith("Most starred"));
+    await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Name A–Z"));
     await closeFilter(s);
     // A console narrows on top of the saved narrowing.
@@ -744,7 +748,7 @@ test("release date sort: needs a console (or a maker), then sorts oldest or newe
     await withYears(s.page);
     await toDiscover(s);
     await openFilter(s);
-    for (let i = 0; i < 4; i++) await press(s, "DPadRight");
+    for (let i = 0; i < 5; i++) await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Release date, oldest first"));
     await s.page.getByText("Pick a console to sort by release date").waitFor();
     await s.page.locator(".tv-filter-button.chosen").waitFor();
@@ -784,7 +788,7 @@ test("release date sort: More by on a game's page and Clear all filters, which l
   const s = await tv({ prepare: (api) => (morePages(api), api.setEntry("tampered-port", { developer })) });
   const byRelease = async () => {
     await openFilter(s);
-    for (let i = 0; i < 4; i++) await press(s, "DPadRight");
+    for (let i = 0; i < 5; i++) await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Release date, oldest first"));
     await closeFilter(s);
     await s.page.locator(CHIPS, { hasText: "SNES" }).click();

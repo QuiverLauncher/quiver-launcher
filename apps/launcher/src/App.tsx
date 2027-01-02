@@ -11,12 +11,12 @@ import { forLayout } from "./layout-settings";
 import { abbreviatedConsole } from "./group";
 import { fullscreenToggles, isDivider, isPageButton, TOPBAR_ACTION_NAME_CLASS, TOPBAR_PAGE_NAME_CLASS, TopBarMenu, TopBarOverflowMenu, topBarHidden, topBarLabel, topBarLayoutTabsOn, topBarOrder, topBarShows, topbarIconClass, topbarPageBtnClass, type TopBarButton } from "./top-bar-buttons";
 import { ArrowRightLeft, Gamepad, Gamepad2, Maximize, Minimize, Volume2, VolumeX, ArrowUpDown, ArrowLeft, ArrowUp, Save, Camera, ChevronDown, ChevronLeft, ChevronRight, Clock, Cloud, CircleCheck, CircleUser, Compass, Disc3, Download, Eye, EyeOff, FlaskConical, Folder, FolderCheck, FolderInput, FolderOpen, FolderPen, FolderSearch, FolderSync, History, Info, Link2, MessagesSquare, LayoutGrid, Palette, Library, LogOut, PanelLeft, Mail, MoreHorizontal, Flag, Share2, Package, PackagePlus, Pencil, Pin, Play, Plus, Search, Settings2, SettingsIcon, RefreshCw, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Smile, Tag, Trash2, TriangleAlert, Tv, Upload, UserRound, Wrench, X, MonitorCog, Moon, Sun, SquareMenu } from "lucide-react";
-import { ApiError, MAX_SYSTEMS, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, withCategory, type AppQuery, type Asset, type CatalogFilters, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page, type Sort } from "@quiverlauncher/api";
+import { ApiError, MAX_SYSTEMS, asksSite, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, needsOffer, offeredOnly, onEntries, withCategory, type AppQuery, type Asset, type CatalogFilters, type Entry, type GameCatalogItem, type GameCatalogSort, type GameMatch, type Genre, type Os, type Page, type Sort } from "@quiverlauncher/api";
 import { plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
 import { i18n } from "@quiverlauncher/i18n";
 import { Artwork, EasySetupChip, OS_NAMES, ReleaseBadge, SourcedImage, cardSources, fullDate, hasEasySetup, relativeTime, staticAvatarUrl, warmImage } from "@quiverlauncher/ui";
-import { ActiveFilterChips, CatalogFilterRow, CatalogTopRow, CategoryTabs, FilterSheet, FiltersButton, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, SubtypePills, activeFilters, moreFilterGroups, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
+import { ActiveFilterChips, CatalogFilterRow, CatalogTopRow, CategoryTabs, FilterSheet, FiltersButton, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, PROJECT_TYPE_LABELS, SubtypePills, activeFilters, moreFilterGroups, panelFiltersOn, type FilterGroup } from "@quiverlauncher/ui/catalog-filters";
 import { GameCard, type CatalogView } from "@quiverlauncher/ui/game";
 import { IncludedGamesGrid, type IncludedGameItem } from "@quiverlauncher/ui/included-games";
 import { isSubGameReady, resolvePackGames, SMALL_PACK_LIMIT } from "./packs";
@@ -1246,7 +1246,7 @@ function BrowsePage({
   /** Goes up as the player goes to another tab or page. */
   moves: { readonly current: number };
 }) {
-  const { client, config, library, catalog, catalogArchs, remember, consoles, consoleNames, settings, setSettings, jobs } = useLauncher();
+  const { client, config, library, catalog, catalogOffers, offersConfirmed, confirmOffers, remember, consoles, consoleNames, settings, setSettings, jobs } = useLauncher();
   const saved = useAccount().user?.catalogDefaults;
   // As in Quiver Launcher 3, apps already in the library stay out of Browse unless the player asks for them.
   const showOwned = Boolean(settings.browseShowsLibrary);
@@ -1263,6 +1263,8 @@ function BrowsePage({
   const only = hiddenView === "only";
   // Only hidden apps: asked for by themselves, as the catalog's pages could have them anywhere in it, and empty for pages of them.
   const [hiddenApps, setHiddenApps] = useState<Entry[] | null>(null);
+  // Their stars by id: an app's own page says them, and its entry doesn't.
+  const hiddenStars = useRef<Record<string, number>>({});
   // Refresh's presses, which ask for them again.
   const [reloads, setReloads] = useState(0);
   // Their own, apart from the catalog's: neither list's failure is the other's.
@@ -1277,6 +1279,7 @@ function BrowsePage({
       const found = answers.flatMap((a) => (a.status === "fulfilled" ? [a.value.entry] : []));
       if (!found.length && answers.some((a) => a.status === "rejected")) setHiddenError(t`Couldn't reach quiverlauncher.com. Check your connection and try again.`);
       remember(found);
+      hiddenStars.current = Object.fromEntries(answers.flatMap((a) => (a.status === "fulfilled" ? [[a.value.entry.id, a.value.repoStats?.stars ?? 0]] : [])));
       setHiddenApps(found);
     });
     return () => void (live = false);
@@ -1304,7 +1307,14 @@ function BrowsePage({
     ...(developer ? { developer: developer.key } : {}),
   });
   const jumpView = (to: BrowseJump): CatalogView => (to.genre ? "games" : "apps");
-  const [filters, setFilters] = useState(() => (jump ? jumped(jump) : (kept?.filters ?? fromSaved(saved))));
+  const [chosen, setFilters] = useState(() => (jump ? jumped(jump) : (kept?.filters ?? fromSaved(saved))));
+  // What's picked, less what the site has said it no longer offers: that goes from the list, its chips and the sort at
+  // once, so a list never says it's narrowed by something the site would ignore.
+  const usualSort = savedSort(saved) ?? "added";
+  const filters = useMemo(() => {
+    const left = offersConfirmed ? offeredOnly(chosen, catalogOffers) : chosen;
+    return left.sort === chosen.sort ? left : { ...left, sort: usualSort };
+  }, [chosen, offersConfirmed, catalogOffers, usualSort]);
   // The developer filtered by, as their name was on the app's page: the filter has only their key.
   const [developerName, setDeveloperName] = useState(jump ? jump.developer?.name : kept?.developerName);
   const [catalogView, setCatalogViewState] = useState<CatalogView>(() => (jump ? jumpView(jump) : (kept?.view ?? "apps")));
@@ -1312,7 +1322,9 @@ function BrowsePage({
   // The tab and Games' subtypes; none for a mix of types no tab has, as an account can have saved.
   const type = categoryOf(filters);
   const groupable = groupsByGame(filters);
-  const [gameSort, setGameSort] = useState<GameCatalogSort>(() => kept?.gameSort ?? filters.sort ?? "added");
+  // The games are in the apps' order, or in the one only they have.
+  const [byWays, setByWays] = useState(kept?.gameSort === "ways");
+  const gameSort: GameCatalogSort = byWays ? "ways" : (filters.sort ?? "added");
   const lastJump = useRef<number | null>(jump?.seq ?? null);
   useEffect(() => {
     if (!jump || jump.seq === lastJump.current) return;
@@ -1322,7 +1334,8 @@ function BrowsePage({
     setDeveloperName(jump.developer?.name);
     setCatalogViewState(jumpView(jump));
     setHiddenView("hide");
-    setSorted(false);
+    setSortPicked(undefined);
+    setByWays(false);
     requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
   }, [jump]); // eslint-disable-line react-hooks/exhaustive-deps
   const setCatalogView = (nextView: CatalogView) => {
@@ -1331,7 +1344,6 @@ function BrowsePage({
     setCatalogViewState(nextView);
     // The other list's own problem isn't this one's.
     setError(null);
-    if (nextView === "games" && gameSort !== "ways") setGameSort(filters.sort ?? "added");
   };
   // The grid as Browse last showed it for this search and these filters, a moment ago (browse-memory.ts): shown at
   // once, where it was, rather than asked for again.
@@ -1353,7 +1365,7 @@ function BrowsePage({
     // Emulators and tools aren't listed by game: back to the apps, and to an order they have.
     if (gamesMode && !groupsByGame(next)) {
       setCatalogView("apps");
-      if (gameSort === "ways") setGameSort(next.sort ?? "added");
+      setByWays(false);
     }
     // Another list: from its top.
     if (pageArea().scrollTop > 0) pageArea().scrollTo({ top: 0 });
@@ -1419,16 +1431,19 @@ function BrowsePage({
   const whole = useRef<{ client: typeof client; at: number; query: string; filters: CatalogFilters & { sort?: Sort }; entries: Entry[] } | null>(
     rememberedEnd?.isDone ? { client, at: Date.now(), query, filters: { ...filters, platforms }, entries: remembered!.pages.flatMap((p) => p.items) } : null,
   );
-  const wholeGames = useRef<{ client: typeof client; at: number; key: string; items: GameCatalogItem[] } | null>(null);
+  const wholeGames = useRef<{ client: typeof client; at: number; key: string; sort: GameCatalogSort; items: GameCatalogItem[] } | null>(null);
   const gamesAsk = JSON.stringify({ ...filters, platforms, sort: undefined });
   /** Draws the list from the whole one it's part of, when that's at hand and says all it takes. */
   function shownFromWhole(): boolean {
     const have = whole.current;
     if (!have || have.client !== client || have.query !== query || Date.now() - have.at > FRESH_FOR || !narrowsWhole(have.filters, { ...filters, platforms }, have.entries)) return false;
-    const items = have.entries.filter((e) => matchesFilters(e, { ...filters, platforms, archs: undefined }, { makers }));
     const sort = filters.sort ?? "added";
     // A search's own order is by relevance, whatever's picked.
-    if (!searching && sort !== (have.filters.sort ?? "added")) items.sort((a, b) => compareEntries(sort, a, b));
+    const inOrder = searching || sort === (have.filters.sort ?? "added");
+    // By stars only the site can, as an app's entry doesn't say them.
+    if (!inOrder && sort === "stars") return false;
+    const items = have.entries.filter((e) => matchesFilters(e, onEntries({ ...filters, platforms }), { makers }));
+    if (!inOrder && sort !== "stars") items.sort((a, b) => compareEntries(sort, a, b));
     const key = gridKey(filters, query);
     appsAbort.current?.abort();
     latest.current++;
@@ -1448,12 +1463,14 @@ function BrowsePage({
   function gamesFromWhole(): boolean {
     const have = wholeGames.current;
     if (!have || searching || have.client !== client || have.key !== gamesAsk || Date.now() - have.at > FRESH_FOR) return false;
+    // By stars only the site can, as for the apps.
+    if (gameSort === "stars" && have.sort !== "stars") return false;
     const key = gameGridKey(filters, gameSort, query);
     gamesAbort.current?.abort();
     latestGames.current++;
     gamesListKey.current = key;
     nextGamesUp.current = null;
-    setGamePages([{ items: sortGames(have.items, gameSort), nextCursor: null, isDone: true }]);
+    setGamePages([{ items: gameSort === have.sort ? have.items : sortGames(have.items, gameSort), nextCursor: null, isDone: true }]);
     setGamePagesFor(key);
     setGamePagesSearch(query);
     setError(null);
@@ -1462,6 +1479,12 @@ function BrowsePage({
     return true;
   }
   const makers = Object.fromEntries(consoles.map((c) => [c.id, c.brand]));
+  /** Resolves once the site has said it takes these filters and this order; stops `list` if it doesn't. */
+  async function taken(asking: Parameters<typeof needsOffer>[0], list: AbortController) {
+    if (!needsOffer(asking)) return;
+    if (offeredOnly(asking, await confirmOffers()) !== asking) list.abort();
+    list.signal.throwIfAborted();
+  }
   /** The catalog's first page, or the one after `cursor`; `fresh` (Refresh) asks the site again rather than the webview's cache. */
   function load(cursor?: string | null, fresh = false) {
     const key = gridKey(filters, query);
@@ -1493,9 +1516,12 @@ function BrowsePage({
     // of the last one's list (its Show more) goes with it.
     if (cursor) startTransition(start);
     else start();
-    client
+    // By a filter or an order only some sites take: once the site has said it does. One that can't say now is a list
+    // that didn't come, with its Try again, and not every app under the filter's chip. One it doesn't take goes from
+    // `filters` with that answer, and the list without it is asked for in this one's place.
+    taken({ ...filters, sort: searching ? undefined : filters.sort }, controller)
       // A search orders by relevance.
-      .apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, limit: BROWSE_PAGE, signal: controller.signal })
+      .then(() => client.apps({ ...filters, platforms, search: query, sort: searching ? undefined : filters.sort, cursor, fresh, limit: BROWSE_PAGE, signal: controller.signal }))
       .then((page) => {
         if (appsAbort.current === controller) appsAbort.current = null;
         if (request !== latest.current) return;
@@ -1567,24 +1593,16 @@ function BrowsePage({
     };
     if (cursor) startTransition(start);
     else start();
-    client
-      .gamesCatalog({
-        ...filters,
-        platforms,
-        search: query,
-        sort: searching ? undefined : gameSort,
-        cursor,
-        fresh,
-        limit: BROWSE_PAGE,
-        signal: controller.signal,
-      })
+    const sort = searching ? undefined : gameSort;
+    taken({ ...filters, sort }, controller)
+      .then(() => client.gamesCatalog({ ...filters, platforms, search: query, sort, cursor, fresh, limit: BROWSE_PAGE, signal: controller.signal }))
       .then((page) => {
         if (gamesAbort.current === controller) gamesAbort.current = null;
         if (request !== latestGames.current) return;
         nextGamesUp.current = page.isDone || !page.nextCursor ? null : { key, cursor: page.nextCursor };
         const before = new Set(gamesCame.current.map((g) => g.id));
         gamesCame.current = [...gamesCame.current, ...page.items.filter((g) => !before.has(g.id))];
-        if (page.isDone && !searching) wholeGames.current = { client, at: Date.now(), key: gamesAsk, items: gamesCame.current };
+        if (page.isDone && !searching) wholeGames.current = { client, at: Date.now(), key: gamesAsk, sort: gameSort, items: gamesCame.current };
         const mine = new Set(libraryNow.current.map((i) => i.id));
         const left = page.items.flatMap((g) => waysOf(g) ?? []).filter((id) => mine.has(id));
         startTransition(() => {
@@ -1741,17 +1759,18 @@ function BrowsePage({
   // Only what this computer runs: the platforms' default.
   const here = filters.platforms?.length === 1 && filters.platforms[0] === "here";
   // How many filters differ from the defaults: any platforms but what this computer runs count.
-  const inPanel = [filters.archs?.length, filters.formats?.length, filters.setup, filters.ai, filters.verdicts?.length].filter(Boolean).length;
+  const inPanel = panelFiltersOn(filters);
   const filtering = inPanel + [filters.consoles?.length, filters.genres?.length, type?.category !== "all", filters.developer, !here].filter(Boolean).length;
   // An order the player picked (the sort, or a shelf's See all): the whole list in it, in place of the front page, as a
   // search or a filter has it; its pill goes back to the front page.
-  const [sorted, setSorted] = useState(kept?.sorted ?? false);
+  const [sortPicked, setSortPicked] = useState(kept?.sorted ? kept.filters.sort : undefined);
+  const sorted = sortPicked !== undefined && sortPicked === filters.sort;
   // The front page's own, the same from one drawing to the next, so it isn't drawn again with the grid (Discover).
   const shelfAction = useCallback((entry: Entry, open: (e: Entry, at?: PageAt) => void) => <BrowseAction entry={entry} onOpen={open} />, []);
   const seeAllNow = useRef<(to: SeeAll) => void>(() => {});
   seeAllNow.current = (to) => {
     choose({ ...filters, ...to });
-    if ("sort" in to) setSorted(true);
+    if ("sort" in to) setSortPicked(to.sort);
     // To the whole list, at the top, the front page gone: in the shelf's order, or of its console.
     requestAnimationFrame(() => pageArea().scrollTo({ top: 0 }));
   };
@@ -1761,7 +1780,7 @@ function BrowsePage({
     if (picked.current) onKeep({ filters, sorted, view: catalogView, gameSort, developerName });
   }, [filters, sorted, catalogView, gameSort]); // eslint-disable-line react-hooks/exhaustive-deps
   const sortName = (sort: GameCatalogSort | undefined) =>
-    ({ added: t`Recently added`, updated: t`Recently updated`, rating: t`Top rated`, name: t`Name A–Z`, ways: t`Most ways to play` })[sort ?? "added"];
+    ({ added: t`Recently added`, updated: t`Recently updated`, rating: t`Top rated`, stars: t`Most starred`, name: t`Name A–Z`, ways: t`Most ways to play` })[sort ?? "added"];
   // The panel's own, with what it has of the library's and hidden apps.
   const moreCount = inPanel + (showOwned ? 1 : 0) + (hiddenView !== "hide" ? 1 : 0);
   // What each filter of several choices has picked, as its pill reads: unset while it's none.
@@ -1800,7 +1819,13 @@ function BrowsePage({
   const hiddenMatch = (e: Entry) => hiddenMatches(e, query, { ...filters, platforms: filters.archs?.length ? platforms : undefined }, { makers, targets: hiddenFiles.targets[e.id] });
   // A new search with the same filters keeps the last one's cards until its first page is in: taken away meanwhile, a
   // card in both lists lost a click already pressed on it.
-  const matching = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatch(e)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
+  const starsOf = (id: string) => hiddenStars.current[id] ?? 0;
+  const hiddenOrder = (a: Entry, b: Entry) => {
+    const sort = filters.sort ?? "added";
+    return sort === "stars" ? starsOf(b.id) - starsOf(a.id) || compareEntries("added", a, b) : compareEntries(sort, a, b);
+  };
+  const hiddenListed = only ? (hiddenApps ?? []).filter((e) => hidden.has(e.id) && hiddenMatch(e)) : [];
+  const matching = only ? (searching ? hiddenListed : hiddenListed.sort(hiddenOrder)) : // Only the list asked for with these filters: until its first page is in (or if it fails), the last list's apps, of other kinds, would show under the new filters.
       pagesFor === gridKey(filters, pagesSearch)
       ? // Whatever the site or the cache sent, the types picked are the only ones shown.
         pages.flatMap((p) => p.items).filter((e) => matchesFilters(e, { projectTypes: filters.projectTypes, kinds: filters.kinds }))
@@ -1816,7 +1841,7 @@ function BrowsePage({
   const hiddenGames = !gamesMode || !only ? [] : gamesOfHidden((hiddenApps ?? []).filter((e) => hidden.has(e.id) && runs(e)), hiddenMatch);
   // As the apps': the last filters' games don't show under new ones, but a new search keeps them till its own are in.
   const gamesListed = gamePagesFor === gameGridKey(filters, gameSort, gamePagesSearch) ? gamePages.flatMap((p) => p.items) : [];
-  const listedGames = !gamesMode ? [] : !only ? gamesListed : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
+  const listedGames = !gamesMode ? [] : !only ? gamesListed : searching ? hiddenGames : sortGames(hiddenGames, gameSort, starsOf);
   const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
   // The same for the Games view: its cards that open an app's page, not those that open a game's.
   gamesNow.current = (game) => {
@@ -1836,6 +1861,13 @@ function BrowsePage({
   const lastGames = only || gamePagesFor !== gameGridKey(filters, gameSort, query) ? undefined : gamePages.at(-1);
   // Filters picked a moment ago, not asked for yet: the last ones' answer, or problem, isn't theirs.
   const settling = !only && (gamesMode ? gamesListKey.current !== gameGridKey(filters, gameSort, query) : listKey.current !== gridKey(filters, query));
+  // Nothing here says what a hidden app can do, and the site can't be asked about those alone: no list, and why.
+  const untold = only && asksSite(filters);
+  const nothing = untold ? (
+    <Trans>Hidden apps can't be filtered by RetroAchievements, saves, Portable, VR or dual screen yet. Take those filters off to see them.</Trans>
+  ) : (
+    <Trans>Nothing matches that search and those filters.</Trans>
+  );
   const problem = only ? hiddenError : settling ? null : error;
   const waiting = only ? (!hiddenApps || hiddenFiles.waiting) && !problem : settling || (gamesMode ? gamesLoading : loading);
   // The same search, filters and order asked for again: apps added or updated since show without retyping the search.
@@ -1917,7 +1949,10 @@ function BrowsePage({
         });
   // Everything that makes this list other than the usual one, each with its way back.
   const chips = [
-    ...(sorted && !searching ? [{ id: "sort", label: sortName(filters.sort), onRemove: () => (setSorted(false), choose({ ...filters, sort: fromSaved(saved).sort })) }] : []),
+    // The order of the list shown: the games' own has nothing to say of the apps.
+    ...(!searching && (sorted || (gamesMode && byWays))
+      ? [{ id: "sort", label: sortName(gamesMode ? gameSort : filters.sort), onRemove: () => (setSortPicked(undefined), gamesMode && setByWays(false), choose({ ...filters, sort: usualSort })) }]
+      : []),
     ...platformChips,
     ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform] }).map(({ id, label, without }) => ({
       id,
@@ -1949,7 +1984,7 @@ function BrowsePage({
   ];
   const systemName = t({ message: "System", comment: "Filter by the console or system an app is for" });
   const genreName = t({ message: "Genre", comment: "Catalog filter for game genre" });
-  const moreGroups = moreFilterGroups(filters, choose, { archs: catalogArchs });
+  const moreGroups = moreFilterGroups(filters, choose, catalogOffers);
   // A phone's sheet: what the main bar and More filters have on a computer, in one list.
   const sheetGroups = (): FilterGroup[] => [
     { id: "platforms", label: t`Platform`, options: platformOptions, picked: filters.platforms ?? [], onChange: (platforms) => choose({ ...filters, platforms: platforms as BrowseFilters["platforms"] }) },
@@ -2045,20 +2080,18 @@ function BrowsePage({
           disabled={searching}
           onChange={(e) => {
             const nextSort = e.target.value as GameCatalogSort;
-            if (gamesMode) {
-              picked.current = true;
-              setGameSort(nextSort);
-              if (nextSort !== "ways") choose({ ...filters, sort: nextSort });
-            } else {
-              setSorted(true);
-              choose({ ...filters, sort: nextSort as Sort });
-            }
+            // An order picked in Apps leaves the games in the one only they have.
+            if (gamesMode) setByWays(nextSort === "ways");
+            if (nextSort === "ways") return choose(filters);
+            setSortPicked(nextSort);
+            choose({ ...filters, sort: nextSort });
           }}
         >
           {searching && <option value="">{t`Most relevant`}</option>}
           <option value="added">{t`Recently added`}</option>
           <option value="updated">{t`Recently updated`}</option>
           <option value="rating">{t`Top rated`}</option>
+          {(catalogOffers.sorts?.includes("stars") || filters.sort === "stars") && <option value="stars">{t`Most starred`}</option>}
           <option value="name">{t`Name A–Z`}</option>
           {gamesMode && <option value="ways">{t`Most ways to play`}</option>}
         </select>
@@ -2261,7 +2294,7 @@ function BrowsePage({
           </div>
           {!waiting && !gameItems.length && !left && !hiddenLeft && !bothLeft && (!lastGames || lastGames.isDone) && (
             <p className={EMPTY_CLASS}>
-              <Trans>Nothing matches that search and those filters.</Trans>
+              {nothing}
             </p>
           )}
           {leftOut}
@@ -2316,7 +2349,7 @@ function BrowsePage({
           {/* Or apps came, and none of them is for here, with no note below to say why: Only hidden apps, with none in these filters. */}
           {!waiting && (!all.length || (!entries.length && !left && !hiddenLeft && !bothLeft && last?.isDone)) && (
             <p className={EMPTY_CLASS}>
-              <Trans>Nothing matches that search and those filters.</Trans>
+              {nothing}
             </p>
           )}
           {leftOut}
