@@ -1364,6 +1364,8 @@ function BrowsePage({
     if (nextView === catalogView) return;
     picked.current = true;
     setCatalogViewState(nextView);
+    // Only the games have it: not picked again by grouping them again.
+    if (nextView === "apps" && searchSort === "ways") onSearchSort("relevance");
     // The other list's own problem isn't this one's.
     setError(null);
   };

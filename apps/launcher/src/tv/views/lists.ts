@@ -1,4 +1,5 @@
 /** What Discover and Downloads list, and the remembered release file. Pure. */
+import { compareEntries, ratingScore, type Entry, type EntrySort } from "@quiverlauncher/api";
 import { inLibraryView, isInstalled, type TvApp } from "../bridge";
 import { isBusy } from "./tileActions";
 import { compareApps, type LibrarySort, type SortFacts } from "../../sort";
@@ -28,6 +29,31 @@ export function matchesSearch(app: Pick<TvApp, "title" | "gameTitle" | "tags">, 
 /** Discover's library filter: what's not in the library yet, what's in it but not installed, or both. */
 export type LibraryFilter = "notInLibrary" | "inLibrary" | "all";
 
+/** Whether an app says what `sort` goes by: one the player added themselves has no release, rating or date in the catalog. */
+const says = (sort: EntrySort, e: Entry) => sort === "name" || (sort === "rating" ? ratingScore(e) >= 0 : Boolean(sort === "added" ? e.addedAt : e.lastReleaseAt));
+
+/**
+ * The library's games (`mine`) among the catalog's in an order an app's entry tells, each by the name the player gave it.
+ * The catalog's stay as they came. One that belongs after the last of them waits for the next page, till `whole` says
+ * there are no more; those that don't say what the order goes by come last of all, as they were.
+ */
+function placed(mine: TvApp[], catalog: readonly TvApp[], theirs: readonly TvApp[], sort: EntrySort, whole: boolean): TvApp[] {
+  // The catalog's own copy, where it lists the game: that's what put it there.
+  const listed = new Map(catalog.map((a) => [a.id, a.entry]));
+  const rows = mine.map((app) => ({ app, entry: { ...(listed.get(app.id) ?? app.entry), projectName: app.title } }));
+  const known = rows.filter(({ app, entry }) => listed.has(app.id) || says(sort, entry)).sort((a, b) => compareEntries(sort, a.entry, b.entry));
+  const shown = new Set(theirs.map((a) => a.id));
+  const list: TvApp[] = [];
+  let next = 0;
+  for (const app of catalog) {
+    while (next < known.length && compareEntries(sort, known[next].entry, app.entry) <= 0) list.push(known[next++].app);
+    if (shown.has(app.id)) list.push(app);
+  }
+  if (!whole) return list;
+  const places = new Set(known.map(({ app }) => app.id));
+  return [...list, ...known.slice(next).map(({ app }) => app), ...mine.filter((a) => !places.has(a.id))];
+}
+
 /**
  * Discover: games to get. Games in the library's tabs (installed, or downloading
  * for the first time) aren't here, except those got during this visit (`kept`):
@@ -39,6 +65,7 @@ export type LibraryFilter = "notInLibrary" | "inLibrary" | "all";
  * `matches`: Discover's filters on a library game, all of which are at hand.
  * `order` "catalog": an order only the catalog knows (stars). Each library game is then where the catalog lists it, and
  * not shown before its page comes; one the catalog doesn't list comes last, once `whole` says every page is in.
+ * `order` a sort an entry tells: the library's games are in it too, among the catalog's (`placed`) or on their own.
  */
 export function discoverApps(
   library: readonly TvApp[],
@@ -47,15 +74,17 @@ export function discoverApps(
   matches: (app: TvApp) => boolean = () => true,
   kept: ReadonlySet<string> = new Set(),
   keptMine: ReadonlySet<string> = new Set(),
-  { order = "library", whole = false }: { order?: "library" | "catalog"; whole?: boolean } = {},
+  { order = "library", whole = false }: { order?: "library" | "catalog" | EntrySort; whole?: boolean } = {},
 ): TvApp[] {
   const ids = new Set(library.map((a) => a.id));
   // The library's: not in its tabs, or got here from among them. The catalog's: not in the library, or got here from it.
   const mine = library.filter((a) => matches(a) && (keptMine.has(a.id) || (!kept.has(a.id) && !inLibraryView(a))));
   const theirs = catalog.filter((a) => !ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id)));
-  if (filter === "inLibrary") return mine;
+  const sorts = order !== "library" && order !== "catalog";
+  if (filter === "inLibrary") return sorts ? placed(mine, [], [], order, true) : mine;
   if (filter === "notInLibrary") return theirs;
   if (order === "library") return [...mine, ...theirs];
+  if (sorts) return placed(mine, catalog, theirs, order, whole);
   const here = new Map([...theirs, ...mine].map((a) => [a.id, a]));
   const listed = catalog.flatMap((a) => here.get(a.id) ?? []);
   const places = new Set(listed.map((a) => a.id));

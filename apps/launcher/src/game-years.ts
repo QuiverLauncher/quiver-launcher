@@ -3,7 +3,7 @@
  * apps don't carry it, only its game pages (client.game), so it's asked for each game once, a few at a time, and only
  * while a release date sort is on; kept on this device after. A game the catalog has no year for is null.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { Client } from "@quiverlauncher/api";
 
 const KEY = "quiver.gameYears";
@@ -52,18 +52,34 @@ function scheduleFlush() {
   if (flushTimer === null) flushTimer = setTimeout(flush, 60);
 }
 
-/** The years known so far; with `wanted`, the games in `slugs` not known yet are asked for. */
+/** The years known so far; with `wanted`, the games in `slugs` not known yet are asked for, for as long as it is. */
 export function useGameYears(client: Client, slugs: readonly string[], wanted: boolean): Record<string, number | null> {
   const known = useSyncExternalStore(subscribe, snapshot);
   const missing = wanted ? [...new Set(slugs)].filter((slug) => slug && !(slug in known) && !asking.has(slug)) : [];
   const key = missing.join(" ");
+  /** Those waiting their turn. Once the years aren't wanted here none of them is asked for, and another list can. */
+  const waiting = useRef(new Set<string>());
+  useEffect(() => {
+    const mine = (waiting.current = new Set());
+    return () => {
+      if (!mine.size) return;
+      for (const slug of mine) asking.delete(slug);
+      mine.clear();
+      current = { ...current };
+      for (const listener of listeners) listener();
+    };
+  }, [client, wanted]);
   useEffect(() => {
     if (!missing.length) return;
-    missing.forEach((slug) => asking.add(slug));
-    let next = 0;
+    const mine = waiting.current;
+    for (const slug of missing) {
+      asking.add(slug);
+      mine.add(slug);
+    }
     const work = async () => {
-      while (next < missing.length) {
-        const slug = missing[next++];
+      for (const slug of missing) {
+        // Another worker's, or not wanted any more.
+        if (!mine.delete(slug)) continue;
         const detail = await client.game(slug).catch(() => undefined);
         asking.delete(slug);
         if (detail !== undefined) {

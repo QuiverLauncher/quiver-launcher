@@ -471,7 +471,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       }
       if (a.sort === "name") grouped.sort((x, y) => x.title.localeCompare(y.title));
       else if (a.sort === "stars") grouped.sort((x, y) => starsOf(y) - starsOf(x));
-      else if (a.sort === "ways") grouped.sort((x, y) => y.appCount - x.appCount || x.title.localeCompare(y.title));
+      else if (a.sort === "ways") grouped.sort((x, y) => y.appCount - x.appCount || searchOrders((g) => g.title).rating(x, y));
       else if (search) {
         const relevant = new Map(entries.map((e) => [e.id, e.relevance ?? 0]));
         const relevanceOf = (game) => Math.max(...game.appIds.map((id) => relevant.get(id)));

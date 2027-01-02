@@ -55,7 +55,7 @@ export type DiscoverState = {
   /** Whether the player picked it; until then it's the account's saved one (catalog-defaults.ts). */
   sortPicked: boolean;
   /** The search's own order, by how well games match till another's picked. The shell puts it back as the search is cleared. */
-  searchSort: DiscoverSort;
+  searchSort: Sort | SearchSort;
   /** The makers (the catalog's brands) and kinds the consoles are narrowed to; none is any. */
   makers: string[];
   forms: ConsoleForm[];
@@ -84,12 +84,12 @@ export const newDiscoverState = (): DiscoverState => ({
 type BrowseSort = Sort | "released" | "released-new";
 /** Those, and a search's own. */
 type DiscoverSort = BrowseSort | SearchSort;
-/** By release date: only for the consoles picked, as every game of theirs is loaded to be ordered. */
+/** By release date: only for the consoles picked, as every game of theirs is loaded to be ordered, and never for a search. */
 const byRelease = (sort: DiscoverSort): sort is "released" | "released-new" => sort === "released" || sort === "released-new";
 
 /** Discover with every filter off, the account's saved ones too. The order stays, but for one that needs a console. */
 export const clearedDiscover = ({ sort, sortPicked, searchSort, pages }: DiscoverState): DiscoverState => ({
-  ...newDiscoverState(), ...(byRelease(sort) ? {} : { sort, sortPicked }), ...(byRelease(searchSort) ? {} : { searchSort }), pages, cleared: true,
+  ...newDiscoverState(), ...(byRelease(sort) ? {} : { sort, sortPicked }), searchSort, pages, cleared: true,
 });
 
 /** How long Discover waits for the next press before it asks the catalog: a player stepping along the consoles asks for the one they stop on. */
@@ -124,7 +124,8 @@ const SORT_LABELS: Record<DiscoverSort, MessageDescriptor> = {
   "released-new": msg({ message: "Release date, newest first", comment: "Library sort: by the year the game an app plays first came out (not the app's own release)" }),
 };
 const BROWSE_SORTS: readonly DiscoverSort[] = ["added", "updated", "rating", "stars", "name", "released", "released-new"];
-const SEARCH_SORTS: readonly DiscoverSort[] = ["relevance", "rating", "stars", "updated", "added", "name", "released", "released-new"];
+/** As on the site. Not by release date: one letter can find most of the catalog, and each game's year is a request. */
+const SEARCH_SORTS: readonly DiscoverSort[] = ["relevance", "rating", "stars", "updated", "added", "name"];
 
 const makerName = (brand: string) => (brand === "OtherPlatforms" ? t`Other platforms` : brand);
 
@@ -422,12 +423,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const none = onConsoles !== null && onConsoles.size === 0;
   /**
    * By release date: every game of the consoles picked is loaded and ordered here, as the catalog can't; not for the
-   * whole catalog, which would mean looking up the year of every game in it. A search is the same: one letter can find
-   * most of the catalog.
+   * whole catalog, which would mean looking up the year of every game in it.
    */
   const byYear = byRelease(sort);
-  // Those are loaded in the search's own order, so that one has nothing left to ask for when it's picked again.
-  const asked: Sort | SearchSort = byRelease(sort) ? (search ? "relevance" : "name") : sort;
+  const asked: Sort | SearchSort = byRelease(sort) ? "name" : sort;
   const key = JSON.stringify([query, search, asked]);
   // Each a question of its own, where there are more consoles than the catalog takes at once (catalog-pages.ts).
   const questions = useMemo(() => (query.consoles ? systemQuestions(query.consoles, catalogConsoles) : [undefined]), [query, catalogConsoles]);
@@ -505,18 +504,22 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
     [onConsoles, filters, config.os, files.targets, told, filter],
   );
 
-  // A game hidden from Browse that's in the library is still one of its own: by stars, its place is the catalog's.
+  /** Where the library's games go: in the order picked for a search, else ahead of the catalog's, but for one only it knows. */
+  const order = byStars ? "catalog" : search && asked !== "relevance" ? asked : "library";
+  // A game hidden from Browse that's in the library is still one of its own: where it's among the catalog's, so is its place.
   const catalog = useMemo(() => {
-    const own = new Set(byStars ? bridge.apps.map((a) => a.id) : []);
+    const own = new Set(order !== "library" ? bridge.apps.map((a) => a.id) : []);
     return page.entries.filter((e) => !hiddenIds.has(e.id) || own.has(e.id)).map((e) => bridge.view(e));
-  }, [page.entries, bridge, hiddenIds, byStars]);
+  }, [page.entries, bridge, hiddenIds, order]);
+  // No more pages to wait for: they're all in, or the catalog can't be reached, and the library's games are still here.
+  const whole = page.done || Boolean(page.error);
   // Memoized: the grid reports the focused app up on every change of identity, so a new copy each render would loop.
   const listed = useMemo(
     () =>
-      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine, { order: byStars ? "catalog" : "library", whole: page.done }).map((a) =>
+      discoverApps(bridge.apps.filter((a) => matchesSearch(a, search)), catalog, filter, matches, kept, keptMine, { order, whole }).map((a) =>
         kept.has(a.id) && isInstalled(a) ? { ...a, fresh: true } : a,
       ),
-    [bridge.apps, catalog, filter, matches, kept, keptMine, search, byStars, page.done],
+    [bridge.apps, catalog, filter, matches, kept, keptMine, search, order, whole],
   );
 
   // Pages of games already in the library leave little to show: keep loading until there's a screenful. By release
@@ -541,10 +544,10 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
    * What Filter/Sort has picked, at the top right: the order, the library's choice, then the filters. More than fit
    * leave out the order (but a search's) and the library's choice where nobody changed them, and then give the last filters as a number.
    */
-  const order = i18n._(SORT_LABELS[sort]);
+  const orderName = i18n._(SORT_LABELS[sort]);
   const fromLibrary = i18n._(LIBRARY_FILTERS.find((f) => f.id === filter)!.label);
   const tight = onNames.length + 2 > NAMED;
-  const first = [...(tight && !search && sort === "added" && usual === "added" ? [] : [order]), ...(tight && filter === "all" ? [] : [fromLibrary])];
+  const first = [...(tight && !search && sort === "added" && usual === "added" ? [] : [orderName]), ...(tight && filter === "all" ? [] : [fromLibrary])];
   const naming = (count: number) => [...first, ...onNames.slice(0, count), ...(onNames.length > count ? [`+${onNames.length - count}`] : [])];
   let named = first.length + onNames.length > NAMED ? NAMED - first.length : onNames.length;
   while (named > 1 && naming(named).reduce((sum, name) => sum + name.length + PILL, 0) > LETTERS) named--;
@@ -765,7 +768,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
             <Glyph action="tabNext" />
           </button>
         )}
-        <div className="tv-filter-summary pointer-events-none ml-auto flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" role="group" aria-label={[filterName(), order, fromLibrary, ...onNames].join(", ")}>
+        <div className="tv-filter-summary pointer-events-none ml-auto flex max-w-[44%] min-w-0 flex-none flex-nowrap justify-end gap-1.5 overflow-hidden" role="group" aria-label={[filterName(), orderName, fromLibrary, ...onNames].join(", ")}>
           {search && (
             <span className="searched inline-flex min-w-0 flex-[0_1_auto] items-center gap-1.5 truncate rounded-full border border-[#38bdf866] bg-[#0b1018cc] px-[calc(var(--u)*11)] py-1 text-[calc(var(--u)*12.5)] font-semibold whitespace-nowrap text-[#e0f2fe] [&>svg]:size-[calc(var(--u)*13)] [&>svg]:flex-none [&>svg]:text-accent">
               <Search aria-hidden="true" />“{search}”
@@ -793,8 +796,9 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           sort={sort}
           setSort={(s) => {
             // A search's is its own: Discover's stays as it was, to go back to with the search cleared.
-            if (search) setSearchSort((state.searchSort = s));
-            else if (s !== "relevance") {
+            if (search) {
+              if (!byRelease(s)) setSearchSort((state.searchSort = s));
+            } else if (s !== "relevance") {
               state.sortPicked = true;
               setPicked((state.sort = s));
             }

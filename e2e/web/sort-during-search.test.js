@@ -135,7 +135,39 @@ test("Most ways to play goes back to Most relevant with Group by game off, and i
     assert.equal(await sortMenu(s).inputValue(), "relevance");
     assert.ok(!(await choices(s)).includes(LABELS.ways));
     assert.deepEqual(lists(s).filter((u) => u.searchParams.get("sort") === "ways"), []);
+    // And stays there, grouped again.
+    await byGame(s).click();
+    await firstIs(s, "games-catalog", 1);
+    assert.equal(await sortMenu(s).inputValue(), "relevance");
+    // Emulators, which has no games to group, is another way out of it.
+    await sortMenu(s).selectOption("ways");
+    await firstIs(s, "games-catalog", FIRST.ways);
+    const tab = (name) => s.page.getByRole("group", { name: "Category" }).getByRole("button", { name, exact: true });
+    await tab("Emulators").click();
+    await s.until(async () => (await sortMenu(s).inputValue()) === "relevance");
+    await tab("All").click();
+    await byGame(s).click();
+    await firstIs(s, "games-catalog", 1);
+    assert.equal(await sortMenu(s).inputValue(), "relevance");
     neverRelevance(s);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Grouped games with as many ways to play go by rating, then the newest, then by ID, as on the site", async () => {
+  // By name they'd be the other way round.
+  const facts = [{ recommended: 1 }, { recommended: 1 }, { recommended: 1, addedAt: START + DAY }, { recommended: 90 }];
+  const s = await discover((api) => api.addApps(4, (at) => {
+    const name = `${"ABCD"[at]} Tooie`;
+    return { ...plain(at + 1), addedAt: START, ...called(name), ...game(`t${at + 1}`, name), ...facts[at] };
+  }));
+  try {
+    await box(s).fill("tooie");
+    await byGame(s).click();
+    await sortMenu(s).selectOption("ways");
+    const is = "bt4,bt3,bt2,bt1";
+    await s.until(async () => (await VIEWS["games-catalog"].cards(s)).join() === is).catch(async () => assert.equal((await VIEWS["games-catalog"].cards(s)).join(), is));
   } finally {
     await s.close();
   }
@@ -219,8 +251,8 @@ test("Only hidden apps, which no page of the site lists, are put in the search's
 
 // ── TV mode ──────────────────────────────────────────────────────────────────
 
-const tv = async (prepare) => {
-  const s = await openApp({ state: { ...installed, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected", prepare });
+const tv = async (prepare, state = {}) => {
+  const s = await openApp({ state: { ...installed, ...state, settings: { tvMode: "on", tv: { style: "big" } } }, ready: ".tv-tab.selected", prepare });
   await s.tap("RightTrigger2");
   await s.page.locator(".tv-chip-row.consoles").waitFor();
   await s.page.locator(".tv-discover .tv-tile").first().waitFor();
@@ -304,32 +336,91 @@ test("TV: a search all loaded changes order with nothing asked for, and back to 
   }
 });
 
-test("TV: by release date, a search needs a console as Discover does, and then has the oldest of every page first", async () => {
+test("TV: a search isn't offered by release date, stops the years still loading for Discover's list, and gives its order back", async () => {
   const s = await tv(banjos);
+  const released = ["Release date, oldest first", "Release date, newest first"];
+  const held = [];
+  let asked = 0;
   try {
-    // Every game its year: the 47th's is the oldest, and the 48th's the newest.
-    await s.page.route((url) => url.pathname.startsWith("/api/v1/games/"), (route) => {
+    await s.page.route((url) => url.pathname.startsWith("/api/v1/games/"), async (route) => {
+      asked++;
+      await new Promise((go) => held.push(go));
       const slug = new URL(route.request().url()).pathname.split("/").pop();
-      return route.fulfill({ json: { game: { id: `game_${slug}`, slug, title: slug, year: { b47: 1980, b48: 2020 }[slug] ?? 1999 }, entries: [] } });
+      await route.fulfill({ json: { game: { id: `game_${slug}`, slug, title: slug, year: 1999 }, entries: [] } }).catch(() => {});
     });
+    const n64 = s.page.locator(".tv-chip-row.consoles .tv-filter", { hasText: "N64" });
+    await n64.click();
+    await openFilter(s);
+    await sortBy(s, released[0]);
+    await closeFilter(s);
+    // The first few of its fifty games' years, and the rest waiting for them.
+    await s.until(() => asked === 4);
     await search(s, "banjo");
     await firstTile(s, "Banjo 01");
+    await pillIs(s, LABELS.relevance);
+    held.splice(0).forEach((go) => go());
+    await s.page.waitForTimeout(600);
+    assert.equal(asked, 4, "no more years asked for");
     await openFilter(s);
-    await sortBy(s, "Release date, oldest first");
-    await s.page.getByText("Pick a console to sort by release date").waitFor();
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      const was = (await pills(s))[0];
+      seen.push(was);
+      await s.tap("DPadRight");
+      await s.until(async () => (await pills(s))[0] !== was);
+    }
+    assert.deepEqual(seen, ["relevance", "rating", "stars", "updated", "added", "name"].map((id) => LABELS[id]));
+    await pillIs(s, LABELS.relevance);
     await closeFilter(s);
-    await s.page.locator(".tv-chip-row.consoles .tv-filter", { hasText: "N64" }).click();
-    await firstTile(s, "Banjo 47");
-    // Every page of it, in the search's own order, each once.
-    const pages = searched(s, "apps").filter((u) => u.searchParams.get("console") === "n64").map(params);
-    assert.deepEqual(pages, [[null, null], [null, "24"], [null, "48"]]);
+    assert.equal(asked, 4, "a search asks for none");
+    // Cleared, Discover is by release date again, and asks for the rest.
+    await s.tap("East");
+    await s.page.locator(".tv-filter-summary .searched").waitFor({ state: "detached" });
+    await pillIs(s, released[0]);
+    await s.until(() => asked > 4);
+    neverRelevance(s);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    held.forEach((go) => go());
+    await s.close();
+  }
+});
+
+test("TV: the library's own games take their place in the order picked for a search, and In library follows it too", async () => {
+  const own = (name) => ({ id: `local:${name}`, slug: "", addedAt: 1, local: { kind: "program", path: `/games/${name}.exe`, name } });
+  const s = await tv((api) => (banjos(api), kazooies(api)), {
+    // Added by the player, in no catalog, and one the catalog lists, of the three it finds.
+    library: [...installed.library, own("Zulu Kazooie"), own("Bravo Kazooie"), { id: "entry_app-52", slug: "app-52", addedAt: 1 }],
+  });
+  const is = (order) => s.until(async () => (await tiles(s)).map((n) => n.split(" ")[0]).join() === order).catch(async () => assert.equal((await tiles(s)).map((n) => n.split(" ")[0]).join(), order));
+  try {
+    await search(s, "kazooie");
     await openFilter(s);
-    await sortBy(s, "Release date, newest first");
-    await firstTile(s, "Banjo 48");
-    // Most relevant has them all already.
-    await sortBy(s, LABELS.relevance);
-    await firstTile(s, "Banjo 01");
-    assert.equal(searched(s, "apps").filter((u) => u.searchParams.get("console") === "n64").length, 3);
+    await sortBy(s, LABELS.rating);
+    await is("A,Z,M,Zulu,Bravo");
+    await sortBy(s, LABELS.name);
+    await is("A,Bravo,M,Z,Zulu");
+    await s.tap("DPadDown");
+    await s.tap("DPadLeft");
+    await s.until(async () => (await pills(s)).includes("In library"));
+    await is("Bravo,M,Zulu");
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("TV: a library game past the last page loaded waits for its place, with no list put in order here", async () => {
+  const own = (name) => ({ id: `local:${name}`, slug: "", addedAt: 1, local: { kind: "program", path: `/games/${name}.exe`, name } });
+  const s = await tv(banjos, { library: [...installed.library, own("Zulu Banjo"), own("Alpha Banjo")] });
+  try {
+    await search(s, "banjo");
+    await openFilter(s);
+    await sortBy(s, LABELS.name);
+    await firstTile(s, "Alpha Banjo");
+    await closeFilter(s);
+    assert.ok(!(await tiles(s)).includes("Zulu Banjo"));
+    assert.equal((await tiles(s))[1], "Banjo 00");
   } finally {
     await s.close();
   }
