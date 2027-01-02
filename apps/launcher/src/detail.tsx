@@ -2000,12 +2000,12 @@ function CopyUrlButton({ url }: { url: string }) {
 }
 
 /**
- * Who made it: a link to their profile on the website, with the badges it gives them (Trusted creator, Verified
- * developer). The app's details say which (`badges`), so they show with the page. A site whose details don't yet is
+ * Who made it: their name, which opens everything of theirs in Discover (`onFilter`), then a link to their profile on
+ * the website and the badges it gives them (Trusted creator, Verified developer). The app's details say which (`badges`), so they show with the page. A site whose details don't yet is
  * asked for the profile, as before; an older site still, or an app the player added, has no profile, and the name is
  * plain.
  */
-export function DeveloperLink({ developer, name, own, badges }: { developer: { key: string; name: string }; name: string; own: boolean; badges?: Detail["developerBadges"] }) {
+export function DeveloperLink({ developer, name, own, badges, onFilter }: { developer: { key: string; name: string }; name: string; own: boolean; badges?: Detail["developerBadges"]; onFilter?: (developer: { key: string; name: string }) => void }) {
   const { client } = useLauncher();
   const ask = !own && !badges;
   // One asked for before (app-memory.ts) shows with the page, not a moment after.
@@ -2020,15 +2020,30 @@ export function DeveloperLink({ developer, name, own, badges }: { developer: { k
     return () => void (live = false);
   }, [client, developer.key, ask]);
   const profile = own ? undefined : badges ? { name, trusted: badges.trusted, verified: badges.verified } : asked;
-  if (!profile) return <>{name}</>;
-  return (
-    <>
-      <a
+  const named =
+    own || !onFilter ? (
+      <>{name}</>
+    ) : (
+      <button
+        type="button"
         className="developer-link cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-inherit underline underline-offset-[3px]"
-        href={`https://quiverlauncher.com/developers/${encodeURIComponent(developer.key)}`}
-        title={t`See ${profile.name} on quiverlauncher.com`}
+        title={t`See everything by ${name} in Discover`}
+        onClick={() => onFilter({ key: developer.key, name })}
       >
         {name}
+      </button>
+    );
+  if (!profile) return named;
+  return (
+    <>
+      {named}
+      <a
+        className="developer-profile inline-grid size-6 place-items-center rounded-md text-muted transition-colors hover:bg-field hover:text-strong"
+        href={`https://quiverlauncher.com/developers/${encodeURIComponent(developer.key)}`}
+        aria-label={t`See ${profile.name} on quiverlauncher.com`}
+        title={t`See ${profile.name} on quiverlauncher.com`}
+      >
+        <ExternalLink size={13} aria-hidden="true" />
       </a>
       {profile.trusted && (
         <span

@@ -594,7 +594,6 @@ test("Choose a file anyway… lists other systems' files, and installs only the 
   const written = (name) => s.page.evaluate((n) => window.__calls.filter((c) => c.cmd === "write_state" && c.args?.name === n).at(-1)?.args.value ?? null, name);
   try {
     await s.page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
-    await s.page.getByRole("button", { name: /^Filters/ }).click();
     await s.page.getByRole("button", { name: /^Platform: / }).click();
     await s.page.getByRole("menu", { name: "Platform" }).getByRole("menuitemcheckbox", { name: "Linux" }).click();
     await s.page.keyboard.press("Escape");

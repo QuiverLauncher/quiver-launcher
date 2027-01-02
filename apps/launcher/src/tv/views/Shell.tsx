@@ -25,7 +25,7 @@ import { Backdrop, GameHeader } from "./GameHeader";
 import { Details } from "./Details";
 import { Settings } from "./Settings";
 import { ConsoleJump } from "./ConsoleJump";
-import { Discover, newDiscoverState } from "./Discover";
+import { Discover, clearedDiscover, newDiscoverState } from "./Discover";
 import { Flash, useFlash } from "./Flash";
 import { Downloads } from "./Downloads";
 import { Osk } from "./Osk";
@@ -75,6 +75,8 @@ export function Shell() {
   const memory = useRef(new Map<string, string>());
   const homeNav = useRef(new ShelfNavigator());
   const discover = useRef(newDiscoverState());
+  /** Goes up as Discover is opened with filters of its own: it starts from them. */
+  const [discoverSeq, setDiscoverSeq] = useState(0);
   const [focused, setFocused] = useState<TvApp | null>(null);
   /** Which way the last tab change went, for the page's slide. */
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -210,6 +212,14 @@ export function Shell() {
     return [];
   }, [tab, libraryVisible, consoleOf, settings.sort, years, search]);
   const shown = tab.kind === "downloads" ? null : focused;
+  /** Discover with a developer's games alone, every other filter off. */
+  const openDeveloper = (developer: { key: string; name: string }) => {
+    discover.current = { ...clearedDiscover(discover.current), developer };
+    setDiscoverSeq((n) => n + 1);
+    setSearch("");
+    setOverlay(null);
+    go("discover");
+  };
   const openDetails = (app: TvApp) => setOverlay({ kind: "details", app });
   const toDownloads = () => go("downloads");
   const consoleName = (app: TvApp) => consoles.get(consoleOf.get(app.id) ?? resolveConsole(app)).name;
@@ -370,6 +380,7 @@ export function Shell() {
             </div>
           ) : tab.kind === "discover" ? (
             <Discover
+              key={discoverSeq}
               state={discover.current}
               memory={memory.current}
               active={viewActive}
@@ -443,7 +454,7 @@ export function Shell() {
         />
       )}
       {overlay?.kind === "details" && (
-        <Details app={overlay.app} onClose={() => setOverlay(null)} onMenu={() => setOverlay({ kind: "menu" })} />
+        <Details app={overlay.app} onClose={() => setOverlay(null)} onMenu={() => setOverlay({ kind: "menu" })} onDeveloper={openDeveloper} />
       )}
       {overlay?.kind === "menu" && (
         <Settings

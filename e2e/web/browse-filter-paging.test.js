@@ -87,7 +87,6 @@ test("a filter picked while the next page is on its way asks for the new list, n
         area.scrollBy(0, 40);
       }),
   );
-  await page.locator(".browse-bar .search-filters").click();
   await page.locator(".filter-bar .pill-button", { hasText: "Any system" }).click();
   await page.locator(".pill-menu [role=menuitemcheckbox]", { hasText: "64" }).waitFor();
   // Show more is near the screen just as the system is ticked: the list under it is still the last filters'.

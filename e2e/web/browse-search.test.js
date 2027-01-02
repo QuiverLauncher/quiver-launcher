@@ -121,20 +121,18 @@ test("a scroll that comes just as Show more is drawn asks for the next page", as
   await s.until(() => searches().slice(asked).some((p) => p.get("cursor") === "24"));
 });
 
-test("switching Discover between Apps and Games updates the search scope, banner, and quick switch links", async () => {
+test("grouping Discover by game and back updates the search scope, banner, and quick switch links", async () => {
   await page.reload();
   await page.getByRole("button", { name: "Discover" }).first().click();
   const box = page.getByRole("textbox", { name: "Search the catalog" });
   await box.waitFor();
   assert.match(await box.getAttribute("placeholder"), /Search apps/i);
 
-  const gamesBtn = page.getByRole("button", { name: "Games", exact: true });
-  const appsBtn = page.getByRole("button", { name: "Apps", exact: true });
-  assert.equal(await appsBtn.getAttribute("aria-pressed"), "true");
-  assert.match(await gamesBtn.getAttribute("title"), /Browse the original games, then see all the ways to play each one/);
+  const byGame = page.getByRole("button", { name: "Group by game" });
+  assert.equal(await byGame.getAttribute("aria-pressed"), "false");
 
-  await gamesBtn.click();
-  assert.equal(await gamesBtn.getAttribute("aria-pressed"), "true");
+  await byGame.click();
+  assert.equal(await byGame.getAttribute("aria-pressed"), "true");
   assert.match(await box.getAttribute("placeholder"), /Search original games/i);
   const banner = page.locator(".games-mode-banner");
   await banner.waitFor();
@@ -144,6 +142,6 @@ test("switching Discover between Apps and Games updates the search scope, banner
   await box.fill("app");
   await page.getByText(/Searching original games for “app”/).waitFor();
   await banner.getByRole("button", { name: "Search individual apps instead" }).click();
-  assert.equal(await appsBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(await byGame.getAttribute("aria-pressed"), "false");
   await page.getByText(/Searching apps for “app”/).waitFor();
 });

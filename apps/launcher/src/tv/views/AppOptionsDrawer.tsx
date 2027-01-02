@@ -32,6 +32,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  ExternalLink,
 } from "lucide-react";
 import { FaSteam } from "react-icons/fa6";
 import { plural, t } from "@lingui/core/macro";
@@ -248,6 +249,18 @@ export function AppOptionsDrawer({
       detail: t`See the game's page and compare ports`,
       chevron: true,
       run: () => (onClose(), onOpenWays()),
+    });
+  }
+  if (app.entry.developer) {
+    const { key, name } = app.entry.developer;
+    rows.push({
+      kind: "action",
+      id: "developer-profile",
+      group: orgGroup,
+      icon: <ExternalLink aria-hidden="true" />,
+      label: t`${name}'s profile`,
+      detail: t`Opens quiverlauncher.com in your browser`,
+      run: () => (onClose(), void native.openUrl(`https://quiverlauncher.com/developers/${encodeURIComponent(key)}`)),
     });
   }
   if (app.inLibrary) {

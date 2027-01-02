@@ -17,32 +17,11 @@ import {
 export type Os = "windows" | "linux" | "macos" | "android" | "ios" | "unknown";
 export type Architecture = "x64" | "x86" | "arm64" | "arm" | "universal" | "unknown";
 export type ProjectType = "port" | "tool" | "emulator" | "game";
-/** Player-report verdicts in the catalog's canonical order (quiverlauncher.com convex/verdicts.ts). */
-export const VERDICTS = ["runs", "minor", "major", "broken", "unrated"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+export * from "./catalog-filters";
+import { setListFilter, type Arch, type PortKind, type ReleaseFormat, type Verdict } from "./catalog-filters";
 export { GENRES, canonicalGenre, canonicalGenres, genreBits, primaryGenre, type Genre } from "./genres";
 export { BLOCKED_WEBSITE_HOSTS, cleanWebsiteUrl, isBlockedWebsiteUrl } from "./website-policy";
 import type { Genre } from "./genres";
-/** Downloadable release asset formats in canonical order (quiverlauncher.com convex/releaseFormats.ts). */
-export const RELEASE_FORMATS = ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] as const;
-export type ReleaseFormat = (typeof RELEASE_FORMATS)[number];
-
-/**
- * The single verdict on an app's card (`Score`), as quiverlauncher.com's `ratingVerdict` (convex/verdicts.ts) has it:
- * what most reports said, and on a tie the more careful tier wins (`broken` > `major` > `minor` > `runs`).
- */
-export function ratingVerdict(e: { recommended: number; reportIssues: number; reportMinor?: number; reportBroken: number }): Verdict {
-  const runs = e.recommended;
-  const minor = e.reportMinor ?? 0;
-  const major = Math.max(0, e.reportIssues - minor);
-  const broken = e.reportBroken;
-  if (runs + e.reportIssues + broken === 0) return "unrated";
-  const max = Math.max(runs, minor, major, broken);
-  if (broken === max) return "broken";
-  if (major === max) return "major";
-  if (minor === max) return "minor";
-  return "runs";
-}
 
 /** How an app is installed: from the catalog entry, or a release's override. */
 export type InstallSettings = {
@@ -684,6 +663,13 @@ export type AppQuery = {
   projectTypes?: ProjectType[];
   /** Apps for any of these platforms; replaces `os`. */
   platforms?: Os[];
+  /**
+   * Apps with a release file for any of these processors. With platforms they're matched as pairs, so Linux and ARM64
+   * never finds an app with a Windows ARM64 file and a Linux x64 one. Files with no known processor don't count.
+   */
+  archs?: Arch[];
+  /** Ports of any of these kinds. Added to `projectTypes`, so nothing is narrowed beside "port" (withCategory). */
+  kinds?: PortKind[];
   /** A console id, or "maker:Nintendo" for every console a maker made. */
   console?: string;
   /** Apps for any of these consoles (ids, or "maker:Nintendo"); replaces `console`. The site takes at most MAX_SYSTEMS. */
@@ -718,7 +704,15 @@ export type AppQuery = {
 export type GameCatalogQuery = Omit<AppQuery, "sort"> & { sort?: GameCatalogSort };
 
 export type Console = { id: string; name: string; brand: string };
-export type Facets = { total: number; consoles: Console[]; genres?: Genre[] };
+export type Facets = {
+  total: number;
+  consoles: Console[];
+  genres?: Genre[];
+  /** The processors the site can filter by; missing from one that can't, which would answer with every app. */
+  architectures?: Arch[];
+  /** The kinds of port the site can filter by; missing from an older site, which filters by them without saying so. */
+  portKinds?: PortKind[];
+};
 
 /** A README in Markdown, and what its relative images and links resolve against. */
 /** A project's README: quiverlauncher.com's copy, with when it last read it from the project's host (`fetchedAt`, missing from an older site). */
@@ -834,6 +828,8 @@ function cdnShelfKey(q: AppQuery): string | null {
     q.formats?.length ||
     q.genre ||
     q.genres?.length ||
+    q.archs?.length ||
+    q.kinds?.length ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -894,6 +890,8 @@ function cdnGamesShelfKey(q: GameCatalogQuery): string | null {
     q.formats?.length ||
     q.genre ||
     q.genres?.length ||
+    q.archs?.length ||
+    q.kinds?.length ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -909,12 +907,10 @@ function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
   const params = new URLSearchParams({ limit: String(q.limit ?? 48) });
   if (q.search?.trim()) params.set("search", q.search.trim());
   // One of each goes as the older single parameter, the same address (and cached page) as before.
-  const oses = q.platforms ?? (q.os ? [q.os] : []);
-  if (oses.length > 1) params.set("platforms", oses.join(","));
-  else if (oses[0]) params.set("os", oses[0]);
-  const types = q.projectTypes ?? (q.projectType ? [q.projectType] : []);
-  if (types.length > 1) params.set("projectTypes", types.join(","));
-  else if (types[0]) params.set("projectType", types[0]);
+  setListFilter(params, "platforms", q.platforms ?? (q.os ? [q.os] : []));
+  setListFilter(params, "archs", q.archs);
+  setListFilter(params, "projectTypes", q.projectTypes ?? (q.projectType ? [q.projectType] : []));
+  setListFilter(params, "kinds", q.kinds);
   const systems = q.consoles ?? (q.console ? [q.console] : []);
   if (systems.length > 1) {
     const ids = systems.filter((s) => !s.startsWith("maker:"));
@@ -926,15 +922,9 @@ function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
   if (q.sort) params.set("sort", q.sort);
   if (q.ai) params.set("ai", q.ai);
   if (q.setup) params.set("setup", q.setup);
-  const verdicts = q.verdicts ?? (q.verdict ? [q.verdict] : []);
-  if (verdicts.length > 1) params.set("verdicts", verdicts.join(","));
-  else if (verdicts[0]) params.set("verdict", verdicts[0]);
-  const formats = q.formats ?? (q.format ? [q.format] : []);
-  if (formats.length > 1) params.set("formats", formats.join(","));
-  else if (formats[0]) params.set("format", formats[0]);
-  const genres = q.genres ?? (q.genre ? [q.genre] : []);
-  if (genres.length > 1) params.set("genres", genres.join(","));
-  else if (genres[0]) params.set("genre", genres[0]);
+  setListFilter(params, "verdicts", q.verdicts ?? (q.verdict ? [q.verdict] : []));
+  setListFilter(params, "formats", q.formats ?? (q.format ? [q.format] : []));
+  setListFilter(params, "genres", q.genres ?? (q.genre ? [q.genre] : []));
   if (q.developer) params.set("developer", q.developer);
   else if (q.hideDevelopers?.length) params.set("hideDevelopers", q.hideDevelopers.slice(0, 50).join(","));
   if (q.cursor) params.set("cursor", q.cursor);

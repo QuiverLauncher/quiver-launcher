@@ -4,9 +4,8 @@
  * the library's own hidden apps, which are in it and only tucked away.
  * Each by its slug too, to ask the site for them alone in Only hidden apps.
  */
-import { canonicalGenres, ratingVerdict, type AppQuery, type Entry, type GameCatalogItem, type GameCatalogSort } from "@quiverlauncher/api";
+import { matchesFilters, ratingScore, type CatalogFilters, type Entry, type FilterFacts, type GameCatalogItem, type GameCatalogSort } from "@quiverlauncher/api";
 import { hasEasySetup } from "@quiverlauncher/ui";
-import { rating } from "./sort";
 
 export type HiddenApp = { id: string; slug: string };
 
@@ -16,28 +15,15 @@ export const toggleHidden = (hidden: readonly HiddenApp[] | undefined, { id, slu
 
 const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-/** Only hidden apps' own search and filters, there being no catalog page to ask: as the site's, every typed word starts a word of the name. */
-export function hiddenMatches(
-  entry: Entry,
-  search: string,
-  { projectTypes, consoles, ai, setup, verdicts, formats, genres }: Pick<AppQuery, "projectTypes" | "consoles" | "ai" | "setup" | "verdicts" | "formats" | "genres">,
-  /** Each console's maker, for "maker:Nintendo". */
-  makers: Record<string, string> = {},
-) {
+/**
+ * Only hidden apps' own search and filters, there being no catalog page to ask: as the site's, every typed word starts
+ * a word of the name, and the filters are matchesFilters'. `facts`: each console's maker, for "maker:Nintendo", and the
+ * processors the app's files are for (app-targets.ts), without which a processor filter leaves it out.
+ */
+export const hiddenMatches = (entry: Entry, search: string, filters: CatalogFilters, facts: FilterFacts = {}) => {
   const name = words(entry.projectName);
-  const has = (want: string) => (want.startsWith("maker:") ? Boolean(entry.consoles?.some((id) => makers[id] === want.slice(6))) : Boolean(entry.consoles?.includes(want)));
-  const entryGenres = genres?.length ? canonicalGenres(entry.genres) : undefined;
-  return (
-    words(search).every((typed) => name.some((word) => word.startsWith(typed))) &&
-    (!projectTypes?.length || projectTypes.includes(entry.projectType)) &&
-    (!consoles?.length || consoles.some(has)) &&
-    (ai === "no-ai" ? !entry.aiLevel || entry.aiLevel === "none" : ai !== "no-generated" || entry.aiLevel !== "generated") &&
-    (!setup || hasEasySetup(entry)) &&
-    (!verdicts?.length || verdicts.includes(ratingVerdict(entry))) &&
-    (!formats?.length || Boolean(entry.releaseFormats?.some((f) => formats.includes(f)))) &&
-    (!genres?.length || Boolean(entryGenres?.some((g) => genres.includes(g))))
-  );
-}
+  return words(search).every((typed) => name.some((word) => word.startsWith(typed))) && matchesFilters(entry, filters, facts);
+};
 
 /** How Browse treats hidden apps: out of it (the default), in it with the rest, or alone. */
 export type HiddenView = "hide" | "show" | "only";
@@ -95,7 +81,7 @@ export function gamesShown(games: GameCatalogItem[], by: ShownBy): GameCatalogIt
 
 type Rated = Pick<GameCatalogItem, "recommended" | "reportIssues" | "reportMinor" | "reportBroken">;
 /** How well players rate one, those nobody has rated under them all. */
-const score = (e: Rated) => (e.recommended + e.reportIssues + e.reportBroken ? rating(e) : -1);
+const score = (e: Rated) => ratingScore(e);
 const under = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Games in the order the site's catalog has them for `sort` (quiverlauncher.com's convex/catalogGames.ts), ties too. */

@@ -134,7 +134,8 @@ test("Discover's consoles row follows the shoulder buttons past the screen's edg
 });
 
 test("Discover asks the catalog with the account's saved filters, and their order until another is picked", async () => {
-  const s2 = await openApp({ state: { ...installed, settings: { tv: { style: "big" } } } });
+  // More tools than Discover loads by itself: a whole list is put in another order without asking.
+  const s2 = await openApp({ prepare: (api) => api.addApps(80, () => ({ consoles: ["n64"], projectType: "tool" })), state: { ...installed, settings: { tv: { style: "big" } } } });
   const { page, api } = s2;
   const asked = () => api.apiRequests().filter((r) => r.startsWith("/api/v1/apps?"));
   try {
@@ -223,7 +224,7 @@ test("on Discover the shoulder buttons step through the consoles cleanly without
     await consoles().filter({ hasText: "N64" }).waitFor();
     await press(s2, "East");
     await s2.page.locator(".tv-dropdown").waitFor({ state: "detached" });
-    assert.equal(await picks.innerText(), "Recently added, Not installed, Nintendo, Home consoles, Handhelds");
+    assert.equal(await picks.innerText(), "Nintendo, Home consoles, Handhelds");
     assert.deepEqual(await consoles().allInnerTexts(), ["All consoles", "SNES", "N64"]);
   } finally {
     await s2.close();

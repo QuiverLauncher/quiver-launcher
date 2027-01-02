@@ -1,6 +1,6 @@
 /**
- * Discover's Games view (Apps | Games toggle):
- * - Switching to Games hides the app shelves and displays grouped game cards.
+ * Discover grouped by game (the Group by game toggle):
+ * - Turning it on hides the app shelves and displays grouped game cards.
  * - Clicking a multi-port game opens its Game page comparing all ways to play.
  * - Clicking a single-port game goes directly to that app's page.
  * - Searching in Games mode filters games and responds promptly.
@@ -16,7 +16,7 @@ test("Discover Games view opens Game page for multi-port games and App page dire
   const { page } = s;
   try {
     await page.getByRole("button", { name: "Discover" }).first().click();
-    const gamesToggle = page.getByRole("button", { name: "Games", exact: true });
+    const gamesToggle = page.getByRole("button", { name: "Group by game" });
     await gamesToggle.waitFor();
     await gamesToggle.click();
     assert.equal(await gamesToggle.getAttribute("aria-pressed"), "true");
@@ -60,11 +60,10 @@ test("Discover Games view opens Game page for multi-port games and App page dire
     );
     assert.equal(await singleCard.count(), 1);
 
-    // Switching back to Apps restores the normal Apps view.
+    // Turning it off brings the apps back.
     await searchInput.fill("");
-    const appsToggle = page.getByRole("button", { name: "Apps", exact: true });
-    await appsToggle.click();
-    assert.equal(await appsToggle.getAttribute("aria-pressed"), "true");
+    await gamesToggle.click();
+    assert.equal(await gamesToggle.getAttribute("aria-pressed"), "false");
     await page.locator('[data-slug="test-port"]').first().waitFor();
   } finally {
     await s.close();

@@ -23,7 +23,7 @@ async function openDiscover(library, hidden, prepare) {
 /** Its Games view. */
 async function openGames(library, hidden, prepare) {
   const s = await openDiscover(library, hidden, prepare);
-  await s.page.getByRole("button", { name: "Games", exact: true }).click();
+  await s.page.getByRole("button", { name: "Group by game" }).click();
   return s;
 }
 
@@ -73,7 +73,7 @@ test("Only hidden apps shows the games of the hidden apps alone, without page af
   const s = await openGames(["tampered-port"], ["test-remake", "tampered-port"], (api) => api.addApps(60, () => ({ consoles: ["n64"] })));
   try {
     await s.game("test-port").or(s.game("app-1")).first().waitFor();
-    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
     const pages = () => s.api.catalogQueries().filter((q) => q.path === "catalog:listGames").length;
     const before = pages();
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
@@ -97,7 +97,7 @@ test("Only hidden apps finds a hidden game that the catalog has beyond its first
   try {
     await s.game("app-1").waitFor();
     assert.equal(await s.game("app-54").count(), 0, "its neighbours aren't on the first page");
-    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
     await s.game("app-55").waitFor();
     await s.game("app-1").waitFor({ state: "detached" });
@@ -152,7 +152,7 @@ test("apps that are in the library and hidden at once have a note of their own, 
   for (const view of ["Games", "Apps"]) {
     const s = await openDiscover(both, both);
     try {
-      await s.page.getByRole("button", { name: view, exact: true }).click();
+      if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
       const listed = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
       const card = listed("tampered-port");
       const note = s.page.locator("p", { hasText: "1 app here is in your library and hidden." });
@@ -197,7 +197,7 @@ for (const view of ["Games", "Apps"]) {
   const both = ["tampered-port"];
   const openBoth = async () => {
     const s = await openDiscover(both, both);
-    await s.page.getByRole("button", { name: view, exact: true }).click();
+    if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
     const card = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
     const note = s.note("1 app here is in your library and hidden.");
     await note.waitFor();
@@ -232,12 +232,12 @@ for (const view of ["Games", "Apps"]) {
 
   test(`${view}: a new filter takes the last list's notes away at once`, async () => {
     const s = await openBoth();
-    const filtered = /\/api\/v1\/(apps|games-catalog)\?.*projectType=/;
+    // A processor: always asked for, as the apps here don't say theirs.
+    const filtered = /\/api\/v1\/(apps|games-catalog)\?.*arch=/;
     const answers = await hold(s.page, filtered);
     try {
-      await s.page.getByRole("button", { name: /^Filters/ }).click();
-      await s.page.getByRole("button", { name: /Project type/ }).click();
-      await s.page.getByRole("menuitemcheckbox", { name: "Port" }).click();
+      await s.page.getByRole("button", { name: /^More filters/ }).click();
+      await s.page.getByRole("group", { name: "Runs on" }).getByRole("button", { name: "x64" }).click();
       await s.until(() => answers.asked() > 0);
       await s.page.locator(".more .spinner").waitFor();
       assert.equal(await s.note.count(), 0);
@@ -297,7 +297,7 @@ for (const [what, { library, hidden, card, search, url, title }] of Object.entri
   // The filter that isn't the catalog's, and Refresh, which keeps them all: the list is another one after either.
   const CHANGES = {
     "the library's apps shown": async (page) => {
-      await page.getByRole("button", { name: /^Filters/ }).click();
+      await page.getByRole("button", { name: /^More filters/ }).click();
       const mine = page.getByLabel("Apps in your library", { exact: true });
       await mine.selectOption("show");
       assert.equal(await mine.inputValue(), "show");
@@ -321,7 +321,7 @@ for (const [what, { library, hidden, card, search, url, title }] of Object.entri
   test(`${what}, slow to come, doesn't open over another search or view`, async () => {
     const s = await openSlow();
     try {
-      await s.page.getByRole("button", { name: "Apps", exact: true }).click();
+      await s.page.getByRole("button", { name: "Group by game" }).click();
       s.lookup.release(true);
       await settle(s.page);
       assert.equal(await s.pages.count(), 0);
@@ -349,7 +349,7 @@ test("a slow card doesn't open over another card opened since", async () => {
 });
 
 const only = async (s) => {
-  if (!(await s.page.getByLabel("Hidden apps", { exact: true }).count())) await s.page.getByRole("button", { name: /^Filters/ }).click();
+  if (!(await s.page.getByLabel("Hidden apps", { exact: true }).count())) await s.page.getByRole("button", { name: /^More filters/ }).click();
   await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
 };
 const cards = (s) => s.page.locator("[data-game-card]").evaluateAll((all) => all.map((c) => c.dataset.gameCard));
@@ -388,19 +388,20 @@ test("Only hidden apps neither ask for the catalog's pages nor mind them failing
     await s.sort.selectOption("ways");
     await settle(s.page);
     assert.equal((await cards(s)).length, 3);
-    await s.page.getByRole("button", { name: "Apps", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     await s.page.locator('article[data-slug="test-remake"]').waitFor();
     await s.sort.selectOption("name");
     await settle(s.page);
     assert.equal(await s.page.locator('article[data-slug="test-remake"]').count(), 1);
-    await s.page.getByRole("button", { name: "Games", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     await s.game("test-port").waitFor();
     assert.equal(asked, 0);
-    // In the order picked meanwhile.
+    // In the order picked meanwhile, which the whole list, here already, is put in without asking.
     await s.page.unroute(catalog);
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("show");
     await s.game("app-2").waitFor();
-    assert.equal(await s.sort.inputValue(), s.api.catalogQueries().filter((q) => q.path === "catalog:listGames").at(-1).args.sort);
+    assert.equal(await s.sort.inputValue(), "ways");
+    assert.equal((await cards(s))[0], "test-port", "the one game with two ways to play");
   } finally {
     await s.close();
   }
@@ -410,7 +411,7 @@ for (const view of ["Games", "Apps"])
   test(`Try again asks for the hidden apps again in the ${view} view, not for the catalog`, async () => {
     const s = await openDiscover([], ["test-port", "tampered-port"]);
     try {
-      await s.page.getByRole("button", { name: view, exact: true }).click();
+      if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
       const card = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
       await card(view === "Games" ? "test-port" : "test-remake").first().waitFor();
       const apps = /\/api\/v1\/apps\/[^/?]+$/;
@@ -437,7 +438,7 @@ test("a game goes by its only app when that's all the site says of its apps", as
       const body = await response.json();
       await route.fulfill({ response, json: { ...body, items: body.items.map((g) => ({ ...g, appIds: undefined })) } });
     });
-    await s.page.getByRole("button", { name: "Games", exact: true }).click();
+    await s.page.getByRole("button", { name: "Group by game" }).click();
     // Two apps, and nothing to say which: shown.
     await s.page.locator('[data-game-card="test-port"][data-app-count="2"]').waitFor();
     assert.equal(await s.game("tampered-port").count(), 0);

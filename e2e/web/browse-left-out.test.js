@@ -20,7 +20,6 @@ async function openApps(library, hidden, count) {
     prepare: (api) => (api.addApps(30, () => ({ consoles: ["n64"] })), api.addApps(count, () => ({ consoles: ["snes"] }))),
   });
   await s.page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
-  await s.page.getByRole("button", { name: "Apps", exact: true }).click();
   const card = (slug) => s.page.locator(`main article[data-slug="${slug}"]`);
   // On the front page's shelves too, till there's a filter.
   await card("app-1").first().waitFor();
@@ -30,7 +29,6 @@ async function openApps(library, hidden, count) {
       .catalogQueries()
       .filter(({ path, args }) => path === "catalog:list" && args.console === "snes" && args.paginationOpts.numItems === 24)
       .map(({ args }) => args.paginationOpts.cursor);
-  await s.page.getByRole("button", { name: /^Filters/ }).click();
   await s.page.locator(".filter-bar .pill-button", { hasText: "Any system" }).click();
   await s.page.locator(".pill-menu [role=menuitemcheckbox]", { hasText: /Super Nintendo|SNES/ }).click();
   await s.page.keyboard.press("Escape");

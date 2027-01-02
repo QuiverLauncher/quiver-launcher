@@ -59,7 +59,10 @@ export async function openPhone({ device = "Pixel 7", theme = "dark", state = {}
     };
     await page.route("**/api/v1/apps**", async (route) => {
       // A list the page asks for as a test's phone closes finds the catalog gone: that's no failure of the page's.
-      const response = await route.fetch().catch(() => null);
+      // Asked for every system's, as the catalog's own filter knows them only as computers'.
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("os") === "android") url.searchParams.delete("os");
+      const response = await route.fetch({ url: url.href }).catch(() => null);
       const body = await response?.text().catch(() => null);
       if (body == null) return route.abort().catch(() => {});
       let json;

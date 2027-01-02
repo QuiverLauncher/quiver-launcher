@@ -3,6 +3,7 @@
  * Rejects malformed or proxy/captive-portal payloads at the API seam with a typed ApiError
  * instead of letting `undefined` propagate deep into UI or sync state.
  */
+import { ARCHS, PORT_KINDS } from "./catalog-filters";
 import { ApiError, type RemovedApp } from "./errors";
 import { hostOf, parseRepository, providerForHost } from "./providers/registry";
 import type { DeveloperProfile, Facets, GameDetail, Page, PortSetupFile, Readme, SharedList } from "./index";
@@ -94,7 +95,11 @@ export function expectItems<T>(data: unknown, label: string): T[] {
 
 export function expectFacets(data: unknown): Facets {
   if (!isRecord(data) || typeof data.total !== "number" || !Array.isArray(data.consoles)) invalid("facets");
-  return data as Facets;
+  const { architectures, portKinds, ...rest } = data;
+  // Only the ones known here: an older site says neither, and a newer one may say more.
+  const known = <T extends string>(all: readonly T[], said: unknown) => (Array.isArray(said) ? all.filter((v) => said.includes(v)) : undefined);
+  const [archs, kinds] = [known(ARCHS, architectures), known(PORT_KINDS, portKinds)];
+  return { ...rest, ...(archs ? { architectures: archs } : {}), ...(kinds ? { portKinds: kinds } : {}) } as Facets;
 }
 
 export function expectReadme(data: unknown): Readme {

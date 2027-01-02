@@ -7,7 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Archive, ArrowUpCircle, Check, Disc3, Download, Layers, MoreHorizontal, Package, Play, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Archive, ArrowUpCircle, Check, Disc3, Download, Layers, MoreHorizontal, Package, Play, Puzzle, SlidersHorizontal, UserRound } from "lucide-react";
 import { SourcedImage, heroSources } from "@quiverlauncher/ui";
 import { IncludedGamesGrid } from "@quiverlauncher/ui/included-games";
 import { resolvePackGames } from "../../packs";
@@ -57,7 +57,7 @@ type SubView = "options" | "version" | "console" | "port-settings" | "launch-opt
 type DetailsTab = "overview" | "readme" | "feedback";
 
 /** `app` as it was opened; shown live from the library when it's in it (a game from Discover may not be). */
-export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose: () => void; onMenu?: () => void }) {
+export function Details({ app: opened, onClose, onMenu, onDeveloper }: { app: TvApp; onClose: () => void; onMenu?: () => void; onDeveloper?: (developer: { key: string; name: string }) => void; }) {
   const { bridge, play, consoles } = useTv();
   const { client, installs, config, settings: launcherSettings, play: playPack, dismiss, manifestGames, loadManifestGames, consoleNames, setUpCopy, checkPortFiles, runKeptSetup, haveUpdate } = useLauncher();
   const [stack, setStack] = useState<TvApp[]>([opened]);
@@ -90,6 +90,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   const packGridRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [logoFallback, setLogoFallback] = useState(!app.art.logo);
+  const developer = app.entry.developer;
   const installed = Boolean(isInstalled(app) && app.installedVersion && install);
   const consoleName = consoles.get(resolveConsole(app)).name;
   const portSettings = usePortSettings(app.entry, install);
@@ -223,6 +224,7 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
     ...(mods
       ? [{ id: "mods", label: t`Mods`, icon: <Puzzle />, run: () => setSub("mods") }]
       : []),
+    ...(developer && onDeveloper ? [{ id: "developer", label: t`More by ${developer.name}`, icon: <UserRound />, run: () => onDeveloper(developer) }] : []),
     { id: "options", label: t`Options`, icon: <MoreHorizontal />, run: () => setSub("options") },
   ];
   const percent = app.progress !== null ? Math.round(app.progress * 100) : null;
@@ -361,7 +363,6 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
   );
 
   const hero = app.art.hero ?? app.art.capsule;
-  const developer = app.entry.developer?.name;
   const rawGame = app.entry.games.length === 1 ? app.entry.games[0].title : app.gameTitle;
   const basedOn = rawGame && rawGame !== app.title ? rawGame : undefined;
   const showIdentityTitle = Boolean(app.art.logo && !logoFallback);
@@ -454,7 +455,18 @@ export function Details({ app: opened, onClose, onMenu }: { app: TvApp; onClose:
                     ·
                   </span>
                 )}
-                {developer && <span>{t`By ${developer}`}</span>}
+                {developer &&
+                  (onDeveloper ? (
+                    <button
+                      type="button"
+                      className="tv-details-developer border-0 bg-transparent p-0 font-[inherit] text-inherit underline underline-offset-[3px] [.tv-root.tv-pointer_&]:cursor-pointer"
+                      onClick={() => onDeveloper(developer)}
+                    >
+                      {t`By ${developer.name}`}
+                    </button>
+                  ) : (
+                    <span>{t`By ${developer.name}`}</span>
+                  ))}
                 {developer && basedOn && (
                   <span className="text-muted" aria-hidden="true">
                     ·

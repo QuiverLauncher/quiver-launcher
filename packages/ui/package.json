@@ -14,6 +14,7 @@
     "./featured": "./src/featured.ts",
     "./controls": "./src/controls.tsx",
     "./media": "./src/media.tsx",
+    "./catalog-filters": "./src/catalog-filters.tsx",
     "./kpi": "./src/kpi.tsx",
     "./feedback": "./src/feedback.tsx",
     "./releases": "./src/releases.tsx",

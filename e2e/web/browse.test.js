@@ -12,7 +12,7 @@ useSharedApp();
 test("the catalog, its filters, and Sign in, which B closes", async () => {
   assert.equal(await open("button", { text: "Discover" }), "main");
   await everything("Browse");
-  await open(".browse-bar .search-filters");
+  await open(".filter-bar .more-filters");
   await everything("Browse with its filters");
   // The account's button is its icon alone until the player asks for names (Settings → Top Bar).
   assert.equal(await open(".account-sign-in"), "dialog: Sign in");
@@ -42,7 +42,6 @@ test("the catalog, its filters, and Sign in, which B closes", async () => {
 
 test("a filter of several choices: A opens its list, A ticks one and another with it open, and B closes it on its pill", async () => {
   assert.equal(await open("button", { text: "Discover" }), "main");
-  await open(".browse-bar .search-filters");
   const PILL = ".filter-bar .pill-button";
   assert.doesNotMatch(await reach.pressOn(app, PILL, "South", { text: "Any system" }), /^not reached/);
   const inList = () => app.execute(() => Boolean(document.querySelector(".pill-menu")?.contains(document.activeElement)));

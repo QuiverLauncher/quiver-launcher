@@ -127,10 +127,15 @@ test("narrow portrait keeps banner Play, Update and Catalog on one row and short
     assert.ok(boxes.catalog.right <= boxes.bannerRight + 1, `Catalog overflowed banner: ${JSON.stringify(boxes)}`);
     assert.equal(boxes.libPlaceholder, "Search…", "clipped library search placeholder shortens to Search…");
     assert.deepEqual(await sideways(page), { by: 0, elements: [] }, "narrow library scrolls sideways");
-    // Discover's longer placeholder ("Search ports, games and tools") also shortens when it doesn't fit.
+    // Discover's longer placeholder isn't cut short either, whichever of the two the phone's font has room for.
     await page.locator(".topbar nav button", { hasText: "Discover" }).click();
     await page.locator(".browse-search input").waitFor();
-    await page.waitForFunction(() => document.querySelector(".browse-search input")?.getAttribute("placeholder") === "Search…");
+    await page.waitForFunction(() => {
+      const input = document.querySelector(".browse-search input");
+      const text = document.createElement("canvas").getContext("2d");
+      text.font = getComputedStyle(input).font;
+      return input.clientWidth > 0 && text.measureText(input.placeholder).width <= input.clientWidth;
+    });
   } finally {
     await s.close();
   }
@@ -312,6 +317,110 @@ test("TV mode on Android locks landscape, shows touch Menu/Exit controls, and ba
   }
 });
 
+test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px, and close with the phone's back button without leaving Browse", async () => {
+  const s = await openPhone({
+    state: { library: [] },
+    safeArea: { top: 63, right: 0, bottom: 126, left: 0 },
+    prepare: (api) => {
+      api.addApps(50, () => ({ consoles: ["n64"], tags: ["recreation"], games: [] }));
+      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [] }));
+      api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"], games: [], aiLevel: "generated" }));
+    },
+  });
+  try {
+    const { page } = s;
+    await page.locator(".topbar").getByRole("button", { name: /^Discover/ }).tap();
+    await page.locator("main article[data-slug]").first().waitFor();
+    const sheet = page.getByRole("dialog", { name: "Filters" });
+    const opener = page.getByRole("button", { name: /^Filters/ });
+    const scrolled = () => page.evaluate(() => document.querySelector(".shell > main").scrollTop);
+    const shown = () => page.locator("main article[data-slug]").evaluateAll((all) => all.map((a) => a.dataset.slug).join());
+    const until = async (read, want) => {
+      for (let i = 0; i < 50 && (await read()) !== want; i++) await page.waitForTimeout(100);
+      assert.equal(await read(), want);
+    };
+    const fits = async (what) => {
+      assert.deepEqual(await sideways(page), { by: 0, elements: [] }, `${what} scrolls sideways`);
+      assert.deepEqual(await cutOff(page), [], `${what} has text cut off`);
+    };
+    await page.getByRole("group", { name: "Category" }).getByRole("button", { name: "Games" }).tap();
+    await page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name: "Recomps" }).tap();
+    await until(shown, "app-51,app-52");
+    for (const width of [360, 390, 412]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.waitForTimeout(200);
+      await fits(`${width} px`);
+      const labels = () => page.locator(".category-tabs button").evaluateAll((all) => all.map((b) => [b.textContent, b.scrollWidth <= b.clientWidth, b.getBoundingClientRect().right <= window.innerWidth]));
+      assert.ok((await labels()).every(([, whole, inside]) => whole && inside), JSON.stringify(await labels()));
+      // As long as they get in other languages.
+      const was = await page.locator(".category-tabs button").evaluateAll((all) => all.map((b, i) => ((text) => ((b.firstChild.data = ["Wszystkie", "Videospiele", "\u0395\u03be\u03bf\u03bc\u03bf\u03b9\u03c9\u03c4\u03ad\u03c2", "Werkzeuge"][i]), text))(b.textContent)));
+      assert.ok((await labels()).every(([, whole]) => whole), JSON.stringify(await labels()));
+      assert.equal((await sideways(page)).by, 0, "long tab names scroll the page sideways");
+      await page.locator(".category-tabs button").evaluateAll((all, was) => all.forEach((b, i) => (b.firstChild.data = was[i])), was);
+      const bar = await page.locator(".browse-sticky").boundingBox();
+      assert.ok(bar.height <= 190, `the bar held at the top is ${bar.height} px tall`);
+
+      await opener.tap();
+      await sheet.waitFor();
+      await page.waitForTimeout(200);
+      await fits(`the sheet at ${width} px`);
+      const box = await sheet.boundingBox();
+      assert.ok(box.x === 0 && box.width === width && Math.abs(box.y + box.height - 780) < 1 && box.y > 60, JSON.stringify(box));
+      const small = await sheet.locator("button").evaluateAll((all) => all.filter((b) => ((r) => r.width < 44 || r.height < 44)(b.getBoundingClientRect())).map((b) => b.textContent));
+      assert.deepEqual(small, [], "too small for a finger");
+      await sheet.getByRole("button", { name: "Show results" }).tap();
+      await sheet.waitFor({ state: "detached" });
+    }
+    // Over the page, which stays where it was; its footer clear of Android's own bar, whatever is scrolled inside it.
+    await page.getByRole("button", { name: "Remove filter Recomps" }).tap();
+    await until(async () => (await page.locator("main article[data-slug]").count()) > 20, true);
+    await page.evaluate(() => document.querySelector(".shell > main").scrollTo(0, 600));
+    const at = await scrolled();
+    assert.ok(at > 300);
+    await opener.tap();
+    assert.equal(await scrolled(), at);
+    await sheet.getByRole("button", { name: "Hide any AI use" }).scrollIntoViewIfNeeded();
+    const results = await sheet.getByRole("button", { name: "Show results" }).boundingBox();
+    // 126 of its pixels, at 2.625 to one here.
+    assert.ok(results.y + results.height <= 780 - 48, JSON.stringify(results));
+    assert.equal(await scrolled(), at);
+    // Tab stays inside it.
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press("Tab");
+      assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest(".filter-sheet"))), `Tab ${i} left the sheet`);
+    }
+    // The phone's back button closes it, and only it, with the focus back on its button.
+    await page.goBack();
+    await sheet.waitFor({ state: "detached" });
+    assert.equal(await page.locator(".browse-sticky").count(), 1);
+    assert.match(await page.evaluate(() => document.activeElement.textContent), /^Filters/);
+    // A tap outside, and Escape.
+    await opener.tap();
+    await sheet.waitFor();
+    await page.touchscreen.tap(200, 30);
+    await sheet.waitFor({ state: "detached" });
+    await opener.tap();
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    // A filter picked in it is counted on its button, and Clear all goes back to All with none.
+    await page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name: "Recomps" }).tap();
+    await opener.tap();
+    await sheet.getByRole("button", { name: "Show apps in your library" }).tap();
+    await sheet.getByRole("button", { name: "Hide any AI use" }).tap();
+    await until(shown, "app-51");
+    assert.equal(await opener.textContent(), "Filters (2)");
+    await sheet.getByRole("button", { name: "Clear all" }).tap();
+    await sheet.getByRole("button", { name: "Show results" }).tap();
+    await page.locator(".discover").waitFor();
+    assert.equal(await opener.textContent(), "Filters");
+    assert.equal(await page.getByRole("button", { name: "All", exact: true, pressed: true }).count(), 1);
+    assert.equal(await page.getByRole("group", { name: "Active filters" }).count(), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 for (const [device, theme] of [
   ["Pixel 7", "dark"],
   ["Galaxy S8", "light"],
@@ -412,7 +521,9 @@ for (const [device, theme] of [
       await page.locator("article").first().waitFor();
       await check("04-browse");
       await tap(/^Filters/);
+      await page.getByRole("dialog", { name: "Filters" }).waitFor();
       await check("05-browse-filters");
+      await page.keyboard.press("Escape");
     });
 
     test("An app's page", async () => {

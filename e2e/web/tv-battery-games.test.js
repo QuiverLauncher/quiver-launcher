@@ -160,24 +160,24 @@ async function hold(s, key, done, timeout = 6000) {
 // Details
 
 test("Details of a game not in the library: Get and Options; Get adds it and downloads it, then it's installed", async () => {
-  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } });
+  const s = await tv({ library: [item(PORT, "test-port")], installs: { [PORT]: inst("test-port", { lastPlayed: Date.now() - HOUR }) } }, { prepare: (api) => api.setEntry("tampered-port", { developer: { key: "hm", name: "HM" } }) });
   try {
     await toPage(s, "Discover");
     await toTile(s, "Tampered Port");
     await hintsSay(s, /Get/);
     await details(s);
-    assert.deepEqual(await buttons(s), ["Get", "Options"]);
+    assert.deepEqual(await buttons(s), ["Get", "More by HM", "Options"]);
     assert.equal(await focusedButton(s), "Get");
     await hintsSay(s, /Get/);
     await press(s, "South");
     await s.until(async () => (await underWay(s)).includes(TAMPERED));
-    // Downloading: Get disappears while downloading, leaving Options and the progress indicator.
-    await s.until(async () => (await buttons(s)).join() === "Options");
+    // Downloading: Get disappears while downloading, leaving the other buttons and the progress indicator.
+    await s.until(async () => (await buttons(s)).join() === "More by HM,Options");
     await s.page.locator(".tv-details-busy").waitFor();
     assert.match(await s.page.locator(".tv-details-busy").innerText(), /Downloading/);
     assert.ok((await files(s)).library.includes(TAMPERED));
     await finish(s, TAMPERED);
-    await s.until(async () => (await buttons(s)).join() === "Play,Saves,Options");
+    await s.until(async () => (await buttons(s)).join() === "Play,Saves,More by HM,Options");
     assert.equal(await s.page.locator(".tv-details-busy").count(), 0);
     assert.ok((await files(s)).installs.includes(TAMPERED));
     // B closes it.

@@ -15,7 +15,7 @@ describe("the account's saved catalog filters", () => {
         sort: "name",
       }),
     ).toEqual({
-      projectTypes: ["tool", "port"],
+      projectTypes: ["port", "tool"],
       ai: "no-ai",
       setup: "easy",
       verdicts: ["runs", "minor"],
@@ -24,6 +24,7 @@ describe("the account's saved catalog filters", () => {
     });
     expect(savedNarrowing({ projectTypes: ["mod"], ai: "maybe", setup: "hard", verdicts: ["bogus"], formats: ["bogus"], genres: ["bogus"] })).toEqual({});
     expect(savedNarrowing({ verdicts: ["runs", "minor", "major", "broken", "unrated"], formats: ["archive", "exe", "msi", "appimage", "flatpak", "dmg", "apk"] })).toEqual({});
+    expect(savedNarrowing({ projectTypes: ["tool", "game", "emulator", "port"] })).toEqual({});
     expect(savedNarrowing(undefined)).toEqual({});
   });
 

@@ -22,11 +22,21 @@ describe("Only hidden apps' search and filters", () => {
     expect(hiddenMatches(entry, "", { projectTypes: ["tool"] })).toBe(false);
     expect(hiddenMatches(entry, "", { consoles: ["snes"] })).toBe(false);
     expect(hiddenMatches(entry, "", { consoles: ["snes", "n64"] })).toBe(true);
-    expect(hiddenMatches(entry, "", { consoles: ["maker:Nintendo"] }, { n64: "Nintendo" })).toBe(true);
-    expect(hiddenMatches(entry, "", { consoles: ["maker:Sony"] }, { n64: "Nintendo" })).toBe(false);
+    expect(hiddenMatches(entry, "", { consoles: ["maker:Nintendo"] }, { makers: { n64: "Nintendo" } })).toBe(true);
+    expect(hiddenMatches(entry, "", { consoles: ["maker:Sony"] }, { makers: { n64: "Nintendo" } })).toBe(false);
     expect(hiddenMatches(entry, "", { ai: "no-generated" })).toBe(false);
     expect(hiddenMatches({ ...entry, aiLevel: "assisted" }, "", { ai: "no-generated" })).toBe(true);
     expect(hiddenMatches({ ...entry, aiLevel: "assisted" }, "", { ai: "no-ai" })).toBe(false);
+  });
+  it("go by its kind of port, developer, and the processors its files are for on the platform picked", () => {
+    const decomp = { ...entry, tags: ["decompilation"], developer: { key: "hm64", name: "Harbour Masters" } } as Entry;
+    expect(hiddenMatches(decomp, "", { kinds: ["sourcePort"] })).toBe(true);
+    expect(hiddenMatches(decomp, "", { kinds: ["recomp"] })).toBe(false);
+    expect(hiddenMatches(decomp, "", { developer: "hm64" })).toBe(true);
+    expect(hiddenMatches(decomp, "", { developer: "someone" })).toBe(false);
+    const targets = new Set(["windows:arm64", "linux:x64"]);
+    expect(hiddenMatches(decomp, "", { archs: ["arm64"] }, { targets })).toBe(true);
+    expect(hiddenMatches(decomp, "", { archs: ["arm64"], platforms: ["linux"] }, { targets })).toBe(false);
   });
   it("keep only apps with Easy setup when it's picked", () => {
     const easy = { ...entry, launcher: { setupFiles: [{ id: "rom" }] } } as Entry;
