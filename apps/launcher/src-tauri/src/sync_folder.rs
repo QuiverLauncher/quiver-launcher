@@ -137,11 +137,12 @@ fn manifest_of(file: &Path, name: &str, id: Option<&str>, whole: bool) -> Option
     let manifest =
         if whole { saves::verify(file)? } else { saves::read_manifest(file).filter(|m| saves::sized_like_saves(m) && saves::set_hash(&m.files) == m.hash)? };
     let (_, hash) = parse(name)?;
-    (id.is_none_or(|id| manifest.app == id) && manifest.hash.starts_with(hash)).then_some(manifest)
+    (id.is_none_or(|id| manifest.app == id) && manifest.id().starts_with(hash)).then_some(manifest)
 }
 
 fn kept(number: u64, name: String, file: PathBuf, size: u64, m: Manifest) -> Kept {
-    Kept { name, at: m.at, size, files: m.files.len(), version: m.version, reason: m.reason, device: m.device, os: m.os, hash: m.hash, number, file }
+    let hash = m.id();
+    Kept { name, at: m.at, size, files: m.files.len(), version: m.version, reason: m.reason, device: m.device, os: m.os, hash, number, file }
 }
 
 /// Every backup of an app in the folder that reads as one, newest first, the same saves twice included.
@@ -177,8 +178,8 @@ pub fn put(folder: &Path, id: &str, label: &str, zip: &Path) -> Result<Kept, Str
         return Err(GONE.into());
     }
     let manifest = saves::read_manifest(zip).ok_or(saves::DAMAGED)?;
-    let before = scan(folder, id, false);
-    if let Some(same) = before.first().filter(|c| c.hash == manifest.hash) {
+    let (before, hash) = (scan(folder, id, false), manifest.id());
+    if let Some(same) = before.first().filter(|c| c.hash == hash) {
         return Ok(same.clone());
     }
     let key = saves::store_name(id);
@@ -186,7 +187,7 @@ pub fn put(folder: &Path, id: &str, label: &str, zip: &Path) -> Result<Kept, Str
     fs::create_dir_all(&dir).map_err(|_| CANT_WRITE.to_string())?;
     // After everything seen here, whatever this computer's clock says.
     let number = manifest.at.max(before.first().map_or(0, |c| c.number + 1));
-    let name = format!("{number}-{}.zip", &manifest.hash[..8.min(manifest.hash.len())]);
+    let name = format!("{number}-{}.zip", &hash[..8.min(hash.len())]);
     if parse(&name).is_none() {
         return Err(saves::DAMAGED.into());
     }
@@ -199,7 +200,7 @@ pub fn put(folder: &Path, id: &str, label: &str, zip: &Path) -> Result<Kept, Str
     let size = fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
     // The newest few stay, each set of saves once. Only files that read as this app's backups are ever removed: one
     // still arriving from another computer, or a sync program's own files, are left as they are.
-    let mut distinct = vec![manifest.hash.clone()];
+    let mut distinct = vec![hash];
     for old in &before {
         if distinct.contains(&old.hash) || distinct.len() >= KEEP {
             let _ = fs::remove_file(&old.file);
@@ -245,7 +246,7 @@ pub fn take(folder: &Path, id: &str, name: &str, store: &Path) -> Result<Backup,
         let _ = fs::remove_file(&part);
         return Err(NOT_WHOLE.into());
     };
-    saves::adopt(store, &part, &manifest.hash)
+    saves::adopt(store, &part, &manifest.id())
 }
 
 /// The folder backups go in for the folder the player picked: that folder when it's Quiver's already, or empty,
