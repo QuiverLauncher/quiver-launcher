@@ -66,4 +66,17 @@ describe("useScrub", () => {
     act(release);
     expect(opened).toEqual([null]);
   });
+
+  it("drops the highlight, opening nothing, when what's held is forgotten, and starts again from the next press", () => {
+    act(() => scrub.scrubTo("snes"));
+    act(() => router.letGo());
+    expect(box.textContent).toBe("-");
+    expect(scrub.scrubbing.current).toBeUndefined();
+    // Its release, heard late.
+    act(release);
+    expect(opened).toEqual([]);
+    act(() => scrub.scrubTo("gg"));
+    act(release);
+    expect(opened).toEqual(["gg"]);
+  });
 });

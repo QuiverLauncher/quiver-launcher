@@ -110,6 +110,11 @@ mod sdl {
     /// How far a stick or trigger goes before it counts as pressed: half way.
     const HALF: i16 = i16::MAX / 2;
 
+    /// How many looks at the controllers, 10 ms apart, a reading just started takes what's down as held since before it.
+    /// SDL starts most controllers it reads itself (HIDAPI: PlayStation, Switch and others) as if nothing was held, and
+    /// their first report, a few ms later, is a press of whatever is.
+    const SETTLING: u8 = 10;
+
     pub fn start(app: AppHandle) {
         if let Some(window) = app.get_webview_window("main") {
             window.on_window_event(|event| {
@@ -218,6 +223,7 @@ mod sdl {
             }
         }
         update(&open, &mut active);
+        let mut settling = if behind { 0 } else { SETTLING };
         while reading(behind) {
             let mut event = SDL_Event::default();
             // SAFETY: SDL fills in the event; its type says which of the union's fields it is.
@@ -246,7 +252,7 @@ mod sdl {
                             update(&open, &mut active);
                         }
                         if let Some(key) = button(SDL_GamepadButton(event.button.into())) {
-                            if held.set(event.which.0, key, event.down) {
+                            if held.hear(event.which.0, key, event.down, settling > 0) {
                                 send(key, event.down);
                             }
                         }
@@ -257,7 +263,7 @@ mod sdl {
                             in_game.axis(event.which.0, SDL_GamepadAxis(event.axis.into()), event.value);
                         }
                         for (key, down) in axis(SDL_GamepadAxis(event.axis.into()), event.value) {
-                            if held.set(event.which.0, key, down) {
+                            if held.hear(event.which.0, key, down, settling > 0) {
                                 send(key, down);
                             }
                         }
@@ -270,6 +276,8 @@ mod sdl {
             } else {
                 in_game.release();
             }
+            // With none connected, one that comes now is new, and what's pressed on it too.
+            settling = if open.is_empty() { 0 } else { settling.saturating_sub(1) };
             // Often enough to feel instant; with none connected, often enough to see one arrive.
             std::thread::sleep(Duration::from_millis(if open.is_empty() { 250 } else { 10 }));
         }
@@ -546,11 +554,22 @@ mod sdl {
 
     /// The controls held down, by controller. The UI hears only changes: a
     /// control goes down when a first controller presses it (a stick resting
-    /// past half way isn't a new press) and up when the last lets go.
+    /// past half way isn't a new press) and up when the last lets go. The second set is
+    /// what was held since before the reading started (hear): a button kept down while Quiver was behind another window isn't pressed again by coming back.
     #[derive(Default)]
-    struct Held(HashMap<u32, HashSet<&'static str>>);
+    struct Held(HashMap<u32, HashSet<&'static str>>, HashSet<(u32, &'static str)>);
 
     impl Held {
+        /// As `set`, but a control down while the reading is `settling` was held before it, and is no press till it's let go.
+        fn hear(&mut self, pad: u32, key: &'static str, down: bool, settling: bool) -> bool {
+            if !down {
+                self.1.remove(&(pad, key));
+            } else if settling {
+                self.1.insert((pad, key));
+            }
+            !(down && self.1.contains(&(pad, key))) && self.set(pad, key, down)
+        }
+
         /// Whether that changed the control for the UI.
         fn set(&mut self, pad: u32, key: &'static str, down: bool) -> bool {
             let before = self.any(key);
@@ -569,6 +588,7 @@ mod sdl {
 
         /// A controller gone: the controls only it held, now up.
         fn forget(&mut self, pad: u32) -> Vec<&'static str> {
+            self.1.retain(|&(of, _)| of != pad);
             let keys = self.0.remove(&pad).unwrap_or_default();
             keys.into_iter().filter(|key| !self.any(key)).collect()
         }
@@ -631,6 +651,35 @@ mod sdl {
             assert!(!held.set(1, "South", false));
             assert!(held.set(2, "South", false));
             assert!(!held.set(1, "DPadUp", false), "never down");
+        }
+
+        #[test]
+        fn a_control_held_since_before_the_reading_is_no_press_till_let_go() {
+            let mut held = Held::default();
+            // Cross and R2 kept down as Quiver comes back in front: a controller's first report.
+            assert!(!held.hear(1, "South", true, true), "held, not pressed");
+            assert!(!held.hear(1, "RightTrigger2", true, true));
+            // Still down, however long: the trigger reports each small move.
+            assert!(!held.hear(1, "RightTrigger2", true, false));
+            assert!(held.all().is_empty(), "nothing for the UI to hear let go");
+            // Another button meanwhile, and the same one on another controller, are presses.
+            assert!(held.hear(1, "East", true, false));
+            assert!(held.hear(2, "South", true, false));
+            assert!(held.hear(2, "South", false, false));
+            // Let go, which the UI doesn't hear, then pressed.
+            for key in ["South", "RightTrigger2"] {
+                assert!(!held.hear(1, key, false, false));
+                assert!(held.hear(1, key, true, false));
+                assert!(held.hear(1, key, false, false));
+            }
+        }
+
+        #[test]
+        fn a_controller_connected_again_starts_afresh() {
+            let mut held = Held::default();
+            assert!(!held.hear(1, "South", true, true));
+            assert!(held.forget(1).is_empty());
+            assert!(held.hear(1, "South", true, false));
         }
 
         #[test]

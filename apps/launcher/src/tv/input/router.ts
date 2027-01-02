@@ -52,7 +52,7 @@ export class InputRouter {
   private hold: (Hold & { timer: ReturnType<typeof setTimeout>; target: unknown }) | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly pressListeners = new Set<() => void>();
-  private readonly releaseListeners = new Set<(action: InputAction) => void>();
+  private readonly releaseListeners = new Set<(action: InputAction | null) => void>();
   private version = 0;
 
   constructor(private readonly now: () => number = () => Date.now()) {}
@@ -123,6 +123,12 @@ export class InputRouter {
     this.changed();
   }
 
+  /** What's held is forgotten, its releases going elsewhere or ignored (another window in front, a dialog over TV mode): nothing it started may wait for them. */
+  letGo() {
+    this.cancelHold();
+    for (const listener of this.releaseListeners) listener(null);
+  }
+
   /** For useSyncExternalStore: a number that changes whenever hints or the hold do. */
   snapshot = () => this.version;
 
@@ -137,8 +143,8 @@ export class InputRouter {
     return () => void this.pressListeners.delete(listener);
   };
 
-  /** Notified whenever any button or key action is released (used to commit held LB/RB tab scrubbing). */
-  onRelease = (listener: (action: InputAction) => void) => {
+  /** Notified whenever any button or key action is released (used to commit held LB/RB tab scrubbing); null when what's held is forgotten instead (letGo). */
+  onRelease = (listener: (action: InputAction | null) => void) => {
     this.releaseListeners.add(listener);
     return () => void this.releaseListeners.delete(listener);
   };
