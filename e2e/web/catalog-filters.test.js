@@ -198,6 +198,8 @@ test("on a computer every row starts at one left edge and ends at one right edge
     await s.page.locator("main article[data-slug]").first().waitFor();
     for (const [width, columns] of [[1280, 3], [760, 2]]) {
       await s.page.setViewportSize({ width, height: 900 });
+      // From the top: scrolled, a narrow window's filters go under the search, which is held there.
+      await s.page.evaluate(() => document.querySelector(".shell > main").scrollTo(0, 0));
       const layout = () =>
         s.page.evaluate(() => {
           const box = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -210,15 +212,16 @@ test("on a computer every row starts at one left edge and ends at one right edge
             right: off("right", [".catalog-tools", ".submit-app", ".group-by-game", ".more-filters-panel"]),
             columns: getComputedStyle(document.querySelector(".more-filters-panel > div")).gridTemplateColumns.split(" ").length,
             sideways: main.scrollWidth - main.clientWidth,
+            scrolled: main.scrollTop,
           };
         });
-      const want = { left: {}, right: {}, columns, sideways: 0 };
+      const want = { left: {}, right: {}, columns, sideways: 0, scrolled: 0 };
       await s.until(async () => JSON.stringify(await layout()) === JSON.stringify(want)).catch(async () => assert.deepEqual(await layout(), want, `${width} px`));
       // In the page's order, each control is further along its line than the one before, or on a line under it.
       const controls = await s.page.locator(["button", "input", "select"].map((el) => `:is(.catalog-top-row, .filter-bar, .subtype-pills, .active-filters) ${el}`).join()).evaluateAll((all) =>
         all.map((el) => [el.getBoundingClientRect(), el.getAttribute("aria-label") ?? el.textContent]).map(([r, name]) => ({ name, left: r.left, top: r.top, bottom: r.bottom })));
       assert.equal(controls.length, 21);
-      assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), []);
+      assert.deepEqual(controls.slice(1).filter((at, i) => !(at.left > controls[i].left && at.top < controls[i].bottom) && at.top < controls[i].bottom).map((at) => at.name), [], `${width} px, scrolled ${(await layout()).scrolled}: ${JSON.stringify(controls)}`);
     }
     assert.deepEqual(await s.page.locator(".more-filters-panel [data-filter]").evaluateAll((all) => all.map((g) => g.getAttribute("aria-label"))), ["Runs on", "Download format", "Features", "VR and dual screen", "Reviews", "AI use", "Library"]);
   } finally {

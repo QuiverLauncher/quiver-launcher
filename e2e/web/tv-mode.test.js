@@ -163,7 +163,8 @@ test("Discover asks the catalog with the account's saved filters, and their orde
     const before = asked().length;
     await press(s2, "West");
     await page.locator(".tv-dropdown").waitFor();
-    // Sort, first: from the saved Name A–Z back to Top rated.
+    // Sort, first: from the saved Name A–Z back past Most starred to Top rated.
+    await press(s2, "DPadLeft");
     await press(s2, "DPadLeft");
     await s2.until(() => asked().slice(before).some((r) => /projectTypes?=tool/.test(r) && r.includes("sort=rating")));
   } finally {
@@ -383,8 +384,8 @@ test("Discover sorts by release date once a console is picked, not the whole cat
     await s2.page.locator(".tv-chip-row.consoles").waitFor();
     await press(s2, "West");
     await s2.page.locator(".tv-dropdown").waitFor();
-    // Sort, first: Recently added, Recently updated, Top rated, Name A–Z, then Release date, oldest first.
-    for (let i = 0; i < 4; i++) await press(s2, "DPadRight");
+    // Sort, first: Recently added, Recently updated, Top rated, Most starred, Name A–Z, then Release date, oldest first.
+    for (let i = 0; i < 5; i++) await press(s2, "DPadRight");
     await s2.until(async () => (await s2.page.locator(".tv-filter-summary span").first().innerText()) === "Release date, oldest first");
     await press(s2, "East");
     await s2.page.locator(".tv-dropdown").waitFor({ state: "detached" });
