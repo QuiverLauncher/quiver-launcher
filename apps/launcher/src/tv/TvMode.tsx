@@ -264,6 +264,16 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
       gate.input(`pad:${payload.key}`, action, payload.down);
     });
 
+    // Behind another window, or off the screen, a held button's release can go elsewhere: its hold must not run on and
+    // confirm by itself. The player holds it again.
+    const offClose = gate.onClose(() => router.cancelHold());
+    const onHidden = () => {
+      if (!document.hidden) return;
+      gate.reset();
+      router.cancelHold();
+    };
+    document.addEventListener("visibilitychange", onHidden);
+
     // The native window's focus, not the page's: a webview not clicked yet can say it isn't focused while its window is in front.
     // Except on Linux: on CEF the window hands the X focus to Chromium's own window as soon as it gets it, so it never
     // says it's in front; the page's focus says instead, as it does for the controllers (gamepad.rs).
@@ -303,6 +313,8 @@ export default function TvMode({ debug, picking, filePicking = false, exit }: { 
     const stopped = tvNative.onAppStopped(onGameEnded);
     return () => {
       stopStick();
+      offClose();
+      document.removeEventListener("visibilitychange", onHidden);
       // Whatever is held is let go of with nobody left to hear it, and would repeat (and sound) for ever.
       gate.reset();
       void started.then((stop) => stop());
