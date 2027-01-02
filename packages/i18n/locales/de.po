@@ -704,12 +704,12 @@ msgstr ""
 #. Catalog filter that's on: apps for at least this many players online
 #: ../ui/src/catalog-filters.tsx
 msgid "{count}+ players, online"
-msgstr ""
+msgstr "{count}+ Spieler, online"
 
 #. Catalog filter that's on: apps for at least this many players on one device
 #: ../ui/src/catalog-filters.tsx
 msgid "{count}+ players, same device"
-msgstr ""
+msgstr "{count}+ Spieler, selbes Gerät"
 
 #. A mod's newer version: v1.3 is out
 #: ../../apps/launcher/src/mods.tsx
@@ -1034,7 +1034,7 @@ msgstr "{n} von {total}"
 #. Catalog filter: at least this many players
 #: ../ui/src/catalog-filters.tsx
 msgid "{n}+"
-msgstr ""
+msgstr "{n}+"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "{name} (this computer)"
@@ -1253,7 +1253,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "{name}'s profile"
-msgstr ""
+msgstr "Profil von {name}"
 
 #: ../../apps/launcher/src/store.tsx
 msgid "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
@@ -1311,7 +1311,7 @@ msgstr "{placed, plural, one {# App in einem Ordner, den du für sie gewählt ha
 #. A platform and a processor together, as in Linux ARM64
 #: ../ui/src/catalog-filters.tsx
 msgid "{platform} {name}"
-msgstr ""
+msgstr "{platform} {name}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{playlistName} (copy)"
@@ -1888,7 +1888,7 @@ msgstr "aktiv {active}"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "Active filters"
-msgstr ""
+msgstr "Aktive Filter"
 
 #. Button that adds an app installed here to the library
 #. Button that adds an app to the library without installing it
@@ -2247,7 +2247,7 @@ msgstr ""
 #. Under the Games tab: every kind of game
 #: ../ui/src/catalog-filters.tsx
 msgid "All games"
-msgstr ""
+msgstr "Alle Spiele"
 
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 msgid "All library games"
@@ -2435,12 +2435,12 @@ msgstr "Anderes Proton…"
 #. Discover's Filter: nothing picked under Graphics, Features, VR and dual screen, or Players
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any"
-msgstr ""
+msgstr "Beliebig"
 
 #. Discover's Filter: no processor picked
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any architecture"
-msgstr ""
+msgstr "Beliebige Architektur"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any format"
@@ -2450,11 +2450,11 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Any genre"
-msgstr ""
+msgstr "Beliebiges Genre"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any reviews"
-msgstr ""
+msgstr "Beliebige Bewertungen"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any source"
@@ -2483,7 +2483,7 @@ msgstr ""
 #. Download format filter: Android .apk package
 #: ../ui/src/catalog-filters.tsx
 msgid "APK"
-msgstr ""
+msgstr "APK"
 
 #. Library card artwork source: show the app/port's own artwork
 #. Which name is the large one on a library card: the app's (the port's)
@@ -2550,7 +2550,7 @@ msgstr "Aussehen dunkler Modus heller Modus Farben Darstellung"
 #. Download format filter: Linux AppImage package
 #: ../ui/src/catalog-filters.tsx
 msgid "AppImage"
-msgstr ""
+msgstr "AppImage"
 
 #. Releases filters' Make global button after being pressed
 #: ../ui/src/releases.tsx
@@ -2563,7 +2563,6 @@ msgstr ""
 msgid "Apply to all {0} ports of {1}"
 msgstr ""
 
-#. Catalog view showing individual ports and apps
 #. Library view preset: organize library as individual apps/ports (app names and port artwork)
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
@@ -2571,7 +2570,6 @@ msgstr ""
 #: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
 #: ../../apps/launcher/src/view.ts
-#: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "Apps"
 
@@ -2705,12 +2703,12 @@ msgstr ""
 #. Discover's Filter: the processors an app has downloads for
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Architecture"
-msgstr ""
+msgstr "Architektur"
 
 #. Download format filter: compressed archive files
 #: ../ui/src/catalog-filters.tsx
 msgid "Archive (.zip, .7z, .tar)"
-msgstr ""
+msgstr "Archiv (.zip, .7z, .tar)"
 
 #. Download format: an archive Quiver unpacks into the app's folder
 #: ../../apps/launcher/src/app-files.tsx
@@ -2731,12 +2729,12 @@ msgstr ""
 #. Processor filter: older 32-bit ARM processors
 #: ../ui/src/catalog-filters.tsx
 msgid "ARM (32-bit)"
-msgstr ""
+msgstr "ARM (32 Bit)"
 
 #. Processor filter: 64-bit ARM processors
 #: ../ui/src/catalog-filters.tsx
 msgid "ARM64"
-msgstr ""
+msgstr "ARM64"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Artwork & title"
@@ -3233,16 +3231,6 @@ msgstr "Deine Spiele werden übernommen…"
 msgid "Browse"
 msgstr "Entdecken"
 
-#. Toggle between Apps and Games in the catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search as"
-msgstr ""
-
-#. Tooltip on the Apps toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search individual ports, recompilations, remakes, and tools"
-msgstr ""
-
 #. Settings: short description under the SteamGridDB heading
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Browse custom artwork from SteamGridDB"
@@ -3254,11 +3242,6 @@ msgstr "Ordner für {name} auswählen"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Browse the catalog, player reviews, and discussions on the web."
-msgstr ""
-
-#. Tooltip on the Games toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse the original games, then see all the ways to play each one"
 msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -3352,7 +3335,7 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Details.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "By {0}"
-msgstr ""
+msgstr "Von {0}"
 
 #. Who made a mod
 #: ../../apps/launcher/src/mods.tsx
@@ -3608,7 +3591,7 @@ msgstr "Katalog-Tags"
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Category"
-msgstr ""
+msgstr "Kategorie"
 
 #. Heading of a README's caution callout, as on GitHub
 #: ../ui/src/index.tsx
@@ -4248,7 +4231,7 @@ msgstr "Alle entfernen"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Clear all filters"
-msgstr ""
+msgstr "Alle Filter löschen"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Clear browser cache"
@@ -4477,7 +4460,7 @@ msgstr "Belegte Cloud-Spielstände"
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Co-op"
-msgstr ""
+msgstr "Koop"
 
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/readme-chapters.tsx
@@ -5240,7 +5223,7 @@ msgstr "Nicht gestartet"
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "DirectX"
-msgstr ""
+msgstr "DirectX"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "disc image"
@@ -5334,7 +5317,7 @@ msgstr ""
 #. Download format filter: macOS .dmg disk image
 #: ../ui/src/catalog-filters.tsx
 msgid "DMG"
-msgstr ""
+msgstr "DMG"
 
 #: ../../apps/launcher/src/feedback.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
@@ -5555,7 +5538,7 @@ msgstr ""
 #. Catalog filter: devices with two screens, such as some handhelds
 #: ../ui/src/catalog-filters.tsx
 msgid "Dual screen"
-msgstr ""
+msgstr "Zwei Bildschirme"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "e.g. --fullscreen"
@@ -5781,7 +5764,7 @@ msgstr "Belege"
 #. Download format filter: Windows .exe executable or installer
 #: ../ui/src/catalog-filters.tsx
 msgid "EXE"
-msgstr ""
+msgstr "EXE"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Executable"
@@ -5875,7 +5858,7 @@ msgstr ""
 #: ../../apps/launcher/src/App.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Features"
-msgstr ""
+msgstr "Funktionen"
 
 #. Heading over a port's features, as Widescreen or Controller support
 #: ../../apps/launcher/src/detail.tsx
@@ -5989,7 +5972,7 @@ msgstr "Filter"
 #. Button on a phone that opens the catalog's filters, with how many are on
 #: ../ui/src/catalog-filters.tsx
 msgid "Filters ({count})"
-msgstr ""
+msgstr "Filter ({count})"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Filters on"
@@ -6059,7 +6042,7 @@ msgstr ""
 #. Download format filter: Linux Flatpak bundle
 #: ../ui/src/catalog-filters.tsx
 msgid "Flatpak"
-msgstr ""
+msgstr "Flatpak"
 
 #. Setting: the folder of the player's own that save backups are also kept in
 #: ../../apps/launcher/src/App.tsx
@@ -6358,7 +6341,6 @@ msgid "Gameplay video"
 msgstr ""
 
 #. Catalog tab: ports of games, and standalone games
-#. Catalog view grouping results by original game
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
@@ -6368,17 +6350,16 @@ msgstr ""
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 #: ../../apps/launcher/src/view.ts
 #: ../ui/src/catalog-filters.tsx
-#: ../ui/src/game.tsx
 msgid "Games"
 msgstr "Spiele"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Games in your library can't be filtered by this yet"
-msgstr ""
+msgstr "Spiele in deiner Bibliothek lassen sich danach noch nicht filtern"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Games in your library can't be sorted by stars yet"
-msgstr ""
+msgstr "Spiele in deiner Bibliothek lassen sich noch nicht nach Sternen sortieren"
 
 #: ../../apps/launcher/src/tv/views/Settings.tsx
 msgid "Games the catalog doesn't place on a console are under Other. Pick their console here."
@@ -6426,7 +6407,7 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Genre"
-msgstr ""
+msgstr "Genre"
 
 #: ../ui/src/game.tsx
 msgid "Genres and play modes"
@@ -6569,11 +6550,11 @@ msgstr ""
 #: ../../apps/launcher/src/settings-page.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Graphics"
-msgstr ""
+msgstr "Grafik"
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Graphics, RetroAchievements, saves, Portable, VR, dual screen and players are only known for the whole catalog. Under Games, pick Not installed or Not in library."
-msgstr ""
+msgstr "Grafik, RetroAchievements, Speicherstände, Portabel, VR, zwei Bildschirme und Spieler sind nur für den ganzen Katalog bekannt. Wähle unter Spiele „Nicht installiert“ oder „Nicht in der Bibliothek“."
 
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
@@ -6730,7 +6711,7 @@ msgstr "Ausgeblendete Apps"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Hidden apps can't be filtered by graphics, RetroAchievements, saves, Portable, VR, dual screen or players yet. Take those filters off to see them."
-msgstr ""
+msgstr "Ausgeblendete Apps lassen sich noch nicht nach Grafik, RetroAchievements, Speicherständen, Portabel, VR, zwei Bildschirmen oder Spielern filtern. Entferne diese Filter, um sie zu sehen."
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
@@ -6805,7 +6786,7 @@ msgstr "Ausgeblendete verbergen"
 #. Catalog filter: leaves out apps that can't be played without two screens
 #: ../ui/src/catalog-filters.tsx
 msgid "Hide dual screen only"
-msgstr ""
+msgstr "Reine Zwei-Bildschirm-Apps ausblenden"
 
 #: ../ui/src/feedback.tsx
 msgid "Hide fixed"
@@ -6907,7 +6888,7 @@ msgstr ""
 #. Catalog filter: leaves out apps that can't be played without a VR headset
 #: ../ui/src/catalog-filters.tsx
 msgid "Hide VR only"
-msgstr ""
+msgstr "Reine VR-Apps ausblenden"
 
 #. Setting: in full screen, the Minimize and Close window buttons are hidden
 #: ../../apps/launcher/src/top-bar-buttons.tsx
@@ -8077,12 +8058,12 @@ msgstr "Tasten Tastatur Knöpfe Tastenkürzel Belegung"
 #. Names the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
 #: ../ui/src/catalog-filters.tsx
 msgid "Kind of game"
-msgstr ""
+msgstr "Art des Spiels"
 
 #. Before the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original
 #: ../ui/src/catalog-filters.tsx
 msgid "Kind:"
-msgstr ""
+msgstr "Art:"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Language"
@@ -8451,7 +8432,7 @@ msgstr "Liste"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "List every app instead"
-msgstr ""
+msgstr "Stattdessen alle Apps auflisten"
 
 #. Tooltip on a library layout's button: after its icon
 #: ../../apps/launcher/src/tooltips.ts
@@ -8465,7 +8446,7 @@ msgstr ""
 
 #: ../ui/src/catalog-filters.tsx
 msgid "List the original games, each with all the ways to play it"
-msgstr ""
+msgstr "Die Originalspiele auflisten, jedes mit allen Möglichkeiten, es zu spielen"
 
 #. Library view option: how wide the List layout's list of names is
 #. Library view option: how wide the List layout's list of names is
@@ -8576,7 +8557,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Local multiplayer"
-msgstr ""
+msgstr "Lokaler Mehrspieler"
 
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/card-menu.tsx
@@ -8885,7 +8866,7 @@ msgstr "Menü"
 #. Graphics filter: Apple's graphics API. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "Metal"
-msgstr ""
+msgstr "Metal"
 
 #. Library view option, Banners: under the search, over the library
 #. Library view option, Search bar place: in the middle
@@ -8940,7 +8921,7 @@ msgstr ""
 #. Catalog filter under Players, before Co-op and Split-screen
 #: ../ui/src/catalog-filters.tsx
 msgid "Modes"
-msgstr ""
+msgstr "Modi"
 
 #: ../../apps/launcher/src/mods.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
@@ -8990,16 +8971,16 @@ msgstr ""
 #. placeholder {0}: developer.name
 #: ../../apps/launcher/src/tv/views/Details.tsx
 msgid "More by {0}"
-msgstr ""
+msgstr "Mehr von {0}"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "More filters"
-msgstr ""
+msgstr "Weitere Filter"
 
 #. The More filters button, with how many of its filters are on
 #: ../ui/src/catalog-filters.tsx
 msgid "More filters, {count} on"
-msgstr ""
+msgstr "Weitere Filter, {count} aktiv"
 
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
@@ -9069,11 +9050,11 @@ msgstr "Relevanteste"
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Most starred"
-msgstr ""
+msgstr "Meiste Sterne"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Most ways to play"
-msgstr ""
+msgstr "Meiste Möglichkeiten zum Spielen"
 
 #: ../ui/src/index.tsx
 msgid "Mostly AI"
@@ -9311,7 +9292,7 @@ msgstr "Wird verschoben…"
 #. Download format filter: Windows .msi installer package
 #: ../ui/src/catalog-filters.tsx
 msgid "MSI"
-msgstr ""
+msgstr "MSI"
 
 #. Library view option under Combine same game: how multi-game packs appear
 #: ../../apps/launcher/src/library-view.tsx
@@ -10341,7 +10322,7 @@ msgstr "TV-Modus anbieten, wenn ein Controller verbunden wird"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "Often taken from the original game, so a port can differ."
-msgstr ""
+msgstr "Oft vom Originalspiel übernommen, ein Port kann also abweichen."
 
 #. Accept the usage data notice
 #: ../../apps/launcher/src/App.tsx
@@ -10420,7 +10401,7 @@ msgstr ""
 #. Catalog filter under Players: how many can play over the internet
 #: ../ui/src/catalog-filters.tsx
 msgid "Online"
-msgstr ""
+msgstr "Online"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Online co-op"
@@ -10430,7 +10411,7 @@ msgstr ""
 #: ../../apps/launcher/src/detail.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Online multiplayer"
-msgstr ""
+msgstr "Online-Mehrspieler"
 
 #. Tooltip in the library's View options on Names and Name lines, greyed out in the Simple layout
 #: ../../apps/launcher/src/library-view.tsx
@@ -10439,7 +10420,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Only by {developer}"
-msgstr ""
+msgstr "Nur von {developer}"
 
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Only each file's name, size and hash are sent. The file never leaves your computer."
@@ -10621,7 +10602,7 @@ msgstr "TV-Modus öffnen"
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "OpenGL"
-msgstr ""
+msgstr "OpenGL"
 
 #: ../ui/src/membership.tsx
 msgid "Opening billing…"
@@ -10642,7 +10623,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Opens quiverlauncher.com in your browser"
-msgstr ""
+msgstr "Öffnet quiverlauncher.com in deinem Browser"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Opens the game's folder on the desktop"
@@ -10680,12 +10661,12 @@ msgstr ""
 #. Catalog filter under Games: games of their own, which aren't ports of another
 #: ../ui/src/catalog-filters.tsx
 msgid "Original"
-msgstr ""
+msgstr "Originale"
 
 #. Catalog filter that's on: games of their own, which aren't ports of another
 #: ../ui/src/catalog-filters.tsx
 msgid "Original games"
-msgstr ""
+msgstr "Originalspiele"
 
 #. A kind of video
 #. Library section for apps with no console, maker, game or developer
@@ -10860,7 +10841,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Pick fewer consoles to sort by stars"
-msgstr ""
+msgstr "Wähle weniger Konsolen, um nach Sternen zu sortieren"
 
 #: ../../apps/launcher/src/setup.tsx
 msgid "Pick how your library starts. You can fine-tune every detail anytime in Settings or the Library view menu."
@@ -11149,7 +11130,7 @@ msgstr ""
 #. Catalog filter: how many can play together, and how
 #: ../ui/src/catalog-filters.tsx
 msgid "Players"
-msgstr ""
+msgstr "Spieler"
 
 #. A shelf on the catalog's front page: the apps players rated best
 #: ../ui/src/discover.tsx
@@ -11241,7 +11222,7 @@ msgstr "Port"
 #. Catalog filter: apps that keep all their files in their own folder
 #: ../ui/src/catalog-filters.tsx
 msgid "Portable"
-msgstr ""
+msgstr "Portabel"
 
 #. A shelf on Browse's front page: apps for handhelds (PSP, Vita, DS, 3DS, Game Boy)
 #: ../../apps/launcher/src/discover.tsx
@@ -11457,7 +11438,7 @@ msgstr "Schnellaktion"
 #. Catalog filter: apps where the player can save at any moment
 #: ../ui/src/catalog-filters.tsx
 msgid "Quick save or save state"
-msgstr ""
+msgstr "Schnellspeichern oder Save State"
 
 #. Item in the launcher's menu in the Windows system tray: closes the launcher
 #: ../../apps/launcher/src/desktop-presence.ts
@@ -12011,12 +11992,12 @@ msgstr "Zuletzt aktualisiert"
 #. Catalog filter: ports made by recompiling the original game
 #: ../ui/src/catalog-filters.tsx
 msgid "Recomps"
-msgstr ""
+msgstr "Recomps"
 
 #. Catalog filter: ports that remake the game in a new engine
 #: ../ui/src/catalog-filters.tsx
 msgid "Recreations"
-msgstr ""
+msgstr "Nachbauten"
 
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
@@ -12561,7 +12542,7 @@ msgstr "Wiederhergestellt."
 #. Catalog filter: apps that work with the RetroAchievements service. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "RetroAchievements"
-msgstr ""
+msgstr "RetroAchievements"
 
 #. Controller hint: tries a failed download again
 #: ../../apps/launcher/src/tv/views/tileActions.ts
@@ -12601,7 +12582,7 @@ msgstr ""
 #: ../../apps/launcher/src/library.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Reviews"
-msgstr ""
+msgstr "Bewertungen"
 
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Reviews aren't available"
@@ -12698,7 +12679,7 @@ msgstr ""
 #: ../ui/src/app-details.tsx
 #: ../ui/src/catalog-filters.tsx
 msgid "Runs on"
-msgstr ""
+msgstr "Läuft auf"
 
 #: ../ui/src/feedback.tsx
 msgid "Runs poorly, major issues"
@@ -12722,7 +12703,7 @@ msgstr "Wie im System"
 #. Catalog filter under Players: how many can play on one computer, phone or console
 #: ../ui/src/catalog-filters.tsx
 msgid "Same device"
-msgstr ""
+msgstr "Selbes Gerät"
 
 #. Game genre filter label
 #: ../ui/src/game.tsx
@@ -12998,7 +12979,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search individual apps instead"
-msgstr ""
+msgstr "Stattdessen einzelne Apps durchsuchen"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Search LaunchBox"
@@ -13015,11 +12996,11 @@ msgstr "Mods durchsuchen"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search original games instead"
-msgstr ""
+msgstr "Stattdessen Originalspiele durchsuchen"
 
 #: ../../apps/launcher/src/App.tsx
 msgid "Search original games…"
-msgstr ""
+msgstr "Originalspiele durchsuchen…"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Search results"
@@ -13135,7 +13116,7 @@ msgstr "Downloads ansehen"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "See everything by {name} in Discover"
-msgstr ""
+msgstr "Alles von {name} unter Entdecken ansehen"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "See it in the catalog"
@@ -13549,7 +13530,7 @@ msgstr ""
 #. placeholder {0}: options.length
 #: ../ui/src/catalog-filters.tsx
 msgid "Show all {0}"
-msgstr ""
+msgstr "Alle {0} anzeigen"
 
 #: ../../apps/launcher/src/tv/views/TvPortSettings.tsx
 msgid "Show all {hidden} advanced settings"
@@ -13755,7 +13736,7 @@ msgstr "Zeig Quiver, wo dein Quiver Launcher 3-Ordner ist, und deine Apps kommen
 #. Button that closes the catalog's filters on a phone, to the list they leave
 #: ../ui/src/catalog-filters.tsx
 msgid "Show results"
-msgstr ""
+msgstr "Ergebnisse anzeigen"
 
 #: ../../apps/launcher/src/own-copy-setup.tsx
 msgid "Show setup chips beside Play"
@@ -14004,7 +13985,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Single-player"
-msgstr ""
+msgstr "Einzelspieler"
 
 #. TV mode setting: the launcher's interface size
 #: ../../apps/launcher/src/tv/views/Settings.tsx
@@ -14090,12 +14071,12 @@ msgstr ""
 #. Graphics filter: drawn by the processor, with no graphics card needed
 #: ../ui/src/catalog-filters.tsx
 msgid "Software"
-msgstr ""
+msgstr "Software"
 
 #. Catalog filter that's on: apps the processor can draw, with no graphics card needed
 #: ../ui/src/catalog-filters.tsx
 msgid "Software graphics"
-msgstr ""
+msgstr "Software-Grafik"
 
 #: ../../apps/launcher/src/launch-options.tsx
 msgid "Some apps have their own launcher window for settings, controllers and mods."
@@ -14184,7 +14165,7 @@ msgstr "Quellcode"
 #. Catalog filter: ports made from a game's source code, decompilations too
 #: ../ui/src/catalog-filters.tsx
 msgid "Source ports"
-msgstr ""
+msgstr "Source-Ports"
 
 #. On-screen keyboard: the space bar, and the controller hint that types a space
 #. On-screen keyboard: the space bar, and the controller hint that types a space
@@ -14219,7 +14200,7 @@ msgstr ""
 #. Multiplayer mode label
 #: ../ui/src/catalog-filters.tsx
 msgid "Split-screen"
-msgstr ""
+msgstr "Geteilter Bildschirm"
 
 #: ../../apps/launcher/src/detail.tsx
 msgid "Split-screen co-op"
@@ -14255,7 +14236,7 @@ msgstr ""
 
 #: ../../apps/launcher/src/tv/views/Discover.tsx
 msgid "Stars are only known for the whole catalog. Under Games, pick Not installed or Not in library."
-msgstr ""
+msgstr "Sterne sind nur für den ganzen Katalog bekannt. Wähle unter Spiele „Nicht installiert“ oder „Nicht in der Bibliothek“."
 
 #: ../ui/src/app-details.tsx
 msgid "Stars on Codeberg"
@@ -14575,18 +14556,18 @@ msgstr "Vorgeschlagener Ordner"
 #. Catalog filter that's on: apps that can use two screens, or need them
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports dual screen"
-msgstr ""
+msgstr "Unterstützt zwei Bildschirme"
 
 #. After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it
 #. After VR / XR, Dual screen, Same device or Online: apps that can use it, or need it
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports it"
-msgstr ""
+msgstr "Unterstützt"
 
 #. Catalog filter that's on: apps that can be played with a VR or XR headset, or need one
 #: ../ui/src/catalog-filters.tsx
 msgid "Supports VR / XR"
-msgstr ""
+msgstr "Unterstützt VR / XR"
 
 #. Game genre filter label
 #: ../ui/src/game.tsx
@@ -15852,7 +15833,7 @@ msgstr "Gib den vollständigen Pfad des Ordners ein, oder wähle ihn mit Durchsu
 #. Catalog filter that's on: several project types at once, as in Type: Port, Tool
 #: ../ui/src/catalog-filters.tsx
 msgid "Type: {types}"
-msgstr ""
+msgstr "Typ: {types}"
 
 #. Settings section: how Quiver looks: its interface, the top bar, the library's look and the cards' looks
 #: ../../apps/launcher/src/settings-heading.tsx
@@ -16628,17 +16609,17 @@ msgstr "Lautstärke"
 #. Catalog filter: virtual and mixed reality headsets
 #: ../ui/src/catalog-filters.tsx
 msgid "VR / XR"
-msgstr ""
+msgstr "VR / XR"
 
 #. Catalog filter: apps for a VR headset or for two screens
 #: ../ui/src/catalog-filters.tsx
 msgid "VR and dual screen"
-msgstr ""
+msgstr "VR und zwei Bildschirme"
 
 #. Graphics filter. A name, not translated
 #: ../ui/src/catalog-filters.tsx
 msgid "Vulkan"
-msgstr ""
+msgstr "Vulkan"
 
 #. Button: waits for the release to be verified instead of installing it now
 #. Button: waits for the release to be verified instead of installing it now
@@ -17136,16 +17117,16 @@ msgstr ""
 #. Processor filter: 64-bit Intel and AMD processors
 #: ../ui/src/catalog-filters.tsx
 msgid "x64"
-msgstr ""
+msgstr "x64"
 
 #: ../ui/src/catalog-filters.tsx
 msgid "x64 is most PCs and Intel Macs. ARM64 is Apple silicon Macs, Windows on ARM, and most phones and Android handhelds."
-msgstr ""
+msgstr "x64 sind die meisten PCs und Intel-Macs. ARM64 sind Macs mit Apple-Chip, Windows auf ARM sowie die meisten Smartphones und Android-Handhelds."
 
 #. Processor filter: older 32-bit Intel and AMD processors
 #: ../ui/src/catalog-filters.tsx
 msgid "x86 (32-bit)"
-msgstr ""
+msgstr "x86 (32 Bit)"
 
 #: ../ui/src/membership.tsx
 msgid "Yearly"

@@ -2562,7 +2562,6 @@ msgstr "Applied to all apps"
 msgid "Apply to all {0} ports of {1}"
 msgstr "Apply to all {0} ports of {1}"
 
-#. Catalog view showing individual ports and apps
 #. Library view preset: organize library as individual apps/ports (app names and port artwork)
 #. Settings section: where apps install, Windows apps, game copies, cloud saves and the download cache
 #. TV mode's tab for apps, tools and emulators, short for Apps & Tools on a crowded tab strip
@@ -2570,7 +2569,6 @@ msgstr "Apply to all {0} ports of {1}"
 #: ../../apps/launcher/src/settings-heading.tsx
 #: ../../apps/launcher/src/tv/consoles/consoles.ts
 #: ../../apps/launcher/src/view.ts
-#: ../ui/src/game.tsx
 msgid "Apps"
 msgstr "Apps"
 
@@ -3232,16 +3230,6 @@ msgstr "Bringing your games over…"
 msgid "Browse"
 msgstr "Browse"
 
-#. Toggle between Apps and Games in the catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search as"
-msgstr "Browse and search as"
-
-#. Tooltip on the Apps toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse and search individual ports, recompilations, remakes, and tools"
-msgstr "Browse and search individual ports, recompilations, remakes, and tools"
-
 #. Settings: short description under the SteamGridDB heading
 #: ../../apps/launcher/src/steamgriddb-key.tsx
 msgid "Browse custom artwork from SteamGridDB"
@@ -3254,11 +3242,6 @@ msgstr "Browse for a folder for {name}"
 #: ../../apps/launcher/src/setup.tsx
 msgid "Browse the catalog, player reviews, and discussions on the web."
 msgstr "Browse the catalog, player reviews, and discussions on the web."
-
-#. Tooltip on the Games toggle button in Discover/Catalog
-#: ../ui/src/game.tsx
-msgid "Browse the original games, then see all the ways to play each one"
-msgstr "Browse the original games, then see all the ways to play each one"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Browse, install, and update mods"
@@ -6357,7 +6340,6 @@ msgid "Gameplay video"
 msgstr "Gameplay video"
 
 #. Catalog tab: ports of games, and standalone games
-#. Catalog view grouping results by original game
 #. Controller hint on Discover's filters: back down to the games
 #. Controller hint on Discover's filters: back down to the games
 #. Discover's Filter: whether it shows games in the library, games not in it, or both
@@ -6367,7 +6349,6 @@ msgstr "Gameplay video"
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 #: ../../apps/launcher/src/view.ts
 #: ../ui/src/catalog-filters.tsx
-#: ../ui/src/game.tsx
 msgid "Games"
 msgstr "Games"
 

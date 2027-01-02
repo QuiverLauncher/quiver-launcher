@@ -357,8 +357,8 @@ export function MoreFiltersButton({ open, count, controls, onClick, className = 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const pill = (on: boolean) => (on ? "border-accent bg-accent-soft text-strong" : "border-line bg-field text-text-2 hover:border-line-strong hover:text-strong");
 
-/** For a finger: 36px tall, with the 4px above and under it to press too. */
-const TALL = "relative h-9 px-3.5 before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']";
+/** For a finger: 36px tall, with the 4px above and under it to press too, past its 1px border, which the inset starts inside. */
+const TALL = "relative h-9 px-3.5 before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']";
 
 /** One of the panel's cells: a filter under its name. */
 function FilterCell({ id, label, children }: { id: string; label: string; children: ReactNode }) {

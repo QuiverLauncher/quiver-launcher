@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { i18n } from "@quiverlauncher/i18n";
 import type { GameCatalogItem } from "@quiverlauncher/api";
-import { CatalogViewToggle, GameCard, GameCredits, GameFacts, GameRatingBadge, formatGameReleaseDate } from "./game";
+import { GameCard, GameCredits, GameFacts, GameRatingBadge, formatGameReleaseDate } from "./game";
 
 i18n.load("en", {});
 i18n.activate("en");
@@ -68,18 +68,7 @@ describe("GameCredits & GameFacts", () => {
   });
 });
 
-describe("CatalogViewToggle & GameCard", () => {
-  it("switches between Apps and Games with accessible pressed state", () => {
-    const onChange = vi.fn();
-    wrap(<CatalogViewToggle value="apps" onChange={onChange} />);
-    const appsBtn = screen.getByRole("button", { name: "Apps" });
-    const gamesBtn = screen.getByRole("button", { name: "Games" });
-    expect(appsBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(gamesBtn.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(gamesBtn);
-    expect(onChange).toHaveBeenCalledWith("games");
-  });
-
+describe("GameCard", () => {
   it("renders multi-port GameCard with uniform genres subtitle, ways count footer, and no per-port ratings", () => {
     const onOpen = vi.fn();
     const game: GameCatalogItem = {
