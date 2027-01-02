@@ -331,12 +331,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   const ARGS = {
     "catalog:list": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
-      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars"], ai: ["no-generated", "no-ai"], setup: ["easy"],
+      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars", "relevance"], ai: ["no-generated", "no-ai"], setup: ["easy"],
       verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], gpuApi: GPU_APIS, gpuApis: "array", localPlayers: LOCAL_PLAYERS, onlinePlayers: ONLINE_PLAYERS, mpMode: MP_MODES, mpModes: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:listGames": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
-      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
+      maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "stars", "ways", "relevance"], ai: ["no-generated", "no-ai"], setup: ["easy"],
       verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", features: "array", excludeFeatures: "array", vr: ["supported"], dualScreen: ["supported"], gpuApi: GPU_APIS, gpuApis: "array", localPlayers: LOCAL_PLAYERS, onlinePlayers: ONLINE_PLAYERS, mpMode: MP_MODES, mpModes: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:detail": { slug: "string!" },
@@ -364,12 +364,33 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       if (!ok) throw new Error(`ArgumentValidationError: ${key} = ${JSON.stringify(value)}`);
     }
   }
+  const under = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  /** Where Top rated has one: the site's Wilson score of its reports, and -1 with none. */
+  const ratingOf = (e) => {
+    const n = e.recommended + e.reportIssues + e.reportBroken;
+    if (!n) return -1;
+    const p = (e.recommended + 0.5 * e.reportIssues + 0.25 * (e.reportMinor ?? 0)) / n;
+    const z2 = 1.96 ** 2;
+    return (p + z2 / (2 * n) - Math.sqrt(z2 * ((p * (1 - p)) / n + z2 / (4 * n * n)))) / (1 + z2 / n);
+  };
+  /** The orders a search can be asked for in, ties too: apps' and games' differ in where the name is, and in what two updated together go by. */
+  const searchOrders = (name, updatedTie) => {
+    const newest = (x, y) => y.addedAt - x.addedAt || under(y.id, x.id);
+    return {
+      added: newest,
+      updated: (x, y) => (y.lastReleaseAt ?? 0) - (x.lastReleaseAt ?? 0) || (updatedTie ?? newest)(x, y),
+      rating: (x, y) => ratingOf(y) - ratingOf(x) || newest(x, y),
+      name: (x, y) => under(name(x).toLowerCase(), name(y).toLowerCase()) || under(x.id, y.id),
+    };
+  };
+  /** How well a name matches a search: the name itself, one that starts with it, then any other. */
+  const nameScore = (name, search) => (name.toLowerCase() === search ? 2 : name.toLowerCase().startsWith(search) ? 1 : 0);
   /** The site's public catalog queries, which its REST routes answer from (convex/http.ts). */
   const site = {
     "catalog:list": (a) => {
       // As URL parameters, so tests read the last listing's filters the same way as before.
       lastQuery = new URLSearchParams(Object.entries(a).filter(([k, v]) => k !== "paginationOpts" && v !== undefined).map(([k, v]) => [k, String(v)]));
-      const search = (a.search ?? "").toLowerCase();
+      const search = (a.search ?? "").trim().toLowerCase();
       // A maker's consoles, as the facets list them: "maker" for one, "makers" beside "consoles" for several.
       const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles?.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
@@ -384,10 +405,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
           passes(e, a),
       );
       if (a.sort === "stars") items.sort((x, y) => (y.stars ?? 0) - (x.stars ?? 0));
+      // By how well they match unless it's asked for in another order: then by an app's `relevance` (addApps), its place among those that match as well.
+      else if (search) items.sort(searchOrders((e) => e.name, (x, y) => under(y.id, x.id))[a.sort] ?? ((x, y) => nameScore(y.name, search) - nameScore(x.name, search) || (y.relevance ?? 0) - (x.relevance ?? 0)));
       return page(items.map(withVersion), a.paginationOpts);
     },
     "catalog:listGames": (a) => {
-      const search = (a.search ?? "").toLowerCase();
+      const search = (a.search ?? "").trim().toLowerCase();
       const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles?.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
       const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
@@ -404,7 +427,10 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const allGames = games();
       // An added app's own game (addApps), which games() doesn't list.
       for (const e of matchingEntries)
-        for (const g of e.games) allGames[g.slug] ??= { game: { ...g, originalSystems: e.consoles }, apps: [e.slug] };
+        for (const g of e.games) {
+          const added = (allGames[g.slug] ??= { game: { ...g, originalSystems: e.consoles }, apps: [], added: true });
+          if (added.added) added.apps.push(e.slug);
+        }
       const starsOf = (game) => Math.max(...matchingEntries.filter((e) => game.appIds.includes(e.id)).map((e) => starred.get(e.id) ?? 0));
       const grouped = [];
       for (const [slug, info] of Object.entries(allGames)) {
@@ -446,6 +472,13 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       if (a.sort === "name") grouped.sort((x, y) => x.title.localeCompare(y.title));
       else if (a.sort === "stars") grouped.sort((x, y) => starsOf(y) - starsOf(x));
       else if (a.sort === "ways") grouped.sort((x, y) => y.appCount - x.appCount || x.title.localeCompare(y.title));
+      else if (search) {
+        const relevant = new Map(entries.map((e) => [e.id, e.relevance ?? 0]));
+        const relevanceOf = (game) => Math.max(...game.appIds.map((id) => relevant.get(id)));
+        // Games found by their own title come before those found only by an app's name.
+        const tier = (game) => (titleMatches(game.title, search) ? 1 : 0);
+        grouped.sort(searchOrders((g) => g.title)[a.sort] ?? ((x, y) => tier(y) - tier(x) || nameScore(y.title, search) - nameScore(x.title, search) || relevanceOf(y) - relevanceOf(x)));
+      }
       return page(grouped, a.paginationOpts);
     },
     "catalog:detail": ({ slug }) => {
@@ -944,6 +977,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         const unknown = Object.entries(LISTS).some(([key, known]) => args[key]?.some((v) => !known.includes(v)));
         if (unknown || (args.arch && !ARCHS.includes(args.arch)) || (args.consoles?.length ?? 0) + (args.makers?.length ?? 0) > 8)
           return send({ error: { code: "INVALID_FILTER", message: "Unknown filter" } }, 400);
+        if (args.sort === "relevance" && !args.search?.trim()) return send({ error: { code: "INVALID_SORT", message: "sort=relevance requires a non-empty search" } }, 400);
       }
       catalogQueries.push({ path, args });
       const waiting = heldBack.findIndex((h) => h.matches({ path, args }));
@@ -996,7 +1030,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       ...(gameIcon ? { artworkFromGame: true } : {}),
     };
   };
-  const withVersion = ({ features: _features, stars: _stars, gpuApis: _gpuApis, mpModes: _mpModes, localPlayersMax: _local, onlinePlayersMax: _online, ...e }) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
+  const withVersion = ({ features: _features, stars: _stars, relevance: _relevance, gpuApis: _gpuApis, mpModes: _mpModes, localPlayersMax: _local, onlinePlayersMax: _online, ...e }) => ({ ...e, ...withArt(e), verified: { ...e.verified, version, releasedAt: releasedAt(version) } });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
   publishMod({ name: "Mod_Core", version: "1.0.0", description: "What other mods need.", files: { "ModCore.nrm": "core" } });

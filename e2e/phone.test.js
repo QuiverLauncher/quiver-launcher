@@ -443,6 +443,51 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
   }
 });
 
+test("Sort works while searching at 360, 390 and 412 px, finds the top app from past the first page, and a cleared search puts Browse's own order back", async () => {
+  const s = await openPhone({
+    state: { library: [] },
+    prepare: (api) =>
+      api.addApps(50, (i) => ({ consoles: ["n64"], name: `Banjo ${i + 1}`, projectName: `Banjo ${i + 1}`, games: [{ id: `game_b${i}`, slug: `b${i}`, title: `Banjo ${i + 1}` }], relevance: 100 - i, stars: i === 49 ? 900 : 1, recommended: i === 48 ? 900 : 1 })),
+  });
+  try {
+    const { page } = s;
+    await page.locator(".topbar").getByRole("button", { name: /^Discover/ }).tap();
+    await page.locator("main article[data-slug]").first().waitFor();
+    const sort = page.getByLabel("Sort", { exact: true });
+    const firstIs = async (slug) => {
+      const first = () => page.locator("main article[data-slug]").first().getAttribute("data-slug", { timeout: 1000 }).catch(() => null);
+      for (let i = 0; i < 50 && (await first()) !== slug; i++) await page.waitForTimeout(100);
+      assert.equal(await first(), slug);
+    };
+    await sort.selectOption("updated");
+    await page.getByRole("button", { name: "Remove filter Recently updated" }).waitFor();
+    await page.getByLabel("Search the catalog").fill("banjo");
+    await firstIs("app-1");
+    assert.deepEqual([await sort.inputValue(), await sort.isEnabled()], ["relevance", true]);
+    await sort.selectOption("stars");
+    await firstIs("app-50");
+    const search = s.api.apiRequests().filter((r) => r.startsWith("/api/v1/apps?") && r.includes("search=banjo"));
+    assert.deepEqual(search.map((r) => ["sort", "cursor"].map((name) => new URL(r, "http://x").searchParams.get(name))), [[null, null], ["stars", null]]);
+    for (const order of ["relevance", "stars"])
+      for (const width of [360, 390, 412]) {
+        await sort.selectOption(order);
+        await page.setViewportSize({ width, height: 780 });
+        await page.waitForTimeout(300);
+        const box = await sort.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.height >= 42, `${order} at ${width} px: ${JSON.stringify(box)}`);
+        assert.deepEqual(await sideways(page), { by: 0, elements: [] }, `${order} at ${width} px scrolls sideways`);
+        assert.deepEqual(await cutOff(page), [], `${order} at ${width} px has text cut off`);
+      }
+    await page.getByRole("button", { name: "Clear search" }).tap();
+    await page.getByRole("button", { name: "Remove filter Recently updated" }).waitFor();
+    assert.equal(await sort.inputValue(), "updated");
+    assert.ok(!s.api.apiRequests().some((r) => r.includes("sort=relevance")));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
 for (const [device, theme] of [
   ["Pixel 7", "dark"],
   ["Galaxy S8", "light"],

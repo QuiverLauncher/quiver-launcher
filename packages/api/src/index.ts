@@ -655,6 +655,11 @@ export type Page<T> = { items: T[]; nextCursor: string | null; isDone: boolean }
 
 export type Sort = (typeof SORTS)[number];
 export type GameCatalogSort = Sort | "ways";
+/**
+ * A search's own order, by how well apps match it. Only a search has it: never a browse order, nor one of an account's
+ * saved defaults. The site takes no order and this one as the same.
+ */
+export type SearchSort = "relevance";
 export type AppQuery = {
   search?: string;
   os?: Os;
@@ -690,7 +695,8 @@ export type AppQuery = {
   console?: string;
   /** Apps for any of these consoles (ids, or "maker:Nintendo"); replaces `console`. The site takes at most MAX_SYSTEMS. */
   consoles?: string[];
-  sort?: Sort;
+  /** With a search, no order is "relevance". Without one, "relevance" is never sent (sentSort). */
+  sort?: Sort | SearchSort;
   ai?: "no-generated" | "no-ai";
   /** Only apps with Easy setup: their game files found and put in place by the launcher. */
   setup?: "easy";
@@ -717,7 +723,7 @@ export type AppQuery = {
   /** Cancels an in-flight request (e.g. superseded search typing) without triggering fallback or unreachable notices. */
   signal?: AbortSignal;
 };
-export type GameCatalogQuery = Omit<AppQuery, "sort"> & { sort?: GameCatalogSort };
+export type GameCatalogQuery = Omit<AppQuery, "sort"> & { sort?: GameCatalogSort | SearchSort };
 
 export type Console = { id: string; name: string; brand: string };
 export type Facets = {
@@ -840,6 +846,12 @@ const FILE_PAGE = 100;
 const FILE_CURSOR = "file:";
 
 /**
+ * The order to ask the site for. "relevance" is left out, as the site takes that as a search's own order: one from
+ * before orders worked with a search doesn't know the word, and any site refuses it without a search (400 INVALID_SORT).
+ */
+const sentSort = <S extends string>(sort: S | SearchSort | undefined) => (sort === "relevance" ? undefined : sort);
+
+/**
  * Returns the static R2 CDN key for a pre-rendered catalog shelf/first-page
  * query (matching `convex/cdnPaths.ts`), or null to fall back to the API.
  */
@@ -867,7 +879,7 @@ function cdnShelfKey(q: AppQuery): string | null {
   if (limit !== 20 && limit !== 24) return null;
   // No sort is name order, as the site lists it: a file must only answer the query it was made from, or its
   // nextCursor is another query's.
-  const sort = q.sort ?? "name";
+  const sort = sentSort(q.sort) ?? "name";
   const oses = q.platforms ?? (q.os ? [q.os] : []);
   const types = q.projectTypes ?? (q.projectType ? [q.projectType] : []);
   const systems = q.consoles ?? (q.console ? [q.console] : []);
@@ -928,7 +940,7 @@ function cdnGamesShelfKey(q: GameCatalogQuery): string | null {
     return null;
   const limit = q.limit ?? 48;
   if (limit !== 24) return null;
-  const sort = q.sort ?? "added";
+  const sort = sentSort(q.sort) ?? "added";
   return CDN_GAME_SORTS.has(sort) ? `v1/shelves/games-${sort}-24.json` : null;
 }
 
@@ -950,7 +962,8 @@ function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
     if (makers.length) params.set("makers", makers.join(","));
   } else if (systems[0]?.startsWith("maker:")) params.set("maker", systems[0].slice(6));
   else if (systems[0]) params.set("console", systems[0]);
-  if (q.sort) params.set("sort", q.sort);
+  const sort = sentSort(q.sort);
+  if (sort) params.set("sort", sort);
   if (q.ai) params.set("ai", q.ai);
   if (q.setup) params.set("setup", q.setup);
   setListFilter(params, "verdicts", q.verdicts ?? (q.verdict ? [q.verdict] : []));

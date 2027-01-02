@@ -82,9 +82,14 @@ export function Shell() {
   const [direction, setDirection] = useState<1 | -1>(1);
   const [overlay, setOverlay] = useState<Overlay>(null);
   /** Search: results filter live in the tab; Discover searches the catalog. */
-  const [search, setSearch] = useState("");
+  const [search, setSearchText] = useState("");
+  const setSearch = (text: string) => {
+    setSearchText(text);
+    // The order picked for a search goes with it: the next one starts by relevance.
+    if (!text.trim()) discover.current.searchSort = "relevance";
+  };
   const [typing, setTyping] = useState(false);
-  const searchBefore = useRef("");
+  const searchBefore = useRef({ text: "", sort: discover.current.searchSort });
   const [playlistKey, setPlaylistKey] = useState<string | null>(null);
   /** Top menu bar focus when the player navigates Up into the tab strip with D-pad / stick / keyboard. */
   const [topBarFocus, showTopBarFocus] = useState<string | null>(null);
@@ -187,7 +192,7 @@ export function Shell() {
       setScrubId(undefined);
       // Home and Downloads have nothing to search in: All does.
       if (tab.kind === "home" || tab.kind === "downloads") go("all");
-      searchBefore.current = search;
+      searchBefore.current = { text: search, sort: discover.current.searchSort };
       setTyping(true);
     }
     else return false;
@@ -448,7 +453,8 @@ export function Shell() {
             setTyping(false);
           }}
           onCancel={() => {
-            setSearch(searchBefore.current);
+            setSearch(searchBefore.current.text);
+            discover.current.searchSort = searchBefore.current.sort;
             setTyping(false);
           }}
         />
