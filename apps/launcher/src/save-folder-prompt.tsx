@@ -1,5 +1,5 @@
 /** The question about an app's save folder, after it closes (save-folder-ask.ts). TV mode's is tv/programs/SaveFolderPrompt.tsx. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderOpen, FolderSearch, Save } from "lucide-react";
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
@@ -18,6 +18,8 @@ export function SaveFolderPrompt() {
   const { busy, error, confirm, choose, notNow } = useSaveFolderAnswers(asked);
   /** Why a folder couldn't be opened. */
   const [unopened, setUnopened] = useState<string | null>(null);
+  // Another app's question, or the same one's with other places.
+  useEffect(() => setUnopened(null), [asked]);
   if (!asked) return null;
   const { name, info, of } = asked;
   const found = info.places.length > 0;

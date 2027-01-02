@@ -30,7 +30,7 @@ function world(start: { state: SavesCloud; copies?: CloudCopy[]; backups?: SaveB
     savesDownload: vi.fn(async (_of: SavesOf, _url: string, _size: number, hash: string) => backup(hash, { name: "9.zip" })),
     // The folders the downloaded copy names that this computer doesn't keep the app's saves in.
     savesRestorePlan: vi.fn(async (): Promise<SavePlace[]> => start.unknown ?? []),
-    savesRestore: vi.fn(async (_: SavesOf, name: string, _confirmed?: string[]) => (name === "9.zip" && (state.hash = (start.copies ?? [])[0]?.hash), 1)),
+    savesRestore: vi.fn(async (_: SavesOf, name: string, _confirmed?: string[], _auto?: boolean): Promise<number | null> => (name === "9.zip" && (state.hash = (start.copies ?? [])[0]?.hash), 1)),
     savesBackup: vi.fn(async () => null),
   };
   const ask = vi.fn(async (): Promise<"cloud" | "here" | null> => null);
@@ -174,7 +174,7 @@ it("puts the account's newer copy in place when the saves here haven't changed",
   expect(await beforePlay(of, entry, w.via)).toEqual({ go: true, fetched: copy(B) });
   expect(w.api.download).toHaveBeenCalledWith("copy-b");
   expect(w.native.savesDownload).toHaveBeenCalledWith(of, "https://bucket/get", 2000, B);
-  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", []);
+  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", [], true);
   expect(w.state).toMatchObject({ hash: B, synced: B });
   expect(w.changed).toHaveBeenCalledWith("e1");
   expect(w.ask).not.toHaveBeenCalled();
@@ -480,6 +480,21 @@ it("sends nothing from a folder the player hasn't confirmed, and puts nothing in
   // However it's asked for, by hand too.
   expect(await sendBackup(of, "e1", backup(A, { unconfirmed: true }), { ...w.via, manual: true })).toBe("off");
   for (const call of [w.api.mine, w.api.begin, w.native.savesDownload, w.native.savesRestore, w.native.savesUpload, w.ask]) expect(call).not.toHaveBeenCalled();
+});
+
+it("puts nothing in a folder that came to wait for the player's OK while its copy was on its way", async () => {
+  const w = world({ state: { hash: A, synced: A, off: false, os: "windows" }, copies: [copy(B)], backups: [backup(A)] });
+  // saves_restore's answer for one nobody asked for.
+  w.native.savesRestore.mockImplementation(async (_of, _name, _confirmed, auto) => (auto ? null : 1));
+  expect(await beforePlay(of, entry, w.via)).toEqual({ go: true });
+  await settled();
+  // Not taken for seen, so it isn't sent over, and Play puts it in place once the folder is confirmed.
+  for (const call of [w.native.savesSynced, w.api.begin, w.ask]) expect(call).not.toHaveBeenCalled();
+  // The player's own choice still goes ahead.
+  const asked = world({ state: { hash: C, synced: A, off: false, os: "windows" }, copies: [copy(B)], backups: [backup(C)] });
+  asked.native.savesRestore.mockImplementation(async (_of, _name, _confirmed, auto) => (auto ? null : 1));
+  asked.ask.mockResolvedValue("cloud");
+  expect(await beforePlay(of, entry, asked.via)).toEqual({ go: true, fetched: copy(B) });
 });
 
 it("sends the saves once their folder is confirmed, but never over another computer's newer copy", async () => {

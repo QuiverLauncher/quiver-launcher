@@ -34,7 +34,7 @@ import { restoreFromFolder } from "./sync-folder";
 import { onSavesChanged, reportSaveWarning, savesOf, savesOnComputer } from "./saves";
 import { telemetryChoice } from "./telemetry";
 import { notConfirmedLabel, confirmFolderLabel } from "./save-folder-ask";
-import { fetchCopy, lastSent, restoreBackup, sendBackup, sendCurrent, type CloudCopy, type CloudMine } from "./cloud-saves";
+import { fetchCopy, lastSent, restoreBackup, sendBackup, sendConfirmed, type CloudCopy, type CloudMine } from "./cloud-saves";
 import { useAccount } from "./account";
 import { isLocal } from "./custom";
 import { useLauncher } from "./store";
@@ -279,7 +279,8 @@ export function SavesTab({
       await native.savesFine(of);
       if (known.slug && !isLocal(entry.id) && telemetryChoice().enabled && savesOnComputer(config.os))
         void reportSaveWarning(of, known, { warning: native.savesWarning, warned: native.savesWarned, send: (app, report) => client.saveWarning(app, report) }).catch(() => {});
-      if (api && cloudOn) await sendCurrent(of, entry.id, { api, native });
+      // Never over another computer's newer copy: Play asks about that one.
+      if (api && cloudOn) await sendConfirmed(of, known, { api, native });
       return null;
     });
   const unchoose = () =>

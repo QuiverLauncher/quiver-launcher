@@ -27,7 +27,7 @@ function world(start: { state: Partial<SavesFolder>; backups?: SaveBackup[]; unk
     savesFolderTake: vi.fn(async (_: SavesOf, _folder: string, name: string) => backup(state.copies.find((c) => c.name === name)!.hash, { name: "9.zip" })),
     savesInfo: vi.fn(async () => ({ places: [], from: "found" as const, keep: 10, backups: start.backups ?? [] })),
     savesRestorePlan: vi.fn(async (): Promise<SavePlace[]> => start.unknown ?? []),
-    savesRestore: vi.fn(async (_: SavesOf, _name: string, _confirmed?: string[]) => 1),
+    savesRestore: vi.fn(async (_: SavesOf, _name: string, _confirmed?: string[], _auto?: boolean): Promise<number | null> => 1),
     savesBackup: vi.fn(async () => null),
   };
   const ask = vi.fn(async (): Promise<"cloud" | "here" | null> => null);
@@ -57,7 +57,7 @@ it("puts the other computer's saves in place when only they changed, through the
   expect(done.fetched?.device).toBe("LAPTOP");
   expect(w.native.savesFolderTake).toHaveBeenCalledWith(of, FOLDER, "2000-bbbbbbbb.zip");
   expect(w.native.savesRestorePlan).toHaveBeenCalledWith(of, "9.zip");
-  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", []);
+  expect(w.native.savesRestore).toHaveBeenCalledWith(of, "9.zip", [], true);
   expect(w.native.savesFolderSynced).toHaveBeenCalledWith(of, FOLDER, B);
   expect(w.ask).not.toHaveBeenCalled();
   expect(w.changed).toHaveBeenCalledWith("e1");

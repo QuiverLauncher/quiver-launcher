@@ -665,8 +665,17 @@ pub fn resolve(template: &str, roots: &Roots, abs: &[String]) -> Result<Place, S
     Ok(Place { base, pattern })
 }
 
+/// Whether any folder of a path is one of `NEVER_ANYWHERE`, as Windows reads its name: without dots or spaces at the end.
+fn never_anywhere(path: &Path) -> bool {
+    path.components().any(|part| match part {
+        std::path::Component::Normal(name) => NEVER_ANYWHERE.contains(&name.to_string_lossy().trim_end_matches(['.', ' ']).to_lowercase().as_str()),
+        _ => false,
+    })
+}
+
 /// This computer's folder as a template: under the app's folder or the deepest root that holds it, else `abs:`.
-/// A root itself (all of Documents, the home folder) is refused: it's never just one app's saves.
+/// A root itself (all of Documents, the home folder) is refused: it's never just one app's saves. Outside the roots a
+/// folder is taken unless it's in one of `NEVER_ANYWHERE`, by its path or by where that leads.
 pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
     if !path.is_absolute() || roots.app.as_os_str().is_empty() {
         return Err("Choose a folder on this computer.".into());
@@ -702,6 +711,7 @@ pub fn templatize(path: &Path, roots: &Roots) -> Result<String, String> {
         (Some((_, template)), _) => Ok(template),
         (None, Some(Refused::Private)) => Err(PRIVATE.into()),
         (None, Some(Refused::Shared)) => Err(SHARED_FOLDER.into()),
+        (None, None) if never_anywhere(path) || fs::canonicalize(path).is_ok_and(|real| never_anywhere(&real)) => Err(PRIVATE.into()),
         (None, None) => Ok(format!("abs:{}", path.display())),
     }
 }
@@ -1057,10 +1067,24 @@ fn write_zip(target: &Path, manifest: &Manifest, found: &[Found]) -> io::Result<
 
 /// Backs up the saves as they are now. `None` when there are none, or nothing changed since the newest backup.
 pub fn backup(store: &Path, templates: &[String], roots: &Roots, abs: &[String], stamp: &Stamp) -> Result<Option<Backup>, String> {
-    backup_as(store, templates, roots, abs, stamp, None)
+    backup_as(store, templates, roots, abs, stamp, None, false)
 }
 
-fn backup_as(store: &Path, templates: &[String], roots: &Roots, abs: &[String], stamp: &Stamp, kinds: Option<&[Kind]>) -> Result<Option<Backup>, String> {
+/// The same. With Quiver asking before using a folder (`asks`), the same files in other places are backed up again: the
+/// newest backup, of a folder the player didn't confirm, is never sent (`sendable`), and these would have none that is.
+pub fn backup_asking(store: &Path, templates: &[String], roots: &Roots, abs: &[String], stamp: &Stamp, asks: bool) -> Result<Option<Backup>, String> {
+    backup_as(store, templates, roots, abs, stamp, None, asks)
+}
+
+fn backup_as(
+    store: &Path,
+    templates: &[String],
+    roots: &Roots,
+    abs: &[String],
+    stamp: &Stamp,
+    kinds: Option<&[Kind]>,
+    by_place: bool,
+) -> Result<Option<Backup>, String> {
     let key = places_key(templates);
     let (places, found, files) = match current(templates, roots, abs, kinds) {
         Err(e) if e == TOO_BIG => {
@@ -1083,7 +1107,8 @@ fn backup_as(store: &Path, templates: &[String], roots: &Roots, abs: &[String], 
     }
     let hash = set_hash(&files);
     let before = list(store);
-    if before.first().is_some_and(|b| b.hash == hash) {
+    let of: Vec<&String> = templates.iter().enumerate().filter(|(index, _)| files.iter().any(|f| f.place == *index)).map(|(_, t)| t).collect();
+    if before.first().is_some_and(|b| b.hash == hash && (!by_place || b.of.iter().eq(of))) {
         return Ok(None);
     }
     fs::create_dir_all(store).map_err(|_| FAILED.to_string())?;
@@ -1367,7 +1392,7 @@ pub fn restore(store: &Path, name: &str, roots: &Roots, abs: &[String], stamp: &
     let done = unpacked.and_then(|files| {
         let templates: Vec<String> = manifest.places.iter().map(|p| p.template.clone()).collect();
         let kinds: Vec<Kind> = manifest.places.iter().map(|p| p.kind).collect();
-        backup_as(store, &templates, roots, abs, &Stamp { reason: "restore", ..*stamp }, Some(&kinds))?;
+        backup_as(store, &templates, roots, abs, &Stamp { reason: "restore", ..*stamp }, Some(&kinds), false)?;
         for (index, (place, info)) in places.iter().zip(&manifest.places).enumerate() {
             let keep: HashSet<String> = files.iter().filter(|f| f.0.place == index).map(|f| f.0.path.to_lowercase()).collect();
             for there in files_in(place, info.kind, index).map_err(|_| TOO_BIG.to_string())? {
@@ -2268,6 +2293,50 @@ mod tests {
         let other = dir.path().join("other/drive");
         assert_eq!(templatize(&other, &roots).unwrap(), format!("abs:{}", other.display()));
         assert!(templatize(Path::new("saves"), &roots).is_err());
+    }
+
+    #[test]
+    fn a_folder_of_keys_outside_the_roots_cant_be_chosen() {
+        let (dir, roots, _) = world();
+        for private in ["drive/backup/.ssh", "drive/.ssh/old/saves", "drive/.GnuPG", "drive/.ssh. ", "drive/Startup"] {
+            assert_eq!(templatize(&dir.path().join(private), &roots).unwrap_err(), PRIVATE, "{private}");
+        }
+        for ordinary in ["drive/Games/Harbor Lights/saves", "drive/ssh", "drive/.ssh-saves", "drive/GAMES~1/saves"] {
+            let path = dir.path().join(ordinary);
+            assert_eq!(templatize(&path, &roots).unwrap(), format!("abs:{}", path.display()));
+        }
+        #[cfg(unix)]
+        {
+            fs::create_dir_all(dir.path().join("drive/.ssh")).unwrap();
+            std::os::unix::fs::symlink(dir.path().join("drive/.ssh"), dir.path().join("drive/saves")).unwrap();
+            assert_eq!(templatize(&dir.path().join("drive/saves"), &roots).unwrap_err(), PRIVATE);
+        }
+        // One chosen before still resolves.
+        let old = format!("abs:{}", dir.path().join("drive/.ssh").display());
+        assert!(resolve(&old, &roots, &[old.clone()]).is_ok());
+    }
+
+    #[test]
+    fn choosing_another_folder_with_the_same_files_makes_a_backup_of_it_that_can_be_sent() {
+        let (dir, roots, store) = world();
+        for folder in ["wrong", "right"] {
+            fs::create_dir_all(roots.app.join(folder)).unwrap();
+            fs::write(roots.app.join(folder).join("a.sav"), "same").unwrap();
+        }
+        let stamp = Stamp { app: "a", version: None, reason: "played", os: "linux" };
+        let (wrong, right) = (strings(&["app/wrong"]), strings(&["app/right"]));
+        backup_asking(&store, &wrong, &roots, &[], &stamp, true).unwrap().unwrap();
+        assert!(backup_asking(&store, &wrong, &roots, &[], &stamp, true).unwrap().is_none(), "the same places: nothing new");
+        assert!(backup_asking(&store, &right, &roots, &[], &stamp, false).unwrap().is_none(), "the setting off: as ever");
+        let made = backup_asking(&store, &right, &roots, &[], &stamp, true).unwrap().unwrap();
+        assert!(backup_asking(&store, &right, &roots, &[], &stamp, true).unwrap().is_none());
+        // It's the newest, which is the one sent: to the account, and to the sync folder.
+        assert_eq!(list(&store)[0].name, made.name);
+        let file = store.join(&made.name);
+        assert!(sendable(true, false, &right, &file).is_ok());
+        let sync = dir.path().join("sync");
+        fs::create_dir_all(&sync).unwrap();
+        assert_eq!(crate::sync_folder::put(&sync, "a", "A", &file).unwrap().hash, made.hash);
     }
 
     #[test]

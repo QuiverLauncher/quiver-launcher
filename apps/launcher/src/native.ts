@@ -663,8 +663,11 @@ export const native = {
    * player to agree to. None for a backup of the places known here. Fails when a place is nowhere an app saves.
    */
   savesRestorePlan: (of: SavesOf, name: string) => invoke<SavePlace[]>("saves_restore_plan", { of, name }),
-  /** `confirmed`: the places of `savesRestorePlan` the player agreed to. Without them a backup naming one isn't restored. */
-  savesRestore: (of: SavesOf, name: string, confirmed: string[] = []) => invoke<number>("saves_restore", { of, name, confirmed }),
+  /**
+   * `confirmed`: the places of `savesRestorePlan` the player agreed to. Without them a backup naming one isn't restored.
+   * `auto`: the player didn't ask for it, so it's null, and nothing changes, while the app's folder waits for their OK.
+   */
+  savesRestore: (of: SavesOf, name: string, confirmed: string[] = [], auto = false) => invoke<number | null>("saves_restore", { of, name, confirmed, auto }),
   savesRemove: (id: string, name: string) => invoke<void>("saves_remove", { id, name }),
   /** The folder the player says an app saves in, or none to go back to Quiver's choice. */
   savesChoose: (of: SavesOf, path?: string) => invoke<SavesInfo | null>("saves_choose", { of, path }),

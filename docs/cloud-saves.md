@@ -11,7 +11,8 @@ that Dropbox, OneDrive or Syncthing syncs: see [Sync folder](sync-folder.md).
 
 One zip per backup: the save files and a manifest naming the app, when the backup was made, the app's version, the
 computer's name and system, each save folder as a path under one of the system's folders (`app/saves`,
-`localData/Game`), and a checksum of every file. Nothing else from the computer.
+`localData/Game`) or, for one the player chose elsewhere, its full path, and a checksum of every file. Nothing else
+from the computer.
 
 It goes straight to quiverlauncher.com's private storage through a link the site signs for that one file, which
 works for 2 minutes. The site keeps the record: which account, which app, the size, the checksum, the computer's
@@ -83,10 +84,16 @@ Which apps wait is worked out in one place (`waits` in `saves.rs`) from the sett
   until the player says that too. This goes for a folder chosen or confirmed through the question, and stays so with
   the setting off again. Folders chosen before the setting was on are left as they were.
 - **A folder chosen in the question** goes through `saves_choose`, with the same refusals and the limits on size, type
-  and number of files. Its path isn't sent anywhere.
+  and number of files. Outside the system's folders, such as on another drive, one in a folder for keys or for programs
+  that start by themselves is refused too (`NEVER_ANYWHERE`). Its path isn't reported to Quiver staff or the catalog.
+  The player's own backups do record it, in full when it's outside the system's folders, and so do their cloud copies
+  and sync folder.
+- **The same files in another folder** are backed up again while the setting is on, so the folder the player picked has a
+  backup that can be sent.
 
 Confirming sends the newest backup once, unless the account has a newer copy from another computer: then Play asks
-which to keep. Turning the setting off ends the wait for every app.
+which to keep. "These are my saves" sends by the same rule. Whether an app waits is looked at again as a copy is put in
+place before Play, so turning the setting on meanwhile counts. Turning the setting off ends the wait for every app.
 
 ## From a shortcut
 

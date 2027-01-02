@@ -11,7 +11,7 @@ import { useLauncher } from "../../store";
 import { useAccount } from "../../account";
 import { native, type SaveBackup, type SavesFolder, type SavesInfo } from "../../native";
 import { onSavesChanged, savesOf, savesOnComputer } from "../../saves";
-import { fetchCopy, restoreBackup, sendBackup, sendCurrent, type CloudCopy, type CloudMine } from "../../cloud-saves";
+import { fetchCopy, restoreBackup, sendBackup, sendConfirmed, type CloudCopy, type CloudMine } from "../../cloud-saves";
 import { restoreFromFolder } from "../../sync-folder";
 import { sizeLabel } from "../../downloads";
 import { isLocal } from "../../custom";
@@ -157,7 +157,7 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
       run: () =>
         run(async () => {
           await native.savesFine(of);
-          if (api && cloudOn) await sendCurrent(of, app.id, { api, native });
+          if (api && cloudOn) await sendConfirmed(of, known, { api, native });
           return null;
         }),
     });

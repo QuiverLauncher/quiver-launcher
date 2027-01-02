@@ -1440,8 +1440,8 @@ async fn saves_backup(data: State<'_, Data>, running: State<'_, Running>, of: Sa
     let on = ask_save_folders(&data);
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     saves_reach(&store, &state, &places)?;
-    let mut made =
-        saves::backup(&store, &places, &roots, &saves::chosen_abs(&state), &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: &reason, os })?;
+    let stamp = saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: &reason, os };
+    let mut made = saves::backup_asking(&store, &places, &roots, &saves::chosen_abs(&state), &stamp, on)?;
     if made.is_none() && reason == "manual" && saves::shown(&places, &roots, &saves::chosen_abs(&state)).iter().all(|p| !p.exists) {
         return Err(saves::NO_SAVES.into());
     }
@@ -1511,31 +1511,71 @@ async fn saves_restore_plan(data: State<'_, Data>, of: SavesOf, name: String) ->
 
 /// Puts a backup back, after backing up what's there. Resolves to how many files it put back. Its files only go to
 /// the places this computer keeps the app's saves in, and to those of `saves_restore_plan` the player agreed to
-/// (`confirmed`), which are remembered as places the app saves in.
+/// (`confirmed`), which are remembered as places the app saves in. `auto`: the player didn't ask for it (before Play),
+/// so it's null, and nothing changes, while the app's folder waits for their OK.
 #[tauri::command]
-async fn saves_restore(data: State<'_, Data>, running: State<'_, Running>, of: SavesOf, name: String, confirmed: Option<Vec<String>>) -> Result<usize, String> {
+async fn saves_restore(
+    data: State<'_, Data>,
+    running: State<'_, Running>,
+    of: SavesOf,
+    name: String,
+    confirmed: Option<Vec<String>>,
+    auto: Option<bool>,
+) -> Result<Option<usize>, String> {
     if running.has(&of.id) {
         return Err(CLOSE_FIRST.into());
     }
-    let (roots, store, os) = saves_at(&data, &of)?;
-    let mut state = saves::state(&store);
-    let (known, _) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
-    let confirmed = confirmed.unwrap_or_default();
-    let moved = saves::moves(&of.locations, os, &known);
-    let trust = saves::Trust { known: &known, confirmed: &confirmed, names: &of.names, moved: &moved };
-    let abs = saves::chosen_abs(&state);
+    saves_put_back(&data, &of, &name, &confirmed.unwrap_or_default(), auto == Some(true))
+}
+
+fn saves_put_back(data: &Data, of: &SavesOf, name: &str, confirmed: &[String], auto: bool) -> Result<Option<usize>, String> {
+    let (roots, store, os) = saves_at(data, of)?;
+    // Before the state is read: what's put in place goes by the places and the player's answers as they are now.
     let _busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = saves::state(&store);
+    let (known, from) = saves::places(&state, &saves::catalog_templates(&of.locations, os));
+    if auto && saves::waits(ask_save_folders(data), &state, &known, from) {
+        return Ok(None);
+    }
+    let moved = saves::moves(&of.locations, os, &known);
+    let trust = saves::Trust { known: &known, confirmed, names: &of.names, moved: &moved };
+    let abs = saves::chosen_abs(&state);
     saves_reach(&store, &state, &known)?;
     // Only the places the backup really has, whatever the window sent.
     let agreed: Vec<String> =
-        saves::restore_plan(&store, &name, &roots, &abs, &trust)?.into_iter().map(|p| p.template).filter(|t| confirmed.contains(t)).collect();
-    let put = saves::restore(&store, &name, &roots, &abs, &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "restore", os }, &trust)?;
+        saves::restore_plan(&store, name, &roots, &abs, &trust)?.into_iter().map(|p| p.template).filter(|t| confirmed.contains(t)).collect();
+    let put = saves::restore(&store, name, &roots, &abs, &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "restore", os }, &trust)?;
     saves_settle(&store, &state, &known)?;
     if !agreed.is_empty() {
         state.found = saves::merge(&state.found, &agreed);
         saves::set_state(&store, &state)?;
     }
-    Ok(put)
+    Ok(Some(put))
+}
+
+#[cfg(test)]
+#[test]
+fn a_folder_that_came_to_wait_is_only_restored_into_by_hand() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data(dir.path().into(), std::sync::Mutex::new(dir.path().join("Apps")));
+    let of: SavesOf = serde_json::from_value(serde_json::json!({ "id": "b", "folder": "Game", "locations": [{ "root": "app", "path": "saves" }] })).unwrap();
+    let save = dir.path().join("Apps/Game/saves/a.sav");
+    std::fs::create_dir_all(save.parent().unwrap()).unwrap();
+    std::fs::write(&save, "copy").unwrap();
+    let (roots, store, os) = saves_at(&data, &of).unwrap();
+    let stamp = saves::Stamp { app: "b", version: None, reason: "played", os };
+    let copy = saves::backup(&store, &["app/saves".to_string()], &roots, &[], &stamp).unwrap().unwrap();
+    std::fs::write(&save, "here").unwrap();
+    let here = || std::fs::read_to_string(&save).unwrap();
+    // Turned on while the copy was on its way.
+    std::fs::write(dir.path().join("settings.json"), r#"{"askSaveFolder":true}"#).unwrap();
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], true), Ok(None));
+    assert_eq!((here().as_str(), saves::list(&store).len()), ("here", 1), "nothing put in place, nor backed up for it");
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], false), Ok(Some(1)));
+    assert_eq!(here(), "copy", "asked for by hand");
+    std::fs::write(&save, "here").unwrap();
+    std::fs::write(dir.path().join("settings.json"), "{}").unwrap();
+    assert_eq!(saves_put_back(&data, &of, &copy.name, &[], true), Ok(Some(1)), "the setting off: as ever");
 }
 
 /// Removes one of an app's backups.
@@ -1712,13 +1752,8 @@ async fn saves_played(data: State<'_, Data>, running: State<'_, Running>, watchi
     if cfg!(target_os = "android") && saves_reach(&store, &state, &places).is_err() {
         return Ok(None);
     }
-    let mut made = saves::backup(
-        &store,
-        &places,
-        &roots,
-        &saves::chosen_abs(&state),
-        &saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "played", os },
-    )?;
+    let stamp = saves::Stamp { app: &of.id, version: of.version.as_deref(), reason: "played", os };
+    let mut made = saves::backup_asking(&store, &places, &roots, &saves::chosen_abs(&state), &stamp, on)?;
     saves::mark(on, saves::waits(on, &state, &places, from), &places, made.as_mut_slice());
     Ok(made)
 }

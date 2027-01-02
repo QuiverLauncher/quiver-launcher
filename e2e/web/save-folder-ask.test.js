@@ -209,3 +209,73 @@ test("TV mode asks with the controller: down and up, A to use the folder, B for 
     await s.close();
   }
 });
+
+// Confirmed, but it looks like more than saves, and another computer has a newer copy: saying these are the saves
+// sends nothing over it. With no other copy it does.
+for (const [mode, tv] of [["the Saves tab", false], ["TV mode's Saves drawer", true]])
+  test(`"These are my saves" in ${mode} never sends over another computer's newer copy`, async () => {
+    const [HERE, THERE] = ["a".repeat(64), "b".repeat(64)];
+    for (const copies of [[THERE], []]) {
+      const s = await openApp({
+        state: {
+          settings: { askSaveFolder: true, setupDone: true, ...(tv ? { tvMode: "on", tv: { style: "big" } } : {}) },
+          library: [{ id: ID, slug: "test-port", addedAt: 1 }],
+          installs: { [ID]: { version: "1.0.0", folder: "test-port", executables: [], lastPlayed: 1000, playTime: 60 } },
+        },
+        ready: tv ? ".tv-tab.selected" : "article[data-slug]",
+        prepare: (api) => api.cloudSaves.rows.push(...copies.map((hash) => ({ id: "theirs", user: "player", entryId: ID, status: "stored", size: 4, hash, os: "linux", device: "laptop", files: 1, reason: "played", madeAt: 3000, createdAt: 3000 }))),
+        async beforeLoad(page, api) {
+          const r = await fetch(`${api.account}/signin`, { method: "POST", body: JSON.stringify({ username: "player", password: "pw", create: true }) });
+          const { token } = await r.json();
+          await page.exposeFunction("__put", (url) => fetch(url, { method: "PUT", body: "save" }).then(() => null));
+          await page.addInitScript(
+            ([places, hash, token]) => {
+              window.__files.secrets = { testToken: token };
+              const { invoke } = window.__TAURI_INTERNALS__;
+              const backup = { name: "1.zip", at: 2000, size: 4, files: 1, reason: "played", device: "pc", os: "linux", hash };
+              let fine = false;
+              const answers = {
+                saves_info: () => ({ ...places, keep: 10, backups: [backup], ...(fine ? {} : { paused: true, look: { reasons: ["many"], bytes: 4, files: 900, kinds: [] } }) }),
+                saves_cloud: () => ({ off: false, hash, synced: null, os: "linux", ...(fine ? {} : { hold: true }) }),
+                saves_fine: () => void (fine = true),
+                saves_upload: ({ url }) => window.__put(url),
+                saves_synced: () => {},
+              };
+              window.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+                if (!(cmd in answers)) return invoke(cmd, args);
+                window.__calls.push({ cmd, args });
+                return answers[cmd](args);
+              };
+            },
+            [catalog, HERE, token],
+          );
+        },
+      });
+      const { page } = s;
+      try {
+        if (tv) {
+          await page.locator(".tv-tile.focused").waitFor();
+          await s.tap("North");
+          await page.locator(".tv-details-button").filter({ hasText: /^Saves$/ }).click();
+          await page.locator(".tv-saves").getByText("These are my saves").waitFor();
+          // The account's copies are in: the drawer knows cloud saves are on.
+          await page.locator(".tv-saves").getByText("Cloud saves for this game").waitFor();
+          await page.locator(".tv-saves").getByText("These are my saves").click();
+        } else {
+          await page.locator("article[data-slug] .card-open").first().click();
+          await page.getByRole("tab", { name: "Manage" }).click();
+          await page.locator(".manage-accordion").getByRole("button", { name: "Saves" }).click();
+          const panel = page.locator(".saves-panel");
+          await panel.getByRole("tab", { name: /^Cloud/ }).filter({ hasText: String(copies.length) }).waitFor();
+          await panel.getByRole("button", { name: "These are my saves" }).click();
+        }
+        await page.getByText("These are my saves", { exact: true }).waitFor({ state: "detached" });
+        const stored = () => s.api.cloudSaves.rows.map((r) => r.hash);
+        if (!copies.length) await s.until(async () => stored().includes(HERE));
+        else await page.waitForTimeout(500);
+        assert.deepEqual(stored(), copies.length ? [THERE] : [HERE]);
+      } finally {
+        await s.close();
+      }
+    }
+  });

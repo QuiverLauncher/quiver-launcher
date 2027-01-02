@@ -145,11 +145,13 @@ export type ConfirmPlaces = (places: SavePlace[]) => Promise<boolean>;
 /**
  * Puts one of an app's backups in place. A backup of the places this computer knows goes straight in; one that names
  * another folder is only restored once the player agreed to that folder. False when they didn't. Rejects with what
- * to say when it can't be restored at all.
+ * to say when it can't be restored at all. `auto`: nobody asked for it, so it's null, with nothing put in place, when
+ * the app's folder came to wait for the player's OK meanwhile (the Rust side looks as it's put there).
  */
-export async function restoreBackup(of: SavesOf, name: string, via: { native: Pick<Native, "savesRestorePlan" | "savesRestore">; confirm: ConfirmPlaces }): Promise<boolean> {
+export async function restoreBackup(of: SavesOf, name: string, via: { native: Pick<Native, "savesRestorePlan" | "savesRestore">; confirm: ConfirmPlaces; auto?: boolean }): Promise<boolean | null> {
   const unknown = await via.native.savesRestorePlan(of, name);
   if (unknown.length && !(await via.confirm(unknown))) return false;
+  if (via.auto && !unknown.length) return (await via.native.savesRestore(of, name, [], true)) === null ? null : true;
   await via.native.savesRestore(
     of,
     name,
@@ -263,8 +265,8 @@ export async function sendCurrent(of: SavesOf, entryId: string, via: { api: Clou
 }
 
 /**
- * Sends the saves as they are once the player confirmed or chose their folder, when Play would send them too: never
- * over a newer copy from another computer, which was held back until now. Play asks about that one.
+ * Sends the saves as they are once the player confirmed or chose their folder, or said they're their saves, when Play
+ * would send them too: never over a newer copy from another computer. Play asks about that one.
  */
 export async function sendConfirmed(of: SavesOf, entry: Pick<Entry, "id" | "launcher">, via: { api: CloudApi; native: Native }): Promise<Sent | null> {
   const [state, mine] = await Promise.all([via.native.savesCloud(of), via.api.mine(entry.id)]);
@@ -374,16 +376,23 @@ export async function inLine(
     void elsewhere.sendCurrent().catch(() => {});
     return { go: true };
   };
-  const fetch = async (copy: CloudCopy) => {
+  /** `auto`: the player wasn't asked. */
+  const fetch = async (copy: CloudCopy, auto = false) => {
     // A copy for a folder this computer doesn't know is never put there by itself: the player sees the folder first.
     let choice: "cloud" | "here" | null = "cloud";
     try {
       const confirm: ConfirmPlaces = async (places) => (choice = await via.ask({ entry, cloud: copy, here: await hereNow(), places, ...(from ? { from } : {}) })) === "cloud";
       const backup = await elsewhere.take(copy);
-      if (await restoreBackup(of, backup.name, { native: via.native, confirm })) {
+      const put = await restoreBackup(of, backup.name, { native: via.native, confirm, auto });
+      if (put) {
         await elsewhere.synced(copy.hash);
         via.changed(of.id);
         return { go: true, fetched: copy };
+      }
+      // The folder waits for the player's OK now: the app starts as it is, and the copy isn't taken for seen.
+      if (put === null) {
+        via.changed(of.id);
+        return { go: true };
       }
     } catch (e) {
       return { go: true, problem: typeof e === "string" ? e : "" };
@@ -404,7 +413,7 @@ export async function inLine(
   }
   // Saves from a newer version of the app than the one here: the player says before this one is given them.
   const newer = fromNewer(newest.version, of.version) ? { cloud: newest.version!, here: of.version! } : undefined;
-  if (what === "fetch" && !newer) return fetch(newest);
+  if (what === "fetch" && !newer) return fetch(newest, true);
   const choice = await via.ask({ entry, cloud: newest, here: await hereNow(), ...(newer ? { newer } : {}), ...(from ? { from } : {}) });
   if (!choice) return { go: false };
   if (choice === "cloud") return fetch(newest);
