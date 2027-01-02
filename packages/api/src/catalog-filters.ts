@@ -51,29 +51,41 @@ export function setListFilter(params: URLSearchParams, filter: ListFilter, picke
 /** The catalog's tabs. */
 export const CATEGORIES = ["all", "games", "emulators", "tools"] as const;
 export type Category = (typeof CATEGORIES)[number];
-/** What Games is narrowed to, one at a time: a kind of port, or the games that aren't ports of another. */
+/** What Games is narrowed to, any of them: kinds of port, and the games that aren't ports of another. */
 export const SUBTYPES = [...PORT_KINDS, "original"] as const;
 export type Subtype = (typeof SUBTYPES)[number];
 type TypeFilters = Pick<AppQuery, "kinds" | "projectTypes">;
 const CATEGORY_TYPES: Record<Category, ProjectType[] | undefined> = { all: undefined, games: ["port", "game"], emulators: ["emulator"], tools: ["tool"] };
+const NO_SUBTYPES: readonly Subtype[] = [];
 
 /**
- * The filters with this tab picked, and in Games a subtype. Either project types or a kind of port, never both: the
- * site adds the two together, so "Port" beside a kind would list every port.
+ * The filters with this tab picked, and in Games any of its subtypes: none, or all four, is every game. The site adds
+ * project types and kinds of port together, so originals go beside the kinds as "game", but never "port", which would
+ * list every port. In one order, so the same picks are the same question. Emulators and tools have no genre to pick,
+ * so theirs goes too.
  */
-export const withCategory = <F extends TypeFilters>(filters: F, category: Category, subtype?: Subtype): F => ({
-  ...filters,
-  projectTypes: category === "games" && subtype ? (subtype === "original" ? ["game"] : undefined) : CATEGORY_TYPES[category],
-  kinds: category === "games" && subtype && subtype !== "original" ? [subtype] : undefined,
-});
-/** The tab the filters are on, or undefined for a mix no tab has (ports and tools, say, as an account can have saved). */
-export function categoryOf({ kinds, projectTypes }: TypeFilters): { category: Category; subtype?: Subtype } | undefined {
-  if (kinds?.length) return kinds.length === 1 && !projectTypes?.length ? { category: "games", subtype: kinds[0] } : undefined;
-  if (sameSet(projectTypes, ["game"])) return { category: "games", subtype: "original" };
-  const category = CATEGORIES.find((c) => sameSet(projectTypes, CATEGORY_TYPES[c]));
-  return category && { category };
+export function withCategory<F extends TypeFilters & Pick<AppQuery, "genres">>(filters: F, category: Category, subtypes = NO_SUBTYPES): F {
+  const typed = { ...filters, projectTypes: CATEGORY_TYPES[category], kinds: undefined };
+  if (category === "emulators" || category === "tools") return { ...typed, genres: undefined };
+  const picked = SUBTYPES.filter((s) => subtypes.includes(s));
+  if (category !== "games" || !picked.length || picked.length === SUBTYPES.length) return typed;
+  const kinds = PORT_KINDS.filter((kind) => picked.includes(kind));
+  return { ...typed, projectTypes: picked.includes("original") ? ["game"] : undefined, kinds: kinds.length ? kinds : undefined };
 }
-/** Whether the list can be grouped by game: emulators and tools are for no one game, and a mix has some of them. */
+/**
+ * The tab the filters are on, and the subtypes picked in Games (none is all of them), or undefined for a mix no tab has
+ * (ports and tools, say, as an account can have saved).
+ */
+export function categoryOf({ kinds, projectTypes }: TypeFilters): { category: Category; subtypes: readonly Subtype[] } | undefined {
+  const original = sameSet(projectTypes, ["game"]);
+  if (original || (kinds?.length && !projectTypes?.length)) {
+    const picked = SUBTYPES.filter((s) => (s === "original" ? original : kinds?.includes(s)));
+    return { category: "games", subtypes: picked.length === SUBTYPES.length ? NO_SUBTYPES : picked };
+  }
+  const category = kinds?.length ? undefined : CATEGORIES.find((c) => sameSet(projectTypes, CATEGORY_TYPES[c]));
+  return category && { category, subtypes: NO_SUBTYPES };
+}
+/** Whether the list is of games: it can be grouped by them, and has genres. Emulators and tools are for no one game, and a mix has some of them. */
 export const groupsByGame = (filters: TypeFilters) => ["all", "games"].includes(categoryOf(filters)?.category ?? "");
 
 const KIND_TAGS: Record<PortKind, readonly string[]> = {

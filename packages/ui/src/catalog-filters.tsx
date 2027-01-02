@@ -74,18 +74,19 @@ export type FilterNames = {
   developer?: string;
   /** The one platform the list is for, which its processors are named with. */
   platform?: string;
-  /**
-   * Names the tab too, for where it isn't seen: only Games' subtype, or whichever it is. Left out, it's named only for
-   * a mix of types no tab has.
-   */
-  type?: "subtype" | "any";
+  /** Names the tab too, for where it isn't seen. Games' subtypes, and a mix of types no tab has, always are. */
+  tab?: boolean;
 };
 
-/** The tab the filters are on in a few words; for a mix of types no tab has, the types. Nothing on All. */
+/** One of Games' subtypes by itself, away from the tabs: "Original games" where its button says "Original". */
+const subtypeName = (subtype: Subtype) =>
+  subtype === "original" ? t({ message: "Original games", comment: "Catalog filter that's on: games of their own, which aren't ports of another" }) : i18n._(SUBTYPE_LABELS[subtype]);
+
+/** The tab the filters are on, or Games' subtypes, in a few words; for a mix of types no tab has, the types. Nothing on All. */
 export function typeName(filters: Filters): string | undefined {
   const on = categoryOf(filters);
-  if (on?.subtype === "original") return t({ message: "Original games", comment: "Catalog filter that's on: games of their own, which aren't ports of another" });
-  if (on) return on.category === "all" ? undefined : i18n._(on.subtype ? SUBTYPE_LABELS[on.subtype] : CATEGORY_LABELS[on.category]);
+  if (on?.subtypes.length) return on.subtypes.map(subtypeName).join(", ");
+  if (on) return on.category === "all" ? undefined : i18n._(CATEGORY_LABELS[on.category]);
   const types = [
     ...(filters.projectTypes ?? []).map((type) => i18n._(PROJECT_TYPE_LABELS[type])),
     ...(filters.kinds ?? []).map((kind) => i18n._(SUBTYPE_LABELS[kind])),
@@ -110,9 +111,11 @@ export function activeFilters<F extends Filters>(filters: F, names: FilterNames)
   };
   const named = (labels: Record<string, MessageDescriptor>) => (value: string) => (labels[value] ? i18n._(labels[value]) : value);
   const on = categoryOf(filters);
-  const typed = !on || names.type === "any" || (names.type === "subtype" && on.subtype) ? typeName(filters) : undefined;
+  const subtypes = on?.subtypes ?? [];
+  const typed = !on || (names.tab && !subtypes.length) ? typeName(filters) : undefined;
   return [
-    ...(typed ? [{ id: "type", label: typed, without: withCategory(filters, on?.subtype ? "games" : "all") }] : []),
+    ...(typed ? [{ id: "type", label: typed, without: withCategory(filters, "all") }] : []),
+    ...subtypes.map((subtype) => ({ id: `type:${subtype}`, label: subtypeName(subtype), without: withCategory(filters, "games", subtypes.filter((s) => s !== subtype)) })),
     ...(filters.developer
       ? [{ id: "developer", label: t({ message: `By ${names.developer ?? filters.developer}`, comment: "Filter chip: only this developer's apps" }), without: { ...filters, developer: undefined } }]
       : []),
@@ -446,8 +449,11 @@ export function CategoryTabs({ value, onChange, touch, className = "" }: { value
   );
 }
 
-/** What Games is narrowed to, one at a time; undefined is all of them. A quiet strip after "Kind:", or with `touch`, pills. */
-export function SubtypePills({ value, onChange, touch, className = "" }: { value: Subtype | undefined; onChange: (value: Subtype | undefined) => void; touch?: boolean; className?: string }) {
+/**
+ * What Games is narrowed to, any of them together; none is all games, and so are all four. A quiet strip after "Kind:",
+ * or with `touch`, pills. What's picked has a check, as in the panel.
+ */
+export function SubtypePills({ value, onChange, touch, className = "" }: { value: readonly Subtype[]; onChange: (value: Subtype[]) => void; touch?: boolean; className?: string }) {
   return (
     <div role="group" aria-label={t({ message: "Kind of game", comment: "Names the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original" })} className={`subtype-pills flex flex-wrap items-center ${touch ? "gap-2" : "gap-1"} ${className}`}>
       {!touch && (
@@ -455,17 +461,21 @@ export function SubtypePills({ value, onChange, touch, className = "" }: { value
           {t({ message: "Kind:", comment: "Before the choices under the Games tab: All games, Recomps, Source ports, Recreations, Original" })}
         </span>
       )}
-      {[undefined, ...SUBTYPES].map((subtype) => (
-        <button
-          key={subtype ?? "all"}
-          type="button"
-          aria-pressed={value === subtype}
-          onClick={() => onChange(subtype)}
-          className={`cursor-pointer rounded-full border text-[13px] whitespace-nowrap transition-colors ${FOCUS} ${touch ? `${TALL} ${pill(value === subtype)}` : `h-7 border-transparent px-2.5 ${value === subtype ? "bg-accent-soft font-medium text-strong" : "bg-transparent text-muted hover:bg-field hover:text-strong"}`}`}
-        >
-          {i18n._(subtype ? SUBTYPE_LABELS[subtype] : msg({ message: "All games", comment: "Under the Games tab: every kind of game" }))}
-        </button>
-      ))}
+      {[undefined, ...SUBTYPES].map((subtype) => {
+        const on = subtype ? value.includes(subtype) : !value.length;
+        return (
+          <button
+            key={subtype ?? "all"}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(subtype ? SUBTYPES.filter((s) => (s === subtype ? !on : value.includes(s))) : [])}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border text-[13px] whitespace-nowrap transition-colors ${FOCUS} ${touch ? `${TALL} ${pill(on)}` : `h-7 border-transparent px-2.5 ${on ? "bg-accent-soft font-medium text-strong" : "bg-transparent text-muted hover:bg-field hover:text-strong"}`}`}
+          >
+            {on && <Check size={13} className="shrink-0 text-accent" aria-hidden="true" />}
+            {i18n._(subtype ? SUBTYPE_LABELS[subtype] : msg({ message: "All games", comment: "Under the Games tab: every kind of game" }))}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -1309,7 +1309,7 @@ function BrowsePage({
   const [developerName, setDeveloperName] = useState(jump ? jump.developer?.name : kept?.developerName);
   const [catalogView, setCatalogViewState] = useState<CatalogView>(() => (jump ? jumpView(jump) : (kept?.view ?? "apps")));
   const gamesMode = catalogView === "games";
-  // The tab and Games' subtype; none for a mix of types no tab has, as an account can have saved.
+  // The tab and Games' subtypes; none for a mix of types no tab has, as an account can have saved.
   const type = categoryOf(filters);
   const groupable = groupsByGame(filters);
   const [gameSort, setGameSort] = useState<GameCatalogSort>(() => kept?.gameSort ?? filters.sort ?? "added");
@@ -1919,7 +1919,7 @@ function BrowsePage({
   const chips = [
     ...(sorted && !searching ? [{ id: "sort", label: sortName(filters.sort), onRemove: () => (setSorted(false), choose({ ...filters, sort: fromSaved(saved).sort })) }] : []),
     ...platformChips,
-    ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform], type: phone ? "subtype" : undefined }).map(({ id, label, without }) => ({
+    ...activeFilters(filters, { system: (id) => filterLabel("console", id, consoleNames), developer: developerName, platform: onlyPlatform && OS_NAMES[onlyPlatform] }).map(({ id, label, without }) => ({
       id,
       label,
       onRemove: () => choose(without),
@@ -1938,7 +1938,7 @@ function BrowsePage({
         }
       : undefined;
   const tabs = <CategoryTabs value={type?.category} onChange={(category) => choose(withCategory(filters, category))} touch={phone} />;
-  const subtypes = type?.category === "games" && <SubtypePills value={type.subtype} onChange={(subtype) => choose(withCategory(filters, "games", subtype))} touch={phone} className={phone ? "mb-3" : ""} />;
+  const subtypes = type?.category === "games" && <SubtypePills value={type.subtypes} onChange={(subtypes) => choose(withCategory(filters, "games", subtypes))} touch={phone} className={phone ? "mb-3" : ""} />;
   const grouping = groupable && <GroupByGameToggle on={gamesMode} onChange={(on) => setCatalogView(on ? "games" : "apps")} touch={phone} />;
   // What it runs ("here"): on Linux, Linux's apps and Windows' (through Proton), as the library shows them. None ticked is every platform.
   const platformOptions: MultiOption[] = [
@@ -1954,7 +1954,7 @@ function BrowsePage({
   const sheetGroups = (): FilterGroup[] => [
     { id: "platforms", label: t`Platform`, options: platformOptions, picked: filters.platforms ?? [], onChange: (platforms) => choose({ ...filters, platforms: platforms as BrowseFilters["platforms"] }) },
     { id: "consoles", label: systemName, options: consoleOptions(consoles, consoleNames), picked: filters.consoles ?? [], max: MAX_SYSTEMS, short: 8, onChange: (picked) => choose({ ...filters, consoles: picked.length ? picked : undefined }) },
-    { id: "genres", label: genreName, options: genreOptions(), picked: filters.genres ?? [], short: 8, onChange: (picked) => choose({ ...filters, genres: picked.length ? (picked as Genre[]) : undefined }) },
+    ...(groupable ? [{ id: "genres", label: genreName, options: genreOptions(), picked: filters.genres ?? [], short: 8, onChange: (picked: string[]) => choose({ ...filters, genres: picked.length ? (picked as Genre[]) : undefined }) }] : []),
     ...moreGroups,
     { id: "library", label: t`Apps in your library`, options: [{ value: "show", label: t`Show apps in your library` }], picked: showOwned ? ["show"] : [], one: true, onChange: ([show]) => setShowOwned(Boolean(show)) },
     ...(hidden.size
@@ -1970,12 +1970,12 @@ function BrowsePage({
         ]
       : []),
   ];
-  // The filters looked for most, always there; the rest are in More filters. Held at the top with the search, but on a narrow window, where they take several lines.
+  // The filters looked for most, always there but Genre, which emulators and tools don't have; the rest are in More filters. Held at the top with the search, but on a narrow window, where they take several lines.
   const filterRow = (
     <CatalogFilterRow id="browse-filters" end={grouping}>
       {list("platforms", t`Platform`, here ? hereLabel : (platformsOn ?? t`All platforms`), here ? undefined : (platformsOn ?? t`All platforms`), platformOptions, { none: ["here"] })}
       {list("consoles", systemName, consolesOn ?? t`Any system`, consolesOn, consoleOptions(consoles, consoleNames), { max: MAX_SYSTEMS })}
-      {list("genres", genreName, genresOn ?? t`Any genre`, genresOn, genreOptions(), { collapseAll: true })}
+      {groupable && list("genres", genreName, genresOn ?? t`Any genre`, genresOn, genreOptions(), { collapseAll: true })}
       <MoreFiltersButton
         open={filtersOpen}
         count={moreCount}

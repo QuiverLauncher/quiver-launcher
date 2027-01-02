@@ -20,15 +20,20 @@ describe("activeFilters", () => {
     ]);
     expect(activeFilters({ archs: ["arm64"] }, names)[0]!.label).toBe("ARM64");
   });
-  it("names the type only where the tabs don't, and a mix no tab has always", () => {
-    const typed = (f: CatalogFilters, type?: "subtype" | "any") => activeFilters(f, { ...names, type }).map((x) => [x.label, x.without]);
+  it("names each of Games' subtypes, the tab only where it isn't seen, and a mix no tab has always", () => {
+    const typed = (f: CatalogFilters, tab?: boolean) => activeFilters(f, { ...names, tab }).map((x) => [x.label, x.without]);
     const mix: CatalogFilters = { projectTypes: ["port", "tool"] };
     expect(typed(mix)).toEqual([["Type: Port, Tool", { projectTypes: undefined, kinds: undefined }]]);
     expect(typed({ projectTypes: ["port"] })[0]![0]).toBe("Type: Port");
-    expect(typed({ kinds: ["recomp"] })).toEqual([]);
-    expect(typed({ kinds: ["recomp"] }, "subtype")).toEqual([["Recomps", { projectTypes: ["port", "game"], kinds: undefined }]]);
-    expect(typed({ projectTypes: ["tool"] }, "subtype")).toEqual([]);
-    expect(typed({ projectTypes: ["tool"] }, "any")[0]![0]).toBe("Tools");
+    expect(typed({ kinds: ["recomp"] })).toEqual([["Recomps", { projectTypes: ["port", "game"], kinds: undefined }]]);
+    expect(typed({ kinds: ["recomp", "sourcePort"], projectTypes: ["game"] }, true)).toEqual([
+      ["Recomps", { projectTypes: ["game"], kinds: ["sourcePort"] }],
+      ["Source ports", { projectTypes: ["game"], kinds: ["recomp"] }],
+      ["Original games", { projectTypes: undefined, kinds: ["recomp", "sourcePort"] }],
+    ]);
+    expect(typed({ projectTypes: ["tool"] })).toEqual([]);
+    expect(typed({ projectTypes: ["tool"] }, true)[0]![0]).toBe("Tools");
+    expect(typeName({ kinds: ["recomp"], projectTypes: ["game"] })).toBe("Recomps, Original games");
     expect([typeName({}), typeName({ projectTypes: ["game"] }), typeName({ projectTypes: ["port", "game"] })]).toEqual([undefined, "Original games", "Games"]);
   });
   it("takes each off alone, and ends with none on", () => {
@@ -83,7 +88,7 @@ it("has the tabs, subtypes and grouping say what's picked", () => {
   render(
     <>
       <CategoryTabs value={undefined} onChange={category} />
-      <SubtypePills value="sourcePort" onChange={subtype} />
+      <SubtypePills value={["sourcePort"]} onChange={subtype} />
       <GroupByGameToggle on onChange={grouped} />
     </>,
   );
@@ -94,7 +99,23 @@ it("has the tabs, subtypes and grouping say what's picked", () => {
   expect(subtypes.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent)).toEqual(["Source ports"]);
   fireEvent.click(subtypes[0]!);
   fireEvent.click(screen.getByRole("button", { name: "Group by game", pressed: true }));
-  expect([category.mock.lastCall, subtype.mock.lastCall, grouped.mock.lastCall]).toEqual([["emulators"], [undefined], [false]]);
+  expect([category.mock.lastCall, subtype.mock.lastCall, grouped.mock.lastCall]).toEqual([["emulators"], [[]], [false]]);
+});
+
+it("turns each subtype on and off, in one order, with a check on what's picked and All games on with none", () => {
+  const onChange = vi.fn();
+  const pills = (value: ("recomp" | "sourcePort" | "recreation" | "original")[]) => <SubtypePills value={value} onChange={onChange} />;
+  const { rerender } = render(pills([]));
+  const checked = () => screen.getAllByRole("button").filter((b) => b.querySelector("svg")).map((b) => b.textContent);
+  const press = (name: string) => (fireEvent.click(screen.getByRole("button", { name })), onChange.mock.lastCall![0]);
+  expect(checked()).toEqual(["All games"]);
+  expect(press("Original")).toEqual(["original"]);
+  rerender(pills(["original"]));
+  expect(press("Recomps")).toEqual(["recomp", "original"]);
+  rerender(pills(["recomp", "original"]));
+  expect(checked()).toEqual(["Recomps", "Original"]);
+  expect(press("Original")).toEqual(["recomp"]);
+  expect(press("All games")).toEqual([]);
 });
 
 it("takes the sheet's own step back out of the history, however it closes", () => {

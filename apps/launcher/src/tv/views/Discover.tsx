@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
-import { ARCHS, CATEGORIES, GENRES, SUBTYPES, categoryOf, compareEntries, matchesFilters, narrowsWhole, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
+import { ARCHS, CATEGORIES, GENRES, SUBTYPES, categoryOf, compareEntries, groupsByGame, matchesFilters, narrowsWhole, withCategory, type Arch, type CatalogFilters, type Category, type Genre, type Sort, type Subtype } from "@quiverlauncher/api";
 import { ARCH_LABELS, CATEGORY_LABELS, activeFilters, typeName } from "@quiverlauncher/ui/catalog-filters";
 import { OS_NAMES } from "@quiverlauncher/ui";
 import { GENRE_LABELS } from "@quiverlauncher/ui/game";
@@ -39,9 +39,9 @@ import { FRESH_FOR } from "../../browse-memory";
 import { discoverApps, matchesSearch, sortApps, type LibraryFilter } from "./lists";
 import { TV_DROPDOWN } from "./TvPrimitives";
 
-type TypePick = { category: Category; subtype?: Subtype };
-/** Every type to pick, in Browse's order: Games' subtypes under it. */
-const TYPES: TypePick[] = CATEGORIES.flatMap((category): TypePick[] => [{ category }, ...(category === "games" ? SUBTYPES.map((subtype) => ({ category, subtype })) : [])]);
+type TypePick = { category: Category; subtypes?: readonly Subtype[] };
+/** Every type to pick, in Browse's order: Games' subtypes under it, any of them together. */
+const TYPES = CATEGORIES.flatMap((category): { category: Category; subtype?: Subtype }[] => [{ category }, ...(category === "games" ? SUBTYPES.map((subtype) => ({ category, subtype })) : [])]);
 
 /** Kept by the shell: Discover comes back as it was left. */
 export type DiscoverState = {
@@ -55,7 +55,7 @@ export type DiscoverState = {
   forms: ConsoleForm[];
   /** Canonical genres narrowed to; empty is any, and null the account's saved ones. */
   genres: Genre[] | null;
-  /** The catalog's tab, as Browse has them, and Games' subtype; null is the account's saved types. */
+  /** The catalog's tab, as Browse has them, and Games' subtypes; null is the account's saved types. */
   type: TypePick | null;
   /** The processors narrowed to. */
   archs: Arch[];
@@ -216,7 +216,16 @@ function ConsoleFilter({
   const genreSummary = genres.length ? genres.map((g) => i18n._(GENRE_LABELS[g])).join(", ") : t`Any genre`;
   const categoryName = t({ message: "Category", comment: "Names the catalog's tabs: All, Games, Emulators, Tools" });
   const on = categoryOf(typed);
-  const nameOf = (type: TypePick) => typeName(withCategory({}, type.category, type.subtype)) ?? i18n._(CATEGORY_LABELS.all);
+  const typeRow = ({ category, subtype }: (typeof TYPES)[number]): Row => {
+    const picked = on?.subtypes ?? [];
+    const ticked = subtype ? picked.includes(subtype) : on?.category === category && !picked.length;
+    return {
+      kind: "action",
+      label: typeName(withCategory({}, category, subtype && [subtype])) ?? i18n._(CATEGORY_LABELS.all),
+      value: tick(ticked),
+      run: () => setType({ category, subtypes: subtype && SUBTYPES.filter((s) => (s === subtype ? !ticked : picked.includes(s))) }),
+    };
+  };
   const archName = t({ message: "Architecture", comment: "Discover's Filter: the processors an app has downloads for" });
   const anyArch = t({ message: "Any architecture", comment: "Discover's Filter: no processor picked" });
   const lists: Record<NonNullable<typeof picking>, { title: string; rows: Row[] }> = {
@@ -230,7 +239,7 @@ function ConsoleFilter({
     type: {
       title: categoryName,
       // None ticked for a mix of types no tab has, as an account can have saved: picking one takes its place.
-      rows: TYPES.map((type): Row => ({ kind: "action", label: nameOf(type), value: tick(on?.category === type.category && on.subtype === type.subtype), run: () => setType(type) })),
+      rows: TYPES.map(typeRow),
     },
     archs: {
       title: archName,
@@ -261,7 +270,8 @@ function ConsoleFilter({
         { kind: "action", label: t({ message: "Every console", comment: "Discover's Filter: no maker or kind picked" }), value: tick(!picked.length && !forms.length), run: clear },
         ...makers.map((brand): Row => ({ kind: "action", label: makerName(brand), value: tick(picked.includes(brand)), run: () => toggleMaker(brand) })),
         ...CONSOLE_FORMS.map((f): Row => ({ kind: "action", label: i18n._(FORM_NAMES[f]), value: tick(forms.includes(f)), run: () => toggleForm(f) })),
-        { kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") },
+        // Emulators and tools have none. One saved on the account beside them is in the summary, and Clear all filters takes it off.
+        ...(groupsByGame(typed) ? [{ kind: "action", label: t({ message: "Genre", comment: "Discover's Filter: pick one or more game genres" }), value: genreSummary, run: () => setPicking("genres") } satisfies Row] : []),
         ...(offeredArchs.length || archs.length
           ? [{ kind: "action", label: archName, value: archs.length ? archs.map((a) => i18n._(ARCH_LABELS[a])).join(", ") : anyArch, run: () => setPicking("archs") } satisfies Row]
           : []),
@@ -335,7 +345,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   /** Every filter but the consoles': the account's saved ones, with what's picked here over them. */
   const filters = useMemo(
     (): CatalogFilters => ({
-      ...(type ? withCategory(narrowing, type.category, type.subtype) : narrowing),
+      ...(type ? withCategory(narrowing, type.category, type.subtypes) : narrowing),
       genres: onGenres.length ? [...onGenres] : undefined,
       archs: archs.length ? archs : undefined,
       developer: developer?.key,
@@ -435,7 +445,7 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
   const onNames = [
     ...brands.filter((b) => makers.includes(b)).map(makerName),
     ...CONSOLE_FORMS.filter((f) => forms.includes(f)).map((f) => i18n._(FORM_NAMES[f])),
-    ...activeFilters(filters, { system: (id) => id, developer: developer?.name, platform: OS_NAMES[config.os] ?? config.os, type: "any" }).map((f) => f.label),
+    ...activeFilters(filters, { system: (id) => id, developer: developer?.name, platform: OS_NAMES[config.os] ?? config.os, tab: true }).map((f) => f.label),
   ];
   /**
    * What Filter/Sort has picked, at the top right: the order, the library's choice, then the filters. More than fit
@@ -686,7 +696,11 @@ export function Discover({ state, memory, active = true, onTopEdge, onPointerFoc
           forms={forms}
           genres={onGenres}
           typed={filters}
-          setType={(to) => setType((state.type = to))}
+          setType={(to) => {
+            setType((state.type = to));
+            // No genre stays on where there's none to pick.
+            if (!groupsByGame(withCategory({}, to.category))) setGenres((state.genres = []));
+          }}
           archs={archs}
           offeredArchs={catalogArchs}
           toggleArch={(a) => setArchs((state.archs = ARCHS.filter((x) => toggled(archs, a).includes(x))))}

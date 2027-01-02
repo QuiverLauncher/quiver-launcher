@@ -64,11 +64,11 @@ describe("kinds of port", () => {
 });
 
 describe("the catalog's tabs", () => {
-  const sent = async (category: Category, subtype?: Subtype) => {
-    const p = new URL(await asked((c) => c.apps({ ...withCategory({ projectTypes: ["tool"], kinds: ["recomp"] }, category, subtype), platforms: ["linux"], limit: 24, sort: "added" })), "https://x.test").searchParams;
+  const sent = async (category: Category, ...subtypes: Subtype[]) => {
+    const p = new URL(await asked((c) => c.apps({ ...withCategory({ projectTypes: ["tool"], kinds: ["recomp"] }, category, subtypes), platforms: ["linux"], limit: 24, sort: "added" })), "https://x.test").searchParams;
     return { types: p.get("projectTypes") ?? p.get("projectType"), kinds: p.get("kinds") };
   };
-  it("ask for project types or a kind of port, never both", async () => {
+  it("ask for project types or kinds of port, and never for every port beside a kind", async () => {
     expect(await sent("all")).toEqual({ types: null, kinds: null });
     expect(await sent("games")).toEqual({ types: "port,game", kinds: null });
     expect(await sent("emulators")).toEqual({ types: "emulator", kinds: null });
@@ -76,16 +76,29 @@ describe("the catalog's tabs", () => {
     for (const kind of ["recomp", "sourcePort", "recreation"] as const) expect(await sent("games", kind)).toEqual({ types: null, kinds: kind });
     expect(await sent("games", "original")).toEqual({ types: "game", kinds: null });
   });
+  it("ask for several subtypes at once in one order, originals beside the kinds, and for all four as for every game", async () => {
+    for (const both of [["recomp", "sourcePort"], ["sourcePort", "recomp"]] as Subtype[][]) expect(await sent("games", ...both)).toEqual({ types: null, kinds: "recomp,sourcePort" });
+    expect(await sent("games", "original", "recomp")).toEqual({ types: "game", kinds: "recomp" });
+    expect(await sent("games", "recomp", "sourcePort", "recreation")).toEqual({ types: null, kinds: "recomp,sourcePort,recreation" });
+    expect(await sent("games", "original", "recreation", "sourcePort", "recomp")).toEqual(await sent("games"));
+  });
+  it("leave the genre behind where there's none to pick", () => {
+    const genres = { genres: ["rpg" as const] };
+    expect(CATEGORIES.map((c) => withCategory(genres, c).genres)).toEqual([["rpg"], ["rpg"], undefined, undefined]);
+    expect(withCategory(genres, "games", ["recomp"]).genres).toEqual(["rpg"]);
+  });
   it("are read back from the filters, and a mix is none of them", () => {
-    for (const category of CATEGORIES) expect(categoryOf(withCategory({}, category))).toEqual({ category });
-    for (const subtype of SUBTYPES) expect(categoryOf(withCategory({}, "games", subtype))).toEqual({ category: "games", subtype });
-    expect(categoryOf({ projectTypes: ["game", "port"] })).toEqual({ category: "games" });
+    for (const category of CATEGORIES) expect(categoryOf(withCategory({}, category))).toEqual({ category, subtypes: [] });
+    for (const subtypes of [...SUBTYPES.map((s) => [s]), ["recomp", "sourcePort"], ["sourcePort", "original"], ["recomp", "sourcePort", "recreation"]] as Subtype[][])
+      expect(categoryOf(withCategory({}, "games", subtypes))).toEqual({ category: "games", subtypes });
+    expect(categoryOf({ projectTypes: ["game", "port"] })).toEqual({ category: "games", subtypes: [] });
+    expect(categoryOf({ projectTypes: ["game"], kinds: ["recreation", "sourcePort", "recomp"] })).toEqual({ category: "games", subtypes: [] });
     for (const projectTypes of [["port"], ["port", "tool"], ["emulator", "tool"]] as AppQuery["projectTypes"][]) expect(categoryOf({ projectTypes })).toBeUndefined();
     expect(categoryOf({ projectTypes: ["tool"], kinds: ["recomp"] })).toBeUndefined();
   });
   it("group by game only where every app can be of one", () => {
     expect(CATEGORIES.filter((c) => groupsByGame(withCategory({}, c)))).toEqual(["all", "games"]);
-    expect(groupsByGame(withCategory({}, "games", "recomp"))).toBe(true);
+    expect(groupsByGame(withCategory({}, "games", ["recomp", "original"]))).toBe(true);
     expect(groupsByGame({ projectTypes: ["port", "tool"] })).toBe(false);
   });
 });
@@ -117,7 +130,9 @@ describe("filtering a whole list here", () => {
     expect(can({ projectTypes: ["tool"] }, { kinds: ["recomp"] })).toBe(false);
   });
   it("is for a subtype of Games, but not for the rest of them from it", () => {
-    const [games, recomps, original] = [withCategory({}, "games"), withCategory({}, "games", "recomp"), withCategory({}, "games", "original")];
+    const [games, recomps, original] = [withCategory({}, "games"), withCategory({}, "games", ["recomp"]), withCategory({}, "games", ["original"])];
+    const both = withCategory({}, "games", ["recomp", "original"]);
+    expect([can(games, both), can(both, recomps), can(both, original), can(recomps, both), can(both, games)]).toEqual([true, true, true, false, false]);
     expect([can(games, recomps), can(games, original), can({}, games)]).toEqual([true, true, true]);
     expect([can(recomps, games), can(recomps, original), can(games, {}), can(games, withCategory({}, "tools"))]).toEqual([false, false, false, false]);
   });
@@ -131,6 +146,9 @@ describe("filtering a whole list here", () => {
   it("matches as the site does", () => {
     const shown = (f: CatalogFilters, facts = {}) => list.filter((e) => matchesFilters(e, f, facts)).map((e) => e.id);
     expect(shown({ kinds: ["sourcePort"] })).toEqual(["a"]);
+    expect(shown({ kinds: ["sourcePort", "recomp"] })).toEqual(["a", "b"]);
+    const game = entry("c", { projectType: "game" });
+    expect([...list, game].filter((e) => matchesFilters(e, withCategory({}, "games", ["recomp", "original"]))).map((e) => e.id)).toEqual(["b", "c"]);
     expect(shown({ platforms: ["linux"] })).toEqual(["a"]);
     expect(shown({ consoles: ["maker:Nintendo"] }, { makers: { n64: "Nintendo" } })).toEqual(["a"]);
     expect(shown({ archs: ["arm64"] })).toEqual([]);
