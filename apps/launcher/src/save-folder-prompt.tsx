@@ -5,6 +5,7 @@ import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { DIALOG_TITLE_CLASS, Dialog } from "./library";
 import { native } from "./native";
+import { SaveCorrectionForm } from "./save-correction-form";
 import { confirmFolderLabel, savesFrom, useSaveFolderAnswers } from "./save-folder-ask";
 import { useLauncher } from "./store";
 
@@ -21,7 +22,22 @@ export function SaveFolderPrompt() {
   // Another app's question, or the same one's with other places.
   useEffect(() => setUnopened(null), [asked]);
   if (!asked) return null;
-  const { name, info, of } = asked;
+  const { name, info, of, chosen } = asked;
+  if (chosen)
+    return (
+      <Dialog label={t`Save folder set`} onClose={chosen.close}>
+        <div className="save-folder-ask flex flex-col gap-3 px-6 pt-5 pb-6">
+          <h2 className={DIALOG_TITLE_CLASS}>
+            <Save size={18} aria-hidden="true" />
+            <span>
+              <Trans>Save folder set</Trans>
+            </span>
+          </h2>
+          <p className="m-0 rounded-lg border border-line-strong px-3 py-2 font-mono text-[13px] text-strong select-text [overflow-wrap:anywhere]">{chosen.path}</p>
+          <SaveCorrectionForm correction={chosen.correction} close={chosen.close} buttonClass={MAIN_BUTTON} />
+        </div>
+      </Dialog>
+    );
   const found = info.places.length > 0;
   const title = found ? t`Is this where ${name} saves?` : t`Where does ${name} save?`;
   const open = (template: string) => {

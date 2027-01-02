@@ -35,9 +35,16 @@ The launcher sends named events only (`apps/launcher/src/telemetry.ts`):
 With usage data on, the launcher also tells quiverlauncher.com where it saw a catalog app keep its saves, so the
 catalog can list the place for every player (`apps/launcher/src/saves.ts`). It sends the app, the system, and each
 folder as a path under one of the system's own folders, such as `data/Game/saves`: no account, no identifier for the
-computer, no user name, and no file names or contents. A folder you chose yourself is never sent, each folder is sent
+computer, no user name, and no file names or contents. A folder you chose yourself is never sent this way, each folder is sent
 once, and nothing is sent for an app whose save locations the catalog already lists. This doesn't go to Google
 Analytics.
+
+When you choose another save folder for a catalog app than the one Quiver suggested, you can tell quiverlauncher.com the
+suggestion was wrong (`apps/launcher/src/save-correction.ts`). The box for it starts unticked, is only there with usage
+data on, and shows exactly what is sent if you tick it and press Done: the app, the system, where the suggestion came
+from, the suggested folders, and yours as a path under one of the system's own folders. A folder anywhere else isn't
+sent, nor one named after your account on the computer. No account and no identifier for the computer go with it, and
+it doesn't go to Google Analytics.
 
 It also tells quiverlauncher.com when a catalog app's newest save backup looks like more than saves (over 16 MB, over
 200 files, mostly pictures, or a folder too big to back up), and when you say on the Saves tab that the folder holds

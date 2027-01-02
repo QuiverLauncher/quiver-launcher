@@ -10,6 +10,7 @@ import { useLauncher } from "../../store";
 import { confirmFolderLabel, savesFrom, useSaveFolderAnswers } from "../../save-folder-ask";
 import { useInputHandler } from "../context";
 import { LAYER } from "../input/router";
+import { SaveCorrection } from "./SaveCorrection";
 import {
   TV_ASSET_LIST,
   TV_DIALOG,
@@ -59,10 +60,11 @@ export function SaveFolderPrompt() {
       ],
     },
     LAYER.dialog,
-    Boolean(asked),
+    Boolean(asked && !asked.chosen),
   );
 
   if (!asked) return null;
+  if (asked.chosen) return <SaveCorrection {...asked.chosen} />;
   const { name, info } = asked;
   const title = found ? t`Is this where ${name} saves?` : t`Where does ${name} save?`;
   return (

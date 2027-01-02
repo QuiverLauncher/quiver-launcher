@@ -7,7 +7,7 @@ import { LogicalSize } from "@tauri-apps/api/dpi";
 /** The window's least size, as tauri.conf.json sets it. */
 const MIN_WINDOW = { width: 760, height: 500 };
 let appliedMinHeight = MIN_WINDOW.height;
-import type { GitlabLimit, ModSettings, ModSource, Os, Readme, SetupFile } from "@quiverlauncher/api";
+import type { GitlabLimit, ModSettings, ModSource, Os, Readme, SaveCorrectionReport, SetupFile } from "@quiverlauncher/api";
 import { noteFailure } from "./command-failures";
 import type { GameFailure } from "./game-report";
 import type { CacheUse } from "./cache";
@@ -489,6 +489,8 @@ export type SavesInfo = {
   cloudOff?: boolean;
   /** The player said this app's saves load on any system, where the catalog doesn't say so. */
   anywhere?: boolean;
+  /** Only from `savesChoose`: the suggestion the choice replaced, as it can be reported (save-correction.ts). */
+  correction?: SaveCorrectionReport;
   /** Signs that the places hold more than saves, for the tab to ask about (saves.rs `looks`). */
   look?: SavesLook | null;
   /** The places wait for the player to confirm them (saves.rs `waits`). */
@@ -669,7 +671,7 @@ export const native = {
    */
   savesRestore: (of: SavesOf, name: string, confirmed: string[] = [], auto = false) => invoke<number | null>("saves_restore", { of, name, confirmed, auto }),
   savesRemove: (id: string, name: string) => invoke<void>("saves_remove", { id, name }),
-  /** The folder the player says an app saves in, or none to go back to Quiver's choice. */
+  /** The folder the player says an app saves in, or none to go back to Quiver's choice. The answer has what they can tell the catalog about the suggestion it replaced (`correction`). */
   savesChoose: (of: SavesOf, path?: string) => invoke<SavesInfo | null>("saves_choose", { of, path }),
   /** "Use this folder", to the places the player was shown. They still wait in what comes back when they changed meanwhile. */
   savesConfirm: (of: SavesOf, shown: string[]) => invoke<SavesInfo | null>("saves_confirm", { of, shown }),

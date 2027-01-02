@@ -33,6 +33,8 @@ import { native, type SaveBackup, type SavesFolder, type SavesInfo, type SavesLo
 import { restoreFromFolder } from "./sync-folder";
 import { onSavesChanged, reportSaveWarning, savesOf, savesOnComputer } from "./saves";
 import { telemetryChoice } from "./telemetry";
+import { correctionOf, type SaveCorrection } from "./save-correction";
+import { SaveCorrectionForm } from "./save-correction-form";
 import { notConfirmedLabel, confirmFolderLabel } from "./save-folder-ask";
 import { fetchCopy, lastSent, restoreBackup, sendBackup, sendConfirmed, type CloudCopy, type CloudMine } from "./cloud-saves";
 import { useAccount } from "./account";
@@ -119,6 +121,9 @@ export function SavesTab({
   /** The backup Restore asks about before it goes ahead. */
   const [asking, setAsking] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; error?: true } | null>(null);
+  /** What the player can tell Quiver about the suggestion the folder they just chose replaced. */
+  const [correction, setCorrection] = useState<SaveCorrection | null>(null);
+  useEffect(() => setCorrection(null), [entry.id]);
   const failed = (e: unknown) => setSaid({ text: String(e), error: true });
   /** The account's copies of this app's saves; null signed out, or while the account can't be reached. */
   const [cloud, setCloud] = useState<CloudMine | null>(null);
@@ -261,7 +266,7 @@ export function SavesTab({
     run(async () => {
       const path = await native.pickFolder(t`Choose where this app saves`, info.from === "you" ? info.places.find((p) => p.exists)?.path : undefined, install ? [install.folder, install.dir] : undefined);
       if (!path) return null;
-      await native.savesChoose(of, path);
+      setCorrection(correctionOf(entry.id, known, await native.savesChoose(of, path), config.os));
       // Where Quiver asks first, this is the player's answer: the saves go where backups go.
       if (settings.askSaveFolder) await saveFolderSettled(entry.id);
       return null;
@@ -286,6 +291,7 @@ export function SavesTab({
   const unchoose = () =>
     run(async () => {
       await native.savesChoose(of);
+      setCorrection(null);
       return null;
     });
   /**
@@ -699,6 +705,12 @@ export function SavesTab({
                 )}
               </div>
             ))}
+          </div>
+        )}
+
+        {correction && info.from === "you" && (
+          <div className={SAVE_LOOK_CLASS}>
+            <SaveCorrectionForm correction={correction} close={() => setCorrection(null)} buttonClass={`${SAVE_BUTTON_CLASS} w-fit`} />
           </div>
         )}
 

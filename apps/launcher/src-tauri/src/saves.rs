@@ -1922,6 +1922,78 @@ pub fn to_report(state: &State, roots: &Roots) -> Vec<String> {
         .collect()
 }
 
+/// What the player can tell the catalog when they choose another folder than the one Quiver suggested: the whole body
+/// of the request (POST /api/v1/apps/{slug}/save-correction), which the window shows them as it is and sends only when
+/// they tick the box for it (save-correction.ts).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Correction {
+    pub os: &'static str,
+    /// Who suggested it: "catalog" or "found".
+    pub from: &'static str,
+    pub places: Vec<String>,
+    /// The player's folder, when it can be named without naming them.
+    pub chosen: Option<String>,
+}
+
+/// Whether a path may name one player: a folder called after the account on this computer (`accounts`) or in a Wine
+/// prefix's users, one with a long number, a code or an address for a name (a Steam ID, an account's UUID), or
+/// characters that don't show. The catalog drops the last three by itself.
+fn names_player(path: &str, accounts: &[String]) -> bool {
+    let personal = |part: &str| {
+        let hex = |s: &str| s.bytes().all(|b| b.is_ascii_hexdigit());
+        let uuid = part
+            .as_bytes()
+            .windows(36)
+            .any(|w| w.iter().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() }));
+        accounts.iter().any(|name| fold(name) == fold(part))
+            || part.contains('@')
+            || (part.len() >= 7 && part.bytes().all(|b| b.is_ascii_digit()))
+            || (part.len() >= 16 && hex(part))
+            || uuid
+    };
+    let unseen = |c: char| matches!(c, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{e0000}'..='\u{e0fff}');
+    let parts: Vec<String> = path.split('/').map(str::to_lowercase).collect();
+    path.split('/').any(personal) || path.chars().any(unseen) || parts.windows(2).any(|pair| pair[0] == "drive_c" && pair[1] == "users")
+}
+
+/// What the player can tell the catalog as they choose the folder at `path`, a `template` here. Read before the choice
+/// takes the suggestion's place. None when nothing was suggested, they had a folder of their own already, or it's the
+/// folder that was suggested.
+pub fn correction(
+    state: &State,
+    locations: &[Location],
+    os: &'static str,
+    roots: &Roots,
+    (path, template): (&Path, &str),
+    accounts: &[String],
+) -> Option<Correction> {
+    let catalog = catalog_templates(locations, os);
+    let (now, from) = places(state, &catalog);
+    let real = fs::canonicalize(path).ok();
+    let chosen_now =
+        |place: &Place| under(path, &place.base).is_some_and(|rest| rest.is_empty()) || (real.is_some() && fs::canonicalize(&place.base).ok() == real);
+    if has(&now, template) || now.iter().filter_map(|t| resolve(t, roots, &[]).ok()).any(|place| chosen_now(&place)) {
+        return None;
+    }
+    let places: Vec<String> = match from {
+        // As the catalog has them, not `now`: it only counts its own list, in its order and spelling.
+        "catalog" => catalog.into_iter().take(MAX_REPORT).collect(),
+        // Folders only, as `to_report`: a lone file's name can be a player's own.
+        "found" => now
+            .into_iter()
+            .filter(|t| !names_player(t, accounts) && resolve(t, roots, &[]).is_ok_and(|place| place.pattern.is_none() && place.base.is_dir()))
+            .take(MAX_REPORT)
+            .collect(),
+        _ => return None,
+    };
+    if places.is_empty() {
+        return None;
+    }
+    // Never an `abs:` one, which isn't a valid template, nor the app's whole folder, which the catalog can't list.
+    let chosen = Some(template).filter(|t| valid_template(t) && t.contains('/') && !names_player(t, accounts));
+    Some(Correction { os, from, places, chosen: chosen.map(str::to_string) })
+}
+
 /// The chosen folders outside every root: the only absolute paths `resolve` follows.
 pub fn chosen_abs(state: &State) -> Vec<String> {
     state.chosen.iter().filter(|t| t.starts_with("abs:")).cloned().collect()
@@ -3602,5 +3674,92 @@ mod tests {
         for windows in [true, false] {
             assert!(comparing(windows, || templatize(&link, &roots)).is_err());
         }
+    }
+
+    /// What the player could tell of choosing `folder` (under the temporary folder), with `found` and the catalog's list.
+    fn told(dir: &Path, roots: &Roots, state: &State, catalog: &[Location], folder: &str) -> Option<Correction> {
+        let path = dir.join(folder);
+        let template = templatize(&path, roots).unwrap();
+        correction(state, catalog, "windows", roots, (&path, &template), &strings(&["Zoé"]))
+    }
+
+    fn listed(places: &[&str]) -> Vec<Location> {
+        places.iter().map(|p| p.split_once('/').unwrap()).map(|(root, path)| Location { root: root.into(), path: path.into(), os: None }).collect()
+    }
+
+    #[test]
+    fn a_correction_has_the_catalogs_own_list_in_its_order() {
+        let (dir, roots, _) = world();
+        // Two differ only in letter case, which `places` drops on Windows; the catalog counts its list as it is.
+        let all = ["data/Reef/saves", "app/Saves", "app/saves", "app/*.sav", "app/4", "app/5", "app/6", "app/7", "app/8", "app/9"];
+        let mut catalog = listed(&all);
+        catalog.insert(0, Location { root: "app".into(), path: "linux-only".into(), os: Some(vec!["linux".into()]) });
+        comparing(true, || {
+            assert!(places(&State::default(), &catalog_templates(&catalog, "windows")).0.len() < all.len());
+            let told = told(dir.path(), &roots, &State::default(), &catalog, "local/Reef/saves").unwrap();
+            assert_eq!(told.places, all[..8]);
+            let sent = serde_json::json!({ "os": "windows", "from": "catalog", "places": all[..8], "chosen": "localData/Reef/saves" });
+            assert_eq!(serde_json::to_value(&told).unwrap(), sent, "the whole body");
+        });
+    }
+
+    #[test]
+    fn a_correction_is_only_offered_for_another_folder_than_a_suggested_one() {
+        let (dir, roots, _) = world();
+        let none = State::default();
+        let told = |state: &State, catalog: &[&str], folder: &str| told(dir.path(), &roots, state, &listed(catalog), folder);
+        assert!(told(&none, &[], "local/Reef").is_none(), "nothing was suggested");
+        assert!(told(&none, &["app/a", "app/b"], "apps/Game/b").is_none());
+        assert!(told(&none, &["app/a/*.sav"], "apps/Game/a").is_none());
+        assert!(comparing(true, || told(&none, &["app/Saves"], "apps/Game/saves")).is_none());
+        for mine in [
+            State { chosen: strings(&["app/mine"]), ..Default::default() },
+            State { chosen: strings(&["app/mine"]), chosen_by_move: true, ..Default::default() },
+        ] {
+            assert!(told(&mine, &["app/a"], "apps/Game/b").is_none(), "their own was there already");
+        }
+        // The player's answer about a suggestion doesn't change what was suggested.
+        let asked = State { confirmed: Some("app/a".into()), not_now: Some("app/a".into()), ..Default::default() };
+        assert_eq!(told(&asked, &["app/a"], "apps/Game/b").unwrap().places, ["app/a"]);
+    }
+
+    #[test]
+    fn a_correction_of_found_places_names_folders_only() {
+        let (dir, roots, _) = world();
+        for folder in ["a", "profiles/zoé"] {
+            fs::create_dir_all(roots.app.join(folder)).unwrap();
+        }
+        write(&roots.app.join("Zoe.sav"), "1");
+        let found = |places: &[&str]| State { found: strings(places), ..Default::default() };
+        let told = |state: &State| told(dir.path(), &roots, state, &[], "apps/Game/right");
+        let correction = told(&found(&["app/Zoe.sav", "app/profiles/zoé", "app/a", "app/gone"])).unwrap();
+        assert_eq!((correction.from, correction.places), ("found", strings(&["app/a"])));
+        assert!(told(&found(&["app/Zoe.sav"])).is_none());
+    }
+
+    #[test]
+    fn a_folder_that_could_name_the_player_isnt_in_a_correction() {
+        let (dir, roots, _) = world();
+        let catalog = listed(&["app/a"]);
+        let chosen = |folder: &str| told(dir.path(), &roots, &State::default(), &catalog, folder).unwrap().chosen;
+        assert_eq!(chosen("home/.reef/saves").as_deref(), Some("home/.reef/saves"));
+        assert_eq!(chosen("apps/Game/slot 1").as_deref(), Some("app/slot 1"));
+        let long = format!("apps/Game/{}", "x".repeat(201));
+        for folder in [
+            "Zoé/elsewhere",
+            "apps/Game",
+            "apps/Game/profiles/zoÉ",
+            "apps/Game/pfx/drive_c/Users/steamuser/Saves",
+            "local/Reef/76561198000000000",
+            "local/Reef/0123456789abcdef",
+            "local/Reef/save-01234567-89ab-cdef-0123-456789abcdef",
+            "local/Reef/me@example.com",
+            "local/Reef/a\u{202e}b",
+            long.as_str(),
+        ] {
+            assert_eq!(chosen(folder), None, "{folder}");
+        }
+        let body = serde_json::to_string(&told(dir.path(), &roots, &State::default(), &catalog, "Zoé/elsewhere")).unwrap();
+        assert_eq!(body, r#"{"os":"windows","from":"catalog","places":["app/a"],"chosen":null}"#);
     }
 }

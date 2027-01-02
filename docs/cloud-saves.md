@@ -88,7 +88,8 @@ Which apps wait is worked out in one place (`waits` in `saves.rs`) from the sett
   the setting off again. Folders chosen before the setting was on are left as they were.
 - **A folder chosen in the question** goes through `saves_choose`, with the same refusals and the limits on size, type
   and number of files. Outside the system's folders, such as on another drive, one in a folder for keys or for programs
-  that start by themselves is refused too (`NEVER_ANYWHERE`). Its path isn't reported to Quiver staff or the catalog.
+  that start by themselves is refused too (`NEVER_ANYWHERE`). Its path isn't reported to Quiver staff or the catalog,
+  unless the player ticks the box for it (below).
   The player's own backups do record it, in full when it's outside the system's folders, and so do their cloud copies
   and sync folder.
 - **The same files in another folder** are backed up again while the setting is on, so the folder the player picked has a
@@ -97,6 +98,28 @@ Which apps wait is worked out in one place (`waits` in `saves.rs`) from the sett
 Confirming sends the newest backup once, unless the account has a newer copy from another computer: then Play asks
 which to keep. "These are my saves" sends by the same rule. Whether an app waits is looked at again as a copy is put in
 place before Play, so turning the setting on meanwhile counts. Turning the setting off ends the wait for every app.
+
+## Telling Quiver a suggestion was wrong
+
+When the player chooses a folder in place of one the catalog names or Quiver found, they can tell Quiver the suggestion
+was wrong: in the question once the folder is chosen, beside the folder on the Saves tab, and in TV mode
+(`save-correction.ts`). The folder is in use straight away, whatever they answer.
+
+- **The box starts unticked every time**, and that it was ticked is never kept. Nothing is sent unless it's ticked and
+  the player presses Done. Closing it, Escape or Back sends nothing.
+- **What's shown is what's sent.** `correction` in `saves.rs` makes the request's body as the choice is made, before the
+  suggestion is replaced, and the window shows that value: the app, the system, who suggested it ("catalog" or
+  "found"), the suggested folders and the player's. From the catalog, the folders are its own list for that system, the
+  first 8 in its order and spelling, as the site only counts those.
+- **The player's folder is left out**, and the text says so, when it's outside the system's folders or the app's, or is
+  the app's whole folder, or when its path could name the player: a folder called after their account on the computer,
+  one in a Wine prefix's users, a long number or code, or an address. Other names a player made, such as a profile's,
+  can't be told apart, so they're shown and sent. Found folders with such names are left out too, as are lone files.
+- **Who it's offered to:** players who share usage data, on a computer, for a catalog app. The setting is looked at again
+  as it's sent. Not offered when nothing was suggested, when the player had chosen a folder before, or when they chose
+  the suggested folder again (by the same letter case rule as above).
+- **Sent once.** It goes to one host and isn't tried again or kept for later. When it fails the player is told, and their
+  folder stays. It has no account, sign-in or identifier for the computer.
 
 ## From a shortcut
 

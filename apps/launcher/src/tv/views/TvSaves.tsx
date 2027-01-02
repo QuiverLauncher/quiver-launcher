@@ -17,7 +17,9 @@ import { sizeLabel } from "../../downloads";
 import { isLocal } from "../../custom";
 import { lookText, SYSTEM_NAMES, when } from "../../saves-tab";
 import { notConfirmedLabel, confirmFolderLabel } from "../../save-folder-ask";
+import { correctionOf, type SaveCorrection as Correction } from "../../save-correction";
 import type { TvApp } from "../bridge";
+import { SaveCorrection } from "../programs/SaveCorrection";
 import { TvDrawer, type DrawerRow } from "./TvDrawer";
 import { TV_ERROR } from "./TvPrimitives";
 
@@ -44,6 +46,9 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
   const [kept, setKept] = useState<SavesFolder | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
+
+  /** The folder just chosen, and what the player can tell Quiver about the one it replaced. */
+  const [chosen, setChosen] = useState<{ path: string; correction: Correction } | null>(null);
 
   const api = cloudSavesFor(app.id);
   const syncFolder = savesOnComputer(config.os) ? settings.syncFolder : undefined;
@@ -213,7 +218,9 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
           install ? [install.folder, install.dir] : undefined,
         );
         if (!path) return null;
-        await native.savesChoose(of, path);
+        const after = await native.savesChoose(of, path);
+        const correction = correctionOf(app.id, known, after, config.os);
+        setChosen(correction && { path: after?.places[0]?.path || path, correction });
         if (settings.askSaveFolder) await saveFolderSettled(app.id);
         return t`Save folder updated.`;
       }),
@@ -370,15 +377,19 @@ export function TvSaves({ app, onClose }: { app: TvApp; onClose: () => void }) {
   ) : undefined;
 
   return (
-    <TvDrawer
-      title={t({ message: "Saves", comment: "Tab of an installed app's page: its save backups" })}
-      subtitle={app.title}
-      banner={banner}
-      rows={rows}
-      onClose={onClose}
-      wide
-      className="tv-saves"
-      emptyText={t`Reading save backups…`}
-    />
+    <>
+      <TvDrawer
+        title={t({ message: "Saves", comment: "Tab of an installed app's page: its save backups" })}
+        subtitle={app.title}
+        banner={banner}
+        rows={rows}
+        onClose={onClose}
+        active={!chosen}
+        wide
+        className="tv-saves"
+        emptyText={t`Reading save backups…`}
+      />
+      {chosen && <SaveCorrection {...chosen} close={() => setChosen(null)} />}
+    </>
   );
 }
