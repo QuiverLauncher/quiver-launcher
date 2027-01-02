@@ -138,8 +138,15 @@ export function Home({ nav, active = true, onTopEdge, onPointerFocus, onFocus, o
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const shelf = shelves[nav.row];
-  const app = shelf ? appAt(shelf, nav.col) : null;
+  /**
+   * The shelf and game the last press moved to, for the next one: `nav` has moved at once, but a press can come before
+   * React has drawn that, and went to the game still on the screen (Right then A played the game before).
+   */
+  const focusNow = () => {
+    const shelf = shelves[nav.row];
+    return { shelf, app: shelf ? appAt(shelf, nav.col) : null };
+  };
+  const { shelf, app } = focusNow();
 
   useEffect(() => onFocus(app), [app, onFocus]);
   const focusCell = (at: { row: number; col: number }) => {
@@ -154,6 +161,7 @@ export function Home({ nav, active = true, onTopEdge, onPointerFocus, onFocus, o
 
   useInputHandler({
     onAction(action, repeat) {
+      const { shelf, app } = focusNow();
       if (onGlobal(action, repeat)) return;
       if (action === "up" || action === "down" || action === "left" || action === "right") {
         if (nav.move(action).moved) setVersion((v) => v + 1);
@@ -166,9 +174,9 @@ export function Home({ nav, active = true, onTopEdge, onPointerFocus, onFocus, o
         else actions.update(app);
       } else if (action === "details" && app) onDetails(app);
     },
-    holdFor: (action) => (action === "secondary" ? actions.holdFor(app) : undefined),
-    holdTarget: () => app?.id,
-    onHold: (action) => action === "secondary" && actions.cancel(app),
+    holdFor: (action) => (action === "secondary" ? actions.holdFor(focusNow().app) : undefined),
+    holdTarget: () => focusNow().app?.id,
+    onHold: (action) => action === "secondary" && actions.cancel(focusNow().app),
     hints: () => (shelf?.updateAll && !app ? [{ action: "secondary", label: t`Update all` }] : tileHints(app)),
     // With nothing to show, the empty state (below) takes the input: a child's handler is pushed
     // before its parent's, so this one would otherwise sit on top of it.

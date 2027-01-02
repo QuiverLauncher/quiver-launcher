@@ -1250,6 +1250,39 @@ test("Play while its update check is under way waits for the answer: the questio
   }
 });
 
+test("Play right after a move on Home waits for the update check of the game moved to", async () => {
+  const { answer, check } = heldCheck();
+  // Tampered Port first, with no update to wait for, and Test Port, whose check is under way, after it.
+  const state = {
+    library: [item(PORT, "test-port"), item(TAMPERED, "tampered-port")],
+    installs: { [PORT]: inst("test-port", { version: "0.7.0", lastPlayed: Date.now() - 2 * HOUR }), [TAMPERED]: inst("tampered-port", { lastPlayed: Date.now() - HOUR }) },
+  };
+  const s = await checkedBy(check, { state });
+  try {
+    await stopLimit(s);
+    await s.page.locator('.tv-shelf.active .tv-tile[aria-label="Test Port"]').waitFor();
+    // The edge: nothing moves, but the controller is in use.
+    await press(s, "DPadLeft");
+    await hintsSay(s, /Play/);
+    await s.until(async () => (await focusedTile(s)) === "Tampered Port");
+    // Both in one trip to the page, with no time to draw between them.
+    await s.page.evaluate(() => {
+      for (const key of ["DPadRight", "South"])
+        for (const down of [true, false]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+    });
+    await s.until(async () => (await focusedTile(s)) === "Test Port");
+    assert.equal(await launched(s), 0);
+    answer();
+    await prompt(s).waitFor();
+    assert.match(await prompt(s).innerText(), /Test Port/);
+    assert.equal(await launched(s), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    answer();
+    await s.close();
+  }
+});
+
 test("Play pressed again just as the question it waited for comes up doesn't answer it", async () => {
   const { answer, check } = heldCheck();
   const s = await checkedBy(check);
