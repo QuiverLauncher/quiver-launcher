@@ -25,6 +25,7 @@ import { native } from "./native";
 import { shortcutRequest, shortcutsOn, steamRunsUsNote } from "./detail";
 import { track } from "./telemetry";
 import { zoom } from "./zoom";
+import { useScreenShown } from "./kept-screen";
 
 /** `select`: just these selected, as Undo after hiding them selects them again. */
 type Tick = { ticked: ReadonlySet<string>; toggle: (ids: string[]) => void; select: (ids: string[]) => void };
@@ -83,12 +84,14 @@ export function TickArea({ shown, playlist, children }: { shown: readonly string
 /**
  * Selecting cards (`data-tick`) on a page, the library's or Browse's: takes their clicks first while selecting (or
  * with Ctrl or Shift), and shows `bar` along the page's foot. `keep`: which of those selected still count.
- * `selectable`: what Select all and Ctrl+A select, unless it's all of `shown`.
+ * `selectable`: what Select all and Ctrl+A select, unless it's all of `shown`. While the other of the two shows, what's
+ * selected here waits for the player to come back, and the clicks and keys are the other's (kept-screen.tsx).
  */
 export function SelectArea({ shown, selectable = shown, keep, bar, children }: { shown: readonly string[]; selectable?: readonly string[]; keep?: (id: string) => boolean; bar: (props: BarProps) => ReactNode; children: ReactNode }) {
   const [all, setTicked] = useState<ReadonlySet<string>>(new Set());
   const ticked = keep && [...all].some((id) => !keep(id)) ? new Set([...all].filter(keep)) : all;
   const ticking = ticked.size > 0;
+  const onScreen = useScreenShown();
   // The card clicked last, which Shift+click selects from.
   const anchor = useRef<string>(undefined);
   const menu = useRef<((x: number, y: number) => void) | null>(null);
@@ -103,13 +106,15 @@ export function SelectArea({ shown, selectable = shown, keep, bar, children }: {
   // Said on the page, for its looks (app.css) and a controller's buttons (spatial.ts); the cards stay where they are,
   // with no box around them that the layouts' rules would have to step over.
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-ticking", ticking);
+    if (!ticking || !onScreen) return;
+    document.documentElement.setAttribute("data-ticking", "");
     return () => document.documentElement.removeAttribute("data-ticking");
-  }, [ticking]);
+  }, [ticking, onScreen]);
   // The page's own listeners, ahead of the cards' (React's, and a menu's opener): what the cards would do waits.
   const now = useRef({ ticking, toggle, shown, selectable });
   now.current = { ticking, toggle, shown, selectable };
   useEffect(() => {
+    if (!onScreen) return;
     // The cards and rows showing, in the order they show (across sections, in any layout).
     // When a virtualized list renders only visible rows, fall back to the full `shown` array so Shift+click ranges span off-screen rows.
     const order = () => {
@@ -171,7 +176,7 @@ export function SelectArea({ shown, selectable = shown, keep, bar, children }: {
     return () => {
       for (const [type, fn] of listeners) window.removeEventListener(type, fn as EventListener, true);
     };
-  }, []);
+  }, [onScreen]);
   return (
     <TickContext.Provider value={tick}>
       {children}

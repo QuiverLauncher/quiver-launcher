@@ -10,9 +10,13 @@
  * What the window passes it isn't drawn again while it's away, nor as it comes back: it comes back as it was, at once,
  * and takes what changed meanwhile just after, without holding up the window (a transition).
  */
-import { startTransition, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { notifyScreenShown } from "./sticky-shade";
+
+const ScreenShown = createContext(true);
+/** Whether the kept screen this is in is the one showing: one that's away still runs, and mustn't take the window's clicks and keys. */
+export const useScreenShown = () => useContext(ScreenShown);
 
 export function KeptScreen({ shown, children }: { shown: boolean; children: ReactNode }) {
   const [box] = useState(() => {
@@ -47,7 +51,7 @@ export function KeptScreen({ shown, children }: { shown: boolean; children: Reac
           }
         }}
       />
-      {createPortal(now, box)}
+      {createPortal(<ScreenShown.Provider value={shown}>{now}</ScreenShown.Provider>, box)}
     </>
   );
 }
