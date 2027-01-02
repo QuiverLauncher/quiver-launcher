@@ -61,11 +61,11 @@ test("Library filters by Genre locally and supports Group by genre", async () =>
 });
 
 test("Discover filters by Genre and clicking a Game page genre chip jumps to filtered Discover", async () => {
-  const s = await openApp({ state: { library: [], collections: [] } });
+  // More than a page of apps, so the filter is the site's to answer.
+  const s = await openApp({ state: { library: [], collections: [] }, prepare: (api) => api.addApps(30, () => ({ consoles: ["n64"], genres: ["rpg"] })) });
   const { page } = s;
   try {
-    // Open Discover filters and filter by Horror -> only Test Port and Test Remake.
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    // Filter Discover by Horror -> only Test Port and Test Remake.
     await page.getByRole("button", { name: /^Genre/ }).click();
     await page.getByRole("menuitemcheckbox", { name: "Horror" }).click();
     await page.keyboard.press("Escape");

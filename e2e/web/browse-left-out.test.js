@@ -30,7 +30,6 @@ async function openApps(library, hidden, count) {
       .catalogQueries()
       .filter(({ path, args }) => path === "catalog:list" && args.console === "snes" && args.paginationOpts.numItems === 24)
       .map(({ args }) => args.paginationOpts.cursor);
-  await s.page.getByRole("button", { name: /^Filters/ }).click();
   await s.page.locator(".filter-bar .pill-button", { hasText: "Any system" }).click();
   await s.page.locator(".pill-menu [role=menuitemcheckbox]", { hasText: /Super Nintendo|SNES/ }).click();
   await s.page.keyboard.press("Escape");

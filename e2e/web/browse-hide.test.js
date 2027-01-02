@@ -38,7 +38,7 @@ const inMenu = async (slug, name) => {
   await item(name).click();
 };
 const hiddenView = (view) => page.getByLabel("Hidden apps", { exact: true }).selectOption(view);
-const filters = () => page.getByRole("button", { name: /^Filters/ }).click();
+const filters = () => page.getByRole("button", { name: /^More filters/ }).click();
 const empty = () => page.locator(".empty", { hasText: "Nothing matches that search and those filters." });
 
 test("a card's menu hides an app, Only hidden apps shows it, and Show in Browse puts it back", async () => {

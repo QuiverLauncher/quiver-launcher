@@ -73,7 +73,7 @@ test("Only hidden apps shows the games of the hidden apps alone, without page af
   const s = await openGames(["tampered-port"], ["test-remake", "tampered-port"], (api) => api.addApps(60, () => ({ consoles: ["n64"] })));
   try {
     await s.game("test-port").or(s.game("app-1")).first().waitFor();
-    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
     const pages = () => s.api.catalogQueries().filter((q) => q.path === "catalog:listGames").length;
     const before = pages();
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
@@ -97,7 +97,7 @@ test("Only hidden apps finds a hidden game that the catalog has beyond its first
   try {
     await s.game("app-1").waitFor();
     assert.equal(await s.game("app-54").count(), 0, "its neighbours aren't on the first page");
-    await s.page.getByRole("button", { name: /^Filters/ }).click();
+    await s.page.getByRole("button", { name: /^More filters/ }).click();
     await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
     await s.game("app-55").waitFor();
     await s.game("app-1").waitFor({ state: "detached" });
@@ -235,9 +235,8 @@ for (const view of ["Games", "Apps"]) {
     const filtered = /\/api\/v1\/(apps|games-catalog)\?.*projectType=/;
     const answers = await hold(s.page, filtered);
     try {
-      await s.page.getByRole("button", { name: /^Filters/ }).click();
-      await s.page.getByRole("button", { name: /Project type/ }).click();
-      await s.page.getByRole("menuitemcheckbox", { name: "Port" }).click();
+      await s.page.getByRole("button", { name: /^More filters/ }).click();
+      await s.page.getByRole("group", { name: "Project type" }).getByRole("button", { name: "Port" }).click();
       await s.until(() => answers.asked() > 0);
       await s.page.locator(".more .spinner").waitFor();
       assert.equal(await s.note.count(), 0);
@@ -297,7 +296,7 @@ for (const [what, { library, hidden, card, search, url, title }] of Object.entri
   // The filter that isn't the catalog's, and Refresh, which keeps them all: the list is another one after either.
   const CHANGES = {
     "the library's apps shown": async (page) => {
-      await page.getByRole("button", { name: /^Filters/ }).click();
+      await page.getByRole("button", { name: /^More filters/ }).click();
       const mine = page.getByLabel("Apps in your library", { exact: true });
       await mine.selectOption("show");
       assert.equal(await mine.inputValue(), "show");
@@ -349,7 +348,7 @@ test("a slow card doesn't open over another card opened since", async () => {
 });
 
 const only = async (s) => {
-  if (!(await s.page.getByLabel("Hidden apps", { exact: true }).count())) await s.page.getByRole("button", { name: /^Filters/ }).click();
+  if (!(await s.page.getByLabel("Hidden apps", { exact: true }).count())) await s.page.getByRole("button", { name: /^More filters/ }).click();
   await s.page.getByLabel("Hidden apps", { exact: true }).selectOption("only");
 };
 const cards = (s) => s.page.locator("[data-game-card]").evaluateAll((all) => all.map((c) => c.dataset.gameCard));

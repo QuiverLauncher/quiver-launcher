@@ -23,43 +23,41 @@ describe("discoverApps", () => {
   const catalog = [app("mine", "notInstalled"), app("new", "notInstalled"), app("installed", "installed")];
 
   it("shows what's not in the library yet, without what is", () => {
-    expect(discoverApps(library, catalog, "notInLibrary", null).map((a) => a.id)).toEqual(["new"]);
+    expect(discoverApps(library, catalog, "notInLibrary").map((a) => a.id)).toEqual(["new"]);
   });
 
   it("shows library games that aren't installed", () => {
-    expect(discoverApps(library, catalog, "inLibrary", null).map((a) => a.id)).toEqual(["mine", "ps"]);
+    expect(discoverApps(library, catalog, "inLibrary").map((a) => a.id)).toEqual(["mine", "ps"]);
   });
 
   it("shows both, library first, never an installed game", () => {
-    expect(discoverApps(library, catalog, "all", null).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
+    expect(discoverApps(library, catalog, "all").map((a) => a.id)).toEqual(["mine", "ps", "new"]);
   });
 
   it("finds, where Discover starts (Not installed), a game uninstalled and kept in the library", () => {
     const uninstalled = [app("kept", "notInstalled", { inLibrary: true })];
-    expect(discoverApps(uninstalled, [app("kept", "notInstalled"), app("new", "notInstalled")], newDiscoverState().filter, null).map((a) => a.id)).toEqual(["kept", "new"]);
+    expect(discoverApps(uninstalled, [app("kept", "notInstalled"), app("new", "notInstalled")], newDiscoverState().filter).map((a) => a.id)).toEqual(["kept", "new"]);
   });
 
   it("keeps a game got during this visit where it was, whatever its state now", () => {
     const got = [...library, app("new", "downloading")];
     const kept = new Set(["new"]);
-    expect(discoverApps(got, catalog, "notInLibrary", null, kept).map((a) => a.id)).toEqual(["new"]);
-    expect(discoverApps(got, catalog, "all", null, kept).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
-    expect(discoverApps(got, catalog, "notInLibrary", null).map((a) => a.id)).toEqual([]);
+    expect(discoverApps(got, catalog, "notInLibrary", undefined, kept).map((a) => a.id)).toEqual(["new"]);
+    expect(discoverApps(got, catalog, "all", undefined, kept).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
+    expect(discoverApps(got, catalog, "notInLibrary").map((a) => a.id)).toEqual([]);
   });
 
   it("keeps a library game got during this visit among the library's, listed by the catalog or not", () => {
     const got = library.map((a) => (a.id === "mine" ? { ...a, state: "downloading" as const } : a));
     const unlisted = catalog.filter((a) => a.id !== "mine");
     const kept = new Set(["mine"]);
-    for (const pages of [catalog, unlisted]) expect(discoverApps(got, pages, "all", null, kept, kept).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
+    for (const pages of [catalog, unlisted]) expect(discoverApps(got, pages, "all", undefined, kept, kept).map((a) => a.id)).toEqual(["mine", "ps", "new"]);
   });
 
-  it("narrows the library's games and the catalog's to the chosen consoles", () => {
-    expect(discoverApps(library, [], "inLibrary", new Set(["ps1"])).map((a) => a.id)).toEqual(["ps"]);
-    const handhelds = [app("gba", "notInstalled", { consoles: ["gba"] }), app("n64", "notInstalled", { consoles: ["n64"] })];
-    expect(discoverApps(library, handhelds, "notInLibrary", new Set(["gba", "psp"])).map((a) => a.id)).toEqual(["gba"]);
-    // None matching: nothing.
-    expect(discoverApps(library, handhelds, "all", new Set()).map((a) => a.id)).toEqual([]);
+  it("narrows the library's games by the filters, and leaves the catalog's as it narrowed them", () => {
+    const onPs = (a: TvApp) => a.consoles.includes("ps1");
+    expect(discoverApps(library, catalog, "inLibrary", onPs).map((a) => a.id)).toEqual(["ps"]);
+    expect(discoverApps(library, catalog, "all", onPs).map((a) => a.id)).toEqual(["ps", "new"]);
   });
 });
 

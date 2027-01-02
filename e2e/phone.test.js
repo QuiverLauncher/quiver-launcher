@@ -411,7 +411,7 @@ for (const [device, theme] of [
       await tab("Discover");
       await page.locator("article").first().waitFor();
       await check("04-browse");
-      await tap(/^Filters/);
+      await tap(/^More filters/);
       await check("05-browse-filters");
     });
 

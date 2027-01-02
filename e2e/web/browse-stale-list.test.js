@@ -9,7 +9,7 @@ import { openApp, stop } from "./app.js";
 let s, page;
 
 before(async () => {
-  s = await openApp({ prepare: (api) => api.addApps(6, (i) => ({ projectType: i % 2 ? "tool" : "port" })) });
+  s = await openApp({ prepare: (api) => api.addApps(60, (i) => ({ projectType: i % 2 ? "tool" : "port" })) });
   ({ page } = s);
 });
 
@@ -19,6 +19,12 @@ after(async () => {
 });
 
 const kinds = () => page.locator("article[data-slug]").count();
+/** Picks a Project type in More filters, or takes it off. */
+const projectType = async (label) => {
+  const types = page.getByRole("group", { name: "Project type" });
+  if (!(await types.isVisible())) await page.getByRole("button", { name: /^More filters/ }).click();
+  await types.getByRole("button", { name: label }).click();
+};
 
 for (const [mode, kind, label] of [["slow", "port", "Port"], ["failing", "tool", "Tool"]]) {
   test(`${mode} filtered request: no apps of other kinds show under ${label}`, async () => {
@@ -33,14 +39,12 @@ for (const [mode, kind, label] of [["slow", "port", "Port"], ["failing", "tool",
       await gate;
       return route.continue();
     });
-    if (!(await page.getByRole("button", { name: /Project type/ }).isVisible())) await page.locator(".browse-bar .search-filters").click();
-    await page.getByRole("button", { name: /Project type/ }).click();
-    await page.getByRole("menuitemcheckbox", { name: label }).click();
+    await projectType(label);
     await page.waitForTimeout(600);
     assert.equal(await kinds(), 0, "the last list's cards must be gone while the filtered list is on its way");
     release();
     // Back to every kind, for the next one.
-    await page.getByRole("menuitemcheckbox", { name: label }).click();
+    await projectType(label);
     await s.until(async () => (await kinds()) >= before);
     await page.unroute(new RegExp(`/api/v1/apps\\?.*projectType=${kind}`));
   });
@@ -56,9 +60,7 @@ test("an app of another kind in a Port list (a stale cache or a page of the last
     const tool = { ...body.items[0], id: "leaked-tool", slug: "leaked-tool", projectName: "Leaked Tool", projectType: "tool" };
     await route.fulfill({ response, json: { ...body, items: [tool, ...body.items] } });
   });
-  if (!(await page.getByRole("button", { name: /Project type/ }).isVisible())) await page.locator(".browse-bar .search-filters").click();
-  await page.getByRole("button", { name: /Project type/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Port" }).click();
+  await projectType("Port");
   await s.until(async () => (await page.locator("article[data-slug]").count()) > 0);
   await page.waitForTimeout(400);
   assert.equal(await page.locator('article[data-slug="leaked-tool"]').count(), 0);

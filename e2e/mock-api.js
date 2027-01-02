@@ -164,6 +164,10 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
   ];
   let brands = Object.fromEntries(consoles.map((c) => [c.id, c.brand]));
   const catalogQueries = [];
+  /** Whether the site is one from before its catalog could be asked for a processor (setOldCatalog). */
+  let oldCatalog = false;
+  /** Catalog requests to answer late (holdBack). */
+  const heldBack = [];
   /** Whether the site is one from before feedback could be asked for by verdict and order (setOldReviews). */
   let oldReviews = false;
   /** What the site still says of apps that left the catalog, by address (setRemoved). */
@@ -251,6 +255,44 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     stealth: "stealth", survival: "survival", party: "party", sandbox: "sandbox", "open world": "sandbox",
   };
   const gameGenresOf = (g) => [...new Set([...(g.genres ?? []), ...(g.themes ?? [])].map((v) => GENRE_MAP[v.toLowerCase()] ?? v.toLowerCase()).filter((v) => GENRES.includes(v)))];
+  const ARCHS = ["x64", "x86", "arm64", "arm"];
+  const KINDS = ["recomp", "sourcePort", "recreation"];
+  /** The filters that take a list, and what may be in each: as the site, anything else is refused (INVALID_FILTER). */
+  const LISTS = { projectTypes: ["port", "tool", "emulator", "game"], platforms: OS, verdicts: VERDICTS, formats: FORMATS, genres: GENRES, archs: ARCHS, kinds: KINDS };
+  /** A port's kind, by the site's rule (convex/portKinds.ts): either form of a tag, then the name. */
+  const kindOf = (e) => {
+    if (e.projectType !== "port") return undefined;
+    const tags = e.tags.map((tag) => tag.toLowerCase());
+    if (tags.some((tag) => tag === "recomp" || tag === "recompilation")) return "recomp";
+    if (tags.some((tag) => tag === "decomp" || tag === "decompilation")) return "sourcePort";
+    if (tags.includes("recreation")) return "recreation";
+    if (tags.some((tag) => tag.trim().replace(/[-_\s]+/g, " ") === "source port")) return "sourcePort";
+    return /recomp/i.test(e.projectName) ? "recomp" : "recreation";
+  };
+  /** The system and processor pairs an app's files run on, as "linux:arm64": a universal file is x64 and ARM64, an unknown one none. */
+  const targetsOf = (slug) =>
+    new Set(
+      (listedReleases[slug]?.[0] ?? release(slug)).assets.flatMap(({ os, architecture }) =>
+        os === "unknown" || architecture === "unknown" ? [] : (architecture === "universal" ? ["x64", "arm64"] : [architecture]).map((arch) => `${os}:${arch}`),
+      ),
+    );
+  /** The site's filters but the consoles', genres' and search's, which apps and games match each their own way. */
+  const passes = (e, a) => {
+    const many = (several, one) => (a[several]?.length ? a[several] : a[one] ? [a[one]] : []);
+    const [oses, archs, types, verdicts, formats] = [many("platforms", "os"), many("archs", "arch"), many("projectTypes", "projectType"), many("verdicts", "verdict"), many("formats", "format")];
+    const developer = e.developer?.key ?? "quiver-tester";
+    return (
+      (archs.length
+        ? [...targetsOf(e.slug)].some((target) => archs.includes(target.split(":")[1]) && (!oses.length || oses.includes(target.split(":")[0])))
+        : !oses.length || oses.some((o) => e.supportedOS?.includes(o))) &&
+      ((!types.length && !a.kinds?.length) || types.includes(e.projectType) || Boolean(a.kinds?.includes(kindOf(e)))) &&
+      (a.ai === "no-ai" ? !e.aiLevel || e.aiLevel === "none" : a.ai !== "no-generated" || e.aiLevel !== "generated") &&
+      (!a.setup || Boolean(e.launcher?.setupFiles?.length)) &&
+      (!verdicts.length || verdicts.includes(verdictOf(e))) &&
+      (!formats.length || Boolean(e.releaseFormats?.some((f) => formats.includes(f)))) &&
+      (!a.developer || developer === a.developer)
+    );
+  };
   const verdictOf = (e) => {
     const runs = e.recommended ?? 0;
     const minor = e.reportMinor ?? 0;
@@ -267,12 +309,12 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     "catalog:list": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:listGames": {
       paginationOpts: "page!", search: "string", os: OS, projectType: ["port", "tool", "emulator", "game"], projectTypes: "array", console: "string",
       maker: BRANDS, consoles: "array", makers: "array", platforms: "array", sort: ["name", "updated", "added", "rating", "ways"], ai: ["no-generated", "no-ai"], setup: ["easy"],
-      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", developer: "string", hideDevelopers: "array",
+      verdict: VERDICTS, verdicts: "array", format: FORMATS, formats: "array", genre: GENRES, genres: "array", arch: ARCHS, archs: "array", kinds: "array", developer: "string", hideDevelopers: "array",
     },
     "catalog:detail": { slug: "string!" },
     "catalog:readme": { slug: "string!" },
@@ -306,43 +348,32 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       lastQuery = new URLSearchParams(Object.entries(a).filter(([k, v]) => k !== "paginationOpts" && v !== undefined).map(([k, v]) => [k, String(v)]));
       const search = (a.search ?? "").toLowerCase();
       // A maker's consoles, as the facets list them: "maker" for one, "makers" beside "consoles" for several.
-      const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles.some((c) => brands[c] === m));
+      const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles?.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
-      const wantedVerdicts = a.verdicts?.length ? a.verdicts : a.verdict ? [a.verdict] : [];
-      const wantedFormats = a.formats?.length ? a.formats : a.format ? [a.format] : [];
       const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
       const items = entries.filter(
         (e) =>
           e.name.toLowerCase().includes(search) &&
-          (!a.console || e.consoles.includes(a.console)) &&
+          (!a.console || e.consoles?.includes(a.console)) &&
           (!a.maker || made(e)) &&
-          (!anySystem || (a.consoles ?? []).some((c) => e.consoles.includes(c)) || made(e)) &&
-          (!a.platforms || a.platforms.some((o) => e.supportedOS?.includes(o))) &&
-          (!a.setup || e.launcher?.setupFiles?.length) &&
-          (!wantedVerdicts.length || wantedVerdicts.includes(verdictOf(e))) &&
-          (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))) &&
-          (!wantedGenres.length || Boolean(e.genres?.some((g) => wantedGenres.includes(g)))),
+          (!anySystem || (a.consoles ?? []).some((c) => e.consoles?.includes(c)) || made(e)) &&
+          (!wantedGenres.length || Boolean(e.genres?.some((g) => wantedGenres.includes(g)))) &&
+          passes(e, a),
       );
       return page(items.map(withVersion), a.paginationOpts);
     },
     "catalog:listGames": (a) => {
       const search = (a.search ?? "").toLowerCase();
-      const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles.some((c) => brands[c] === m));
+      const made = (e) => [a.maker, ...(a.makers ?? [])].filter(Boolean).some((m) => e.consoles?.some((c) => brands[c] === m));
       const anySystem = a.consoles || a.makers;
-      const wantedVerdicts = a.verdicts?.length ? a.verdicts : a.verdict ? [a.verdict] : [];
-      const wantedFormats = a.formats?.length ? a.formats : a.format ? [a.format] : [];
       const wantedGenres = a.genres?.length ? a.genres : a.genre ? [a.genre] : [];
       const matchingEntries = entries
         .filter(
           (e) =>
-            (!a.console || e.consoles.includes(a.console)) &&
+            (!a.console || e.consoles?.includes(a.console)) &&
             (!a.maker || made(e)) &&
-            (!anySystem || (a.consoles ?? []).some((c) => e.consoles.includes(c)) || made(e)) &&
-            (!a.os || e.supportedOS?.includes(a.os)) &&
-            (!a.platforms || a.platforms.some((o) => e.supportedOS?.includes(o))) &&
-            (!a.setup || e.launcher?.setupFiles?.length) &&
-            (!wantedVerdicts.length || wantedVerdicts.includes(verdictOf(e))) &&
-            (!wantedFormats.length || Boolean(e.releaseFormats?.some((f) => wantedFormats.includes(f)))),
+            (!anySystem || (a.consoles ?? []).some((c) => e.consoles?.includes(c)) || made(e)) &&
+            passes(e, a),
         )
         .map(withVersion);
       const allGames = games();
@@ -395,13 +426,13 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       if (!found) return null;
       const game = games()[found.games[0]?.slug]?.game ?? null;
       return {
-        entry: { ...withVersion(found), developer: { key: "quiver-tester", name: "quiver-tester" } },
+        entry: { ...withVersion(found), developer: found.developer ?? { key: "quiver-tester", name: "quiver-tester" } },
         project: {
           name: found.name,
           description: "",
           provider: "github",
           repository: `quiver/${slug}`,
-          author: "Quiver Tester",
+          author: found.developer?.name ?? "Quiver Tester",
           aiUse: { level: "none", source: "signals", checkedAt: Date.UTC(2026, 8, 1), evidence: [{ kind: "check", detail: "No sign of AI use." }] },
         },
         game,
@@ -475,7 +506,7 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         );
       return page(all.sort((a, b) => b.releasedAt - a.releasedAt), paginationOpts);
     },
-    "catalog:facets": () => ({ total: entries.length, consoles }),
+    "catalog:facets": () => ({ total: entries.length, consoles, ...(oldCatalog ? {} : { architectures: ARCHS, portKinds: KINDS }) }),
     "catalog:matchingGames": ({ search }) => {
       const text = search.trim();
       if (text.length < 2) return [];
@@ -853,11 +884,16 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
       const [resource, slug, child] = url.pathname.slice("/api/v1/".length).split("/").filter(Boolean).map(decodeURIComponent);
       const paginationOpts = { numItems: Number(p.get("limit") ?? 24), cursor: p.get("cursor") };
       const given = (...names) => Object.fromEntries(names.flatMap((n) => (p.get(n) ? [[n, p.get(n)]] : [])));
+      // The catalog's filters, for its apps and its games. One from before processors ignores them, and answers with every app.
+      const listing = {
+        ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre", "developer", ...(oldCatalog ? [] : ["arch"])),
+        ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres", "kinds", "hideDevelopers", ...(oldCatalog ? [] : ["archs"])].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))),
+      };
       const route =
         resource === "apps" && !slug
-          ? ["catalog:list", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
+          ? ["catalog:list", { paginationOpts, ...listing }]
           : resource === "games-catalog" && !slug
-            ? ["catalog:listGames", { paginationOpts, ...given("search", "os", "projectType", "console", "maker", "sort", "ai", "setup", "verdict", "format", "genre"), ...Object.fromEntries(["projectTypes", "consoles", "makers", "platforms", "verdicts", "formats", "genres"].flatMap((n) => (p.get(n) ? [[n, p.get(n).split(",")]] : []))) }]
+            ? ["catalog:listGames", { paginationOpts, ...listing }]
           : resource === "apps" && !child ? ["catalog:detail", { slug }]
           : resource === "apps" && child === "readme" ? ["catalog:readme", { slug }]
           : resource === "apps" && child === "releases" ? ["catalog:releases", { slug, paginationOpts }]
@@ -877,7 +913,14 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
         const sort = p.get("sort");
         if (sort && (oldReviews || !["newest", "oldest"].includes(sort))) return send({ error: { code: "INVALID_SORT", message: "Unknown sort" } }, 400);
       }
+      if (path === "catalog:list" || path === "catalog:listGames") {
+        const unknown = Object.entries(LISTS).some(([key, known]) => args[key]?.some((v) => !known.includes(v)));
+        if (unknown || (args.arch && !ARCHS.includes(args.arch)) || (args.consoles?.length ?? 0) + (args.makers?.length ?? 0) > 8)
+          return send({ error: { code: "INVALID_FILTER", message: "Unknown filter" } }, 400);
+      }
       catalogQueries.push({ path, args });
+      const waiting = heldBack.findIndex((h) => h.matches({ path, args }));
+      if (waiting >= 0) await heldBack.splice(waiting, 1)[0].until;
       let value;
       try {
         validate(path, args);
@@ -988,6 +1031,14 @@ export async function startMockApi({ pageSize = Infinity } = {}) {
     catalogQueries: () => catalogQueries,
     /** Every catalog API request's path and query, oldest first, whether or not the site has that route. */
     apiRequests: () => apiRequests,
+    /** Makes the site one that doesn't know processors: its facets don't list them, and it ignores them in a query. */
+    setOldCatalog: (old = true) => (oldCatalog = old),
+    /** Answers the next catalog request that `matches` ({ path, args }) only once the returned function is called. */
+    holdBack(matches) {
+      let release;
+      heldBack.push({ matches, until: new Promise((resolve) => (release = resolve)) });
+      return release;
+    },
     /** Adds to an app's details: what a newer site sends with them (`developerBadges`, `discussionCount`). */
     setDetail: (slug, more) => (detailExtras[slug] = more),
     /** Every release file downloaded, by name, oldest first. */

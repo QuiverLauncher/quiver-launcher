@@ -1235,6 +1235,10 @@ msgstr "{name}: keyboard"
 msgid "{name}'s page"
 msgstr "{name}'s page"
 
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "{name}'s profile"
+msgstr "{name}'s profile"
+
 #: ../../apps/launcher/src/store.tsx
 msgid "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
 msgstr "{name}'s setup program hasn't run yet. Play {name} from Quiver to run it."
@@ -1287,6 +1291,11 @@ msgstr "{pictures, plural, one {# picture you chose for an app} other {# picture
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "{placed, plural, one {# app in a folder you chose for it stays where it is.} other {# apps in folders you chose for them stay where they are.}}"
 msgstr "{placed, plural, one {# app in a folder you chose for it stays where it is.} other {# apps in folders you chose for them stay where they are.}}"
+
+#. A platform and a processor together, as in Linux ARM64
+#: ../ui/src/catalog-filters.tsx
+msgid "{platform} {name}"
+msgstr "{platform} {name}"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "{playlistName} (copy)"
@@ -1861,6 +1870,10 @@ msgstr "Active"
 msgid "active {active}"
 msgstr "active {active}"
 
+#: ../ui/src/catalog-filters.tsx
+msgid "Active filters"
+msgstr "Active filters"
+
 #. Button that adds an app installed here to the library
 #. Button that adds an app to the library without installing it
 #. Button: add music files or folders to the list
@@ -2145,9 +2158,9 @@ msgstr "After playing"
 msgid "AI label"
 msgstr "AI label"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../ui/src/app-details.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "AI use"
 msgstr "AI use"
 
@@ -2208,6 +2221,13 @@ msgstr "All discussions"
 #: ../../apps/launcher/src/tv/views/TvFileBrowser.tsx
 msgid "All files"
 msgstr "All files"
+
+#. Catalog filter for the kind of port: off
+#. Catalog filter for the kind of port: off
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+#: ../ui/src/catalog-filters.tsx
+msgid "All kinds"
+msgstr "All kinds"
 
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 msgid "All library games"
@@ -2392,11 +2412,11 @@ msgstr "Another installed app uses this same folder, so its files will stay on d
 msgid "Another Proton…"
 msgstr "Another Proton…"
 
-#: ../../apps/launcher/src/App.tsx
-msgid "Any AI use"
-msgstr "Any AI use"
+#. Discover's Filter: no processor picked
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Any architecture"
+msgstr "Any architecture"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Any format"
 msgstr "Any format"
@@ -2407,18 +2427,9 @@ msgstr "Any format"
 msgid "Any genre"
 msgstr "Any genre"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Any player reports"
 msgstr "Any player reports"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Any project type"
-msgstr "Any project type"
-
-#: ../../apps/launcher/src/App.tsx
-msgid "Any setup"
-msgstr "Any setup"
 
 #: ../../apps/launcher/src/library.tsx
 msgid "Any source"
@@ -2445,7 +2456,7 @@ msgid "API key"
 msgstr "API key"
 
 #. Download format filter: Android .apk package
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "APK"
 msgstr "APK"
 
@@ -2511,7 +2522,7 @@ msgid "appearance dark mode light mode colors"
 msgstr "appearance dark mode light mode colors"
 
 #. Download format filter: Linux AppImage package
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "AppImage"
 msgstr "AppImage"
 
@@ -2665,8 +2676,13 @@ msgstr "Apps you install from now on are kept as they install. Check now keeps t
 msgid "Arcade"
 msgstr "Arcade"
 
+#. Discover's Filter: the processors an app has downloads for
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Architecture"
+msgstr "Architecture"
+
 #. Download format filter: compressed archive files
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Archive (.zip, .7z, .tar)"
 msgstr "Archive (.zip, .7z, .tar)"
 
@@ -2685,6 +2701,16 @@ msgstr "Archive apps"
 #: ../ui/src/app-details.tsx
 msgid "Archived"
 msgstr "Archived"
+
+#. Processor filter: older 32-bit ARM processors
+#: ../ui/src/catalog-filters.tsx
+msgid "ARM (32-bit)"
+msgstr "ARM (32-bit)"
+
+#. Processor filter: 64-bit ARM processors
+#: ../ui/src/catalog-filters.tsx
+msgid "ARM64"
+msgstr "ARM64"
 
 #: ../../apps/launcher/src/customize-dialog.tsx
 msgid "Artwork & title"
@@ -3295,14 +3321,18 @@ msgstr "by"
 msgid "by {0}"
 msgstr "by {0}"
 
+#. Filter chip: only this developer's apps
+#. placeholder {0}: developer.name
+#. placeholder {0}: names.developer ?? filters.developer
+#: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../ui/src/catalog-filters.tsx
+msgid "By {0}"
+msgstr "By {0}"
+
 #. Who made a mod
 #: ../../apps/launcher/src/mods.tsx
 msgid "by {author}"
 msgstr "by {author}"
-
-#: ../../apps/launcher/src/tv/views/Details.tsx
-msgid "By {developer}"
-msgstr "By {developer}"
 
 #: ../../apps/launcher/src/tv/views/Playlists.tsx
 msgid "By {owner}"
@@ -4166,11 +4196,15 @@ msgstr "Classic: as it has always looked. Transparent: see-through, flat once cl
 msgid "Clear"
 msgstr "Clear"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/downloads-page.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Clear all"
 msgstr "Clear all"
+
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Clear all filters"
+msgstr "Clear all filters"
 
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Clear browser cache"
@@ -5233,13 +5267,13 @@ msgid "Divider"
 msgstr "Divider"
 
 #. Download format filter: macOS .dmg disk image
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "DMG"
 msgstr "DMG"
 
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Doesn't run"
@@ -5319,6 +5353,7 @@ msgstr "Download failed"
 #: ../../apps/launcher/src/app-files.tsx
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Download format"
 msgstr "Download format"
 
@@ -5500,7 +5535,6 @@ msgstr "Each notch of the mouse wheel moves to the next card in the row."
 #. Browse card detail: a chip on apps whose game files Quiver Launcher finds and puts in place
 #. Chip on apps whose game files Quiver Launcher finds and puts in place for the player
 #. Heading in Settings → Apps: automatic game file setup preferences
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/browse-cards.ts
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/own-copy-setup.tsx
@@ -5509,6 +5543,7 @@ msgstr "Each notch of the mouse wheel moves to the next card in the row."
 #: ../../apps/launcher/src/setup.tsx
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 #: ../../apps/launcher/src/tv/views/Details.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/index.tsx
 msgid "Easy setup"
 msgstr "Easy setup"
@@ -5517,11 +5552,11 @@ msgstr "Easy setup"
 msgid "Easy setup files"
 msgstr "Easy setup files"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Easy setup only"
 msgstr "Easy setup only"
 
-#: ../../apps/launcher/src/App.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/index.tsx
 msgid "Easy setup: Quiver Launcher finds your copy of the game and puts it where the app needs it."
 msgstr "Easy setup: Quiver Launcher finds your copy of the game and puts it where the app needs it."
@@ -5577,8 +5612,7 @@ msgid "Email, username or password is incorrect."
 msgstr "Email, username or password is incorrect."
 
 #. Project type
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Emulator"
 msgstr "Emulator"
 
@@ -5675,7 +5709,7 @@ msgid "Evidence"
 msgstr "Evidence"
 
 #. Download format filter: Windows .exe executable or installer
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "EXE"
 msgstr "EXE"
 
@@ -5872,7 +5906,6 @@ msgstr "Filter reviews (right-click to clear)"
 msgid "Filter/Sort"
 msgstr "Filter/Sort"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library-sidebar.tsx
 #: ../../apps/launcher/src/library.tsx
 #: ../ui/src/feedback.tsx
@@ -5946,7 +5979,7 @@ msgid "Flat"
 msgstr "Flat"
 
 #. Download format filter: Linux Flatpak bundle
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Flatpak"
 msgstr "Flatpak"
 
@@ -6647,7 +6680,7 @@ msgstr "Hide advanced options"
 msgid "Hide all"
 msgstr "Hide all"
 
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Hide any AI use"
 msgstr "Hide any AI use"
 
@@ -6655,7 +6688,6 @@ msgstr "Hide any AI use"
 msgid "Hide apps in your library"
 msgstr "Hide apps in your library"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Hide apps with any AI use"
 msgstr "Hide apps with any AI use"
@@ -6700,11 +6732,10 @@ msgstr "Hide list"
 msgid "Hide Minimize and Close when the window fills the display."
 msgstr "Hide Minimize and Close when the window fills the display."
 
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Hide mostly AI-generated"
 msgstr "Hide mostly AI-generated"
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
 msgid "Hide mostly AI-generated apps"
 msgstr "Hide mostly AI-generated apps"
@@ -7914,6 +7945,13 @@ msgstr "Keys & mouse"
 msgid "keys keyboard buttons shortcuts remap"
 msgstr "keys keyboard buttons shortcuts remap"
 
+#. Catalog filter for the kind of port: recomps, source ports or recreations
+#. Catalog filter for the kind of port: recomps, source ports or recreations
+#: ../../apps/launcher/src/App.tsx
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Kind"
+msgstr "Kind"
+
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Language"
 msgstr "Language"
@@ -8525,8 +8563,8 @@ msgstr "Main releases only"
 #. Verdict filter: most players said it runs poorly, with major issues
 #. Verdict on an app: most players said it runs poorly, with major issues
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Major issues"
@@ -8719,8 +8757,8 @@ msgstr "Minimize"
 #. Verdict filter: most players said it runs well, with minor issues
 #. Verdict on an app: most players said it runs well, with minor issues
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Minor issues"
@@ -8792,6 +8830,20 @@ msgstr "More"
 #: ../../apps/launcher/src/App.tsx
 msgid "More buttons"
 msgstr "More buttons"
+
+#. placeholder {0}: developer.name
+#: ../../apps/launcher/src/tv/views/Details.tsx
+msgid "More by {0}"
+msgstr "More by {0}"
+
+#: ../ui/src/catalog-filters.tsx
+msgid "More filters"
+msgstr "More filters"
+
+#. The More filters button, with how many of its filters are on
+#: ../ui/src/catalog-filters.tsx
+msgid "More filters, {count} on"
+msgstr "More filters, {count} on"
 
 #. A shelf at the foot of an app's page: the best rated apps for other games on its console
 #: ../ui/src/discover.tsx
@@ -9096,7 +9148,7 @@ msgid "Moving…"
 msgstr "Moving…"
 
 #. Download format filter: Windows .msi installer package
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "MSI"
 msgstr "MSI"
 
@@ -9932,7 +9984,7 @@ msgstr "Not played yet"
 msgid "Not rated"
 msgstr "Not rated"
 
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/index.tsx
 msgid "Not rated yet"
 msgstr "Not rated yet"
@@ -10206,6 +10258,10 @@ msgstr "Online multiplayer"
 msgid "Only available in Grid."
 msgstr "Only available in Grid."
 
+#: ../../apps/launcher/src/tv/views/Discover.tsx
+msgid "Only by {developer}"
+msgstr "Only by {developer}"
+
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Only each file's name, size and hash are sent. The file never leaves your computer."
 msgstr "Only each file's name, size and hash are sent. The file never leaves your computer."
@@ -10398,6 +10454,10 @@ msgstr "Opening folder…"
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "Opens Quiver Launcher when Windows starts."
 msgstr "Opens Quiver Launcher when Windows starts."
+
+#: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
+msgid "Opens quiverlauncher.com in your browser"
+msgstr "Opens quiverlauncher.com in your browser"
 
 #: ../../apps/launcher/src/tv/views/AppOptionsDrawer.tsx
 msgid "Opens the game's folder on the desktop"
@@ -10890,8 +10950,8 @@ msgstr "Player feedback"
 #. Catalog filter for what players say about an app
 #. Catalog filter for what players say about an app
 #. Catalog filter for what players say about an app
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Player reports"
 msgstr "Player reports"
 
@@ -10977,10 +11037,8 @@ msgstr "PNG, JPEG, WebP, GIF, or AVIF up to 5 MB. Cropped to a square."
 msgid "Pointing anywhere on a group's name row lights the group. Off, only its icon, name, number and arrow do."
 msgstr "Pointing anywhere on a group's name row lights the group. Off, only its icon, name, number and arrow do."
 
-#. A kind of project: a game brought to other platforms
 #. Project type: a game ported to another platform
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Port"
 msgstr "Port"
 
@@ -11136,8 +11194,8 @@ msgstr "Profile picture uploads aren't available right now."
 msgid "Profile pictures must be 5 MB or smaller."
 msgstr "Profile pictures must be 5 MB or smaller."
 
-#: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Project type"
 msgstr "Project type"
 
@@ -11736,6 +11794,16 @@ msgstr "Recently played first (press for A to Z)"
 msgid "Recently updated"
 msgstr "Recently updated"
 
+#. Catalog filter: ports made by recompiling the original game
+#: ../ui/src/catalog-filters.tsx
+msgid "Recomps"
+msgstr "Recomps"
+
+#. Catalog filter: ports that remake the game in a new engine
+#: ../ui/src/catalog-filters.tsx
+msgid "Recreations"
+msgstr "Recreations"
+
 #. A colour for a library group's background
 #: ../../apps/launcher/src/group.ts
 msgid "Red"
@@ -11930,6 +11998,7 @@ msgid "Remove every file in the download cache? Installed apps aren't affected."
 msgstr "Remove every file in the download cache? Installed apps aren't affected."
 
 #: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Remove filter {on}"
 msgstr "Remove filter {on}"
 
@@ -12390,8 +12459,8 @@ msgid "Run with"
 msgstr "Run with"
 
 #: ../../apps/launcher/src/feedback.tsx
-#: ../../apps/launcher/src/library.tsx
 #: ../../apps/launcher/src/tv/views/TvDetailsFeedback.tsx
+#: ../ui/src/catalog-filters.tsx
 #: ../ui/src/feedback.tsx
 #: ../ui/src/index.tsx
 msgid "Runs great"
@@ -12401,7 +12470,9 @@ msgstr "Runs great"
 msgid "Runs great ({runsCount})"
 msgstr "Runs great ({runsCount})"
 
+#. Catalog filter: the processors an app has downloads for
 #: ../ui/src/app-details.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Runs on"
 msgstr "Runs on"
 
@@ -12823,6 +12894,10 @@ msgstr "See changelog"
 msgid "See downloads"
 msgstr "See downloads"
 
+#: ../../apps/launcher/src/detail.tsx
+msgid "See everything by {name} in Discover"
+msgstr "See everything by {name} in Discover"
+
 #: ../../apps/launcher/src/library.tsx
 msgid "See it in the catalog"
 msgstr "See it in the catalog"
@@ -13045,10 +13120,12 @@ msgstr "Settings pages and parts"
 msgid "Settings sections"
 msgstr "Settings sections"
 
+#. Catalog filter: how much there is to do before an app runs
 #. Collapsible section inside Manage → My installation
 #. Heading in Settings → Quiver App → Restore and Reset
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/settings-page.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Setup"
 msgstr "Setup"
 
@@ -13835,6 +13912,11 @@ msgstr "Sounds"
 msgid "Source"
 msgstr "Source"
 
+#. Catalog filter: ports made from a game's source code, decompilations too
+#: ../ui/src/catalog-filters.tsx
+msgid "Source ports"
+msgstr "Source ports"
+
 #. On-screen keyboard: the space bar, and the controller hint that types a space
 #. On-screen keyboard: the space bar, and the controller hint that types a space
 #: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
@@ -13885,8 +13967,7 @@ msgid "Stable"
 msgstr "Stable"
 
 #. Project type
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Standalone game"
 msgstr "Standalone game"
 
@@ -15279,10 +15360,8 @@ msgstr "Too few"
 msgid "Too many attempts. Wait a moment and try again."
 msgstr "Too many attempts. Wait a moment and try again."
 
-#. A kind of project
 #. Project type
-#: ../../apps/launcher/src/App.tsx
-#: ../../apps/launcher/src/library.tsx
+#: ../ui/src/catalog-filters.tsx
 msgid "Tool"
 msgstr "Tool"
 
@@ -16699,6 +16778,20 @@ msgstr "Withdrawn:"
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Working…"
 msgstr "Working…"
+
+#. Processor filter: 64-bit Intel and AMD processors
+#: ../ui/src/catalog-filters.tsx
+msgid "x64"
+msgstr "x64"
+
+#: ../ui/src/catalog-filters.tsx
+msgid "x64 is most PCs and Intel Macs. ARM64 is Apple silicon Macs, Windows on ARM, and most phones and Android handhelds."
+msgstr "x64 is most PCs and Intel Macs. ARM64 is Apple silicon Macs, Windows on ARM, and most phones and Android handhelds."
+
+#. Processor filter: older 32-bit Intel and AMD processors
+#: ../ui/src/catalog-filters.tsx
+msgid "x86 (32-bit)"
+msgstr "x86 (32-bit)"
 
 #: ../ui/src/membership.tsx
 msgid "Yearly"

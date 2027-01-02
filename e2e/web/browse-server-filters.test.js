@@ -10,7 +10,8 @@ import { openApp, stop } from "./app.js";
 let s, page;
 
 before(async () => {
-  s = await openApp();
+  // More than a page of apps, none rated or with a file, so the filters are the site's to answer.
+  s = await openApp({ prepare: (api) => api.addApps(30, () => ({ consoles: ["n64"], recommended: 0, reviewCount: 0 })) });
   ({ page } = s);
 });
 
@@ -39,12 +40,9 @@ test("Player reports and Download format filters query /api/v1/apps directly and
   await s.until(async () => (await page.locator("article[data-slug]").count()) > 0);
   const releasesBefore = releaseRequests().length;
 
-  // Open the Filters bar and select a single verdict ("Doesn't run").
-  await page.locator(".browse-bar .search-filters").click();
-  await page.getByRole("button", { name: /Player reports/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Doesn't run" }).click();
-  // Close the menu by clicking the pill button again.
-  await page.getByRole("button", { name: /Player reports/ }).click();
+  // Open More filters and select a single verdict ("Doesn't run").
+  await page.getByRole("button", { name: /^More filters/ }).click();
+  await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "Doesn't run" }).click();
 
   await s.until(async () => {
     const slugs = await shownSlugs();
@@ -54,9 +52,7 @@ test("Player reports and Download format filters query /api/v1/apps directly and
   assert.equal(appRequests().at(-1)?.searchParams.get("verdicts"), null);
 
   // Add a second verdict ("Runs great") -> plural `verdicts=runs,broken` (or `broken,runs`).
-  await page.getByRole("button", { name: /Player reports/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Runs great" }).click();
-  await page.getByRole("button", { name: /Player reports/ }).click();
+  await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "Runs great" }).click();
 
   await s.until(async () => (await shownSlugs()).length === 3);
   assert.deepEqual(
@@ -69,9 +65,7 @@ test("Player reports and Download format filters query /api/v1/apps directly and
   );
 
   // Combine with a single Download format ("Flatpak") -> only Tampered Port matches.
-  await page.getByRole("button", { name: /Download format/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Flatpak" }).click();
-  await page.getByRole("button", { name: /Download format/ }).click();
+  await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "Flatpak" }).click();
 
   await s.until(async () => {
     const slugs = await shownSlugs();
@@ -80,9 +74,7 @@ test("Player reports and Download format filters query /api/v1/apps directly and
   assert.equal(appRequests().at(-1)?.searchParams.get("format"), "flatpak");
 
   // Add AppImage -> plural `formats` returns Test Port + Tampered Port.
-  await page.getByRole("button", { name: /Download format/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: "AppImage" }).click();
-  await page.getByRole("button", { name: /Download format/ }).click();
+  await page.getByRole("region", { name: "More filters" }).getByRole("button", { name: "AppImage" }).click();
 
   await s.until(async () => {
     const slugs = await shownSlugs();

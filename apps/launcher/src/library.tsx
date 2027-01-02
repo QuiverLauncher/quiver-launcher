@@ -10,12 +10,12 @@
 import { createContext, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type KeyboardEvent as KeyEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ListVideo, Folder, Pin, CalendarPlus, CalendarArrowUp, CalendarArrowDown, PackageCheck, Timer, RefreshCw, ArrowDownAZ, Gamepad2, Star, History, ArrowUpDown, Filter, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Clock, CloudDownload, Compass, Eye, EyeOff, HardDrive, Library, List, ListPlus, MoreHorizontal, PanelLeft, PanelTop, Play, Plus, SlidersHorizontal, X } from "lucide-react";
-import { msg, plural, t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { Plural, Trans } from "@lingui/react/macro";
-import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@quiverlauncher/i18n";
-import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
+import { GENRES, RELEASE_FORMATS, VERDICTS, listSlug, listUrl, ratingVerdict, type Entry, type Genre, type ProjectType, type ReleaseFormat, type SharedList, type Verdict } from "@quiverlauncher/api";
 import { Artwork, OS_NAMES, PlatformIcons, SourcedImage, heroSources, tagLabel, uniqueTags } from "@quiverlauncher/ui";
+import { AI_LABELS, PROJECT_TYPE_LABELS, RELEASE_FORMAT_LABELS, VERDICT_LABELS } from "@quiverlauncher/ui/catalog-filters";
 import { GENRE_LABELS, genreLabel } from "@quiverlauncher/ui/game";
 import { getTogether, hasUpdate, updateFor, updatesWithSetup, useLauncher, versionKnown, type LibraryItem } from "./store";
 import { leftOutOfUpdateAll, updateAllLabel } from "./downloads";
@@ -117,30 +117,6 @@ const fromPlaylist = (c: Collection): Filters => ({
   installed: c.installed,
   managed: c.managed,
 });
-const PROJECT_TYPES: Record<string, MessageDescriptor> = {
-  port: msg({ message: "Port", comment: "Project type: a game ported to another platform" }),
-  tool: msg({ message: "Tool", comment: "Project type" }),
-  emulator: msg({ message: "Emulator", comment: "Project type" }),
-  game: msg({ message: "Standalone game", comment: "Project type" }),
-};
-const VERDICT_LABELS: Record<Verdict, MessageDescriptor> = {
-  runs: msg`Runs great`,
-  minor: msg({ message: "Minor issues", comment: "Verdict filter: most players said it runs well, with minor issues" }),
-  major: msg({ message: "Major issues", comment: "Verdict filter: most players said it runs poorly, with major issues" }),
-  broken: msg`Doesn't run`,
-  unrated: msg`Not rated yet`,
-};
-const RELEASE_FORMAT_LABELS: Record<ReleaseFormat, MessageDescriptor> = {
-  archive: msg({ message: "Archive (.zip, .7z, .tar)", comment: "Download format filter: compressed archive files" }),
-  exe: msg({ message: "EXE", comment: "Download format filter: Windows .exe executable or installer" }),
-  msi: msg({ message: "MSI", comment: "Download format filter: Windows .msi installer package" }),
-  appimage: msg({ message: "AppImage", comment: "Download format filter: Linux AppImage package" }),
-  flatpak: msg({ message: "Flatpak", comment: "Download format filter: Linux Flatpak bundle" }),
-  dmg: msg({ message: "DMG", comment: "Download format filter: macOS .dmg disk image" }),
-  apk: msg({ message: "APK", comment: "Download format filter: Android .apk package" }),
-};
-const AI: Record<string, MessageDescriptor> = { "no-generated": msg`Hide mostly AI-generated`, "no-ai": msg`Hide any AI use` };
-
 export function LibraryPage({
   onOpen,
   onBrowse,
@@ -2501,11 +2477,11 @@ export function filterLabel(key: "console" | "projectType" | "verdict" | "format
     const brand = value.slice(6);
     return brand === "OtherPlatforms" ? t`All other platforms` : t`All ${brand}`;
   }
-  if (key === "projectType") return PROJECT_TYPES[value] ? i18n._(PROJECT_TYPES[value]) : value;
+  if (key === "projectType") return PROJECT_TYPE_LABELS[value as ProjectType] ? i18n._(PROJECT_TYPE_LABELS[value as ProjectType]) : value;
   if (key === "verdict") return VERDICT_LABELS[value as Verdict] ? i18n._(VERDICT_LABELS[value as Verdict]) : value;
   if (key === "format") return RELEASE_FORMAT_LABELS[value as ReleaseFormat] ? i18n._(RELEASE_FORMAT_LABELS[value as ReleaseFormat]) : value;
   if (key === "genre") return GENRE_LABELS[value as Genre] ? i18n._(GENRE_LABELS[value as Genre]) : genreLabel(value);
-  if (key === "ai") return AI[value] && i18n._(AI[value]);
+  if (key === "ai") return AI_LABELS[value as keyof typeof AI_LABELS] && i18n._(AI_LABELS[value as keyof typeof AI_LABELS]);
   if (key === "installed") return value === "yes" ? t`Installed` : t`Not installed`;
   if (key === "managed") return value === "manual" ? t`Manually managed` : t`Managed by Quiver`;
   if (key === "hidden") return value === "only" ? t`Hidden apps only` : t`Hidden apps shown`;
@@ -2536,7 +2512,7 @@ export function consoleOptions(consoles: { id: string; name: string; brand: stri
 }
 
 /** The project types to pick from. */
-export const projectTypeOptions = (): MultiOption[] => Object.entries(PROJECT_TYPES).map(([value, name]) => ({ value, label: i18n._(name) }));
+export const projectTypeOptions = (): MultiOption[] => Object.entries(PROJECT_TYPE_LABELS).map(([value, name]) => ({ value, label: i18n._(name) }));
 
 /** The player-report verdicts to pick from (Browse and Library). */
 export const verdictOptions = (): MultiOption[] => VERDICTS.map((value) => ({ value, label: i18n._(VERDICT_LABELS[value]) }));
@@ -2671,9 +2647,9 @@ function FilterFields({
 /**
  * One filter as a compact dropdown: tinted, with its own remove button, while
  * it's on (`on` names it for the button), as in the library's and the
- * catalog's filter rows.
+ * catalog's filter rows. With no `onClear` it's only tinted: what's on has a chip elsewhere, with the button (Browse).
  */
-export function FilterPill({ on, onClear, children, split }: { on?: string; onClear: () => void; children: ReactNode; split?: boolean }) {
+export function FilterPill({ on, onClear, children, split }: { on?: string; onClear?: () => void; children: ReactNode; split?: boolean }) {
   const selectBase =
     "[&>select]:h-full [&>select]:max-w-[260px] [&>select]:cursor-pointer [&>select]:appearance-none [&>select]:rounded-full [&>select]:border-0 [&>select]:bg-transparent [&>select]:pl-3 [&>select]:text-[13px] [&>select]:text-ellipsis [&>select]:[field-sizing:content] [&>select]:focus-visible:outline-none";
   // Split: the dropdown stays plain, its name on it; what's chosen is a light blue pill after it, to remove.
@@ -2698,12 +2674,12 @@ export function FilterPill({ on, onClear, children, split }: { on?: string; onCl
     <span
       className={`pill relative inline-flex h-[30px] items-center rounded-full border transition-colors duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${selectBase} ${
         on
-          ? "on border-accent bg-accent-soft text-strong [&>select]:pr-0.5 [&>select]:font-medium"
+          ? `on border-accent bg-accent-soft text-strong [&>select]:font-medium ${onClear ? "[&>select]:pr-0.5" : "[&>select]:pr-7"}`
           : "border-line bg-panel text-text-2 focus-within:border-line-strong hover:border-line-strong [.sidebar-filters_&]:bg-raised [#library-filters_&]:focus-within:border-line [#library-filters_&]:focus-within:bg-field-hover [#library-filters_&]:hover:border-line [#library-filters_&]:hover:bg-field-hover [&>select]:pr-7"
       }`}
     >
       {children}
-      {on ? (
+      {on && onClear ? (
         <button type="button" className="pill-clear mr-1 ml-0.5 grid size-[22px] shrink-0 place-items-center rounded-full text-text-2 hover:bg-accent-soft hover:text-strong focus-visible:bg-accent-soft focus-visible:text-strong focus-visible:outline-offset-0" aria-label={t`Remove filter ${on}`} onClick={onClear}>
           <X size={12} />
         </button>
@@ -2739,7 +2715,7 @@ export function MultiPill({
   text: string;
   split?: boolean;
   on?: string;
-  onClear: () => void;
+  onClear?: () => void;
   options: MultiOption[];
   picked: readonly string[];
   onChange: (picked: string[]) => void;
@@ -2768,7 +2744,7 @@ export function MultiPill({
         label={`${label}: ${text}`}
         panelLabel={label}
         role="menu"
-        className={`pill-button inline-flex h-full max-w-[260px] cursor-pointer items-center rounded-full border-0 bg-transparent pl-3 text-[13px] text-inherit focus-visible:outline-none ${on && !split ? "pr-0.5 font-medium" : "pr-7"}`}
+        className={`pill-button inline-flex h-full max-w-[260px] cursor-pointer items-center rounded-full border-0 bg-transparent pl-3 text-[13px] text-inherit focus-visible:outline-none ${on && !split ? (onClear ? "pr-0.5 font-medium" : "pr-7 font-medium") : "pr-7"}`}
         panel="pill-menu min-w-[200px]"
         icon={<span className="pill-text truncate">{text}</span>}
       >

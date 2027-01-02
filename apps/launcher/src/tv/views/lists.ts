@@ -1,5 +1,4 @@
 /** What Discover and Downloads list, and the remembered release file. Pure. */
-import { canonicalGenres, type Genre } from "@quiverlauncher/api";
 import { inLibraryView, isInstalled, type TvApp } from "../bridge";
 import { isBusy } from "./tileActions";
 import { compareApps, type LibrarySort, type SortFacts } from "../../sort";
@@ -36,24 +35,21 @@ export type LibraryFilter = "notInLibrary" | "inLibrary" | "all";
  * of them that were in the library already (uninstalled and kept), which stay among the
  * library's games ahead of the catalog's, whether or not a catalog page lists them.
  * `library` is the library as TV mode shows it; `catalog` the catalog's pages
- * (asked for the chosen consoles where the catalog could narrow to them), seen as apps.
- * `consoles`: the console chosen, or those a maker or kind narrows to; null is any.
+ * seen as apps, which it narrowed itself: they're a part of its list, so nothing is filtered out of them here.
+ * `matches`: Discover's filters on a library game, all of which are at hand.
  */
 export function discoverApps(
   library: readonly TvApp[],
   catalog: readonly TvApp[],
   filter: LibraryFilter,
-  consoles: ReadonlySet<string> | null,
+  matches: (app: TvApp) => boolean = () => true,
   kept: ReadonlySet<string> = new Set(),
   keptMine: ReadonlySet<string> = new Set(),
-  genres: ReadonlySet<Genre> | null = null,
 ): TvApp[] {
   const ids = new Set(library.map((a) => a.id));
-  const onConsole = (a: TvApp) => !consoles || (a.basedOn !== undefined && consoles.has(a.basedOn)) || a.consoles.some((c) => consoles.has(c));
-  const onGenre = (a: TvApp) => !genres || canonicalGenres(a.entry.genres).some((g) => genres.has(g));
   // The library's: not in its tabs, or got here from among them. The catalog's: not in the library, or got here from it.
-  const mine = library.filter((a) => onConsole(a) && onGenre(a) && (keptMine.has(a.id) || (!kept.has(a.id) && !inLibraryView(a))));
-  const theirs = catalog.filter((a) => onConsole(a) && onGenre(a) && (!ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id))));
+  const mine = library.filter((a) => matches(a) && (keptMine.has(a.id) || (!kept.has(a.id) && !inLibraryView(a))));
+  const theirs = catalog.filter((a) => !ids.has(a.id) || (kept.has(a.id) && !keptMine.has(a.id)));
   if (filter === "inLibrary") return mine;
   if (filter === "notInLibrary") return theirs;
   return [...mine, ...theirs];

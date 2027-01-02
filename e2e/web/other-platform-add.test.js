@@ -21,7 +21,6 @@ const open = () =>
 // Discover shows what this computer runs at first: Windows' apps too, as the player asks for them.
 const discover = async (page) => {
   await page.getByRole("button", { name: /^Discover ?\d*$/ }).click();
-  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("button", { name: /^Platform: / }).click();
   await page.getByRole("menu", { name: "Platform" }).getByRole("menuitemcheckbox", { name: "Windows" }).click();
   await page.keyboard.press("Escape");
