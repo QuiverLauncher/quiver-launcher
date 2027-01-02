@@ -43,6 +43,7 @@ import { reportMissedPrograms, startPatterns } from "./start-programs";
 import { reportInstalledSize } from "./installed-size";
 import { finishMove, inLineAfter, inLineBefore, inPlaylists, listedNow, mergedItem, movedInstall, movedLibrary, moveListing, movedSettings, sentAfter, unfinished, unmet, withMoved, type Replacement, type Unchecked, type Unfinished } from "./move-listing";
 import { folderBeforePlay, putConfirmed } from "./sync-folder";
+import { correctionOf } from "./save-correction";
 import { useSaveFolderAsk, type SaveFolderAsk } from "./save-folder-ask";
 import { beforePlay, onSent, retries, sendBackup, sendConfirmed, sendCurrent, type CloudApi, type Conflict, type ConfirmPlaces } from "./cloud-saves";
 import { activate, pick, type Language } from "@quiverlauncher/i18n";
@@ -3071,6 +3072,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     nameOf: (id) => forUsage.current.catalog[id]?.projectName ?? forUsage.current.installs[id]?.folder ?? id,
     busy: () => starting.current.size > 0,
     settled: (id) => void saveFolderSettled.current(id).catch(() => {}),
+    correction: (id, info) => correctionOf(id, forUsage.current.catalog[id], info, config.os),
   });
   const askSaveFolder = useRef(saveFolderAsk.look);
   askSaveFolder.current = saveFolderAsk.look;

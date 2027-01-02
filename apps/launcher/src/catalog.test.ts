@@ -174,6 +174,29 @@ test("where an app saved is reported by its catalog id, else its slug", async ()
   await expect(client.saveLocations({ slug: "gone" }, { ...report, places: [...report.places] })).rejects.toSatisfy((e) => e instanceof ApiError && e.status === 404);
 });
 
+test("a wrong save folder is reported once, of one host, with nothing but the report", async () => {
+  const sent: { url: string; init?: RequestInit }[] = [];
+  let status = 202;
+  const fetch = (async (url: string, init?: RequestInit) => {
+    sent.push({ url, init });
+    if (!status) throw new TypeError("offline");
+    return new Response(JSON.stringify({ status: "noted" }), { status });
+  }) as typeof globalThis.fetch;
+  const report = { os: "windows" as const, from: "catalog" as const, places: ["app/b", "app/a"], chosen: null };
+  const client = createClient("https://api.test", { fetch });
+  await client.saveCorrection({ slug: "game", catalogId: "qcat_1" }, report);
+  await client.saveCorrection({ slug: "game" }, report);
+  expect(sent.map((s) => s.url)).toEqual(["https://api.test/catalog-entries/qcat_1/save-correction", "https://api.test/apps/game/save-correction"]);
+  expect(sent[0]!.init).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) });
+  expect(Object.keys(sent[0]!.init!.headers!)).toEqual(["Content-Type"]);
+  // The default address has a second host, which other calls ask after a failure.
+  for (status of [500, 499, 404, 200, 0]) {
+    sent.length = 0;
+    await expect(createClient(undefined, { fetch }).saveCorrection({ slug: "game" }, report)).rejects.toThrow();
+    expect(sent.length).toBe(1);
+  }
+});
+
 test("a missing start program is reported by the app's catalog id, else its slug", async () => {
   const sent: { url: string; method?: string; body: unknown }[] = [];
   const fetch = (async (url: string, init?: RequestInit) => {
