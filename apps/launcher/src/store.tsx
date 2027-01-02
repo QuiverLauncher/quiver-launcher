@@ -42,8 +42,9 @@ import { reportSaveLocations, reportSaveWarning, savesChanged, savesOf, savesOn,
 import { reportMissedPrograms, startPatterns } from "./start-programs";
 import { reportInstalledSize } from "./installed-size";
 import { finishMove, inLineAfter, inLineBefore, inPlaylists, listedNow, mergedItem, movedInstall, movedLibrary, moveListing, movedSettings, sentAfter, unfinished, unmet, withMoved, type Replacement, type Unchecked, type Unfinished } from "./move-listing";
-import { folderBeforePlay } from "./sync-folder";
-import { beforePlay, onSent, retries, sendBackup, sendCurrent, type CloudApi, type Conflict, type ConfirmPlaces } from "./cloud-saves";
+import { folderBeforePlay, putConfirmed } from "./sync-folder";
+import { useSaveFolderAsk, type SaveFolderAsk } from "./save-folder-ask";
+import { beforePlay, onSent, retries, sendBackup, sendConfirmed, sendCurrent, type CloudApi, type Conflict, type ConfirmPlaces } from "./cloud-saves";
 import { activate, pick, type Language } from "@quiverlauncher/i18n";
 import { providerFetch } from "./provider-fetch";
 import { BatchedLookupQueue } from "./update-lookup-queue";
@@ -432,6 +433,10 @@ export type Launcher = {
   savesPlaces: { name: string; places: Parameters<ConfirmPlaces>[0]; answer: (ok: boolean) => void } | null;
   /** Asks the player whether a backup of `name`'s saves may be put in those folders. */
   confirmSavePlaces: (name: string) => ConfirmPlaces;
+  /** With "Ask me before using a save folder" on: the app that closed, whose save folder the player is asked about (save-folder-prompt.tsx, tv/programs/SaveFolderPrompt.tsx). */
+  saveFolderAsk: SaveFolderAsk | null;
+  /** The player confirmed or chose an app's save folder: its saves as they are now are backed up, and sent where backups go. */
+  saveFolderSettled: (id: string) => Promise<void>;
   /** The app whose backup found the account full: asked about once, until a backup gets there again (App.tsx's SavesFullPrompt). Null closes it. */
   savesFull: string | null;
   closeSavesFull: () => void;
@@ -2323,6 +2328,8 @@ export type Settings = {
   telemetryNoticeSeen?: boolean;
   /** Cloud saves switched off for every app: save backups stay on this computer (cloud-saves.ts). */
   cloudSavesOff?: boolean;
+  /** The player confirms the folder an app saves in, after it closes, before its backups leave this computer (save-folder-ask.ts; lib.rs reads it too). */
+  askSaveFolder?: boolean;
   /** The player was told their cloud saves are full; not told again until a backup gets there. */
   cloudFullTold?: boolean;
   /** A folder of the player's own that save backups are also kept in, for Dropbox, OneDrive or Syncthing to sync (sync-folder.ts). */
@@ -2997,7 +3004,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   /** Keeps a backup that was just made in the sync folder too. Never waited for by Play; resolves once it's there, or failed. */
   const sendToFolder = (id: string, install: Install, made: SaveBackup) => {
     const folder = forUsage.current.settings.syncFolder;
-    if (!folder || !savesOnComputer(config.os) || install.unfinishedMove) return Promise.resolve();
+    if (made.unconfirmed || !folder || !savesOnComputer(config.os) || install.unfinishedMove) return Promise.resolve();
     const of = savesOf(id, install, forUsage.current.catalog[id]);
     const put = async () => {
       if (install.movedFrom) {
@@ -3019,7 +3026,7 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   const sendToCloud = (id: string, install: Install, made: SaveBackup | null | undefined): Promise<unknown> => {
     const folder = made ? sendToFolder(id, install, made) : Promise.resolve();
     const api = made && cloudNow.current(id);
-    if (!api || !made) return folder;
+    if (!api || !made || made.unconfirmed) return folder;
     const cloud = native
       .savesCloud(savesOf(id, install, forUsage.current.catalog[id]))
       .then(async (state) => (state.off || state.hold || (await unmet(install, state.synced, async () => (await api.mine(id))?.copies)) ? null : sendBackup(savesOf(id, install, forUsage.current.catalog[id]), id, made, { api, native })))
@@ -3039,6 +3046,34 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     if (install.movedFrom && (await unmet(install, (await native.savesCloud(of)).synced, async () => (await api.mine(id))?.copies))) return null;
     return sendCurrent(of, id, { api, native }).finally(() => savesChanged(id));
   });
+  const saveFolderSettled = useRef(async (id: string) => {
+    const { installs, catalog, settings } = forUsage.current;
+    const install = installs[id];
+    if (!install || install.unfinishedMove) return;
+    const entry = catalog[id];
+    const of = savesOf(id, install, entry);
+    const api = cloudNow.current(id);
+    await native.savesBackup(of, "manual").catch(() => null);
+    savesChanged(id);
+    await Promise.all([
+      settings.syncFolder && putConfirmed(of, entry ?? {}, settings.syncFolder, { native }).catch(() => null),
+      api && entry && sendConfirmed(of, entry, { api, native }).catch(() => null),
+    ]);
+    savesChanged(id);
+  });
+  const saveFolderAsk = useSaveFolderAsk({
+    on: savesOnComputer(config.os) && Boolean(settings.askSaveFolder),
+    tv: () => bigTvOn(forUsage.current.settings, config),
+    apps: () =>
+      Object.entries(forUsage.current.installs)
+        .filter(([, install]) => !install.unfinishedMove)
+        .map(([id, install]) => savesOf(id, install, forUsage.current.catalog[id])),
+    nameOf: (id) => forUsage.current.catalog[id]?.projectName ?? forUsage.current.installs[id]?.folder ?? id,
+    busy: () => starting.current.size > 0,
+    settled: (id) => void saveFolderSettled.current(id).catch(() => {}),
+  });
+  const askSaveFolder = useRef(saveFolderAsk.look);
+  askSaveFolder.current = saveFolderAsk.look;
   const cloudCatchUp = useRef(() => {
     for (const id of noRoomFor.current) void sendNow.current(id).catch(() => {});
   });
@@ -3096,11 +3131,12 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
           ? native.savesPlayed(savesOf(id, install, catalog[id])).then(
               (made) => {
                 if (made) savesChanged(id);
+                askSaveFolder.current();
                 tellCatalog(id, install, true);
                 return sendToCloud(id, install, made);
               },
               // Refused as too big to be saves, say: the catalog hears of that too.
-              () => tellCatalog(id, install, false),
+              () => (askSaveFolder.current(), tellCatalog(id, install, false)),
             )
           : Promise.resolve();
       // A Quiver a shortcut started quits once they're sent (shortcut_play.rs).
@@ -4884,6 +4920,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
     preparing,
     savesPlaces,
     confirmSavePlaces: (name) => (places) => new Promise((resolve) => setSavesPlaces({ name, places, answer: (ok) => (setSavesPlaces(null), resolve(ok)) })),
+    saveFolderAsk: saveFolderAsk.asked,
+    saveFolderSettled: (id) => saveFolderSettled.current(id),
     savesFull,
     closeSavesFull: () => setSavesFull(null),
     cloudCatchUp: () => cloudCatchUp.current(),
@@ -5723,6 +5761,8 @@ function LauncherState({ saved, children }: { saved: Saved; children: ReactNode 
   value.play = async (id, ...how) => {
     const start = { id: listedNow(id, settings.movedApps, installs) };
     starting.current.add(start);
+    // No question while an app runs: it comes back once this one has closed.
+    saveFolderAsk.aside();
     try {
       // Just started, and its backups are still being put in place. What can't be finished is never in the way.
       if (installs[start.id]?.unfinishedMove) await settling.current;

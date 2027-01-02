@@ -93,6 +93,7 @@ import { browseShown, gamesOfHidden, gamesShown, hiddenMatches, leftOutOf, sortG
 import { BrowseTickArea, TickableCard } from "./browse-ticking";
 import { appSteps, listAt, stepBy, type AppList, type Step, type StepApp } from "./app-list";
 import { EasySetupPanel, OwnCopyChips } from "./own-copy-setup";
+import { SaveFolderPrompt } from "./save-folder-prompt";
 import { savedNarrowing, savedSort } from "./catalog-defaults";
 import { LinuxBuildNotice, LinuxBuildStrip } from "./linux-build-ui";
 import { ShareSetupPrompt, useShareSetup } from "./share-setup-ui";
@@ -1112,6 +1113,7 @@ export function App() {
       <AddFilesPrompt />
       <ChangeVersion />
       {!bigTv && <ProgramPrompt />}
+      {!bigTv && <SaveFolderPrompt />}
       {!bigTv && <SavesFullPrompt onFreeUp={() => open({ kind: "settings", section: "cloud" })} />}
     </div>
     </DiscussionNavProvider>
