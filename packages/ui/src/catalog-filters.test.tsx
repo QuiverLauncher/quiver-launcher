@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CatalogFilters } from "@quiverlauncher/api";
+import type { CatalogFilters, CatalogOffers } from "@quiverlauncher/api";
 import {
-  ActiveFilterChips, CategoryTabs, FilterSheet, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, SubtypePills, activeFilters, moreFilterGroups, typeName,
+  ActiveFilterChips, CategoryTabs, FilterSheet, GroupByGameToggle, MoreFiltersButton, MoreFiltersPanel, SubtypePills, activeFilters, moreFilterGroups, panelFiltersOn, typeName,
   type FilterGroup,
 } from "./catalog-filters";
 
@@ -13,11 +13,15 @@ const names = { system: (id: string) => ({ n64: "Nintendo 64", "maker:Sega": "Al
 describe("activeFilters", () => {
   const all: CatalogFilters = {
     consoles: ["n64", "maker:Sega"], genres: ["rpg"], archs: ["arm64"], formats: ["flatpak"], setup: "easy", ai: "no-ai", verdicts: ["runs", "minor"], developer: "hm64",
+    features: ["retroachievements", "portable"], vr: "supported", dualScreen: "supported", excludeFeatures: ["vr-only", "dual-screen-only"],
   };
   it("names every filter that's on", () => {
     expect(activeFilters(all, { ...names, platform: "Linux" }).map((f) => f.label)).toEqual([
-      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Linux ARM64", "Flatpak", "Easy setup", "Hide any AI use", "Runs great", "Minor issues",
+      "By Harbour Masters", "Nintendo 64", "All Sega", "RPG", "Linux ARM64", "Flatpak", "Easy setup",
+      "RetroAchievements", "Portable", "Supports VR / XR", "Supports dual screen", "Hide VR only", "Hide dual screen only", "Hide any AI use", "Runs great", "Minor issues",
     ]);
+    // Everything but the developer, console and genre, which are out of the panel; the two verdicts are one filter.
+    expect(panelFiltersOn(all)).toBe(11);
     expect(activeFilters({ archs: ["arm64"] }, names)[0]!.label).toBe("ARM64");
   });
   it("names each of Games' subtypes, the tab only where it isn't seen, and a mix no tab has always", () => {
@@ -48,15 +52,15 @@ describe("activeFilters", () => {
 });
 
 describe("MoreFiltersPanel", () => {
-  const show = (filters: CatalogFilters, archs?: ("x64" | "arm64")[]) => {
+  const show = (filters: CatalogFilters, architectures?: ("x64" | "arm64")[], more?: CatalogOffers) => {
     const onChange = vi.fn();
-    render(<MoreFiltersPanel id="more" groups={moreFilterGroups(filters, onChange, { archs })} />);
+    render(<MoreFiltersPanel id="more" groups={moreFilterGroups(filters, onChange, { architectures, ...more })} />);
     const press = (group: string, name: string) => fireEvent.click(within(screen.getByRole("group", { name: group })).getByRole("button", { name }));
     return { onChange, press };
   };
   it("has the processors first, and only those the site can filter by", () => {
     show({}, ["x64", "arm64"]);
-    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Setup", "Reviews", "AI use"]);
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Runs on", "Download format", "Features", "Reviews", "AI use"]);
     expect(within(screen.getByRole("group", { name: "Runs on" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["x64", "ARM64"]);
     cleanup();
     show({});
@@ -70,6 +74,25 @@ describe("MoreFiltersPanel", () => {
     expect(onChange.mock.lastCall![0].formats).toBeUndefined();
     press("AI use", "Hide mostly AI-generated");
     expect(onChange.mock.lastCall![0].ai).toBe("no-generated");
+  });
+  it("has a feature, and VR and dual screen a line each, only where the site can answer", () => {
+    const buttons = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((b) => b.textContent);
+    show({});
+    expect(buttons("Features")).toEqual(["Easy setup"]);
+    cleanup();
+    const features = ["retroachievements", "portable", "vr-only", "dual-screen-only"] as const;
+    show({}, [], { features: [...features] });
+    expect([buttons("Features"), buttons("VR / XR"), buttons("Dual screen")]).toEqual([["Easy setup", "RetroAchievements", "Portable"], ["Hide VR only"], ["Hide dual screen only"]]);
+    cleanup();
+    const { onChange, press } = show({ vr: "supported", setup: "easy", features: ["portable"] }, [], { features: [...features], vr: ["supported"], dualScreen: ["supported"] });
+    press("VR / XR", "Hide VR only");
+    expect(onChange.mock.lastCall![0]).toMatchObject({ vr: "supported", excludeFeatures: ["vr-only"] });
+    press("Dual screen", "Supports it");
+    expect(onChange.mock.lastCall![0]).toMatchObject({ vr: "supported", dualScreen: "supported", excludeFeatures: undefined });
+    press("Features", "RetroAchievements");
+    expect(onChange.mock.lastCall![0]).toMatchObject({ setup: "easy", features: ["retroachievements", "portable"] });
+    press("Features", "Easy setup");
+    expect(onChange.mock.lastCall![0]).toMatchObject({ setup: undefined, features: ["portable"] });
   });
   it("holds back a long list's rest, but not what's picked in it, and stops at the most it takes", () => {
     const systems: FilterGroup = { id: "s", label: "System", options: ["a", "b", "c", "d"].map((value) => ({ value, label: value })), picked: ["d"], short: 2, max: 1, onChange: vi.fn() };

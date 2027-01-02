@@ -84,14 +84,16 @@ type Rated = Pick<GameCatalogItem, "recommended" | "reportIssues" | "reportMinor
 const score = (e: Rated) => ratingScore(e);
 const under = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Games in the order the site's catalog has them for `sort` (quiverlauncher.com's convex/catalogGames.ts), ties too. */
-export function sortGames(games: GameCatalogItem[], sort: GameCatalogSort): GameCatalogItem[] {
+/** Games in the order the site's catalog has them for `sort` (quiverlauncher.com's convex/catalogGames.ts), ties too. `starsOf`: an app's stars by its id, which a game doesn't say. */
+export function sortGames(games: GameCatalogItem[], sort: GameCatalogSort, starsOf: (app: string) => number = () => 0): GameCatalogItem[] {
   const newest = (a: GameCatalogItem, b: GameCatalogItem) => b.addedAt - a.addedAt || under(b.id, a.id);
   const rated = (a: GameCatalogItem, b: GameCatalogItem) => score(b) - score(a) || newest(a, b);
+  const stars = (game: GameCatalogItem) => Math.max(0, ...(waysOf(game) ?? []).map(starsOf));
   const by: Record<GameCatalogSort, (a: GameCatalogItem, b: GameCatalogItem) => number> = {
     added: newest,
     updated: (a, b) => (b.lastReleaseAt ?? 0) - (a.lastReleaseAt ?? 0) || newest(a, b),
     rating: rated,
+    stars: (a, b) => stars(b) - stars(a) || newest(a, b),
     name: (a, b) => under(a.title.toLowerCase(), b.title.toLowerCase()) || under(a.id, b.id),
     ways: (a, b) => b.appCount - a.appCount || rated(a, b),
   };

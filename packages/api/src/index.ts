@@ -18,7 +18,7 @@ export type Os = "windows" | "linux" | "macos" | "android" | "ios" | "unknown";
 export type Architecture = "x64" | "x86" | "arm64" | "arm" | "universal" | "unknown";
 export type ProjectType = "port" | "tool" | "emulator" | "game";
 export * from "./catalog-filters";
-import { setListFilter, type Arch, type PortKind, type ReleaseFormat, type Verdict } from "./catalog-filters";
+import { asksSite, setFeatureFilters, setListFilter, type Arch, type Feature, type PortKind, type ReleaseFormat, type SORTS, type Verdict } from "./catalog-filters";
 export { GENRES, canonicalGenre, canonicalGenres, genreBits, primaryGenre, type Genre } from "./genres";
 export { BLOCKED_WEBSITE_HOSTS, cleanWebsiteUrl, isBlockedWebsiteUrl } from "./website-policy";
 import type { Genre } from "./genres";
@@ -653,7 +653,7 @@ export type ReleaseStatus = {
 
 export type Page<T> = { items: T[]; nextCursor: string | null; isDone: boolean };
 
-export type Sort = "added" | "updated" | "rating" | "name";
+export type Sort = (typeof SORTS)[number];
 export type GameCatalogSort = Sort | "ways";
 export type AppQuery = {
   search?: string;
@@ -670,6 +670,14 @@ export type AppQuery = {
   archs?: Arch[];
   /** Ports of any of these kinds. Added to `projectTypes`, so nothing is narrowed beside "port" (withCategory). */
   kinds?: PortKind[];
+  /** Apps that have every one of these; an app nobody has labelled has none. */
+  features?: Feature[];
+  /** Leaves out apps with any of these, and keeps those nobody has labelled. */
+  excludeFeatures?: Feature[];
+  /** Apps for VR, whether they need it or only support it, which `features` can't ask for in one question. */
+  vr?: "supported";
+  /** The same for a second screen. */
+  dualScreen?: "supported";
   /** A console id, or "maker:Nintendo" for every console a maker made. */
   console?: string;
   /** Apps for any of these consoles (ids, or "maker:Nintendo"); replaces `console`. The site takes at most MAX_SYSTEMS. */
@@ -712,6 +720,13 @@ export type Facets = {
   architectures?: Arch[];
   /** The kinds of port the site can filter by; missing from an older site, which filters by them without saying so. */
   portKinds?: PortKind[];
+  /** What an app can do that the site can filter by; missing from one that can't. */
+  features?: Feature[];
+  /** The orders the site has; missing from an older one, which has all but "stars". */
+  sorts?: Sort[];
+  /** Whether the site takes `vr=supported` and `dualScreen=supported`. */
+  vr?: "supported"[];
+  dualScreen?: "supported"[];
 };
 
 /** A README in Markdown, and what its relative images and links resolve against. */
@@ -830,6 +845,7 @@ function cdnShelfKey(q: AppQuery): string | null {
     q.genres?.length ||
     q.archs?.length ||
     q.kinds?.length ||
+    asksSite(q) ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -857,7 +873,7 @@ function cdnShelfKey(q: AppQuery): string | null {
   }
 
   if (filterCount === 0)
-    return sort === "added" || sort === "updated" || sort === "rating" || sort === "name" ? `v1/shelves/${sort}-24.json` : null;
+    return `v1/shelves/${sort}-24.json`;
   if (filterCount === 1 && sort === "added") {
     if (types.length === 1 && CDN_TYPES.has(types[0]!)) return `v1/shelves/type-${types[0]!}-24.json`;
     if (oses.length === 1 && CDN_PLATFORMS.has(oses[0]!)) return `v1/shelves/os-${oses[0]!}-24.json`;
@@ -865,7 +881,7 @@ function cdnShelfKey(q: AppQuery): string | null {
   return null;
 }
 
-const CDN_GAME_SORTS = new Set(["added", "updated", "rating", "name", "ways"]);
+const CDN_GAME_SORTS = new Set(["added", "updated", "rating", "stars", "name", "ways"]);
 
 /**
  * Returns the static R2 CDN key for an unfiltered first-page games catalog query
@@ -892,6 +908,7 @@ function cdnGamesShelfKey(q: GameCatalogQuery): string | null {
     q.genres?.length ||
     q.archs?.length ||
     q.kinds?.length ||
+    asksSite(q) ||
     q.developer ||
     q.hideDevelopers?.length
   )
@@ -911,6 +928,7 @@ function buildListingParams(q: Omit<AppQuery, "sort"> & { sort?: string }) {
   setListFilter(params, "archs", q.archs);
   setListFilter(params, "projectTypes", q.projectTypes ?? (q.projectType ? [q.projectType] : []));
   setListFilter(params, "kinds", q.kinds);
+  setFeatureFilters(params, q);
   const systems = q.consoles ?? (q.console ? [q.console] : []);
   if (systems.length > 1) {
     const ids = systems.filter((s) => !s.startsWith("maker:"));

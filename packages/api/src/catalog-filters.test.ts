@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHS, CATEGORIES, SUBTYPES, categoryOf, compareEntries, createClient, groupsByGame, matchesFilters, narrowsWhole, portKind, runsOnTarget, targetsOf, withCategory,
+  ARCHS, CATEGORIES, SUBTYPES, categoryOf, compareEntries, createClient, groupsByGame, matchesFilters, narrowsWhole, onEntries, portKind, runsOnTarget, targetsOf, withCategory,
   type AppQuery, type CatalogFilters, type Category, type Entry, type GameCatalogQuery, type Subtype,
 } from "./index";
 
@@ -34,10 +34,18 @@ describe("the catalog's filters in an address", () => {
     }
   });
 
+  it("sends what an app can do in one order, whichever it was picked in, and VR as a question of its own", async () => {
+    for (const ask of [apps, games]) {
+      const { searchParams } = new URL(await ask({ features: ["portable", "retroachievements"], excludeFeatures: ["dual-screen-only", "vr-only"], vr: "supported", dualScreen: "supported", limit: 24, sort: "stars" }));
+      expect(["features", "excludeFeatures", "vr", "dualScreen", "sort"].map((name) => searchParams.get(name))).toEqual(["retroachievements,portable", "vr-only,dual-screen-only", "supported", "supported", "stars"]);
+    }
+  });
+
   it("never lets the CDN's unfiltered page answer a filtered question", async () => {
     for (const ask of [apps, games]) {
       expect(await ask({ limit: 24, sort: "added" })).toMatch(/cdn\..*shelves/);
-      for (const filter of [{ archs: ["arm64"] }, { kinds: ["recomp"] }, { developer: "me" }] as AppQuery[]) expect(await ask({ limit: 24, sort: "added", ...filter } as AppQuery & GameCatalogQuery)).toMatch(/\/api\/v1\//);
+      expect(await ask({ limit: 24, sort: "stars" })).toMatch(/cdn\..*shelves\/(games-)?stars-24\.json/);
+      for (const filter of [{ archs: ["arm64"] }, { kinds: ["recomp"] }, { developer: "me" }, { features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }] as AppQuery[]) expect(await ask({ limit: 24, sort: "added", ...filter } as AppQuery & GameCatalogQuery)).toMatch(/\/api\/v1\//);
     }
   });
 });
@@ -47,6 +55,8 @@ describe("the facets", () => {
     createClient("https://x.test/api/v1", { fetch: (async () => new Response(JSON.stringify({ total: 1, consoles: [], ...more }))) as typeof globalThis.fetch }).facets();
   it("say what the site filters by, less what isn't known here, and nothing from an older site", async () => {
     expect(await facets({ architectures: ["riscv", "arm64", "x64"], portKinds: ["recomp", "other"] })).toMatchObject({ architectures: ["x64", "arm64"], portKinds: ["recomp"] });
+    const more = { features: ["portable", "retroachievements"], sorts: ["name", "stars"], vr: ["supported"], dualScreen: ["supported"] };
+    expect(await facets({ ...more, features: [...more.features, "gpu"] })).toMatchObject({ ...more, features: ["retroachievements", "portable"], sorts: ["stars", "name"] });
     expect(await facets({})).toEqual({ total: 1, consoles: [] });
   });
 });
@@ -140,6 +150,11 @@ describe("filtering a whole list here", () => {
     expect(can({}, { archs: ["arm64"] })).toBe(false);
     expect(can({ archs: ["arm64"] }, { archs: ["arm64"], platforms: ["linux"] })).toBe(false);
     expect(can({ archs: ["arm64"] }, { archs: ["arm64"], kinds: ["recomp"] })).toBe(true);
+    for (const asked of [{ features: ["portable"] }, { excludeFeatures: ["vr-only"] }, { vr: "supported" }, { dualScreen: "supported" }] as CatalogFilters[]) {
+      expect([can({}, asked), can(asked, {}), can(asked, { ...asked, kinds: ["recomp"] })]).toEqual([false, false, true]);
+      expect(list.filter((e) => matchesFilters(e, asked))).toEqual([]);
+      expect(list.filter((e) => matchesFilters(e, onEntries(asked)))).toEqual(list);
+    }
     expect(can({}, { formats: ["flatpak"] })).toBe(false);
     expect(can({}, { developer: "me" })).toBe(false);
   });

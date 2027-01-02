@@ -4,7 +4,7 @@
  * @quiverlauncher/ui/catalog-filters.
  */
 import { GENRES, canonicalGenres, type Genre } from "./genres";
-import type { AppQuery, Architecture, Entry, Os, ProjectType, Sort } from "./index";
+import type { AppQuery, Architecture, Entry, Facets, Os, ProjectType, Sort } from "./index";
 
 /** Player-report verdicts in the catalog's canonical order (quiverlauncher.com convex/verdicts.ts). */
 export const VERDICTS = ["runs", "minor", "major", "broken", "unrated"] as const;
@@ -19,6 +19,11 @@ export type Arch = (typeof ARCHS)[number];
 export const PORT_KINDS = ["recomp", "sourcePort", "recreation"] as const;
 export type PortKind = (typeof PORT_KINDS)[number];
 export const PROJECT_TYPES = ["port", "tool", "emulator", "game"] as const satisfies readonly ProjectType[];
+/** What an app can do, which the catalog filters by (quiverlauncher.com convex/catalogFlags.ts). An app that needs VR has "vr-only", and never "vr-support" too; the same for a second screen. */
+export const FEATURES = ["retroachievements", "save-states", "portable", "vr-only", "vr-support", "dual-screen-only", "dual-screen-support"] as const;
+export type Feature = (typeof FEATURES)[number];
+/** The catalog's orders. The grouped games have "ways" too. */
+export const SORTS = ["added", "updated", "rating", "stars", "name"] as const;
 export const AI_FILTERS = ["no-generated", "no-ai"] as const;
 /** The most consoles and makers the catalog takes at once (the site's catalogFilters.ts). */
 export const MAX_SYSTEMS = 8;
@@ -39,13 +44,34 @@ export const LIST_FILTERS = {
 export type ListFilter = keyof typeof LIST_FILTERS;
 
 /** What narrows a catalog list: everything in a query but its search, order and page. */
-export type CatalogFilters = Pick<AppQuery, "platforms" | "archs" | "kinds" | "projectTypes" | "consoles" | "genres" | "ai" | "setup" | "verdicts" | "formats" | "developer">;
+export type CatalogFilters = Pick<AppQuery, "platforms" | "archs" | "kinds" | "projectTypes" | "consoles" | "genres" | "ai" | "setup" | "verdicts" | "formats" | "developer" | AskedOnly>;
+
+/** The filters on facts an entry doesn't say: only the site can answer them. */
+const ASKED_ONLY = ["features", "excludeFeatures", "vr", "dualScreen"] as const satisfies readonly (keyof AppQuery)[];
+type AskedOnly = (typeof ASKED_ONLY)[number];
+const on = (value: string | readonly string[] | undefined) => Boolean(value?.length);
+/** Whether the filters have one on a fact an entry doesn't say, so that no list here can be filtered by them. A processor is apart: an app's files say it (targetsOf). */
+export const asksSite = (filters: Pick<CatalogFilters, AskedOnly>) => ASKED_ONLY.some((key) => on(filters[key]));
+/** The filters an entry says enough for: what's left to check in a list the site has already narrowed by the rest. */
+export const onEntries = <F extends CatalogFilters>(filters: F): F => ({ ...filters, archs: undefined, features: undefined, excludeFeatures: undefined, vr: undefined, dualScreen: undefined });
+
+/** What the site can filter and order its catalog by, from its facets. What it doesn't name it would ignore or refuse, so it isn't offered. */
+export type CatalogOffers = Pick<Facets, "architectures" | "features" | "sorts" | "vr" | "dualScreen">;
+export const offersOf = ({ architectures, features, sorts, vr, dualScreen }: CatalogOffers): CatalogOffers => ({ architectures, features, sorts, vr, dualScreen });
 
 /** Writes one of LIST_FILTERS into an address. */
 export function setListFilter(params: URLSearchParams, filter: ListFilter, picked: readonly string[] | undefined) {
   if (!picked?.length) return;
   const { several, one } = LIST_FILTERS[filter];
   params.set(picked.length > 1 ? several : one, picked.join(","));
+}
+
+/** Writes the filters on what an app can do into an address, in one order whichever they were picked in. Every one of `features` is needed, and none of `excludeFeatures`. */
+export function setFeatureFilters(params: URLSearchParams, { features, excludeFeatures, vr, dualScreen }: Pick<AppQuery, AskedOnly>) {
+  for (const [name, picked] of [["features", features], ["excludeFeatures", excludeFeatures]] as const)
+    if (picked?.length) params.set(name, FEATURES.filter((f) => picked.includes(f)).join(","));
+  if (vr) params.set("vr", vr);
+  if (dualScreen) params.set("dualScreen", dualScreen);
 }
 
 /** The catalog's tabs. */
@@ -148,12 +174,16 @@ export type FilterFacts = {
   targets?: ReadonlySet<string>;
 };
 
-/** Whether an app passes the catalog's filters, by the site's rules (convex/catalogSearch.ts passesFilters). */
+/**
+ * Whether an app passes the catalog's filters, by the site's rules (convex/catalogSearch.ts passesFilters). With a filter
+ * on what an entry doesn't say (asksSite) none does, as there's no telling.
+ */
 export function matchesFilters(entry: Entry, f: CatalogFilters, { makers = {}, targets }: FilterFacts = {}): boolean {
   const onSystem = (want: string) =>
     want.startsWith("maker:") ? Boolean(entry.consoles?.some((id) => makers[id] === want.slice(6))) : Boolean(entry.consoles?.includes(want));
   const kind = f.kinds?.length ? portKind(entry) : undefined;
   return (
+    !asksSite(f) &&
     (f.archs?.length
       ? runsOnTarget(targets ?? new Set(), f.platforms, f.archs)
       : !f.platforms?.length || f.platforms.some((os) => entry.supportedOS.includes(os))) &&
@@ -179,7 +209,7 @@ const typesIn = ({ projectTypes, kinds }: TypeFilters) =>
 
 /**
  * Whether the list for `to` can be made from the whole list for `from` without asking the site: every filter is as it
- * was, or is a new one on something all of `entries` say, or a type within the ones it had. Never for a processor, which an entry doesn't say, nor for a
+ * was, or is a new one on something all of `entries` say, or a type within the ones it had. Never for a processor or a feature, which an entry doesn't say, nor for a
  * fact some entry lacks (an older site's, say): those are asked for. `entries` must be all of `from`'s pages.
  */
 export function narrowsWhole(from: CatalogFilters, to: CatalogFilters, entries: readonly Entry[]): boolean {
@@ -188,6 +218,7 @@ export function narrowsWhole(from: CatalogFilters, to: CatalogFilters, entries: 
   const said = (fact: keyof Entry) => entries.every((e) => e[fact] !== undefined);
   // A processor goes with its platform, and a kind with the project types: each two are one filter.
   if (!same("archs") || (to.archs?.length && !same("platforms"))) return false;
+  if (!ASKED_ONLY.every(same)) return false;
   const [had, wanted] = [typesIn(from), typesIn(to)];
   return (
     (same("platforms") || open("platforms")) &&
@@ -215,8 +246,10 @@ export function ratingScore(e: Pick<Entry, "recommended" | "reportIssues" | "rep
   return (p + z2 / (2 * n) - Math.sqrt(z2 * ((p * (1 - p)) / n + z2 / (4 * n * n)))) / (1 + z2 / n);
 }
 
+/** The orders an entry says enough for; its stars only the site has. */
+export type EntrySort = Exclude<Sort, "stars">;
 /** Two apps in the order the catalog lists them for `sort`, ties too (convex/catalogMerge.ts ORDERS). */
-export function compareEntries(sort: Sort, a: Entry, b: Entry): number {
+export function compareEntries(sort: EntrySort, a: Entry, b: Entry): number {
   const under = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
   const newest = () => b.addedAt - a.addedAt || under(b.id, a.id);
   switch (sort) {
