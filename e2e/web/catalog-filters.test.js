@@ -241,6 +241,91 @@ test("a site that can't filter by processor isn't asked to, and a whole list is 
 });
 
 for (const [view, resource] of [["Apps", "apps"], ["Grouped by game", "games-catalog"]])
+  test(`${view}: Clear all hides the library's and hidden apps again too, a Library chip alone on or with filters, and leaves both as they are`, async () => {
+    const library = [{ id: "entry_app-1", slug: "app-1", addedAt: 1 }];
+    const browseHidden = [{ id: "entry_app-2", slug: "app-2", name: "App 2" }];
+    const s = await discover({
+      state: { library, settings: { browseHidden } },
+      prepare: (api) => {
+        api.addApps(50, () => ({ consoles: ["n64"], tags: ["recreation"] }));
+        api.addApps(1, () => ({ consoles: ["n64"], tags: ["recomp"] }));
+      },
+    });
+    try {
+      await tab(s, "Games").click();
+      if (view !== "Apps") await byGame(s).click();
+      // The list's own, not the front page's shelves.
+      const card = (slug) => s.page.locator(view === "Apps" ? `main article[data-slug="${slug}"]:not(.discover *)` : `[data-game-card="${slug}"]`);
+      const clear = s.page.getByRole("button", { name: "Clear all" });
+      const chips = () => s.page.getByRole("group", { name: "Active filters" }).getByRole("button", { name: /^Remove filter/ }).evaluateAll((all) => all.map((b) => b.getAttribute("aria-label").slice("Remove filter ".length)));
+      const mine = s.page.getByLabel("Apps in your library", { exact: true });
+      const hidden = s.page.getByLabel("Hidden apps", { exact: true });
+      const asked = () => lists(s, resource).length;
+      const settled = async (count) => {
+        await s.page.waitForTimeout(500);
+        assert.equal(asked(), count);
+      };
+      await card("app-3").waitFor();
+      await tab(s, "All").click();
+      await s.until(async () => (await clear.count()) === 0);
+      await s.page.getByRole("button", { name: /^More filters/ }).click();
+      await card("app-3").waitFor();
+
+      // A Library chip alone: the same list, with nothing asked for again.
+      await s.page.waitForTimeout(500);
+      const before = asked();
+      await mine.selectOption("show");
+      await card("app-1").waitFor();
+      assert.deepEqual(await chips(), ["Apps in your library shown"]);
+      await clear.click();
+      await card("app-1").waitFor({ state: "detached" });
+      assert.equal(await clear.count(), 0);
+      await hidden.selectOption("show");
+      await card("app-2").waitFor();
+      assert.deepEqual(await chips(), ["Hidden apps shown"]);
+      await clear.click();
+      await card("app-2").waitFor({ state: "detached" });
+      await settled(before);
+
+      // With a filter: one question for the whole list, and never the last one's cards without their chips.
+      await tab(s, "Games").click();
+      await subtype(s, "Recomps").click();
+      await card("app-51").waitFor();
+      await mine.selectOption("show");
+      await hidden.selectOption("only");
+      await card("app-51").waitFor({ state: "detached" });
+      await s.page.waitForTimeout(500);
+      const filtered = asked();
+      await s.page.evaluate(() => {
+        window.__flashed = [];
+        new MutationObserver(() => {
+          const cards = [...document.querySelectorAll("main article[data-slug]:not(.discover *), [data-game-card]")].map((c) => c.dataset.slug ?? c.dataset.gameCard);
+          if (cards.some((slug) => ["app-1", "app-2", "app-51"].includes(slug))) window.__flashed.push(cards.join());
+        }).observe(document.querySelector("main"), { childList: true, subtree: true });
+      });
+      await clear.click();
+      await card("app-3").waitFor();
+      assert.deepEqual(await chips(), []);
+      assert.equal(await clear.count(), 0);
+      assert.deepEqual([await mine.inputValue(), await hidden.inputValue()], ["hide", "hide"]);
+      assert.equal(await tab(s, "All").getAttribute("aria-pressed"), "true");
+      await settled(filtered + 1);
+      assert.deepEqual(await s.page.evaluate(() => window.__flashed), []);
+
+      // Still hidden and in the library, which only how they're listed was reset for.
+      await hidden.selectOption("only");
+      await card("app-2").waitFor();
+      await hidden.selectOption("hide");
+      await mine.selectOption("show");
+      await card("app-1").waitFor();
+      assert.match(await s.page.getByRole("button", { name: /^Library ?\d*$/ }).textContent(), /1$/);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.close();
+    }
+  });
+
+for (const [view, resource] of [["Apps", "apps"], ["Grouped by game", "games-catalog"]])
   test(`${view}: a filter picked mid-scroll starts its list from the top, ticks close together are one question, and a slow earlier answer never replaces a newer one`, async () => {
     const s = await discover({
       prepare: (api) => {

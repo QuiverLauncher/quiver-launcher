@@ -405,9 +405,10 @@ test("Browse's filters open in a sheet over the results, at 360, 390 and 412 px,
     // A filter picked in it is counted on its button, and Clear all goes back to All with none.
     await page.getByRole("group", { name: "Kind of game" }).getByRole("button", { name: "Recomps" }).tap();
     await opener.tap();
+    await sheet.getByRole("button", { name: "Show apps in your library" }).tap();
     await sheet.getByRole("button", { name: "Hide any AI use" }).tap();
     await until(shown, "app-51");
-    assert.equal(await opener.textContent(), "Filters (1)");
+    assert.equal(await opener.textContent(), "Filters (2)");
     await sheet.getByRole("button", { name: "Clear all" }).tap();
     await sheet.getByRole("button", { name: "Show results" }).tap();
     await page.locator(".discover").waitFor();

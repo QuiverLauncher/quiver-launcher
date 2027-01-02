@@ -1814,7 +1814,9 @@ function BrowsePage({
     onOpen(entry, at, listAt({ steps: appSteps(entries), more: !only && !pages.at(-1)?.isDone, hides }, entries.findIndex((e) => e.id === entry.id), entry));
   const openInGrid = useCallback((entry: Entry, at?: PageAt) => gridNow.current(entry, at), []);
   const hiddenGames = !gamesMode || !only ? [] : gamesOfHidden((hiddenApps ?? []).filter((e) => hidden.has(e.id) && runs(e)), hiddenMatch);
-  const listedGames = !gamesMode ? [] : !only ? gamePages.flatMap((p) => p.items) : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
+  // As the apps': the last filters' games don't show under new ones, but a new search keeps them till its own are in.
+  const gamesListed = gamePagesFor === gameGridKey(filters, gameSort, gamePagesSearch) ? gamePages.flatMap((p) => p.items) : [];
+  const listedGames = !gamesMode ? [] : !only ? gamesListed : searching ? hiddenGames : sortGames(hiddenGames, gameSort);
   const gameItems = gamesShown(listedGames, { owned: ownedWays, showOwned, hidden, view: hiddenView });
   // The same for the Games view: its cards that open an app's page, not those that open a game's.
   gamesNow.current = (game) => {
@@ -1925,7 +1927,16 @@ function BrowsePage({
     ...(showOwned ? [{ id: "owned", label: t`Apps in your library shown`, onRemove: () => setShowOwned(false) }] : []),
     ...(hiddenView !== "hide" ? [{ id: "hidden", label: hiddenOn, onRemove: () => setHiddenView("hide") }] : []),
   ];
-  const clearAll = filtering > 0 ? () => choose({ platforms: ["here"], sort: filters.sort }) : undefined;
+  // The filters, and which of the library's and hidden apps show: in one drawing, so the last list isn't seen without
+  // them first. The order stays, so its chip alone has nothing to clear. With no filter on, nothing is asked for.
+  const clearAll =
+    filtering > 0 || showOwned || hiddenView !== "hide"
+      ? () => {
+          if (filtering > 0) choose({ platforms: ["here"], sort: filters.sort });
+          if (showOwned) setShowOwned(false);
+          setHiddenView("hide");
+        }
+      : undefined;
   const tabs = <CategoryTabs value={type?.category} onChange={(category) => choose(withCategory(filters, category))} touch={phone} />;
   const subtypes = type?.category === "games" && <SubtypePills value={type.subtype} onChange={(subtype) => choose(withCategory(filters, "games", subtype))} touch={phone} className={phone ? "mb-3" : ""} />;
   const grouping = groupable && <GroupByGameToggle on={gamesMode} onChange={(on) => setCatalogView(on ? "games" : "apps")} touch={phone} />;
