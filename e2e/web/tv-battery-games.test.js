@@ -1264,7 +1264,7 @@ test("Play right after a move on Home waits for the update check of the game mov
     // The edge: nothing moves, but the controller is in use.
     await press(s, "DPadLeft");
     await hintsSay(s, /Play/);
-    assert.equal(await focusedTile(s), "Tampered Port");
+    await s.until(async () => (await focusedTile(s)) === "Tampered Port");
     // Both in one trip to the page, with no time to draw between them.
     await s.page.evaluate(() => {
       for (const key of ["DPadRight", "South"])

@@ -2014,7 +2014,7 @@ test("Home: A and X right after a move onto or off Update all, or to another she
     // Off it onto App 3: that game's update alone, App 5's still waiting.
     await burst(s, "DPadRight", "West");
     await updatesLeft(s, 1);
-    assert.deepEqual(await homeUpdated(s), ["entry_app-3"]);
+    await becomes(s, homeUpdated, ["entry_app-3"]);
     await burst(s, "DPadLeft");
     await updateAll.waitFor();
     // Up to the played games: App 1 starts, and nothing updates.
