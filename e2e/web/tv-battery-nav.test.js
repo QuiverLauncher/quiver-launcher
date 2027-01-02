@@ -1911,3 +1911,122 @@ test("All: X right after a move is for the game moved to: its update, or the lis
     await s.close();
   }
 });
+
+/** Home with App 1 to App 6 played in that order, last first, App 3 and App 5 with an update; a controller in use, on App 1. */
+async function quickHome() {
+  const games = GAMES.slice(0, 6);
+  const s = await openApp({
+    state: {
+      library: inLibrary.library.slice(0, 6),
+      installs: Object.fromEntries(games.map((n) => [`entry_app-${n}`, { version: n === 3 || n === 5 ? "0.7.0" : "1.0.0", folder: `app-${n}`, executables: [], lastPlayed: Date.now() - n * 60_000, installedAt: Date.now() - n * 1000 }])),
+      settings: { tvMode: "on", tv: { style: "big" } },
+    },
+    config: { os: "windows", arch: "x64" },
+    ready: ".tv-tab.selected",
+    prepare: (api) => api.addApps(games.length),
+  });
+  try {
+    await updatesLeft(s, 2);
+    // The edge: nothing moves, but the hints are the controller's.
+    await press(s, "DPadLeft");
+    await expectHints(s, ["A:Play", "Y:Details"]);
+    await homeOn(s, "App 1");
+    return s;
+  } catch (e) {
+    await s.close();
+    throw e;
+  }
+}
+/** Once the game focused on Home is `name` (null: none, as on Update all). */
+const homeOn = (s, name) => until(s, async () => (await homeFocus(s)) === name, `on ${name}`);
+const updatesLeft = (s, count) => s.page.locator(".tv-shelf", { hasText: "Updates available" }).locator(".tv-shelf-count", { hasText: new RegExp(`^${count}$`) }).waitFor();
+/** The games started, and those whose update was started, in order. */
+const homeStarted = (s) => s.app.execute(() => window.__calls.filter((c) => c.cmd === "launch").map((c) => c.args.id ?? c.args.request?.id));
+const homeUpdated = (s) => s.app.execute(() => (window.__installRequests ?? []).map((r) => r.id));
+const becomes = async (s, read, want) => {
+  await s.until(async () => (await read(s)).length >= want.length).catch(() => {});
+  assert.deepEqual(await read(s), want);
+};
+
+test("Home: Y and A right after a move are for the game moved to", async () => {
+  const s = await quickHome();
+  try {
+    const details = s.page.locator(".tv-details");
+    for (const [move, name] of [["DPadRight", "App 2"], ["DPadLeft", "App 1"]]) {
+      await burst(s, move, "North");
+      await details.waitFor();
+      assert.equal(await details.getAttribute("aria-label"), name);
+      await press(s, "East");
+      await details.waitFor({ state: "detached" });
+    }
+    await burst(s, "DPadRight", "South");
+    await becomes(s, homeStarted, ["entry_app-2"]);
+    // Just played, App 2 goes first, and App 1 is where it was.
+    await homeOn(s, "App 1");
+    await burst(s, "DPadLeft", "South");
+    await becomes(s, homeStarted, ["entry_app-2", "entry_app-2"]);
+    // Up to the top bar and back down first.
+    await burst(s, "DPadUp", "DPadDown", "DPadRight", "South");
+    await becomes(s, homeStarted, ["entry_app-2", "entry_app-2", "entry_app-1"]);
+    assert.deepEqual(await homeUpdated(s), []);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Home: X right after a move, pressed or held, is for the game moved to", async () => {
+  const s = await quickHome();
+  try {
+    await burst(s, "DPadRight", "DPadRight", "DPadRight");
+    await homeOn(s, "App 4");
+    // Off the game with no update and onto the one with.
+    await burst(s, "DPadLeft", "West");
+    await becomes(s, homeUpdated, ["entry_app-3"]);
+    // Held: its update, downloading now, is cancelled.
+    await burst(s, "DPadLeft");
+    await homeOn(s, "App 2");
+    await s.page.evaluate(() => {
+      for (const [key, down] of [["DPadRight", true], ["DPadRight", false], ["West", true]]) window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "pad", payload: { key, down } });
+    });
+    await until(s, () => s.app.execute(() => !window.__installs.has("entry_app-3")), "App 3's update cancelled");
+    await s.pad("West", false);
+    await updatesLeft(s, 2);
+    // Off a game with an update onto one with none: X does nothing there, and the next one is App 5's.
+    await expectHints(s, ["A:Play", "X:Update", "Y:Details"]);
+    await burst(s, "DPadRight", "West");
+    await homeOn(s, "App 4");
+    await burst(s, "DPadRight", "West");
+    await becomes(s, homeUpdated, ["entry_app-3", "entry_app-5"]);
+    assert.deepEqual(await homeStarted(s), []);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
+
+test("Home: A and X right after a move onto or off Update all, or to another shelf, go by where the move went", async () => {
+  const s = await quickHome();
+  try {
+    const updateAll = s.page.locator(".tv-update-all.focused");
+    await burst(s, "DPadDown");
+    await updateAll.waitFor();
+    // Off it onto App 3: that game's update alone, App 5's still waiting.
+    await burst(s, "DPadRight", "West");
+    await updatesLeft(s, 1);
+    assert.deepEqual(await homeUpdated(s), ["entry_app-3"]);
+    await burst(s, "DPadLeft");
+    await updateAll.waitFor();
+    // Up to the played games: App 1 starts, and nothing updates.
+    await burst(s, "DPadUp", "South");
+    await becomes(s, homeStarted, ["entry_app-1"]);
+    await updatesLeft(s, 1);
+    // Down onto it: the update left starts (or waits its turn), and no game does.
+    await burst(s, "DPadDown", "South");
+    await s.page.locator(".tv-shelf h3", { hasText: "Updates available" }).waitFor({ state: "detached" });
+    assert.deepEqual(await homeStarted(s), ["entry_app-1"]);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.close();
+  }
+});
