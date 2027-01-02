@@ -2240,6 +2240,12 @@ pub fn watch_start(roots: &Roots, names: &[String]) -> Watch {
     Watch { names, before }
 }
 
+/// Whether a folder or file seen on the disk can be a place. Not one whose path is too long, nor one with a `*` in its
+/// name (Linux and macOS allow one), which would read as a pattern.
+fn could_be_found(place: &str) -> bool {
+    valid_template(place) && !place.contains('*')
+}
+
 /// Where an app wrote something that could be a save.
 pub struct Seen {
     /// The places, folders named for saves first.
@@ -2294,17 +2300,23 @@ pub fn watch_end(watch: Watch, roots: &Roots, found: &[String]) -> Seen {
             }
             let there = save_folders(&place, &at(&folder), &walk(&at(&folder), 0).unwrap_or_default(), &mut for_saves);
             apart.extend(there.iter().cloned());
-            named.extend(there);
+            let mut rest = vec![];
             for parts in files.iter().filter(|parts| save_folder(&dir, parts, &mut for_saves).is_none()) {
                 let holds_saves = |folder: &str| apart.iter().any(|a| same(a, folder) || inside(a, folder).is_some());
                 let n = (folder.len() + 1..parts.len()).find(|n| !holds_saves(&called(&parts[..*n])) && is_small(at(&parts[..*n])));
-                other.push(called(&parts[..n.unwrap_or(parts.len())]));
+                rest.push(called(&parts[..n.unwrap_or(parts.len())]));
+            }
+            // One that can't be written as a place, like a profile with a very long name: the folder around them all can.
+            if there.iter().chain(&rest).all(|place| could_be_found(place)) {
+                named.extend(there);
+                other.extend(rest);
+            } else {
+                other.push(place);
             }
         }
     }
     for list in [&mut named, &mut other, &mut wide] {
-        // A name with a `*` in it (Linux and macOS allow one) would read as a pattern.
-        list.retain(|place| valid_template(place) && !place.contains('*'));
+        list.retain(|place| could_be_found(place));
     }
     Seen { places: outermost(&named, &other), wide: outermost(&[], &wide) }
 }
@@ -2338,6 +2350,35 @@ pub fn learn(state: &mut State, watch: Watch, roots: &Roots) -> bool {
     learned
 }
 
+/// The places a backup names, before a restore of it, which may push it out as the oldest there is.
+pub fn places_of(store: &Path, name: &str) -> Vec<String> {
+    let manifest = backup_file(store, name).ok().and_then(|file| read_manifest(&file));
+    manifest.map(|m| m.places.into_iter().map(|p| p.template).collect()).unwrap_or_default()
+}
+
+/// After a restore of a backup that named a wider folder from before (`State::narrowed`): that folder is a place again
+/// when it holds a save file the places in use don't, which the app had somewhere else in it then. It gives way the next
+/// time the app saves, with every file in it kept (`learn`). False when nothing changed.
+pub fn widen(state: &mut State, places: &[String], restored: &[String], roots: &Roots) -> bool {
+    let mut widened = false;
+    for wide in restored.iter().filter(|t| !has(places, t)) {
+        let Some(at) = state.narrowed.iter().position(|n| same(n, wide)) else { continue };
+        let Ok(place) = resolve(wide, roots, &[]) else { continue };
+        let held = |file: &Found| {
+            let name = format!("{wide}/{}", file.path);
+            places.iter().any(|p| same(p, &name) || inside(&name, p).is_some())
+        };
+        if files_in(&place, Kind::Folder, 0).is_ok_and(|files| files.iter().all(held)) {
+            continue;
+        }
+        let list = if state.chosen_by_move { &mut state.chosen } else { &mut state.found };
+        *list = outermost(list, std::slice::from_ref(wide));
+        state.narrowed.remove(at);
+        widened = true;
+    }
+    widened
+}
+
 /// What takes a remembered folder's place now the app wrote in one named for saves inside it (`seen`): those, every other
 /// one named so in there, and each file left. None when the folder stays.
 fn narrower(state: &State, wide: &str, seen: &[String], roots: &Roots) -> Option<Vec<String>> {
@@ -2356,7 +2397,7 @@ fn narrower(state: &State, wide: &str, seen: &[String], roots: &Roots) -> Option
             out.push(name);
         }
     }
-    out.iter().all(|place| valid_template(place) && !place.contains('*')).then_some(out)
+    out.iter().all(|place| could_be_found(place)).then_some(out)
 }
 
 /// The places known already with the newly found ones: each once, none inside another, `MAX_FOUND` at most.
@@ -3533,6 +3574,33 @@ mod tests {
         let mut many = known.clone();
         assert!(!play(&mut many, "with many worlds"));
         assert_eq!(many, known);
+    }
+
+    #[test]
+    fn a_profile_name_too_long_for_a_place_keeps_the_folder_around_it() {
+        let (_dir, roots, store) = world();
+        let long = "p".repeat(190);
+        let play = |state: &mut State, who: &str| {
+            let watch = watch_start(&roots, &["Game".into()]);
+            let save = roots.app.join("data/profiles").join(who).join("saves/slot1.sav");
+            write(&save, &format!("{} more", fs::read_to_string(&save).unwrap_or_default()));
+            learn(state, watch, &roots);
+        };
+        let covered = |state: &State| current(&state.found, &roots, &[], None).unwrap().2.len();
+        // Nothing known yet, and then with another profile's folder known already.
+        let mut state = State::default();
+        play(&mut state, &long);
+        assert_eq!((state.found.clone(), covered(&state)), (vec!["app/data".to_string()], 1));
+        let mut state = State { found: vec!["app/data/profiles/default/saves".into()], ..Default::default() };
+        play(&mut state, "default");
+        play(&mut state, &long);
+        assert_eq!(covered(&state), 2);
+        // The wide folder from before stays, and the others' saves with it.
+        let mut state = State { found: vec!["app/data".into()], ..Default::default() };
+        play(&mut state, "default");
+        play(&mut state, &long);
+        assert_eq!((state.found.clone(), covered(&state)), (vec!["app/data".to_string()], 2));
+        backup(&store, &state.found, &roots, &[], &STAMP).unwrap().unwrap();
     }
 
     #[test]

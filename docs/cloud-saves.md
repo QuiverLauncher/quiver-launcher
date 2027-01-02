@@ -69,7 +69,9 @@ For an app with no places in the catalog and none the player chose, Quiver looks
 An app Quiver already remembers a wider folder for changes over the next time it writes to the folder named for saves
 (`learn`). Every save file the wider folder was backing up stays backed up, as a place of its own if need be, and the
 wider folder stays when that would take more than 8 places. It also stays when the player confirmed it or said "These
-are my saves". Older backups of it still go back without a question (`narrowed` in `state.json`, `trusted`).
+are my saves", or when a path in it is too long to be a place. Older backups of it still go back without a question
+(`narrowed` in `state.json`, `trusted`). When one puts saves back that none of the places hold, the wider folder is a
+place again (`widen`), until the app next saves.
 
 With usage data on, found folders are reported once each. One with a profile's name in its path
 (`profiles/Anna/saves`), or the name of the player's account on the computer, is left out.
