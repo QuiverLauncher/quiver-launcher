@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@lingui/core/macro";
 import { native, type SavesInfo, type SavesOf } from "./native";
+import type { SaveCorrection } from "./save-correction";
 import { savesChanged } from "./saves";
 
 /** The app asked about, and its places as the question shows them: none when Quiver found no folder. */
@@ -25,6 +26,8 @@ export type SaveFolderAsk = {
   choose: () => Promise<void>;
   /** Not asked again about these places. */
   notNow: () => void;
+  /** The player chose a folder in place of Quiver's: it's in use, and they can say the suggestion was wrong. */
+  chosen?: { path: string; correction: SaveCorrection; close: () => void };
 };
 
 /** How long after Quiver opens it first looks: what a start shows first (setup, an announcement) is up by then. */
@@ -44,6 +47,8 @@ export function useSaveFolderAsk(via: {
   busy: () => boolean;
   /** The player confirmed or chose the folder. */
   settled: (id: string) => void;
+  /** What the player can tell Quiver about the suggestion their folder replaced. */
+  correction: (id: string, info: SavesInfo | null) => SaveCorrection | null;
 }): { asked: SaveFolderAsk | null; look: () => void; aside: () => void } {
   const [asked, setAsked] = useState<SaveFolderAsk | null>(null);
   const now = useRef({ via, asked });
@@ -83,10 +88,13 @@ export function useSaveFolderAsk(via: {
         async choose() {
           const path = await native.pickFolder(t`Choose where this app saves`, info.places.find((p) => p.exists)?.path, [of.folder, of.dir]);
           if (!path) return;
-          await native.savesChoose(of, path);
-          close();
+          const after = await native.savesChoose(of, path);
+          const correction = now.current.via.correction(of.id, after);
           now.current.via.settled(of.id);
-          look(AGAIN_MS);
+          const done = () => (close(), look(AGAIN_MS));
+          // Not when the question was taken away meanwhile: an app is starting.
+          if (!correction || !now.current.asked) return done();
+          setAsked({ ...shown(info), chosen: { path: after?.places[0]?.path || path, correction, close: done } });
         },
         notNow() {
           close();

@@ -2464,6 +2464,7 @@ msgstr ""
 #. Library card artwork source: show the app/port's own artwork
 #. Which name is the large one on a library card: the app's (the port's)
 #: ../../apps/launcher/src/own.tsx
+#: ../../apps/launcher/src/save-correction.ts
 #: ../../apps/launcher/src/view.ts
 msgid "App"
 msgstr "App"
@@ -4316,6 +4317,7 @@ msgstr ""
 #: ../../apps/launcher/src/port-prepare.tsx
 #: ../../apps/launcher/src/tag-settings.tsx
 #: ../../apps/launcher/src/tv/programs/RomDialog.tsx
+#: ../../apps/launcher/src/tv/programs/SaveCorrection.tsx
 #: ../../apps/launcher/src/tv/views/ConsoleJump.tsx
 #: ../../apps/launcher/src/tv/views/Downloads.tsx
 #: ../../apps/launcher/src/tv/views/Settings.tsx
@@ -4832,6 +4834,10 @@ msgstr "Não foi possível enviar. Tente de novo."
 msgid "Couldn't send that. Try again."
 msgstr "Não foi possível enviar. Tente de novo."
 
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Couldn't send that. Your folder is still set."
+msgstr "Não foi possível enviar. Sua pasta continua definida."
+
 #: ../../apps/launcher/src/game-report-prompt.tsx
 msgid "Couldn't send the report. Check your connection and try again."
 msgstr ""
@@ -5344,7 +5350,9 @@ msgstr "Não atualizar"
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/library-ticking.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/save-correction-form.tsx
 #: ../../apps/launcher/src/share-setup-ui.tsx
+#: ../../apps/launcher/src/tv/programs/SaveCorrection.tsx
 #: ../../apps/launcher/src/tv/views/DesktopOsk.tsx
 #: ../../apps/launcher/src/tv/views/Osk.tsx
 msgid "Done"
@@ -7107,6 +7115,10 @@ msgstr "Se você mantiver o arquivo, poderá executar a instalação mais tarde 
 #: ../../apps/launcher/src/App.tsx
 msgid "If you keep the files, you can run their setups later from each app's page."
 msgstr "Se você mantiver os arquivos, poderá executar as instalações mais tarde na página de cada app."
+
+#: ../../apps/launcher/src/save-correction.ts
+msgid "If you tick this, exactly this is sent:"
+msgstr "Se você marcar isto, exatamente isto será enviado:"
 
 #: ../ui/src/game.tsx
 msgid "IGDB"
@@ -12627,6 +12639,11 @@ msgstr ""
 msgid "Save folder reset."
 msgstr ""
 
+#: ../../apps/launcher/src/save-folder-prompt.tsx
+#: ../../apps/launcher/src/tv/programs/SaveCorrection.tsx
+msgid "Save folder set"
+msgstr "Pasta de saves definida"
+
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Save folder updated."
 msgstr ""
@@ -13010,6 +13027,7 @@ msgstr "Ver quais apps"
 
 #. Controller hint in a TV mode drawer: picks the focused item
 #. Controller hint in a TV mode drawer: picks the focused item
+#. Controller hint in a TV mode drawer: picks the focused item
 #. Controller hint on the TV mode top bar: opens the focused tab or icon
 #. Controller hint: what Confirm does on any other control
 #. Controller hint: what Confirm does on any other control
@@ -13018,6 +13036,7 @@ msgstr "Ver quais apps"
 #. TV mode controller hint in a dialog: confirms the focused button
 #: ../../apps/launcher/src/card-menu.tsx
 #: ../../apps/launcher/src/spatial.ts
+#: ../../apps/launcher/src/tv/programs/SaveCorrection.tsx
 #: ../../apps/launcher/src/tv/programs/SaveFolderPrompt.tsx
 #: ../../apps/launcher/src/tv/views/Shell.tsx
 #: ../../apps/launcher/src/tv/views/TvDialogHintBar.tsx
@@ -13078,6 +13097,8 @@ msgstr "Enviar dados de uso"
 
 #: ../../apps/launcher/src/correction.tsx
 #: ../../apps/launcher/src/game-report-prompt.tsx
+#: ../../apps/launcher/src/save-correction-form.tsx
+#: ../../apps/launcher/src/tv/programs/SaveCorrection.tsx
 msgid "Sending…"
 msgstr "Enviando…"
 
@@ -14387,6 +14408,15 @@ msgstr ""
 msgid "Suggest an app for the catalog, on quiverlauncher.com"
 msgstr "Sugerir um app para o catálogo, no quiverlauncher.com"
 
+#. Label beside 'catalog' or 'found': where Quiver got the save folder it suggested
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Suggested by"
+msgstr "Sugerida por"
+
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Suggested folder"
+msgstr "Pasta sugerida"
+
 #. Game genre filter label
 #: ../ui/src/game.tsx
 msgid "Survival"
@@ -14498,6 +14528,7 @@ msgstr ""
 #. Theme setting: the same as the system's
 #: ../../apps/launcher/src/App.tsx
 #: ../../apps/launcher/src/library.tsx
+#: ../../apps/launcher/src/save-correction.ts
 #: ../../apps/launcher/src/settings-page.tsx
 msgid "System"
 msgstr "Sistema"
@@ -14595,6 +14626,10 @@ msgstr "Toque em Escolher pasta de saves."
 msgid "Tell others how it ran for you."
 msgstr ""
 
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Tell Quiver the suggested folder was wrong"
+msgstr "Avisar ao Quiver que a pasta sugerida estava errada"
+
 #: ../../apps/launcher/src/tv/views/TvSaves.tsx
 msgid "Tell Quiver where this game keeps its saves"
 msgstr ""
@@ -14644,6 +14679,10 @@ msgstr "Obrigado! Um mantenedor vai dar uma olhada."
 #: ../../apps/launcher/src/share-setup-ui.tsx
 msgid "Thanks! Quiver staff or the app's developer will take a look."
 msgstr ""
+
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Thanks! This helps Quiver suggest the right folder."
+msgstr "Obrigado! Isso ajuda o Quiver a sugerir a pasta certa."
 
 #: ../../apps/launcher/src/store.tsx
 msgid "That address isn't a repository on {host}."
@@ -17064,6 +17103,10 @@ msgstr "Você atingiu o limite de {limit} caracteres."
 msgid "You've reached the {max}-character limit."
 msgstr "Você atingiu o limite de {max} caracteres."
 
+#: ../../apps/launcher/src/save-correction.ts
+msgid "You've turned usage data off, so nothing was sent."
+msgstr "Você desativou os dados de uso, então nada foi enviado."
+
 #: ../ui/src/membership.tsx
 msgid "Your {legacyTier} Patreon support is still honored. Start Quiver Plus, Pro, or Max below to get {trialDays} days free while you cancel on Patreon, with no double billing."
 msgstr ""
@@ -17182,6 +17225,14 @@ msgstr "Seu feedback está aguardando a revisão de um moderador antes que outro
 #: ../../apps/launcher/src/feedback.tsx
 msgid "Your feedback isn't shared yet. What you wrote is still here."
 msgstr "Seu feedback ainda não foi compartilhado. O que você escreveu continua aqui."
+
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Your folder"
+msgstr "Sua pasta"
+
+#: ../../apps/launcher/src/save-correction.ts
+msgid "Your folder can't be sent, so this only says the suggestion was wrong. Exactly this is sent:"
+msgstr "Sua pasta não pode ser enviada, então isto só informa que a sugestão estava errada. Exatamente isto será enviado:"
 
 #: ../ui/src/membership.tsx
 msgid "Your Free Cloud Saves"

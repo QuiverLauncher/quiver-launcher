@@ -1191,6 +1191,9 @@ struct SavesInfo {
     /// Android only: what stands between Quiver and the app's saves.
     #[serde(skip_serializing_if = "Option::is_none")]
     device: Option<SavesDevice>,
+    /// Only in `saves_choose`'s answer: what the player can tell the catalog about the suggestion they replaced.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    correction: Option<saves::Correction>,
 }
 
 /// How an Android app's saves are reached, for its Saves tab. Android keeps an app's files from other apps, so the
@@ -1373,7 +1376,16 @@ fn saves_shown(data: &Data, of: &SavesOf) -> Result<SavesInfo, String> {
         ask: state.ask && saves::asks(on, &state, &places, from),
         paused: saves::paused(&store, &state, &places, from),
         device,
+        correction: None,
     })
+}
+
+/// What the player's account on this computer is called, so a path is never sent with it: by its folder, by the
+/// system, and in the app's Wine prefix.
+fn account_names(roots: &saves::Roots) -> Vec<String> {
+    let folders = [own_copy::host_home(), roots.home.clone()];
+    let named = folders.into_iter().flatten().filter_map(|home| home.file_name().map(|n| n.to_string_lossy().into_owned()));
+    named.chain(["USER", "USERNAME", "LOGNAME"].iter().filter_map(|key| std::env::var(key).ok())).filter(|name| !name.is_empty()).collect()
 }
 
 #[cfg(test)]
@@ -1589,7 +1601,7 @@ async fn saves_remove(data: State<'_, Data>, id: String, name: String) -> Result
 /// Where Quiver asks before using a folder, one too big to back up is refused here, so the player can pick another.
 #[tauri::command]
 async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) -> Result<SavesInfo, String> {
-    let (roots, store, _) = saves_at(&data, &of)?;
+    let (roots, store, os) = saves_at(&data, &of)?;
     let busy = SAVES_BUSY.lock().unwrap_or_else(|e| e.into_inner());
     let mut state = saves::state(&store);
     // Android: a folder is picked with `saves_pick`; this only takes the player's pick back.
@@ -1604,6 +1616,7 @@ async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) 
         }
     }
     let on = ask_save_folders(&data);
+    let mut correction = None;
     let folder = match path {
         Some(path) => {
             let path = PathBuf::from(path);
@@ -1615,6 +1628,9 @@ async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) 
                 let one = [folder.clone()];
                 saves::current_hash(&one, &roots, &one)?;
             }
+            if cfg!(not(target_os = "android")) {
+                correction = saves::correction(&state, &of.locations, os, &roots, (&path, &folder), &account_names(&roots));
+            }
             Some(folder)
         }
         None => None,
@@ -1622,7 +1638,7 @@ async fn saves_choose(data: State<'_, Data>, of: SavesOf, path: Option<String>) 
     saves::choose(&mut state, folder, on);
     saves::set_state(&store, &state)?;
     drop(busy);
-    saves_shown(&data, &of)
+    Ok(SavesInfo { correction, ..saves_shown(&data, &of)? })
 }
 
 /// "Use this folder": the player confirms the places the window showed them (`shown`), and only those. What comes back

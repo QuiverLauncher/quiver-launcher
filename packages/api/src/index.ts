@@ -745,6 +745,13 @@ export type SaveWarningReport = {
   fine: boolean;
 };
 /**
+ * The player chose another save folder for an app than the one Quiver suggested, and said the suggestion was wrong: the
+ * system, where the suggestion came from, the suggested folders (from "catalog", its first 8 for that system exactly
+ * as it lists them) and the player's folder, each as a path under one of the system's folders. `chosen` is null when
+ * the player's folder isn't under one. Nothing about the player or the computer, and only sent when they tick a box.
+ */
+export type SaveCorrectionReport = { os: "windows" | "linux" | "macos"; from: "catalog" | "found"; places: string[]; chosen: string | null };
+/**
  * The catalog names programs that start an app, and the app's folder holds none of them: the programs it does
  * hold, by their paths in the folder, for the version installed. Nothing about the player or the computer.
  */
@@ -981,6 +988,11 @@ export type Client = {
    * right, which it counts for staff. A 404 ApiError when the site doesn't know the app or takes no such report.
    */
   saveWarning(app: Pick<Entry, "slug" | "catalogId">, report: SaveWarningReport): Promise<void>;
+  /**
+   * Tells the site that the save folder Quiver suggested for an app is wrong. Asked once, of one host: a failure is
+   * never tried again by itself. An ApiError unless the site noted it.
+   */
+  saveCorrection(app: Pick<Entry, "slug" | "catalogId">, report: SaveCorrectionReport): Promise<void>;
   /**
    * Tells the site that none of the programs the catalog names for an app is in its folder, so staff can be
    * suggested the right one. A 404 ApiError when the site doesn't know the app.
@@ -1294,6 +1306,13 @@ export function createClient(base: string = DEFAULT_API, options: ClientOptions 
     async saveWarning({ slug, catalogId }, report) {
       const path = `${catalogId ? `/catalog-entries/${encodeURIComponent(catalogId)}` : app(slug)}/save-warning`;
       await answer(await request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) }));
+    },
+    async saveCorrection({ slug, catalogId }, report) {
+      const path = `${catalogId ? `/catalog-entries/${encodeURIComponent(catalogId)}` : app(slug)}/save-correction`;
+      // Not `request`, which asks the other host after a failure: this one may have counted it.
+      const host = base === DEFAULT_API && Date.now() < fallbackUntil ? FALLBACK_API : base;
+      const response = await answer(await fetchOnce(host + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(report) }));
+      if (response.status !== 202) throw new ApiError(response.status, `The catalog answered ${response.status}`);
     },
     async startProgram({ slug, catalogId }, report) {
       const path = `${catalogId ? `/catalog-entries/${encodeURIComponent(catalogId)}` : app(slug)}/start-program`;
