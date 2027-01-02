@@ -756,7 +756,7 @@ test("release date sort: needs a console (or a maker), then sorts oldest or newe
     await s.until(async () => JSON.stringify(await tileNames(s)) === JSON.stringify(["Tampered Port", "Test Remake"]), 15000);
     // The whole catalog had come already, in one page: nothing more to ask for.
     assert.ok(!appsAsked(s).some((r) => r.includes("sort=name")));
-    for (let i = 0; i < 3; i++) await press(s, "DPadUp");
+    for (let i = 0; i < 4; i++) await press(s, "DPadUp");
     await s.until(async () => (await focusedRow(s)) === "Sort");
     await press(s, "DPadRight");
     await s.until(async () => (await picks(s)).startsWith("Release date, newest first"));

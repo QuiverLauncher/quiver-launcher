@@ -152,7 +152,7 @@ test("apps that are in the library and hidden at once have a note of their own, 
   for (const view of ["Games", "Apps"]) {
     const s = await openDiscover(both, both);
     try {
-      await s.page.getByRole("button", { name: view, exact: true }).click();
+      if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
       const listed = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
       const card = listed("tampered-port");
       const note = s.page.locator("p", { hasText: "1 app here is in your library and hidden." });
@@ -197,7 +197,7 @@ for (const view of ["Games", "Apps"]) {
   const both = ["tampered-port"];
   const openBoth = async () => {
     const s = await openDiscover(both, both);
-    await s.page.getByRole("button", { name: view, exact: true }).click();
+    if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
     const card = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
     const note = s.note("1 app here is in your library and hidden.");
     await note.waitFor();
@@ -411,7 +411,7 @@ for (const view of ["Games", "Apps"])
   test(`Try again asks for the hidden apps again in the ${view} view, not for the catalog`, async () => {
     const s = await openDiscover([], ["test-port", "tampered-port"]);
     try {
-      await s.page.getByRole("button", { name: view, exact: true }).click();
+      if (view === "Games") await s.page.getByRole("button", { name: "Group by game" }).click();
       const card = (slug) => s.page.locator(view === "Games" ? `[data-game-card="${slug}"]` : `article[data-slug="${slug}"]`);
       await card(view === "Games" ? "test-port" : "test-remake").first().waitFor();
       const apps = /\/api\/v1\/apps\/[^/?]+$/;

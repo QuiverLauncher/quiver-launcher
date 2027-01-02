@@ -6,7 +6,8 @@ export function useWiderThan(ref: RefObject<HTMLElement | null>, width: number) 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setWider(el.clientWidth >= width);
+    // Hidden behind a page, or out of the document, it has no width: as it was, for when it's back.
+    const measure = () => el.clientWidth && setWider(el.clientWidth >= width);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const sized = new ResizeObserver(measure);

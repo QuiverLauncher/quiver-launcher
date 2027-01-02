@@ -357,6 +357,8 @@ export function FilterSheet({
     e.preventDefault();
     (e.shiftKey ? last : first)?.focus();
   };
+  // Not there at all while it's closed: an app may take any dialog in the page for an open one.
+  if (!open) return null;
   return (
     <dialog
       ref={ref}
@@ -373,35 +375,31 @@ export function FilterSheet({
       onClick={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={keepFocus}
     >
-      {open && (
-        <>
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-1 pr-2 pl-4">
-            <h2 ref={heading} id={titleId} tabIndex={-1} className="m-0 text-base font-semibold text-strong outline-none">
-              {t`Filters`}
-            </h2>
-            <button type="button" aria-label={t`Close`} className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-field hover:text-strong ${FOCUS}`} onClick={onClose}>
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4">
-            <div className="grid gap-5">
-              {groups.map((group) => (
-                <FilterChoices key={group.id} group={group} touch />
-              ))}
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-wrap gap-2 border-t border-line px-4 pt-3 pb-[calc(12px+var(--safe-bottom,env(safe-area-inset-bottom,0px)))]">
-            {onClearAll && (
-              <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-line bg-field px-4 text-sm font-medium text-strong hover:border-line-strong ${FOCUS}`} onClick={onClearAll}>
-                {t`Clear all`}
-              </button>
-            )}
-            <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-accent bg-accent px-4 text-sm font-semibold text-on-accent ${FOCUS}`} onClick={onClose}>
-              {t({ message: "Show results", comment: "Button that closes the catalog's filters on a phone, to the list they leave" })}
-            </button>
-          </div>
-        </>
-      )}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-1 pr-2 pl-4">
+        <h2 ref={heading} id={titleId} tabIndex={-1} className="m-0 text-base font-semibold text-strong outline-none">
+          {t`Filters`}
+        </h2>
+        <button type="button" aria-label={t`Close`} className={`grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-field hover:text-strong ${FOCUS}`} onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4">
+        <div className="grid gap-5">
+          {groups.map((group) => (
+            <FilterChoices key={group.id} group={group} touch />
+          ))}
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2 border-t border-line px-4 pt-3 pb-[calc(12px+var(--safe-bottom,env(safe-area-inset-bottom,0px)))]">
+        {onClearAll && (
+          <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-line bg-field px-4 text-sm font-medium text-strong hover:border-line-strong ${FOCUS}`} onClick={onClearAll}>
+            {t`Clear all`}
+          </button>
+        )}
+        <button type="button" className={`min-h-11 flex-1 cursor-pointer rounded-[10px] border border-accent bg-accent px-4 text-sm font-semibold text-on-accent ${FOCUS}`} onClick={onClose}>
+          {t({ message: "Show results", comment: "Button that closes the catalog's filters on a phone, to the list they leave" })}
+        </button>
+      </div>
     </dialog>
   );
 }

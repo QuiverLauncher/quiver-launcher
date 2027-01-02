@@ -127,10 +127,15 @@ test("narrow portrait keeps banner Play, Update and Catalog on one row and short
     assert.ok(boxes.catalog.right <= boxes.bannerRight + 1, `Catalog overflowed banner: ${JSON.stringify(boxes)}`);
     assert.equal(boxes.libPlaceholder, "Search…", "clipped library search placeholder shortens to Search…");
     assert.deepEqual(await sideways(page), { by: 0, elements: [] }, "narrow library scrolls sideways");
-    // Discover's longer placeholder ("Search ports, games and tools") also shortens when it doesn't fit.
+    // Discover's longer placeholder isn't cut short either, whichever of the two the phone's font has room for.
     await page.locator(".topbar nav button", { hasText: "Discover" }).click();
     await page.locator(".browse-search input").waitFor();
-    await page.waitForFunction(() => document.querySelector(".browse-search input")?.getAttribute("placeholder") === "Search…");
+    await page.waitForFunction(() => {
+      const input = document.querySelector(".browse-search input");
+      const text = document.createElement("canvas").getContext("2d");
+      text.font = getComputedStyle(input).font;
+      return input.clientWidth > 0 && text.measureText(input.placeholder).width <= input.clientWidth;
+    });
   } finally {
     await s.close();
   }
